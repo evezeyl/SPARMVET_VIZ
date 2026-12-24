@@ -27,3 +27,11 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^app/tests/test_place_keys\.py$''']
 regexes = ['''tier1_key_of\(''']
+
+[[allowlists]]
+description = "the made-up value a test of the hygiene check plants; commit a003641ef holds it, so a rename would leave the push check red"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^app/tests/test_hygiene_check\.py$''']
+regexes = ['''SECRET = "[a-z0-9]+-planted-secret"''']

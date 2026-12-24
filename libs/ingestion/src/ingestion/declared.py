@@ -11,6 +11,7 @@ Why a module of its own: the order is part of the meaning (strip, then the words
 
 Consumed by: DataIngestor.ingest_declared (ingestor.py). If deleted: no recipe in format 1 can be read.
 """
+import re
 from decimal import Decimal
 from typing import Any, Dict, List
 
@@ -176,6 +177,32 @@ def _add_too_large(lf: pl.LazyFrame, fields: Dict[str, Any], too_large: Dict[str
         tips.append(f"Suggestion: declare '{slug}' Float64 (up to about 1.8e308) or String, or correct the data.")
 
 
+def _refuse_summer_time(lf: pl.LazyFrame, dataset_name: str, fields: Dict[str, Any], slugs: List[str]) -> None:
+    """A wall-clock time of a column with a time zone that the clock jumps over, or shows twice, is refused with the column, the value and the way out,
+    before the parse that would stop on it with the engine's own words. A format that reads the offset (%z) names each instant and is not looked at."""
+    problems: List[str] = []
+    for slug in slugs:
+        field = fields[slug]
+        zone = field.get("time_zone")
+        if field.get("type") != "Datetime" or not zone or re.search(r"%[:#]*z|%\+", field["format"]):
+            continue
+        naive = _parse(pl.col(slug), "Datetime", None, {**field, "time_zone": None})
+        jumped = naive.dt.replace_time_zone(zone, ambiguous="earliest", non_existent="null").is_null()
+        twice = naive.dt.replace_time_zone(zone, ambiguous="null", non_existent="null").is_null() & jumped.not_()
+        found = lf.select([pl.col(slug).filter(naive.is_not_null() & flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(name)
+                           for name, flag in (("jumped", jumped), ("twice", twice))]).collect()
+        for name, what in (("jumped", "the clock jumps over it at the change to summer time, so it does not exist on that day"),
+                           ("twice", "the clock goes back at the change to winter time, so it exists twice on that day and the app does not choose which of the two is meant")):
+            values = found[name][0].to_list()
+            if values:
+                shown = ", ".join(repr(v) for v in values)
+                problems.append(f"The column '{slug}' is declared as Datetime with the time zone {zone}. The data holds {_what_is_held(shown, len(values))}: {what}.")
+    if problems:
+        raise _fail(f"Data schema '{dataset_name}': times that the time zone cannot hold. " + " ".join(problems),
+                    "Suggestion: write each time with its offset in the data (for example +01:00 or +02:00) and add %:z to `format`. "
+                    "Suggestion: correct the time in the data.")
+
+
 def _what_is_held(shown: List[str], count: int) -> str:
     """'the value X' for one value, 'the values X, Y' for several."""
     return f"the value {shown}" if count == 1 else f"the values {shown}"
@@ -240,6 +267,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             decimals[slug] = _may_be_rounded(pl.col(slug), field["scale"]) & _parse(pl.col(slug), name, dtype, field).is_not_null()
     if not parsed:
         return lf
+    _refuse_summer_time(lf, dataset_name, fields, list(checks))
     # one pass finds every value that the declared type cannot read, so the error names the column and the values
     bad = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in checks.items()]).collect()
     problems, tips = [], []

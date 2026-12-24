@@ -50,7 +50,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - polars_max_horizontal: Take the largest value among several columns, row by row.
 - polars_all_horizontal: True for a row when every listed true/false column is true.
 - polars_any_horizontal: True for a row when at least one listed true/false column is true.
-- polars_rank: Replace the values of a column by their rank (1 for the smallest).
+- polars_rank: Replace the values of a column by their rank (1 for the smallest; NaN, not a number, counts as the largest).
 ### cleaning
 - polars_unique: Keep one row out of each set of rows that are equal in the columns you choose.
 - polars_drop_nulls: Remove the rows that have a missing value in the columns you choose.
@@ -68,7 +68,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - polars_list_join: Glue the items of a list into one text.
 - polars_list_slice: Keep part of each list: some items from a start position.
 ### numeric
-- polars_round: Round numbers to a number of decimals.
+- polars_round: Round numbers to a number of decimals; a number exactly halfway goes to the even one (2.5 to 2).
 ### ordering
 - polars_sort: Put the rows in order of the values of one or more columns.
 ### relational

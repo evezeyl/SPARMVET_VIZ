@@ -40,7 +40,7 @@ def _answer_js(recipe_id: str, answer: str) -> str:
     return f"Shiny.setInputValue('{ANSWER_ID}', {{recipe: {json.dumps(recipe_id)}, answer: '{answer}', at: Date.now()}}, {{priority: 'event'}});"
 
 
-def notice_ui(recipe_id: str, example, can_replace: bool, panel: bool = False):
+def notice_ui(recipe_id: str, example, can_replace: bool):
     """The question (PROVISIONAL words): the sentence of the design page, the tables and their files, the two buttons. Without the Data Import panel in this deployment only
     "Continue" is offered and one line says so."""
     rows = [ui.tags.li(line) for line in edu.notice_lines(example)]
@@ -51,10 +51,7 @@ def notice_ui(recipe_id: str, example, can_replace: bool, panel: bool = False):
              ui.tags.div(f"Template '{recipe_id}': nothing is built or shown until you answer. \"Continue\" copies these files into a new session; your files and the "
                          "template's files are not changed." + (" \"Replace it\" opens the Data Import panel for your own files." if can_replace else ""), class_="spv-text-sm"),
              ui.tags.ul(*rows, class_="spv-text-sm mb-1")]
-    if not can_replace and panel:
-        lines.append(ui.tags.div("The metadata upload is switched off here, so the example metadata cannot be replaced in this setup. If you choose Continue and then upload "
-                                 "data files of your own in Data Import, they are used together with the example metadata.", class_="spv-text-sm"))
-    elif not can_replace:
+    if not can_replace:
         lines.append(ui.tags.div("This deployment has no Data Import panel, so the example data cannot be replaced here.", class_="spv-text-sm"))
     return ui.div(*lines, ui.div(*buttons, class_="d-flex gap-2 mt-1"), id="home_example_data_notice", class_="alert alert-warning m-2 p-2", role="status",
                   style="font-size: 0.8rem;")
@@ -94,8 +91,8 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         if sc.pending(session_manager, orchestrator, recipe_id, bootloader.is_enabled("session_management_enabled"))[0]:
             return ui.div()      # D-1058: the sessions of the template are listed first; the question follows when the user starts a new session
         example = orchestrator.example_data_of(recipe_id)
-        data_on, meta_on = bootloader.is_enabled("data_ingestion_enabled"), bootloader.is_enabled("metadata_ingestion_enabled")
-        return notice_ui(recipe_id, example, edu.can_replace([*example.entries, *example.unlisted], data_on=data_on, meta_on=meta_on), panel=data_on or meta_on)
+        # "Replace it" needs the metadata upload: no setup has the data upload without it (D-1880)
+        return notice_ui(recipe_id, example, bootloader.is_enabled("metadata_ingestion_enabled"))
 
     @reactive.Effect
     @reactive.event(lambda: safe_input(input, ANSWER_ID, None), ignore_none=True)

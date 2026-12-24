@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from app.shared.file_check import name_refusal
+from app.shared.file_check import name_refusal, same_name_in_one_pick
 from app.blueprint.scaffold import KIND_METADATA, TEXT_TYPE, ScaffoldRefused, TableChoice, TableInfo, check_readable, column_note, read_file, scaffold_tables
 from utils.field_suggest import read_text_table
 from blueprint_arch.draft_session import DraftSession, DraftStore, SessionRefused
@@ -61,6 +61,24 @@ class UploadedFiles:
         if name not in self.names:
             self.names.append(name)
         return target
+
+    def add_pick(self, files: Sequence[Tuple[str, str]]) -> Tuple[List[str], List[str]]:
+        """The files of ONE pick, each `(name, path to read)`: the names taken and the lines of the refused ones. Two files of one name in one pick are both refused, and a
+        file of that name given earlier stays; a file picked later under the same name replaces the earlier one."""
+        names = [Path(name).name for name, _path in files]
+        twice = sorted({n for n in names if names.count(n) > 1})
+        taken: List[str] = []
+        refused = [same_name_in_one_pick(n) for n in twice]
+        for (name, path), short in zip(files, names):
+            if short in twice:
+                continue
+            try:
+                with open(path, "rb") as handle:
+                    self.add(name, handle.read())
+                taken.append(short)
+            except (OSError, ScaffoldRefused) as error:
+                refused.append(str(error))
+        return taken, refused
 
     def remove(self, name: str) -> None:
         (self.folder / name).unlink(missing_ok=True)

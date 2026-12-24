@@ -61,7 +61,7 @@ target), issues #56, #60, #61, #62, #63, #64.
 | `../tasks/home_exploration_build_brief.md`, `../tasks/outdated/next_session_start.md` | instructions for the builders | **ON HOLD** until the design is agreed |
 | `../tasks/test_plan_home_2026-11.md` | HOME test plan | valid for HOME as built; rewritten after the redesign |
 | `../workflows/design_review_personas.md` | the review method | current |
-| `outdated/` subfolders (`design/outdated/`, `tasks/outdated/`, `baselines/outdated/`) | outdated plans, test notes and research, kept for history in the same directory (a README in each); the map of everything is `.claude/INDEX.md` | OUTDATED |
+| `outdated/` subfolders (`design/outdated/`, `tasks/outdated/`) | outdated plans, test notes and research, kept for history in the same directory (a README in each) | OUTDATED |
 | `docs/UML/diagrams/HOME-*`, `UI-HOME-*` | pictures | see section 4 |
 
 **Not listed in CLAUDE.md:** none of the HOME design files above except `spaces/HOME.md` (stale). A session that follows CLAUDE.md alone would not find the design.

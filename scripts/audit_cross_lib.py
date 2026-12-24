@@ -18,25 +18,25 @@ from datetime import datetime
 from pathlib import Path
 
 
-# Domain libraries: peer-to-peer imports between these are forbidden.
-# libs/utils is the allowed Tier 1 base — any lib may import from it.
-DOMAIN_LIBS = {
-    "blueprint_arch",
-    "connector",
-    "ingestion",
-    "test_lab",
-    "transformer",
-    "viz_factory",
-    "viz_gallery",
-}
+# The libraries are read from the folder, never from a typed list: a new one is judged from its first day.
+# libs/utils is the Tier 1 base: any library may import it, and it imports no other library.
 TIER1_BASE = "utils"
 
+# Pairs that are used and allowed. None today: rules_runtime_environment.md section 4 lets test_lab use another
+# domain library, but no code of it does; add the pair here together with the import.
+ALLOWED: set[tuple[str, str]] = set()
+
 # Known existing violations (tech debt — do not remove entries until fixed)
-KNOWN_VIOLATIONS: set[tuple[str, str]] = {
-    # transformer→ingestion was here but the only import is inside `if TYPE_CHECKING:`
-    # (consumes_typeonly: pattern, ADR-011 resolved 2026-05-11) — excluded by extract_imports.
-    # blueprint_arch→utils: utils is TIER1_BASE, filtered before this check — dead entry removed.
-}
+KNOWN_VIOLATIONS: set[tuple[str, str]] = set()
+
+
+def packages_of(libs_dir: Path) -> dict[str, str]:
+    """{importable package name: the library folder that holds it}."""
+    found = {}
+    for package in libs_dir.glob("*/src/*"):
+        if package.is_dir() and package.name != "__pycache__" and not package.name.endswith(".egg-info"):
+            found[package.name] = package.parent.parent.name
+    return found
 
 
 def find_project_root(start: Path) -> Path:
@@ -83,7 +83,7 @@ def extract_imports(filepath: Path) -> list[tuple[int, str]]:
                 for alias in node.names:
                     results.append((node.lineno, alias.name))
         elif isinstance(node, ast.ImportFrom):
-            if node.lineno not in type_checking_lines and node.module:
+            if node.lineno not in type_checking_lines and node.module and not node.level:
                 results.append((node.lineno, node.module))
     return results
 
@@ -97,21 +97,14 @@ def lib_from_path(path: Path, libs_dir: Path) -> str | None:
         return None
 
 
-def module_targets_lib(module: str) -> str | None:
-    """Return the domain lib name if a module string targets a domain lib, else None."""
-    for lib in DOMAIN_LIBS:
-        if module == lib or module.startswith(lib + "."):
-            return lib
-    return None
-
-
 def scan(project_root: Path) -> list[dict]:
     libs_dir = project_root / "libs"
+    packages = packages_of(libs_dir)
     violations = []
 
     for py_file in sorted(libs_dir.rglob("*.py")):
         from_lib = lib_from_path(py_file, libs_dir)
-        if from_lib not in DOMAIN_LIBS:
+        if from_lib not in packages.values():
             continue
         # Skip tests/ and assets/ — these are not library production code.
         # Tests are bundled with the lib but may import peers for integration
@@ -121,13 +114,9 @@ def scan(project_root: Path) -> list[dict]:
             continue
 
         for lineno, module in extract_imports(py_file):
-            to_lib = module_targets_lib(module)
-            if to_lib is None:
+            to_lib = packages.get(module.split(".")[0])
+            if to_lib is None or to_lib in (from_lib, TIER1_BASE) or (from_lib, to_lib) in ALLOWED:
                 continue
-            if to_lib == from_lib:
-                continue  # self-import is fine
-            if to_lib == TIER1_BASE:
-                continue  # importing from utils is allowed
 
             is_known = (from_lib, to_lib) in KNOWN_VIOLATIONS
             violations.append({

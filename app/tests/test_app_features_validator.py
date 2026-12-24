@@ -384,3 +384,47 @@ def test_every_shipped_file_with_the_audit_on_has_the_slot():
         assert V.validate_file(str(f)) == [], f.name
         seen += bool(yaml.safe_load(f.read_text().replace("!include", "")).get("flags", {}).get("t3_sandbox_enabled"))
     assert seen >= 3, "the shipped files with the audit on were checked"
+
+
+# --- Rule 9 (D-1880): whoever may upload data may also upload metadata --------------------------------------------------------------------------------------
+
+_DATA_ONLY = {"import_helper_enabled": True, "data_ingestion_enabled": True, "metadata_ingestion_enabled": False}
+_BOTH_UPLOADS = {**_DATA_ONLY, "metadata_ingestion_enabled": True}
+
+
+def test_data_upload_without_metadata_upload_refuses_the_start():
+    t, path = _tmpl(overrides=_DATA_ONLY)
+    errors = V.validate(t, path)
+    assert len(errors) == 1
+    assert "data_ingestion_enabled" in errors[0].problem and "metadata_ingestion_enabled" in errors[0].problem
+    assert errors[0].location == f"flags in {path}"
+
+
+@pytest.mark.parametrize("flags", [_BOTH_UPLOADS, {**_BOTH_UPLOADS, "data_ingestion_enabled": False},           # metadata alone stays allowed
+                                   {**_DATA_ONLY, "import_helper_enabled": False},                             # nobody may upload data: the flag is ignored
+                                   {**_DATA_ONLY, "data_ingestion_enabled": False}])
+def test_the_other_upload_setups_start(flags):
+    assert V.validate(*_tmpl(overrides=flags)) == []
+
+
+@pytest.mark.parametrize("override", [{"metadata_ingestion_enabled": False}, {"data_ingestion_enabled": True}, {"import_helper_enabled": True}])
+def test_an_override_that_makes_the_refused_setup_is_refused_and_named(override):
+    start = {"metadata_ingestion_enabled": _BOTH_UPLOADS, "data_ingestion_enabled": {**_DATA_ONLY, "data_ingestion_enabled": False},
+             "import_helper_enabled": {**_DATA_ONLY, "import_helper_enabled": False}}[next(iter(override))]
+    errors = V.validate(*_tmpl(overrides=start), flag_overrides=override)
+    assert len(errors) == 1 and "app_features_override" in errors[0].location
+    assert next(iter(override)) in errors[0].location
+
+
+@pytest.mark.parametrize("override", [{"metadata_ingestion_enabled": True}, {"data_ingestion_enabled": False}])
+def test_an_override_that_repairs_the_refused_setup_passes(override):
+    assert V.validate(*_tmpl(overrides=_DATA_ONLY), flag_overrides=override) == []
+
+
+def test_the_shipped_app_features_files_never_have_data_upload_without_metadata_upload():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    files = [*sorted((root / "config" / "app_features").glob("*.yaml")), root / "release" / "app_features_release.yaml"]
+    assert len(files) > 5
+    for file in files:
+        assert not [e for e in V.validate_file(str(file)) if "data_ingestion_enabled" in e.problem], file

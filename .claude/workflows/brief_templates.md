@@ -6,6 +6,19 @@ What the agent files already carry (do NOT repeat in a brief): the goal quote, "
 
 Report format for every worker (ask for it in the brief): a FIRST block of at most 15 lines (verdict or done/not done, files, tests run and result, open choices, what was not done), then the full report below it. Long reports are saved as `tmpAI/reports/<task>_<agent>.md` and the coordinator reads the first block unless it needs the rest. Nothing is dropped: the detail stays in the file. The coordinator may ask for more, and a worker may say more is needed (Eve, `D-0734`).
 
+## The worktree step (in every brief that runs code)
+
+A worktree has no `.venv`, and the shared one points at the MAIN checkout: without this step a worker tests the main checkout's code and reports a pass that means nothing. The brief gives these lines; the worker runs them from the worktree root, in the same command as each run (a shell variable does not survive from one command to the next):
+
+```bash
+export MAIN="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+export PYTHONPATH="$(for d in "$PWD"/libs/*/src; do printf '%s:' "$d"; done)$PWD"
+export PY="$MAIN/.venv/bin/python"
+"$PY" -c 'import transformer, app.shared.build; print(transformer.__file__, app.shared.build.__file__)'
+```
+
+Both printed paths must be inside the worktree. If not, the worker stops and reports; the report quotes the line.
+
 ## T1. builder (code and tests; tags sonnet/*, haiku/low, opus/*)
 ```
 Task: <task id and one paragraph: what, why, what is NOT part of it>
@@ -16,7 +29,7 @@ May edit: <files>.   Must not touch: <files other workers edit; CLAUDE.md; .clau
 Steps: <numbered, with one example of the expected result for the first step>
 Tests: <the exact test files or commands; not the full suite>
 First: read tmpAI/progress.md in the worktree if it exists; keep it current.
-Run every test command through the runner: `./.venv/bin/python assets/scripts/run_capped.py [--heavy] -- <command>` (memory limit; `--heavy` for the headless suite, the browser files of a merge and the full browser run: ONE heavy run at a time on the machine, a second waits on the lock and says who holds it). At most one worker runs a heavy suite at a time. Heavy allowed for this worker: <yes / no> (the coordinator decides and writes it; `.claude/workflows/eve-test-env.md` section 1). Never put a worktree or a large file in /tmp. Do not look for another run with `pgrep`.
+Worktree step: <paste the four lines of "The worktree step">. Tests only through the runner: `"$PY" assets/scripts/run_capped.py [--heavy] -- "$PY" -m pytest <files>` (when `--heavy`, the lock and the limits: `rules_verification_testing.md` section 8). Heavy allowed for this worker: <yes / no> (the coordinator decides; `.claude/workflows/eve-test-env.md` section 1).
 Answer in your report: what happens to <X> after this change? (for each place this change reaches)
 Report: first block of at most 15 lines, then the full report; save it as tmpAI/reports/<task>_builder.md.
 ```
@@ -27,7 +40,7 @@ Review: branch <branch> against <base> (git diff <base>...<branch>).
 Check the diff against the ledger (`.claude/knowledge/decision_ledger.md`): for each decision that governs it, complied / contradicted / not covered, with the decision text AND the code line.
 Also check from the other side: the decisions that govern the files of the diff (through the doc: links in @deps).
 Run: <the headless baseline command of rules_verification_testing.md section 8 | the ONE full browser run | named files>
-Run every test command through the runner: `./.venv/bin/python assets/scripts/run_capped.py [--heavy] -- <command>` (memory limit; `--heavy` for the headless suite, the browser files of a merge and the full browser run: ONE heavy run at a time on the machine, a second waits on the lock and says who holds it). At most one worker runs a heavy suite at a time. Heavy allowed for this worker: <yes / no> (the coordinator decides and writes it; `.claude/workflows/eve-test-env.md` section 1). Never put a worktree or a large file in /tmp. Do not look for another run with `pgrep`.
+Worktree step: <paste the four lines of "The worktree step">. Tests only through the runner: `"$PY" assets/scripts/run_capped.py [--heavy] -- "$PY" -m pytest <files>` (when `--heavy`, the lock and the limits: `rules_verification_testing.md` section 8). Heavy allowed for this worker: <yes / no> (the coordinator decides; `.claude/workflows/eve-test-env.md` section 1).
 Say what each check you ran cannot see. Never "looks fine": exact output lines.
 Report: verdict (merge / fix first) in the first block, then findings by severity; save as tmpAI/reports/<task>_review.md.
 ```

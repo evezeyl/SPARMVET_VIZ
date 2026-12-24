@@ -1,10 +1,10 @@
-+# Agent dispatch: how to (short)
+# Agent dispatch: how to (short)
 
 Rules: `CLAUDE.md` section 2.1. Agents: `.claude/agents/`. Guard: `.claude/hooks/coordinator_guard.py` (registered in `.claude/settings.json`). Eve, 2026-11-14.
 
 ## 1. Start a coordinator session (VS Code)
 
-1. Choose **Fable** in the model drop-down.
+1. Choose Fable or Opus in the model drop-down (`CLAUDE.md` section 2.1).
 2. Type `-coordinate` (a Fable session also does this by itself as its first action, CLAUDE.md 2.1).
    It creates `tmpAI/coordinator/<session id>`; from then on the hook refuses Edit/Write by that session (writes under `tmpAI/` stay allowed). Workers are not blocked.
 3. Describe the work. The coordinator splits it, orders it, dispatches, reviews, merges, reports.
@@ -78,7 +78,7 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 
 ## 6. Check that the guard works (once, after a restart)
 
-1. Restart the Claude session (hooks load at start). Choose Fable, type `-coordinate`.
+1. Restart the Claude session (hooks load at start). Type `-coordinate`.
 2. Ask it to edit any `.py` file itself: it must be refused with "Coordinator mode...". Ask for the same through a builder: it must work.
 3. If the coordinator is refused but a worker is also refused, the hook cannot tell them apart: tell Claude, and remove the `hooks` block of `settings.json` until fixed.
 4. Already verified on 2026-11-14 with `claude -p` in a throwaway project (fixed session id, marker present): a main-thread call has no `agent_id` and a subagent's call has one; the coordinator's `pytest`, Write outside `tmpAI/`, generic agent without model, and Fable worker were refused; its `echo`, a haiku agent and the named workers ran; a worker's own `pytest` was not blocked; `scout` ran on haiku and `builder` on sonnet; `CLAUDE_CODE_SUBAGENT_MODEL` set in `settings.json` made a generic agent run on the named model (control without it ran on the session model). What is not tested: the VS Code extension itself (the same hooks and settings are read, but only a live session proves it: steps 1-3 above).
@@ -93,7 +93,7 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 
 - **Waiting for a process (owner's order, channel block M625; found 2026-11-23: nine loops, 14 to 19 hours old).** An agent that waits for a process never loops on `pgrep -f <pattern>`: the pattern is in the loop's own command line, so the loop matches itself and never ends. It waits on the process id it started (`wait <PID>`, or `while kill -0 <PID> 2>/dev/null; do sleep 10; done`), or runs the command in the foreground, or uses the harness's own background notification. Every waiting loop has an upper time limit (`timeout`). Before it reports, an agent checks that it leaves no process behind and says so in its report. The brief of every worker that runs something says this.
 
-- **The controls before a merge, and the nightly run (Eve, 2026-11-29, ledger `D-0798`; it replaces the rule of 2026-11-28, channel block M741).** A builder runs only the tests of its brief plus the lint check, to save quota and credits. Before each merge to `dev` a `reviewer` runs, in the branch's checkout: (1) the full headless suite (through the runner with `--heavy`), and (2) the browser files that `assets/scripts/select_browser_tests.py --affected-by dev..HEAD` selects for the change plus its fixed smoke set (`rules_verification_testing.md` section 8 has the command, what the script selects and when it takes the whole list); the fixes the run calls for are made before the merge, not after. The coordinator decides, for each build, when this run happens: early when the next build depends on this one, otherwise at the end. The full browser list (about 2 hours) runs on `dev` once a night (`assets/scripts/build_browser_map.py`, which also refreshes the map the selection reads) and before the demo; it is one heavy task (`.claude/workflows/eve-test-env.md`), so the coordinator starts no other heavy task while it runs. A failure found at night stops new merges until it is fixed: the coordinator reads the night's result first, dispatches the fix, and merges nothing else before the fix is merged and the failing file passes again.
+- **The controls before a merge, and the full run (Eve, 2026-11-29, ledger `D-0798`; it replaces the rule of 2026-11-28, channel block M741).** A builder runs only the tests of its brief plus the lint check, to save quota and credits. Before each merge to `dev` a `reviewer` runs, in the branch's checkout: (1) the full headless suite (through the runner with `--heavy`), and (2) the browser files that `assets/scripts/select_browser_tests.py --affected-by dev..HEAD` selects for the change plus its fixed smoke set (`rules_verification_testing.md` section 8 has the command, what the script selects and when it takes the whole list); the fixes the run calls for are made before the merge, not after. The coordinator decides, for each build, when this run happens: early when the next build depends on this one, otherwise at the end. The full browser list (about 2 hours) runs on `dev` at any time of day (D-1011), and once at the end of a build (`assets/scripts/build_browser_map.py`, which also refreshes the map the selection reads); it is one heavy task (`.claude/workflows/eve-test-env.md`), so the coordinator starts no other heavy task while it runs. A failure found in that run stops new merges until it is fixed: the coordinator reads the result first, dispatches the fix, and merges nothing else before the fix is merged and the failing file passes again.
 
 ## 8. Briefs do not quote decisions (Eve, 2026-11-29, `D-0791`)
 
@@ -103,7 +103,7 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 
 Purpose: a document that replaces decisions or rules is what everybody works from afterwards, so a sentence in it that is wrong or that nobody decided becomes the rule without Eve seeing it. Which documents: the decision records and build rules (the ADR log, the rule files, the design pages and the ledger), not the user documentation. Rule: before Eve sees such a document, an agent on a different model than the writer checks every sentence against the code and the decision ledger, and adds a list of what it could not confirm. Eve gets the document together with that list.
 
-## 8. New session or compact? (written 2026-11-25 for Eve; a rule of thumb from practice, not measured)
+## 9. New session or compact? (written 2026-11-25 for Eve; a rule of thumb from practice, not measured)
 
 In VS Code the model and effort of the session are the ones chosen in the drop-down. The `model` and `effort` in `.claude/agents/coordinator.md` apply only to `claude --agent coordinator` on the command line. Any model can coordinate: type `-coordinate` once at the start of a session (only a Fable session does it by itself). No worker is ever Fable.
 
@@ -121,9 +121,8 @@ Before ending or compacting, a scribe brings these up to date (the standing rule
 2. `.claude/tasks/tasks.md`: the status of the tasks.
 3. `tmpAI/coordinator/progress_<date>.md`: one screen: done, running (worktree and branch), next.
 4. `tmpAI/agent_channel.md`: your row of "Working on now" and the messages you handled.
-5. Big picture: `.claude/design/studies/whole_picture_2026-11/WHOLE_PICTURE.md`.
 
-A new session starts by reading, in this order: CLAUDE.md section 3.1 files, the top of the handoff, the progress note, the channel. Do not read the whole handoff: it is very large (316 KB on 2026-11-25), which makes a fresh session expensive; cleaning it is the owner's job (CLAUDE.md, trigger `-handoff`).
+A new session starts by reading, in this order: CLAUDE.md section 3.1 files, the top of the handoff, the progress note, the channel. Do not read the whole handoff: it is very large, which makes a fresh session expensive; cleaning it is the owner's job (CLAUDE.md, trigger `-handoff`).
 
 ### Panel viewpoints on Opus, and measuring (Eve, 2026-11-25)
 - The `panel-*` agents run on Sonnet by default and have web search. A call may name `model: opus` for them (the guard allows it for these four only); Opus is an explicit choice of Eve, so when a brief does not name the model, the coordinator asks. Never Fable.

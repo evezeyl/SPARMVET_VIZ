@@ -68,10 +68,17 @@ REMOVED_APP_FEATURES_KEYS = {
     "ui_title": "the banner of a recipe is its info.ui_label; to hide it write show_recipe_name: false in the branding block of the deployment file",
 }
 
-# keys removed from the blueprint_agent block of an app features file: old -> what to write now (BP-S16c, D-1157; PROVISIONAL words)
+# keys removed from the blueprint_agent block of an app features file: old -> (why it is gone, '' when the fix says it all; what to write now)
+# (BP-S16c, D-1157; D-1857: a deployment never gives an API key that others use; PROVISIONAL words)
+_OWN_KEY = ("each person types their own API key in the Claude tab of BLUEPRINT, or, where the deployment says users: one, uses their own Claude login "
+            "(backends: [claude_cli])")
 REMOVED_BLUEPRINT_AGENT_KEYS = {
-    "backend": "write backends, the list of the allowed backends, for example backends: [claude_cli] or [claude_api]; for a helper that is off write "
-               "enabled: false",
+    "backend": ("", "write backends, the list of the allowed backends, for example backends: [claude_cli] or [claude_api]; for a helper that is off write "
+                    "enabled: false"),
+    "key": ("it let a deployment give its own API key to everyone who uses it, and a deployment gives no key that others use: each person gives their own",
+            _OWN_KEY),
+    "api_key_env": ("it named the variable of the deployment's own API key, and a deployment gives no key that others use: each person gives their own",
+                    _OWN_KEY),
 }
 
 # keys inside the flags block of an app features file: old -> new
@@ -210,11 +217,11 @@ def renamed_app_features_key_errors(config: dict, where: str) -> list[Deployment
                 reference=_REF,
             ))
     agent = config.get("blueprint_agent")
-    for old, instead in REMOVED_BLUEPRINT_AGENT_KEYS.items():
+    for old, (why, instead) in REMOVED_BLUEPRINT_AGENT_KEYS.items():
         if isinstance(agent, dict) and old in agent:
             errors.append(DeploymentError(
                 component="AppFeaturesValidator",
-                problem=f"The key blueprint_agent.{old} was removed.",
+                problem=f"The key blueprint_agent.{old} was removed" + (f": {why}." if why else "."),
                 location=f"blueprint_agent.{old} in {where}",
                 fix=f"Delete the line '{old}' from the blueprint_agent block of {where}; {instead}.",
                 who="operator", reference=_REF,

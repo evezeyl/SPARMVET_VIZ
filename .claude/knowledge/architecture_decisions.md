@@ -2970,6 +2970,8 @@ class AgentAdapter(Protocol):
 | `LocalModelAdapter` | `"local"` | 3 (air-gapped) | None | Yes | Calls Ollama / LM Studio compatible endpoint configured via `endpoint:` in persona template. Required for fully offline deployments (NVI internal, classified networks). |
 | `DisabledAdapter` | `"disabled"` | always | n/a | n/a | Graceful degradation when `blueprint_agent_enabled: false`, when `claude` CLI is missing/logged-out, when API key is unset, or when adapter initialisation otherwise fails. Returns sentinel responses; UI hides the chat panel and renders an info banner explaining why. |
 
+> **Superseded in part (D-1857, 2026-12-24):** no key of a deployment. `api_key_env` of the block below and the `ANTHROPIC_API_KEY` variable as the authentication of `claude_api` are removed; each person gives their own key.
+
 **Streaming:** All backends are buffered (full response delivered as one block). Token-by-token streaming is **explicitly deferred** — see §9. The UI shows a "thinking…" indicator during in-flight turns. Dropping streaming simplifies adapter implementation, makes the three backends interchangeable from the UI's perspective, and matches the conversational tempo of manifest design (turns are minutes apart, not seconds).
 
 **Selection cascade:** persona template declares `blueprint_agent.backend`. Bootloader instantiates the adapter at startup. If the configured adapter cannot initialise (missing API key, missing endpoint, missing CLI binary, `claude` CLI not logged in), the bootloader falls back to `DisabledAdapter` and logs a warning — startup is never blocked by an agent misconfiguration. `ClaudeCliAdapter.__init__` runs `claude --version` and `claude --status` (or equivalent auth probe) before reporting itself ready.
@@ -2989,7 +2991,7 @@ blueprint_agent:
   enabled: true
   backend: "claude_cli"            # claude_cli | claude_api | local | disabled
   model: "claude-opus-4-7"         # claude_api only; ignored by other backends
-  api_key_env: "ANTHROPIC_API_KEY" # claude_api only
+  api_key_env: "ANTHROPIC_API_KEY" # removed, D-1857: refused at start
   endpoint: null                   # local only — full URL incl. port
   instructions_file: "config/ui/agents/blueprint_default.md"  # system prompt path
   gallery_awareness: false         # reserved flag, Phase 1 = false

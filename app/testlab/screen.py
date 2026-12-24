@@ -28,11 +28,13 @@ from __future__ import annotations
 import html
 import json
 import re
+from pathlib import Path
 from typing import Any, Optional
 
 from shiny import module, reactive, render, ui
 
 from app.testlab import words
+from app.testlab import first_lines
 from app.testlab.choices import choices_of
 from app.testlab.model import LIBRARY_REFUSALS, ZIP_NAME, FileEntry, FileRefused, ItemView, NeedsConfirm, PrepareModel, StaleItem, NO_ID
 from app.testlab.model import ENCODINGS, SEPARATORS, EXCEL_SUFFIXES, TEXT_SUFFIXES
@@ -222,18 +224,28 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         given = input.files()
         if not given:
             return
-        problems, added = [], 0
-        for f in given:
+        problems, added, replaced = [], 0, []
+        names = [Path(f["name"]).name for f in given]
+        twice = sorted({n for n in names if names.count(n) > 1})
+        problems += [words.same_name_in_one_pick(n) for n in twice]
+        for f, name in zip(given, names):
+            if name in twice:
+                continue
             try:
+                there = name in {x.name for x in model.files}
                 with open(f["datapath"], "rb") as handle:
-                    model.add(f["name"], handle.read())
-                added += 1
+                    entry = model.add(f["name"], handle.read())
+                if there:
+                    replaced.append(words.replaced(entry.name, entry.replaced_gone, entry.replaced_had_choices))
+                else:
+                    added += 1
             except (FileRefused,) + LIBRARY_REFUSALS as error:
                 problems.append(str(error))
             except OSError as error:
                 problems.append(words.could_not_read(f["name"], str(error)))
         step.set("files")
-        say((" ".join(problems) if problems else words.added(added)), "bad" if problems else "ok")
+        done = ([words.added(added)] if added else []) + replaced
+        say(" ".join(done + problems), "bad" if problems else "ok")
         changed()
 
     @reactive.effect
@@ -297,6 +309,11 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     @reactive.event(input.similar)
     def _similar_value():
         attempt(lambda: model.set_similar_threshold(input.similar()))
+
+    @reactive.effect
+    @reactive.event(input.numbers_check)
+    def _numbers_check():
+        attempt(lambda: model.set_numbers_check(input.numbers_check()))
 
     @reactive.effect
     @reactive.event(input.change_files)
@@ -460,12 +477,18 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                 parts.append(ui.div(words.encoding_line(entry.encoding, entry.separator), class_="spv-tl-note"))
             if entry.warning:
                 parts.append(ui.div(entry.warning, class_="spv-tl-bad"))
+            # read now, with what is named (else what is proposed): never an old preview beside a new choice
+            parts.append(first_lines.from_file(entry.path, name, entry.encoding or entry.proposed_encoding, entry.separator or entry.proposed_separator, open_=True,
+                                               proposed=not (entry.encoding and entry.separator)))
         else:
             boxes = "".join(f'<label class="spv-tl-lab"><input type="checkbox" data-sheet="{_e(t.sheet)}"{" checked" if t.sheet in entry.ticked else ""}'
                             f'{" disabled" if locked else ""} onchange="{_e(_send(ns("sheets"), "{name: " + json.dumps(name) + ", sheets: Array.from(this.closest(\".spv-tl-filecard\").querySelectorAll(\"[data-sheet]\")).filter(function(b){return b.checked;}).map(function(b){return b.dataset.sheet;})}"))}"> '
                             f'{_e(t.sheet)}</label>' for t in entry.workbook.tables)
             parts.append(ui.div(ui.span(words.SHEETS_TO_READ, class_="spv-tl-note"), ui.HTML(boxes), class_="spv-tl-row"))
             parts.append(ui.div(model.sheet_summary(name), class_="spv-tl-note"))
+            for t in entry.workbook.tables:
+                if t.sheet in entry.ticked:
+                    parts.append(first_lines.box(f"{name} ({t.sheet})", t.headers, t.rows, excel=True))
             if entry.workbook.empty_sheets:
                 parts.append(ui.div(words.empty_sheets(entry.workbook.empty_sheets), class_="spv-tl-note"))
         if entry.error:
@@ -501,10 +524,13 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         value = model.similar_threshold
         # `input` moves the number beside the slider while it is dragged; `change` (the release) is the only event that is sent, so the set is checked once
         send = _CHECKING + _send(ns("similar"), "this.value")
+        numbers = _CHECKING + _send(ns("numbers_check"), "this.checked")
         return ui.HTML(f'<div class="spv-tl-similar"><label class="spv-tl-lab" for="{_e(ns("similar_range"))}">{_e(words.SIMILAR_LABEL)}</label> '
                        f'<input type="range" id="{_e(ns("similar_range"))}" min="{low}" max="{high}" step="{step_size}" value="{value}" '
                        f'oninput="this.nextElementSibling.textContent=Number(this.value).toFixed(2);" onchange="{_e(send)}">'
-                       f'<output class="spv-tl-lab">{value:.2f}</output><div class="spv-tl-note">{_e(words.SIMILAR_HELP)}</div></div>')
+                       f'<output class="spv-tl-lab">{value:.2f}</output><div class="spv-tl-note">{_e(words.SIMILAR_HELP)}</div>'
+                       f'<label class="spv-tl-lab"><input type="checkbox" id="{_e(ns("numbers_box"))}"{" checked" if model.numbers_check else ""} '
+                       f'onchange="{_e(numbers)}"> {_e(words.NUMBERS_CHECK_LABEL)}</label><div class="spv-tl-note">{_e(words.NUMBERS_LIMITS)}</div></div>')
 
     @render.ui
     def files_view():

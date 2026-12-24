@@ -1,4 +1,4 @@
-"""The deployment keys of BLUEPRINT's Claude helper: `users`, `backends`, `key` and their rules at start (slice BP-S16c; D-1146, D-1152, D-1157, D-1300: the command line on a deployment that does not say `users: one` switches the helper off and says why, it no longer stops the start).
+"""The deployment keys of BLUEPRINT's Claude helper: `users`, `backends` (and the removed keys `key`, `api_key_env`, D-1857) and their rules at start (slice BP-S16c; D-1146, D-1152, D-1157, D-1300: the command line on a deployment that does not say `users: one` switches the helper off and says why, it no longer stops the start).
 
 Each rule is shown to fail: the validator is run on small files the test writes, and on the real shipped files.
 """
@@ -11,7 +11,7 @@ from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder,
                                          HelperPreferences)
 from app.modules.app_features_validator import AppFeaturesValidator
 from app.modules.renamed_keys import renamed_app_features_key_errors
-from app.shared.helper_deployment import allowed_backends, backends_problem, effective_users, helper_off_reason, key_problem, users_problem
+from app.shared.helper_deployment import allowed_backends, backends_problem, effective_users, helper_off_reason, users_problem
 
 REPO = Path(__file__).resolve().parents[2]
 V = AppFeaturesValidator()
@@ -69,9 +69,28 @@ def test_a_block_with_backends_and_no_old_key_is_not_refused():
     assert renamed_app_features_key_errors({"blueprint_agent": None}, "f.yaml") == []
 
 
-@pytest.mark.parametrize("value, ok", [("deployment", True), ("Deployment", False), (True, False), (None, False)])
-def test_key_values(value, ok):
-    assert (key_problem(value) == "") is ok
+@pytest.mark.parametrize("name, value", [("key", "deployment"), ("key", "typed"), ("key", None), ("api_key_env", "ANTHROPIC_API_KEY"),
+                                         ("api_key_env", None)])
+def test_a_file_that_still_names_a_key_of_the_deployment_is_refused_in_one_line(name, value):
+    """D-1857: a deployment never gives a key that others use. The one line says what was there, why it is gone and that each person gives their own key."""
+    errors = renamed_app_features_key_errors({"blueprint_agent": {"backends": [BACKEND_API], name: value}}, "old.yaml")
+    assert len(errors) == 1, errors
+    problem, fix = errors[0].problem, errors[0].fix
+    assert f"blueprint_agent.{name} was removed" in problem and "each person gives their own" in problem and "no key that others use" in problem
+    assert "\n" not in problem and f"Delete the line '{name}'" in fix and "Claude tab" in fix
+    assert f"blueprint_agent.{name}" in errors[0].location and "old.yaml" in errors[0].location
+
+
+@pytest.mark.parametrize("line", ["  key: deployment\n", "  api_key_env: SOME_VARIABLE\n"])
+def test_the_app_does_not_start_on_an_app_features_file_that_names_a_key_of_the_deployment(tmp_path, monkeypatch, capsys, line):
+    from app.src.bootloader import Bootloader
+    boot = _bootloader(tmp_path, monkeypatch, users="many")
+    path = tmp_path / "old.yaml"
+    path.write_text("flags: {blueprint_enabled: true, blueprint_agent_enabled: true}\nblueprint_agent:\n  backends: [claude_api]\n" + line)
+    with pytest.raises(SystemExit):
+        boot.set_app_features(str(path))
+    said = capsys.readouterr()
+    assert "was removed" in said.out + said.err and "each person gives their own" in said.out + said.err
 
 
 # --- the rules at start ------------------------------------------------------------------------------------------------------------------------
@@ -171,21 +190,6 @@ def test_a_bad_backends_line_is_refused_without_the_deployment_file_too():
     assert len(V.validate(template, path)) == 1
 
 
-def test_a_bad_key_line_is_refused():
-    errors = _errors({"users": "many"}, backends=[BACKEND_API], key="typed")
-    assert len(errors) == 1 and "key" in errors[0].location
-
-
-def test_key_deployment_is_allowed_on_many_and_on_one():
-    assert _errors({"users": "many"}, backends=[BACKEND_API], key="deployment") == []
-    assert _errors({"users": "one"}, backends=[BACKEND_API], key="deployment") == []
-
-
-def test_key_deployment_without_the_api_backend_only_warns(capsys):
-    assert _errors({"users": "one"}, backends=[BACKEND_CLI], key="deployment") == []
-    assert "never used" in capsys.readouterr().out
-
-
 def test_without_the_deployment_file_the_rules_that_need_it_are_skipped():
     template, path = _template(backends=[BACKEND_CLI])
     assert V.validate(template, path) == []                                                # a check of the file alone, as before
@@ -268,7 +272,7 @@ def test_every_shipped_deployment_passes_the_helper_rules_with_its_own_app_featu
 
 # --- the helper's own side ---------------------------------------------------------------------------------------------------------------------
 
-GOOD = {"enabled": True, "model": MODEL, "api_key_env": "MY_KEY"}
+GOOD = {"enabled": True, "model": MODEL}
 
 
 def test_the_command_line_is_never_allowed_on_many_at_the_helper_either():
@@ -287,7 +291,6 @@ def test_backends_gives_the_list_and_many_with_the_api_is_on():
 @pytest.mark.parametrize("block, users, words", [
     (dict(GOOD, backends=[]), "one", "backends is empty"),
     (dict(GOOD, backends=["claude_apii"]), "one", "not an allowed backend"),
-    (dict(GOOD, backends=[BACKEND_API], key="mine"), "one", "key:"),
     (dict(GOOD, backends=[BACKEND_API]), "several", "users:"),
 ])
 def test_a_bad_key_turns_the_helper_off_with_the_plain_reason(block, users, words):
@@ -306,9 +309,9 @@ def test_the_keyring_is_offered_on_one_only_and_not_when_the_helper_is_off():
     missing = deployment_helper(True, dict(GOOD, backends=[BACKEND_API]))
     assert one.keyring_offered and not many.keyring_offered and not missing.keyring_offered
     assert not deployment_helper(False, GOOD, users="one").keyring_offered
-    assert key_holder(one, keyring_module=Keyring(), environ={}).key() == "remembered"
+    assert key_holder(one, keyring_module=Keyring()).key() == "remembered"
     for deployment in (many, missing):
-        holder = key_holder(deployment, keyring_module=Keyring(), environ={})
+        holder = key_holder(deployment, keyring_module=Keyring())
         assert holder.key() is None and holder.source() is None
         holder.type_key("sk-typed")
         with pytest.raises(KeyringNotOffered):
@@ -317,22 +320,9 @@ def test_the_keyring_is_offered_on_one_only_and_not_when_the_helper_is_off():
             holder.forget_remembered()
 
 
-def test_the_deployment_key_is_used_only_when_the_deployment_says_key_deployment():
-    environ = {"MY_KEY": "sk-deployment"}
-    said = deployment_helper(True, dict(GOOD, backends=[BACKEND_API], key="deployment"), users="many")
-    silent = deployment_helper(True, dict(GOOD, backends=[BACKEND_API]), users="many")
-    assert said.deployment_variable == "MY_KEY" and silent.deployment_variable is None
-    assert key_holder(said, environ=environ).key() == "sk-deployment" and key_holder(said, environ=environ).source() == "deployment"
-    assert key_holder(silent, environ=environ).key() is None
-    typed = key_holder(said, environ=environ)
-    typed.type_key("sk-typed")
-    assert typed.key() == "sk-typed"                                                         # the person's own key comes first
-    assert deployment_helper(False, GOOD, users="one").deployment_variable is None
-
-
 def test_the_two_levels_still_make_an_adapter_only_when_both_are_on_on_many_with_the_api():
     deployment = deployment_helper(True, dict(GOOD, backends=[BACKEND_API]), users="many")
-    adapter = make_adapter(deployment, HelperPreferences(on=True), key_holder(deployment, environ={}), client_factory=lambda **k: object())
+    adapter = make_adapter(deployment, HelperPreferences(on=True), key_holder(deployment), client_factory=lambda **k: object())
     assert adapter is not None
 
 

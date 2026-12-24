@@ -30,7 +30,7 @@ is empty (nothing but invisible characters and spaces) is not grouped, as a miss
 `RULES_VERSION` number; the length of the group id (10 hex characters).
 
 # @deps
-# provides: function:variant_groups, function:similar_pairs, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
+# provides: function:variant_groups, function:similar_pairs, function:differ_only_in_numbers, function:numbers_typing_error, function:numbers_pair_suggested, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
 # consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/utils/src/utils/id_completion.py, libs/utils/tests/test_value_variants.py, libs/utils/tests/test_lookalike_kinds.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md (6.1), .claude/knowledge/decision_ledger.md (D-1161)
 # @end_deps
@@ -47,7 +47,7 @@ from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # Bumped when a key function, a kind or the order of the kinds changes; written in every decision record beside unicodedata.unidata_version.
-RULES_VERSION = 4
+RULES_VERSION = 5
 
 # strongest first
 INVISIBLE_OR_FORM = "invisible_or_form"
@@ -240,18 +240,63 @@ class SimilarFound:
 
 @dataclass(frozen=True)
 class SimilarResult:
-    """`pairs` strongest ratio first; `compared` is how many pairs were looked at; `skipped` is a plain sentence when there were too many to compare (then no pair is given)."""
+    """`pairs` strongest ratio first; `compared` is how many pairs were looked at; `skipped` is a plain sentence when there were too many to compare (then no pair is given).
+    `numbers_only` are the pairs that differ only in their numbers and are left out (they do not meet `numbers_pair_suggested`, or the check is off), however alike they are;
+    each is `(first, second)`, sorted."""
     pairs: Tuple[SimilarFound, ...] = ()
     compared: int = 0
     skipped: Optional[str] = None
+    numbers_only: Tuple[Tuple[str, str], ...] = ()
+
+
+_DIGIT_RUN = re.compile(r"\d+")
+_DIGIT = re.compile(r"\d")
+
+
+def _ascii_digits(text: str) -> str:
+    """The same text with every decimal digit of any script written as 0 to 9, so that numbers are compared as numbers (a full-width `1` is a `1`)."""
+    return _DIGIT.sub(lambda m: str(int(m[0])), text)
+
+
+def differ_only_in_numbers(first: str, second: str) -> bool:
+    """True when the two ids are written the same except for the numbers in them (`sample_2023_001`, `sample_2023_002`). The same number written differently (`S1`, `S01`,
+    a full-width digit) is not this case: the numbers are equal."""
+    a, b = _ascii_digits(cleaned(first)), _ascii_digits(cleaned(second))
+    if _DIGIT_RUN.sub("\0", a) != _DIGIT_RUN.sub("\0", b):
+        return False
+    return [n.lstrip("0") for n in _DIGIT_RUN.findall(a)] != [n.lstrip("0") for n in _DIGIT_RUN.findall(b)]
+
+
+def numbers_typing_error(first: str, second: str) -> bool:
+    """True when two ids that differ only in their numbers look like a typing error: the same length, and exactly one digit is different or two neighbouring digits are
+    swapped. Digits on the two sides of a separator are not neighbours; a digit too many or too few is not this case."""
+    if not differ_only_in_numbers(first, second):
+        return False
+    a, b = _ascii_digits(cleaned(first)), _ascii_digits(cleaned(second))
+    if len(a) != len(b):
+        return False
+    at = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+    if not all(a[i].isdigit() and b[i].isdigit() for i in at):
+        return False
+    return len(at) == 1 or (len(at) == 2 and at[1] == at[0] + 1 and a[at[0]] == b[at[1]] and a[at[1]] == b[at[0]])
+
+
+def numbers_pair_suggested(first: str, second: str, first_in: Collection[str], second_in: Collection[str]) -> bool:
+    """The one rule for a pair that differs only in its numbers, used by TEST_LAB and HOME's warning: it is suggested, as a guess, only when neither id has a match (each is
+    in one table only, and not in the same one) and the numbers look like a typing error (`numbers_typing_error`)."""
+    a, b = frozenset(first_in), frozenset(second_in)
+    return len(a) == 1 and len(b) == 1 and a != b and numbers_typing_error(first, second)
 
 
 def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[str], group_of: Optional[Mapping[str, Collection[str]]] = None,
-                  threshold: Optional[float] = None, cap: Optional[int] = None) -> SimilarResult:
+                  threshold: Optional[float] = None, cap: Optional[int] = None, numbers_check: bool = True) -> SimilarResult:
     """The similar spellings: ids that are missing from at least one file (table) of the set, against the ids of the other files; the measure is `difflib`'s ratio of
-    the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair of two ids that are both present in
-    every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered. Only ids with no match in another file
-    are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
+    the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair that meets `numbers_pair_suggested` is offered whatever
+    the threshold, when `numbers_check` is on. A pair of two ids that are both present in
+    every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered. A pair that differs only in its numbers is
+    offered only when `numbers_pair_suggested` says so and `numbers_check` is on (the user of TEST_LAB may turn it off); else it is listed in `numbers_only`, whatever
+    `threshold` is: the count must say what was left out. Only ids
+    with no match in another file are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
 
     `found_in` maps each value to the files (tables) it is in; `universe` is every file of the set. With fewer than two files nothing is compared. This is the one
     definition of the kind: TEST_LAB (`test_lab.cleaning`) and HOME's id warning both call it (D-1161)."""
@@ -271,7 +316,9 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     key1 = {v: cleaned(v) for v in values}
     key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
     cand_set = set(candidates)
-    out, compared = [], 0
+    # two ids can differ only in their numbers only when they are the same text apart from the numbers: a cheap test before the rule
+    shape = {v: _DIGIT_RUN.sub("\0", _ascii_digits(k)) for v, k in key1.items()}
+    out, compared, numbers_only = [], 0, []
     for c in candidates:
         sm = difflib.SequenceMatcher(None, autojunk=False)
         sm.set_seq2(key1[c])
@@ -285,9 +332,15 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
             if set(group_of.get(c, ())) & set(group_of.get(o, ())):
                 continue                                     # already offered as a group
             compared += 1
+            typo = False
+            if shape[c] == shape[o] and differ_only_in_numbers(c, o):
+                typo = numbers_check and numbers_pair_suggested(c, o, seen_in[c], seen_in[o])
+                if not typo:
+                    numbers_only.append(tuple(sorted((c, o))))       # before the value is looked at: every left-out pair is counted
+                    continue
             ratio = 0.0
             sm.set_seq1(key1[o])
-            if sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold:
+            if typo or (sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold):
                 ratio = sm.ratio()
             if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted
                 if tok is None:
@@ -295,14 +348,14 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
                     tok.set_seq2(key2[c])
                 tok.set_seq1(key2[o])
                 ratio = max(ratio, tok.ratio())
-            if ratio >= threshold:
+            if typo or ratio >= threshold:
                 first, second = sorted((c, o))
                 out.append((ratio, first, second))
     found = []
     for ratio, first, second in sorted(out, key=lambda x: (-x[0], x[1], x[2])):
         one = len(first) == len(second) and sum(1 for x, y in zip(first, second) if x != y) == 1
         found.append(SimilarFound(first, second, round(ratio, 4), one))
-    return SimilarResult(tuple(found), compared)
+    return SimilarResult(tuple(found), compared, numbers_only=tuple(sorted(numbers_only)))
 
 
 # Excel turns a name such as `SEPT2` or `MARCH1` into a date and shows it as `2-Sep` or `1-Mar` (a date format with a day and a month and no year). Month names in English

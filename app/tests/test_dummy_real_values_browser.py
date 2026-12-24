@@ -154,7 +154,7 @@ def test_what_is_chosen_for_the_second_file_is_done_to_the_second_file(page: Pag
     """Invented, linked and picked, each on a column of the SECOND file: a choice read for the first file only would send real values out."""
     _upload_dummy(page, shiny_app, tmp_path)
     _pick(page, "tl_dummy_inv_1", "owner")
-    page.locator("#tl_dummy_options_ui details summary").nth(1).click()
+    page.locator("#tl_dummy_options_ui details summary", has_text="belong together").nth(1).click()
     _pick(page, "tl_dummy_g_1_0", "farm")
     _pick(page, "tl_dummy_g_1_0", "county")
     meta = _generate(page, 22)["meta_dummy.tsv"]
@@ -168,7 +168,7 @@ def test_what_is_chosen_for_the_second_file_is_done_to_the_second_file(page: Pag
 def test_linked_columns_keep_the_real_combinations(page: Page, shiny_app: ShinyAppProc, tmp_path, linked):
     _upload_dummy(page, shiny_app, tmp_path)
     if linked:
-        page.locator("#tl_dummy_options_ui details summary").first.click()
+        page.locator("#tl_dummy_options_ui details summary", has_text="belong together").first.click()
         _pick(page, "tl_dummy_g_0_0", "species")
         _pick(page, "tl_dummy_g_0_0", "genus")
     files = _generate(page, 31)

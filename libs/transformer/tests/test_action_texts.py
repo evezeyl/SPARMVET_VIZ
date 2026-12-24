@@ -48,3 +48,12 @@ def test_no_help_says_todo():
     for action, helps in PARAMETER_HELP.items():
         for parameter, text in helps.items():
             assert "TODO" not in text, f"{action}.{parameter}"
+
+
+def test_the_help_says_what_changes_a_value_without_saying_so():
+    cast = PARAMETER_HELP["polars_cast"]
+    for words in ("loses the time", "every number but 0", "16777217 becomes 16777216"):
+        assert words in cast["dtype"]
+    assert "nothing counts or names it" in cast["strict"]
+    assert "NaN, not a number, counts as the largest" in SUMMARIES["polars_rank"]
+    assert "halfway goes to the even one" in SUMMARIES["polars_round"]

@@ -40,4 +40,3 @@ Order of work (Eve): design first (science and software), review and agree, mech
 - Rules: `.claude/rules/` (master index `workspace_standard.md`; tests `rules_verification_testing.md`; data engine `rules_data_engine.md`; environment `rules_runtime_environment.md`).
 - Decisions: `.claude/knowledge/architecture_decisions.md` (an ADR is never violated without a superseding one).
 - Tests and verification commands: `rules_verification_testing.md` section 8 (headless baseline and browser gate).
-- Map of every file of `.claude`: `.claude/INDEX.md`.

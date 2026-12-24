@@ -17,7 +17,6 @@ deps:
 - **VENV Enforcement:** All execution MUST occur exclusively within the `./.venv/bin/python` environment at the project root.
 - **Verification Rule:** Do NOT repeatedly re-run virtual environment checks if the status is already known to be successfully locked.
 - **Execution Authority**: ALL commands must prefix with `./.venv/bin/python`. Using the system `python3` is strictly PROHIBITED.
-- **Path Map**: Use `tree.txt` in the root as the primary filesystem reference. Do not run `ls -R` or `find` commands to discover the project structure.
 
 ## 2. Directory Governance (The Master Root)
 
@@ -36,7 +35,6 @@ The following paths in the project root are the **ONLY Authorized** core operati
 - **`./.claude/design/studies/`**: studies (a subfolder per study) that are ongoing or that a decision rests on; a study whose result becomes definitive design is moved to `./.claude/design/` (Eve, 2026-11-21, ledger `D-0419`, `D-0421`). `./tmpAI/` and `./tmp/` are scratch: no permanent document stays only there. [The folder exists (checked 2026-12-02). Its subfolders are `demo_upload_study_2026-11`, `full_join_follow`, `lineage_scope_2026-11`, `scratch_records_2026-11`, `sessions_bring_their_data`, `staruml_text_practice`, `status_2026-11` and `whole_picture_2026-11` (the folders tracked in git on 2026-12-02). Which of them move to `./.claude/design/` is not yet decided (item 9 of `FOR_EVE/QUESTIONS.md`).]
 - **`./docs/`**: The absolute single source of truth for all human-facing project knowledge, diagrams, and API boundaries.
 - **`./.claude/outdated/`**: the archive of old rules and documents (ledger D-0769, D-0770). Agents do not read it as current rules: nothing there is a rule, a decision or an instruction; the live files win (`.claude/outdated/README.md`).
-- **Zero-Discovery Rule**: The agent must NOT perform "exploratory" reads. If a file is not in `tree.txt` or the `Master Index`, halt and ask the user.
 - **Context Loading**: Upon initialization, the agent MUST read the `Master Index` (workspace_standard.md) before any other action.
 
 ## 3. Modular Monorepo & Editable Packages (ADR-011 / ADR-016)

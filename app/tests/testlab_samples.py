@@ -18,14 +18,14 @@ NO_BREAK = chr(0xA0)
 
 
 def metadata_text() -> str:
-    rows = [("S001", "NO", "2021"), ("S002 ", "NO", "2021"), ("S003", "SE" + ZERO_WIDTH, "2022"), ("S004", "SE", "2022"), ("S005", "DK", "2022"), ("S006", "DK", "2023"),
-            ("S007", "NO", "2023"), ("S007 ", "NO", "2023"), ("S008", "NO", "2023")]
+    rows = [("Saab", "NO", "2021"), ("Saac ", "NO", "2021"), ("Saad", "SE" + ZERO_WIDTH, "2022"), ("Saae", "SE", "2022"), ("Saaf", "DK", "2022"), ("Saag", "DK", "2023"),
+            ("Saah", "NO", "2023"), ("Saah ", "NO", "2023"), ("Saai", "NO", "2023")]
     return "sample_id\tcountry\tyear\n" + "".join("\t".join(r) + "\n" for r in rows) + "\n"
 
 
 def amr_text() -> str:
-    rows = [("S001", "ampicillin", "0,5", "Troms\u00f8"), ("S002", "ampicillin", "1,5", "Oslo"), ("S003", "ampicillin", "2,0", "Oslo"), ("S004", "tetracycline", "0,25", "\u00c5lesund"),
-            ("S-005", "tetracycline", "0,5", "Bergen"), ("S006", "tetracycline", "1,0", "Bergen"), ("S007", "ampicillin", "0,5", "Troms\u00f8"), ("s008", "ampicillin", "1,0", "A" + NO_BREAK + "B")]
+    rows = [("Saab", "ampicillin", "0,5", "Troms\u00f8"), ("Saac", "ampicillin", "1,5", "Oslo"), ("Saad", "ampicillin", "2,0", "Oslo"), ("Saae", "tetracycline", "0,25", "\u00c5lesund"),
+            ("S-aaf", "tetracycline", "0,5", "Bergen"), ("Saag", "tetracycline", "1,0", "Bergen"), ("Saah", "ampicillin", "0,5", "Troms\u00f8"), ("saai", "ampicillin", "1,0", "A" + NO_BREAK + "B")]
     return "sample_id;drug;mic;city\n" + "".join(";".join(r) + "\n" for r in rows)
 
 
@@ -50,6 +50,6 @@ def write_nothing_to_decide(folder) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     meta = folder / "meta.tsv"
     data = folder / "data.tsv"
-    meta.write_bytes("sample_id\tcountry\nS001\tNO\nS002\tSE\nS003\tDK\n".encode("utf-8"))
-    data.write_bytes("sample_id\tvalue\nS001\t1\nS002\t2\nS003\t3\n".encode("utf-8"))
+    meta.write_bytes("sample_id\tcountry\nSaab\tNO\nSaac\tSE\nSaad\tDK\n".encode("utf-8"))
+    data.write_bytes("sample_id\tvalue\nSaab\t1\nSaac\t2\nSaad\t3\n".encode("utf-8"))
     return {"meta.tsv": meta, "data.tsv": data}

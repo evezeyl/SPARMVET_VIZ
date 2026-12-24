@@ -115,3 +115,9 @@ def test_the_share_of_the_ids_that_meet_per_pair_of_files(tmp_path):
     assert dict(((one, other), (met, total)) for one, other, met, total in run.set_check().shares()) == {
         ("a.tsv", "b.tsv"): (2, 3), ("a.tsv", "c.tsv"): (1, 3), ("b.tsv", "a.tsv"): (2, 4), ("b.tsv", "c.tsv"): (1, 4), ("c.tsv", "a.tsv"): (1, 1),
         ("c.tsv", "b.tsv"): (1, 1)}
+
+
+def test_the_same_parts_in_another_order_is_not_asked_when_only_numbers_differ():
+    left_out: set = set()
+    assert mismatches.find({"1_2": frozenset("t"), "2_1": frozenset("u")}, {}, (), left_out) == ()
+    assert left_out == {("1_2", "2_1")}

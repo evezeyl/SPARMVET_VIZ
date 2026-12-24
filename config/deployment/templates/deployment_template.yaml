@@ -91,6 +91,14 @@ session_import:
   max_zip_mb: 500
   max_unpacked_mb: 2048
 
+# ─── Limits of a plot that depend on the computer (optional, key names PROVISIONAL) ───
+# plot_limits.density_rows: the most rows in ONE group of a density, a violin or a sina plot (default 50000; missing values are not counted).
+#   Every row is held in the memory with every point of the curve: 50000 rows take about 1.5 GB for a moment, 100000 rows more than 2 GB.
+#   A plot with a larger group is refused with a message that names the group, its rows and this key; no row is left out.
+#   Raise it only when the computer has the memory for it; lower it on a small one.
+# plot_limits:
+#   density_rows: 50000
+
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.
 # irida:
@@ -109,15 +117,17 @@ session_import:
 #   comparison_mode_enabled: rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
 #   comparison_mode_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start)
 #   data_analysis_recipe_edit_enabled: rule, if on: blueprint_enabled must be on (else the app does not start)
-#   data_ingestion_enabled: rule, if on: import_helper_enabled must be on (else this flag is ignored)
+#   data_ingestion_enabled: rule, if on: import_helper_enabled must be on (else this flag is ignored); when import_helper_enabled is on, metadata_ingestion_enabled must be on too (else the app does not start)
 #   export_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start); bundle_import_enabled has no effect
 #   import_helper_enabled: rule, if off: data_ingestion_enabled has no effect
 #   interactivity_enabled: rule, if off: comparison_mode_enabled must be off (else the app does not start); t3_sandbox_enabled and session_management_enabled have no effect
+#   metadata_ingestion_enabled: rule, if off: data_ingestion_enabled must be off while import_helper_enabled is on (else the app does not start)
 #   session_management_enabled: rule, if on: interactivity_enabled must be on (else this flag is ignored)
 #   session_management_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start); session_zip_import_enabled has no effect
 #   session_zip_import_enabled: rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)
 #   t3_sandbox_enabled: rule, if on: comparison_mode_enabled, session_management_enabled and export_enabled must be on (else the app does not start); interactivity_enabled must be on (else this flag is ignored); when interactivity_enabled is on, the right panel of HOME must have a visible audit_stack slot (else the app does not start)
 #   t3_sandbox_enabled: rule, if off: comparison_mode_enabled must be off (else the app does not start)
+#   test_lab_enabled: rule, if on: TEST_LAB brings its right panel (the standard one when none is written for it or it says visible: false)
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
 runtime:

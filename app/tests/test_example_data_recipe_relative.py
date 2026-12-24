@@ -75,7 +75,7 @@ def test_every_shipped_example_data_file_resolves_to_the_same_files_as_before(mo
             assert os.path.realpath(entry.path) == os.path.realpath(ROOT / expected), (rel, table, entry.path, expected)
             assert entry.from_project == expected, (rel, table)
             checked += 1
-    assert checked == 111
+    assert checked == 112
 
 
 def test_home_orchestrator_finds_the_same_files_for_the_shipped_templates(monkeypatch):

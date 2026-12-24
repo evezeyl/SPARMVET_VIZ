@@ -63,12 +63,28 @@ def empty_recipes_folder_message(folder, listed, settings_path) -> str:
 
 _BOOT_REF = ".claude/rules/rules_runtime_environment.md §1"
 
+# TEST_LAB brings its right panel (D-1888): the decisions of the open tool and Undo are in that panel, in the slot below.
+TESTLAB_RIGHT_FILE = Path(__file__).resolve().parents[2] / "config" / "ui" / "sidebars" / "testlab_standard_right.yaml"
+TESTLAB_DECISIONS_SLOT = "test_lab_decisions"
+
 
 @dataclass
 class SidebarConfig:
     """Resolved sidebar configuration for one workspace × side combination (ADR-073)."""
     visible: bool = True
     panels: list = field(default_factory=list)
+
+
+
+def _testlab_right_panel(written) -> "SidebarConfig":
+    """TEST_LAB's right panel when the lab is on (D-1888): the standard one when none is written or it says `visible: false`; a written one is kept,
+    and the decisions slot (with Undo) is added when it lacks it."""
+    if not written or not written.get("visible", True):
+        written = yaml.safe_load(TESTLAB_RIGHT_FILE.read_text(encoding="utf-8"))
+    panels = list(written.get("panels") or [])
+    if not any(isinstance(p, dict) and p.get("type") == TESTLAB_DECISIONS_SLOT for p in panels):
+        panels.append({"type": TESTLAB_DECISIONS_SLOT})
+    return SidebarConfig(visible=True, panels=panels)
 
 _RESOLUTION_LEVEL_LABELS = {
     1: "SPARMVET_DEPLOYMENT env var",
@@ -499,6 +515,17 @@ class Bootloader:
                 who="operator",
                 reference=_BOOT_REF,
             ))
+        try:
+            self.get_plot_limits()
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"plot_limits in {self.deployment_path}",
+                fix="Write plot_limits.density_rows as a whole number above 0, or remove the key to use the default.",
+                who="operator",
+                reference=_BOOT_REF,
+            ))
         exit_if_errors(errors)
         required = {"data_analysis_recipes", "user_data", "gallery"}
         missing = required - set(self._resolved_locations.keys())
@@ -554,6 +581,9 @@ class Bootloader:
                                                         bool(self.flags.get("blueprint_agent_enabled", False)))
         if self.helper_off_reason:
             self.flags["blueprint_agent_enabled"] = False
+        written = (((self.config.get("workspaces") or {}).get("test_lab") or {}).get("right_sidebar"))
+        if self.is_enabled("test_lab_enabled") and isinstance(written, dict) and not written.get("visible", True):
+            print(f"[Bootloader] workspaces.test_lab.right_sidebar.visible: false in {self.app_features_path} is not followed: TEST_LAB is on, and its decisions and Undo are in that panel.")
 
     @property
     def app_features_id(self) -> str:
@@ -809,6 +839,11 @@ class Bootloader:
         """The limits of the growth warning of the stored sessions, from `session_growth:` of the deployment file (PROVISIONAL key; Eve 2026-12-02)."""
         from app.modules.session_growth import growth_limits_from
         return growth_limits_from(self.deployment_config, str(self.deployment_path))
+
+    def get_plot_limits(self) -> dict:
+        """The limits of a plot that depend on the computer, from `plot_limits:` of the deployment file (PROVISIONAL key names); a missing key keeps the library's default."""
+        from app.modules.plot_limits import plot_limits_from
+        return plot_limits_from(self.deployment_config, str(self.deployment_path))
 
     def get_contact(self) -> str | None:
         """The deployment's own contact (ADR-094 fallback tier), or None if not configured."""
@@ -1133,11 +1168,13 @@ class Bootloader:
         Reads workspaces.<workspace>.<side>_sidebar from the active app features file.
         !include references in the template are resolved at load time by _load_app_features_config().
 
-        Default when not defined: left=visible with no panels, right=not visible.
+        Default when not defined: left=visible with no panels, right=not visible. TEST_LAB's right panel comes with the lab (D-1888).
         """
         workspaces = self.config.get("workspaces", {})
         ws_cfg = workspaces.get(workspace, {})
         sb_data = ws_cfg.get(f"{side}_sidebar")
+        if workspace == "test_lab" and side == "right" and self.is_enabled("test_lab_enabled"):
+            return _testlab_right_panel(sb_data)
         if not sb_data:
             return SidebarConfig(visible=(side == "left"), panels=[])
         return SidebarConfig(

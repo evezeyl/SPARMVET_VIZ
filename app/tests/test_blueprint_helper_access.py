@@ -5,8 +5,8 @@ What each test holds, and what the design expects (agent principle 12):
    a backend that does not exist, a missing model, `enabled: false` in the block, or BLUEPRINT off: the helper is off with a plain reason.
 2. Level 2, the person (D-1143): the helper is off until switched on; a deployment that allows one backend fixes it; with both allowed nothing is chosen until the
    person chooses; the preferences file holds a switch and a backend and never a key, and a file that cannot be read gives the defaults with a notice.
-3. The key (D-1143, D-1152): typed in the panel (memory only, never in `repr`, never pickled, forgotten at the end of the session), the keyring (offered only on a
-   deployment for one user; its failures are told without the key; `keyring` is imported only where it is offered), the deployment's variable (only when named).
+3. The key (D-1143, D-1152, D-1857: no key of a deployment, none read from the environment): typed in the panel (memory only, never in `repr`, never pickled, forgotten at the end of the session), the keyring (offered only on a
+   deployment for one user; its failures are told without the key; `keyring` is imported only where it is offered). A key planted in the environment\n   signs nothing in.
 4. Off never touches building: in a fresh process the building flow (import a recipe, change a label, add and delete a step, preview, check, export for HOME) runs
    with the deployment off, with the person off and with the helper on but unused; `anthropic`, `keyring` and the adapters are not loaded unless an adapter is
    made, the fake `claude` is never started, and the files and the verdicts are the same as with the helper on.
@@ -35,6 +35,9 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+import socket
+import threading
+
 import pytest
 import yaml
 
@@ -49,6 +52,7 @@ from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, T_DATA, quie
 REPO = Path(__file__).resolve().parents[2]
 DAY = date(2026, 12, 12)
 KEY = "sk-ant-LEAKTEST-9917"
+PLANTED = "PLANTED-ENVIRONMENT-SENTINEL-443"
 MODEL = "a-model"
 ONE_CLI = DeploymentHelper(True, (BACKEND_CLI,), MODEL)
 ONE_API = DeploymentHelper(True, (BACKEND_API,), MODEL)
@@ -89,7 +93,7 @@ def test_the_shipped_developer_file_offers_the_command_line_and_qa_does_not():
     assert not deployment_helper(qa["flags"]["blueprint_agent_enabled"], qa["blueprint_agent"]).enabled        # qa: enabled: false
 
 
-GOOD = {"enabled": True, "backends": [BACKEND_API], "model": MODEL, "api_key_env": "MY_KEY"}
+GOOD = {"enabled": True, "backends": [BACKEND_API], "model": MODEL}
 
 
 @pytest.mark.parametrize("flag, block, kwargs, words", [
@@ -109,10 +113,10 @@ def test_the_deployment_says_why_the_helper_is_off(flag, block, kwargs, words):
     assert not got.enabled and got.backends == () and words in got.reason, got
 
 
-def test_an_allowed_deployment_names_the_backend_the_model_and_the_key_variable():
+def test_an_allowed_deployment_names_the_backend_and_the_model_and_no_key():
     got = deployment_helper(True, GOOD)
-    assert got == DeploymentHelper(True, (BACKEND_API,), MODEL, "MY_KEY", "")
-    assert deployment_helper(True, {k: v for k, v in GOOD.items() if k != "api_key_env"}).api_key_variable == "ANTHROPIC_API_KEY"
+    assert got == DeploymentHelper(True, (BACKEND_API,), MODEL, "")
+    assert not [field for field in got.__dataclass_fields__ if "key" in field]
 
 
 def test_the_deployment_input_is_not_changed():
@@ -303,15 +307,123 @@ def test_a_missing_keyring_package_is_told(monkeypatch):
     assert holder.key() is None and "not installed" in holder.problem
 
 
-def test_the_deployments_own_key_is_used_only_when_the_deployment_says_so():
-    environ = {"ANTHROPIC_API_KEY": "app-key", "MY_KEY": "other-app-key"}
-    silent = ApiKeyHolder(environ=environ)
-    assert silent.key() is None                                                      # the account's variable is not a person's key
-    named = ApiKeyHolder(deployment_variable="MY_KEY", environ=environ)
-    assert named.key() == "other-app-key" and named.source() == "deployment" and named.describe() == "This app's own key is used."
-    named.type_key(KEY)
-    assert named.key() == KEY                                                        # the person's own key wins
-    assert ApiKeyHolder(deployment_variable="MY_KEY", environ={"MY_KEY": ""}).key() is None
+def test_a_key_in_the_environment_is_not_a_persons_key(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    holder = ApiKeyHolder()
+    assert holder.key() is None and holder.source() is None and "No API key yet" in holder.describe()
+
+
+@pytest.fixture
+def wire(monkeypatch):
+    """What the real `anthropic` library would put on the wire: every request is recorded and stopped before it leaves. No call to Claude is ever made."""
+    import httpx2
+    sent = []
+
+    def stop(client, request, *args, **kwargs):
+        sent.append(dict(request.headers))
+        raise httpx2.ConnectError("stopped by the test", request=request)
+
+    monkeypatch.setattr(httpx2.Client, "send", stop)
+    for name in ("ANTHROPIC_CUSTOM_HEADERS", "ANTHROPIC_BASE_URL", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", PLANTED)
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", PLANTED + "-token")
+    monkeypatch.setattr("time.sleep", lambda seconds: None)                 # the library waits between its retries
+    return sent
+
+
+def _ask(holder, session):
+    from app.blueprint.helper_request import build_request
+    adapter = make_adapter(ONE_API, ON, holder)                             # the real library client, no fake factory
+    return adapter.ask(build_request(session, "Make the plot tab name clearer."))
+
+
+def test_without_a_typed_key_nothing_is_sent_though_the_environment_holds_one(wire, session):
+    answer = _ask(ApiKeyHolder(), session)
+    assert answer.__class__.__name__ == "AskFailed" and "No API key has been given" in answer.message and wire == []
+
+
+def test_with_a_typed_key_only_that_key_is_sent(wire, session):
+    holder = ApiKeyHolder()
+    holder.type_key(KEY)
+    answer = _ask(holder, session)
+    assert answer.__class__.__name__ == "AskFailed" and wire, "the request reached the wire, so the headers below are the real ones"
+    for headers in wire:
+        assert KEY in headers.get("authorization", "") + headers.get("x-api-key", "")
+        assert not [value for value in headers.values() if PLANTED in value], headers
+    assert KEY not in answer.message and PLANTED not in answer.message
+
+
+@pytest.mark.parametrize("header", ["Authorization: Bearer", "x-api-key:", "X-Trace: 1\nAUTHORIZATION: Bearer"])
+def test_a_sign_in_header_of_the_environment_stops_the_request(wire, session, monkeypatch, header):
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", f"{header} {PLANTED}")
+    holder = ApiKeyHolder()
+    holder.type_key(KEY)
+    answer = _ask(holder, session)
+    assert answer.__class__.__name__ == "AskFailed" and "ANTHROPIC_CUSTOM_HEADERS" in answer.message and wire == []
+    assert KEY not in answer.message and PLANTED not in answer.message
+
+
+def test_another_header_of_the_environment_does_not_stop_the_request(wire, session, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_CUSTOM_HEADERS", "X-Trace: 1")
+    holder = ApiKeyHolder()
+    holder.type_key(KEY)
+    _ask(holder, session)
+    assert wire and wire[0].get("x-trace") == "1"
+
+
+class _CaptureServer:
+    """A server on this computer that writes down the first line of every request and answers 502. Used as the proxy, it sees the address a request is for."""
+
+    def __init__(self):
+        self.lines = []
+        self._socket = socket.socket()
+        self._socket.bind(("127.0.0.1", 0))
+        self._socket.listen()
+        self.url = f"http://127.0.0.1:{self._socket.getsockname()[1]}"
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        while True:
+            try:
+                connection, _ = self._socket.accept()
+            except OSError:
+                return
+            with connection:
+                self.lines.append(connection.recv(65536).split(b"\r\n", 1)[0].decode("latin-1"))
+                connection.sendall(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+
+    def close(self):
+        self._socket.close()
+
+
+def test_the_key_goes_to_anthropics_own_address_whatever_the_environment_says(session, monkeypatch):
+    """A capture server stands as the proxy of the computer, a second one as `ANTHROPIC_BASE_URL`. Nothing can leave this computer: every other address is
+    refused by the test."""
+    proxy, elsewhere = _CaptureServer(), _CaptureServer()
+    real_connect = socket.socket.connect
+
+    def only_local(sock, address):
+        assert address[0] == "127.0.0.1", f"the test would have left this computer: {address}"
+        return real_connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", only_local)
+    for name in ("HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "all_proxy", "no_proxy", "ANTHROPIC_CUSTOM_HEADERS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", proxy.url)
+    monkeypatch.setenv("https_proxy", proxy.url)
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", elsewhere.url)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
+    try:
+        holder = ApiKeyHolder()
+        holder.type_key(KEY)
+        answer = _ask(holder, session)
+    finally:
+        proxy.close()
+        elsewhere.close()
+    assert answer.__class__.__name__ == "AskFailed" and KEY not in answer.message
+    assert proxy.lines and set(proxy.lines) == {"CONNECT api.anthropic.com:443 HTTP/1.1"}, proxy.lines
+    assert elsewhere.lines == []
 
 
 # -- making an adapter ---------------------------------------------------------------------------------------------------------------------------------------
@@ -346,12 +458,6 @@ def test_the_adapter_is_the_one_the_person_chose_and_the_api_reads_the_holders_k
     assert api.ask(request).__class__.__name__ == "AskFailed" and len(client.bodies) == 1  # the key is gone with the session
 
 
-def test_with_the_deployment_variable_named_the_message_names_it(monkeypatch):
-    monkeypatch.delenv("MY_KEY", raising=False)
-    api = make_adapter(ONE_API, ON, ApiKeyHolder(deployment_variable="MY_KEY", environ={}), client_factory=FakeClient().factory)
-    assert "the variable MY_KEY is not set" in api.available().reason
-
-
 def test_the_instructions_file_of_the_deployment_is_not_read_so_the_apps_rules_are_given_once(session, tmp_path):
     from app.blueprint.helper_request import APP_INSTRUCTIONS_FILE, build_request
     block = dict(GOOD, backends=[BACKEND_CLI], instructions_file="config/ui/agents/recipe_agent.md")      # the shipped value of developer.yaml
@@ -380,7 +486,7 @@ CHILD = textwrap.dedent("""
     import app.blueprint.helper_access as ha
     from app.tests.blueprint_building_flow import building_flow
     scenario, work = sys.argv[1], Path(sys.argv[2])
-    GOOD = {'enabled': True, 'backends': ['claude_api'], 'model': 'a-model', 'api_key_env': 'MY_KEY'}
+    GOOD = {'enabled': True, 'backends': ['claude_api'], 'model': 'a-model'}
     off_deployment = ha.deployment_helper(False, GOOD)
     allowed = ha.deployment_helper(True, dict(GOOD, backends=["claude_cli"]), users="one")
     prefs = ha.HelperPreferences(on=(scenario != "user_off"))

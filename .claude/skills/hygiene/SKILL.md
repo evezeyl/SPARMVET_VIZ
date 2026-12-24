@@ -1,6 +1,6 @@
 ---
 name: hygiene
-description: Find the same thing written in several places and old text beside new in this repository (broken references, stale statements, leftovers, contradictions). Use when the user types /hygiene, /hygiene full or /hygiene delete, or before and after a clean-up of rules, design pages or documentation.
+description: Find the same thing written in several places and old text beside new in this repository (broken references, stale statements, leftovers, contradictions; paths, commands, flags, agent, skill and hook names and removed things named in rules, workflows, agent files, skills, settings, start pages and the memory folder). Use when the user types /hygiene, /hygiene full or /hygiene delete, or before and after a clean-up of rules, design pages or documentation.
 ---
 
 # Repository hygiene
@@ -12,8 +12,16 @@ Every level presents its findings first. Nothing is edited or deleted before the
 **Never read, at any level** (by the script, a reviewer, or a search for a name): `tmp.md`, `USER_DIRECTORY/`,
 `EVE_WORK`, `.claude/outdated/` as current text, `.claude/worktrees/`, `tmp/`, `tmpAI/`.
 
-**Untracked files are not read, at any level:** in a git repository only tracked files count, so a new page that is not
-added yet is invisible. Add it first (`git add`), then run.
+**Untracked files are not read:** in a git repository only tracked files count, so a new page that is not
+added yet is invisible. Add it first (`git add`), then run. The one exception, each with its own switch of level 1:
+places that are never tracked but steer the sessions. `--local`: `.claude/settings.local.json`, the start pages in
+`tmpAI/start/` and the MCP configuration (`.mcp.json`, the user's). `--memory`: the memory folder of this project.
+The reason: a stale path or name there sends every new session to the wrong place. They are only read. From a
+settings or memory file only paths and names are printed, never a value or a line; nothing of them goes into a report
+beyond those lines.
+
+**Kept pages** (`KEPT` in `check.py`): possible future features. No level retires, moves, merges or shortens them;
+the only finding inside them is a path that does not exist. Moving one needs the user's yes.
 
 **In a coordinator session the coordinator does not run the script:** the `reviewer` runs the check and reports; a `scribe`
 or a builder makes the edits.
@@ -21,7 +29,7 @@ or a builder makes the edits.
 ## `/hygiene` (level 1, seconds, reads text only)
 
 ```bash
-./.venv/bin/python .claude/skills/hygiene/check.py            # --all: every finding; --fail: exit 1 on findings
+./.venv/bin/python .claude/skills/hygiene/check.py            # --all: every finding; --fail: exit 1 on findings; --local, --memory: see above
 ```
 
 Report in the chat, at most 15 lines: findings by kind, the ones that matter most, what you propose. No report file
@@ -30,7 +38,17 @@ unless a brief asks for one.
 A finding is a place to look at, not a verdict. A false positive: tune the lists at the top of `check.py`, and keep a
 test in `app/tests/test_hygiene_check.py` that shows the real case is still found.
 
+What level 1 looks at for the sessions themselves: paths that do not exist (documents and `.claude/settings.json`),
+a script, flag or run word that the script does not have (the script is read, not run), names of removed files
+(`REMOVED_NAMES` in `check.py`), agent, skill and hook event names that nothing defines, and the same instruction line
+in two agent places.
+
 What level 1 cannot see:
+- Commands of other programs, flags added to a parser through a variable, and flags of a command written over two
+  lines without a backslash.
+- Skills and agents installed outside this repository (only those listed in `check.py` are known).
+- Settings: only file paths of the usual repository folders, folders, hook events and MCP server names; a permission
+  line that is too wide is not judged.
 - "Written twice" finds only the same words (a paragraph, or a long heading). A rule said again in other words is not found.
 - A broken reference on a line that says removed, retired, planned or the like is not reported, also when the word
   is about something else.
@@ -55,9 +73,20 @@ What level 1 cannot see:
 3. Brief of each reviewer: give it the "never read" list above and the tracked files of its cluster; find contradictions, statements that are no longer true, a rule written in two places, "decided"
    said of something that no ledger line decides, "built" said of something that is not. **Every finding quotes both
    places** (file and line). No quote, no finding.
-4. For a contradiction, trace its history first (ledger, `FOR_EVE/QUESTIONS.md`, git) and give the chain of changes:
+4. Old studies and design pages (the standing step). Purpose: a dropped idea that reads like the design makes an agent
+   build the wrong thing. Level 1 lists the places nothing current names; they are candidates to read, not to remove.
+   - Judge each page or group of a study folder against the code and the ledger, not against what it says of itself:
+     what was built, dropped, still planned or open; what is still true and stands only there; who points to it
+     (a test or script that reads it is marked). Verdict: stay, move (which sentences, to which page) or remove.
+     When in doubt: stay, with the question in one line.
+   - A study that an open task or an open question rests on stays. Working records that open tasks name stay until
+     the tasks are done; then check that what is still current is documented, and remove them.
+   - The user sees the list (one line each, plain words) before anything is removed. Then the moves, one commit per
+     target page; then one removal commit that names what goes and where its content went; every mention corrected.
+   - The kept pages are not judged.
+5. For a contradiction, trace its history first (ledger, `FOR_EVE/QUESTIONS.md`, git) and give the chain of changes:
    when each side was decided, what was asked, what replaced it. Only what the trace does not settle goes to the user.
-5. Present the findings by importance, each with a proposed fix. Edits follow after the answer.
+6. Present the findings by importance, each with a proposed fix. Edits follow after the answer.
 
 ## `/hygiene delete` (level 3, what can leave git)
 

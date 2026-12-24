@@ -16,6 +16,7 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, posi
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
+from viz_factory.label_pairing import unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
 from viz_factory.errors import layer_label, plot_failure
@@ -30,7 +31,7 @@ import difflib
 
 # @deps
 # provides: class:VizFactory, function:VizFactory.render, constant:DEFAULT_RANDOM_STATE, function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)
-# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/own_defaults.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
+# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/own_defaults.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/label_pairing.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
 # consumed_by: libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py, HOME, the export, Blueprint and the gallery through PlotEngines), app/handlers/home_theater.py (show_draw_errors), app/tests/test_render_every_plot.py, libs/viz_factory/tests/
 # doc: .claude/rules/rules_viz_factory.md, .claude/knowledge/architecture_decisions.md (ADR-081, ADR-090, ADR-094, ADR-106)
 # @end_deps
@@ -192,7 +193,8 @@ class VizFactory:
         ]
     }
 
-    def __init__(self, palette_registry: dict | None = None, random_state=DEFAULT_RANDOM_STATE):
+    def __init__(self, palette_registry: dict | None = None, random_state=DEFAULT_RANDOM_STATE, plot_limits: dict | None = None):
+        self._plot_limits = plot_limits   # `plot_size.KINDS`: the limits that the deployment changes, handed in by the app layer
         # Seed used by every random component that does not set its own (see DEFAULT_RANDOM_STATE).
         self._random_state = random_state   # an int, or None / "random" for no seed
         # Merge built-ins with deployment palettes injected by the app layer.
@@ -359,6 +361,7 @@ class VizFactory:
         # drawn (plotnine builds lazily) is traced to a layer and a parameter and raised in the one error form (V7).
         context = PlotContext(plot_id, df_pandas, mapping_spec)
         p = CheckedPlot(df_pandas, aes(**mapping_spec))
+        p.plot_limits = context.plot_limits = self._plot_limits
         p.environment = plot_environment()   # the only names a text evaluated by plotnine can see (PS06)
         context.warnings = warnings_found
         p._sparmvet = context
@@ -463,6 +466,20 @@ class VizFactory:
             p = apply(p, Step(
                 "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas),
                 label=f"the palette '{palette_name}'"))
+
+        # 9b. Labels given by name that do not pair with the values of the data are not seen on the picture as a fault: said (D-0278 point 3).
+        for step, aesthetic, sentence, unknown, bare in unpaired_labels(df_pandas, mapping_spec, context.steps):
+            warn(PipelineError(
+                component="VizFactory",
+                problem=f"In {step.where}, {sentence}",
+                location=f"VizFactory.render(plot_id='{plot_id}')",
+                fix="Suggestion: write each name in `labels` exactly as the data writes the value, capitals included, and give a label to each value you want renamed.",
+                who="data_analysis_recipe_author",
+                category="visualization",
+                surface="notification",
+                severity="warning",
+                evidence={"aesthetic": aesthetic, "names_not_in_data": unknown, "values_without_label": bare},
+            ))
 
         # 10. A font family that is not installed is replaced by another font when the picture is drawn, with a log line only:
         # the user is told here (D-0050). The plot still draws, so it is a warning, not an error.

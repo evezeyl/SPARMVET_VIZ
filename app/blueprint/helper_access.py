@@ -10,16 +10,16 @@ module or of the adapters, and the adapters are made here only when both levels 
   the two levels and says in a sentence why the helper is not usable. When the deployment allows both backends the person chooses; the app does not pick one
   for them.
 
-THE KEY (D-1143: each person's key is used by that person only and kept safely; the credential rule: never in a recipe, a session, a log or an export). `ApiKeyHolder`
-holds, in this order of use: the key typed in the panel (only in the memory of that holder, never bound to an output, never pickled, never in `repr`), the key
-remembered in the system keyring (only when the deployment is for one user: the keyring belongs to the account that runs the app, D-1152), and the deployment's own
-environment variable (only when the caller names it: the deployment says so, design 7.3). `keyring` is imported only where it is offered (D-1152). A failing keyring
-is told in a plain sentence that never holds the key.
+THE KEY (D-1143: each person's key is used by that person only and kept safely; the credential rule: never in a recipe, a session, a log or an export; D-1857: a
+deployment never gives a key that others use, so there is no key of the deployment and no environment variable is read for one). `ApiKeyHolder` holds, in this order
+of use: the key typed in the panel (only in the memory of that holder, never bound to an output, never pickled, never in `repr`) and the key remembered in the system
+keyring (only when the deployment is for one user: the keyring belongs to the account that runs the app, D-1152). `keyring` is imported only where it is offered
+(D-1152). A failing keyring is told in a plain sentence that never holds the key.
 
 THE DEPLOYMENT KEYS (slice S16c, D-1157; read by `app/shared/helper_deployment.py`, checked at start by the validator): `users` (top level of the deployment file; a
-missing line counts as many) decides that the keyring is offered only on `one` and that the command line is not used on `many` (the app starts with the helper off and says why, D-1300); `backends` lists the allowed
-backends (absent: the one the older key `backend` names); `key: deployment` says that the deployment's own key is used. `deployment_helper` takes `users` from
-the caller (the deployment file) and `key_holder` makes the holder from them. No file names the folder of the preferences file (the caller gives the path).
+missing line counts as many) decides that the keyring is offered only on `one` and that the command line is not used on `many` (the app starts with the helper off and
+says why, D-1300); `backends` lists the allowed backends (absent: none is allowed). `deployment_helper` takes `users` from the caller (the deployment file) and
+`key_holder` makes the holder from them. No file names the folder of the preferences file (the caller gives the path).
 The deployment's `instructions_file` is NOT read here:
 the app's part of the instructions is not named by any deployment key (D-1150, `helper_request.APP_INSTRUCTIONS_FILE`), so it cannot be given twice.
 
@@ -32,9 +32,9 @@ is held; building recipes is unaffected.
 
 # @deps
 # provides: class:DeploymentHelper, class:HelperPreferences, class:HelperStatus, class:ApiKeyHolder, class:KeyStoreError, class:KeyringNotOffered, class:HelperOff, function:deployment_helper, function:key_holder, function:status, function:load_preferences, function:save_preferences, function:make_adapter, constant:BACKEND_CLI, constant:BACKEND_API
-# consumes: app/shared/helper_deployment.py (the three keys), app/blueprint/helper_adapters.py (CliAdapter, ApiAdapter; imported only inside make_adapter), keyring (imported only inside ApiKeyHolder when it is offered), anthropic (only through helper_adapters, when the API is used)
+# consumes: app/shared/helper_deployment.py (the two keys), app/blueprint/helper_adapters.py (CliAdapter, ApiAdapter; imported only inside make_adapter), keyring (imported only inside ApiKeyHolder when it is offered), anthropic (only through helper_adapters, when the API is used)
 # consumed_by: app/blueprint/helper_tab.py, app/tests/test_blueprint_helper_access.py, app/tests/test_helper_deployment_keys.py
-# doc: .claude/design/spaces/BLUEPRINT.md (section 7.3), .claude/knowledge/decision_ledger.md (D-1143, D-1146, D-1152, D-1157)
+# doc: .claude/design/spaces/BLUEPRINT.md (section 7.3), .claude/knowledge/decision_ledger.md (D-1143, D-1146, D-1152, D-1157, D-1857)
 # @end_deps
 """
 from __future__ import annotations
@@ -45,8 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Tuple
 
-from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYMENT, USERS_ONE, allowed_backends, backends_problem, effective_users,
-                                          key_problem, users_problem)
+from app.shared.helper_deployment import BACKEND_API, BACKEND_CLI, USERS_ONE, allowed_backends, backends_problem, effective_users, users_problem
 
 # The two backends are named in app/shared/helper_deployment.py (as the deployment keys `backend` and `backends` name them, ADR-076, D-1157).
 _BACKEND_WORDS = {BACKEND_CLI: "the Claude login (the claude command)", BACKEND_API: "an API key"}
@@ -75,20 +74,13 @@ class DeploymentHelper:
     enabled: bool
     backends: Tuple[str, ...] = ()
     model: str = ""
-    api_key_variable: str = "ANTHROPIC_API_KEY"
     reason: str = ""
     users: str = "many"                  # `one` or `many` (a missing line counts as many, D-1157)
-    key_from_deployment: bool = False    # `key: deployment`: the deployment's own key may be used
 
     @property
     def keyring_offered(self) -> bool:
         """The keyring belongs to the account that runs the app: offered only on a deployment for one user (D-1152)."""
         return self.enabled and self.users == USERS_ONE
-
-    @property
-    def deployment_variable(self) -> Optional[str]:
-        """The name of the environment variable of the deployment's own key, or None when the deployment names no own key."""
-        return self.api_key_variable if self.enabled and self.key_from_deployment else None
 
 
 def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]], *, blueprint_enabled: bool = True,
@@ -105,8 +97,7 @@ def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]
     if config.get("enabled") is False:
         return DeploymentHelper(False, reason="The Claude helper is switched off in the deployment's settings.")
     for name, problem in (("users", users_problem(users) if users is not None else ""),
-                          ("backends", backends_problem(config["backends"]) if "backends" in config else ""),
-                          ("key", key_problem(config["key"]) if "key" in config else "")):
+                          ("backends", backends_problem(config["backends"]) if "backends" in config else "")):
         if problem:
             return DeploymentHelper(False, reason=f"{problem} The Claude helper is off.")
     who = effective_users(users)
@@ -120,15 +111,13 @@ def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]
     model = str(config.get("model") or "").strip()
     if not model:
         return DeploymentHelper(False, reason="The deployment does not name the model for the Claude helper (blueprint_agent.model); the Claude helper is off.")
-    variable = str(config.get("api_key_env") or "").strip() or "ANTHROPIC_API_KEY"
-    return DeploymentHelper(True, backends, model, variable, users=who, key_from_deployment=config.get("key") == KEY_DEPLOYMENT)
+    return DeploymentHelper(True, backends, model, users=who)
 
 
 def key_holder(deployment: DeploymentHelper, **options: Any) -> "ApiKeyHolder":
-    """The holder of the key for a deployment: the keyring only on a deployment for one user, the deployment's own variable only when the deployment says
-    `key: deployment`. `options` go to `ApiKeyHolder` (the tests give `keyring_module`, `environ`)."""
-    return ApiKeyHolder(keyring_offered=deployment.keyring_offered, deployment_variable=deployment.deployment_variable, **options)
-
+    """The holder of one person's key for a deployment: the keyring only on a deployment for one user. `options` go to `ApiKeyHolder` (the tests give
+    `keyring_module`)."""
+    return ApiKeyHolder(keyring_offered=deployment.keyring_offered, **options)
 
 # -- level 2: the person ------------------------------------------------------------------------------------------------------------------------------------
 
@@ -203,15 +192,12 @@ def status(deployment: DeploymentHelper, preferences: HelperPreferences) -> Help
 # -- the key -------------------------------------------------------------------------------------------------------------------------------------------------
 
 class ApiKeyHolder:
-    """The API key of one person's session. Typed key: in memory here only. Keyring: only when `keyring_offered` (a deployment for one user). Deployment key:
-    only when `deployment_variable` names the environment variable (the deployment says so). `keyring_module` and `environ` are for the tests."""
+    """The API key of one person's session. Typed key: in memory here only. Keyring: only when `keyring_offered` (a deployment for one user). Nothing is read from
+    the environment (D-1857). `keyring_module` is for the tests."""
 
-    def __init__(self, *, keyring_offered: bool = False, deployment_variable: Optional[str] = None, keyring_module: Any = None,
-                 environ: Optional[Mapping[str, str]] = None) -> None:
+    def __init__(self, *, keyring_offered: bool = False, keyring_module: Any = None) -> None:
         self._offered = bool(keyring_offered)
-        self._variable = (deployment_variable or "").strip() or None
         self._module = keyring_module
-        self._environ = os.environ if environ is None else environ
         self._typed: Optional[str] = None
         self.problem = ""          # the last plain sentence about a source that failed (the panel shows it); never holds a key
 
@@ -223,10 +209,6 @@ class ApiKeyHolder:
 
     def __reduce__(self):
         raise TypeError("an ApiKeyHolder holds a key and cannot be copied into a file or another process")
-
-    @property
-    def deployment_variable(self) -> Optional[str]:
-        return self._variable
 
     @property
     def keyring_offered(self) -> bool:
@@ -293,30 +275,24 @@ class ApiKeyHolder:
             return None
         return value or None
 
-    def _deployment(self) -> Optional[str]:
-        return (self._environ.get(self._variable) or None) if self._variable else None
-
     def source(self) -> Optional[str]:
-        """'typed', 'keyring', 'deployment' or None: where the key in use comes from."""
+        """'typed', 'keyring' or None: where the key in use comes from."""
         if self._typed:
             return "typed"
         if self._remembered():
             return "keyring"
-        if self._deployment():
-            return "deployment"
         return None
 
     def key(self) -> Optional[str]:
         """The key in use, or None. Read at each call by the adapter; never kept by it."""
-        return self._typed or self._remembered() or self._deployment()
+        return self._typed or self._remembered()
 
     def describe(self) -> str:
         where = self.source()
         if where is None:
             return "No API key yet. Type your key, or switch to the Claude login."
         return {"typed": "Your key, typed in this session, is used. It is forgotten when the session ends.",
-                "keyring": "Your key, remembered on this computer, is used.",
-                "deployment": "This app's own key is used."}[where]
+                "keyring": "Your key, remembered on this computer, is used."}[where]
 
 
 # -- making an adapter ---------------------------------------------------------------------------------------------------------------------------------------
@@ -331,4 +307,4 @@ def make_adapter(deployment: DeploymentHelper, preferences: HelperPreferences, h
     from app.blueprint.helper_adapters import ApiAdapter, CliAdapter
     if state.backend == BACKEND_CLI:
         return CliAdapter(deployment.model, **options)
-    return ApiAdapter(deployment.model, key=holder.key, key_name=holder.deployment_variable, **options)
+    return ApiAdapter(deployment.model, key=holder.key, **options)

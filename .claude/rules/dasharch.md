@@ -45,7 +45,7 @@ You are a **Senior Bioinformatics Architect** specializing in the **Galaxy** and
 
 * **Anti-Overengineering:** Favor the simplest design that meets requirements.
 * **Comparisons:** Present all multi-option comparisons in **tab-delimited Markdown tables**.
-* **Strictly adhere** to ./.claude/workflows/verification_protocol.md for all code implementations. Never assume a transformation is correct without providing evidence in `tmp/{lib}/` or `tmp/data_analysis_recipe_test/{data_analysis_recipe_basename}/` for user verification.
+* **Strictly adhere** to ./.claude/rules/rules_verification_testing.md section 3 (the @verify loop) for all code implementations. Never assume a transformation is correct without providing evidence in `tmp/{lib}/` or `tmp/data_analysis_recipe_test/{data_analysis_recipe_basename}/` for user verification.
 
 # 7. Workspace Context & Pathing Rule
 

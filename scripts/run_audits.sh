@@ -1,22 +1,47 @@
 #!/usr/bin/env bash
 # Local audit runner for SPARMVET_VIZ.
-# Invoked by cron for scheduled audits, or manually for on-demand runs.
-#
-# Usage:
-#   ./scripts/run_audits.sh sunday       # @deps + cross-lib (23:00 Sun)
-#   ./scripts/run_audits.sh wednesday    # recipe check over every recipe (22:00 Wed)
-#   ./scripts/run_audits.sh thursday     # phase order + changelog + template flags (21:00 Thu)
-#   ./scripts/run_audits.sh friday       # task drift (20:00 Fri)
-#   ./scripts/run_audits.sh all          # run every scheduled audit now
-#   ./scripts/run_audits.sh ondemand     # run slower on-demand audits (deps health, tests, parity)
+# Invoked by a timer for scheduled audits, or by hand.
+# It never changes the branch or a file of the tree: on another branch, or with changes that are not
+# committed, it refuses and runs nothing. Only the reports under .claude/logs/audits/ are written.
 
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON="${PROJECT_ROOT}/.venv/bin/python"
-LOGS="${PROJECT_ROOT}/.claude/logs/audits"
+LOGS_REL=".claude/logs/audits"
+LOGS="${PROJECT_ROOT}/${LOGS_REL}"
 DATE="$(date +%Y-%m-%d)"
 AUDIT_BRANCH="dev"
+
+usage() {
+  cat <<USAGE
+Usage: $0 <sunday|wednesday|thursday|friday|all|ondemand>
+  sunday       @deps + cross-lib (timer: 23:00 Sunday)
+  wednesday    recipe check over every recipe (timer: 22:00 Wednesday)
+  thursday     app-feature flags, CSS, paths, palettes (timer: 21:00 Thursday)
+  friday       task drift (timer: 20:00 Friday)
+  all          every scheduled audit now
+  ondemand     the slower audits run by hand (packages, documents, model)
+  -h, --help   this text; nothing is run
+Runs only on the branch ${AUDIT_BRANCH} with nothing uncommitted (the reports do not count).
+USAGE
+}
+
+refuse() {
+  echo "REFUSED: $1; nothing was run or changed." >&2
+  exit "${2:-3}"
+}
+
+if [[ $# -ne 1 ]]; then
+  usage >&2
+  exit 1
+fi
+DAY="$1"
+case "${DAY}" in
+  -h|--help) usage; exit 0 ;;
+  sunday|wednesday|thursday|friday|all|ondemand) ;;
+  *) refuse "unknown word '${DAY}' (see --help)" 1 ;;
+esac
 
 cd "${PROJECT_ROOT}"
 # the recipe audit imports the app package, as the tests do
@@ -27,18 +52,14 @@ if [[ ! -x "${PYTHON}" ]]; then
   exit 2
 fi
 
-# Ensure we are on the correct branch before scanning.
-# Audits must reflect active development state, not an older or unrelated branch.
-CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo 'unknown')"
+# The audits reflect the state of development: a committed dev, never another branch.
+CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [[ "${CURRENT_BRANCH}" != "${AUDIT_BRANCH}" ]]; then
-  echo "INFO: switching from '${CURRENT_BRANCH}' to '${AUDIT_BRANCH}' for audit run"
-  git checkout "${AUDIT_BRANCH}"
+  refuse "on branch '${CURRENT_BRANCH}', the audits run on '${AUDIT_BRANCH}' only"
 fi
-
-DAY="${1:-}"
-if [[ -z "${DAY}" ]]; then
-  echo "Usage: $0 <sunday|wednesday|thursday|friday|all|ondemand>"
-  exit 1
+CHANGES="$(git status --porcelain -- . ":(exclude)${LOGS_REL}")"
+if [[ -n "${CHANGES}" ]]; then
+  refuse "the tree has changes that are not committed (see git status)"
 fi
 
 run_audit() {
@@ -60,8 +81,6 @@ if [[ "${DAY}" == "wednesday" || "${DAY}" == "all" ]]; then
 fi
 
 if [[ "${DAY}" == "thursday" || "${DAY}" == "all" ]]; then
-  run_audit audit_phase_order.py     audit_phase_order
-  run_audit audit_changelog_sync.py  audit_changelog
   run_audit audit_app_features_flags.py  audit_templates_weekly
   run_audit audit_css_style.py        audit_css_style
   run_audit audit_hardcoded_config.py audit_hardcoded_config
@@ -74,9 +93,7 @@ fi
 
 if [[ "${DAY}" == "ondemand" ]]; then
   run_audit audit_package_deps.py    audit_package_deps
-  run_audit audit_parity_coverage.py audit_parity_coverage
   run_audit audit_docs_sync.py       audit_docs_sync
-  run_audit audit_library_tests.py   audit_library_tests
   run_audit audit_uml_model.py       audit_uml_model      assets/scripts
 fi
 

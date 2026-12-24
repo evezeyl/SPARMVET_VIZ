@@ -20,7 +20,7 @@ SOURCE = ("libs", "app", "assets/scripts", "scripts", "release")
 OPERATOR_FILES = {
     # written by the operator of the deployment
     "app/src/bootloader.py", "app/modules/app_features_validator.py", "app/modules/sidebar_validator.py", "release/launch.py",
-    "scripts/audit_palette_registry.py", "scripts/audit_task_drift.py", "scripts/audit_parity_coverage.py", "assets/scripts/recipe_pictures.py",
+    "scripts/audit_palette_registry.py", "scripts/audit_task_drift.py", "assets/scripts/recipe_pictures.py",
     # shipped with the app (the format spec, the rules of a script), or read back from text the app has just written
     "libs/utils/src/utils/recipe_check.py", "libs/viz_gallery/src/viz_gallery/example_recipe.py", "assets/scripts/rename_vocabulary.py",
     # tools the operator runs on the operator's own folder
@@ -29,7 +29,7 @@ OPERATOR_FILES = {
     # the from: migration and its golden check: the operator's own recipes and mapping file; the reader of the recipes and of the scalars of one recipe
     "libs/utils/src/utils/from_migration.py", "assets/scripts/migrate_from_keyword.py", "assets/scripts/golden_vs_s0.py",
     # a configuration file the user names on the command line of a script or tool of their own
-    "libs/ingestion/src/ingestion/excel_handler.py", "libs/test_lab/src/test_lab/extractor.py",
+    "libs/ingestion/src/ingestion/excel_handler.py",
     # reads a recipe text in order to edit it; it refuses anchors and aliases itself, with its own sentence (EditRefused, "edit it as text")
     "libs/utils/src/utils/recipe_edit.py",
     # the loaders themselves

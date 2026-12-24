@@ -704,3 +704,13 @@ def test_the_anonymised_copy_keeps_every_value_in_its_written_form(tmp_path):
     anonymiser_mod.Anonymiser().anonymise(path, id_column="id", pattern="sequential", out_dir=tmp_path / "out")
     written = (tmp_path / "out" / "anonymised_a.tsv").read_text(encoding="utf-8").splitlines()
     assert [line.split("\t", 1)[1] for line in written] == [line.split("\t", 1)[1] for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_batch_refuses_two_files_whose_names_differ_only_by_capitals(tmp_path):
+    first, second = tmp_path / "one" / "Data.tsv", tmp_path / "two" / "data.tsv"
+    for path in (first, second):
+        path.parent.mkdir()
+        path.write_text("sample_id\tv\nS1\tx\n")
+    with pytest.raises(ValueError, match="one name"):
+        Anonymiser().anonymise_batch([first, second], id_column="sample_id", out_dir=tmp_path / "out")
+    assert not (tmp_path / "out").exists()

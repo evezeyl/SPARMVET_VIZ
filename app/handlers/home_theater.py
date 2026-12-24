@@ -2341,9 +2341,13 @@ def define_server(input, output, session, *,
     def _drive_right_panel():
         space = safe_input(input, "sidebar_nav", frame_widths.HOME)
         mode = home_mode.get()
-        if not bootloader.get_sidebar_config("home", "right").visible:
+        home_right = bootloader.get_sidebar_config("home", "right").visible
+        if not (home_right or bootloader.is_enabled("test_lab_enabled")):
             return
-        wanted = frame_widths.right_panel_open(space, mode, _audit_available(), _guide_open.get())
+        if home_right:
+            wanted = frame_widths.right_panel_open(space, mode, _audit_available(), _guide_open.get())
+        else:
+            wanted = space == frame_widths.TEST_LAB      # the panel is in the page for TEST_LAB only (D-1888)
         with reactive.isolate():
             if _right_panel_sent["open"] is wanted:
                 return

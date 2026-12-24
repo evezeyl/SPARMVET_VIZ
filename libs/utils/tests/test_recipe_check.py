@@ -1102,3 +1102,127 @@ def test_a_seed_in_plot_defaults_or_on_the_layer_is_enough(name, params, layer_s
 def test_a_wrong_seed_in_plot_defaults_is_told_once_not_for_each_layer(written):
     found = _exact_seed_problems("plotnine_geom_jitter", {}, {"random_state": written})
     assert [p.code for p in found] == ["PD01"]
+
+
+# -- PS07: numbers that fix an axis (FOR_EVE item 446) -------------------------------------------------------------------------
+def _fixed_axis_advices(name, params):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
+    return [(p.severity, p.path.rsplit(".", 1)[1], p.message) for p in check_recipe(mutated(put)).problems if p.code == "PS07"]
+
+
+@pytest.mark.parametrize("name, params, keys", [
+    ("plotnine_scale_y_continuous", {"limits": [0, 40]}, ["limits"]),
+    ("modif_scale_x_continuous", {"limits": [None, 40]}, ["limits"]),       # one fixed end is enough
+    ("plotnine_scale_y_log10", {"limits": [1, 1000]}, ["limits"]),
+    ("plotnine_lims", {"x": [0, 9], "y": [0, 40]}, ["x", "y"]),
+    ("plotnine_coord_cartesian", {"ylim": [0, 40]}, ["ylim"]),
+])
+def test_numbers_that_fix_an_axis_are_an_advice(name, params, keys):
+    found = _fixed_axis_advices(name, params)
+    assert [key for _, key, _ in found] == keys and {severity for severity, _, _ in found} == {"A"}
+    assert all(("zoom" in message) == (name == "plotnine_coord_cartesian") for _, _, message in found)
+    assert not any("None" in message or "[" in message for _, _, message in found), "no Python in a line for the user"
+
+
+@pytest.mark.parametrize("name, params, words, complaint", [
+    ("plotnine_scale_y_continuous", {"limits": [0, 40]}, "The y axis is fixed from 0 to 40, whatever the data are.", True),
+    ("plotnine_scale_y_continuous", {"limits": [0, None]}, "The y axis starts at 0; its top follows the data.", False),
+    ("plotnine_scale_x_continuous", {"limits": [0, None]}, "The x axis starts at 0; its right end follows the data.", False),
+    ("plotnine_scale_y_log10", {"limits": [None, 100]}, "The y axis ends at 100; its bottom follows the data. Data past a limit make the app refuse the plot", False),
+    ("plotnine_coord_cartesian", {"ylim": [5, None]}, "it shows the y axis from 5.", True),
+])
+def test_the_advice_on_an_axis_says_what_is_true_and_one_free_end_is_no_complaint(name, params, words, complaint):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"name": name, "params": params})
+    found = [p for p in check_recipe(mutated(put)).problems if p.code == "PS07"]
+    assert len(found) == 1 and words in found[0].message and bool(found[0].fix) == complaint
+
+
+def test_a_zoom_on_an_axis_that_coord_trans_transforms_is_told_as_what_it_is():
+    """plotnine 0.15.4 transforms the two ends twice: `ylim: [2, 20]` with `y: log10` shows about 0.3 to 1.4."""
+    [(severity, key, message)] = _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "ylim": [2, 20]})
+    assert (severity, key) == ("A", "ylim") and "The plot shows another part of the y axis than the numbers say" in message
+    [(_, _, message)] = _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "xlim": [2, 20]})
+    assert "it shows the x axis from 2 to 20" in message, "the other axis can be zoomed"
+
+
+@pytest.mark.parametrize("name, params", [
+    ("plotnine_scale_x_discrete", {"limits": ["ST22", "ST45"]}),       # a list of categories
+    ("plotnine_scale_x_date", {"limits": ["2020-01-01", "2020-12-31"]}),
+    ("plotnine_scale_fill_gradient", {"limits": [0, 100]}),       # not an axis
+    ("plotnine_scale_y_continuous", {"limits": [None, None]}),
+    ("plotnine_scale_y_continuous", {"limits": [0, 100]}),       # a percentage: the range has a meaning
+    ("plotnine_lims", {"x": [-1, 1], "y": [0, 1]}),              # a correlation, a share
+    ("plotnine_scale_y_continuous", {"breaks": [0, 40]}),
+    ("plotnine_lims", {"fill": [0, 40]}),
+    ("plotnine_scale_y_continuous", None),
+])
+def test_what_does_not_fix_a_number_axis_gets_no_advice(name, params):
+    assert _fixed_axis_advices(name, params) == []
+
+
+# -- PS08: bars and stacks on an axis that does not keep lengths (FOR_EVE item 485) ------------------------------------------------
+LOG, SQRT = {"name": "plotnine_scale_y_log10"}, {"name": "plotnine_scale_y_continuous", "params": {"trans": "sqrt"}}
+STACK, NO_LENGTH = "a stack adds up lengths, which this axis does not keep", "the length of a bar does not show its value"
+
+
+def _length_advices(layers, **mapping):
+    def put(r):
+        r["analysis_groups"]["g"]["plots"]["p"].update(layers=layers, mapping={"x": "id", "y": "v", **mapping})
+    return [p for p in check_recipe(mutated(put)).problems if p.code == "PS08"]
+
+
+def bars(name="plotnine_geom_col", **params):
+    return {"name": name, "params": params}
+
+
+@pytest.mark.parametrize("layers, mapping, words", [
+    ([bars(), LOG], {"fill": "w"}, STACK),
+    ([LOG, bars()], {"fill": "w"}, STACK),                                     # the order of the layers does not matter
+    ([bars(mapping={"fill": "w"}), LOG], {}, STACK),
+    ([bars(position="fill"), SQRT], {"color": "w"}, STACK),
+    ([bars("plotnine_geom_area"), LOG], {"group": "w"}, STACK),
+    ([bars("plotnine_geom_density", position="stack"), LOG], {"fill": "w"}, STACK),
+    ([bars("plotnine_geom_density"), {"name": "modif_position_fill"}, LOG], {"fill": "w"}, STACK),
+    ([bars("plotnine_geom_histogram"), {"name": "plotnine_coord_trans", "params": {"y": "log10"}}], {"fill": "w"}, STACK),
+    ([bars(), LOG], {}, "On a log10 axis " + NO_LENGTH + ", and the bar starts at 1 and not at 0."),
+    ([bars(), LOG], {"fill": "id"}, NO_LENGTH),                                # the colour of x itself: one bar for each place
+    ([bars(position="dodge"), LOG], {"fill": "w"}, NO_LENGTH),
+    ([bars(), {"name": "modif_position_dodge"}, LOG], {"fill": "w"}, NO_LENGTH),
+    ([bars(), SQRT], {}, "On a sqrt axis " + NO_LENGTH + "."),                 # it starts at 0
+])
+def test_bars_and_stacks_on_an_axis_that_does_not_keep_lengths_are_an_advice(layers, mapping, words):
+    found = _length_advices(layers, **mapping)
+    assert [p.severity for p in found] == ["A"] and words in found[0].message
+
+
+COORD_LOG = {"name": "plotnine_coord_trans", "params": {"y": "log10"}}
+
+
+@pytest.mark.parametrize("layers, mapping, message, fix", [      # that each way draws: test_every_remedy_works.py
+    ([bars(), LOG], {"fill": "w"}, STACK, "draw bars side by side (`position: dodge`), draw points, or use a plain axis for the stack."),
+    ([bars("plotnine_geom_area"), LOG], {"fill": "w"}, STACK, "draw a line for each group (plotnine_geom_line), or use a plain axis for the stack."),
+    ([bars(), COORD_LOG], {"fill": "w"}, STACK, "draw points, or use a plain axis for the stack."),
+    ([bars(), COORD_LOG], {}, "the app refuses the plot: a bar starts at 0", "draw points, or use a plain axis for the bars."),
+    ([bars("plotnine_geom_histogram"), LOG], {"fill": "w", "y": None}, STACK, "draw bars side by side (`position: dodge`), or use a plain axis for the stack."),
+    ([bars("plotnine_geom_bar"), LOG], {"y": None}, NO_LENGTH, "use a plain axis for the bars."),       # a count is in no column
+])
+def test_the_advice_names_only_what_this_layer_can_be(layers, mapping, message, fix):
+    [found] = _length_advices(layers, **mapping)
+    assert message in found.message and found.fix.endswith("Suggestion: " + fix)
+
+
+@pytest.mark.parametrize("layers, mapping", [
+    ([bars()], {"fill": "w"}),
+    ([bars(), {"name": "plotnine_scale_y_continuous"}], {"fill": "w"}),
+    ([bars(), {"name": "plotnine_scale_y_reverse"}], {"fill": "w"}),
+    ([bars(), {"name": "plotnine_scale_x_log10"}], {"fill": "w"}),             # the lengths are on y
+    ([bars("plotnine_geom_point"), LOG], {"fill": "w"}),
+    ([bars("plotnine_geom_area"), LOG], {}),                                   # one area: a line with colour below it
+    ([bars("plotnine_geom_density"), LOG], {"fill": "w"}),                     # not stacked
+    ([{"name": 5}, "text", bars(position={"a": 1}), {"name": "plotnine_scale_y_continuous", "params": {"trans": ["log10"]}}], {}),   # a broken recipe has its own errors
+])
+def test_other_plots_get_no_advice_about_lengths(layers, mapping):
+    assert _length_advices(layers, **mapping) == []
+

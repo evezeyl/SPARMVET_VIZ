@@ -472,6 +472,7 @@ def _copy_to_watch(plot):
     watched = copy.deepcopy(plot)
     watched._build_objs = types.SimpleNamespace()   # a deep copy of a ggplot shares this one with the original
     watched.layout = Layout()                       # a plot that was drawn keeps the trained axes of that draw
+    watched.refuse_false = False                    # `plot_size.GuardedPlot`: what a plot loses can be asked of a plot that is refused for it
     if hasattr(watched, "_sparmvet"):
         watched._sparmvet = None                    # no message drawn in place of a failure: the failure must arrive here
     watched.data = plot.data.assign(**{ROW: np.arange(len(plot.data), dtype=float)})

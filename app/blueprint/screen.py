@@ -510,15 +510,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if up is None or not files:
             return
         keep_choices(up)      # before the cards are drawn again: what the user chose for the files already there
-        taken: List[str] = []
-        refused: List[str] = []
-        for f in files:
-            try:
-                with open(f["datapath"], "rb") as handle:
-                    up.add(f["name"], handle.read())
-                taken.append(Path(f["name"]).name)
-            except (OSError, ScaffoldRefused) as error:
-                refused.append(str(error))
+        taken, refused = up.add_pick([(f["name"], f["datapath"]) for f in files])
         say(words.files_taken(taken, refused))      # ONE line for THIS upload: the refusal of an earlier upload is replaced, not left beside the files that now take (Eve's report 349)
         upload_rev.set(upload_rev.get() + 1)
         changed()

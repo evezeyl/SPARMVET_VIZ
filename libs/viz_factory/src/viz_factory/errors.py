@@ -1,9 +1,9 @@
 """One error form for the plot layer: what, which plot and layer, how to fix (VIZ-STANDARD-1, V6 and V7).
 
 # @deps
-# provides: class:CannotAct, function:plot_failure, function:layer_label
+# provides: class:CannotAct, class:Refused, function:plot_failure, function:layer_label
 # consumes: libs/utils/src/utils/errors.py (VisualizationError), libs/utils/src/utils/pipeline_error.py (PipelineError)
-# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/{guides,positions,themes}/core.py
+# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/{plot_size,false_plot}.py, libs/viz_factory/src/viz_factory/{guides,positions,themes}/core.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V6, V7), .claude/rules/rules_viz_factory.md
 # @end_deps
 
@@ -15,7 +15,7 @@ author as one `VisualizationError` whose text is
 The structured record (`pipeline_error`: who fixes it, where it is shown) and the fix alone (`tip`) travel with it.
 A component that cannot act raises `CannotAct`, with what and how to fix; the factory adds the plot and the layer.
 """
-from typing import Optional
+from typing import Callable, Optional
 
 from utils.component_names import is_family
 from utils.errors import VisualizationError
@@ -34,6 +34,15 @@ class CannotAct(VisualizationError):
         self.what = what
         self.fix = fix
         super().__init__(f"{what}. {fix_label(fix.rstrip('. '))}.", tip=fix)
+
+
+class Refused(CannotAct):
+    """The whole plot is refused while it is built, although plotnine would go on. `layer_index`: the layer it is about; None when it is a scale or a guide,
+    and `asked_by(name, params)` tells whether it is that component."""
+
+    def __init__(self, what: str, fix: str, *, layer_index: Optional[int] = None, asked_by: Callable[[str, dict], bool] = lambda name, params: False):
+        self.layer_index, self.asked_by = layer_index, asked_by
+        super().__init__(what, fix)
 
 
 _TIER_LABELS = {"L1": "built-in", "L2": "plot_defaults", "L3": "automatic", "L5": "override"}

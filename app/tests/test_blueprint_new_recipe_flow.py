@@ -95,3 +95,23 @@ def test_a_new_plot_with_an_old_component_name_is_refused_with_the_new_name(file
     assert old.__class__.__name__ == "Refused" and "plotnine_geom_point" in old.text
     new = model.branch(sel, "new_plot", new_id="p_new", group="g", group_label="G", layers=[{"name": "plotnine_geom_point"}])
     assert new.__class__.__name__ == "Done"
+
+
+def test_two_files_of_one_name_in_one_pick_are_both_refused_and_a_later_pick_replaces(tmp_path):
+    for folder, text in (("a", "id\tv\n1\t1\n"), ("b", "id\tv\n2\t2\n3\t3\n"), ("c", "id\tv\n4\t4\n")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "amr.tsv").write_text(text, encoding="utf-8")
+    (tmp_path / "other.tsv").write_text("id\n1\n", encoding="utf-8")
+    pick = lambda *folders: [("amr.tsv", str(tmp_path / f / "amr.tsv")) for f in folders]
+    up = UploadedFiles()
+    try:
+        taken, refused = up.add_pick(pick("a", "b") + [("other.tsv", str(tmp_path / "other.tsv"))])
+        assert taken == ["other.tsv"] and up.names == ["other.tsv"]
+        assert len(refused) == 1 and refused[0].startswith("Two files called amr.tsv were chosen at once, so neither was taken")
+        assert up.add_pick(pick("a")) == (["amr.tsv"], [])
+        assert up.add_pick(pick("b", "c"))[0] == []
+        assert up.paths()[1].read_text(encoding="utf-8") == "id\tv\n1\t1\n"            # the earlier file of that name stays
+        assert up.add_pick(pick("c")) == (["amr.tsv"], [])
+        assert up.paths()[1].read_text(encoding="utf-8") == "id\tv\n4\t4\n" and up.names == ["other.tsv", "amr.tsv"]
+    finally:
+        up.close()

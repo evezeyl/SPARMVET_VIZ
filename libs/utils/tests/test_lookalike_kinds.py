@@ -40,7 +40,7 @@ def test_home_kinds_are_every_kind_the_function_finds():
 
 
 def test_lookalike_groups_runs_every_kind_and_the_strongest_comes_first():
-    where = found(meta=["S010", "S-009", "S011", "S001", "2-Sep"], amr=["s010", "S009", "S001"])
+    where = found(meta=["S010", "S-009", "Sx01", "S001", "2-Sep"], amr=["s010", "S009", "S001"])
     groups, skipped = vv.lookalike_groups(where, T)
     assert skipped is None
     order = [vv.ALL_KINDS.index(g.kind) for g in groups]
@@ -62,31 +62,31 @@ def test_the_kinds_asked_for_are_the_only_ones_found():
 # ---- similar spelling: only for an id with no match in another table (D-1287)
 
 def test_a_similar_spelling_is_found_for_an_id_missing_from_a_table_the_other_is_in():
-    # S011 is only in the metadata, S001 is in both tables: they differ by one character
-    groups, _ = vv.lookalike_groups(found(meta=["S011", "S001"], amr=["S001"]), T, (vv.SIMILAR,))
-    assert kinds(groups) == {("similar_spelling", ("S001", "S011"))}
+    # Sx01 is only in the metadata, S001 is in both tables: they differ by one character
+    groups, _ = vv.lookalike_groups(found(meta=["Sx01", "S001"], amr=["S001"]), T, (vv.SIMILAR,))
+    assert kinds(groups) == {("similar_spelling", ("S001", "Sx01"))}
     assert groups[0].strength == "guess"
 
 
 def test_no_similar_spelling_between_two_ids_that_both_match():
     # every id is in every table: nothing is missing, so nothing is a candidate, however alike they are
-    groups, _ = vv.lookalike_groups(found(meta=["S011", "S001"], amr=["S011", "S001"]), T, (vv.SIMILAR,))
+    groups, _ = vv.lookalike_groups(found(meta=["Sx01", "S001"], amr=["Sx01", "S001"]), T, (vv.SIMILAR,))
     assert groups == []
 
 
 def test_no_similar_spelling_between_two_ids_that_are_missing_from_the_same_table():
     # both are missing from the third table and both are in the other two: they match each other everywhere they could, so neither is "an id with no match"
-    where = found(meta=["S011", "S001"], amr=["S011", "S001"], third=["Z999"])
+    where = found(meta=["Sx01", "S001"], amr=["Sx01", "S001"], third=["Z999"])
     groups, _ = vv.lookalike_groups(where, ("meta", "amr", "third"), (vv.SIMILAR,))
     assert groups == []
-    # the same ids, but S011 is also missing from amr: now S011 has no match in a table that S001 is in
-    where = found(meta=["S011", "S001"], amr=["S001"], third=["Z999"])
+    # the same ids, but Sx01 is also missing from amr: now Sx01 has no match in a table that S001 is in
+    where = found(meta=["Sx01", "S001"], amr=["S001"], third=["Z999"])
     groups, _ = vv.lookalike_groups(where, ("meta", "amr", "third"), (vv.SIMILAR,))
-    assert kinds(groups) == {("similar_spelling", ("S001", "S011"))}
+    assert kinds(groups) == {("similar_spelling", ("S001", "Sx01"))}
 
 
 def test_no_similar_spelling_when_there_is_only_one_table():
-    groups, _ = vv.lookalike_groups(found(meta=["S011", "S001"]), ("meta",), (vv.SIMILAR,))
+    groups, _ = vv.lookalike_groups(found(meta=["Sx01", "S001"]), ("meta",), (vv.SIMILAR,))
     assert groups == []
 
 
@@ -103,14 +103,14 @@ def test_two_unlike_ids_are_not_similar():
 
 def test_too_many_pairs_are_not_compared_and_the_sentence_says_so(monkeypatch):
     monkeypatch.setattr(vv, "SIMILAR_CAP", 3)
-    groups, skipped = vv.lookalike_groups(found(meta=["S011", "S001", "S002", "S003"], amr=["S001"]), T, (vv.SIMILAR,))
+    groups, skipped = vv.lookalike_groups(found(meta=["Sx01", "S001", "S002", "S003"], amr=["S001"]), T, (vv.SIMILAR,))
     assert groups == [] and skipped and "similar spellings were not looked for" in skipped
 
 
 def test_the_similar_pairs_function_gives_the_ratio_and_the_one_character_flag():
-    result = vv.similar_pairs({"S011": {"meta"}, "S001": {"meta", "amr"}}, {"meta", "amr"})
+    result = vv.similar_pairs({"Sx01": {"meta"}, "S001": {"meta", "amr"}}, {"meta", "amr"})
     (pair,) = result.pairs
-    assert (pair.first, pair.second) == ("S001", "S011") and pair.differ_by_one and 0.75 <= pair.ratio < 1 and result.compared == 1
+    assert (pair.first, pair.second) == ("S001", "Sx01") and pair.differ_by_one and 0.75 <= pair.ratio < 1 and result.compared == 1
 
 
 # ---- the Excel date
@@ -135,7 +135,7 @@ def test_an_excel_date_group_has_one_member_with_its_place():
 # ---- the order of the input changes nothing
 
 def test_the_groups_do_not_depend_on_the_order_of_the_input():
-    items = [("meta", v) for v in ["S010", "S-009", "S011", "S001", "2-Sep", "\u00c57"]] + [("amr", v) for v in ["s010", "S009", "S001", "A\u030a7"]]
+    items = [("meta", v) for v in ["S010", "S-009", "Sx01", "S001", "2-Sep", "\u00c57"]] + [("amr", v) for v in ["s010", "S009", "S001", "A\u030a7"]]
     first, first_skipped = None, None
     rng = random.Random(7)
     for _ in range(8):

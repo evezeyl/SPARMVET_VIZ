@@ -1,0 +1,3 @@
+> Removed on 2026-12-24 from `.claude/rules/rules_verification_testing.md` section 1 (D-1892): the last integrity suite (`ingestion`) was removed; the pytest files cover it. Not a rule.
+
+- **Library integrity suite (optional CLI report):** `libs/{lib}/tests/{lib}_integrity_suite.py` is a command-line runner that discovers the components of a library and writes a text report for a person to read (today: `ingestion`). It is not a pytest wrapper and it is not the gate. The transformer no longer has one: its integrity suite and four of its debug runners stopped working with recipe format 1 and were replaced by the pytest files above (ACTION-RECIPES-1, Eve 2026-11-14).

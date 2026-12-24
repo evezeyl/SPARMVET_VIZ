@@ -1,0 +1,5 @@
+Replaced on 2026-12-24 by item 474 (D-1888): TEST_LAB brings its right panel. Live: `docs/deployment/deployment_guide.qmd` ("Switching TEST_LAB on") and `.claude/design/current_limits.md`.
+
+Old, deployment guide: "In your own app features file (a copy of a shipped one), set `test_lab_enabled: true` under `flags:`, and give the user space its two side panels under `workspaces:`, with `test_lab: {left_sidebar: !include ../ui/sidebars/testlab_standard_left.yaml, right_sidebar: !include ../ui/sidebars/testlab_standard_right.yaml}`. [...] With the flag alone, TEST_LAB opens with its menu of tools but without its right panel, so the decisions of the open tool and Undo are not shown. For the same reason, do not switch it on with `app_features_override:` alone, which changes flags and no panels."
+
+Old, current limits: "TEST_LAB switched on by the flag `test_lab_enabled` alone (no `workspaces.test_lab` panels in the features file, or only `app_features_override:` in the deployment) opens without what its right panel holds. Nothing at start refuses or warns."

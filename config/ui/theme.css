@@ -47,6 +47,7 @@
  *  47. HOME: the movable window of the recipe guide, "Open larger" (item 321)
  *  48. TEST_LAB screen: the menu of tools, the open tool and the decisions (TL9a, TL9b)
  *  49. HOME long names, cut after two lines with the full name on hover (D-1700)
+ *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1161,6 +1162,8 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 #nav_sidebar .accordion-title { min-width: 0; overflow-wrap: anywhere; }
 #audit_sidebar .spv-audit-card-row { flex-wrap: wrap; }
 #audit_sidebar .spv-audit-card-row > .text-danger { white-space: nowrap; }
+/* a heading of this panel may name a table (one long word with no space): it wraps inside the panel; `min-width: 0` lets it shrink where it stands in a row */
+#audit_sidebar h6 { min-width: 0; overflow-wrap: anywhere; }
 
 /* The right panel's toggle (the small chevron at its top left) takes a strip of its own, so that it never lies over the first title; the buttons of
    an accordion in it are made narrower in padding so that their chevron stays inside a 170 px panel (seen in BLUEPRINT and TEST_LAB at a 1100 px
@@ -1638,8 +1641,12 @@ html.spv-tl-checking-on .spv-tl-checking { display: block; }
 .spv-tl-table th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 6px; text-align: left; }
 .spv-tl-table td { border: 1px solid #cbd5e1; padding: 2px 6px; }
 .spv-tl-table tbody tr:nth-child(even) { background: #f8fafc; }
+.spv-tl-first th, .spv-tl-first td { white-space: pre; }      /* the first lines as read: spaces stay (item 520) */
 
 /* ── 49. HOME long names: the list of tables and the title above the plot (D-1700; no new colour or size) ──── */
 .spv-two-lines { -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .spv-table-name.spv-two-lines { display: -webkit-box; }
 .spv-view-note.spv-two-lines { display: -webkit-inline-box; vertical-align: middle; }
+
+/* ── 50. TEST_LAB's right panel in a setup whose HOME has none (D-1888; layout only): no button to open it in the other user spaces. ──── */
+body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab"])) [aria-controls="audit_sidebar"] { display: none !important; }

@@ -118,6 +118,8 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "plotnine_parity.py", _G, ENGINE_LIBRARY, "the plot components, one for each plotnine object that needs no extra package"),
     (_V + "parameters.py", _G, ENGINE_LIBRARY, "reads the parameter list of an exact plot component from plotnine"),
     (_V + "positions/core.py", _G, ENGINE_LIBRARY, "the plot components of the position family, wrapping plotnine"),
+    (_V + "axis_limits.py", _G, ENGINE_LIBRARY, "completes the limits of a plotnine scale when one end follows the data"),
+    (_V + "false_plot.py", _G, ENGINE_LIBRARY, "refuses a plotnine plot that would show something false; reads its layers between the steps of the build, its scales, its bars and coord_trans"),
     (_V + "plot_size.py", _G, ENGINE_LIBRARY, "counts what a plotnine plot would make before plotnine makes it; reads its statistics, scales and geoms"),
     (_V + "scales/core.py", _G, ENGINE_LIBRARY, "the plot components of the scale family, wrapping plotnine; uses a matplotlib tick locator"),
     (_V + "themes/core.py", _G, ENGINE_LIBRARY, "the theme components and the title and label setters, wrapping plotnine"),
@@ -150,7 +152,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("libs/ingestion/src/ingestion/excel_handler.py", _P, TABLE_LIBRARY, "reads Excel sheets into Polars tables"),
     ("libs/ingestion/src/ingestion/ingestor.py", _P, TABLE_LIBRARY, "reads data files into Polars tables with the declared types"),
     ("libs/test_lab/src/test_lab/anonymiser.py", _P, TABLE_LIBRARY, "anonymises the IDs of Polars tables"),
-    ("libs/test_lab/src/test_lab/extractor.py", _P, TABLE_LIBRARY, "extracts tables from workbooks into Polars"),
     ("libs/test_lab/src/test_lab/reading.py", _P, TABLE_LIBRARY, "trims the cells of a user's file with Polars' own strip, the call HOME's recipes make"),
     ("libs/viz_gallery/src/viz_gallery/example_recipe.py", _P, TABLE_LIBRARY, "builds a gallery example recipe and reads its data with Polars"),
     ("libs/viz_gallery/src/viz_gallery/gallery_manager.py", _P, TABLE_LIBRARY, "checks the gallery examples and reads their data with Polars"),
@@ -196,6 +197,5 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("assets/scripts/viz_rename_table.py", _G, NAMES_AS_DATA, "the table of old plot component names and the plotnine names that replace them"),
     ("assets/scripts/migrate_plot_specs.py", _G, NAMES_AS_DATA, "maps the old plot shorthand to plotnine geom layer names and writes them into recipes"),
     ("libs/utils/src/utils/recipe_factory.py", _G, NAMES_AS_DATA, "writes a plot entry whose default layer is the plotnine geom_bar"),
-    ("scripts/audit_parity_coverage.py", _PG, NAMES_AS_DATA, "compares the Polars and plotnine public names with the registered ones"),
     ("scripts/audit_package_deps.py", _PG, NAMES_AS_DATA, "names Polars and plotnine as the packages that carry a parity rule"),
 ))

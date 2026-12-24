@@ -98,7 +98,7 @@ PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/pyth
 PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v
 
 # App import must stay clean
-python -c "from app.src.main import app; print('OK')"
+PYTHONPATH=. ./.venv/bin/python -c "from app.src.main import app; print('OK')"
 ```
 
 ### App features for automated testing
@@ -128,7 +128,7 @@ DOM state. See `config/app_features/qa.yaml`.
 |---|---|
 | Fast regression only | `pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q` |
 | Full gate (required before merge) | Add `SPARMVET_APP_FEATURES=qa pytest app/tests/test_shiny_smoke.py -v` |
-| Home Theater change (Phase 24+) | Both above + `python -c "from app.src.main import app; print('OK')"` |
+| Home Theater change (Phase 24+) | Both above + the app import of the commands above |
 
 ---
 

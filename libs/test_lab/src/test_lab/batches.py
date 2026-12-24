@@ -71,6 +71,7 @@ from test_lab.change_tables import tsv_bytes
 from test_lab.cleaning import MISSING_WORDS
 from test_lab.reading import ReadRefused
 from utils import value_variants as vv
+from utils.portable_names import fold_key
 
 BATCH_COLUMN = "batch"
 MAX_BATCH_NAME = 40
@@ -326,6 +327,13 @@ def _type_specs(types, problems: list) -> list:
         if "*" in name or "?" in name:
             continue
         specs.append((name, pattern))
+    written: dict = {}      # every file this list would write: the combined file of each type and its file of rows not kept
+    for name, _ in specs:
+        for output in (name, _not_kept_name(name)):
+            other = written.setdefault(fold_key(output), name)
+            if other != name:
+                problems.append(Problem("type_name", f"The types `{other}` and `{name}` would both write the file `{output}` (capitals and the way an accented "
+                                                     "letter is stored do not make two names). Give one of them another name. Nothing was written.", file=name))
     return specs
 
 

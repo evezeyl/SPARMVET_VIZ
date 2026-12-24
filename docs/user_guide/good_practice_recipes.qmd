@@ -146,6 +146,34 @@ They break the lineage, or make it uncertain. What the code and the decisions na
 - a join of a kind the app cannot yet follow, and a self-join;
 - reading a column and then dropping it, when another table will give its values: do not declare the column instead.
 
+## Axes
+
+Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app then refuses the plot when it would be false:
+
+- a bar is lost: a missing bar reads as zero;
+- a boxplot, a mean, a smooth line or another calculated shape would be calculated without some rows: it would show a wrong number;
+- an area, a tile, an error bar or another shape with a size would be cut: a hole, or nothing at all, would be drawn in its place.
+
+A point past a limit is not drawn, and the plot is not refused.
+
+Write limits only when the range itself has a meaning, for example 0 to 100 for a percentage or -1 to 1 for a correlation.
+
+To keep zero on the axis and let the other end follow the data, write `null` for that end:
+
+```yaml
+layers:
+  - name: plotnine_geom_point
+  - name: plotnine_scale_y_continuous
+    params:
+      limits: [0, null]
+```
+
+- To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. When the plot already has another coordinate, for example `plotnine_coord_flip`, write `xlim` or `ylim` there: a second coordinate would take its place, and the plot would turn back. Write no zoom in `plotnine_coord_trans`: it can show another part of the axis than the numbers say. Say in the subtitle that the figure is a zoom.
+- Pieces of a stack can add up to a little more than 100 by rounding (100.00000000000001), and limits from 0 to 100 then cut the last piece. Write `limits: [0, null]`.
+- Do not stack bars or areas on an axis with a logarithm or a square root. A stack adds up lengths, and such an axis does not keep them: on a log axis, 10 on top of 100 is drawn 25 times shorter than 10 on top of 1. The app refuses the plot. Put bars side by side (`position: dodge`), draw points in the place of bars or a line for each group in the place of areas, or use a plain axis. When several rows have the same colour in the same place, add them up in a step first.
+- Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.
+- An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
+
 ## Keep the lineage simple
 
 A simple lineage is easier to audit. The fewer steps and joins a column passes through, the easier it is to see where a removal reaches and what it changes.
@@ -159,6 +187,15 @@ Where a user removes samples, the rule for the user, which the author should kno
 
 - A sample id is removed as early as possible in the lineage: the earlier the removal, the more tables carry it.
 - To remove a whole group from a figure (for example a year with two samples among others with 200 and more), the place before the plot is the right place. Write the reason, and report it in the article too.
+
+## Error bars
+
+Say under a figure what its error bar is. Two things are easy to mix up:
+
+- `fun_data: mean_se` computes the standard deviation dividing by n instead of n minus 1. Its bar is shorter than the usual standard error: about 18 % shorter for 3 values and 2 % for 30.
+- `fun_data: mean_cl_normal` draws a 95 % confidence interval of the mean. It is wider than a standard error and is not the same thing.
+
+For the usual standard error, compute it in a step of the recipe (the standard deviation divided by the square root of the count) and draw it with `plotnine_geom_errorbar`, so that the number is in a table that can be read.
 
 ## Write a guide for the reader
 

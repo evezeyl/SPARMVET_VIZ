@@ -320,7 +320,7 @@ def render_report(
         "- `rules_documentation_aesthetics.md §1` — Code-Documentation Synchronization Mandate",
         "- `rules_documentation_aesthetics.md §3` — The Violet Law",
         "- `workspace_standard.md §5` — @deps annotation format",
-        "- Routine 9 (Documentation sync) in `.claude/workflows/audit_routine_registry.md`",
+        "- `.claude/workflows/audits.md`",
     ]
 
     return "\n".join(lines)

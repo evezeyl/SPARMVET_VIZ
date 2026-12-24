@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
-# consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
+# consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -18,7 +18,8 @@ Drawing goes through `ggplot.draw`, which `save`, `save_helper` (Shiny) and `dra
 drawing a factory plot is checked. Nothing about the picture of a good plot changes.
 
 A plot that would fill the memory or never end (a raster of too many cells, a bin width far too small ...) is refused before
-its numbers are made (`plot_size.py`): the system would stop the app, and no message could be given afterwards.
+its numbers are made (`plot_size.py`): the system would stop the app, and no message could be given afterwards. A plot that would show something
+the data does not say (a 0 on a log axis, a bar outside the limits) is refused too (`false_plot.py`), because plotnine draws it without a word.
 
 `show_draw_errors` is for a screen: the failing plot draws the message in the place of the plot instead of raising, and
 reports the error to a callback (the alerts panel). A file that is exported never uses it.
@@ -38,7 +39,8 @@ from plotnine import aes, ggplot
 from utils.component_names import is_family
 from utils.errors import VisualizationError
 
-from viz_factory.errors import CannotAct, layer_label, plot_failure
+from viz_factory.errors import CannotAct, Refused, layer_label, plot_failure
+from viz_factory.false_plot import FalsePlot
 from viz_factory.plot_size import GuardedPlot, TooBig
 
 
@@ -210,6 +212,8 @@ def _drawable(p) -> Optional[bool]:
             figure = p.draw(show=False)
     except TooBig:
         raise   # this is the reason itself, whatever the plot failed with
+    except FalsePlot:
+        return True   # plotnine draws it; it is a plot of the first steps only, and not what the whole plot failed with
     except Exception:
         return False
     plt.close(figure)
@@ -225,6 +229,7 @@ class PlotContext:
         self.mapping = dict(mapping)
         self.steps: list[Step] = []
         self.warnings: list = []   # PipelineError of severity warning: the plot draws, the author is told
+        self.plot_limits: Optional[dict] = None   # see GuardedPlot
         self.in_place = False
         self.shown_as_message = False   # set when the draw failed and the message was drawn in place (see CheckedPlot._build)
         self.on_error: Optional[Callable[[VisualizationError], None]] = None
@@ -241,6 +246,7 @@ class PlotContext:
     def build(self, count: int, skip: Optional[tuple] = None):
         """The plot with the first `count` steps, as a guarded ggplot (it is drawn to find a failure, and must not fill the memory either); `skip` = (step index, parameter) leaves one parameter out."""
         p = GuardedPlot(self.df, aes(**self.mapping))
+        p.plot_limits = self.plot_limits
         p.environment = plot_environment()
         for index, step in enumerate(self.steps[:count]):
             params = dict(step.params)
@@ -273,8 +279,8 @@ class PlotContext:
                     continue
         return failing - 1, None
 
-    def _too_big(self, refused: TooBig) -> VisualizationError:
-        """The one error form with the layer of the recipe that asks for too much."""
+    def _refused(self, refused: Refused) -> VisualizationError:
+        """The one error form with the layer of the recipe that asks for too much, or that would show something false."""
         if refused.layer_index is not None:
             step = next((step for count, step in enumerate(self.steps, start=1) if len(self.build(count).layers) > refused.layer_index), None)
         else:   # a scale or a guide: the last one written for this aesthetic is the one in force
@@ -283,14 +289,14 @@ class PlotContext:
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
     def explain_draw(self, exc: BaseException) -> VisualizationError:
-        if isinstance(exc, TooBig):
-            return self._too_big(exc)
+        if isinstance(exc, Refused):
+            return self._refused(exc)
         if isinstance(exc, VisualizationError):
             return exc
         try:
             found = self.locate()
         except TooBig as refused:
-            return self._too_big(refused)
+            return self._refused(refused)
         if found is None:
             return plot_failure(self.plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
                                 "check the mapping and the layers of this plot against the plotnine documentation",

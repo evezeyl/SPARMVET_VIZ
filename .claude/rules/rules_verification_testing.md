@@ -22,7 +22,6 @@ To ensure automated test suites are logically homogenous, all libraries MUST str
   - *Engine boundary (stage 0, D-0458):* `libs/utils/tests/test_engine_boundary.py` = every source file that imports an engine library is in the list and carries its `# engine:` mark; `libs/utils/tests/test_engine_map_table.py` = the table of the engine map page equals the generated one.
   - *Lint gate (stage 1, D-0736):* `app/tests/test_lint_gate.py` = `ruff check libs app` with the root `ruff.toml` reports nothing, and a sample file with B017 and F821 proves the gate can fail; a missing linter fails the test, never skips it.
   - *A test must be able to fail:* break the code once and see a test fail (section 9).
-- **Library integrity suite (optional CLI report):** `libs/{lib}/tests/{lib}_integrity_suite.py` is a command-line runner that discovers the components of a library and writes a text report for a person to read (today: `ingestion`). It is not a pytest wrapper and it is not the gate. The transformer no longer has one: its integrity suite and four of its debug runners stopped working with recipe format 1 and were replaced by the pytest files above (ACTION-RECIPES-1, Eve 2026-11-14).
 
 ## 2. CLI Mandate (argparse Authority)
 
@@ -39,6 +38,16 @@ No task is considered [DONE] without passing the @verify gate, which creates a s
 
 1. **The Contract:** For a new function `[name]`, pre-define its dataset (`name_test.tsv`) and data analysis recipe (`name_data_analysis_recipe.yaml`).
 2. **CLI Execution:** Execute test logic via the standard `argparse` CLI runner depending on the operational engine.
+
+   The engine scripts (all have `--help`):
+
+   | Part | Script |
+   |---|---|
+   | Ingestion | `libs/ingestion/tests/debug_ingestor.py` |
+   | Tier 1 and Tier 2 steps of one table | `libs/transformer/tests/debug_wrangler.py` |
+   | Joins and the published table | `libs/transformer/tests/debug_assembler.py` |
+   | Plots (run the assembler first) | `libs/viz_factory/tests/debug_gallery.py` |
+
 3. **Evidence Generation & Path Standard:**
    - **For Automatic Library Testing (e.g. implementation of new decorator):** Results MUST be saved in `tmp/{lib}/`.
    - **For Data analysis recipe Testing:** Headless results MUST be strictly routed to `tmp/data_analysis_recipe_test/{data_analysis_recipe_basename}/`.

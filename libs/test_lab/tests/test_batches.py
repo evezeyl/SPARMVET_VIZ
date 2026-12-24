@@ -368,3 +368,9 @@ def test_batches_imports_no_shiny_no_ingestion():
         elif isinstance(node, ast.ImportFrom) and node.module:
             roots.add(node.module.split(".")[0])
     assert not roots & {"shiny", "htmltools", "faicons", "ingestion", "transformer", "blueprint_arch", "viz_factory", "connector", "app", "sys"}
+
+
+def test_two_types_that_would_write_one_file_by_capitals_stop(tmp_path):
+    batches_ = make(tmp_path, {"b1": {"amr.tsv": AMR1, "x.tsv": AMR2}})
+    error = refused(batches_, {"AMR.tsv": "amr.tsv", "amr.tsv": "x.tsv"})
+    assert any("would both write the file" in p.message for p in error.problems)

@@ -2,7 +2,7 @@
 
 **Authority:** ADR-011
 
-Data utility toolkit. Provides the preparing and checking of files, dummy data, anonymisation and format extraction. Used by the Test Lab user space and by asset scripts for headless data preparation.
+Data utility toolkit. Provides the preparing and checking of files, dummy data and anonymisation. Used by the Test Lab user space and by asset scripts for headless data preparation.
 
 ## Purpose
 
@@ -10,7 +10,6 @@ Scientists often receive Excel workbooks, need anonymised shareable datasets, or
 
 ## Key Components
 
-- **XlsxExtractor (extractor.py)**: Reads multi-sheet XLSX workbooks (given a config mapping sheet → primary key) and writes one normalised TSV per sheet via `extract()`. Class API only, no CLI. Not wired into any handler — exercised only by its own tests. The Data Import panel's planned Excel→TSV conversion path uses `ExcelHandler` from `libs/ingestion/` instead (status: deferred, `.claude/design/spaces/HOME.md section 16`).
 - **Anonymiser (anonymiser.py)**: pseudonymises an id column of a set of prepared copies (TL8, design round4 section 9). `anonymise()`/`anonymise_batch()` read UTF-8 files strictly, trim the ids, refuse an empty id with its file and line (`MissingId`), give codes in the SORTED order of the distinct ids over ALL files (one mapping, so joins keep working), refuse two ids with one code (`CodeCollision`), strip the personal columns and write the mapping file. Patterns: `sequential`, `hash` (HMAC-SHA-256, 12 hex characters; the secret is made at random for the run and written only in the mapping file as the line `# pseudonymisation_secret: ...`; give the mapping file back with `mapping_file=` to get the same codes), or a custom format with `{i}` or `{}` (a format with `{original}` is refused). The words are `PSEUDONYMISATION_WORDS` and `MAPPING_FILE_WORDS`. `restore_ids()` puts the real ids back from the mapping file, with `changes.tsv` and `id_changes.tsv` in the SAME columns as the assistant's (one writer, `change_tables.py`; `by` is `user`, the decision number is empty; the rename of the code column to the id column is not a row of the table), and lists a code that is not in the mapping as an item (leave it or type the id); it replaces `build_deanon_steps` and writes no recipe step. Class API only, no CLI.
 - **Dummy data (dummy.py)**: test files from your own files, with the same fake id for one real id in every file; other values are real values picked from your files (not anonymisation). Refuses a file read as one column when its first line holds another separator. CLI: `python -m test_lab.dummy --help`.
 
@@ -23,8 +22,8 @@ Scientists often receive Excel workbooks, need anonymised shareable datasets, or
 
 ## CLI Usage
 
-`dummy.py` (see above) has an `argparse` CLI (`python -m test_lab.dummy --help`). The other components (Extractor, Anonymiser) are class-only
-APIs with no CLI; the app uses the Anonymiser.
+`dummy.py` (see above) has an `argparse` CLI (`python -m test_lab.dummy --help`). The Anonymiser is a class-only
+API with no CLI; the app uses it.
 
 ## Design Constraints
 

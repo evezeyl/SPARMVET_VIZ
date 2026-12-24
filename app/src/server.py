@@ -102,7 +102,7 @@ def server(input, output, session):
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
     # plot engine its entry or its recipe names (D-0219); today that is the plotnine factory.
-    viz_factory = PlotEngines(palette_registry=bootloader.get_palettes())
+    viz_factory = PlotEngines(palette_registry=bootloader.get_palettes(), plot_limits=bootloader.get_plot_limits())
 
     # Module Initialization (Phase 11-F / ADR-039 / ADR-071 positive inclusion)
     dev_studio = TestLabStudio() if bootloader.is_enabled("test_lab_enabled") else None

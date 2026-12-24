@@ -133219,7 +133219,7 @@
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
 									"name": "test_lab (the five TEST_LAB tools)",
-									"documentation": "The five tools the app uses: Prepare and check files (converts XLSX and CSV to TSV), Reconcile (id_reconciliation), Scaffold, Dummy data, Anonymise. XlsxExtractor exists in the library but no code of the app or another library uses it (only its own test).",
+									"documentation": "The five tools the app uses: Prepare and check files (converts XLSX and CSV to TSV), Reconcile (id_reconciliation), Scaffold, Dummy data, Anonymise.",
 									"tags": [
 										{
 											"_type": "Tag",
@@ -133908,7 +133908,7 @@
 											"top": 420,
 											"width": 400,
 											"height": 80,
-											"text": "XlsxExtractor (libs/test_lab) is used nowhere in the app; only its own test uses it."
+											"text": "The Excel extractor of libs/test_lab was removed (D-1175); Prepare and check files reads workbooks."
 										}
 									]
 								},

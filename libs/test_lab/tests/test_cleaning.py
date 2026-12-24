@@ -134,13 +134,13 @@ def test_a_header_with_an_invisible_character_is_listed_as_a_header_and_never_ch
 
 
 def test_unticking_a_fix_shows_its_look_alikes_as_a_group_and_ticking_it_makes_them_one_value(tmp_path):
-    t1 = meta(tmp_path, "S010", "S011")
-    t2 = data(tmp_path, "S010" + ZW, "S011")
+    t1 = meta(tmp_path, "Saba", "Sabb")
+    t2 = data(tmp_path, "Saba" + ZW, "Sabb")
     default = findings([t1, t2])
     assert group_values(default) == []                                                           # the ticked fix made them one value
     assert default.set_check.missing[0].ids == ()
     unticked = findings([t1, t2], ticked=[])
-    assert group_values(unticked) == [("S010", "S010" + ZW)]
+    assert group_values(unticked) == [("Saba", "Saba" + ZW)]
     assert unticked.groups[0].category == "group_strong" and unticked.groups[0].group.kind == vv.INVISIBLE_OR_FORM
 
 
@@ -152,7 +152,7 @@ def test_a_fix_to_tick_that_is_not_in_the_files_is_refused_with_the_kinds_found(
 # --- groups: never merges, across files, suggestions ------------------------------------------------------------------------------------
 
 def test_a_group_never_merges_and_the_input_order_changes_nothing(tmp_path):
-    a, b = meta(tmp_path, "S010", "S011", "S1"), data(tmp_path, "s010", "S01", "S002")
+    a, b = meta(tmp_path, "Saba", "Sabb", "S1"), data(tmp_path, "saba", "S01", "Saac")
     cells = ([t.auto.rows for t in (a, b)], [t.auto.lines for t in (a, b)])
     f = findings([a, b])
     g = findings([b, a])
@@ -165,7 +165,7 @@ def test_a_group_never_merges_and_the_input_order_changes_nothing(tmp_path):
 
 
 def test_the_groups_are_the_ones_of_the_shared_function_and_no_second_grouping(tmp_path):
-    a, b = meta(tmp_path, "S010", "S011", "S1"), data(tmp_path, "s010", "S01", "S002")
+    a, b = meta(tmp_path, "Saba", "Sabb", "S1"), data(tmp_path, "saba", "S01", "Saac")
     f = findings([a, b])
     where = {}
     for t in (a, b):
@@ -178,13 +178,13 @@ def test_the_groups_are_the_ones_of_the_shared_function_and_no_second_grouping(t
 
 
 def test_a_group_can_span_the_metadata_and_a_data_table(tmp_path):
-    f = findings([meta(tmp_path, "S010", "S011"), data(tmp_path, "s010", "S011")], similar=False)
+    f = findings([meta(tmp_path, "Saba", "Sabb"), data(tmp_path, "saba", "Sabb")], similar=False)
     (item,) = f.groups
     assert item.scope == "ids" and item.tables == ("amr.tsv", "meta.tsv")
     places = {m.value: m.places for m in item.group.members}
-    assert places == {"S010": (("meta.tsv", 2),), "s010": (("amr.tsv", 2),)}
+    assert places == {"Saba": (("meta.tsv", 2),), "saba": (("amr.tsv", 2),)}
     assert "meta.tsv line 2" in item.sentence and "amr.tsv line 2" in item.sentence
-    assert item.suggestions[0].value == "S010" and item.suggestions[0].in_metadata      # the form in the metadata first
+    assert item.suggestions[0].value == "Saba" and item.suggestions[0].in_metadata      # the form in the metadata first
 
 
 def test_weak_kinds_are_weak_and_never_listed_as_strong(tmp_path):
@@ -196,20 +196,20 @@ def test_weak_kinds_are_weak_and_never_listed_as_strong(tmp_path):
 
 def test_the_suggestions_are_clean_forms_and_never_the_raw_form_with_an_invisible_character(tmp_path):
     # the fix is unticked, so the metadata's own form holds the zero-width space: it must not be suggested (F12)
-    f = findings([meta(tmp_path, "S010" + ZW, "S011"), data(tmp_path, "S010", "s011")], ticked=[])
+    f = findings([meta(tmp_path, "Saba" + ZW, "Sabb"), data(tmp_path, "Saba", "sabb")], ticked=[])
     assert f.groups
     for item in f.groups:
         for s in item.suggestions:
             assert not any(unicodedata.category(c) in ("Cf", "Cc") for c in s.value), s
             assert unicodedata.is_normalized("NFC", s.value) and s.value == vv.cleaned(s.value)
-    (g,) = [x for x in f.groups if {m.value for m in x.group.members} == {"S010" + ZW, "S010"}]
-    assert [s.value for s in g.suggestions] == ["S010"]
+    (g,) = [x for x in f.groups if {m.value for m in x.group.members} == {"Saba" + ZW, "Saba"}]
+    assert [s.value for s in g.suggestions] == ["Saba"]
     nfd = findings([meta(tmp_path, NFD_A), data(tmp_path, NFC_A)], similar=False)
     assert [s.value for s in nfd.groups[0].suggestions] == [NFC_A]                                  # the other Unicode form is suggested in its one-letter form
 
 
 def test_nothing_is_preselected_and_the_user_keeps_every_choice(tmp_path):
-    f = findings([meta(tmp_path, "S010"), data(tmp_path, "s010")], similar=False)
+    f = findings([meta(tmp_path, "Saba"), data(tmp_path, "saba")], similar=False)
     fields = {x.name for x in dataclasses.fields(cleaning.GroupItem)} | {x.name for x in dataclasses.fields(cleaning.Suggestion)}
     assert not {"selected", "chosen", "accepted", "default"} & fields
     assert len(f.groups[0].suggestions) == 2
@@ -248,7 +248,7 @@ def test_the_fields_use_the_strong_and_medium_kinds_only(tmp_path):
 
 
 def test_the_id_column_is_not_also_grouped_as_a_field(tmp_path):
-    f = findings([meta(tmp_path, "S010", "s010")], similar=False)
+    f = findings([meta(tmp_path, "Saba", "saba")], similar=False)
     assert [g.scope for g in f.groups] == ["ids"]
 
 
@@ -328,34 +328,34 @@ def test_the_recheck_on_cells_a_decision_changed_finds_the_repeat_that_decision_
 # --- similar spellings ---------------------------------------------------------------------------------------------------------------
 
 def test_a_similar_spelling_is_a_suggestion_with_its_risk_and_never_a_group_or_an_applied_change(tmp_path):
-    a, b = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("S011", "1"), ("S002", "2"))), tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("S001", "1"), ("S002", "2")))
+    a, b = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("Sabb", "1"), ("Saac", "2"))), tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("Saab", "1"), ("Saac", "2")))
     f = findings([a, b])
     by = {(p.first.value, p.second.value): p for p in f.similar.pairs}
-    assert set(by) == {("S001", "S002"), ("S001", "S011")}                                           # S001 is missing from a.tsv, where S002 and S011 are
-    pair = by[("S001", "S011")]
+    assert set(by) == {("Saab", "Saac"), ("Saab", "Sabb")}                                           # Saab is missing from a.tsv, where Saac and Sabb are
+    pair = by[("Saab", "Sabb")]
     assert (pair.ratio, pair.differ_by_one) == (0.75, True)
     assert pair.first.missing_from == ("a.tsv",) and pair.second.missing_from == ("b.tsv",)
-    assert by[("S001", "S002")].second.missing_from == ()                                            # S002 is in every file: only S001 can be the misspelling
+    assert by[("Saab", "Saac")].second.missing_from == ()                                            # Saac is in every file: only Saab can be the misspelling
     assert "may be two different samples" in similar_sentence(pair) and "a guess" in similar_sentence(pair)
     assert f.groups == () and {i.category for i in f.items} == {"similar"}
     assert not {"selected", "chosen", "accepted", "default"} & {x.name for x in dataclasses.fields(cleaning.SimilarPair)}
-    assert a.auto.rows == (("S011", "1"), ("S002", "2"))                                             # nothing was changed
+    assert a.auto.rows == (("Sabb", "1"), ("Saac", "2"))                                             # nothing was changed
 
 
 def test_an_id_that_is_in_every_file_is_never_offered_against_another_that_is_too(tmp_path):
-    a, b = meta(tmp_path, "S001", "S011"), data(tmp_path, "S001", "S011")
+    a, b = meta(tmp_path, "Saab", "Sabb"), data(tmp_path, "Saab", "Sabb")
     assert findings([a, b]).similar.pairs == ()
-    c = data(tmp_path, "S001", name="c.tsv")
+    c = data(tmp_path, "Saab", name="c.tsv")
     f = findings([a, b, c])
-    assert [(p.first.value, p.second.value) for p in f.similar.pairs] == [("S001", "S011")]       # S011 is missing from c, where S001 is
+    assert [(p.first.value, p.second.value) for p in f.similar.pairs] == [("Saab", "Sabb")]       # Sabb is missing from c, where Saab is
 
 
 def test_two_ids_that_live_in_the_same_files_are_not_offered_as_spellings_of_each_other(tmp_path):
-    a, b = meta(tmp_path, "S001", "S011", "S500"), data(tmp_path, "S500", "S900")
+    a, b = meta(tmp_path, "Saab", "Sabb", "Sfaa"), data(tmp_path, "Sfaa", "Sjaa")
     f = findings([a, b])
     shown = {(p.first.value, p.second.value) for p in f.similar.pairs}
-    assert ("S001", "S011") not in shown                                                              # both are only in meta.tsv: one is not the other's misspelling
-    assert shown == {("S001", "S500"), ("S001", "S900"), ("S500", "S900")}
+    assert ("Saab", "Sabb") not in shown                                                              # both are only in meta.tsv: one is not the other's misspelling
+    assert shown == {("Saab", "Sfaa"), ("Saab", "Sjaa"), ("Sfaa", "Sjaa")}
 
 
 def test_rearranged_words_are_found_by_the_sorted_form(tmp_path):
@@ -365,13 +365,13 @@ def test_rearranged_words_are_found_by_the_sorted_form(tmp_path):
 
 
 def test_a_pair_already_in_a_group_is_not_offered_twice_and_a_single_file_offers_none(tmp_path):
-    f = findings([meta(tmp_path, "S010"), data(tmp_path, "s010")])
+    f = findings([meta(tmp_path, "Saba"), data(tmp_path, "saba")])
     assert len(f.groups) == 1 and f.similar.pairs == ()
-    assert findings([meta(tmp_path, "S011", "S001")]).similar.pairs == ()
+    assert findings([meta(tmp_path, "Sabb", "Saab")]).similar.pairs == ()
 
 
 def test_too_many_pairs_are_not_compared_and_the_findings_carry_what_the_stop_says(tmp_path):
-    f = cleaning.findings([meta(tmp_path, "S001", "S002", "S003"), data(tmp_path, "S011", "S012", "S013")], similar_cap=3)
+    f = cleaning.findings([meta(tmp_path, "Saab", "Saac", "Saad"), data(tmp_path, "Sabb", "Sabc", "Sabd")], similar_cap=3)
     assert f.similar.pairs == () and f.similar.compared == 0
     assert "not looked for" in f.similar.skipped and "similar spellings" in f.similar.skipped
     assert f.similar.cap == 3 and f.similar.ids == 6 and f.similar.candidates == 6
@@ -379,7 +379,7 @@ def test_too_many_pairs_are_not_compared_and_the_findings_carry_what_the_stop_sa
 
 
 def test_similar_spellings_can_be_left_out_and_come_in_a_fixed_order(tmp_path):
-    a, b = meta(tmp_path, "S001", "S002", "S012"), data(tmp_path, "S011", "S002")
+    a, b = meta(tmp_path, "Saab", "Saac", "Sabc"), data(tmp_path, "Sabb", "Saac")
     assert findings([a, b], similar=False).similar == cleaning.Similar()
     one = [p.id for p in findings([a, b]).similar.pairs]
     two = [p.id for p in findings([b, a]).similar.pairs]
@@ -479,15 +479,15 @@ def test_the_whole_number_columns_of_an_xls_are_items_only_when_marked():
 # --- order, stability, speed, no assumed name --------------------------------------------------------------------------------------------
 
 def test_the_items_come_strong_first_then_single_then_columns_repeats_headers_excel_and_similar(tmp_path):
-    t = tab(tmp_path, "m.tsv", tsv(["sample_id", "country", "country "], ("S010", "NO", "x"), ("s010", "x", "x"), ("S1", "a", "b"), ("S1 ", "c", "d"), ("S02", "e", "f"), ("S2", "g", "h")), is_metadata=True)
-    other = tab(tmp_path, "o.tsv", tsv(["sample_id", "v"], ("S010", "1"), ("S9", "2")))
+    t = tab(tmp_path, "m.tsv", tsv(["sample_id", "country", "country "], ("Saba", "NO", "x"), ("saba", "x", "x"), ("S1", "a", "b"), ("S1 ", "c", "d"), ("S02", "e", "f"), ("S2", "g", "h")), is_metadata=True)
+    other = tab(tmp_path, "o.tsv", tsv(["sample_id", "v"], ("Saba", "1"), ("S9", "2")))
     cats = [i.category for i in findings([t, other]).items]
     assert cats == sorted(cats, key=cleaning.CATEGORY_ORDER.index)
     assert {"group_strong", "group_weak", "repeat", "header"} <= set(cats)
 
 
 def test_the_item_ids_do_not_depend_on_the_order_of_the_files_or_of_the_run(tmp_path):
-    a, b = meta(tmp_path, "S010", "S011", "S1"), data(tmp_path, "s010", "S01", "S012")
+    a, b = meta(tmp_path, "Saba", "Sabb", "S1"), data(tmp_path, "saba", "S01", "Sabc")
     ids = [i.id for i in findings([a, b]).items]
     assert ids == [i.id for i in findings([a, b]).items] == [i.id for i in findings([b, a]).items]
     assert len(ids) == len(set(ids))
@@ -519,3 +519,27 @@ def test_no_literal_invisible_character_in_the_source_of_this_slice():
         text = path.read_text(encoding="utf-8")
         bad = [(i, hex(ord(c))) for i, c in enumerate(text) if unicodedata.category(c) in ("Cf", "Cc", "Zs", "Zl", "Zp") and c not in "\n\t "]
         assert not bad, (path.name, bad[:5])
+
+
+def test_ids_that_differ_only_in_numbers_are_not_suggested_and_the_count_is_kept(tmp_path):
+    a = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("VET-2023-001", "1"), ("oslo-7", "2")))
+    b = tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("VET-2023-052", "1"), ("osol-7", "2")))
+    f = findings([a, b])
+    assert [(p.first.value, p.second.value) for p in f.similar.pairs] == [("oslo-7", "osol-7")]
+    assert f.similar.numbers_only == 2                                                             # both ids have no match
+
+
+def test_a_likely_typing_error_between_two_ids_without_a_match_is_suggested_unless_the_check_is_off(tmp_path):
+    a = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("S011", "1"), ("S011", "3"), ("zz", "2")))          # the same id twice in one file
+    b = tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("S001", "1"), ("zz", "2")))
+    on = findings([a, b])
+    assert [(p.first.value, p.second.value) for p in on.similar.pairs] == [("S001", "S011")] and on.similar.numbers_only == 0
+    off = findings([a, b], numbers_check=False)
+    assert off.similar.pairs == () and off.similar.numbers_only == 2
+
+
+def test_the_count_of_left_out_pairs_counts_only_ids_without_a_match(tmp_path):
+    a = tab(tmp_path, "a.tsv", tsv(["sample_id", "x"], ("VET-001", "1"), ("VET-059", "2")))
+    b = tab(tmp_path, "b.tsv", tsv(["sample_id", "x"], ("VET-001", "1")))
+    f = findings([a, b])
+    assert f.similar.pairs == () and f.similar.numbers_only == 1                                     # VET-059; VET-001 has a match

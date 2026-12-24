@@ -1,7 +1,7 @@
 # Retest procedure
 
 **Purpose.** Check, by hand and by script, that the stored tiers, the cache keys, the export and the load gate behave as specified, using small recipes with known numbers (deployment `retest`). It is the manual counterpart of the automated suites and the place where a person looks at the screen and at the files.
-**When to run it.** After any change to the orchestrator, the cache keys, the tier stores, the export, the load gate or the recipe loader, and before a release. **Scripted counterpart:** `assets/scripts/retest_walkthrough.py` runs RT-01 to RT-07, RT-30 and RT-31 (its RT-30 and RT-31 checks still expect the gate of before ADR-107, the two recipes listed as unavailable and a restart; they must be updated with the code, 2026-11-29) in a real browser (about 4 minutes) and puts the edited files back; the numbers of the recipes are pinned by `app/tests/test_retest_data_analysis_recipes.py`. If a number is different for you, that is a finding.
+**When to run it.** After any change to the orchestrator, the cache keys, the tier stores, the export, the load gate or the recipe loader, and before a release. **Scripted counterpart:** `assets/scripts/retest_walkthrough.py` runs RT-01 to RT-07, RT-30 and RT-31 in a real browser (about 4 minutes) and puts the edited files back; the numbers of the recipes are pinned by `app/tests/test_retest_data_analysis_recipes.py`. If a number is different for you, that is a finding.
 **Markers.** `[ ]` not tested, `[x]` pass, `[!]` fail, `[~]` polish, `[?]` decision. On a failure add one line starting with `>` with what you saw against what was expected.
 **Screen words.** The steps below use the words of the HOME of the `from:` format: the header strip "Table to view" with the choices Source, T1, `T2: <ui_label>`, `T3: <ui_label>` (and the mode Exploration or Audit); the badge next to the table ("Viewing: T2: Samples whose value passes the limit", "T3 = T1", "T3 = T2: ..."); the right panel "Pipeline Audit". A plot reads a place (`from:`) and holds no steps of its own (D-1425, D-1426). The numbers and the files are fixed by `app/tests/test_retest_data_analysis_recipes.py`; the words are PROVISIONAL and are read from the screen when the procedure is run (the scripted counterpart `retest_walkthrough.py` has to be run in a browser once after this rewrite: its selectors were not run here).
 Chrome: developer console, Network tab, "Disable cache" on.
@@ -101,7 +101,7 @@ Stored files are named `<recipe id>@<table>.parquet` (T1) and `<recipe id>@<tabl
 
 ## 2. Export — data analysis recipe `retest_tier2`, original files
 
-Left panel Export: bundle label `retest`, scope "Global", PNG, click "Export Bundle". Unzip it.
+Left panel Export: bundle label `retest`, PNG, click "Export Bundle". Unzip it.
 
 - [ ] **RT-10 Content.** `Result/plots/value_by_group.png`, `All_samples/plots/samples_per_year.png`,
   `Result/T1.tsv` (**12** rows), `Result/T2_samples_above_value_limit.tsv` (**8** rows), `All_samples/T1.tsv`
@@ -157,7 +157,6 @@ The gate follows ADR-107 (2026-11-29; built on branch `task/d1-d2-checks-split`,
 ## 5. Other checks with the normal recipe (deployment A)
 
 - [ ] **RT-40 MLST.** Recipe `1_test_data_ST22_dummy`, plot `MLST_counts_bar`: many bars with real sequence types (19 kinds) and one bar **"Non Determined"** with 2 samples. No bar called "keep". Same in the facets of `integration_plot`.
-- [ ] **RT-41 BLUEPRINT plot error banner.** In BLUEPRINT select a node of a plot that has no data yet: a yellow banner above the plot explains it ("No data loaded for ..."). Select a node with data: the plot shows and the banner is gone. (Not covered by an automated test.)
 
 ---
 

@@ -23,10 +23,13 @@ from typing import List, Optional
 import yaml
 
 from app.modules.id_check_run import IdCheckRun
+from utils import value_variants as vv
 from utils.id_completion import added_line_words, lookalike_lines, marker_line
 from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, lookalike_fingerprint, read_log, record_read
 
 READ_IN_APP = "read in the app"
+# said once, when a likely typing error in the numbers of two ids is among the guesses (PROVISIONAL words)
+NUMBERS_LIMIT = "A wrong number that is another real id cannot be found by the app: checking your ids stays your task."
 
 # What each line about look-alike ids ends with (D-1287, D-1190; PROVISIONAL words): HOME changes no id, and the way to the fix. TEST_LAB is named only where the deployment offers it.
 POINTER_TEST_LAB = "HOME changes no id. Test Lab's set check lists these and writes corrected copies."
@@ -87,6 +90,8 @@ def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) 
             if t.after_difference:
                 lines.append(f"{t.table}: after the completion this table does not hold the same ids as the others. This is a fault of the app: report it.")
         lines += lookalike_lines(run.report, pointer(test_lab_offered))
+        if any(g.kind == vv.SIMILAR and vv.differ_only_in_numbers(g.members[0].value, g.members[1].value) for g in run.report.lookalikes):
+            lines.append(NUMBERS_LIMIT)
     return lines
 
 

@@ -46,6 +46,7 @@ def build_of(plot):
     """The data of the layers after plotnine's own build of a copy, or the error."""
     twin = copy.deepcopy(plot)
     twin._sparmvet = None
+    twin.refuse_false = False   # the infinite values of `with_holes`
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
