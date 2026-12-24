@@ -1309,6 +1309,8 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **489 (2026-12-24) How to track the chain of consequences (488).** Her answer: A. The coordinator tries, on a few real past changes, whether a dependency graph computed from the code plus a short hand-written list of the links code cannot show (places that must behave the same, a document that describes a file, names looked up as text) finds the consequences. If it does, the dependency blocks, the index and the rules that ask for them are removed.
 
+**490 (2026-12-24) The guard of the coordinator (coordinator 43).** Her answer: A, close the holes, allow notes to the scratch and memory folders, one test per case.
+
 
 
 
