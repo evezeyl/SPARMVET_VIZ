@@ -1239,7 +1239,7 @@ Questions 1 to 5 of the coordinator's page:
 
 **457 (demo data; are today's demo files real data) :** Her answer (Eve, 2026-12-24): the data are fake, made as dummy data from real data. The run names kept in them are real, and that does not matter. Nothing is removed from the git history for this; the files are replaced in the normal order.
 
-**458 (demo figure, virulence genes by sequence type; one column or two for no genes and no result) :** Her answer (Eve, 2026-12-24): one column, "None of the 11 genes". A sample with no result of the tool also has none of the 11 genes. Reading, flagged: this holds for a sample the tool ran on and reported nothing for; the subtitle keeps saying that such samples are counted in the column.
+**458 (demo figure, virulence genes by sequence type; one column or two for no genes and no result) :** Her answer (Eve, 2026-12-24): one column, "None of the 11 genes". A sample with no result of the tool also has none of the 11 genes. Reading, flagged: this holds for a sample the tool ran on and reported nothing for; the subtitle keeps saying that such samples are counted in the column. She confirms (Eve, 2026-12-24) that the samples were run through the tool.
 
 
 
