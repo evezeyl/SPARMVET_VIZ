@@ -49,7 +49,7 @@ PAIRED = sorted(AVAILABLE_WRANGLING_ACTIONS)
 # the direct Polars call of the action that is not plain Polars (a filter on the same column)
 OWN_EXPECTED = {"modif_filter": lambda lf: lf.filter(pl.col("n") > 1)}
 # the actions that are not plain Polars calls: the test file that checks their behaviour
-OWN_TESTS = {"modif_filter": "test_modif_filter.py", "step_top_n_other": "test_top_n_other.py"}
+OWN_TESTS = {"modif_filter": "test_modif_filter.py", "step_top_n_other": "test_top_n_other.py", "step_complete": "test_step_complete.py"}
 # the group "rank, time and special joins": the cases live in a file of their own (their list is not the 37 planned actions)
 OWN_TESTS.update({name: "test_polars_time_joins_equal_polars.py" for name in ("polars_rank", "polars_join_asof", "modif_join_where", "polars_group_by_dynamic", "polars_rolling")})
 

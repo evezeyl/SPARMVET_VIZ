@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Optional, Sequence
 
+from app.shared.file_check import same_name_in_one_pick  # noqa: F401 - one line of the screen, shared with BLUEPRINT
+
 TITLE = "TEST LAB"
 PREPARE_LINE = "Prepare and check files for HOME"          # the grey line of the banner of "Prepare and check files" (item 385; PROVISIONAL)
 ENTRY = "Prepare and check files"
@@ -43,6 +45,30 @@ def _n(count: int, one: str, many: Optional[str] = None) -> str:
 
 def encoding_label(encoding: str) -> str:
     return ENCODING_NAMES.get(encoding, encoding)
+
+
+# item 520 (PROVISIONAL words): the first lines as read, and the warning for a file with a header and no rows
+FIRST_LINES_SPELLED = "Invisible characters are written as <U+....>."
+PROPOSED_NOT_CHOSEN = " (proposed, not chosen yet)"
+FIRST_LINES_HELP = "Check that these are your columns and your letters: only you can tell."
+NO_ROWS_WHY = "If you expected rows, the encoding or the separator may be wrong."
+
+
+def first_lines_title(file: str, lines: int, encoding: str, separator: str) -> str:
+    how = f", read as {encoding}, separated by {separator}" if encoding else ""
+    return f"First {lines} lines of {file}{how}"
+
+
+def first_columns(shown: int, total: int) -> str:
+    return f"Only the first {shown} columns are shown. The file has {total:,} columns in all."
+
+
+def first_lines_failed(file: str, why: str) -> str:
+    return f"The first lines of {file} cannot be shown: {why}"
+
+
+def no_rows(file: str, excel: bool) -> str:
+    return f"{file} has a header and no rows." + ("" if excel else f" {NO_ROWS_WHY}")
 
 
 def encoding_proposal(file: str, encoding: str, line: int, line_text: str) -> str:
@@ -279,6 +305,7 @@ WRITE_FAULT_OTHER = "click Write again; if it fails again, report this message"
 NOT_UTF8 = ("{file} is not UTF-8 text, and this tool cannot read another encoding. Suggestion: open 'Prepare and check files', add the file, choose its encoding there, "
             "write the corrected copies, unzip the downloaded zip, and use the copy from it here")          # PROVISIONAL (until question 32 is answered)
 DOWNLOAD_CLOSED_FAILED = "Nothing to download: no file was made. The reason is above."
+CHANGED_RUN_AGAIN = "Something was changed. Run it again to get the files."      # Eve, item 469; also item 471 (a new file)
 WRITE_BUTTON = "Write the corrected copies"
 NEXT_ITEM = "Next item"
 PREVIOUS_ITEM = "Previous item"
@@ -328,8 +355,21 @@ SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
 SIMILAR_HELP = ('The number is how much of two spellings is the same, from 0.50 (about half) to 1.00. Capitals and separators count here: "Ola_Vet" and "ola-vet" are 0.57 alike '
                 '(a difference of capitals or separators only is suggested by another check, at every value). Invisible characters, unusual spaces and end spaces are set aside, and '
                 'words parted by spaces may stand in another order: "north Oslo" and "Oslo north" are 1.00 alike. A lower value gives more suggestions, and more false ones. '
+                'Two ids that differ only in their numbers are suggested only by the check below, and a pair that meets it is suggested whatever the number here says. '
                 'It only chooses which pairs are suggested: it changes no value by itself. It does not change the suggestions for the same parts in another order, or for a '
                 'beginning or an ending in front of or behind an id. Decisions you have taken stay.')
+
+
+NUMBERS_CHECK_LABEL = "Suggest a likely typing error in the numbers: neither id has a match, and one digit differs or two neighbouring digits are swapped"
+NUMBERS_LIMITS = ("A wrong number that happens to be another real id cannot be found by the app. Nothing is changed without your yes: checking the ids stays your task.")
+
+
+def numbers_check_set(on: bool, more: int, fewer: int, kept: int) -> str:
+    """The result line after the check for a typing error in the numbers was turned on or off."""
+    line = f"The check for a typing error in the numbers is now {'on' if on else 'off'}: {more} new, {fewer} no longer suggested."
+    if kept:
+        line += f" {_n(kept, 'decision')} about something not asked now stays."
+    return line
 
 
 def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -> str:
@@ -342,8 +382,9 @@ def similar_set(value: float, open_now: int, more: int, fewer: int, kept: int) -
     return text
 
 
-def similar_kept_note() -> str:
-    return "(This is not asked at the value set now. The decision stays.)"
+def similar_kept_note(check_off: bool = False) -> str:
+    why = ": the check for a typing error in the numbers is off" if check_off else " at the value set now"
+    return f"(This is not asked{why}. The decision stays.)"
 
 TITLE_MISMATCH = "A possible match, a guess"      # ids joined by another rule than alike spellings (test_lab.mismatches)
 REASON_LABEL = "Why keep it this way? (optional, written in the record)"
@@ -523,14 +564,38 @@ def added(count: int) -> str:
     return f"Added {_n(count, 'file')}."
 
 
+# A file given again under a name that is there replaces the former one (item 471). PROVISIONAL words.
+GONE_ENCODING = "the encoding you chose"
+GONE_SEPARATOR = "the separator you chose"
+GONE_METADATA = "which table is the metadata"
+GONE_AFFIXES = "the shared beginnings or endings you chose to remove from the ids"
+
+
+def gone_sheets(sheets: Sequence[str]) -> str:
+    return f"the tick of {_and_list(list(sheets))} (the new file has no such tab)"
+
+
+def gone_id(table: str, column: str) -> str:
+    return f"the id column `{column}` of {table} (the new file has no such column)"
+
+
+def replaced(name: str, gone: Sequence[str], had_choices: bool) -> str:
+    """The line after a file replaced one of its name. The second sentence is there only when the earlier file had a choice of the user."""
+    said = f"{name} replaced by the new file."
+    if gone:
+        return said + f" No longer kept, choose again: {'; '.join(gone)}."
+    return said + (" Your choices still fit and are kept." if had_choices else "")
+
+
 def could_not_read(name: str, why: str) -> str:
     return f"{name} could not be read: {why}"
 
 
-def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: int) -> str:
+def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: int, numbers_only: str = "") -> str:
     """The second line of the top bar once the files are checked (design 4.1)."""
     return (f"{_n(files, 'file')} read. {auto_text} Inside values: {_n(kinds, 'kind')} offered (ticked). "
-            f"{counts_line(items_open, made)} Nothing is written until every item is decided.")
+            f"{counts_line(items_open, made)} Nothing is written until every item is decided."
+            + (f" {numbers_only}" if numbers_only else ""))
 
 
 def _sep_word(separator: str) -> str:
@@ -603,10 +668,6 @@ def table_rows(label: str, rows: int) -> str:
 # file refusals
 def not_a_format(name: str) -> str:
     return f"{name} is not a format TEST_LAB reads: .tsv, .txt, .csv, .xlsx, .xlsm or .xls."
-
-
-def already_added(name: str) -> str:
-    return f"A file called {name} is already added. Two files cannot have one name here: rename one of them and add it again."
 
 
 def name_problem(name: str, problem: str) -> str:
@@ -964,6 +1025,7 @@ def choice_dummy_map(given: bool) -> str:
 # (PROVISIONAL): "Anonymise" was "Anonymisation".
 ANON_NOTE_BEFORE = ("The result is two folders in one zip: the anonymised files (to share) and the mapping file with the record of the run (to keep). "
                     "Do not send the mapping file. Keep it safely.")
+CLOSES_ON_CHANGE = "If you change a setting or a file after a run, the download closes until you run it again."   # PROVISIONAL words (item 469)
 ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
 ANON_FILE_NAMES = "Your file {name} is in the zip as to_share/anonymised_{stem}.tsv. Its own name is not used there: a file name can hold a real id or a name."   # PROVISIONAL words
 ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose could not be read. Upload the file again and choose them again."   # PROVISIONAL words

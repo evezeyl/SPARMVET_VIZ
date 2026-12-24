@@ -197,6 +197,7 @@ UPLOAD_READERS_ALLOWED = {
     "handlers/session_handlers.py": "the import of a session zip or an export bundle (ONE reader: session_import)",
     "handlers/data_import_handlers.py": "HOME's Data Import (data and metadata files of the open recipe)",
     "handlers/test_lab_handlers.py": "TEST_LAB tools (read the user's files, write only downloads)",
+    "testlab/outdated.py": "TEST_LAB: the path of an upload is compared as text to see whether a setting changed since the download was made; no file is opened",
     "testlab/choices.py": "TEST_LAB tools: the right panel reads the header of a file the user added to name its columns; nothing is written",
     "testlab/screen.py": "TEST_LAB's screen 'Prepare and check files': it reads the files the user adds and writes working copies into its own folder (testlab_work) and the downloads; the shared file check (app/shared/file_check.py check_file) needs a recipe, so it does not fit here (the same kind as handlers/test_lab_handlers.py)",
 }

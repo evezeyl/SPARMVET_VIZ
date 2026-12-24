@@ -108,14 +108,14 @@ class MappingRefused(ValueError):
     """A mapping file that cannot be used."""
 
 
-def _separator_of(name: str) -> str:
+def separator_of(name: str) -> str:
     return "\t" if Path(name).suffix.lower() in (".tsv", ".txt") else ","
 
 
 def column_names(path: str | Path, name: str) -> list[str]:
     """The column names of a file, for the choice of the id column. `name` is the user's file name, it decides the separator as in `anonymise`. No type is read from the values, so a column
     that holds text after many numbers does not stop the reading."""
-    return pl.read_csv(path, separator=_separator_of(name), n_rows=0, infer_schema_length=0).columns
+    return pl.read_csv(path, separator=separator_of(name), n_rows=0, infer_schema_length=0).columns
 
 
 def _make_sequential_id(i: int, prefix: str) -> str:
@@ -460,7 +460,7 @@ class Anonymiser:
     @staticmethod
     def _read_table(filepath: Path, id_column: str, *, restoring: bool = False) -> "_Table":
         """Read a prepared copy strictly (UTF-8) through `test_lab.reading` with the line of every row; refuse a missing id with its file and line."""
-        sep = _separator_of(filepath.name)
+        sep = separator_of(filepath.name)
         read = reading.read_text(filepath, "utf-8", sep)
         if id_column not in read.headers:
             if restoring:
