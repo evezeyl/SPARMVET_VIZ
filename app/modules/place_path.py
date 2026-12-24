@@ -154,6 +154,17 @@ def table_choices(graph: RecipeGraph, raw: Any, table: str) -> List[Choice]:
     return out
 
 
+def fallback_of_table(entries: List[Choice], carried: str) -> str:
+    """The value the data choice takes when a table is picked and does not offer the value carried over (`entries`: `table_choices` of that table). A carried T3 ("T3", a named T3 or the steps
+    of one plot, which HOME reads as T3) goes to the table's own named T3 when it has exactly one, else to its named T2 when it has exactly one, else to T1 (D-1699). Every other value goes to T1."""
+    if carried == T3_EQUAL or str(carried).startswith(tuple(f"{kind}:" for kind in STEP_KINDS)):
+        for tier in ("T3", "T2"):
+            own = [c.value for c in entries if c.tier == tier]
+            if len(own) == 1:
+                return own[0]
+    return T1
+
+
 def resolve(graph: RecipeGraph, plot_id: Optional[str], table: Optional[str], value: str) -> Optional[str]:
     """The graph node a value of the data choice stands for, or None for Source and for a stale value (a place another recipe had, a place not on the path of the plot). With a plot open the
     path of the plot decides; with only a table (`plot_id` None) the places of that table do. `T3` is the node the plot reads (the T3 equals it)."""

@@ -500,3 +500,15 @@ def test_a_choice_that_is_not_offered_now_is_read_as_the_choice_the_radio_shows_
     assert len(checked) == 1 and checked != [T2_VIEW] and shown.height > 0, checked
     assert ids(shown) == _rows_of_choice(world, monkeypatch, checked[0], "subtab_p_join"), "the rows are the rows of the place the radio shows (the recipe as it is now)"
     assert one_choice
+
+
+def test_a_carried_t3_shows_the_only_named_t3_of_the_picked_table(world, monkeypatch):
+    """D-1699, through HOME: the plot on the table T is open with "T3" chosen, the join J is picked, J has exactly one named T3: the radio marks it and the preview holds its rows."""
+    home = Home(world, monkeypatch, view="T3", subtab="subtab_p_table", inputs={"tables_pick": "J"})
+    with reactive.isolate():
+        home.effects["_track_table_pick"]()
+    text = _strip(home)
+    assert re.search(r'value="%s"[^>]*checked|checked[^>]*value="%s"' % (T3_STEPS, T3_STEPS), text), text[-900:]
+    with reactive.isolate():
+        shown = home.outputs["home_data_preview"]().data
+    assert ids(shown) == ["s3", "s4"] and "site" not in shown.columns
