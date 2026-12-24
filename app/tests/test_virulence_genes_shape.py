@@ -1,14 +1,14 @@
 """VIRULENCE-GENES-SHAPE (Eve, 2026-12-01; GitHub issue #67): the virulence count of the demo recipe counts GENES, not table rows.
 
-The VirulenceFinder results of the demo carry no identity and no coverage (overlap) column, so the best-hit rule of the AMR results (D-0757) cannot be applied to them. Her rule for
-that case: one row per sample id, with one column that holds the unique virulence genes detected for that id joined into one string; the count counts genes. Built as the tier 3 of
-the plot `virulence_bar` (the table `ST22_Anchor` has one row per sample, virulence gene and AMR gene hit, so counting its rows made a sample with more AMR hits look more virulent), and
+The VirulenceFinder results of the demo carry no identity and no coverage (overlap) column, so the best-hit rule of the AMR results (D-0757) cannot be applied to them. A gene counts once
+per sample. Built as the tier 3 of the plot `virulence_bar` (the table `ST22_Anchor` has one row per sample, virulence gene and AMR gene hit, so counting its rows made a sample with more
+AMR hits look more virulent): one row per sample and listed gene, with the number of genes of the sample on every row (a sample with none keeps one row with no gene and no height); and
 `virulence_count` of `ST22_Anchor` counts the different genes of the sample.
 
-What is checked: the data file has no identity or coverage column (the reason for the rule); the table of `virulence_bar` has one row per sample; its count and its text equal an
-independent reading of the data file (strip, split, whitelist); the sample with the most table rows is not the sample with the most genes; `virulence_count` of the anchor is the same
-number on every row of a sample; and, on a copy of the recipe with edited data, the edges: a gene written twice for one sample counts once, a sample with no gene of the list (only unlisted genes, no line in the
-file, an empty text, an empty gene name) stays with an empty gene name and counts 0, the genes are in alphabetical order.
+What is checked: the data file has no identity or coverage column (the reason for the rule); the table of `virulence_bar` has one row per sample and gene; its counts and genes equal an
+independent reading of the data file (strip, split, whitelist); the table rows of a sample are not its genes; `virulence_count` of the anchor is the same number on every row of a sample;
+and, on a copy of the recipe with edited data, the edges: a gene written twice for one sample counts once, a sample with no gene of the list (only unlisted genes, no line in the file, an
+empty text, an empty gene name) stays with an empty gene name and counts 0, the genes are in alphabetical order.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_virulence_genes_shape.py -q
 """
@@ -29,6 +29,7 @@ PIPELINES = ROOT / "testing" / "recipes"
 RID = "1_test_data_ST22_dummy"
 VF_FILE = ROOT / "testing" / "data" / "1_test_data_ST22_dummy" / "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
 WHITELIST = ROOT / "testing" / "data" / "1_test_data_ST22_dummy" / "Virulence_genes_APEC" / "Virulence_genes_APEC.tsv"
+METADATA = ROOT / "testing" / "data" / "1_test_data_ST22_dummy" / "test_metadata_20260307_105756.tsv"
 RAW = "virulence_finder_virulencegenes_proteinname"
 
 
@@ -44,11 +45,26 @@ def listed_genes() -> set:
 
 
 def genes_by_sample(path: Path) -> dict:
-    """The oracle: the genes of the list that each sample has, read from the data file with no recipe step."""
+    """The oracle: the genes of the list that each sample of the metadata has (none: an empty list), read from the data files with no recipe step."""
     d = pl.read_csv(path, separator="\t", infer_schema_length=0)
     long = d.select("sample_id", pl.col(RAW).str.split(",").alias("g")).explode("g").with_columns(
         pl.col("g").str.split(":").list.first().str.strip_chars().alias("gene")).filter(pl.col("gene").is_in(sorted(listed_genes())))
-    return {s: sorted(set(g)) for s, g in long.group_by("sample_id").agg(pl.col("gene")).iter_rows()}
+    every = pl.read_csv(METADATA, separator="\t", infer_schema_length=0)["sample_id"].to_list()
+    found = {s: sorted(set(g)) for s, g in long.group_by("sample_id").agg(pl.col("gene")).iter_rows()}
+    return {s: found.get(s, []) for s in every}
+
+
+def per_sample(bar: pl.DataFrame) -> dict:
+    """What the table of the bar says of each sample: (its gene count, its genes in the order of the rows). The count is one value per sample, and a row has a height only if it has a gene."""
+    assert bar.group_by("sample_id").agg(pl.col("virulence_gene_count").n_unique()).get_column("virulence_gene_count").max() == 1
+    assert bar.filter(pl.col("Selected_Virulence_Genes").is_null() != pl.col("genes_in_block").is_null()).height == 0
+    assert bar["genes_in_block"].drop_nulls().unique().to_list() == [1]
+    out = {}
+    for row in bar.iter_rows(named=True):
+        count, genes = out.setdefault(row["sample_id"], (row["virulence_gene_count"], []))
+        if row["Selected_Virulence_Genes"] is not None:
+            genes.append(str(row["Selected_Virulence_Genes"]))
+    return out
 
 
 T2_OF = {"ST22_Anchor": "hits_by_virulence_count"}
@@ -83,19 +99,20 @@ def test_the_virulence_data_file_has_no_identity_and_no_coverage_column_of_a_gen
     assert d.group_by("sample_id").agg(pl.col("reads_qc_coverage").n_unique()).get_column("reads_qc_coverage").max() == 1, "the depth is one value per sample, not per gene"
 
 
-def test_the_table_of_the_bar_has_one_row_per_sample_and_its_count_and_text_are_the_genes_of_the_data_file(tmp_path):
+def test_the_table_of_the_bar_has_one_row_per_sample_and_gene_and_its_counts_are_the_genes_of_the_data_file(tmp_path):
     t = build(PIPELINES, tables=("ST22_Anchor",))
     bar, anchor = t["virulence_bar"], t["ST22_Anchor"]
     expected = genes_by_sample(VF_FILE)
-    assert bar.columns == ["sample_id", "virulence_gene_count", "virulence_genes"]
-    assert bar.height == bar["sample_id"].n_unique() == len(expected) == 42
-    got = {r["sample_id"]: (r["virulence_gene_count"], r["virulence_genes"]) for r in bar.to_dicts()}
-    assert got == {s: (len(g), ", ".join(g)) for s, g in expected.items()}
-    assert all(v[1] == ", ".join(sorted(v[1].split(", "))) for v in got.values()), "the genes are in alphabetical order"
-    # rows are not genes: the sample with most table rows (16632098: 45 rows, 5 AMR hits) has 9 genes, not 45
+    assert bar.columns == ["sample_id", "Selected_Virulence_Genes", "genes_in_block", "virulence_gene_count"]
+    assert bar["sample_id"].n_unique() == len(expected) == 42
+    assert bar.height == sum(max(1, len(g)) for g in expected.values()) == 230, "227 sample-gene pairs and one row for each of the 3 samples with no listed gene"
+    got = per_sample(bar)
+    assert got == {s: (len(g), g) for s, g in expected.items()}, "the genes of each sample, in alphabetical order"
+    assert [got[s][0] for s in bar["sample_id"].unique(maintain_order=True)] == sorted((v[0] for v in got.values()), reverse=True), "the samples with most genes first"
+    # rows are not genes: the sample with most table rows (13094450: 40 rows, 4 AMR hits) has 10 genes, not 40
     rows = anchor.group_by("sample_id").len().sort("len", descending=True).row(0)
-    assert rows == ("16632098", 45) and got["16632098"][0] == 9
-    assert bar["virulence_gene_count"].max() == 11 and bar["virulence_gene_count"].sum() == 342
+    assert rows == ("13094450", 40) and got["13094450"][0] == 10
+    assert bar["virulence_gene_count"].max() == 10 and bar["genes_in_block"].sum() == 227
 
 
 def test_virulence_count_of_the_anchor_is_the_number_of_different_genes_on_every_row_of_a_sample():
@@ -120,7 +137,7 @@ def edited_copy(tmp_path: Path, edit) -> tuple:
 
 
 def test_a_gene_written_twice_for_a_sample_counts_once(tmp_path):
-    victim = "16632098"
+    victim = "13094450"
 
     def edit(frame):
         first = frame.filter(pl.col("sample_id") == victim).row(0, named=True)
@@ -129,13 +146,12 @@ def test_a_gene_written_twice_for_a_sample_counts_once(tmp_path):
 
     bar = build(edited_copy(tmp_path, edit))["virulence_bar"]
     expected = genes_by_sample(VF_FILE)[victim]
-    row = bar.filter(pl.col("sample_id") == victim).row(0, named=True)
-    assert row["virulence_gene_count"] == len(expected) and row["virulence_genes"] == ", ".join(expected)
+    assert per_sample(bar)[victim] == (len(expected), expected)
 
 
 # -- a sample with no listed gene stays (item 354; only the listed genes are counted, D-0905) -----------------------
 
-ONLY_UNLISTED, NOT_IN_FILE, LISTED_AND_UNLISTED, EMPTY_TEXT, EMPTY_NAME = "16632098", "70113871", "93342950", "58753373", "51573804"
+ONLY_UNLISTED, NOT_IN_FILE, LISTED_AND_UNLISTED, EMPTY_TEXT, EMPTY_NAME = "13094450", "20305804", "45341178", "87234159", "60582851"
 NO_LISTED_GENE = (ONLY_UNLISTED, NOT_IN_FILE, EMPTY_TEXT, EMPTY_NAME)     # each of them has more than one AMR hit
 
 
@@ -192,8 +208,8 @@ def test_a_sample_with_no_gene_of_the_list_stays_with_an_empty_gene_name_and_cou
     shipped = build(PIPELINES, tables=("ST22_Anchor",))["ST22_Anchor"]
     made = build(edited_copy(tmp_path, made_up_virulence), tables=("ST22_Anchor",))
     bar, anchor = made["virulence_bar"], made["ST22_Anchor"]
-    counts = {r["sample_id"]: (r["virulence_gene_count"], r["virulence_genes"]) for r in bar.to_dicts()}
-    assert bar.height == 42
+    counts = per_sample(bar)
+    assert bar["sample_id"].n_unique() == 42
     for sample in NO_LISTED_GENE:
         rows = anchor.filter(pl.col("sample_id") == sample)
         hits = amr_lines(shipped, sample)
@@ -203,12 +219,13 @@ def test_a_sample_with_no_gene_of_the_list_stays_with_an_empty_gene_name_and_cou
         assert rows["Selected_Virulence_Genes"].to_list() == [None] * len(hits)
         assert rows["VF_protein"].to_list() == [None] * len(hits)
         assert rows["virulence_count"].to_list() == [0] * len(hits)
-        assert counts[sample] == (0, ""), sample
+        assert counts[sample] == (0, []), sample
+        assert bar.filter(pl.col("sample_id") == sample).height == 1, f"{sample}: one row with no gene, so that the sample keeps its place"
     # listed and unlisted genes: only the listed ones, as before
     mixed = anchor.filter(pl.col("sample_id") == LISTED_AND_UNLISTED)
     assert mixed.equals(shipped.filter(pl.col("sample_id") == LISTED_AND_UNLISTED))
     expected = genes_by_sample(VF_FILE)[LISTED_AND_UNLISTED]
-    assert counts[LISTED_AND_UNLISTED] == (len(expected), ", ".join(expected))
+    assert counts[LISTED_AND_UNLISTED] == (len(expected), expected)
     # no other sample changes
     others = ~pl.col("sample_id").is_in([*NO_LISTED_GENE, LISTED_AND_UNLISTED])
     assert anchor.filter(others).sort("sample_id", maintain_order=True).equals(shipped.filter(others).sort("sample_id", maintain_order=True))

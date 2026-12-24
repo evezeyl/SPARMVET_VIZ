@@ -77,3 +77,14 @@ def by_sample(rows):
 def passes(hit):
     """The limits of the recipe (D-0757): identity above 90 and overlap above 80."""
     return float(hit["%Identity"]) > 90 and float(hit["%Overlap"]) > 80
+
+
+# A sample that the tests of a removal take out: it has hits in ResFinder (antimicrobial and disinfectant genes), a plasmid, virulence genes and a row in every other file.
+_SAMPLE = "56464969"
+
+
+def demo_sample():
+    """The id of that sample. It FAILS when the sample is not in every shipped file, so that a test that removes it can never remove nothing and pass."""
+    for name, rows in read_tables(SHIPPED).items():
+        assert _SAMPLE in {row["sample_id"] for row in rows}, f"the demo data of {name} holds no sample {_SAMPLE}: choose another sample for the tests of a removal"
+    return _SAMPLE

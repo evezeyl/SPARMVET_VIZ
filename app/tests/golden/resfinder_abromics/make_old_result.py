@@ -3,7 +3,8 @@
 make_old_result.py
 ------------------
 Makes the two reference tables of `app/tests/test_resfinder_abromics_fragment.py`: what the OLD actions `derive_categories`,
-`drop_duplicates` and `summarize` produced on the ST22 ResFinder data, with the old fragment's own parameters.
+`drop_duplicates` and `summarize` produced on the ResFinder data the demo had then (kept beside this script as
+`old_input_ResFinder.tsv`, the three columns the steps read), with the old fragment's own parameters.
 
 The old code is read from git history (the commit before the switch to recipe format 1, d63d3f3d), the old reference
 file from the commit that made it (c2d0436f); nothing of the old engine is kept in the repository. The old data wrangler
@@ -86,7 +87,7 @@ def old_step(registry: dict, lf: pl.LazyFrame, step: dict) -> pl.LazyFrame:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--resfinder", type=Path, default=Path("testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"))
+    parser.add_argument("--resfinder", type=Path, default=Path("app/tests/golden/resfinder_abromics/old_input_ResFinder.tsv"))
     parser.add_argument("--out-dir", type=Path, default=Path("app/tests/golden/resfinder_abromics"))
     parser.add_argument("--code-ref", default="d63d3f3d^", help="the commit with the old actions (default: the one before the removal)")
     parser.add_argument("--reference-ref", default="c2d0436f", help="the commit with the old reference table")

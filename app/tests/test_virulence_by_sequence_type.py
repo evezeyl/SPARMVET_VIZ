@@ -40,7 +40,7 @@ DATA = "1_test_data_ST22_dummy"
 VF_FILE = "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
 APEC_GENES = {"astA", "cvaC", "hlyF", "iroN", "irp2", "iss", "iucC", "iutA", "ompT", "papC", "tsh"}
 NO_GENE = "None of the 11 preselected genes"       # the column of the samples with no listed gene (item 380; words PROVISIONAL)
-LONE_ST_SAMPLE = "99275906"           # the only sample of ST 101 in the demo data
+LONE_ST_SAMPLE = "18156666"           # the only sample of ST 101 in the demo data; it has listed genes
 
 
 def _build(work: Path, data_root: Path) -> pl.DataFrame:
@@ -110,51 +110,67 @@ def table_no_virulence_row():
     return _edited("test_virulence_by_st_absent", absent=True)
 
 
+def _filled(frame: pl.DataFrame) -> pl.DataFrame:
+    """The tiles of the figure that hold a number: a combination of sequence type and gene that does not exist is an empty cell."""
+    return frame.filter(pl.col("samples_with_gene").is_not_null())
+
+
 def _rows_of(frame: pl.DataFrame, label: str) -> pl.DataFrame:
     return frame.filter(pl.col("sequence_type_label").cast(pl.String) == label)
 
 
 def test_the_denominators_are_all_the_samples_of_the_demo(table):
-    per_st = table.group_by("sequence_type").agg(pl.col("samples_in_sequence_type").first().alias("n"), pl.col("samples_in_sequence_type").n_unique().alias("kinds"))
+    assert table.height == 18 * 12 == 216, "the figure's table holds every sequence type with every column, so that an empty cell is drawn"
+    per_st = table.group_by("sequence_type_label").agg(pl.col("samples_in_sequence_type").first().alias("n"), pl.col("samples_in_sequence_type").n_unique().alias("kinds"))
     assert per_st["kinds"].to_list() == [1] * per_st.height, "one n per ST"
-    assert per_st.height == 19 and per_st["n"].sum() == 42, "19 sequence types and 42 different samples, the samples of the typing table"
+    assert per_st.height == 18 and per_st["n"].sum() == 42, "18 sequence types and 42 different samples, the samples of the typing table"
 
 
 def test_the_count_is_of_different_samples_not_rows(table):
-    """342 rows of the virulence file are on the list; the old plot table had 476 rows for 42 samples. The tiles add up to the 342 sample-gene pairs."""
-    assert table["samples_with_gene"].sum() == 342
-    assert (table["samples_with_gene"] <= table["samples_in_sequence_type"]).all(), "a count above n counts rows (issue #67)"
+    """The virulence file has 930 rows for 41 samples (issue #67: rows are not samples). The tiles add up to 227 sample-gene pairs and to one tile count
+    for each of the 3 samples with no listed gene (98666401: none of its rows is on the list; 84720965: the same; 74956817: no row in the file)."""
+    assert table["samples_with_gene"].sum() == 230
+    assert table.filter(pl.col("Selected_Virulence_Genes") != NO_GENE)["samples_with_gene"].sum() == 227
+    assert (_filled(table)["samples_with_gene"] <= _filled(table)["samples_in_sequence_type"]).all(), "a count above n counts rows (issue #67)"
 
 
 def test_the_share_is_of_all_the_samples_of_the_st_and_rounded_to_one_decimal(table):
+    table = _filled(table)
     expected = (table["samples_with_gene"] * 100 / table["samples_in_sequence_type"]).round(1)
     assert table["share_of_samples_pct"].to_list() == expected.to_list()
-    assert table["share_of_samples_pct"].min() == 25.0 and table["share_of_samples_pct"].max() == 100.0
+    assert table["share_of_samples_pct"].min() == 20.0 and table["share_of_samples_pct"].max() == 100.0
 
 
 def test_n_is_in_the_row_label_and_the_count_is_the_tile_text(table):
-    assert table.height == 174, "one tile per ST and gene that was found: no tile for a gene not found"
+    empty = table.filter(pl.col("samples_with_gene").is_null())
+    assert empty.height == 216 - 142 and empty["tile_count_label"].unique().to_list() == [""] and empty["share_of_samples_pct"].null_count() == empty.height, "an empty cell has no number and no colour"
+    table = _filled(table)
+    assert table.height == 142, "one filled tile per ST and gene that was found"
     for row in table.iter_rows(named=True):
         assert str(row["sequence_type_label"]).endswith(f" (n={row['samples_in_sequence_type']})")
         assert row["tile_count_label"] == str(row["samples_with_gene"])
-    assert set(table["Selected_Virulence_Genes"].unique().to_list()) == APEC_GENES, "the 11 genes of the list, and no other"
+    assert set(table["Selected_Virulence_Genes"].unique().to_list()) == APEC_GENES | {NO_GENE}, "the 11 genes of the list and the column of no listed gene"
+    without = table.filter(pl.col("Selected_Virulence_Genes") == NO_GENE)
+    assert sorted((str(label), n) for label, n in without.select("sequence_type_label", "samples_with_gene").rows()) == [("131 (n=4)", 1), ("141 (n=1)", 1), ("Non Determined (n=2)", 1)]
 
 
 # Pinned tiles. The values were computed WITHOUT the recipe, from the raw files of the demo: the typing file (MLST, Sequence Type, one ST per sample),
 # the VirulenceFinder file (the gene is the text before the colon of virulence_finder_virulencegenes_proteinname; a sample counts once per gene, however many
 # rows it has) and the APEC gene list (11 genes). Count of different samples per ST and gene, share = count * 100 / n of ALL samples of the ST.
-# A tile at 100 %, one at 25.0 %, and the "Non Determined" row (the two samples whose ST is "-" in the typing file).
+# A tile at 75 %, one at 50 %, two at 25 %, and the "Non Determined" row (the two samples whose ST is "-" in the typing file).
 PINNED_TILES = [
     # (row label, gene, samples_with_gene, samples_in_sequence_type, share_of_samples_pct)
-    ("95 (n=4)", "papC", 1, 4, 25.0),
-    ("88 (n=4)", "hlyF", 4, 4, 100.0),
-    ("Non Determined (n=2)", "papC", 1, 2, 50.0),
+    ("95 (n=4)", "papC", 3, 4, 75.0),
+    ("88 (n=2)", "hlyF", 1, 2, 50.0),
+    ("Non Determined (n=2)", "astA", 1, 2, 50.0),
+    ("131 (n=4)", "cvaC", 1, 4, 25.0),
+    ("95 (n=4)", "cvaC", 1, 4, 25.0),
 ]
 
 
 @pytest.mark.parametrize("label, gene, count, n, share", PINNED_TILES)
 def test_pinned_tiles_equal_the_raw_file_counts(table, label, gene, count, n, share):
-    tile = _rows_of(table, label).filter(pl.col("Selected_Virulence_Genes") == gene)
+    tile = _filled(_rows_of(table, label)).filter(pl.col("Selected_Virulence_Genes") == gene)
     assert tile.height == 1, f"one tile for {label} and {gene}"
     row = tile.row(0, named=True)
     assert row["samples_with_gene"] == count
@@ -164,8 +180,9 @@ def test_pinned_tiles_equal_the_raw_file_counts(table, label, gene, count, n, sh
 
 
 def test_a_sample_with_no_determined_st_is_a_row_not_a_dropped_sample(table):
-    rows = _rows_of(table, "Non Determined (n=2)")
+    rows = _filled(_rows_of(table, "Non Determined (n=2)"))
     assert rows.height > 0 and rows["samples_in_sequence_type"].unique().to_list() == [2]
+    assert "papC" not in rows["Selected_Virulence_Genes"].to_list(), "no sample of the unknown ST carries papC: no tile"
 
 
 def test_the_resistance_status_is_not_in_the_figure(table):
@@ -175,7 +192,7 @@ def test_the_resistance_status_is_not_in_the_figure(table):
 def test_the_row_of_the_unknown_st_is_first_and_the_types_above_it_go_by_size(table):
     """Item 408. The first row is drawn at the bottom. 'Non Determined' is a value written by the MLST table: if the example data
     no longer holds it, this test fails, so that the row cannot silently move back among the sequence types."""
-    rows = table.select("sequence_type", "samples_in_sequence_type").unique(maintain_order=True).rows()
+    rows = [(str(label).rsplit(" (n=", 1)[0], n) for label, n in table.select("sequence_type_label", "samples_in_sequence_type").unique(maintain_order=True).rows()]
     assert rows[0][0] == "Non Determined"
     known = [(n, st) for st, n in rows[1:]]
     assert known == sorted(known), "ascending n, then the name, so that the largest ST is drawn at the top"
@@ -192,20 +209,20 @@ def test_the_unknown_st_is_the_bottom_row_of_the_drawn_figure(table):
 
 def test_a_sample_with_no_gene_of_the_list_stays_in_the_denominator(table_no_listed_gene, table):
     """The lone ST 101 sample has no listed gene. Its ST keeps n=1 and a row says so; the 42 samples stay the denominators (an inner join would give 41)."""
-    rows = _rows_of(table_no_listed_gene, "101 (n=1)")
+    rows = _filled(_rows_of(table_no_listed_gene, "101 (n=1)"))
     assert rows.height == 1
     assert rows["Selected_Virulence_Genes"].to_list() == [NO_GENE] and rows["samples_with_gene"].to_list() == [1] and rows["share_of_samples_pct"].to_list() == [100.0]
-    per_st = table_no_listed_gene.group_by("sequence_type").agg(pl.col("samples_in_sequence_type").first().alias("n"))
+    per_st = table_no_listed_gene.group_by("sequence_type_label").agg(pl.col("samples_in_sequence_type").first().alias("n"))
     assert per_st["n"].sum() == 42
-    assert not _rows_of(table, "101 (n=1)")["Selected_Virulence_Genes"].to_list() == [NO_GENE], "in the shipped data every sample has a listed gene, so the row is absent"
-    assert table_no_listed_gene["samples_with_gene"].sum() == 342 - _rows_of(table, "101 (n=1)").height + 1
+    assert NO_GENE not in _filled(_rows_of(table, "101 (n=1)"))["Selected_Virulence_Genes"].to_list(), "in the shipped data the sample of ST 101 has listed genes"
+    assert table_no_listed_gene["samples_with_gene"].sum() == 230 - _filled(_rows_of(table, "101 (n=1)")).height + 1
 
 
 def test_a_sample_with_no_virulence_row_at_all_stays_in_the_denominator(table_no_virulence_row):
     """The first join must keep the samples of the typing table: a sample the virulence file does not list is a sample with no listed gene, not a missing sample."""
-    rows = _rows_of(table_no_virulence_row, "101 (n=1)")
+    rows = _filled(_rows_of(table_no_virulence_row, "101 (n=1)"))
     assert rows["Selected_Virulence_Genes"].to_list() == [NO_GENE] and rows["samples_in_sequence_type"].to_list() == [1]
-    assert table_no_virulence_row.group_by("sequence_type").agg(pl.col("samples_in_sequence_type").first().alias("n"))["n"].sum() == 42
+    assert table_no_virulence_row.group_by("sequence_type_label").agg(pl.col("samples_in_sequence_type").first().alias("n"))["n"].sum() == 42
 
 
 def test_the_demo_recipe_has_no_old_virulence_variants_plot():
@@ -276,5 +293,13 @@ def test_the_column_of_no_listed_gene_is_right_of_every_gene_and_a_gene_added_to
     assert [" ".join(label.split()) for label in last] == [NO_GENE]
 
 
-def test_without_that_column_the_figure_has_the_genes_alone(table):
-    assert _columns_drawn(table) == [sorted(APEC_GENES, key=str)]
+def test_without_that_column_the_figure_has_the_genes_alone():
+    """The demo data has samples with no listed gene, so the case where every sample has one is a small made-up table of the columns the figure reads."""
+    frame = pl.DataFrame({
+        "sequence_type_label": ["1 (n=2)", "1 (n=2)", "2 (n=1)"],
+        "Selected_Virulence_Genes": ["papC", "astA", "papC"],
+        "share_of_samples_pct": [50.0, 100.0, 100.0],
+        "tile_count_label": ["1", "2", "1"],
+        "after_the_genes": [0, 0, 0],
+    }, schema_overrides={"sequence_type_label": pl.Categorical, "after_the_genes": pl.Int8})
+    assert _columns_drawn(frame) == [["astA", "papC"]]

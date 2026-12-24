@@ -19,10 +19,11 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import add_condition_step, set_mode, set_view, show_place
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.tests.demo_data_files import demo_sample
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _open_filters_panel
 
 REASON = "leave one sample out of the resistance genes for this check"
-SAMPLE = "10668076"        # a sample id of the demo ResFinder table (tests of place_samples count the demo's ids)
+SAMPLE = demo_sample()      # a sample of every demo file: the helper fails when the data no longer holds it
 
 
 @pytest.fixture
