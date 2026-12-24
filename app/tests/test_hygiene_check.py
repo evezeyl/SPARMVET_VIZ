@@ -80,6 +80,36 @@ def test_planted_fault_is_found(tmp_path, kind, files, expected):
     assert any(expected in item for item in found.get(kind, [])), found
 
 
+# A rule file and the design page it points to, and the faults that break the pointer in each direction.
+KIND = "section pointer that finds nothing"
+PAGE_NAME, RULE_NAME = ".claude/design/spaces/looks.md", ".claude/rules/rules_looks.md"
+RULE = ("# Looks\n\n## 9. Surfaces\n\nDecide the type first.\n\nLooks: `.claude/design/spaces/looks.md`, sections 9a to 9c.\n\n"
+        "## 13. Mode row\n\nLooks: `spaces/looks.md`, section 13.\n")
+PAGE = (f"# The looks\n\nSection numbers of: `{RULE_NAME}`\n\n## 9. Looks: surfaces\n\n### 9a. One\n\n### 9b. Two\n\n### 9c. Three\n\n"
+        "## 13. Looks: mode row\n")
+PAIR = {PAGE_NAME: PAGE, RULE_NAME: RULE, "CLAUDE.md": "HOME.md rules_looks.md looks.md\n"}
+
+
+def test_a_rule_and_its_page_that_find_each_other_give_no_finding(tmp_path):
+    assert KIND not in findings(build(tmp_path, PAIR))
+
+
+BREAKS = [
+    (PAGE_NAME, "### 9b. Two\n\n", "", "has no section 9b"),  # a section inside a range is gone from the page
+    (PAGE_NAME, "## 13. Looks: mode row\n", "## 14. Looks: mode row\n", "has no section 13"),  # renumbered in the page
+    (RULE_NAME, "## 13. Mode row", "## 14. Mode row", "rules_looks.md has no section 13"),  # renumbered in the rule file
+    (RULE_NAME, "Looks: `spaces/looks.md`, section 13.", "", "section 13 of .claude/rules/rules_looks.md does not point"),  # pointer lost
+    (PAGE_NAME, f"`{RULE_NAME}`", "`.claude/rules/rules_gone.md`", "which is not there"),
+]
+
+
+@pytest.mark.parametrize("name, old, new, expected", BREAKS)
+def test_a_broken_section_pointer_is_found(tmp_path, name, old, new, expected):
+    assert PAIR[name].count(old) == 1
+    found = findings(build(tmp_path, {**PAIR, name: PAIR[name].replace(old, new)}))
+    assert any(expected in item for item in found.get(KIND, [])), found
+
+
 NOT_FAULTS = [
     {"CLAUDE.md": "`app/gone.py` was removed.\n"},
     {"libs/x/recipe_copy.py": "x = 1\n", "app/tests/test_no_old_keys.py": "x = 1\n"},

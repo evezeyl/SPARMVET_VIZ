@@ -672,6 +672,73 @@ def unnamed_design(repo: Repo) -> list[str]:
     return out
 
 
+# Section numbers: a rule file points to "`page.md`, section(s) 9a to 9g" of a design page, and a design page that takes its
+# numbers from a rule file says so in a line "Section numbers of: `.claude/rules/x.md`".
+SECTION = r"\d+(?:\.\d+)*[a-z]?"
+SECTION_POINTER = re.compile(rf"([\w./-]+\.md)`?\)?,?\s+(?:sections?|\u00a7)\s*({SECTION}(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s+to\s+){SECTION}(?![\w.]\w))*)")
+SECTION_HEADING = re.compile(rf"^(#{{1,6}})\s+({SECTION})(?=[.):]?\s)")
+NUMBERS_OF = re.compile(r"^Section numbers of: `(\.claude/rules/[\w.-]+\.md)`")
+
+
+def numbered_headings(lines: list[str]) -> list[tuple[int, int, str]]:
+    """(line index, heading level, section number) of every numbered heading."""
+    return [(i, len(m[1]), m[2]) for i, line in enumerate(lines) if (m := SECTION_HEADING.match(line))]
+
+
+def named_sections(words: str) -> list[str]:
+    """The numbers a pointer names; "9a to 9c" and "2 to 4" name every one between their ends."""
+    out: list[str] = []
+    for part in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", words):
+        ends = part.split()
+        if len(ends) == 3 and ends[1] == "to":
+            low, high = ends[0], ends[2]
+            if low.isdigit() and high.isdigit():
+                out += [str(n) for n in range(int(low), int(high) + 1)]
+            elif low[:-1] == high[:-1] and low[-1].isalpha() and high[-1].isalpha():
+                out += [low[:-1] + chr(c) for c in range(ord(low[-1]), ord(high[-1]) + 1)]
+            else:
+                out += [low, high]
+        else:
+            out += [w for w in ends if w != "to"]
+    return out
+
+
+def section_pointers(repo: Repo) -> list[str]:
+    """A rule file and the design page it points to must find each other by section number."""
+    out, files = [], set(repo.files)
+    for f in repo.files:
+        if not (f.startswith(".claude/rules/") and f.endswith(".md")):
+            continue
+        for n, line in enumerate(repo.lines(f), 1):
+            for m in SECTION_POINTER.finditer(line):
+                places = [p for p in (m[1].removeprefix("./"), f".claude/{m[1]}", f".claude/design/{m[1]}", f".claude/design/spaces/{m[1]}")
+                          if p.startswith(".claude/design/") and p in files]
+                if places:
+                    there = {number for _i, _level, number in numbered_headings(repo.lines(places[0]))}
+                    out += [f"{f}:{n}  {places[0]} has no section {x}" for x in named_sections(m[2]) if x not in there]
+    for page in repo.files:
+        if not (page.startswith(".claude/design/") and page.endswith(".md")):
+            continue
+        rule = next((m[1] for line in repo.lines(page) if (m := NUMBERS_OF.match(line))), None)
+        if rule is None:
+            continue
+        if rule not in files:
+            out.append(f"{page}  takes its section numbers from {rule}, which is not there")
+            continue
+        lines = repo.lines(rule)
+        heads = numbered_headings(lines)
+        for n, _level, number in numbered_headings(repo.lines(page)):
+            top = re.match(r"\d+", number)[0]
+            start = next(((i, level) for i, level, x in heads if x == top), None)
+            if start is None:
+                out.append(f"{page}:{n + 1}  {rule} has no section {top}")
+                continue
+            end = next((i for i, level, _x in heads if i > start[0] and level <= start[1]), len(lines))
+            if Path(page).name not in "\n".join(lines[start[0]:end]):
+                out.append(f"{page}:{n + 1}  section {top} of {rule} does not point to this page")
+    return out
+
+
 # ---------------------------------------------------------------- report
 
 
@@ -686,6 +753,7 @@ def run(root: Path, today: dt.date, local: bool = False, memory: Path | None = N
     findings = {
         "design page outside spaces/": new_pages,
         "broken reference": broken_references(repo, used),
+        "section pointer that finds nothing": section_pointers(repo),
         "retired word": old_words(repo),
         "no other file names it": orphans(repo),
         "dated or versioned name": versioned_names(repo, used),
