@@ -1,4 +1,6 @@
 """Labels given by name that do not pair with the values of the data are reported with the pairing (D-0278 point 3)."""
+from decimal import Decimal
+
 import polars as pl
 import pytest
 
@@ -44,3 +46,21 @@ def test_the_colour_spelling_and_a_layer_mapping_are_read():
 
 def test_a_column_of_numbers_is_not_compared():
     assert warnings_of(scale({"a": "b"}, name="modif_scale_x_continuous"), mapping={"x": "n"}) == []
+
+
+@pytest.mark.parametrize("column, labels, said", [
+    ([True, False], {"True": "Yes"}, "'True' (it is text and the data hold true or false: write it true)"),
+    (["1", "2"], {1: "one"}, "name 1 (it is a number and the data hold text: write it '1')"),
+    (["1.5", "2.5"], {1.5: "x"}, "name 1.5 (it is a number and the data hold text: write it '1.5')"),
+    ([Decimal("1.5"), Decimal("2.5")], {"1.5": "x"}, "'1.5' (it is text and the data hold a number: write it 1.5)"),
+    ([Decimal("0.1"), Decimal("0.2")], {"0.1": "x"}, "turn the column into text"),
+])
+def test_a_name_of_another_kind_than_the_value_is_said_so(column, labels, said):
+    found = warnings_of(scale(labels, name="plotnine_scale_x_discrete"), mapping={"x": "g"}, data=pl.DataFrame({"g": column}))
+    assert len(found) == 1 and said in found[0]
+    assert "the data writes" not in found[0]
+
+
+@pytest.mark.parametrize("column, labels", [([True, False], {True: "Yes", False: "No"}), ([Decimal("1.5")], {1.5: "x"})])
+def test_names_of_the_kind_of_the_values_say_nothing(column, labels):
+    assert warnings_of(scale(labels, name="plotnine_scale_x_discrete"), mapping={"x": "g"}, data=pl.DataFrame({"g": column})) == []

@@ -36,6 +36,31 @@ def _values(df, columns: list) -> list:
     return sorted(values, key=str)
 
 
+def _kind(value) -> str:
+    return "true or false" if isinstance(value, bool) else "text" if isinstance(value, str) else "a number"
+
+
+def _written(value) -> str:
+    """A value or a name as a recipe writes it: text in quotes, true/false and numbers bare."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return repr(value) if isinstance(value, str) else str(value)
+
+
+def _hint(name, values: list) -> str:
+    """The unused name, and why it is unused when a value looks the same: other capitals, or another kind of value (text, number, true/false)."""
+    shown = _written(name)
+    same = [v for v in values if str(v).casefold() == str(name).casefold()]
+    if not same:
+        return shown
+    value = same[0]
+    if _kind(value) == _kind(name):
+        return f"{shown} (the data writes {_written(value)})"
+    exact = isinstance(value, (bool, str)) or float(value) == value   # an exact decimal such as 0.1 equals no number a recipe can write
+    way = f"write it {_written(value)}" if exact else "turn the column into text in a step of the recipe"
+    return f"{shown} (it is {_kind(name)} and the data hold {_kind(value)}: {way})"
+
+
 def _list_of(items: list) -> str:
     more = f" and {len(items) - SHOWN} more" if len(items) > SHOWN else ""
     return ", ".join(items[:SHOWN]) + more
@@ -67,14 +92,10 @@ def unpaired_labels(df, mapping: dict, steps) -> list:
             continue
         parts = []
         if unknown:
-            hints = []
-            for name in unknown:
-                same = [v for v in values if str(v).casefold() == str(name).casefold()]
-                hints.append(f"{str(name)!r}" + (f" (the data writes {str(same[0])!r})" if same else ""))
-            parts.append(f"no value of the data has the name {_list_of(hints)}, so that label is not used")
+            parts.append(f"no value of the data has the name {_list_of([_hint(name, values) for name in unknown])}, so that label is not used")
         if bare:
-            parts.append(f"these values have no label and are written as they are: {_list_of([repr(str(v)) for v in bare])}")
-        pairs = [f"{str(v)!r} -> {str(labels[v])!r}" if v in labels else f"{str(v)!r} -> (no label)" for v in shown]
+            parts.append(f"these values have no label and are written as they are: {_list_of([_written(v) for v in bare])}")
+        pairs = [f"{_written(v)} -> {str(labels[v])!r}" if v in labels else f"{_written(v)} -> (no label)" for v in shown]
         sentence = f"the labels of the {aesthetic} scale do not pair with the data: {'; '.join(parts)}. Pairing now: {_list_of(pairs)}."
         found.append((step, aesthetic, sentence, [str(n) for n in unknown], [str(v) for v in bare]))
     return found
