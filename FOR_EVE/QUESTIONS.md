@@ -1271,6 +1271,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **473 (TEST_LAB; ids that differ only in their numbers) :** Her answer (Eve, 2026-12-24): B, such ids are not offered as the same id at all: the format is often alike while the numbers usually mean different samples. For the id warning of HOME she chooses (Eve, 2026-12-24) the same: A, HOME no longer suggests them either. To be checked: HOME still reports an id that has no match.
 
+**474 (TEST_LAB switched on without its right panel) :** Her answer (Eve, 2026-12-24): B, the right panel comes with TEST_LAB. She asks whether the choice of having no right panel still has a purpose in the app as it is now.
+
 
 
 
