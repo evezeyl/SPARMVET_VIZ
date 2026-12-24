@@ -628,7 +628,7 @@ No code compares app feature names; only flags gate (ADR-053). The panels of HOM
 | The guide of the recipe | `app/handlers/recipe_guide_handlers.py` (the button, the page), `app/modules/recipe_guide_view.py` (what HOME and the export say), `app/modules/recipe_copy.py` (`guide_for`, the copy in the session), `libs/utils/src/utils/recipe_guide.py` (the file, its form) |
 | The lineage | `libs/utils/src/utils/lineage_data.py`, `lineage_layout.py`; `app/src/www/lineage_view.js` |
 
-The handler map and the ownership table are in `rules_ui_dashboard.md` section 6 and `rules_app_structure.md` sections 2 and 6. The UML model of HOME is in `docs/UML/app.mdj` (the diagrams `UI-HOME-*`, `HOME-*` and `DM-KEYS-HOME-AUDIT`; catalogue: `uml_model_plan.md`); a change to the screen is checked against it (`workspace_standard.md`, UML and ADR sync).
+The handler map and the ownership table are in `rules_ui_dashboard.md` section 6 and `rules_app_structure.md` section 6. The UML model of HOME is in `docs/UML/app.mdj` (the diagrams `UI-HOME-*`, `HOME-*` and `DM-KEYS-HOME-AUDIT`; catalogue: `uml_model_plan.md`); a change to the screen is checked against it (`workspace_standard.md`, UML and ADR sync).
 
 ## 25. Deferred and later
 
