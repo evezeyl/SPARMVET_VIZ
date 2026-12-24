@@ -1281,6 +1281,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **478 (outdated rule texts) :** Her answer (Eve, 2026-12-24): a rule that describes what no longer exists is removed, or rewritten where part of it still applies; the agents check it themselves and bring her only what is ambiguous. Checked the same day: the two proposed pages of HOME rule texts only follow what is built or decided, nothing ambiguous found.
 
+**479 (the workflow and tools the coordinator uses) :** Her answer (Eve, 2026-12-24): yes to the one line of CLAUDE.md (done the same day). She asks that the workflow and tools the coordinator uses also get a hygiene look, so that nothing outdated stays in them.
+
 
 
 
