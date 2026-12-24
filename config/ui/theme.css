@@ -44,6 +44,7 @@
  *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
  *  45. HOME: the guide of the recipe: the button above Info, the accordion panel in the right panel, the pop-up (D-1655, D-1658; item 302)
  *  46. HOME: the fold "Internal names" of the notice of a changed template (D-1705)
+ *  47. HOME: the movable window of the recipe guide, "Open larger" (item 321)
  *  48. TEST_LAB screen: the menu of tools, the open tool and the decisions (TL9a, TL9b)
  *  49. HOME long names, cut after two lines with the full name on hover (D-1700)
  */
@@ -1160,6 +1161,8 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 #nav_sidebar .accordion-title { min-width: 0; overflow-wrap: anywhere; }
 #audit_sidebar .spv-audit-card-row { flex-wrap: wrap; }
 #audit_sidebar .spv-audit-card-row > .text-danger { white-space: nowrap; }
+/* a heading of this panel may name a table (one long word with no space): it wraps inside the panel; `min-width: 0` lets it shrink where it stands in a row */
+#audit_sidebar h6 { min-width: 0; overflow-wrap: anywhere; }
 
 /* The right panel's toggle (the small chevron at its top left) takes a strip of its own, so that it never lies over the first title; the buttons of
    an accordion in it are made narrower in padding so that their chevron stays inside a 170 px panel (seen in BLUEPRINT and TEST_LAB at a 1100 px
@@ -1260,6 +1263,8 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 /* the number of an independent graph, the same N in the list (heading and every line) and on the map (at the first dot of the graph) */
 .spv-lin-gnum { font-size: 0.65rem; font-weight: 700; color: #6c757d; border: 1px solid #dee2e6; border-radius: 3px; padding: 0 4px; min-width: 16px; text-align: center; flex: 0 0 auto; background: #ffffff; }
 .spv-lin-gnum-svg { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
+/* the white strip under the column headings (PROVISIONAL) */
+.spv-lin-headbg { fill: #ffffff; }
 .spv-lin-head { font-size: 10px; font-weight: 700; fill: #6c757d; pointer-events: none; }
 .spv-lin-mark:empty { display: none; }
 /* the mark of an audit step: a bold dark "*" (the legend says what it means) */
@@ -1355,6 +1360,20 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-trial-add { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
 .spv-audit-verified { font-size: 0.75rem; font-weight: 600; color: #6c757d; }
 .spv-audit-samples { font-size: 0.8rem; font-weight: 600; color: #1a1a1a; padding: 4px; }
+/* The two sentences "incomplete removal" under the counts line (question 322, D-1650; PROVISIONAL): the amber tint `#fff3cd` with text `#856404` and the 3px `#ffc107` bar of the information lines (rules_css_style_spec.md sections 1e, 20); words, not colour, say what it is. */
+.spv-audit-incomplete-block { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 4px; }
+.spv-audit-incomplete { font-size: 0.75rem; font-weight: 400; color: #856404; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; overflow-wrap: anywhere; }
+/* a box of the note has short parts, each with a bold line; the places are a list */
+.spv-audit-incomplete-title, .spv-audit-incomplete-head { font-weight: 700; }
+.spv-audit-incomplete-part + .spv-audit-incomplete-part, .spv-audit-incomplete-title + .spv-audit-incomplete-part { margin-top: 4px; }
+.spv-audit-incomplete ul { margin: 0; padding-left: 16px; }
+.spv-audit-figure { background: none; border: 0; padding: 0; font: inherit; color: #345beb; text-decoration: underline; text-align: left; vertical-align: top; overflow-wrap: anywhere; cursor: pointer; }
+.spv-audit-figure:hover, .spv-audit-figure:focus-visible { outline: 2px solid #345beb; }
+.spv-audit-places { font-size: 0.75rem; color: #1a1a1a; padding: 2px 8px; overflow-wrap: anywhere; }
+.spv-audit-places > summary { cursor: pointer; font-weight: 600; color: #345beb; }
+.spv-audit-places > summary:focus-visible { outline: 2px solid #345beb; }
+.spv-audit-places-head { font-weight: 600; margin-top: 4px; }
+.spv-audit-places ul { margin: 0; padding-left: 16px; }
 .spv-audit-reason { font-size: 0.75rem; font-weight: 400; color: #1a1a1a; overflow-wrap: anywhere; margin-top: 2px; }
 
 /* ── 33. HOME Audit mode: the step bar, the centre part of the entry that creates an audit step (2026-11-27; changed 2026-12-21, D-1490, D-1491; PROVISIONAL) ──── */
@@ -1513,6 +1532,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-lin-shown:not(:empty)::before { content: "\2713\00a0"; }
 .spv-lin-shown:empty { display: none; }
 .spv-lin-shownbg { fill: #1e7e34; pointer-events: none; }
+/* the frame around the shown table or figure (PROVISIONAL): outside the dark ring of a chosen place and the amber ring of what is built from it */
+.spv-lin-shownframe { fill: none; stroke: #1e7e34; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #ffffff; pointer-events: none; }
 
 /* ── 45. HOME: the guide of the recipe (D-1635, D-1655, D-1658; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1b, 1d, 1e, 2, 3, 7) ──── */
@@ -1548,6 +1569,16 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-notice-detail > summary { cursor: pointer; font-size: 0.75rem; font-weight: 600; color: #345beb; }
 .spv-notice-detail > summary:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 1px; }
 .spv-notice-detail > ul { margin: 4px 0 0 0; padding-left: 18px; font-size: 0.75rem; color: #1a1a1a; }
+
+/* ── 47. HOME: the movable window of the recipe guide, "Open larger" (item 321; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 1d, 2, 3a, 9a) ──── */
+dialog.spv-guide-win { position: fixed; inset: auto; margin: 0; padding: 0; width: min(560px, 90vw); height: 60vh; min-width: 280px; min-height: 160px; max-width: 95vw; max-height: 95vh; z-index: 20; display: none; flex-direction: column; resize: both; overflow: hidden; background: #ffffff; color: #1a1a1a; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+dialog.spv-guide-win[open] { display: flex; }
+.spv-guide-win-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto; min-height: 32px; padding: 4px 8px; background: #f8f9fa; border-bottom: 1px solid #e9ecef; cursor: move; touch-action: none; user-select: none; }
+.spv-guide-win-title:focus-visible { outline: 2px solid #1a1a1a; outline-offset: -2px; }
+.spv-guide-win-name { font-size: 0.85rem; font-weight: 700; color: #345beb; }
+.spv-guide-win-body { flex: 1 1 auto; overflow: auto; padding: 8px; }
+/* under 900 px the window would cover the data: the folding panel is the way, so the button is not offered (guide_window.js keeps the same limit) */
+@media (max-width: 899.98px) { #recipe_guide_larger { display: none; } dialog.spv-guide-win, dialog.spv-guide-win[open] { display: none; } }
 
 /* ── 48. TEST_LAB screen: "Prepare and check files" (TL9a, design TEST_LAB.md section 4; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1d, 1e, 2, 3, 4, 9a) ──── */
 /* The frame's own three panels (slice TL9b): the menu in the left panel (the sidebar accordion of section 6), the open tool in the centre (a bar, then white cards), the decisions in the right panel. No new colour, no new size. */

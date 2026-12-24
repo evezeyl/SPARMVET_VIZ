@@ -491,7 +491,7 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
         page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
         _wait_shiny(page)
     page.locator("#export_user_name").fill("try")
-    with page.expect_download(timeout=180_000) as info:
+    with page.expect_download(timeout=420_000) as info:      # the export alone takes over a minute; a busy machine takes several times that
         page.locator("#export_bundle_download").click()
     z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
     names = z.namelist()

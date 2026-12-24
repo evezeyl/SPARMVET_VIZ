@@ -6,7 +6,7 @@
 # @end_deps
 
 import yaml
-from utils.strict_yaml import NoShortcutLoader
+from utils.strict_yaml import include_loader
 import os
 from pathlib import Path
 
@@ -156,7 +156,7 @@ class ConfigManager:
 
             try:
                 with open(filename, 'r', encoding="utf-8") as f:
-                    content = yaml.load(f, Loader=NoShortcutLoader)
+                    content = yaml.load(f, Loader=Loader)
                 if filename not in self.loaded_files:
                     self.loaded_files.append(filename)
             except FileNotFoundError:
@@ -199,12 +199,12 @@ class ConfigManager:
                     return content[key]
             return content
 
-        yaml.SafeLoader.add_constructor('!include', include_constructor)
+        Loader = include_loader(include_constructor)      # this read only (D-0282)
 
         # Stage 1: file existence + YAML parse
         try:
             with open(yaml_path, 'r', encoding="utf-8") as f:
-                self.raw_config = yaml.load(f, Loader=NoShortcutLoader)
+                self.raw_config = yaml.load(f, Loader=Loader)
         except FileNotFoundError:
             exit_if_errors([DeploymentError(
                 component="ConfigManager",

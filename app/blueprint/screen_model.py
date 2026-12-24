@@ -60,6 +60,7 @@ NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
 KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
 
+ADVICE_NOTE = "Correct it, or explain it in the guide of the recipe: users of HOME do not see this advice."      # PROVISIONAL words
 
 # -- what the model answers ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -289,11 +290,13 @@ class ScreenModel:
 
     def alert_lines(self) -> List[Tuple[str, str, str]]:
         """The lines of BLUEPRINT's Alerts panel for the findings of the check: (text, type, key). `key` is the tree key of the place that fixes the problem (D-1407), "" when the check gave
-        no place (the line then stays plain text). Errors and advices both count (D-1405)."""
+        no place (the line then stays plain text). Errors and advices both count (D-1405). With any advice, one line at the end says that HOME does not show it."""
         lines = []
         for f in self.report().findings:
             kind = "error" if f.severity == "error" else "warning"
             lines.append((f"BLUEPRINT, {kind}: {f.text()}", kind, self.key_of_node(f.node) if f.node is not None else ""))
+        if any(f.severity != "error" for f in self.report().findings):
+            lines.append((f"BLUEPRINT: {ADVICE_NOTE}", "warning", ""))
         return lines
 
     def key_of_node(self, node: Any) -> str:

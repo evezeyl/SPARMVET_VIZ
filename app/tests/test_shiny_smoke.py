@@ -451,8 +451,8 @@ class TestNoJoinsRecipe:
         # Content unique to this recipe — can't be satisfied by a stale image left over
         # from the previous recipe the way a bare ".shiny-plot-output img" check could.
         expect(page.get_by_role("tab", name="No Joins")).to_be_visible(timeout=8_000)
-        expect(page.get_by_text("Sequence Type Counts", exact=False).first).to_be_visible(timeout=8_000)
-        expect(page.locator(".shiny-plot-output img").first).to_be_visible(timeout=8_000)
+        expect(page.get_by_role("tab", name="Sequence Type Counts")).to_be_visible(timeout=8_000)      # the role: the guide of the recipe holds the same words, hidden
+        expect(page.get_by_role("img", name="Plot: sequence_type_counts")).to_be_visible(timeout=8_000)
 
         _choose_recipe(page, "1_test_data_ST22_dummy")
         _wait_shiny(page)
@@ -476,13 +476,13 @@ class TestRecipeSwitchPlotRender:
         _choose_recipe(page, "1_test_data_ST22_dummy")
         page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=20_000)
         _wait_shiny(page)
-        page.get_by_text("QC Reads Horizontal Barplot", exact=False).first.click()
+        page.get_by_role("tab", name="QC Reads Horizontal Barplot").click()      # the role: the guide of the recipe names the plot too, hidden
         _wait_shiny(page)
 
         _choose_recipe(page, "3_test_no_joins")   # was 1_Abromics_general_pipeline (dropped 2026-11-29): RE-POINTED, NOT RUN in the builder session
         _wait_shiny(page)
         # No tab click here — the bug was that the plot stayed blank indefinitely without one.
-        expect(page.locator(".shiny-plot-output img").first).to_be_visible(timeout=8_000)
+        expect(page.get_by_role("img", name="Plot: sequence_type_counts")).to_be_visible(timeout=8_000)      # by name: not a picture left from the recipe before
 
         # Leave the shared page back on the suite's default recipe so later tests in
         # this module aren't affected by this test's recipe switch. Found live, 2026-11-10:
@@ -496,7 +496,7 @@ class TestRecipeSwitchPlotRender:
         expect(page.locator("#data_analysis_recipe_id")).to_have_value("1_test_data_ST22_dummy")
         # Wait for a plot sub-tab name unique to ST22 dummy (not just "Quality Control",
         # which both recipes have) — proof the DOM actually switched, not just the <select>.
-        page.wait_for_selector("text=QC Reads Horizontal Barplot", timeout=20_000)
+        expect(page.get_by_role("tab", name="QC Reads Horizontal Barplot")).to_be_visible(timeout=20_000)
         _wait_shiny(page)
 
 
@@ -627,7 +627,8 @@ class TestPhase25Panels:
         accordion.get_by_text("Reproducibility bundle", exact=True).click()
         import_heading = page.get_by_text("⬇ Import bundle", exact=True)
         export_heading = page.get_by_text("Bundle label / name", exact=False)
-        expect(import_heading).to_be_visible()
+        # the panel is drawn when the first recipe is open: the answer to the example-data question starts that opening, so the wait is the opening's (the default 5 s is too short)
+        expect(import_heading).to_be_visible(timeout=OPENING_WAIT_MS)
         expect(export_heading).to_be_visible()
         import_box = import_heading.bounding_box()
         export_box = export_heading.bounding_box()
