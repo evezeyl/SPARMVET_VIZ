@@ -84,7 +84,7 @@ from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_b
 from app.modules import place_path
 from app.modules import incomplete_removal, place_samples
 from app.modules.audit_log_use import entity_id_columns
-from app.modules.audit_places import audited_shape, effective_place, nodes_reaching_plot, nodes_signature, place_line, place_nodes, plots_below
+from app.modules.audit_places import audited_shape, effective_place, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
@@ -810,11 +810,7 @@ def define_server(input, output, session, *,
                 return lineage.node(node_id).shown
             return plot_id
 
-        def place_name(place):      # HOME's name of a place (D-1766); the form of the audit panel's line for a place it does not know
-            name = _place_name(place)
-            return name if name != place else place_line(place, raw)
-
-        return incomplete_removal.note_of(conditions, found, figure_name, place_name, here)
+        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here)
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
