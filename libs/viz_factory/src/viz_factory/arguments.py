@@ -29,9 +29,6 @@ import functools
 import importlib
 from typing import Iterable, Optional
 
-import plotnine
-from plotnine.scales import limits as plotnine_limits
-
 from viz_factory.parameters import accepted_names, is_geom, is_layer, list_only_parameters
 from viz_factory.registry import COMPONENT_SCHEMAS, REFUSED_PARAMETERS
 
@@ -80,21 +77,13 @@ def argument_catalog() -> dict:
     return catalog
 
 
-def _lims_aesthetics() -> frozenset:
-    """The aesthetics plotnine's `lims` takes, each a list of limits: `lims` builds `<aesthetic>lim(value)`, so they are read from those classes."""
-    return frozenset(n[:-len("lim")] for n in vars(plotnine_limits) if n.endswith("lim") and n != "_lim")
-
-
 @functools.lru_cache(maxsize=None)
 def list_only_arguments(name: str) -> frozenset:
     """The arguments of a component that take a list and no text (read from plotnine's annotation, `parameters.list_only_parameters`): a text written there
     is refused by the recipe check and by the plot factory (`utils.list_params`). Empty for a component that wraps nothing. KeyError if unknown."""
     schema = COMPONENT_SCHEMAS[name]
-    wrapped = _wrapped_object(name)
-    if wrapped is None:
+    if _wrapped_object(name) is None:
         return frozenset()
-    if wrapped is plotnine.lims:
-        return _lims_aesthetics()      # its arguments are free names (**kwargs): no annotation to read
     return list_only_parameters(name, schema)
 
 
