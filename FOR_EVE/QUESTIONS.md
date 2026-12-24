@@ -1353,6 +1353,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **509 (2026-12-24) Helper study, question 5, the first test with real Claude calls.** B: the first step is tested now; the step-by-step building of a recipe is tested later.
 
+**510 (2026-12-24) What the first test of the helper covers (item 509 made precise).** A: the whole first measurement, about 42 calls under 10 dollars (10 calls on the cache, then 32 calls on 8 recipe questions). The two later comparisons wait.
+
 
 
 
