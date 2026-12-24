@@ -1335,6 +1335,10 @@ READING, flagged: a user who asks for fixed limits gets them only while no data 
 
 **502 (2026-12-24) Text proposed by the Claude helper (helper study, question 3).** Her answer: A, the helper proposes lines for the sheet, which the user accepts one by one, and drafts text for the guide that the user pastes in themselves. The app writes nothing into the guide.
 
+**503 (2026-12-24) A person's own Claude plan (helper study, question 4).** Her answer: A. Use of a Claude plan is disabled on an app shared by several people, unless there is an agreement from Anthropic; it is allowed on a person's own computer. This is stated to users and deployers. We do not ask Anthropic or approve such a use: whoever wants to deploy it that way asks Anthropic. The terms are checked, and checked again regularly.
+
+Terms read on 2026-12-24 (https://code.claude.com/docs/en/legal-and-compliance, no date on the page): the Claude Code program is used unmodified; each user signs in with their own plan; a developer may not offer the claude.ai login in their own app or route requests through plan sign-ins for users; offering Claude Code inside a product asks for agreement to the Commercial Terms unless agreed otherwise. The page does not say whether an app that starts the program on the user's own computer counts as such a product.
+
 
 
 
