@@ -1363,6 +1363,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **514 (2026-12-24) Resistance heatmap (coordinator 54).** Part 1: A, with her words for the white cells: no hit above the applied thresholds, so that it is clear there can be hits below them. READING, flagged: the text under the figure also says that a cell is white when a step removed the hit. Part 2: A, a new recipe step that completes the combinations of sample and gene and keeps all columns.
 
+**515 (2026-12-24) Ids that differ only in their numbers (coordinator 55; reopens 473 in a limited form).** A: such a pair is offered, as a guess, only when neither id has a match and they differ by one digit or by two swapped digits; HOME's id warning follows the same rule. The limits are stated on the screen: a wrong number that is another real id cannot be detected, nothing is changed unless the user accepts it, and the check of the ids stays the user's responsibility. READING, flagged: the example in the approved text then stays possible only with a pair that differs in one digit, so it is changed to one.
+
 
 
 
