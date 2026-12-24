@@ -4,8 +4,8 @@ What is checked, on every shipped recipe of `testing/recipes/` and on the tables
 - no joined table has the metadata (`metadata_schema`) as its first ingredient, and no join step with the metadata is an inner join (a look-up list may be);
 - the two QA tables made from the metadata alone are data schemas on the metadata file (same file, own name, own marker), not joins of one ingredient;
 - VirulenceFinder is a data schema with a `completion` block (not an additional dataset) in the two recipes that read it;
-- the tables built from the rewritten joins hold the same entities as before and the same rows (the demo: ST22_Anchor 617 rows and 42 entities; the QA tables
-  74, 1731, 42 rows);
+- the tables built from the rewritten joins hold the same entities as before and the same rows (the demo: ST22_Anchor 230 rows and 42 entities; the QA tables
+  87, 1834, 42 rows);
 - MLST and VirulenceFinder keep their own marker column through their first step (the select names it);
 - every shipped recipe passes the recipe check and the data check, and the load gate keeps every one of them (nothing rejected).
 
@@ -176,9 +176,9 @@ def built(work, recipe, collection, tier=1, place=None):
 
 # the named T2 each table's second level is read from; ResFinder_with_metadata and PlasmidFinder_with_metadata have named places that aggregate for a plot (42 and 34 rows):
 # their second level for this test is tier 1 itself, as it was (no steps of their own), so no place is named
-@pytest.mark.parametrize("collection,place,t1_rows,t2_rows", [("ST22_Anchor", "hits_by_virulence_count", 476, 476), ("QA_AMR_per_sample", "amr_genes_per_sample", 57, 42),
-                                                                ("QA_fanout_exhibit", "joined_rows_per_sample", 1348, 42), ("QA_population_zscore", "n50_with_zscore", 42, 42),
-                                                                ("ResFinder_with_metadata", None, 57, 57), ("PlasmidFinder_with_metadata", None, 84, 84)])
+@pytest.mark.parametrize("collection,place,t1_rows,t2_rows", [("ST22_Anchor", "hits_by_virulence_count", 230, 230), ("QA_AMR_per_sample", "amr_genes_per_sample", 87, 42),
+                                                                ("QA_fanout_exhibit", "joined_rows_per_sample", 1834, 42), ("QA_population_zscore", "n50_with_zscore", 42, 42),
+                                                                ("ResFinder_with_metadata", None, 87, 87), ("PlasmidFinder_with_metadata", None, 127, 127)])
 def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collection, place, t1_rows, t2_rows, tmp_path):
     t1, t2 = built(tmp_path, DEMO, collection, 1), built(tmp_path, DEMO, collection, 2, place)
     assert (t1.height, t2.height) == (t1_rows, t2_rows)
@@ -189,13 +189,14 @@ def test_the_rewritten_demo_tables_keep_their_rows_and_all_42_entities(collectio
 
 
 def test_no_entity_of_the_demo_reads_detected_without_a_resfinder_line(tmp_path):
-    anchor = built(tmp_path, DEMO, "ST22_Anchor")
-    assert set(anchor.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"no hit"}
-    # D-0776: a sample whose ResFinder hits all fail the thresholds keeps one line with the status "no hit" (12 samples, 91 rows in the anchor); it never reads Detected.
-    others = anchor.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
+    """Read in the joined table `ResFinder_genes` (ST22_Anchor takes no ResFinder, D-1752)."""
+    genes = built(tmp_path, DEMO, "ResFinder_genes")
+    assert set(genes.filter(pl.col("sample_id").is_in(NOT_IN_ORIGINAL))["status"].to_list()) == {"no hit"}
+    # D-0776: a sample whose ResFinder hits all fail the thresholds keeps one line with the status "no hit" (12 samples); it never reads Detected.
+    others = genes.filter(~pl.col("sample_id").is_in(NOT_IN_ORIGINAL))
     assert set(others["status"].to_list()) == {"Detected", "no hit"}
     no_hit = others.filter(pl.col("status") == "no hit")
-    assert no_hit["sample_id"].n_unique() == 12 and no_hit.height == 91 and no_hit["gene"].null_count() == 91
+    assert no_hit["sample_id"].n_unique() == 12 and no_hit.height == 12 and no_hit["gene"].null_count() == 12
 
 
 # -- the marker kept by the first step of MLST and VirulenceFinder ---------------------------------------
@@ -210,9 +211,11 @@ def test_resfinder_and_plasmidfinder_keep_their_own_marker_and_the_added_lines_r
         assert table.filter(~pl.col(marker)).height == table.height - added_lines
 
 
-def test_virulencefinder_keeps_its_own_marker_and_nothing_is_added_in_the_shipped_data(tmp_path):
+def test_virulencefinder_keeps_its_own_marker_and_one_sample_is_added_in_the_shipped_data(tmp_path):
     table = built(tmp_path, DEMO, "VirulenceFinder")
-    assert "VirulenceFinder_not_in_original_data" in table.columns and table["VirulenceFinder_not_in_original_data"].sum() == 0
+    assert "VirulenceFinder_not_in_original_data" in table.columns
+    added = table.filter(pl.col("VirulenceFinder_not_in_original_data"))
+    assert added["sample_id"].to_list() == ["74956817"] and added["VF_gene"].to_list() == [None], "the one sample that is in no line of the file"
 
 
 # -- every shipped recipe passes the checks and the load gate ----------------------------------------------

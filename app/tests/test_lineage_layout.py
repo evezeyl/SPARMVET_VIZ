@@ -359,10 +359,10 @@ def test_the_tag_follows_the_real_join_order_and_has_no_mark_for_the_followed_jo
     detail = by["T1:ST22_Anchor"]["detail"]
     steps = [ln for ln in detail if ln[:2] in {f"{k}." for k in range(1, 10)}]
     assert steps[0].startswith("1. FastP (base table)") and steps[1].startswith("2. left join with the metadata on sample_id")
-    assert steps[-1].startswith("6. left join with") and "VF_gene" in steps[-1] and "keeps every row of the table so far" in steps[-1]
+    assert steps[-1].startswith("5. left join with") and "VF_gene" in steps[-1] and "keeps every row of the table so far" in steps[-1]
     assert any("appears more than once on the right adds rows" in ln for ln in detail)
     anchor = lin.node("T1:ST22_Anchor")
-    assert [j.number for j in anchor.joins] == sorted(j.number for j in anchor.joins) and [j.how for j in anchor.joins] == ["left"] * 5
+    assert [j.number for j in anchor.joins] == sorted(j.number for j in anchor.joins) and [j.how for j in anchor.joins] == ["left"] * 4
 
 
 def _node(**kw):
@@ -423,10 +423,10 @@ def test_equal_display_names_keep_their_id_in_brackets_in_the_tag():
     from utils.lineage_data import lineage_of as lof
     from utils import recipe_tiers
     raw = copy.deepcopy(load_data_analysis_recipe(RECIPES / f"{DEMO}.yaml").raw)
-    for name in ("ResFinder", "MLST"):
+    for name in ("FastP", "MLST"):
         recipe_tiers.collection_body(raw, name)["ui_label"] = "Same name"
     tag = made_of_tag_of(lof(raw, None).node("T1:ST22_Anchor"))
-    assert "Same name (ResFinder)" in tag and "Same name (MLST)" in tag, tag
+    assert "Same name (FastP)" in tag and "Same name (MLST)" in tag, tag
 
 
 def made_of_tag_of(node):

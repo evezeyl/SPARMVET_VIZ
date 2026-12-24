@@ -58,7 +58,7 @@ def test_the_demo_has_the_expected_nodes_and_no_file_and_no_metadata(world):
     # type for resistance genes and the disinfectant heatmap. Counted a second way from the recipe file with a plain YAML reader: 32 tables, 12 named T2, 8 named T3, 22 plots.
     assert Counter(n.kind for n in lin.nodes) == {"T1": 28, "P": 22, "T2": 12, "T3": 8, "result": 4}
     assert not any(n.id.startswith("DS:") or n.name == META for n in lin.nodes)
-    assert lin.metadata_table == META and len(lin.edges) == 77   # +4 on 2026-12-21: the three ingredients of Virulence_by_ST (MLST, VirulenceFinder, the APEC list) and its named T2; the figure's edge moved with it, not counted. (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow)
+    assert lin.metadata_table == META and len(lin.edges) == 76   # +4 on 2026-12-21: the three ingredients of Virulence_by_ST (MLST, VirulenceFinder, the APEC list) and its named T2; the figure's edge moved with it, not counted. (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow); -1 on 2026-12-24: ST22_Anchor takes no ResFinder (D-1752)
     assert [n.name for n in lin.nodes if n.kind == "P"] == graph.plots()      # a figure is a P node, never a step place (D-1456)
     tagged = [n.name for n in lin.nodes if n.brings_metadata]
     assert len(tagged) == 13 and "PlasmidFinder_with_metadata" in tagged and "ST22_Anchor" in tagged and "ResFinder" not in tagged
@@ -71,7 +71,7 @@ def test_every_joined_table_has_all_its_ingredients_as_parents_except_the_metada
             expected = {f"T1:{graph.node(p).name}" for p in graph.parents(n.id) if graph.node(p).name != META}
             have = {p for p, c in lin.edges if c == n.id}
             assert have == expected, n.id
-    assert [p for p, c in lin.edges if c == "T1:ST22_Anchor"] == [f"T1:{t}" for t in ("FastP", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes")]
+    assert [p for p, c in lin.edges if c == "T1:ST22_Anchor"] == [f"T1:{t}" for t in ("FastP", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes")]
 
 
 def test_the_four_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
@@ -96,15 +96,15 @@ def test_the_independent_graphs_and_their_original_parents(world):
 
 def test_a_place_reaches_each_result_by_its_paths_with_the_steps_on_them(world):
     lin = world[4]
-    reach = lin.reach["T1:ResFinder"]
-    assert reach.results == ("P:predicted_mdr_by_country", "P:predicted_mdr_by_source", "P:amr_heatmap", "P:disinfectant_heatmap", "P:virulence_bar", "P:resfinder_by_sequence_type",
+    reach = lin.reach["T1:ResFinder"]                      # the virulence bar is not reached: its table takes no ResFinder (D-1752)
+    assert reach.results == ("P:predicted_mdr_by_country", "P:predicted_mdr_by_source", "P:amr_heatmap", "P:disinfectant_heatmap", "P:resfinder_by_sequence_type",
                              "P:qa_amr_genes_per_sample", "P:qa_fanout_rows_per_sample")
     heat = reach.paths["P:amr_heatmap"]
     assert [p.nodes for p in heat] == [("T1:ResFinder_genes", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled", "P:amr_heatmap")]
     assert list(dict.fromkeys(s.node for s in heat[0].steps)) == ["T1:ResFinder_genes", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled"], "the steps of each place, in the order they run"
-    via_join = reach.paths["P:virulence_bar"]
+    via_join = lin.reach["T1:MLST"].paths["P:virulence_bar"]
     assert via_join[0].nodes == ("T1:ST22_Anchor", "T2:hits_by_virulence_count", "T3:virulence_genes_per_sample", "P:virulence_bar")
-    assert "polars_join: left with ResFinder on sample_id" in [s.text for s in via_join[0].steps]
+    assert "polars_join: left with MLST on sample_id" in [s.text for s in via_join[0].steps]
     # the step lines carry the join kind and the other table
     assert all(s.text for p in via_join for s in p.steps)
 

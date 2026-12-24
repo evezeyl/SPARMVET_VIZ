@@ -374,42 +374,61 @@ def plasmid_counts(table: pl.DataFrame) -> pl.DataFrame:
     return counted
 
 
-def _cells(hits: pl.DataFrame, value_of, none_column: str, value_name: str) -> pl.DataFrame:
-    """One row for EVERY sample and EVERY gene of the table, so that every cell is drawn. A line with no gene is the column `none_column`. Another cell holds what `value_of` says of
-    the sample's line of that gene, or "no hit above the applied thresholds". `no_hit_column` is 1 in the column `none_column`. Rows: the white cells first, then the grey ones,
-    then the other values from Z to A; within that by sample, then gene."""
-    found: dict = {}
-    for r in hits.to_dicts():
-        gene = r["gene"] if r["gene"] is not None else none_column
-        found.setdefault((r["sample_id"], gene), value_of(r, gene))
-    samples = list(dict.fromkeys(s for s, _ in found))
-    genes = list(dict.fromkeys(g for _, g in found))
-    out = []
-    for sample in samples:
-        for gene in genes:
-            value = found.get((sample, gene), "no hit above the applied thresholds")
-            rank = {"no hit above the applied thresholds": 0, none_column: 1}.get(value, 2)
-            out.append((sample, gene, value, int(gene == none_column), rank))
-    schema = {"sample_id": pl.String, "gene": pl.String, value_name: pl.String, "no_hit_column": pl.Int8, "_rank": pl.Int8}
-    grid = pl.DataFrame(out, schema=schema, orient="row")
+SAMPLE_COLUMNS = ["source", "year", "country", "ResFinder_not_in_original_data", "metadata_schema_not_in_original_data", "total_gene_count"]
+
+
+def _cells(hits: pl.DataFrame, none_column: str, value_name: str, value_of) -> pl.DataFrame:
+    """One line for EVERY sample and EVERY gene of the table, so that every cell is drawn, and every column of the table stays. A line with no gene gets the gene `none_column`;
+    `value_of` says what a line of the table holds in the column `value_name`. The lines of the table come first; then one added line for each missing pair of a sample and a gene,
+    by sample and then gene. An added line is empty except for what belongs to the sample (source, year, country, the two marks of added data, the number of genes) and the value
+    "no hit above the applied thresholds". `no_hit_column` is 1 in the column `none_column`. Rows: the white cells first, then the grey ones, then the other values from Z to A;
+    within that by sample, then gene."""
+    lines = hits.to_dicts()
+    for r in lines:
+        if r["gene"] is None:
+            r["gene"] = none_column
+        r[value_name] = value_of(r)
+    columns = list(hits.columns) + ([value_name] if value_name not in hits.columns else [])
+    have = {(r["sample_id"], r["gene"]) for r in lines}
+    of_sample: dict = {}
+    for r in lines:
+        kept = of_sample.setdefault(r["sample_id"], {})
+        for c in SAMPLE_COLUMNS:
+            if c in columns and kept.get(c) is None:
+                kept[c] = r[c]
+    for sample in sorted(s for s in of_sample if s is not None):      # a line with no sample id stays as it is and makes no pair
+        for gene in sorted({g for _, g in have}):
+            if (sample, gene) not in have:
+                added = dict.fromkeys(columns)
+                added.update(of_sample[sample])
+                added.update(sample_id=sample, gene=gene)
+                added[value_name] = "no hit above the applied thresholds"
+                lines.append(added)
+    schema = dict(hits.schema)
+    schema[value_name] = pl.String
+    for r in lines:
+        r["no_hit_column"] = int(r["gene"] == none_column)
+        r["_rank"] = {"no hit above the applied thresholds": 0, none_column: 1}.get(r[value_name], 2)
+    schema.update(no_hit_column=pl.Int8, _rank=pl.Int8)
+    grid = pl.DataFrame(lines, schema=schema, orient="row")
     grid = grid.sort(["_rank", value_name, "sample_id", "gene"], descending=[False, True, False, False], maintain_order=True)
     return grid.drop("_rank").with_columns(pl.col(value_name).cast(pl.Categorical))
 
 
 def hits_no_hit_labelled(hits_by_gene_count: pl.DataFrame) -> pl.DataFrame:
-    """recipe place `hits_no_hit_labelled` (the resistance heatmap; Eve's items 460, 486 and 514): the cells of `_cells`; a line with no gene is the column "no AMR gene", whose cell says
+    """recipe place `hits_no_hit_labelled` (the resistance heatmap; Eve's items 460, 486 and 514): the lines of `_cells`; a line with no gene is the column "no AMR gene", whose cell says
     "no AMR gene". A gene's cell holds its predicted drug, "gene found, no phenotype given" when the file gives none, with " (not in the drug table)" added for such a gene."""
-    def value_of(r, gene):
-        if gene == "no AMR gene":
+    def value_of(r):
+        if r["gene"] == "no AMR gene":
             return "no AMR gene"
         value = r["predicted_phenotype"] if r["predicted_phenotype"] is not None else "gene found, no phenotype given"
         return f"{value} (not in the drug table)" if r["gene_kind"] == "not in the drug table" else value
-    return _cells(hits_by_gene_count, value_of, "no AMR gene", "predicted_phenotype")
+    return _cells(hits_by_gene_count, "no AMR gene", "predicted_phenotype", value_of)
 
 
 def disinfectant_genes_per_sample(hits: pl.DataFrame) -> pl.DataFrame:
-    """recipe place `disinfectant_genes_per_sample` (the disinfectant heatmap): the cells of `_cells`; a gene's cell says "gene found", a line with no gene is "no disinfectant gene"."""
-    return _cells(hits, lambda r, gene: "no disinfectant gene" if gene == "no disinfectant gene" else "gene found", "no disinfectant gene", "gene_finding")
+    """recipe place `disinfectant_genes_per_sample` (the disinfectant heatmap): the lines of `_cells`; a gene's cell says "gene found", a line with no gene is "no disinfectant gene"."""
+    return _cells(hits, "no disinfectant gene", "gene_finding", lambda r: "no disinfectant gene" if r["gene"] == "no disinfectant gene" else "gene found")
 
 
 def plasmid_share(table: pl.DataFrame) -> pl.DataFrame:

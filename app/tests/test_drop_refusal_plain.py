@@ -10,7 +10,7 @@ What the design expects (stated before the run, D-0561), on the demo `1_test_dat
 - the refusal is the same DECISION as before (a drop is refused by `plain_refusal` exactly when `problem` or `later_use_problem` refuses it): only the words changed;
 - the words name the column, the table and its tier, the tables and plots by the names the user sees, and carry no node id (`T1:ST22_Anchor`) and no step number ("step 8 of");
 - the sentence is one sentence, short (the old one was several hundred characters and listed every join step);
-- the counts of the walk: at the ResFinder table (tier 1) 7 columns, 6 refused with a real reason (1 join key, 5 read by a later step or drawn by a plot), 1 not refused (only a formula names it);
+- the counts of the walk: at the ResFinder table (tier 1) 9 columns, 5 refused with a real reason (1 join key, 4 read by a later step or drawn by a plot), 4 not refused (no step names them; a formula could);
 - a plot that draws the column is named; a join key names the tables whose join needs it.
 
 Mutation index (each seen failing): MUTATION P1 `plain_refusal` returns None for a certain join need; MUTATION P2 the sentence is built with the node id instead of the shown name.
@@ -55,21 +55,21 @@ def test_the_same_columns_are_refused_as_before_only_the_words_changed(world, pl
         assert (old is None) == (new is None), (place, column, old, new)
 
 
-def test_at_the_resfinder_table_six_of_eight_columns_are_refused_with_a_real_reason_and_the_other_two_are_accepted(world):
-    """The count of the walk: 1 join key, 5 columns a later step reads or a plot draws. `accession` (D-0111: it breaks a tie between two hits) is read only by the sort of this table's own tier 1,
-    which has run before the drop, so the drop is accepted. The marker of the ids is read by formulas only: the app does not read them, so the drop is accepted and the
-    warning names the steps (D-0356, D-0927)."""
+def test_at_the_resfinder_table_five_of_nine_columns_are_refused_with_a_real_reason_and_the_other_four_are_accepted(world):
+    """The count of the walk: 1 join key, 4 columns a later step reads or a plot draws. `accession` (D-0111: it breaks a tie between two hits) is read only by the sort of this table's own tier 1,
+    which has run before the drop, so the drop is accepted. The marker of the ids, `status` and the second phenotype column are read by formulas only (`status` was also read by name by ST22_Anchor,
+    which takes no ResFinder any more, D-1752): the app does not read formulas, so the drop is accepted and the warning names the steps (D-0356, D-0927)."""
     place = "T1:ResFinder"
     found = {c: world.gate.plain_refusal(place, [c]) for c in columns_at(world, place)}
     refused = {c: said for c, said in found.items() if said}
-    assert len(found) == 8 and set(found) - set(refused) == {"accession", "ResFinder_not_in_original_data"}
+    assert len(found) == 9 and set(found) - set(refused) == {"accession", "ResFinder_not_in_original_data", "status", "cge_predicted_phenotype"}
     assert "key of a later join" in refused["sample_id"]
-    for column in ("gene", "predicted_phenotype", "identity", "overlap", "status"):
+    for column in ("gene", "predicted_phenotype", "identity", "overlap"):
         assert "read by a later step" in refused[column], (column, refused[column])
     steps = world.gate.formula_steps(place, ["ResFinder_not_in_original_data"])
     assert steps and all(one in key_drop.drop_warning(steps) for one in steps)
-    assert "the plot AMR Heatmap" in refused["gene"], "a plot that draws the column is named by its name"
-    assert "drawn by" not in refused["status"] and refused["status"].endswith("(T1: ST22 Anchor)."), "no plot draws `status` any more (the figure Virulence Variants was replaced, 2026-12-21): only a later step reads it, and the sentence says so"
+    assert "drawn by the plots AMR Heatmap, " in refused["gene"], "the plots that draw the column are named by their names"
+    assert "drawn by" not in refused["identity"] and refused["identity"].endswith("(T1: QA fanout exhibit)."), "no plot draws `identity`: only a later step reads it, and the sentence says so"
 
 
 def test_the_words_are_one_short_sentence_with_the_names_the_user_sees(world):
@@ -95,7 +95,7 @@ def test_several_columns_are_named_each_with_its_reason(world):
 
 
 def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(world):
-    assert world.gate.plain_refusal("T1:ST22_Anchor", ["overlap"]) is None
+    assert "VF_protein" in columns_at(world, "T1:ST22_Anchor") and world.gate.plain_refusal("T1:ST22_Anchor", ["VF_protein"]) is None
     assert world.gate.plain_refusal("T1:ResFinder", "sample_id") is None
     assert world.gate.plain_refusal("T1:ResFinder", []) is None
     assert world.gate.plain_refusal("T1:no_such_table", ["x"]) is None

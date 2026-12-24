@@ -272,16 +272,22 @@ joins:
           comment: "A gene whose drugs are not in the drug table is said so (words PROVISIONAL)."
           named_exprs:
             predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
-        - action: polars_pivot
-          comment: "One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit)."
-          'on': [gene]
-          index: [sample_id]
-          values: [predicted_phenotype]
-          aggregate_function: first
-        - action: polars_unpivot
-          index: [sample_id]
-          variable_name: gene
-          value_name: predicted_phenotype
+        - action: step_complete
+          comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
+          columns: [sample_id, gene]
+          new_column: _added
+        - action: polars_with_columns
+          comment: "The new lines are empty; in them (and in no other line) what belongs to the sample (not to a hit) is filled in from the other lines of the sample."
+          named_exprs:
+            source: pl.when(pl.col('_added')).then(pl.col('source').drop_nulls().first().over('sample_id')).otherwise(pl.col('source'))
+            year: pl.when(pl.col('_added')).then(pl.col('year').drop_nulls().first().over('sample_id')).otherwise(pl.col('year'))
+            country: pl.when(pl.col('_added')).then(pl.col('country').drop_nulls().first().over('sample_id')).otherwise(pl.col('country'))
+            ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
+            metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
+            total_gene_count: pl.when(pl.col('_added')).then(pl.col('total_gene_count').drop_nulls().first().over('sample_id')).otherwise(pl.col('total_gene_count'))
+        - action: polars_drop
+          comment: "The mark of the added lines was only for the fill."
+          columns: [_added]
         - action: polars_fill_null
           comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [predicted_phenotype]
@@ -312,16 +318,21 @@ joins:
         - action: polars_with_columns
           named_exprs:
             gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene').then(pl.lit('no disinfectant gene')).otherwise(pl.lit('gene found'))
-        - action: polars_pivot
-          comment: "One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit)."
-          'on': [gene]
-          index: [sample_id]
-          values: [gene_finding]
-          aggregate_function: first
-        - action: polars_unpivot
-          index: [sample_id]
-          variable_name: gene
-          value_name: gene_finding
+        - action: step_complete
+          comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
+          columns: [sample_id, gene]
+          new_column: _added
+        - action: polars_with_columns
+          comment: "The new lines are empty; in them (and in no other line) what belongs to the sample (not to a hit) is filled in from the other lines of the sample."
+          named_exprs:
+            source: pl.when(pl.col('_added')).then(pl.col('source').drop_nulls().first().over('sample_id')).otherwise(pl.col('source'))
+            year: pl.when(pl.col('_added')).then(pl.col('year').drop_nulls().first().over('sample_id')).otherwise(pl.col('year'))
+            country: pl.when(pl.col('_added')).then(pl.col('country').drop_nulls().first().over('sample_id')).otherwise(pl.col('country'))
+            ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
+            metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
+        - action: polars_drop
+          comment: "The mark of the added lines was only for the fill."
+          columns: [_added]
         - action: polars_fill_null
           comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [gene_finding]
@@ -530,8 +541,8 @@ joins:
 
   ST22_Anchor:
     ui_label: "ST22 Anchor"
-    description: "One row per sample, selected virulence gene and AMR gene hit (a sample with no AMR hit counts as one hit): metadata, FastP, ResFinder, MLST and VirulenceFinder joined, then only the genes of the APEC/STEC list kept. A sample with none of them stays, with an empty gene name (one row per AMR gene hit)."
-    from: [FastP, metadata_schema, ResFinder, MLST, VirulenceFinder, APEC_STEC_virulence_genes]
+    description: "One row per sample and virulence gene of the APEC/STEC list: metadata, FastP, MLST and VirulenceFinder joined, then only the genes of the list kept. A sample with none of them stays, with an empty gene name. The resistance genes are not in this table."
+    from: [FastP, metadata_schema, MLST, VirulenceFinder, APEC_STEC_virulence_genes]
     tier1: !include '1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml'
     tier2:
       hits_by_virulence_count: !include '1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml'
@@ -541,7 +552,7 @@ joins:
         from: hits_by_virulence_count
         steps:
         - action: polars_unique
-          comment: "One row per sample and gene: this table has a row per virulence gene AND AMR hit, and a gene is counted once (issue #67)."
+          comment: "One row per sample and gene: a gene with two hits in a sample is counted once."
           subset: [sample_id, Selected_Virulence_Genes]
           keep: first
           maintain_order: true
@@ -560,7 +571,7 @@ joins:
           maintain_order: true
         - action: polars_select
           exprs: ["sample_id", "Selected_Virulence_Genes", "genes_in_block", "virulence_gene_count"]
-    labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)", "gene": "Gene (ResFinder)", "identity": "ResFinder identity %", "overlap": "ResFinder overlap (coverage) %", "status": "Phenotype Status", "phenotype": "AMR Class / Phenotype"}
+    labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)"}
 
   Virulence_by_ST:
     ui_label: "Samples, their sequence type and virulence genes"
@@ -574,26 +585,21 @@ joins:
         ui_label: "Every sequence type with every gene, an empty cell where the gene was not found (for the heatmap)"
         from: gene_share_by_st
         steps:
-        - action: polars_pivot
-          comment: "One column per gene: a combination of sequence type and gene that does not exist becomes an empty value, so that its cell is drawn."
-          'on': [Selected_Virulence_Genes]
-          index: [sequence_type_label, samples_in_sequence_type]
-          values: [samples_with_gene]
-          aggregate_function: first
-        - action: polars_unpivot
-          index: [sequence_type_label, samples_in_sequence_type]
-          variable_name: Selected_Virulence_Genes
-          value_name: samples_with_gene
+        - action: step_complete
+          comment: "One line for every sequence type and every gene: a combination that does not exist gets a new line, so that its cell is drawn. Every column stays."
+          columns: [sequence_type_label, Selected_Virulence_Genes]
+        - action: polars_with_columns
+          comment: "The new lines are empty; what belongs to the sequence type is filled in from its other lines. The count and the share stay empty."
+          named_exprs:
+            sequence_type: pl.col('sequence_type').drop_nulls().first().over('sequence_type_label')
+            samples_in_sequence_type: pl.col('samples_in_sequence_type').drop_nulls().first().over('sequence_type_label')
         - action: polars_with_columns
           comment: "The column of the samples with no listed gene is drawn right of the genes."
           named_exprs:
             after_the_genes: pl.col('Selected_Virulence_Genes').str.starts_with('None of the ').cast(pl.Int8)
         - action: polars_with_columns
           named_exprs:
-            share_of_samples_pct: (pl.col('samples_with_gene') * 100 / pl.col('samples_in_sequence_type')).round(1)
-        - action: polars_with_columns
-          named_exprs:
-            tile_count_label: pl.col('samples_with_gene').cast(pl.String).fill_null('')
+            tile_count_label: pl.col('tile_count_label').fill_null('')
     labels: {"sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene)"}
 
   ResFinder_by_ST:

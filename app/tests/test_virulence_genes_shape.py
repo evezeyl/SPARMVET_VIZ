@@ -1,8 +1,8 @@
 """VIRULENCE-GENES-SHAPE (Eve, 2026-12-01; GitHub issue #67): the virulence count of the demo recipe counts GENES, not table rows.
 
 The VirulenceFinder results of the demo carry no identity and no coverage (overlap) column, so the best-hit rule of the AMR results (D-0757) cannot be applied to them. A gene counts once
-per sample. Built as the tier 3 of the plot `virulence_bar` (the table `ST22_Anchor` has one row per sample, virulence gene and AMR gene hit, so counting its rows made a sample with more
-AMR hits look more virulent): one row per sample and listed gene, with the number of genes of the sample on every row (a sample with none keeps one row with no gene and no height); and
+per sample. Built as the tier 3 of the plot `virulence_bar` (the table `ST22_Anchor` has one row per sample and listed virulence gene entry of the file, and takes no ResFinder, D-1752; a gene
+written twice has two rows): one row per sample and listed gene, with the number of genes of the sample on every row (a sample with none keeps one row with no gene and no height); and
 `virulence_count` of `ST22_Anchor` counts the different genes of the sample.
 
 What is checked: the data file has no identity or coverage column (the reason for the rule); the table of `virulence_bar` has one row per sample and gene; its counts and genes equal an
@@ -109,9 +109,10 @@ def test_the_table_of_the_bar_has_one_row_per_sample_and_gene_and_its_counts_are
     got = per_sample(bar)
     assert got == {s: (len(g), g) for s, g in expected.items()}, "the genes of each sample, in alphabetical order"
     assert [got[s][0] for s in bar["sample_id"].unique(maintain_order=True)] == sorted((v[0] for v in got.values()), reverse=True), "the samples with most genes first"
-    # rows are not genes: the sample with most table rows (13094450: 40 rows, 4 AMR hits) has 10 genes, not 40
-    rows = anchor.group_by("sample_id").len().sort("len", descending=True).row(0)
-    assert rows == ("13094450", 40) and got["13094450"][0] == 10
+    # the table holds no resistance hit any more (D-1752): one row per sample and listed gene, one for a sample with none
+    rows = dict(anchor.group_by("sample_id").len().iter_rows())
+    assert rows == {s: max(1, len(g)) for s, g in expected.items()} and rows["13094450"] == got["13094450"][0] == 10
+    assert "gene" not in anchor.columns and "phenotype" not in anchor.columns, "no ResFinder column in ST22_Anchor"
     assert bar["virulence_gene_count"].max() == 10 and bar["genes_in_block"].sum() == 227
 
 
@@ -152,7 +153,7 @@ def test_a_gene_written_twice_for_a_sample_counts_once(tmp_path):
 # -- a sample with no listed gene stays (item 354; only the listed genes are counted, D-0905) -----------------------
 
 ONLY_UNLISTED, NOT_IN_FILE, LISTED_AND_UNLISTED, EMPTY_TEXT, EMPTY_NAME = "13094450", "20305804", "45341178", "87234159", "60582851"
-NO_LISTED_GENE = (ONLY_UNLISTED, NOT_IN_FILE, EMPTY_TEXT, EMPTY_NAME)     # each of them has more than one AMR hit
+NO_LISTED_GENE = (ONLY_UNLISTED, NOT_IN_FILE, EMPTY_TEXT, EMPTY_NAME)     # one line each in ST22_Anchor
 
 
 def made_up_virulence(frame):
@@ -166,14 +167,6 @@ def made_up_virulence(frame):
         .when(sid == EMPTY_NAME).then(pl.lit(":  A protein with no gene name"))
         .otherwise(pl.col(RAW)).alias(RAW))
     return pl.concat([changed, extra])
-
-
-def amr_lines(anchor, sample) -> list:
-    """The AMR hits of a sample as the anchor holds them, one entry per hit (the first virulence gene's lines, or the lines with no gene)."""
-    rows = anchor.filter(pl.col("sample_id") == sample)
-    first = rows["Selected_Virulence_Genes"][0]
-    rows = rows.filter(pl.col("Selected_Virulence_Genes").eq_missing(first))
-    return rows.select("gene", "identity", "overlap", "status", "phenotype").rows()
 
 
 def ar1_table(recipes_dir) -> pl.DataFrame:
@@ -212,13 +205,11 @@ def test_a_sample_with_no_gene_of_the_list_stays_with_an_empty_gene_name_and_cou
     assert bar["sample_id"].n_unique() == 42
     for sample in NO_LISTED_GENE:
         rows = anchor.filter(pl.col("sample_id") == sample)
-        hits = amr_lines(shipped, sample)
-        assert len(hits) > 1, "the case needs a sample with several AMR hits"
-        assert rows.height == len(hits), f"{sample}: one line for each AMR hit"
-        assert rows.select("gene", "identity", "overlap", "status", "phenotype").rows() == hits
-        assert rows["Selected_Virulence_Genes"].to_list() == [None] * len(hits)
-        assert rows["VF_protein"].to_list() == [None] * len(hits)
-        assert rows["virulence_count"].to_list() == [0] * len(hits)
+        assert shipped.filter(pl.col("sample_id") == sample).height > 1, "the case needs a sample that had several genes"
+        assert rows.height == 1, f"{sample}: one line"
+        assert rows["Selected_Virulence_Genes"].to_list() == [None]
+        assert rows["VF_protein"].to_list() == [None]
+        assert rows["virulence_count"].to_list() == [0]
         assert counts[sample] == (0, []), sample
         assert bar.filter(pl.col("sample_id") == sample).height == 1, f"{sample}: one row with no gene, so that the sample keeps its place"
     # listed and unlisted genes: only the listed ones, as before

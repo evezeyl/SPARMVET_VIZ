@@ -535,7 +535,7 @@ joins:
           - _keep
     tier3:
       hits_no_hit_labelled:
-        ui_label: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)
+        ui_label: Gene hits, one cell per sample and gene (for the heatmap)
         from: hits_by_gene_count
         steps:
         - action: polars_fill_null
@@ -555,20 +555,25 @@ joins:
           comment: A gene whose drugs are not in the drug table is said so (words PROVISIONAL).
           named_exprs:
             predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
-        - action: polars_pivot
-          comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
-          'on':
+        - action: step_complete
+          comment: 'One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays.'
+          columns:
+          - sample_id
           - gene
-          index:
-          - sample_id
-          values:
-          - predicted_phenotype
-          aggregate_function: first
-        - action: polars_unpivot
-          index:
-          - sample_id
-          variable_name: gene
-          value_name: predicted_phenotype
+          new_column: _added
+        - action: polars_with_columns
+          comment: The new lines are empty; in them (and in no other line) what belongs to the sample (not to a hit) is filled in from the other lines of the sample.
+          named_exprs:
+            source: pl.when(pl.col('_added')).then(pl.col('source').drop_nulls().first().over('sample_id')).otherwise(pl.col('source'))
+            year: pl.when(pl.col('_added')).then(pl.col('year').drop_nulls().first().over('sample_id')).otherwise(pl.col('year'))
+            country: pl.when(pl.col('_added')).then(pl.col('country').drop_nulls().first().over('sample_id')).otherwise(pl.col('country'))
+            ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
+            metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
+            total_gene_count: pl.when(pl.col('_added')).then(pl.col('total_gene_count').drop_nulls().first().over('sample_id')).otherwise(pl.col('total_gene_count'))
+        - action: polars_drop
+          comment: The mark of the added lines was only for the fill.
+          columns:
+          - _added
         - action: polars_fill_null
           comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
           columns:
@@ -611,20 +616,24 @@ joins:
         - action: polars_with_columns
           named_exprs:
             gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene').then(pl.lit('no disinfectant gene')).otherwise(pl.lit('gene found'))
-        - action: polars_pivot
-          comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
-          'on':
+        - action: step_complete
+          comment: 'One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays.'
+          columns:
+          - sample_id
           - gene
-          index:
-          - sample_id
-          values:
-          - gene_finding
-          aggregate_function: first
-        - action: polars_unpivot
-          index:
-          - sample_id
-          variable_name: gene
-          value_name: gene_finding
+          new_column: _added
+        - action: polars_with_columns
+          comment: The new lines are empty; in them (and in no other line) what belongs to the sample (not to a hit) is filled in from the other lines of the sample.
+          named_exprs:
+            source: pl.when(pl.col('_added')).then(pl.col('source').drop_nulls().first().over('sample_id')).otherwise(pl.col('source'))
+            year: pl.when(pl.col('_added')).then(pl.col('year').drop_nulls().first().over('sample_id')).otherwise(pl.col('year'))
+            country: pl.when(pl.col('_added')).then(pl.col('country').drop_nulls().first().over('sample_id')).otherwise(pl.col('country'))
+            ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
+            metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
+        - action: polars_drop
+          comment: The mark of the added lines was only for the fill.
+          columns:
+          - _added
         - action: polars_fill_null
           comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
           columns:

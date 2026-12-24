@@ -57,13 +57,36 @@ def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_n
             and "no antimicrobial resistance gene is reported" in text and "can have removed a hit" in text]
 
 
+# what belongs to a sample (not to a hit) in the table of the heatmap: a different value in each sample, so that a mix up shows
+SAMPLE_FACTS = {"source": ["Broiler", "Layer"], "year": [2019, 2021], "country": ["NO", "SE"], "ResFinder_not_in_original_data": [False, True],
+                "metadata_schema_not_in_original_data": [True, False], "total_gene_count": [3, 7]}
+
+
 def test_a_gene_that_was_found_without_a_phenotype_is_not_shown_as_not_found():
     """The heatmap's own steps on a made table: the white words are for a gene a sample does not have, never for a hit whose phenotype is empty."""
     raw = ConfigManager(RECIPE).raw_config
     steps = raw["joins"]["ResFinder_genes"]["tier3"]["hits_no_hit_labelled"]["steps"]
     table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", "geneB"], "predicted_phenotype": [None, "drug"],
-                          "gene_kind": ["antimicrobial", "antimicrobial"]})
+                          "gene_kind": ["antimicrobial", "antimicrobial"], **SAMPLE_FACTS})
     built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
     cells = {(row["sample_id"], row["gene"]): row["predicted_phenotype"] for row in built.to_dicts()}
     assert cells == {("s1", "geneA"): "gene found, no phenotype given", ("s1", "geneB"): NOT_FOUND,
                      ("s2", "geneA"): NOT_FOUND, ("s2", "geneB"): "drug"}
+    for row in built.to_dicts():                                    # the added lines know what their sample is, and nothing of a hit
+        index = ["s1", "s2"].index(row["sample_id"])
+        assert {name: row[name] for name in SAMPLE_FACTS} == {name: values[index] for name, values in SAMPLE_FACTS.items()}
+        assert (row["gene_kind"] is None) == (row["predicted_phenotype"] == NOT_FOUND)
+
+def test_the_heatmap_fills_only_the_lines_it_adds():
+    """Two lines with no sample id are no sample (D-0575): the fill of the added lines must not copy what one of them holds into the other."""
+    raw = ConfigManager(RECIPE).raw_config
+    steps = raw["joins"]["ResFinder_genes"]["tier3"]["hits_no_hit_labelled"]["steps"]
+    table = pl.DataFrame({"sample_id": ["s1", None, None], "gene": ["geneA", "geneB", "geneB"], "predicted_phenotype": ["drug", "drug", "drug"],
+                          "gene_kind": ["antimicrobial"] * 3, "source": ["Broiler", "Layer", None], "year": [2019, 2021, None], "country": ["NO", "SE", None],
+                          "ResFinder_not_in_original_data": [False, False, None], "metadata_schema_not_in_original_data": [False, False, None],
+                          "total_gene_count": [1, 1, None]})
+    built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
+    without_id = built.filter(pl.col("sample_id").is_null())
+    assert sorted(without_id["source"].to_list(), key=str) == ["Layer", None] and sorted(without_id["total_gene_count"].to_list(), key=str) == [1, None]
+    assert "_added" not in built.columns
+

@@ -56,7 +56,7 @@ layers:
 - name: plotnine_labs
   params:
     title: Antimicrobial resistance genes in each sample, coloured by predicted drug
-    caption: "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample.\nGrey column 'no AMR gene': no antimicrobial resistance gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit."
+    caption: "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no AMR gene': no antimicrobial resistance gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit."
 mapping:
   x: gene
   y: sample_id
