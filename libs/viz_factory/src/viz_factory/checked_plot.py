@@ -2,8 +2,8 @@
 """A plot that explains its own failure: the plot the factory builds, and the one checked call that draws it (VIZ-STANDARD-1, V7).
 
 # @deps
-# provides: class:CheckedPlot, class:GridTooBig, constant:MOST_RASTER_CELLS, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
-# consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
+# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
+# consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -17,8 +17,8 @@ extra work happens only when drawing has already failed; a plot that draws is dr
 Drawing goes through `ggplot.draw`, which `save`, `save_helper` (Shiny) and `draw_checked` all call, so every way of
 drawing a factory plot is checked. Nothing about the picture of a good plot changes.
 
-A raster whose grid would fill the memory is refused before it is drawn (`MOST_RASTER_CELLS`): the system would stop the
-app, and no message could be given afterwards.
+A plot that would fill the memory or never end (a raster of too many cells, a bin width far too small ...) is refused before
+its numbers are made (`plot_size.py`): the system would stop the app, and no message could be given afterwards.
 
 `show_draw_errors` is for a screen: the failing plot draws the message in the place of the plot instead of raising, and
 reports the error to a callback (the alerts panel). A file that is exported never uses it.
@@ -39,6 +39,7 @@ from utils.component_names import is_family
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, layer_label, plot_failure
+from viz_factory.plot_size import GuardedPlot, TooBig
 
 
 def plot_environment():
@@ -179,73 +180,6 @@ def _find_culprit(try_without: Callable[[dict], bool], params: dict) -> Optional
     return None
 
 
-# --- a raster that would fill the memory -------------------------------------------------------------------------------
-# geom_raster makes one cell for every smallest step between two values of x, times the same for y, however few rows there
-# are: 150 rows with 2 decimals can ask for 97 million cells. The memory cannot be asked for and given back: the system
-# stops the app. PROVISIONAL limit, written here only. Measured for one plot (the app before the draw: 0.2 GB), the
-# highest memory: 4 million cells 0.5 GB, 10 million 0.9 GB, 20 million 1.5 GB, 50 million more than 3 GB. More cells than
-# this are also more than a picture has points (300 dpi, 8 by 5 inches: 3.6 million), so no reader could see them apart.
-MOST_RASTER_CELLS = 10_000_000
-
-
-class GridTooBig(CannotAct):
-    """The rasters of a plot need more cells than the app draws; `layer_index` is the layer with the most of them."""
-
-    def __init__(self, what: str, fix: str, layer_index: int):
-        self.layer_index = layer_index
-        super().__init__(what, fix)
-
-
-def _refuse_a_grid_too_big(built) -> None:
-    """Look at the values of every raster of a plot that is built and not drawn yet; the pictures of all its panels are held at the same time."""
-    from plotnine import geom_raster
-    from plotnine.coords import coord_cartesian
-    if not isinstance(built.coordinates, coord_cartesian):
-        return   # plotnine refuses a raster there itself, before it makes the grid
-    found = [(cells, index, columns, rows) for index, lay in enumerate(built.layers) if isinstance(lay.geom, geom_raster)
-             for cells, columns, rows in _raster_grids(lay, built)]
-    total = sum(cells for cells, *_ in found)
-    if total <= MOST_RASTER_CELLS:
-        return
-    _, index, columns, rows = max(found)
-    x, y = (f"{name} ('{mapped}')" if isinstance(mapped := built.layers[index].mapping.get(name), str) else name for name in ("x", "y"))
-    panels = f" in the largest of {len(found)} grids, {_in_words(total)} in all" if len(found) > 1 else ""
-    raise GridTooBig(
-        f"the raster needs {_in_words(columns * rows)} cells{panels}, and the app draws at most {_in_words(MOST_RASTER_CELLS)}: it has one cell for every "
-        f"smallest step between two values, {_in_words(columns)} along {x} and {_in_words(rows)} along {y}",
-        "round the values in the recipe to an even grid (rows that fall in one cell hide each other), or use plotnine_geom_tile with a "
-        "written width and height: it draws every row and needs no grid", index)
-
-
-def _in_words(count: int) -> str:
-    return f"{count:,}" if count < 10 ** 12 else "more than a million million"
-
-
-def _raster_grids(lay, built):
-    """(cells, columns, rows) of the grid of each panel, by the rule of `geom_raster.draw_panel`."""
-    from plotnine._utils import resolution
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")   # the draw tells about the rows that are left out
-        data = lay.geom.handle_na(lay.data.copy())
-    for panel, part in data.groupby("PANEL", observed=True):
-        part = built.coordinates.transform(part.copy(), built.layout.panel_params[int(panel) - 1])
-        steps = []
-        for name in ("x", "y"):
-            values = part[name].to_numpy().astype(float)
-            steps.append((values.max() - values.min()) / resolution(values, False))
-        if np.isfinite(steps).all():   # a panel without a finite range has no grid: the draw says what is wrong with it
-            columns, rows = (int(step) + 1 for step in steps)
-            yield columns * rows, columns, rows
-
-
-class _GuardedPlot(ggplot):
-    """A `ggplot` that is refused before the draw when a raster of it would fill the memory."""
-
-    def _build(self):
-        super()._build()
-        _refuse_a_grid_too_big(self)
-
-
 def explain_build_failure(plot_id: str, p_before, step: Step, exc: BaseException) -> VisualizationError:
     """The one error form for a component that raised while the plot was built."""
     where = step.where
@@ -274,7 +208,7 @@ def _drawable(p) -> Optional[bool]:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             figure = p.draw(show=False)
-    except GridTooBig:
+    except TooBig:
         raise   # this is the reason itself, whatever the plot failed with
     except Exception:
         return False
@@ -306,7 +240,7 @@ class PlotContext:
 
     def build(self, count: int, skip: Optional[tuple] = None):
         """The plot with the first `count` steps, as a guarded ggplot (it is drawn to find a failure, and must not fill the memory either); `skip` = (step index, parameter) leaves one parameter out."""
-        p = _GuardedPlot(self.df, aes(**self.mapping))
+        p = GuardedPlot(self.df, aes(**self.mapping))
         p.environment = plot_environment()
         for index, step in enumerate(self.steps[:count]):
             params = dict(step.params)
@@ -321,7 +255,7 @@ class PlotContext:
         for count in range(1, len(self.steps) + 1):
             try:
                 ok = _drawable(self.build(count))
-            except GridTooBig:
+            except TooBig:
                 raise
             except Exception:
                 continue
@@ -339,21 +273,24 @@ class PlotContext:
                     continue
         return failing - 1, None
 
-    def _grid_refused(self, grid: GridTooBig) -> VisualizationError:
-        """The one error form with the layer of the recipe that made the raster."""
-        step = next((step for count, step in enumerate(self.steps, start=1) if len(self.build(count).layers) > grid.layer_index), None)
-        return plot_failure(self.plot_id, grid.what, grid.fix, layer=step.where if step else None,
+    def _too_big(self, refused: TooBig) -> VisualizationError:
+        """The one error form with the layer of the recipe that asks for too much."""
+        if refused.layer_index is not None:
+            step = next((step for count, step in enumerate(self.steps, start=1) if len(self.build(count).layers) > refused.layer_index), None)
+        else:   # a scale or a guide: the last one written for this aesthetic is the one in force
+            step = next((step for step in reversed(self.steps) if refused.asked_by(step.name, step.params)), None)
+        return plot_failure(self.plot_id, refused.what, refused.fix, layer=step.where if step else None,
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
     def explain_draw(self, exc: BaseException) -> VisualizationError:
-        if isinstance(exc, GridTooBig):
-            return self._grid_refused(exc)
+        if isinstance(exc, TooBig):
+            return self._too_big(exc)
         if isinstance(exc, VisualizationError):
             return exc
         try:
             found = self.locate()
-        except GridTooBig as grid:
-            return self._grid_refused(grid)
+        except TooBig as refused:
+            return self._too_big(refused)
         if found is None:
             return plot_failure(self.plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
                                 "check the mapping and the layers of this plot against the plotnine documentation",
@@ -381,7 +318,7 @@ def text_error_figure(heading: str, text: str, size=(6.4, 4.8), color: str = "#d
     return figure
 
 
-class CheckedPlot(_GuardedPlot):
+class CheckedPlot(GuardedPlot):
     """A `ggplot` that names the layer and the fix when drawing fails. The factory returns this; it draws like any ggplot."""
 
     def draw(self, *, show: bool = False):

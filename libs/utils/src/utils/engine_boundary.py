@@ -117,6 +117,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "plotnine_parity.py", _G, ENGINE_LIBRARY, "the plot components, one for each plotnine object that needs no extra package"),
     (_V + "parameters.py", _G, ENGINE_LIBRARY, "reads the parameter list of an exact plot component from plotnine"),
     (_V + "positions/core.py", _G, ENGINE_LIBRARY, "the plot components of the position family, wrapping plotnine"),
+    (_V + "plot_size.py", _G, ENGINE_LIBRARY, "counts what a plotnine plot would make before plotnine makes it; reads its statistics, scales and geoms"),
     (_V + "scales/core.py", _G, ENGINE_LIBRARY, "the plot components of the scale family, wrapping plotnine; uses a matplotlib tick locator"),
     (_V + "themes/core.py", _G, ENGINE_LIBRARY, "the theme components and the title and label setters, wrapping plotnine"),
     (_V + "viz_factory.py", _GP, ENGINE_LIBRARY, "draws with plotnine; takes a Polars table and hands plotnine a pandas copy"),

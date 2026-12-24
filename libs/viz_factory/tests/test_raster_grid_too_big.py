@@ -1,7 +1,7 @@
 """A raster whose grid would fill the memory is refused and named before the draw; the app never dies of it.
 
 # @deps
-# consumes: libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/viz_factory.py
+# consumes: libs/viz_factory/src/viz_factory/plot_size.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/viz_factory.py
 # doc: .claude/design/current_limits.md
 # @end_deps
 
@@ -9,6 +9,7 @@
 big cases ask for more memory than the machine has, so they are drawn in a process of their own whose memory is limited:
 there numpy gets a refusal of the system, and never the machine a crash. The rules themselves are tested with a small limit.
 """
+import copy
 import subprocess
 import sys
 import textwrap
@@ -18,7 +19,7 @@ import polars as pl
 import pytest
 from matplotlib import pyplot as plt
 from utils.errors import VisualizationError
-from viz_factory import checked_plot
+from viz_factory import plot_size
 from viz_factory.viz_factory import VizFactory, draw_checked, show_draw_errors
 
 
@@ -97,7 +98,7 @@ def test_the_raster_is_not_drawn_either_to_find_what_another_layer_did_wrong():
 # --- the rules, with a small limit -------------------------------------------------------------------------------------
 @pytest.fixture
 def at_most_100(monkeypatch):
-    monkeypatch.setattr(checked_plot, "MOST_RASTER_CELLS", 100)
+    monkeypatch.setitem(plot_size.KINDS, "raster cells", plot_size.Kind(100, added_up=True))
 
 
 TEN_BY_TEN = grid([0.0, 1, 9], [0.0, 1, 9])
@@ -115,9 +116,9 @@ def test_the_limit_itself_is_drawn_and_one_column_more_is_refused(at_most_100):
     ([0.0, 1, None], [0.0, 1, 50]), ([0.0, 1, float("nan")], [0.0, 1, 50]), ([1, 2, 30], [1, 2, 3])])
 def test_the_size_that_is_judged_is_the_size_that_is_drawn(lon, lat):
     plot = make(pl.DataFrame({"lon": lon, "lat": lat, "z": [1.0, 2, 3]}, strict=False), raster())
-    built = checked_plot.copy.deepcopy(plot)
+    built = copy.deepcopy(plot)
     built._build()
-    judged = [(rows, columns) for _, columns, rows in checked_plot._raster_grids(built.layers[0], built)]
+    judged = [(rows, columns) for columns, rows in plot_size.raster_grids(built.layers[0], built)]
     assert judged == drawn(plot)
 
 

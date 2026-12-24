@@ -1689,7 +1689,7 @@
 
 ## `app/tests/test_plot_callers_are_checked.py`
 - **Role:** `info`
-- **consumes:** `app/shared/build.py (draw_plot)`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/gallery_examples.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **consumes:** `app/shared/build.py (draw_plot)`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/gallery_examples.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/plot_size.py`
 
 ## `app/tests/test_plot_engine_reaches_the_factory.py`
 - **Role:** `info`
@@ -3091,8 +3091,8 @@
 
 ## `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **Role:** `plot`
-- **provides:** `class:CheckedPlot`, `class:GridTooBig`, `constant:MOST_RASTER_CELLS`, `class:PlotContext`, `class:Step`, `function:plot_environment`, `function:draw_checked`, `function:show_draw_errors`, `function:plot_warnings`, `function:applied_theme`, `function:explain_build_failure`, `function:describe_failure`, `function:error_figure`, `function:text_error_figure`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py`, `libs/viz_factory/src/viz_factory/arguments.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/formula_check.py (MATH_CONSTANTS`, `MATH_FUNCTIONS)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `for applied_theme)`, `plotnine`, `matplotlib`
+- **provides:** `class:CheckedPlot`, `class:PlotContext`, `class:Step`, `function:plot_environment`, `function:draw_checked`, `function:show_draw_errors`, `function:plot_warnings`, `function:applied_theme`, `function:explain_build_failure`, `function:describe_failure`, `function:error_figure`, `function:text_error_figure`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py`, `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot`, `TooBig)`, `libs/viz_factory/src/viz_factory/arguments.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/formula_check.py (MATH_CONSTANTS`, `MATH_FUNCTIONS)`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme`, `for applied_theme)`, `plotnine`, `matplotlib`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/handlers/home_theater.py`, `app/modules/gallery_examples.py`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7)`, `.claude/rules/rules_viz_factory.md`
 
@@ -3174,6 +3174,13 @@
 - **consumes:** `libs/utils/src/utils/display_names.py (readable_name: the rule for default titles)`, `libs/utils/src/utils/errors.py (VisualizationError — hard error on legacy keys)`, `libs/utils/src/utils/recipe_check.py (plot_keys: the entry keys and the content keys of a plot entry; plot_defaults_keys: the allowed and the removed keys of plot_defaults)`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **doc:** `.claude/design/plot_config_cascade.md`, `.claude/design/plot_authoring_model.md`
+
+## `libs/viz_factory/src/viz_factory/plot_size.py`
+- **Role:** `plot`
+- **provides:** `class:GuardedPlot`, `class:TooBig`, `class:Kind`, `constant:KINDS`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (CannotAct)`, `plotnine`, `mizani`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/rules/rules_viz_factory.md`
 
 ## `libs/viz_factory/src/viz_factory/plotnine_parity.py`
 - **Role:** `plot`
@@ -3312,9 +3319,14 @@
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/utils/src/utils/engines.py`
 
+## `libs/viz_factory/tests/test_plot_size.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_size.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **doc:** `.claude/design/current_limits.md`
+
 ## `libs/viz_factory/tests/test_raster_grid_too_big.py`
 - **Role:** `plot`
-- **consumes:** `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
+- **consumes:** `libs/viz_factory/src/viz_factory/plot_size.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **doc:** `.claude/design/current_limits.md`
 
 ## `libs/viz_factory/tests/test_recipe_alone_decides_colours.py`
