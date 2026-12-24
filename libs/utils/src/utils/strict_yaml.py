@@ -2,7 +2,7 @@
 YAML loading that refuses a repeated key in one mapping, at any depth, and refuses YAML shortcuts (anchors, aliases, merge keys).
 
 # @deps
-# provides: function:load_strict, function:load_no_shortcuts, function:dump_plain, class:DuplicateKeyError, class:ShortcutError, class:NoShortcutLoader, class:PlainDumper
+# provides: function:load_strict, function:load_no_shortcuts, function:include_loader, function:dump_plain, class:DuplicateKeyError, class:ShortcutError, class:NoShortcutLoader, class:PlainDumper
 # consumed_by: libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_structure.py, app/modules/flat_recipe.py, app/modules/recipe_copy.py
 # doc: .claude/design/recipe_format_spec.md (checks T10, T12), .claude/design/home_guardrails.md (G10)
 # @end_deps
@@ -50,6 +50,17 @@ class NoShortcutLoader(yaml.SafeLoader):
         if isinstance(node, yaml.ScalarNode) and node.tag == _MERGE_TAG:
             raise ShortcutError(node.start_mark.line + 1, "merge key <<")
         return node
+
+
+def include_loader(include, base=NoShortcutLoader):
+    """A loader class for ONE read of a file: it understands `!include` (the constructor `include`), and no other YAML read of the process does (D-0282).
+
+    Never register a constructor on `yaml.SafeLoader` or on a shared loader class: it stays for every later read, with whatever folder it holds."""
+    class _IncludeLoader(base):
+        pass
+
+    _IncludeLoader.add_constructor("!include", include)
+    return _IncludeLoader
 
 
 def load_no_shortcuts(text: str):

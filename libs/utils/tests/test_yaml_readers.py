@@ -51,7 +51,19 @@ def _safe_loader_names(tree) -> set:
             if isinstance(node, ast.ClassDef) and node.name not in names and any(isinstance(b, ast.Name) and b.id in names for b in node.bases):
                 names.add(node.name)
                 changed = True
+            elif isinstance(node, ast.Assign) and _made_on_a_safe_base(node.value, names):
+                for target in (t.id for t in node.targets if isinstance(t, ast.Name) and t.id not in names):
+                    names.add(target)
+                    changed = True
     return names
+
+
+def _made_on_a_safe_base(value, names) -> bool:
+    """True for include_loader(include) and include_loader(include, <safe base>): a private loader of one read."""
+    if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "include_loader"):
+        return False
+    base = value.args[1] if len(value.args) > 1 else next((k.value for k in value.keywords if k.arg == "base"), None)
+    return base is None or (isinstance(base, ast.Name) and base.id in names)
 
 
 def _plain_readers(path: Path) -> list:
@@ -143,3 +155,10 @@ def test_the_recipe_text_editor_refuses_an_alias_with_its_own_sentence():
     from utils import recipe_edit
     with pytest.raises(recipe_edit.EditRefused, match="anchors and aliases"):
         recipe_edit.set_value(ALIAS, ("name",), "b")
+
+
+def test_a_private_include_loader_counts_as_safe_only_on_a_safe_base(tmp_path):
+    reader = tmp_path / "reader.py"
+    reader.write_text("Good = include_loader(f)\nAlso = include_loader(f, _StrictLoader)\nBad = include_loader(f, yaml.SafeLoader)\n"
+                      "yaml.load(t, Loader=Good)\nyaml.load(t, Loader=Also)\nyaml.load(t, Loader=Bad)\n")
+    assert _plain_readers(reader) == ["reader.py:6"]
