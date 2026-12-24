@@ -22,7 +22,7 @@ To ensure automated test suites are logically homogenous, all libraries MUST str
   - *Engine boundary (stage 0, D-0458):* `libs/utils/tests/test_engine_boundary.py` = every source file that imports an engine library is in the list and carries its `# engine:` mark; `libs/utils/tests/test_engine_map_table.py` = the table of the engine map page equals the generated one.
   - *Lint gate (stage 1, D-0736):* `app/tests/test_lint_gate.py` = `ruff check libs app` with the root `ruff.toml` reports nothing, and a sample file with B017 and F821 proves the gate can fail; a missing linter fails the test, never skips it.
   - *A test must be able to fail:* break the code once and see a test fail (section 9).
-- **Library integrity suite (optional CLI report):** `libs/{lib}/tests/{lib}_integrity_suite.py` is a command-line runner that discovers the components of a library and writes a text report for a person to read (today: `viz_factory`, `ingestion`, `id_reconciliation`). It is not a pytest wrapper and it is not the gate. The transformer no longer has one: its integrity suite and four of its debug runners stopped working with recipe format 1 and were replaced by the pytest files above (ACTION-RECIPES-1, Eve 2026-11-14).
+- **Library integrity suite (optional CLI report):** `libs/{lib}/tests/{lib}_integrity_suite.py` is a command-line runner that discovers the components of a library and writes a text report for a person to read (today: `ingestion`). It is not a pytest wrapper and it is not the gate. The transformer no longer has one: its integrity suite and four of its debug runners stopped working with recipe format 1 and were replaced by the pytest files above (ACTION-RECIPES-1, Eve 2026-11-14).
 
 ## 2. CLI Mandate (argparse Authority)
 
@@ -134,8 +134,7 @@ PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capp
 There are no known broken tests or libs. Removed on 2026-11-06 because they were broken and superseded:
 `app/tests/test_reactive_shell.py` (app features switching is gone, ADR-053), the app features
 benchmark scripts, and the `libs/test_lab/tests` demos that imported the old `test_lab.reconciler` and the
-old `AquaSynthesizer` API (the current tests are `libs/test_lab/tests/test_synthesizer.py`,
-and `test_extractor.py`). The UI-level Apply gate test, AUDIT-GATE-UI-1, exists
+old `AquaSynthesizer` API (the current tests are the files of `libs/test_lab/tests/`). The UI-level Apply gate test, AUDIT-GATE-UI-1, exists
 (`app/tests/test_shiny_smoke.py`, class `TestAuditGate`).
 
 **The list of browser test files is decided by one script, never by hand** (2026-11-26: three builders guessed it differently and their headless totals differed by dozens of tests). `assets/scripts/list_browser_tests.py` reads every `test_*.py` with `ast` and calls a file a browser file when a test or fixture of it takes `page`, `shiny_app`, `browser` or `context`, when it imports `playwright` or calls `create_app_fixture`, or when it uses a helper (one level: `browser_view`, `gate_stage`, `conftest`, another test file) that does. `--browser` prints the browser files, `--headless-ignores` prints the `--ignore=` arguments; the counts go to standard error. `app/tests/test_list_browser_tests.py` tests the rules.
