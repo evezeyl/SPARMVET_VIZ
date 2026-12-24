@@ -423,7 +423,8 @@
     "QA_AMR_per_sample": {
      "from": [
       "ResFinder",
-      "metadata_schema"
+      "metadata_schema",
+      "AMR_phenotype_reference"
      ],
      "steps": [
       {
@@ -433,6 +434,17 @@
         "sample_id"
        ],
        "right_ingredient": "metadata_schema"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "left_on": [
+        "_drug_key"
+       ],
+       "right_ingredient": "AMR_phenotype_reference",
+       "right_on": [
+        "phenotype_key"
+       ]
       }
      ]
     },
@@ -567,6 +579,34 @@
       }
      ]
     },
+    "ResFinder_genes": {
+     "from": [
+      "ResFinder",
+      "metadata_schema",
+      "AMR_phenotype_reference"
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "sample_id"
+       ],
+       "right_ingredient": "metadata_schema"
+      },
+      {
+       "action": "polars_join",
+       "how": "left",
+       "left_on": [
+        "_drug_key"
+       ],
+       "right_ingredient": "AMR_phenotype_reference",
+       "right_on": [
+        "phenotype_key"
+       ]
+      }
+     ]
+    },
     "ResFinder_with_metadata": {
      "from": [
       "ResFinder",
@@ -599,7 +639,6 @@
      "from": [
       "FastP",
       "metadata_schema",
-      "ResFinder",
       "MLST",
       "VirulenceFinder",
       "APEC_STEC_virulence_genes"
@@ -612,14 +651,6 @@
         "sample_id"
        ],
        "right_ingredient": "metadata_schema"
-      },
-      {
-       "action": "polars_join",
-       "how": "left",
-       "on": [
-        "sample_id"
-       ],
-       "right_ingredient": "ResFinder"
       },
       {
        "action": "polars_join",
@@ -699,16 +730,16 @@
     "places": {
      "amr_genes_per_sample": {
       "E": [
-       "E-2447cca13e6ed5f0ea1a1ced74dfcb5d"
+       "E-3432b053cda5643c6bc2282df4f97c96"
       ],
       "dC": [
-       "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-ffd292a9c9413435bef56819a15eb8dd"
+       "rC-fbad499d99ba7710ecf1c26b168ce228"
       ],
       "s2": [
-       "s2-e1056b4f57e45fb34332bdeb06c1155f"
+       "s2-05ac70c096ef653442abeab135a24b88"
       ]
      },
      "country_year_counts": {
@@ -719,10 +750,41 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-f349577f42f3ec330f4debd7e2b3ddf7"
+       "rC-a22880012e9b98e5c65102b9d0818b00"
       ],
       "s2": [
        "s2-30d802766b75934c3176346e079fe4e3"
+      ]
+     },
+     "disinfectant_genes_per_sample": {
+      "E": [
+       "E-74b7e8f2e71de2a8d230a20054370be5"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
+      ],
+      "s2": [
+       "s2-f607c39d79c19c480cfa5c69c44276be"
+      ],
+      "s3": [
+       "s3-13bcc699bbfe84fbcbcfee031bebc2bf"
+      ]
+     },
+     "disinfectant_hits": {
+      "E": [
+       "E-74b7e8f2e71de2a8d230a20054370be5"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
+      ],
+      "s2": [
+       "s2-f607c39d79c19c480cfa5c69c44276be"
       ]
      },
      "gene_share_by_st": {
@@ -733,7 +795,7 @@
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-8fb1da0a6552b2fc7cbc42020353da33"
+       "rC-9322525d44848f921e190fe633616241"
       ],
       "s2": [
        "s2-5022f500073707e9bd941d09b2a7a3f7"
@@ -747,38 +809,38 @@
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-8fb1da0a6552b2fc7cbc42020353da33"
+       "rC-9322525d44848f921e190fe633616241"
       ],
       "s2": [
        "s2-5022f500073707e9bd941d09b2a7a3f7"
       ],
       "s3": [
-       "s3-1d6ec18010d9840a28ea52596f629598"
+       "s3-ea75fd64c13f1abfc891ce422809f8b4"
       ]
      },
      "hits_by_gene_count": {
       "E": [
-       "E-f16398f31c56dcc0b6f48f86a673f2e9"
+       "E-74b7e8f2e71de2a8d230a20054370be5"
       ],
       "dC": [
-       "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-47fb3bc74bb30851f5f726b62f46e213"
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
       ],
       "s2": [
-       "s2-2ea1ca2a9f35b229df2f750e43a31dc4"
+       "s2-4f8d7244436073e5babd298a919bb8ef"
       ]
      },
      "hits_by_virulence_count": {
       "E": [
-       "E-0327e0fa58a852fc3bb39c50b0966618"
+       "E-bfcd112eb14e218201b34433c0359d42"
       ],
       "dC": [
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-7ddd8ab61127202fa5638d9d8a6b719d"
+       "rC-1778d3905c28e6635f1942c0a8420366"
       ],
       "s2": [
        "s2-7335e3484db61c41fcbb48d85e6cc19b"
@@ -786,19 +848,19 @@
      },
      "hits_no_hit_labelled": {
       "E": [
-       "E-f16398f31c56dcc0b6f48f86a673f2e9"
+       "E-74b7e8f2e71de2a8d230a20054370be5"
       ],
       "dC": [
-       "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-47fb3bc74bb30851f5f726b62f46e213"
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
       ],
       "s2": [
-       "s2-2ea1ca2a9f35b229df2f750e43a31dc4"
+       "s2-4f8d7244436073e5babd298a919bb8ef"
       ],
       "s3": [
-       "s3-be93c508e4550213c42943421b7a37a5"
+       "s3-e6d1dc4057433681ef3dc63adfbeed8c"
       ]
      },
      "joined_rows_per_sample": {
@@ -809,44 +871,10 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-5cedb1138245e6327dedb0f78d65bbe8"
+       "rC-0aad4999cd53185e2fa389f0bb99685f"
       ],
       "s2": [
        "s2-49e0c0edfd8ddb3e0aeb5374d068b874"
-      ]
-     },
-     "multiresistant_per_country": {
-      "E": [
-       "E-b79816efdb4aaab56b510ebf241e541a"
-      ],
-      "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
-      ],
-      "rC": [
-       "rC-235b187813a597b71e877da4e34e1196"
-      ],
-      "s2": [
-       "s2-a5bde0438526a9fecd4987ae8fab583e"
-      ],
-      "s3": [
-       "s3-76104d67bf6131fa2689d47e98f13573"
-      ]
-     },
-     "multiresistant_per_source": {
-      "E": [
-       "E-b79816efdb4aaab56b510ebf241e541a"
-      ],
-      "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
-      ],
-      "rC": [
-       "rC-235b187813a597b71e877da4e34e1196"
-      ],
-      "s2": [
-       "s2-a5bde0438526a9fecd4987ae8fab583e"
-      ],
-      "s3": [
-       "s3-c09b6a8de26f4f23d5facbd5ba636a15"
       ]
      },
      "n50_with_zscore": {
@@ -857,7 +885,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-0cf0091b3b2f4effd83b6c587c79acee"
+       "rC-e51cd5a2fdbad21503e35aa1a88fb521"
       ],
       "s2": [
        "s2-f6265fd445451f469ed183010b7288fb"
@@ -868,10 +896,10 @@
        "E-b79816efdb4aaab56b510ebf241e541a"
       ],
       "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-235b187813a597b71e877da4e34e1196"
+       "rC-efdb7d5a0851e544aebcdecff7af8c95"
       ],
       "s2": [
        "s2-a5bde0438526a9fecd4987ae8fab583e"
@@ -885,7 +913,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-e59e0b6880f029303ae87321db7eba08"
+       "rC-d7ba7bf6595a82996a6c7504da3baefa"
       ],
       "s2": [
        "s2-5dc345cfbaee4d4d8fd945b94a5d7485"
@@ -899,13 +927,47 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-e59e0b6880f029303ae87321db7eba08"
+       "rC-d7ba7bf6595a82996a6c7504da3baefa"
       ],
       "s2": [
        "s2-5dc345cfbaee4d4d8fd945b94a5d7485"
       ],
       "s3": [
-       "s3-4e7b5d18f140803f82b142f6e1deeec3"
+       "s3-01c8b02d7d674628dbc9ec3f8cb402bf"
+      ]
+     },
+     "predicted_mdr_per_country": {
+      "E": [
+       "E-b79816efdb4aaab56b510ebf241e541a"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-efdb7d5a0851e544aebcdecff7af8c95"
+      ],
+      "s2": [
+       "s2-a5bde0438526a9fecd4987ae8fab583e"
+      ],
+      "s3": [
+       "s3-22490986fa3d895e450b888e951bf6b1"
+      ]
+     },
+     "predicted_mdr_per_source": {
+      "E": [
+       "E-b79816efdb4aaab56b510ebf241e541a"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-efdb7d5a0851e544aebcdecff7af8c95"
+      ],
+      "s2": [
+       "s2-a5bde0438526a9fecd4987ae8fab583e"
+      ],
+      "s3": [
+       "s3-c5a7d6e50f481038b2730b5a739746cd"
       ]
      },
      "resistance_share_by_st": {
@@ -913,13 +975,13 @@
        "E-5c58942f16694684d4412f2cdbf3da51"
       ],
       "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-5c4ddbba75c52977977978502a4ac6c1"
+       "rC-2921ac25e02620085d38f6d9c7eeab8c"
       ],
       "s2": [
-       "s2-dd771c6be2e695aa87c80f40ac300c20"
+       "s2-48312523958cf37af7bb1511a0f9d7b1"
       ]
      },
      "resistance_share_grid": {
@@ -927,16 +989,16 @@
        "E-5c58942f16694684d4412f2cdbf3da51"
       ],
       "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-5c4ddbba75c52977977978502a4ac6c1"
+       "rC-2921ac25e02620085d38f6d9c7eeab8c"
       ],
       "s2": [
-       "s2-dd771c6be2e695aa87c80f40ac300c20"
+       "s2-48312523958cf37af7bb1511a0f9d7b1"
       ],
       "s3": [
-       "s3-ce62734972c3616fd6cc069191bca49f"
+       "s3-88c4e932fd40fd4be150176192d74756"
       ]
      },
      "samples_with_era": {
@@ -947,7 +1009,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-63c869e6aac6647250df571bf3a4e85f"
+       "rC-5731439ee69f19f51d984b6317b1a795"
       ],
       "s2": [
        "s2-447522835388877ffb65e6e4f6efcee7"
@@ -955,38 +1017,38 @@
      },
      "virulence_genes_per_sample": {
       "E": [
-       "E-0327e0fa58a852fc3bb39c50b0966618"
+       "E-bfcd112eb14e218201b34433c0359d42"
       ],
       "dC": [
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-7ddd8ab61127202fa5638d9d8a6b719d"
+       "rC-1778d3905c28e6635f1942c0a8420366"
       ],
       "s2": [
        "s2-7335e3484db61c41fcbb48d85e6cc19b"
       ],
       "s3": [
-       "s3-95c7927b11410d9dcc97acab36bd0f23"
+       "s3-a1962705234ac3c900c40c6f2dc0530c"
       ]
      }
     },
     "plots": {
      "amr_heatmap": {
       "E": [
-       "E-f16398f31c56dcc0b6f48f86a673f2e9"
+       "E-74b7e8f2e71de2a8d230a20054370be5"
       ],
       "dC": [
-       "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-47fb3bc74bb30851f5f726b62f46e213"
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
       ],
       "s2": [
-       "s2-2ea1ca2a9f35b229df2f750e43a31dc4"
+       "s2-4f8d7244436073e5babd298a919bb8ef"
       ],
       "s3": [
-       "s3-be93c508e4550213c42943421b7a37a5"
+       "s3-e6d1dc4057433681ef3dc63adfbeed8c"
       ]
      },
      "assembly_quality_dotplot": {
@@ -997,7 +1059,24 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-05b07209068c70fa034b027ee7ef19e0"
+       "rC-9c810aac3f7308d0d0236d7b2798b7ea"
+      ]
+     },
+     "disinfectant_heatmap": {
+      "E": [
+       "E-74b7e8f2e71de2a8d230a20054370be5"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
+      ],
+      "s2": [
+       "s2-f607c39d79c19c480cfa5c69c44276be"
+      ],
+      "s3": [
+       "s3-13bcc699bbfe84fbcbcfee031bebc2bf"
       ]
      },
      "miaou": {
@@ -1008,7 +1087,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-05b07209068c70fa034b027ee7ef19e0"
+       "rC-9c810aac3f7308d0d0236d7b2798b7ea"
       ]
      },
      "mlst_bar": {
@@ -1019,44 +1098,10 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-63c869e6aac6647250df571bf3a4e85f"
+       "rC-5731439ee69f19f51d984b6317b1a795"
       ],
       "s2": [
        "s2-447522835388877ffb65e6e4f6efcee7"
-      ]
-     },
-     "multi_resistance_by_country": {
-      "E": [
-       "E-b79816efdb4aaab56b510ebf241e541a"
-      ],
-      "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
-      ],
-      "rC": [
-       "rC-235b187813a597b71e877da4e34e1196"
-      ],
-      "s2": [
-       "s2-a5bde0438526a9fecd4987ae8fab583e"
-      ],
-      "s3": [
-       "s3-76104d67bf6131fa2689d47e98f13573"
-      ]
-     },
-     "multi_resistance_by_source": {
-      "E": [
-       "E-b79816efdb4aaab56b510ebf241e541a"
-      ],
-      "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
-      ],
-      "rC": [
-       "rC-235b187813a597b71e877da4e34e1196"
-      ],
-      "s2": [
-       "s2-a5bde0438526a9fecd4987ae8fab583e"
-      ],
-      "s3": [
-       "s3-c09b6a8de26f4f23d5facbd5ba636a15"
       ]
      },
      "phenotype_genome_length_fragmentation": {
@@ -1067,7 +1112,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-c97f3354094a9ad390f712b04b17a2ca"
+       "rC-17db8e9dff8ba82e9b81b636f522471d"
       ]
      },
      "plasmid_by_country": {
@@ -1078,13 +1123,47 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-e59e0b6880f029303ae87321db7eba08"
+       "rC-d7ba7bf6595a82996a6c7504da3baefa"
       ],
       "s2": [
        "s2-5dc345cfbaee4d4d8fd945b94a5d7485"
       ],
       "s3": [
-       "s3-4e7b5d18f140803f82b142f6e1deeec3"
+       "s3-01c8b02d7d674628dbc9ec3f8cb402bf"
+      ]
+     },
+     "predicted_mdr_by_country": {
+      "E": [
+       "E-b79816efdb4aaab56b510ebf241e541a"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-efdb7d5a0851e544aebcdecff7af8c95"
+      ],
+      "s2": [
+       "s2-a5bde0438526a9fecd4987ae8fab583e"
+      ],
+      "s3": [
+       "s3-22490986fa3d895e450b888e951bf6b1"
+      ]
+     },
+     "predicted_mdr_by_source": {
+      "E": [
+       "E-b79816efdb4aaab56b510ebf241e541a"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-efdb7d5a0851e544aebcdecff7af8c95"
+      ],
+      "s2": [
+       "s2-a5bde0438526a9fecd4987ae8fab583e"
+      ],
+      "s3": [
+       "s3-c5a7d6e50f481038b2730b5a739746cd"
       ]
      },
      "qa_aggregated_no_key": {
@@ -1095,7 +1174,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-f349577f42f3ec330f4debd7e2b3ddf7"
+       "rC-a22880012e9b98e5c65102b9d0818b00"
       ],
       "s2": [
        "s2-30d802766b75934c3176346e079fe4e3"
@@ -1103,16 +1182,16 @@
      },
      "qa_amr_genes_per_sample": {
       "E": [
-       "E-2447cca13e6ed5f0ea1a1ced74dfcb5d"
+       "E-3432b053cda5643c6bc2282df4f97c96"
       ],
       "dC": [
-       "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-ffd292a9c9413435bef56819a15eb8dd"
+       "rC-fbad499d99ba7710ecf1c26b168ce228"
       ],
       "s2": [
-       "s2-e1056b4f57e45fb34332bdeb06c1155f"
+       "s2-05ac70c096ef653442abeab135a24b88"
       ]
      },
      "qa_facet_by_mapping": {
@@ -1123,7 +1202,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-6e2174898c262ef0a037a82c9c9796c9"
+       "rC-cd22bb51c1e213822ab15dacf97da473"
       ]
      },
      "qa_fanout_rows_per_sample": {
@@ -1134,7 +1213,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-5cedb1138245e6327dedb0f78d65bbe8"
+       "rC-0aad4999cd53185e2fa389f0bb99685f"
       ],
       "s2": [
        "s2-49e0c0edfd8ddb3e0aeb5374d068b874"
@@ -1148,7 +1227,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-13b256761c60f60abb0facbc3b5f5bce"
+       "rC-2cefac7947a588d88efd82e06d4bc3aa"
       ]
      },
      "qa_population_zscore": {
@@ -1159,7 +1238,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-0cf0091b3b2f4effd83b6c587c79acee"
+       "rC-e51cd5a2fdbad21503e35aa1a88fb521"
       ],
       "s2": [
        "s2-f6265fd445451f469ed183010b7288fb"
@@ -1173,7 +1252,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-a56cae3259fda74a52afab248183d1ab"
+       "rC-53de261b56e895cea5cefc467017eef9"
       ]
      },
      "qa_year_label": {
@@ -1184,7 +1263,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-6e2174898c262ef0a037a82c9c9796c9"
+       "rC-cd22bb51c1e213822ab15dacf97da473"
       ]
      },
      "qc_reads_horizontal_barplot": {
@@ -1195,7 +1274,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-4808854c3c843ee9eb09a5cc4fb4940d"
+       "rC-9aad2e149ca0977459aad6c1f7506951"
       ]
      },
      "resfinder_by_sequence_type": {
@@ -1203,33 +1282,33 @@
        "E-5c58942f16694684d4412f2cdbf3da51"
       ],
       "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-5c4ddbba75c52977977978502a4ac6c1"
+       "rC-2921ac25e02620085d38f6d9c7eeab8c"
       ],
       "s2": [
-       "s2-dd771c6be2e695aa87c80f40ac300c20"
+       "s2-48312523958cf37af7bb1511a0f9d7b1"
       ],
       "s3": [
-       "s3-ce62734972c3616fd6cc069191bca49f"
+       "s3-88c4e932fd40fd4be150176192d74756"
       ]
      },
      "virulence_bar": {
       "E": [
-       "E-0327e0fa58a852fc3bb39c50b0966618"
+       "E-bfcd112eb14e218201b34433c0359d42"
       ],
       "dC": [
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-7ddd8ab61127202fa5638d9d8a6b719d"
+       "rC-1778d3905c28e6635f1942c0a8420366"
       ],
       "s2": [
        "s2-7335e3484db61c41fcbb48d85e6cc19b"
       ],
       "s3": [
-       "s3-95c7927b11410d9dcc97acab36bd0f23"
+       "s3-a1962705234ac3c900c40c6f2dc0530c"
       ]
      },
      "virulence_by_sequence_type": {
@@ -1240,13 +1319,13 @@
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-8fb1da0a6552b2fc7cbc42020353da33"
+       "rC-9322525d44848f921e190fe633616241"
       ],
       "s2": [
        "s2-5022f500073707e9bd941d09b2a7a3f7"
       ],
       "s3": [
-       "s3-1d6ec18010d9840a28ea52596f629598"
+       "s3-ea75fd64c13f1abfc891ce422809f8b4"
       ]
      },
      "year_distribution": {
@@ -1257,7 +1336,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-63c869e6aac6647250df571bf3a4e85f"
+       "rC-5731439ee69f19f51d984b6317b1a795"
       ],
       "s2": [
        "s2-447522835388877ffb65e6e4f6efcee7"
@@ -1265,76 +1344,80 @@
      }
     },
     "raw": [
-     "E-0327e0fa58a852fc3bb39c50b0966618.rC-7ddd8ab61127202fa5638d9d8a6b719d.dC-f056dd63e3ceadc0283b69c285116daa",
-     "E-0327e0fa58a852fc3bb39c50b0966618.rC-7ddd8ab61127202fa5638d9d8a6b719d.dC-f056dd63e3ceadc0283b69c285116daa.s2-7335e3484db61c41fcbb48d85e6cc19b",
-     "E-0327e0fa58a852fc3bb39c50b0966618.rC-7ddd8ab61127202fa5638d9d8a6b719d.dC-f056dd63e3ceadc0283b69c285116daa.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-95c7927b11410d9dcc97acab36bd0f23",
-     "E-0327e0fa58a852fc3bb39c50b0966618.rC-7ddd8ab61127202fa5638d9d8a6b719d.dC-f056dd63e3ceadc0283b69c285116daa.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-95c7927b11410d9dcc97acab36bd0f23",
-     "E-032ee0378a33ff7727ffbce66484af3e.rC-c97f3354094a9ad390f712b04b17a2ca.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-032ee0378a33ff7727ffbce66484af3e.rC-c97f3354094a9ad390f712b04b17a2ca.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-169ad5b9f49b505ee10a8fe33ff30195.rC-4808854c3c843ee9eb09a5cc4fb4940d.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-169ad5b9f49b505ee10a8fe33ff30195.rC-4808854c3c843ee9eb09a5cc4fb4940d.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-2447cca13e6ed5f0ea1a1ced74dfcb5d.rC-ffd292a9c9413435bef56819a15eb8dd.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-2447cca13e6ed5f0ea1a1ced74dfcb5d.rC-ffd292a9c9413435bef56819a15eb8dd.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-e1056b4f57e45fb34332bdeb06c1155f",
-     "E-2447cca13e6ed5f0ea1a1ced74dfcb5d.rC-ffd292a9c9413435bef56819a15eb8dd.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-e1056b4f57e45fb34332bdeb06c1155f",
-     "E-5c58942f16694684d4412f2cdbf3da51.rC-5c4ddbba75c52977977978502a4ac6c1.dC-55a447a13a6e9b072ac5e8e84b3294d5",
-     "E-5c58942f16694684d4412f2cdbf3da51.rC-5c4ddbba75c52977977978502a4ac6c1.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-dd771c6be2e695aa87c80f40ac300c20",
-     "E-5c58942f16694684d4412f2cdbf3da51.rC-5c4ddbba75c52977977978502a4ac6c1.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-dd771c6be2e695aa87c80f40ac300c20.s3-ce62734972c3616fd6cc069191bca49f",
-     "E-5c58942f16694684d4412f2cdbf3da51.rC-5c4ddbba75c52977977978502a4ac6c1.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-dd771c6be2e695aa87c80f40ac300c20.s3-ce62734972c3616fd6cc069191bca49f",
-     "E-60c6a49eaa2450021f9fc3105747858c.rC-202d052a1274fb859f06ad0e9904705a.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-f056dd63e3ceadc0283b69c285116daa",
-     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-f056dd63e3ceadc0283b69c285116daa.s2-5022f500073707e9bd941d09b2a7a3f7",
-     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-f056dd63e3ceadc0283b69c285116daa.s2-5022f500073707e9bd941d09b2a7a3f7.s3-1d6ec18010d9840a28ea52596f629598",
-     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-f056dd63e3ceadc0283b69c285116daa.s2-5022f500073707e9bd941d09b2a7a3f7.s3-1d6ec18010d9840a28ea52596f629598",
-     "E-63b095fb89e0ad25aee760ce621b8670.rC-5cedb1138245e6327dedb0f78d65bbe8.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-63b095fb89e0ad25aee760ce621b8670.rC-5cedb1138245e6327dedb0f78d65bbe8.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-49e0c0edfd8ddb3e0aeb5374d068b874",
-     "E-63b095fb89e0ad25aee760ce621b8670.rC-5cedb1138245e6327dedb0f78d65bbe8.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-49e0c0edfd8ddb3e0aeb5374d068b874",
-     "E-67ac10a1cc62d59c5f38e46e5c16aaaa.rC-0cf0091b3b2f4effd83b6c587c79acee.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-67ac10a1cc62d59c5f38e46e5c16aaaa.rC-0cf0091b3b2f4effd83b6c587c79acee.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-f6265fd445451f469ed183010b7288fb",
-     "E-67ac10a1cc62d59c5f38e46e5c16aaaa.rC-0cf0091b3b2f4effd83b6c587c79acee.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-f6265fd445451f469ed183010b7288fb",
-     "E-6fc2e03e4e1a770980cc258275fb2df3.rC-b5d7ee3e6bcb208dd93f8f3353ee8d44.dC-f056dd63e3ceadc0283b69c285116daa",
-     "E-71ec9201889b79154cc05f57bf298ce2.rC-6e2174898c262ef0a037a82c9c9796c9.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-71ec9201889b79154cc05f57bf298ce2.rC-6e2174898c262ef0a037a82c9c9796c9.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-71ec9201889b79154cc05f57bf298ce2.rC-6e2174898c262ef0a037a82c9c9796c9.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-77639a8e632f9336eb37642192b28f78.rC-05b07209068c70fa034b027ee7ef19e0.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-77639a8e632f9336eb37642192b28f78.rC-05b07209068c70fa034b027ee7ef19e0.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-77639a8e632f9336eb37642192b28f78.rC-05b07209068c70fa034b027ee7ef19e0.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-7bcf24eb23947c6f6126144d6cda671e.rC-13b256761c60f60abb0facbc3b5f5bce.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-7bcf24eb23947c6f6126144d6cda671e.rC-13b256761c60f60abb0facbc3b5f5bce.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-7ceba31769de717044dc7c5deab82548.rC-05501ad3631836132dcce3e83a634890.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-8528c22cc9186510345b961e1c190d25.rC-d1233481d9c48f2b8f98200228975884.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-86529ab091e742b8e54ce1537a63b313.rC-3fab26876c5af1da8697ad7085f519a0.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-8c364d2c097e3d3dc71503392c98e0a2.rC-2b23f68ddc8e499b166dfa3a10a1bd74.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-9771b91eea7d5bd42cb0a7dd39b5844f.rC-6442116fa6c362a629393826e4333d02.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-9ccf1e15fece28bf022875f8c446ea49.rC-91250d5674416c2567bd00a103a22772.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-a00753fcc683f8255854729e956464e4.rC-a8530bbc8916fbd2e4d6a92c0a0800e2.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-a3436d782d72ab8f7fde380af0d1ff33.rC-f349577f42f3ec330f4debd7e2b3ddf7.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-a3436d782d72ab8f7fde380af0d1ff33.rC-f349577f42f3ec330f4debd7e2b3ddf7.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-30d802766b75934c3176346e079fe4e3",
-     "E-a3436d782d72ab8f7fde380af0d1ff33.rC-f349577f42f3ec330f4debd7e2b3ddf7.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-30d802766b75934c3176346e079fe4e3",
-     "E-aa47830d43cb31313aa0a237de096aea.rC-a56cae3259fda74a52afab248183d1ab.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-aa47830d43cb31313aa0a237de096aea.rC-a56cae3259fda74a52afab248183d1ab.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-63c869e6aac6647250df571bf3a4e85f.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-63c869e6aac6647250df571bf3a4e85f.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-447522835388877ffb65e6e4f6efcee7",
-     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-63c869e6aac6647250df571bf3a4e85f.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-447522835388877ffb65e6e4f6efcee7",
-     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-63c869e6aac6647250df571bf3a4e85f.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-447522835388877ffb65e6e4f6efcee7",
-     "E-b62dbc7cc118827b961360add506a4a4.rC-cf73d9c876b7a4992d5c0d29c920aeea.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-b79816efdb4aaab56b510ebf241e541a.rC-235b187813a597b71e877da4e34e1196.dC-55a447a13a6e9b072ac5e8e84b3294d5",
-     "E-b79816efdb4aaab56b510ebf241e541a.rC-235b187813a597b71e877da4e34e1196.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-a5bde0438526a9fecd4987ae8fab583e",
-     "E-b79816efdb4aaab56b510ebf241e541a.rC-235b187813a597b71e877da4e34e1196.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-a5bde0438526a9fecd4987ae8fab583e.s3-76104d67bf6131fa2689d47e98f13573",
-     "E-b79816efdb4aaab56b510ebf241e541a.rC-235b187813a597b71e877da4e34e1196.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-a5bde0438526a9fecd4987ae8fab583e.s3-76104d67bf6131fa2689d47e98f13573",
-     "E-b79816efdb4aaab56b510ebf241e541a.rC-235b187813a597b71e877da4e34e1196.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-a5bde0438526a9fecd4987ae8fab583e.s3-c09b6a8de26f4f23d5facbd5ba636a15",
-     "E-b79816efdb4aaab56b510ebf241e541a.rC-235b187813a597b71e877da4e34e1196.dC-55a447a13a6e9b072ac5e8e84b3294d5.s2-a5bde0438526a9fecd4987ae8fab583e.s3-c09b6a8de26f4f23d5facbd5ba636a15",
-     "E-bbfe5425a551527a2c99b5046ff167c0.rC-f94846168f1e0397b1283b87532bceb1.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-cb7f2813a979d269358a0880ab1f9557.rC-e59e0b6880f029303ae87321db7eba08.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-cb7f2813a979d269358a0880ab1f9557.rC-e59e0b6880f029303ae87321db7eba08.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-5dc345cfbaee4d4d8fd945b94a5d7485",
-     "E-cb7f2813a979d269358a0880ab1f9557.rC-e59e0b6880f029303ae87321db7eba08.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-5dc345cfbaee4d4d8fd945b94a5d7485.s3-4e7b5d18f140803f82b142f6e1deeec3",
-     "E-cb7f2813a979d269358a0880ab1f9557.rC-e59e0b6880f029303ae87321db7eba08.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-5dc345cfbaee4d4d8fd945b94a5d7485.s3-4e7b5d18f140803f82b142f6e1deeec3",
-     "E-e272aea3c2d1b2b0b17de6b20b4096e4.rC-854cd64c96004987cd38290f80772765.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-ee82506f99109f5d04c1f326c23f17d4.rC-81984c48a2e052c92b0bd5a94618d51f.dC-e203cc27ea1b4ec05c2c38fa11c83a57",
-     "E-f16398f31c56dcc0b6f48f86a673f2e9.rC-47fb3bc74bb30851f5f726b62f46e213.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
-     "E-f16398f31c56dcc0b6f48f86a673f2e9.rC-47fb3bc74bb30851f5f726b62f46e213.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-2ea1ca2a9f35b229df2f750e43a31dc4",
-     "E-f16398f31c56dcc0b6f48f86a673f2e9.rC-47fb3bc74bb30851f5f726b62f46e213.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-2ea1ca2a9f35b229df2f750e43a31dc4.s3-be93c508e4550213c42943421b7a37a5",
-     "E-f16398f31c56dcc0b6f48f86a673f2e9.rC-47fb3bc74bb30851f5f726b62f46e213.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-2ea1ca2a9f35b229df2f750e43a31dc4.s3-be93c508e4550213c42943421b7a37a5",
-     "E-f6f21b2f004361853568732b68018298.rC-ccb8dd1f2537b044256b4a666f54097f.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-032ee0378a33ff7727ffbce66484af3e.rC-17db8e9dff8ba82e9b81b636f522471d.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-032ee0378a33ff7727ffbce66484af3e.rC-17db8e9dff8ba82e9b81b636f522471d.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-169ad5b9f49b505ee10a8fe33ff30195.rC-9aad2e149ca0977459aad6c1f7506951.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-169ad5b9f49b505ee10a8fe33ff30195.rC-9aad2e149ca0977459aad6c1f7506951.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-3432b053cda5643c6bc2282df4f97c96.rC-fbad499d99ba7710ecf1c26b168ce228.dC-c3b3b7e25126a23a26328fefb0829850",
+     "E-3432b053cda5643c6bc2282df4f97c96.rC-fbad499d99ba7710ecf1c26b168ce228.dC-c3b3b7e25126a23a26328fefb0829850.s2-05ac70c096ef653442abeab135a24b88",
+     "E-3432b053cda5643c6bc2282df4f97c96.rC-fbad499d99ba7710ecf1c26b168ce228.dC-c3b3b7e25126a23a26328fefb0829850.s2-05ac70c096ef653442abeab135a24b88",
+     "E-5c58942f16694684d4412f2cdbf3da51.rC-2921ac25e02620085d38f6d9c7eeab8c.dC-c3b3b7e25126a23a26328fefb0829850",
+     "E-5c58942f16694684d4412f2cdbf3da51.rC-2921ac25e02620085d38f6d9c7eeab8c.dC-c3b3b7e25126a23a26328fefb0829850.s2-48312523958cf37af7bb1511a0f9d7b1",
+     "E-5c58942f16694684d4412f2cdbf3da51.rC-2921ac25e02620085d38f6d9c7eeab8c.dC-c3b3b7e25126a23a26328fefb0829850.s2-48312523958cf37af7bb1511a0f9d7b1.s3-88c4e932fd40fd4be150176192d74756",
+     "E-5c58942f16694684d4412f2cdbf3da51.rC-2921ac25e02620085d38f6d9c7eeab8c.dC-c3b3b7e25126a23a26328fefb0829850.s2-48312523958cf37af7bb1511a0f9d7b1.s3-88c4e932fd40fd4be150176192d74756",
+     "E-60c6a49eaa2450021f9fc3105747858c.rC-253a060e4e940ab846f6089d469a99e0.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-9322525d44848f921e190fe633616241.dC-f056dd63e3ceadc0283b69c285116daa",
+     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-9322525d44848f921e190fe633616241.dC-f056dd63e3ceadc0283b69c285116daa.s2-5022f500073707e9bd941d09b2a7a3f7",
+     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-9322525d44848f921e190fe633616241.dC-f056dd63e3ceadc0283b69c285116daa.s2-5022f500073707e9bd941d09b2a7a3f7.s3-ea75fd64c13f1abfc891ce422809f8b4",
+     "E-6113fb55d0a6c591f711fe0af5e9208d.rC-9322525d44848f921e190fe633616241.dC-f056dd63e3ceadc0283b69c285116daa.s2-5022f500073707e9bd941d09b2a7a3f7.s3-ea75fd64c13f1abfc891ce422809f8b4",
+     "E-63b095fb89e0ad25aee760ce621b8670.rC-0aad4999cd53185e2fa389f0bb99685f.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-63b095fb89e0ad25aee760ce621b8670.rC-0aad4999cd53185e2fa389f0bb99685f.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-49e0c0edfd8ddb3e0aeb5374d068b874",
+     "E-63b095fb89e0ad25aee760ce621b8670.rC-0aad4999cd53185e2fa389f0bb99685f.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-49e0c0edfd8ddb3e0aeb5374d068b874",
+     "E-67ac10a1cc62d59c5f38e46e5c16aaaa.rC-e51cd5a2fdbad21503e35aa1a88fb521.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-67ac10a1cc62d59c5f38e46e5c16aaaa.rC-e51cd5a2fdbad21503e35aa1a88fb521.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-f6265fd445451f469ed183010b7288fb",
+     "E-67ac10a1cc62d59c5f38e46e5c16aaaa.rC-e51cd5a2fdbad21503e35aa1a88fb521.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-f6265fd445451f469ed183010b7288fb",
+     "E-6fc2e03e4e1a770980cc258275fb2df3.rC-5da92243e5bce667676678075d87a104.dC-f056dd63e3ceadc0283b69c285116daa",
+     "E-71ec9201889b79154cc05f57bf298ce2.rC-cd22bb51c1e213822ab15dacf97da473.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-71ec9201889b79154cc05f57bf298ce2.rC-cd22bb51c1e213822ab15dacf97da473.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-71ec9201889b79154cc05f57bf298ce2.rC-cd22bb51c1e213822ab15dacf97da473.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850.s2-4f8d7244436073e5babd298a919bb8ef",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850.s2-4f8d7244436073e5babd298a919bb8ef.s3-e6d1dc4057433681ef3dc63adfbeed8c",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850.s2-4f8d7244436073e5babd298a919bb8ef.s3-e6d1dc4057433681ef3dc63adfbeed8c",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850.s2-f607c39d79c19c480cfa5c69c44276be",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850.s2-f607c39d79c19c480cfa5c69c44276be.s3-13bcc699bbfe84fbcbcfee031bebc2bf",
+     "E-74b7e8f2e71de2a8d230a20054370be5.rC-ba7bc0082c20cb3e167359d5caa4dec1.dC-c3b3b7e25126a23a26328fefb0829850.s2-f607c39d79c19c480cfa5c69c44276be.s3-13bcc699bbfe84fbcbcfee031bebc2bf",
+     "E-77639a8e632f9336eb37642192b28f78.rC-9c810aac3f7308d0d0236d7b2798b7ea.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-77639a8e632f9336eb37642192b28f78.rC-9c810aac3f7308d0d0236d7b2798b7ea.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-77639a8e632f9336eb37642192b28f78.rC-9c810aac3f7308d0d0236d7b2798b7ea.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-7bcf24eb23947c6f6126144d6cda671e.rC-2cefac7947a588d88efd82e06d4bc3aa.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-7bcf24eb23947c6f6126144d6cda671e.rC-2cefac7947a588d88efd82e06d4bc3aa.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-7ceba31769de717044dc7c5deab82548.rC-3890d2a6e645309749e87fe44355201b.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-8528c22cc9186510345b961e1c190d25.rC-cc21f3f7ccfe3b29ef64a402d9276c07.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-86529ab091e742b8e54ce1537a63b313.rC-4054295715ded698979dfe21cd0f3b7c.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-8c364d2c097e3d3dc71503392c98e0a2.rC-da1434e352b7754d2505cfd8ebf87278.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-9771b91eea7d5bd42cb0a7dd39b5844f.rC-957cd508563849ae221bd26dfb056f54.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-9ccf1e15fece28bf022875f8c446ea49.rC-a9bc22aba7abbe275f995cd73feed8ab.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-a00753fcc683f8255854729e956464e4.rC-670e0d56a9de8d1673f9ee02ab98d6eb.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-a3436d782d72ab8f7fde380af0d1ff33.rC-a22880012e9b98e5c65102b9d0818b00.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-a3436d782d72ab8f7fde380af0d1ff33.rC-a22880012e9b98e5c65102b9d0818b00.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-30d802766b75934c3176346e079fe4e3",
+     "E-a3436d782d72ab8f7fde380af0d1ff33.rC-a22880012e9b98e5c65102b9d0818b00.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-30d802766b75934c3176346e079fe4e3",
+     "E-aa47830d43cb31313aa0a237de096aea.rC-53de261b56e895cea5cefc467017eef9.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-aa47830d43cb31313aa0a237de096aea.rC-53de261b56e895cea5cefc467017eef9.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-5731439ee69f19f51d984b6317b1a795.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-5731439ee69f19f51d984b6317b1a795.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-447522835388877ffb65e6e4f6efcee7",
+     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-5731439ee69f19f51d984b6317b1a795.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-447522835388877ffb65e6e4f6efcee7",
+     "E-b22aeaba145d0d2a701ed458f4f96dff.rC-5731439ee69f19f51d984b6317b1a795.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-447522835388877ffb65e6e4f6efcee7",
+     "E-b62dbc7cc118827b961360add506a4a4.rC-432d404c8f34d36016c07fb14fba775b.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-b79816efdb4aaab56b510ebf241e541a.rC-efdb7d5a0851e544aebcdecff7af8c95.dC-c3b3b7e25126a23a26328fefb0829850",
+     "E-b79816efdb4aaab56b510ebf241e541a.rC-efdb7d5a0851e544aebcdecff7af8c95.dC-c3b3b7e25126a23a26328fefb0829850.s2-a5bde0438526a9fecd4987ae8fab583e",
+     "E-b79816efdb4aaab56b510ebf241e541a.rC-efdb7d5a0851e544aebcdecff7af8c95.dC-c3b3b7e25126a23a26328fefb0829850.s2-a5bde0438526a9fecd4987ae8fab583e.s3-22490986fa3d895e450b888e951bf6b1",
+     "E-b79816efdb4aaab56b510ebf241e541a.rC-efdb7d5a0851e544aebcdecff7af8c95.dC-c3b3b7e25126a23a26328fefb0829850.s2-a5bde0438526a9fecd4987ae8fab583e.s3-22490986fa3d895e450b888e951bf6b1",
+     "E-b79816efdb4aaab56b510ebf241e541a.rC-efdb7d5a0851e544aebcdecff7af8c95.dC-c3b3b7e25126a23a26328fefb0829850.s2-a5bde0438526a9fecd4987ae8fab583e.s3-c5a7d6e50f481038b2730b5a739746cd",
+     "E-b79816efdb4aaab56b510ebf241e541a.rC-efdb7d5a0851e544aebcdecff7af8c95.dC-c3b3b7e25126a23a26328fefb0829850.s2-a5bde0438526a9fecd4987ae8fab583e.s3-c5a7d6e50f481038b2730b5a739746cd",
+     "E-bbfe5425a551527a2c99b5046ff167c0.rC-9dc83ec3ca8ba8befbb5ff35ea6bd69d.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-bfcd112eb14e218201b34433c0359d42.rC-1778d3905c28e6635f1942c0a8420366.dC-f056dd63e3ceadc0283b69c285116daa",
+     "E-bfcd112eb14e218201b34433c0359d42.rC-1778d3905c28e6635f1942c0a8420366.dC-f056dd63e3ceadc0283b69c285116daa.s2-7335e3484db61c41fcbb48d85e6cc19b",
+     "E-bfcd112eb14e218201b34433c0359d42.rC-1778d3905c28e6635f1942c0a8420366.dC-f056dd63e3ceadc0283b69c285116daa.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-a1962705234ac3c900c40c6f2dc0530c",
+     "E-bfcd112eb14e218201b34433c0359d42.rC-1778d3905c28e6635f1942c0a8420366.dC-f056dd63e3ceadc0283b69c285116daa.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-a1962705234ac3c900c40c6f2dc0530c",
+     "E-cb7f2813a979d269358a0880ab1f9557.rC-d7ba7bf6595a82996a6c7504da3baefa.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-cb7f2813a979d269358a0880ab1f9557.rC-d7ba7bf6595a82996a6c7504da3baefa.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-5dc345cfbaee4d4d8fd945b94a5d7485",
+     "E-cb7f2813a979d269358a0880ab1f9557.rC-d7ba7bf6595a82996a6c7504da3baefa.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-5dc345cfbaee4d4d8fd945b94a5d7485.s3-01c8b02d7d674628dbc9ec3f8cb402bf",
+     "E-cb7f2813a979d269358a0880ab1f9557.rC-d7ba7bf6595a82996a6c7504da3baefa.dC-cb4ab55cbf262aa6f77bf02b876f2c25.s2-5dc345cfbaee4d4d8fd945b94a5d7485.s3-01c8b02d7d674628dbc9ec3f8cb402bf",
+     "E-e272aea3c2d1b2b0b17de6b20b4096e4.rC-9cf6496a87747b86b5127f35cf92ac81.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-ee82506f99109f5d04c1f326c23f17d4.rC-15db7edd8e48d4f6c4c4f38ccb80fd3c.dC-e4f2f5a49bd7aa55f64cc7610bf1bfa6",
+     "E-f16398f31c56dcc0b6f48f86a673f2e9.rC-4c8b3f38a0ed462521f4e7fe561dcaa6.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
+     "E-f6f21b2f004361853568732b68018298.rC-af1d241293c1184b639fce8188b55ee5.dC-cb4ab55cbf262aa6f77bf02b876f2c25",
      "E-fe23d3d7b2e75321f4c81a8eab3f6907.rC-73a15ef9495a5978414746e798c4f4e2.dC-ca5a577068ffd1e1de00c7541232ad9f"
     ],
     "tier1": {
@@ -1343,10 +1426,10 @@
        "E-ee82506f99109f5d04c1f326c23f17d4"
       ],
       "dC": [
-       "dC-e203cc27ea1b4ec05c2c38fa11c83a57"
+       "dC-e4f2f5a49bd7aa55f64cc7610bf1bfa6"
       ],
       "rC": [
-       "rC-81984c48a2e052c92b0bd5a94618d51f"
+       "rC-15db7edd8e48d4f6c4c4f38ccb80fd3c"
       ]
      },
      "APEC_STEC_virulence_genes": {
@@ -1368,7 +1451,7 @@
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-b5d7ee3e6bcb208dd93f8f3353ee8d44"
+       "rC-5da92243e5bce667676678075d87a104"
       ]
      },
      "Bracken": {
@@ -1379,7 +1462,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-ccb8dd1f2537b044256b4a666f54097f"
+       "rC-af1d241293c1184b639fce8188b55ee5"
       ]
      },
      "Bracken_with_metadata": {
@@ -1390,7 +1473,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-91250d5674416c2567bd00a103a22772"
+       "rC-a9bc22aba7abbe275f995cd73feed8ab"
       ]
      },
      "FastP": {
@@ -1401,7 +1484,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-a8530bbc8916fbd2e4d6a92c0a0800e2"
+       "rC-670e0d56a9de8d1673f9ee02ab98d6eb"
       ]
      },
      "FastP_with_metadata": {
@@ -1412,7 +1495,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-d1233481d9c48f2b8f98200228975884"
+       "rC-cc21f3f7ccfe3b29ef64a402d9276c07"
       ]
      },
      "MLST": {
@@ -1423,7 +1506,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-2b23f68ddc8e499b166dfa3a10a1bd74"
+       "rC-da1434e352b7754d2505cfd8ebf87278"
       ]
      },
      "MLST_with_metadata": {
@@ -1434,7 +1517,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-63c869e6aac6647250df571bf3a4e85f"
+       "rC-5731439ee69f19f51d984b6317b1a795"
       ]
      },
      "PlasmidFinder": {
@@ -1445,7 +1528,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-3fab26876c5af1da8697ad7085f519a0"
+       "rC-4054295715ded698979dfe21cd0f3b7c"
       ]
      },
      "PlasmidFinder_with_metadata": {
@@ -1456,18 +1539,18 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-e59e0b6880f029303ae87321db7eba08"
+       "rC-d7ba7bf6595a82996a6c7504da3baefa"
       ]
      },
      "QA_AMR_per_sample": {
       "E": [
-       "E-2447cca13e6ed5f0ea1a1ced74dfcb5d"
+       "E-3432b053cda5643c6bc2282df4f97c96"
       ],
       "dC": [
-       "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-ffd292a9c9413435bef56819a15eb8dd"
+       "rC-fbad499d99ba7710ecf1c26b168ce228"
       ]
      },
      "QA_L50_integer": {
@@ -1478,7 +1561,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-13b256761c60f60abb0facbc3b5f5bce"
+       "rC-2cefac7947a588d88efd82e06d4bc3aa"
       ]
      },
      "QA_ST_with_NA": {
@@ -1489,7 +1572,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-a56cae3259fda74a52afab248183d1ab"
+       "rC-53de261b56e895cea5cefc467017eef9"
       ]
      },
      "QA_aggregated_no_key": {
@@ -1500,7 +1583,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-f349577f42f3ec330f4debd7e2b3ddf7"
+       "rC-a22880012e9b98e5c65102b9d0818b00"
       ]
      },
      "QA_fanout_exhibit": {
@@ -1511,7 +1594,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-5cedb1138245e6327dedb0f78d65bbe8"
+       "rC-0aad4999cd53185e2fa389f0bb99685f"
       ]
      },
      "QA_population_zscore": {
@@ -1522,7 +1605,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-0cf0091b3b2f4effd83b6c587c79acee"
+       "rC-e51cd5a2fdbad21503e35aa1a88fb521"
       ]
      },
      "QA_year_types": {
@@ -1533,7 +1616,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-6e2174898c262ef0a037a82c9c9796c9"
+       "rC-cd22bb51c1e213822ab15dacf97da473"
       ]
      },
      "QC_Reads_Anchor": {
@@ -1544,7 +1627,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-4808854c3c843ee9eb09a5cc4fb4940d"
+       "rC-9aad2e149ca0977459aad6c1f7506951"
       ]
      },
      "Quality_metrics": {
@@ -1555,7 +1638,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-854cd64c96004987cd38290f80772765"
+       "rC-9cf6496a87747b86b5127f35cf92ac81"
       ]
      },
      "Quast": {
@@ -1566,7 +1649,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-f94846168f1e0397b1283b87532bceb1"
+       "rC-9dc83ec3ca8ba8befbb5ff35ea6bd69d"
       ]
      },
      "Quast_with_metadata": {
@@ -1577,7 +1660,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-05b07209068c70fa034b027ee7ef19e0"
+       "rC-9c810aac3f7308d0d0236d7b2798b7ea"
       ]
      },
      "ResFinder": {
@@ -1588,7 +1671,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-47fb3bc74bb30851f5f726b62f46e213"
+       "rC-4c8b3f38a0ed462521f4e7fe561dcaa6"
       ]
      },
      "ResFinder_by_ST": {
@@ -1596,10 +1679,21 @@
        "E-5c58942f16694684d4412f2cdbf3da51"
       ],
       "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-5c4ddbba75c52977977978502a4ac6c1"
+       "rC-2921ac25e02620085d38f6d9c7eeab8c"
+      ]
+     },
+     "ResFinder_genes": {
+      "E": [
+       "E-74b7e8f2e71de2a8d230a20054370be5"
+      ],
+      "dC": [
+       "dC-c3b3b7e25126a23a26328fefb0829850"
+      ],
+      "rC": [
+       "rC-ba7bc0082c20cb3e167359d5caa4dec1"
       ]
      },
      "ResFinder_with_metadata": {
@@ -1607,21 +1701,21 @@
        "E-b79816efdb4aaab56b510ebf241e541a"
       ],
       "dC": [
-       "dC-55a447a13a6e9b072ac5e8e84b3294d5"
+       "dC-c3b3b7e25126a23a26328fefb0829850"
       ],
       "rC": [
-       "rC-235b187813a597b71e877da4e34e1196"
+       "rC-efdb7d5a0851e544aebcdecff7af8c95"
       ]
      },
      "ST22_Anchor": {
       "E": [
-       "E-0327e0fa58a852fc3bb39c50b0966618"
+       "E-bfcd112eb14e218201b34433c0359d42"
       ],
       "dC": [
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-7ddd8ab61127202fa5638d9d8a6b719d"
+       "rC-1778d3905c28e6635f1942c0a8420366"
       ]
      },
      "Summary": {
@@ -1632,7 +1726,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-05501ad3631836132dcce3e83a634890"
+       "rC-3890d2a6e645309749e87fe44355201b"
       ]
      },
      "Summary_phenotype_length_fragmentation": {
@@ -1643,7 +1737,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-c97f3354094a9ad390f712b04b17a2ca"
+       "rC-17db8e9dff8ba82e9b81b636f522471d"
       ]
      },
      "Summary_quality": {
@@ -1654,7 +1748,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-202d052a1274fb859f06ad0e9904705a"
+       "rC-253a060e4e940ab846f6089d469a99e0"
       ]
      },
      "VirulenceFinder": {
@@ -1665,7 +1759,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-6442116fa6c362a629393826e4333d02"
+       "rC-957cd508563849ae221bd26dfb056f54"
       ]
      },
      "Virulence_by_ST": {
@@ -1676,7 +1770,7 @@
        "dC-f056dd63e3ceadc0283b69c285116daa"
       ],
       "rC": [
-       "rC-8fb1da0a6552b2fc7cbc42020353da33"
+       "rC-9322525d44848f921e190fe633616241"
       ]
      },
      "metadata_schema": {
@@ -1687,7 +1781,7 @@
        "dC-cb4ab55cbf262aa6f77bf02b876f2c25"
       ],
       "rC": [
-       "rC-cf73d9c876b7a4992d5c0d29c920aeea"
+       "rC-432d404c8f34d36016c07fb14fba775b"
       ]
      }
     }
@@ -1699,10 +1793,22 @@
        "sample_id:String",
        "gene:String",
        "predicted_phenotype:Categorical",
+       "cge_predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "accession:String",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "gene_kind:String",
+       "total_gene_count:UInt32",
        "no_hit_column:Int8"
       ],
-      "rows": 588,
-      "sha256": "50d727540f8c9e50773e005526ec43755dbb859ab254ba83daa178f0cba40d3d"
+      "rows": 504,
+      "sha256": "4a212ceb27928ff1889b1f68355c64471c6b541f6d4edb4aad86252298889cbc"
      },
      "assembly_quality_dotplot": {
       "columns": [
@@ -1714,6 +1820,28 @@
       ],
       "rows": 126,
       "sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
+     },
+     "disinfectant_heatmap": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "cge_predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "accession:String",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "gene_kind:String",
+       "gene_finding:Categorical",
+       "no_hit_column:Int8"
+      ],
+      "rows": 126,
+      "sha256": "6d4d26b497922ff54d9af60bddad3f5f85796ac25704c690aa49a291b7e7684f"
      },
      "miaou": {
       "columns": [
@@ -1741,34 +1869,6 @@
       "rows": 33,
       "sha256": "a63652c7bd648106301d6b197bff1cd4bbadc8bd59801ba020f2b698fd93c2d0"
      },
-     "multi_resistance_by_country": {
-      "columns": [
-       "country:String",
-       "multiresistant:String",
-       "n_samples:UInt32",
-       "group_n:UInt32",
-       "group_k:UInt32",
-       "share_low:Float64",
-       "share_high:Float64",
-       "group_label:String"
-      ],
-      "rows": 5,
-      "sha256": "d86a7e3b872f167e155a99e0863f47a59fbbe5bb879897fa3e8ac7a29a4c44c5"
-     },
-     "multi_resistance_by_source": {
-      "columns": [
-       "source:String",
-       "multiresistant:String",
-       "n_samples:UInt32",
-       "group_n:UInt32",
-       "group_k:UInt32",
-       "share_low:Float64",
-       "share_high:Float64",
-       "group_label:String"
-      ],
-      "rows": 6,
-      "sha256": "3b9e3b1d20aee8826770f3b5cfce493d056d7d169e933c8b538cdc5be290293f"
-     },
      "phenotype_genome_length_fragmentation": {
       "columns": [
        "sample_id:String",
@@ -1782,14 +1882,43 @@
      },
      "plasmid_by_country": {
       "columns": [
+       "country:String",
+       "country_n:UInt32",
        "plasmid_name:String",
-       "country_label:String",
        "n_samples:UInt32",
-       "country_n:Int64",
+       "country_label:String",
        "share_of_samples_pct:Float64"
       ],
       "rows": 51,
-      "sha256": "207c38b4d2c1fef6bcbe2c5f5c6ce97efaf93e8415a41cb435adb6f8ab83afbd"
+      "sha256": "ce2ccceed4aa4aec07733897b7fefa40ee1e225872aaed0548097a6a940518f3"
+     },
+     "predicted_mdr_by_country": {
+      "columns": [
+       "country:String",
+       "predicted_mdr:String",
+       "n_samples:UInt32",
+       "group_n:UInt32",
+       "group_k:UInt32",
+       "share_low:Float64",
+       "share_high:Float64",
+       "group_label:String"
+      ],
+      "rows": 5,
+      "sha256": "e6b838eb6c8ab7bc0e74266458e3360bcd9525dc607e712deadc34b997e2f09d"
+     },
+     "predicted_mdr_by_source": {
+      "columns": [
+       "source:String",
+       "predicted_mdr:String",
+       "n_samples:UInt32",
+       "group_n:UInt32",
+       "group_k:UInt32",
+       "share_low:Float64",
+       "share_high:Float64",
+       "group_label:String"
+      ],
+      "rows": 6,
+      "sha256": "c81a3fd96ec1ed9913fb1ff52249ff814d5bfb7e3ac059485b6358dfc1b0c57c"
      },
      "qa_aggregated_no_key": {
       "columns": [
@@ -1807,7 +1936,7 @@
        "n_amr_genes:UInt32"
       ],
       "rows": 42,
-      "sha256": "e27b6560b8903455fbd292f23b3c9adaca96ac33d965977db2e42b892e6d38e9"
+      "sha256": "5d8c510216b288be4ee121fed48b0b57f6c8990d07697c7af829d1c99486ca20"
      },
      "qa_facet_by_mapping": {
       "columns": [
@@ -1893,16 +2022,18 @@
      "resfinder_by_sequence_type": {
       "columns": [
        "sequence_type:String",
-       "sequence_type_label:Categorical",
        "samples_in_sequence_type:UInt32",
+       "after_the_genes:Int8",
+       "amr_category:String",
+       "gene:String",
        "samples_with_gene:Float64",
        "category_heading:Categorical",
-       "gene:String",
        "share_of_samples_pct:Float64",
+       "sequence_type_label:Categorical",
        "tile_count_label:String"
       ],
-      "rows": 252,
-      "sha256": "8d23d9d725edaeb9fdf97d81b423fa42a28e94e192b75afc7463075a5a8db683"
+      "rows": 216,
+      "sha256": "b03e8bb26889685e80a32e00e7215517b1b38546c45f2f647719523d15fc3ea7"
      },
      "virulence_bar": {
       "columns": [
@@ -1916,16 +2047,17 @@
      },
      "virulence_by_sequence_type": {
       "columns": [
+       "sequence_type:String",
        "sequence_type_label:Categorical",
        "samples_in_sequence_type:UInt32",
        "Selected_Virulence_Genes:String",
-       "samples_with_gene:Float64",
        "after_the_genes:Int8",
+       "samples_with_gene:Float64",
        "share_of_samples_pct:Float64",
        "tile_count_label:String"
       ],
       "rows": 216,
-      "sha256": "d5149f1734beec09e5f248d026252f25b7e8dc4aa94e5ae7bc8cccc472e29ac3"
+      "sha256": "ea64e1508bc65640dd58982e92fe8d8aa855b40efa525da2babc5913e6aa467f"
      },
      "year_distribution": {
       "columns": [
@@ -2021,16 +2153,22 @@
      "QA_AMR_per_sample": {
       "columns": [
        "sample_id:String",
-       "country:String",
-       "source:String",
-       "year:Float64",
        "gene:String",
        "predicted_phenotype:String",
+       "cge_predicted_phenotype:String",
        "identity:Float64",
-       "overlap:Float64"
+       "overlap:Float64",
+       "accession:String",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "gene_kind:String"
       ],
       "rows": 87,
-      "sha256": "6b8d3c5be8c255ad2ebaaf20ab9baf34428ff18b6daf7f357649fd92e3b2a22a"
+      "sha256": "00de958235d6858703191266b1869c9e719243dcfadf02f23cc01d36ee5c21c5"
      },
      "QA_L50_integer": {
       "columns": [
@@ -2127,7 +2265,17 @@
       "rows": 126,
       "sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
      },
-     "ResFinder": {
+     "ResFinder_by_ST": {
+      "columns": [
+       "sample_id:String",
+       "sequence_type:String",
+       "gene:String",
+       "amr_category:String"
+      ],
+      "rows": 76,
+      "sha256": "521c46db2ecd35b9715fd2d61c5a3862a7cbf50dec4511c8db32a3b911e92dab"
+     },
+     "ResFinder_genes": {
       "columns": [
        "sample_id:String",
        "gene:String",
@@ -2137,20 +2285,15 @@
        "overlap:Float64",
        "accession:String",
        "ResFinder_not_in_original_data:Boolean",
-       "status:String"
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "gene_kind:String"
       ],
       "rows": 87,
-      "sha256": "0816c5cd4c32cf5f7baecd20181de96eb72b21d2685fa413215397a8f645a3d3"
-     },
-     "ResFinder_by_ST": {
-      "columns": [
-       "sample_id:String",
-       "sequence_type:String",
-       "gene:String",
-       "amr_category:String"
-      ],
-      "rows": 87,
-      "sha256": "2ca47eb04ba3794189a14ba2eb1e8a20d9109489ac566b029940522bf1f1ab97"
+      "sha256": "00de958235d6858703191266b1869c9e719243dcfadf02f23cc01d36ee5c21c5"
      },
      "ResFinder_with_metadata": {
       "columns": [
@@ -2168,16 +2311,17 @@
        "country:String",
        "metadata_schema_not_in_original_data:Boolean",
        "amr_category:String",
+       "drug_kind:String",
        "category_note:String",
        "sulfonamide_in_sample:Boolean",
        "trimethoprim_in_sample:Boolean",
        "counted_category:String",
        "categories_per_sample:UInt32",
        "hits_without_category:UInt32",
-       "multiresistant:String"
+       "predicted_mdr:String"
       ],
       "rows": 87,
-      "sha256": "d491f5bd66b4fbff3c8f63c179ab65594dc5cae6e5fef979f96ac1fe33398f37"
+      "sha256": "7968fef635082c52f5336d156a92bca91e36676384d9d93f8dac71eab0f563f1"
      },
      "ST22_Anchor": {
       "columns": [
@@ -2188,15 +2332,10 @@
        "sequence_type:String",
        "serotype:String",
        "Selected_Virulence_Genes:String",
-       "VF_protein:String",
-       "gene:String",
-       "identity:Float64",
-       "overlap:Float64",
-       "status:String",
-       "phenotype:String"
+       "VF_protein:String"
       ],
-      "rows": 520,
-      "sha256": "dc8a835c39dc97b168762a6743b42b3cc6982c3701fc2ffd2f64c322f843a999"
+      "rows": 230,
+      "sha256": "bde67c7e54fd401a2a682e26ec5933f12de9efe2f9db9c6c1cb3b09346eccf01"
      },
      "Summary_phenotype_length_fragmentation": {
       "columns": [
@@ -2227,7 +2366,7 @@
        "n_amr_genes:UInt32"
       ],
       "rows": 42,
-      "sha256": "e27b6560b8903455fbd292f23b3c9adaca96ac33d965977db2e42b892e6d38e9"
+      "sha256": "5d8c510216b288be4ee121fed48b0b57f6c8990d07697c7af829d1c99486ca20"
      },
      "country_year_counts": {
       "columns": [
@@ -2237,6 +2376,26 @@
       ],
       "rows": 9,
       "sha256": "17f5fa292ac278d19e60840cb63707469c089a67cc87eb0ed181e3e511fcad2e"
+     },
+     "disinfectant_hits": {
+      "columns": [
+       "sample_id:String",
+       "gene:String",
+       "predicted_phenotype:String",
+       "cge_predicted_phenotype:String",
+       "identity:Float64",
+       "overlap:Float64",
+       "accession:String",
+       "ResFinder_not_in_original_data:Boolean",
+       "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "gene_kind:String"
+      ],
+      "rows": 42,
+      "sha256": "5fa86dec0d28ecb5c4f8dcd6bc0768b81bf3c75780fc5a965917e8707c43b694"
      },
      "gene_share_by_st": {
       "columns": [
@@ -2263,10 +2422,15 @@
        "accession:String",
        "ResFinder_not_in_original_data:Boolean",
        "status:String",
+       "source:String",
+       "year:Float64",
+       "country:String",
+       "metadata_schema_not_in_original_data:Boolean",
+       "gene_kind:String",
        "total_gene_count:UInt32"
       ],
-      "rows": 87,
-      "sha256": "baedab630469e1bfbe59e2d7156c1ecc7edadf0b785f018ed397217775467802"
+      "rows": 76,
+      "sha256": "5b521b6577c47e56fe5964ccf85d06c5cf9046b604595e4a60f04b2fc75b0a53"
      },
      "hits_by_virulence_count": {
       "columns": [
@@ -2278,15 +2442,10 @@
        "serotype:String",
        "Selected_Virulence_Genes:String",
        "VF_protein:String",
-       "gene:String",
-       "identity:Float64",
-       "overlap:Float64",
-       "status:String",
-       "phenotype:String",
        "virulence_count:UInt32"
       ],
-      "rows": 520,
-      "sha256": "105faba58226c9c165d5675bd9e1ec20cc16734ba8141d8df5a641a275ad59be"
+      "rows": 230,
+      "sha256": "e2383454719fdce51864a4f216b946cd9bdee0e98437cf8307b87d2155f620c1"
      },
      "joined_rows_per_sample": {
       "columns": [
@@ -2322,16 +2481,17 @@
        "country:String",
        "metadata_schema_not_in_original_data:Boolean",
        "amr_category:String",
+       "drug_kind:String",
        "category_note:String",
        "sulfonamide_in_sample:Boolean",
        "trimethoprim_in_sample:Boolean",
        "counted_category:String",
        "categories_per_sample:UInt32",
        "hits_without_category:UInt32",
-       "multiresistant:String"
+       "predicted_mdr:String"
       ],
       "rows": 42,
-      "sha256": "76220be562e48c904e68f236bd800db8c10f5bded67b0eec1798f19c2f0232a4"
+      "sha256": "d1007a4e67bd68b6171a85f6b2485d6ff528825978922499be11a8e191574ea8"
      },
      "plasmid_counts": {
       "columns": [
@@ -2356,8 +2516,8 @@
        "share_of_samples_pct:Float64",
        "sequence_type_label:String"
       ],
-      "rows": 73,
-      "sha256": "a98889da4d0b70d448c3994b7101468db0a4c5655949ed1aaba9176c25c86b63"
+      "rows": 65,
+      "sha256": "6a0947dadac29d9badfa69767220a2b028737b76fe3b9f28c9767ab53b2ac002"
      },
      "samples_with_era": {
       "columns": [

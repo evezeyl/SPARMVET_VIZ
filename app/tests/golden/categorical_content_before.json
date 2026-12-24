@@ -4,14 +4,26 @@
 "1_test_data_ST22_dummy": {
 "plots": {
 "amr_heatmap": {
-"rows": 588,
+"rows": 504,
 "names": [
 "sample_id",
 "gene",
 "predicted_phenotype",
+"cge_predicted_phenotype",
+"identity",
+"overlap",
+"accession",
+"ResFinder_not_in_original_data",
+"status",
+"source",
+"year",
+"country",
+"metadata_schema_not_in_original_data",
+"gene_kind",
+"total_gene_count",
 "no_hit_column"
 ],
-"sha256": "50d727540f8c9e50773e005526ec43755dbb859ab254ba83daa178f0cba40d3d"
+"sha256": "4a212ceb27928ff1889b1f68355c64471c6b541f6d4edb4aad86252298889cbc"
 },
 "assembly_quality_dotplot": {
 "rows": 126,
@@ -77,7 +89,7 @@
 "country",
 "n_amr_genes"
 ],
-"sha256": "e27b6560b8903455fbd292f23b3c9adaca96ac33d965977db2e42b892e6d38e9"
+"sha256": "5d8c510216b288be4ee121fed48b0b57f6c8990d07697c7af829d1c99486ca20"
 },
 "qa_facet_by_mapping": {
 "rows": 42,
@@ -248,15 +260,21 @@
 "rows": 87,
 "names": [
 "sample_id",
-"country",
-"source",
-"year",
 "gene",
 "predicted_phenotype",
+"cge_predicted_phenotype",
 "identity",
-"overlap"
+"overlap",
+"accession",
+"ResFinder_not_in_original_data",
+"status",
+"source",
+"year",
+"country",
+"metadata_schema_not_in_original_data",
+"gene_kind"
 ],
-"sha256": "6b8d3c5be8c255ad2ebaaf20ab9baf34428ff18b6daf7f357649fd92e3b2a22a"
+"sha256": "00de958235d6858703191266b1869c9e719243dcfadf02f23cc01d36ee5c21c5"
 },
 "QA_L50_integer": {
 "rows": 42,
@@ -353,21 +371,6 @@
 ],
 "sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
-"ResFinder": {
-"rows": 87,
-"names": [
-"sample_id",
-"gene",
-"predicted_phenotype",
-"cge_predicted_phenotype",
-"identity",
-"overlap",
-"accession",
-"ResFinder_not_in_original_data",
-"status"
-],
-"sha256": "0816c5cd4c32cf5f7baecd20181de96eb72b21d2685fa413215397a8f645a3d3"
-},
 "ResFinder_with_metadata": {
 "rows": 87,
 "names": [
@@ -385,18 +388,19 @@
 "country",
 "metadata_schema_not_in_original_data",
 "amr_category",
+"drug_kind",
 "category_note",
 "sulfonamide_in_sample",
 "trimethoprim_in_sample",
 "counted_category",
 "categories_per_sample",
 "hits_without_category",
-"multiresistant"
+"predicted_mdr"
 ],
-"sha256": "d491f5bd66b4fbff3c8f63c179ab65594dc5cae6e5fef979f96ac1fe33398f37"
+"sha256": "7968fef635082c52f5336d156a92bca91e36676384d9d93f8dac71eab0f563f1"
 },
 "ST22_Anchor": {
-"rows": 520,
+"rows": 230,
 "names": [
 "sample_id",
 "source",
@@ -405,14 +409,9 @@
 "sequence_type",
 "serotype",
 "Selected_Virulence_Genes",
-"VF_protein",
-"gene",
-"identity",
-"overlap",
-"status",
-"phenotype"
+"VF_protein"
 ],
-"sha256": "dc8a835c39dc97b168762a6743b42b3cc6982c3701fc2ffd2f64c322f843a999"
+"sha256": "bde67c7e54fd401a2a682e26ec5933f12de9efe2f9db9c6c1cb3b09346eccf01"
 },
 "Summary_phenotype_length_fragmentation": {
 "rows": 126,
@@ -492,7 +491,7 @@
 "country",
 "n_amr_genes"
 ],
-"sha256": "e27b6560b8903455fbd292f23b3c9adaca96ac33d965977db2e42b892e6d38e9"
+"sha256": "5d8c510216b288be4ee121fed48b0b57f6c8990d07697c7af829d1c99486ca20"
 },
 "QA_L50_integer": {
 "rows": 42,
@@ -584,7 +583,7 @@
 "sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
 "ResFinder": {
-"rows": 87,
+"rows": 76,
 "names": [
 "sample_id",
 "gene",
@@ -595,9 +594,14 @@
 "accession",
 "ResFinder_not_in_original_data",
 "status",
+"source",
+"year",
+"country",
+"metadata_schema_not_in_original_data",
+"gene_kind",
 "total_gene_count"
 ],
-"sha256": "baedab630469e1bfbe59e2d7156c1ecc7edadf0b785f018ed397217775467802"
+"sha256": "5b521b6577c47e56fe5964ccf85d06c5cf9046b604595e4a60f04b2fc75b0a53"
 },
 "ResFinder_with_metadata": {
 "rows": 87,
@@ -616,18 +620,19 @@
 "country",
 "metadata_schema_not_in_original_data",
 "amr_category",
+"drug_kind",
 "category_note",
 "sulfonamide_in_sample",
 "trimethoprim_in_sample",
 "counted_category",
 "categories_per_sample",
 "hits_without_category",
-"multiresistant"
+"predicted_mdr"
 ],
-"sha256": "d491f5bd66b4fbff3c8f63c179ab65594dc5cae6e5fef979f96ac1fe33398f37"
+"sha256": "7968fef635082c52f5336d156a92bca91e36676384d9d93f8dac71eab0f563f1"
 },
 "ST22_Anchor": {
-"rows": 520,
+"rows": 230,
 "names": [
 "sample_id",
 "source",
@@ -637,14 +642,9 @@
 "serotype",
 "Selected_Virulence_Genes",
 "VF_protein",
-"gene",
-"identity",
-"overlap",
-"status",
-"phenotype",
 "virulence_count"
 ],
-"sha256": "105faba58226c9c165d5675bd9e1ec20cc16734ba8141d8df5a641a275ad59be"
+"sha256": "e2383454719fdce51864a4f216b946cd9bdee0e98437cf8307b87d2155f620c1"
 },
 "Summary_phenotype_length_fragmentation": {
 "rows": 126,

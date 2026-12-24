@@ -11,168 +11,27 @@
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
-   "P:multi_resistance_by_country",
-   "P:multi_resistance_by_source",
    "P:plasmid_by_country",
+   "P:predicted_mdr_by_country",
+   "P:predicted_mdr_by_source",
    "T1:AMR_phenotype_reference",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
+   "T1:ResFinder_genes",
    "T1:ResFinder_with_metadata",
    "T1:metadata_schema",
+   "T2:disinfectant_hits",
    "T2:hits_by_gene_count",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T3:disinfectant_genes_per_sample",
    "T3:hits_no_hit_labelled",
-   "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source",
-   "T3:plasmid_share_by_country"
+   "T3:plasmid_share_by_country",
+   "T3:predicted_mdr_per_country",
+   "T3:predicted_mdr_per_source"
   ],
   "plots": {
-   "multi_resistance_by_country": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "ResFinder",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "metadata_schema",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "AMR_phenotype_reference",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "ResFinder_with_metadata",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_country",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Country",
-     "rel": "",
-     "schema_id": "multi_resistance_by_country",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
-   "multi_resistance_by_source": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "ResFinder",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "metadata_schema",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "AMR_phenotype_reference",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "ResFinder_with_metadata",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_source",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Source",
-     "rel": "",
-     "schema_id": "multi_resistance_by_source",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
    "plasmid_by_country": [
     {
      "label": "PlasmidFinder",
@@ -228,6 +87,150 @@
      "rel": "",
      "schema_id": "plasmid_by_country",
      "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Country",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_country",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Source",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_source",
+     "step": 10,
      "type": "plot_spec"
     }
    ]
@@ -245,168 +248,27 @@
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
-   "P:multi_resistance_by_country",
-   "P:multi_resistance_by_source",
    "P:plasmid_by_country",
+   "P:predicted_mdr_by_country",
+   "P:predicted_mdr_by_source",
    "T1:AMR_phenotype_reference",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
+   "T1:ResFinder_genes",
    "T1:ResFinder_with_metadata",
    "T1:metadata_schema",
+   "T2:disinfectant_hits",
    "T2:hits_by_gene_count",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T3:disinfectant_genes_per_sample",
    "T3:hits_no_hit_labelled",
-   "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source",
-   "T3:plasmid_share_by_country"
+   "T3:plasmid_share_by_country",
+   "T3:predicted_mdr_per_country",
+   "T3:predicted_mdr_per_source"
   ],
   "plots": {
-   "multi_resistance_by_country": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "ResFinder",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "metadata_schema",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "AMR_phenotype_reference",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "ResFinder_with_metadata",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_country",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Country",
-     "rel": "",
-     "schema_id": "multi_resistance_by_country",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
-   "multi_resistance_by_source": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "ResFinder",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "metadata_schema",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "AMR_phenotype_reference",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "ResFinder_with_metadata",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_source",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Source",
-     "rel": "",
-     "schema_id": "multi_resistance_by_source",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
    "plasmid_by_country": [
     {
      "label": "PlasmidFinder",
@@ -462,6 +324,150 @@
      "rel": "",
      "schema_id": "plasmid_by_country",
      "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Country",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_country",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Source",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_source",
+     "step": 10,
      "type": "plot_spec"
     }
    ]
@@ -479,168 +485,27 @@
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
-   "P:multi_resistance_by_country",
-   "P:multi_resistance_by_source",
    "P:plasmid_by_country",
+   "P:predicted_mdr_by_country",
+   "P:predicted_mdr_by_source",
    "T1:AMR_phenotype_reference",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
+   "T1:ResFinder_genes",
    "T1:ResFinder_with_metadata",
    "T1:metadata_schema",
+   "T2:disinfectant_hits",
    "T2:hits_by_gene_count",
    "T2:one_row_per_sample",
    "T2:plasmid_counts",
+   "T3:disinfectant_genes_per_sample",
    "T3:hits_no_hit_labelled",
-   "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source",
-   "T3:plasmid_share_by_country"
+   "T3:plasmid_share_by_country",
+   "T3:predicted_mdr_per_country",
+   "T3:predicted_mdr_per_source"
   ],
   "plots": {
-   "multi_resistance_by_country": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "ResFinder",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "metadata_schema",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "AMR_phenotype_reference",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "ResFinder_with_metadata",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_country",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Country",
-     "rel": "",
-     "schema_id": "multi_resistance_by_country",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
-   "multi_resistance_by_source": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "ResFinder",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "metadata_schema",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "AMR_phenotype_reference",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "ResFinder_with_metadata",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_source",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Source",
-     "rel": "",
-     "schema_id": "multi_resistance_by_source",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
    "plasmid_by_country": [
     {
      "label": "PlasmidFinder",
@@ -696,6 +561,150 @@
      "rel": "",
      "schema_id": "plasmid_by_country",
      "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Country",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_country",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Source",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_source",
+     "step": 10,
      "type": "plot_spec"
     }
    ]
@@ -1848,12 +1857,13 @@
    "DS:metadata_schema",
    "P:amr_heatmap",
    "P:assembly_quality_dotplot",
+   "P:disinfectant_heatmap",
    "P:miaou",
    "P:mlst_bar",
-   "P:multi_resistance_by_country",
-   "P:multi_resistance_by_source",
    "P:phenotype_genome_length_fragmentation",
    "P:plasmid_by_country",
+   "P:predicted_mdr_by_country",
+   "P:predicted_mdr_by_source",
    "P:qa_aggregated_no_key",
    "P:qa_amr_genes_per_sample",
    "P:qa_facet_by_mapping",
@@ -1891,6 +1901,7 @@
    "T1:Quast_with_metadata",
    "T1:ResFinder",
    "T1:ResFinder_by_ST",
+   "T1:ResFinder_genes",
    "T1:ResFinder_with_metadata",
    "T1:ST22_Anchor",
    "T1:Summary",
@@ -1901,6 +1912,7 @@
    "T1:metadata_schema",
    "T2:amr_genes_per_sample",
    "T2:country_year_counts",
+   "T2:disinfectant_hits",
    "T2:gene_share_by_st",
    "T2:hits_by_gene_count",
    "T2:hits_by_virulence_count",
@@ -1910,11 +1922,12 @@
    "T2:plasmid_counts",
    "T2:resistance_share_by_st",
    "T2:samples_with_era",
+   "T3:disinfectant_genes_per_sample",
    "T3:gene_share_grid",
    "T3:hits_no_hit_labelled",
-   "T3:multiresistant_per_country",
-   "T3:multiresistant_per_source",
    "T3:plasmid_share_by_country",
+   "T3:predicted_mdr_per_country",
+   "T3:predicted_mdr_per_source",
    "T3:resistance_share_grid",
    "T3:virulence_genes_per_sample"
   ],
@@ -1935,24 +1948,59 @@
      "type": "wrangling"
     },
     {
-     "label": "hits_by_gene_count / T2: Resistance gene hits with the gene count of their sample, most genes first",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml",
-     "schema_id": "hits_by_gene_count",
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
      "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
      "type": "wrangling"
     },
     {
-     "label": "hits_no_hit_labelled / T3: Gene hits, an empty gene shown as \"no hit\" (for the heatmap)",
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_genes",
+     "rel": "ResFinder_genes",
+     "schema_id": "ResFinder_genes",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "hits_by_gene_count / T2: Antimicrobial resistance gene hits with the gene count of their sample, most genes first",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier2.yaml",
+     "schema_id": "hits_by_gene_count",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "hits_no_hit_labelled / T3: Gene hits, one cell per sample and gene (for the heatmap)",
      "rel": "",
      "schema_id": "hits_no_hit_labelled",
-     "step": 4,
+     "step": 9,
      "type": "wrangling"
     },
     {
      "label": "AMR Heatmap",
      "rel": "",
      "schema_id": "amr_heatmap",
-     "step": 5,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -1997,6 +2045,78 @@
      "rel": "",
      "schema_id": "assembly_quality_dotplot",
      "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "disinfectant_heatmap": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_genes",
+     "rel": "ResFinder_genes",
+     "schema_id": "ResFinder_genes",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "disinfectant_hits / T2: Disinfectant and stress-tolerance gene hits (DisinFinder)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_disinfectant_tier2.yaml",
+     "schema_id": "disinfectant_hits",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "disinfectant_genes_per_sample / T3: Disinfectant and stress-tolerance genes, one cell per sample and gene (for the heatmap)",
+     "rel": "",
+     "schema_id": "disinfectant_genes_per_sample",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Disinfectant genes heatmap",
+     "rel": "",
+     "schema_id": "disinfectant_heatmap",
+     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -2092,150 +2212,6 @@
      "rel": "",
      "schema_id": "mlst_bar",
      "step": 7,
-     "type": "plot_spec"
-    }
-   ],
-   "multi_resistance_by_country": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_country / T3: Samples per country and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_country",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Country",
-     "rel": "",
-     "schema_id": "multi_resistance_by_country",
-     "step": 10,
-     "type": "plot_spec"
-    }
-   ],
-   "multi_resistance_by_source": [
-    {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
-     "schema_id": "ResFinder",
-     "step": 2,
-     "type": "wrangling"
-    },
-    {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
-     "schema_id": "metadata_schema",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
-     "label": "AMR_phenotype_reference",
-     "rel": "",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "AMR_phenotype_reference / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
-     "schema_id": "AMR_phenotype_reference",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
-     "label": "ResFinder_with_metadata",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
-     "schema_id": "ResFinder_with_metadata",
-     "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "one_row_per_sample / T2: Samples, one row per sample, with the multi-resistance flag (gene columns show the first hit only)",
-     "rel": "",
-     "schema_id": "one_row_per_sample",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "multiresistant_per_source / T3: Samples per source and multi-resistance status, with 95% interval",
-     "rel": "",
-     "schema_id": "multiresistant_per_source",
-     "step": 9,
-     "type": "wrangling"
-    },
-    {
-     "label": "Multi-Resistance by Source",
-     "rel": "",
-     "schema_id": "multi_resistance_by_source",
-     "step": 10,
      "type": "plot_spec"
     }
    ],
@@ -2341,6 +2317,150 @@
      "type": "plot_spec"
     }
    ],
+   "predicted_mdr_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_country",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Country",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_country",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
+   "predicted_mdr_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
+     "rel": "",
+     "schema_id": "one_row_per_sample",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
+     "rel": "",
+     "schema_id": "predicted_mdr_per_source",
+     "step": 9,
+     "type": "wrangling"
+    },
+    {
+     "label": "Predicted MDR by Source",
+     "rel": "",
+     "schema_id": "predicted_mdr_by_source",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
    "qa_aggregated_no_key": [
     {
      "label": "QA_aggregated_no_key",
@@ -2401,24 +2521,38 @@
      "type": "wrangling"
     },
     {
-     "label": "QA_AMR_per_sample",
-     "rel": "1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier1.yaml",
-     "schema_id": "QA_AMR_per_sample",
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
      "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA_AMR_per_sample",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_gene_kinds.yaml",
+     "schema_id": "QA_AMR_per_sample",
+     "step": 7,
      "type": "join"
     },
     {
-     "label": "amr_genes_per_sample / T2: Resistance genes per sample (a sample with none counts 0)",
+     "label": "amr_genes_per_sample / T2: Antimicrobial resistance genes per sample (a sample with none counts 0)",
      "rel": "1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier2.yaml",
      "schema_id": "amr_genes_per_sample",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "QA AMR Genes Per Sample",
      "rel": "",
      "schema_id": "qa_amr_genes_per_sample",
-     "step": 7,
+     "step": 9,
      "type": "plot_spec"
     }
    ],
@@ -2818,87 +2952,73 @@
      "type": "wrangling"
     },
     {
-     "label": "ResFinder",
-     "rel": "",
-     "schema_id": "ResFinder",
-     "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "ResFinder / wrangling",
-     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
-     "schema_id": "ResFinder",
-     "step": 6,
-     "type": "wrangling"
-    },
-    {
      "label": "MLST",
      "rel": "",
      "schema_id": "MLST",
-     "step": 7,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "MLST / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
      "schema_id": "MLST",
-     "step": 8,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "VirulenceFinder",
      "rel": "",
      "schema_id": "VirulenceFinder",
-     "step": 9,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "VirulenceFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
      "schema_id": "VirulenceFinder",
-     "step": 10,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "APEC_STEC_virulence_genes",
      "rel": "",
      "schema_id": "APEC_STEC_virulence_genes",
-     "step": 11,
+     "step": 9,
      "type": "data_source"
     },
     {
      "label": "APEC_STEC_virulence_genes / wrangling",
      "rel": "APEC_STEC_virulence_genes",
      "schema_id": "APEC_STEC_virulence_genes",
-     "step": 12,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "ST22_Anchor",
      "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml",
      "schema_id": "ST22_Anchor",
-     "step": 13,
+     "step": 11,
      "type": "join"
     },
     {
-     "label": "hits_by_virulence_count / T2: Gene hits per sample, most virulence genes first",
+     "label": "hits_by_virulence_count / T2: Virulence genes per sample, most genes first",
      "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier2.yaml",
      "schema_id": "hits_by_virulence_count",
-     "step": 14,
+     "step": 12,
      "type": "wrangling"
     },
     {
-     "label": "virulence_genes_per_sample / T3: Virulence genes per sample, one row per sample and listed gene",
+     "label": "virulence_genes_per_sample / T3: Listed virulence genes, one row per sample and gene",
      "rel": "",
      "schema_id": "virulence_genes_per_sample",
-     "step": 15,
+     "step": 13,
      "type": "wrangling"
     },
     {
      "label": "Virulence Bar",
      "rel": "",
      "schema_id": "virulence_bar",
-     "step": 16,
+     "step": 14,
      "type": "plot_spec"
     }
    ],

@@ -1850,14 +1850,14 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "amr_heatmap": {
-     "description": "Heatmap showing AMR gene presence across samples.",
+     "description": "Which antimicrobial resistance genes ResFinder reports in each sample (identity above 90, overlap above 80), coloured by the predicted drug. Disinfectant and stress-tolerance genes are not here: they have their own heatmap.",
      "from": "hits_no_hit_labelled",
      "layers": [
       {
        "name": "plotnine_geom_tile",
        "params": {
-        "color": "white",
-        "size": 0.1
+        "color": "#b0b0b0",
+        "size": 0.3
        }
       },
       {
@@ -1882,9 +1882,83 @@
        "params": {}
       },
       {
+       "name": "modif_element_blank",
+       "params": {
+        "target": "panel_grid"
+       }
+      },
+      {
+       "name": "plotnine_scale_x_discrete",
+       "params": {
+        "expand": [
+         0,
+         0.6
+        ]
+       }
+      },
+      {
+       "name": "modif_facet_grid",
+       "params": {
+        "cols": [
+         "no_hit_column"
+        ],
+        "scales": "free_x",
+        "space": "free_x"
+       }
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "plot_caption": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        },
+        "strip_background": {
+         "name": "element_blank"
+        },
+        "strip_text_x": {
+         "name": "element_blank"
+        }
+       }
+      },
+      {
+       "name": "modif_guide_legend",
+       "params": {
+        "mapping": "fill",
+        "reverse": true
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_manual",
+       "params": {
+        "values": [
+         "#FFFFFF",
+         "#BBBBBB",
+         "#E69F00",
+         "#56B4E9",
+         "#009E73",
+         "#F0E442",
+         "#0072B2",
+         "#D55E00",
+         "#CC79A7",
+         "#000000",
+         "#882255",
+         "#117733",
+         "#88CCEE",
+         "#AA4499",
+         "#999933",
+         "#661100",
+         "#888888"
+        ]
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
-        "title": "AMR Genes Presence by Category"
+        "caption": "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no AMR gene': no antimicrobial resistance gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit.",
+        "title": "Antimicrobial resistance genes in each sample, coloured by predicted drug"
        }
       }
      ],
@@ -1941,6 +2015,126 @@
       "pattern": "1 Numeric, 1 Categorical"
      },
      "ui_label": "Assembly Quality Dotplot"
+    }
+   }
+  },
+  "disinfectant_heatmap": {
+   "plot_defaults": {
+    "theme": "modif_theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "disinfectant_heatmap": {
+     "description": "Which disinfectant and stress-tolerance genes (DisinFinder, for example qacE and sitABCD) are reported in each sample (identity above 90, overlap above 80). These are not antimicrobial resistance genes: they are not in the resistance heatmap, the figure by sequence type or the number of genes per sample, and they are not counted for predicted multidrug resistance. A gene reported is not proof of tolerance.",
+     "from": "disinfectant_genes_per_sample",
+     "layers": [
+      {
+       "name": "plotnine_geom_tile",
+       "params": {
+        "color": "#b0b0b0",
+        "size": 0.3
+       }
+      },
+      {
+       "name": "modif_element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 1,
+        "size": 8,
+        "target": "axis_text_x",
+        "vjust": 0.5
+       }
+      },
+      {
+       "name": "modif_element_text",
+       "params": {
+        "size": 4,
+        "target": "axis_text_y"
+       }
+      },
+      {
+       "name": "modif_theme_minimal",
+       "params": {}
+      },
+      {
+       "name": "modif_element_blank",
+       "params": {
+        "target": "panel_grid"
+       }
+      },
+      {
+       "name": "plotnine_scale_x_discrete",
+       "params": {
+        "expand": [
+         0,
+         0.6
+        ]
+       }
+      },
+      {
+       "name": "modif_facet_grid",
+       "params": {
+        "cols": [
+         "no_hit_column"
+        ],
+        "scales": "free_x",
+        "space": "free_x"
+       }
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "plot_caption": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        },
+        "strip_background": {
+         "name": "element_blank"
+        },
+        "strip_text_x": {
+         "name": "element_blank"
+        }
+       }
+      },
+      {
+       "name": "modif_guide_legend",
+       "params": {
+        "mapping": "fill",
+        "reverse": true
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_manual",
+       "params": {
+        "values": {
+         "gene found": "#0072B2",
+         "no disinfectant gene": "#BBBBBB",
+         "no hit above the applied thresholds": "#FFFFFF"
+        }
+       }
+      },
+      {
+       "name": "plotnine_labs",
+       "params": {
+        "caption": "White: no hit above the applied thresholds for this disinfectant gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no disinfectant gene': no disinfectant gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit.",
+        "fill": "Disinfectant gene",
+        "title": "Disinfectant / stress-tolerance genes (DisinFinder)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "gene_finding",
+      "x": "gene",
+      "y": "sample_id"
+     },
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Correlation",
+      "pattern": "1 Numeric, 2 Categorical"
+     },
+     "ui_label": "Disinfectant genes heatmap"
     }
    }
   },
@@ -2005,6 +2199,12 @@
        "params": {}
       },
       {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
         "title": "MLST Sequence Type Distribution by Country"
@@ -2021,96 +2221,6 @@
       "pattern": "2 Categorical"
      },
      "ui_label": "MLST Bar"
-    }
-   }
-  },
-  "multi_resistance_by_country": {
-   "plot_defaults": {
-    "theme": "modif_theme_minimal"
-   },
-   "plot_engine": "python-plotnine",
-   "plots": {
-    "multi_resistance_by_country": {
-     "description": "Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group 'no country'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.",
-     "from": "multiresistant_per_country",
-     "layers": [
-      {
-       "name": "plotnine_geom_col",
-       "params": {}
-      },
-      {
-       "name": "modif_element_text",
-       "params": {
-        "angle": 0,
-        "hjust": 0.5,
-        "size": 9,
-        "target": "axis_text_x",
-        "vjust": 1
-       }
-      },
-      {
-       "name": "plotnine_labs",
-       "params": {
-        "caption": "All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\nA genotype predicts resistance, it does not prove it. The groups are not ranked.",
-        "fill": "Multi-resistant",
-        "title": "Multi-resistant samples (at least 3 antimicrobial categories) by Country",
-        "x": "Country",
-        "y": "Number of samples"
-       }
-      }
-     ],
-     "mapping": {
-      "fill": "multiresistant",
-      "x": "group_label",
-      "y": "n_samples"
-     },
-     "theme": "modif_theme_light",
-     "ui_label": "Multi-Resistance by Country"
-    }
-   }
-  },
-  "multi_resistance_by_source": {
-   "plot_defaults": {
-    "theme": "modif_theme_minimal"
-   },
-   "plot_engine": "python-plotnine",
-   "plots": {
-    "multi_resistance_by_source": {
-     "description": "Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group 'no source'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.",
-     "from": "multiresistant_per_source",
-     "layers": [
-      {
-       "name": "plotnine_geom_col",
-       "params": {}
-      },
-      {
-       "name": "modif_element_text",
-       "params": {
-        "angle": 0,
-        "hjust": 0.5,
-        "size": 9,
-        "target": "axis_text_x",
-        "vjust": 1
-       }
-      },
-      {
-       "name": "plotnine_labs",
-       "params": {
-        "caption": "All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\nA genotype predicts resistance, it does not prove it. The groups are not ranked.",
-        "fill": "Multi-resistant",
-        "title": "Multi-resistant samples (at least 3 antimicrobial categories) by Source",
-        "x": "Source",
-        "y": "Number of samples"
-       }
-      }
-     ],
-     "mapping": {
-      "fill": "multiresistant",
-      "x": "group_label",
-      "y": "n_samples"
-     },
-     "theme": "modif_theme_light",
-     "ui_label": "Multi-Resistance by Source"
     }
    }
   },
@@ -2175,12 +2285,15 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "plasmid_by_country": {
-     "description": "Counts SAMPLES, not plasmid hits: each bar is the number of samples in which a plasmid type was found (the best hit per sample and plasmid; a plasmid with identity of 90 or less or overlap of 80 or less is not a hit), one panel per country with the number of samples of the country (all samples of the metadata, 42 in the demo data). A sample with no plasmid hit is not hidden: it counts in the bar 'no plasmid hit' of its country; a sample with no country in the metadata is the panel 'no country'. A sample can have several plasmid types, so the bars of a panel do not add up to the number of samples. The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.",
-     "from": "plasmid_counts",
+     "description": "For each country, the percentage of ALL its samples (also those with no plasmid hit; n in the legend) in which each plasmid type was found (the best hit per sample and plasmid; identity above 90 and overlap above 80). A sample without a plasmid hit counts in the category 'no plasmid hit'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.",
+     "from": "plasmid_share_by_country",
      "layers": [
       {
        "name": "plotnine_geom_col",
-       "params": {}
+       "params": {
+        "position": "dodge",
+        "width": 0.8
+       }
       },
       {
        "name": "modif_element_text",
@@ -2193,22 +2306,171 @@
        }
       },
       {
+       "name": "step_theme_custom",
+       "params": {
+        "plot_caption": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        }
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_manual",
+       "params": {
+        "values": [
+         "#0072B2",
+         "#E69F00",
+         "#333333",
+         "#56B4E9",
+         "#CC79A7",
+         "#999999"
+        ]
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
-        "caption": "Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'.",
+        "caption": "Percentage of all samples of the country. A sample can carry several plasmid types,\nso the bars of a country do not add up to 100 %.",
+        "fill": "Country",
         "title": "Samples with each plasmid type, by Country",
         "x": "Plasmid type",
+        "y": "Samples of the country (%)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "country_label",
+      "x": "plasmid_name",
+      "y": "share_of_samples_pct"
+     },
+     "theme": "modif_theme_light",
+     "ui_label": "Plasmid Prevalence by Country"
+    }
+   }
+  },
+  "predicted_mdr_by_country": {
+   "plot_defaults": {
+    "theme": "modif_theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "predicted_mdr_by_country": {
+     "description": "Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countries are not ranked (alphabetical order); a sample with no country in the metadata is the group 'no country'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. A gene predicts resistance, it does not prove it.",
+     "from": "predicted_mdr_per_country",
+     "layers": [
+      {
+       "name": "plotnine_geom_col",
+       "params": {}
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "axis_text_x": {
+         "name": "element_text",
+         "params": {
+          "angle": 0,
+          "ha": "center",
+          "linespacing": 1.7,
+          "size": 9,
+          "va": "top"
+         }
+        },
+        "plot_caption": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        }
+       }
+      },
+      {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "plotnine_labs",
+       "params": {
+        "caption": "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\nSulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.\nAcquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\nAll samples counted; no gene hit = No. Groups are not ranked.",
+        "fill": "Predicted MDR",
+        "title": "Predicted multidrug resistance (from genes) by Country",
+        "x": "Country",
         "y": "Number of samples"
        }
       }
      ],
      "mapping": {
-      "facet_by": "country_label",
-      "x": "plasmid_name",
+      "fill": "predicted_mdr",
+      "x": "group_label",
       "y": "n_samples"
      },
      "theme": "modif_theme_light",
-     "ui_label": "Plasmid Prevalence by Country"
+     "ui_label": "Predicted MDR by Country"
+    }
+   }
+  },
+  "predicted_mdr_by_source": {
+   "plot_defaults": {
+    "theme": "modif_theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "predicted_mdr_by_source": {
+     "description": "Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group 'no source'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. A gene predicts resistance, it does not prove it.",
+     "from": "predicted_mdr_per_source",
+     "layers": [
+      {
+       "name": "plotnine_geom_col",
+       "params": {}
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "axis_text_x": {
+         "name": "element_text",
+         "params": {
+          "angle": 0,
+          "ha": "center",
+          "linespacing": 1.7,
+          "size": 9,
+          "va": "top"
+         }
+        },
+        "plot_caption": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        }
+       }
+      },
+      {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "plotnine_labs",
+       "params": {
+        "caption": "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\nSulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.\nAcquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\nAll samples counted; no gene hit = No. Groups are not ranked.",
+        "fill": "Predicted MDR",
+        "title": "Predicted multidrug resistance (from genes) by Source",
+        "x": "Source",
+        "y": "Number of samples"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "predicted_mdr",
+      "x": "group_label",
+      "y": "n_samples"
+     },
+     "theme": "modif_theme_light",
+     "ui_label": "Predicted MDR by Source"
     }
    }
   },
@@ -2257,7 +2519,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "qa_amr_genes_per_sample": {
-     "description": "Samples without an AMR gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any AMR gene must appear at 0, not disappear. T1 is long (74 rows), T2 has one row per sample (42).",
+     "description": "Samples without an antimicrobial resistance gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any antimicrobial resistance gene must appear at 0, not disappear. Disinfectant genes are not counted. T1 is long (87 rows), T2 has one row per sample (42).",
      "from": "amr_genes_per_sample",
      "layers": [
       {
@@ -2265,9 +2527,15 @@
        "params": {}
       },
       {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
-        "subtitle": "Expect 30 samples: 4 with 0 genes, 41 genes in total (best hits only)",
+        "subtitle": "Expect 42 samples: 18 with 0 antimicrobial resistance genes, 58 such genes in total (best hits only)",
         "title": "QA: AMR genes per sample",
         "x": "AMR genes in the sample",
         "y": "Samples"
@@ -2302,6 +2570,12 @@
        "params": {}
       },
       {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
         "subtitle": "Expect 3 panels: France, Germany, Norway",
@@ -2332,7 +2606,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "qa_fanout_rows_per_sample": {
-     "description": "EXHIBIT of a known defect (issue 68) - rows are inflated on purpose. Exhibit of a known defect. Each sample has as many rows as its AMR gene hits times its virulence gene rows (a sample with no AMR gene hit counts as one hit), so a sample with more hits weighs more. The defect is shown on purpose.",
+     "description": "EXHIBIT of a known defect (issue 68) - rows are inflated on purpose. Exhibit of a known defect. Each sample has as many rows as its ResFinder gene hits times its virulence gene rows (a sample with no ResFinder hit counts as one hit), so a sample with more hits weighs more. The defect is shown on purpose.",
      "from": "joined_rows_per_sample",
      "layers": [
       {
@@ -2344,9 +2618,15 @@
        "params": {}
       },
       {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
-        "subtitle": "Inflated on purpose (issue 68): AMR genes x virulence genes",
+        "subtitle": "Inflated on purpose (issue 68): ResFinder hits x virulence genes",
         "title": "QA EXHIBIT: rows per sample after joining two long tables",
         "x": "Sample",
         "y": "Rows after the join"
@@ -2382,6 +2662,12 @@
       },
       {
        "name": "modif_scale_x_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "modif_scale_y_continuous",
        "params": {
         "breaks_integer": true
        }
@@ -2464,6 +2750,12 @@
        "params": {}
       },
       {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
         "subtitle": "Expect 42 samples: 2 without a sequence type (shown as nan)",
@@ -2498,6 +2790,12 @@
       {
        "name": "plotnine_geom_bar",
        "params": {}
+      },
+      {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
       },
       {
        "name": "plotnine_labs",
@@ -2561,73 +2859,21 @@
     }
    }
   },
-  "virulence_bar": {
+  "resfinder_by_sequence_type": {
    "plot_defaults": {
     "theme": "modif_theme_minimal"
    },
    "plot_engine": "python-plotnine",
    "plots": {
-    "virulence_bar": {
-     "description": "One bar per sample: the number of DIFFERENT virulence genes detected in the sample (VirulenceFinder) that are on the APEC/STEC list of the recipe. It counts genes, not table rows: the table behind the figure (ST22_Anchor) has one row per sample, virulence gene and AMR gene hit, so counting its rows would make a sample with more AMR hits look more virulent. The plot's own tier 3 makes one row per sample with the genes joined into one text (virulence_genes) and their number (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them stays, with a count of 0 and no bar.",
-     "from": "virulence_genes_per_sample",
-     "layers": [
-      {
-       "name": "modif_theme_minimal",
-       "params": {}
-      },
-      {
-       "name": "plotnine_geom_col",
-       "params": {
-        "width": 0.7
-       }
-      },
-      {
-       "name": "plotnine_labs",
-       "params": {
-        "title": "Virulence genes per sample (APEC/STEC list)",
-        "x": "Sample Id",
-        "y": "Number of different virulence genes"
-       }
-      },
-      {
-       "name": "modif_element_text",
-       "params": {
-        "angle": 90,
-        "hjust": 1,
-        "size": 6,
-        "target": "axis_text_x",
-        "vjust": 0.5
-       }
-      }
-     ],
-     "mapping": {
-      "x": "sample_id",
-      "y": "virulence_gene_count"
-     },
-     "taxonomy": {
-      "difficulty": "Intermediate",
-      "family": "Ranking",
-      "pattern": "1 Numeric, 1 Categorical"
-     },
-     "ui_label": "Virulence Bar"
-    }
-   }
-  },
-  "virulence_by_sequence_type": {
-   "plot_defaults": {
-    "theme": "modif_theme_minimal"
-   },
-   "plot_engine": "python-plotnine",
-   "plots": {
-    "virulence_by_sequence_type": {
-     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.",
-     "from": "gene_share_by_st",
+    "resfinder_by_sequence_type": {
+     "description": "For each sequence type (ST), the share of its samples in which ResFinder reports each antimicrobial resistance gene (identity above 90, overlap above 80): colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. One panel per antimicrobial category, taken from the recipe's category table by the predicted drug; for a gene predicted unknown[...] by the drugs of the second phenotype column (this figure only; the count of predicted multidrug resistance does not use it). A gene whose drugs belong to two categories is shown in both. Disinfectant and stress-tolerance genes (biocides) are not in this figure: they have their own heatmap. An empty cell = the gene was not found in any sample of that ST. 'No AMR gene reported' is not a gene: ResFinder reports no antimicrobial resistance gene for the sample. A gene predicts resistance, it does not prove it.",
+     "from": "resistance_share_grid",
      "layers": [
       {
        "name": "plotnine_geom_tile",
        "params": {
-        "color": "white",
-        "size": 0.1
+        "color": "#b0b0b0",
+        "size": 0.3
        }
       },
       {
@@ -2646,6 +2892,223 @@
          100
         ],
         "low": "#4292c6",
+        "na_value": "white",
+        "name": "% of the samples of the ST"
+       }
+      },
+      {
+       "name": "modif_element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 0.5,
+        "target": "axis_text_x"
+       }
+      },
+      {
+       "name": "plotnine_scale_x_discrete",
+       "params": {
+        "expand": [
+         0,
+         0.6
+        ]
+       }
+      },
+      {
+       "name": "modif_facet_grid",
+       "params": {
+        "cols": [
+         "category_heading"
+        ],
+        "scales": "free_x",
+        "space": "free_x"
+       }
+      },
+      {
+       "name": "modif_element_blank",
+       "params": {
+        "target": "panel_grid"
+       }
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "plot_subtitle": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        },
+        "strip_text_x": {
+         "name": "element_text",
+         "params": {
+          "angle": 90,
+          "size": 7
+         }
+        }
+       }
+      },
+      {
+       "name": "plotnine_labs",
+       "params": {
+        "subtitle": "Colour: share of the samples of the ST with the gene. Number: how many samples. n = samples of the ST.\nEmpty cell: not found in that ST. A gene with two categories is shown in both.",
+        "title": "Antimicrobial resistance genes reported by ResFinder, by sequence type",
+        "x": "Gene",
+        "y": "Sequence type"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "share_of_samples_pct",
+      "label": "tile_count_label",
+      "x": "gene",
+      "y": "sequence_type_label"
+     },
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "2 Categorical"
+     },
+     "ui_label": "ResFinder genes by sequence type"
+    }
+   }
+  },
+  "virulence_bar": {
+   "plot_defaults": {
+    "theme": "modif_theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "virulence_bar": {
+     "description": "One bar per sample, one block per DIFFERENT virulence gene detected in the sample (VirulenceFinder) that is on the APEC/STEC list of the recipe. It counts genes, not table rows: a gene with two hits in a sample has two rows in the table behind the figure (ST22_Anchor), and it is counted once. The plot's own tier 3 makes one row per sample and gene (a sample with none has one row with no gene and no height, so it has a place on the axis and no block), with the number of genes of the sample (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them stays on the axis with no block; a sample without a VirulenceFinder result is counted as none.",
+     "from": "virulence_genes_per_sample",
+     "layers": [
+      {
+       "name": "modif_theme_minimal",
+       "params": {}
+      },
+      {
+       "name": "plotnine_geom_col",
+       "params": {
+        "color": "white",
+        "na_rm": true,
+        "size": 0.3,
+        "width": 0.7
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_manual",
+       "params": {
+        "na_translate": false,
+        "name": "Gene",
+        "values": [
+         "#332288",
+         "#88CCEE",
+         "#44AA99",
+         "#117733",
+         "#999933",
+         "#DDCC77",
+         "#CC6677",
+         "#882255",
+         "#AA4499",
+         "#DDDDDD",
+         "#000000",
+         "#FF7F00",
+         "#A65628",
+         "#F781BF",
+         "#4DAF4A",
+         "#FFD92F",
+         "#1F78B4",
+         "#B2DF8A",
+         "#FB9A99",
+         "#6A3D9A"
+        ]
+       }
+      },
+      {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "step_theme_custom",
+       "params": {
+        "plot_subtitle": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        }
+       }
+      },
+      {
+       "name": "plotnine_labs",
+       "params": {
+        "subtitle": "One block per gene. A sample without any block has none of the listed genes;\na sample without a VirulenceFinder result is counted as none.",
+        "title": "Virulence genes per sample (APEC/STEC list)",
+        "x": "Sample Id",
+        "y": "Number of different virulence genes"
+       }
+      },
+      {
+       "name": "modif_element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 1,
+        "size": 6,
+        "target": "axis_text_x",
+        "vjust": 0.5
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "Selected_Virulence_Genes",
+      "x": "sample_id",
+      "y": "genes_in_block"
+     },
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Ranking",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "ui_label": "Virulence Bar"
+    }
+   }
+  },
+  "virulence_by_sequence_type": {
+   "plot_defaults": {
+    "theme": "modif_theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "virulence_by_sequence_type": {
+     "description": "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. An empty cell = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.",
+     "from": "gene_share_grid",
+     "layers": [
+      {
+       "name": "plotnine_geom_tile",
+       "params": {
+        "color": "#b0b0b0",
+        "size": 0.3
+       }
+      },
+      {
+       "name": "plotnine_geom_text",
+       "params": {
+        "color": "white",
+        "size": 7
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_gradient",
+       "params": {
+        "high": "#08306b",
+        "limits": [
+         0,
+         100
+        ],
+        "low": "#4292c6",
+        "na_value": "white",
         "name": "% of the samples of the ST"
        }
       },
@@ -2668,8 +3131,20 @@
        }
       },
       {
+       "name": "modif_element_blank",
+       "params": {
+        "target": "panel_grid"
+       }
+      },
+      {
        "name": "step_theme_custom",
        "params": {
+        "plot_subtitle": {
+         "name": "element_text",
+         "params": {
+          "linespacing": 1.7
+         }
+        },
         "strip_background": {
          "name": "element_blank"
         },
@@ -2681,6 +3156,10 @@
       {
        "name": "plotnine_scale_x_discrete",
        "params": {
+        "expand": [
+         0,
+         0.6
+        ],
         "labels": {
          "None of the 11 preselected genes": "None of the 11\npreselected\ngenes"
         }
@@ -2689,7 +3168,7 @@
       {
        "name": "plotnine_labs",
        "params": {
-        "subtitle": "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result.",
+        "subtitle": "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nEmpty cell: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result.",
         "title": "Virulence genes by sequence type",
         "x": "Virulence gene",
         "y": "Sequence type"
@@ -2727,6 +3206,12 @@
       },
       {
        "name": "modif_scale_x_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "modif_scale_y_continuous",
        "params": {
         "breaks_integer": true
        }
