@@ -1277,6 +1277,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **476 (TEST_LAB rule sentences) :** Her answer (Eve, 2026-12-24): the rules of the removed tools go, and the proposed new sentences are ok, except the one about record files: she first asks what it is for and what it adds. For the sentence on record files she chooses (Eve, 2026-12-24): A, it is kept as one line.
 
+**477 (plots; memory limit for very large raster plots and the other large-plot guards) :** Her answer (Eve, 2026-12-24): she cannot judge the number; use a value that works on a standard computer. Reading, flagged: 10 million cells for a raster plot (about 0.9 GB as measured by the coordinator) is kept, and it can be changed in the settings in the same way as the limit of 429.
+
 
 
 
