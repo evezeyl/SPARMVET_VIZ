@@ -63,17 +63,17 @@ Design (what the user sees with `interactivity_enabled` off: no strip, no Filter
 
 ### Group C — Data Ingestion
 
-`import_helper_enabled` is the **master gate** for general data ingestion. `metadata_ingestion_enabled` is **semi-independent** (see note).
+`import_helper_enabled` is the **master gate** for general data ingestion. `metadata_ingestion_enabled` does not need it, but data upload needs metadata upload (Rule 9 below).
 
 ```
 import_helper_enabled: true/false   ← MASTER GATE for data_ingestion
   │
   └─ data_ingestion_enabled         ← Multi-file upload and choosing the table of each file
 
-metadata_ingestion_enabled: true/false   ← SEMI-INDEPENDENT (see below)
+metadata_ingestion_enabled: true/false   ← needs no master gate (see below)
 ```
 
-**`metadata_ingestion_enabled` semi-independence:**
+**`metadata_ingestion_enabled`:** it may be on without the data upload, never off while the data upload is on: whoever may upload data may also upload metadata. The problem it solves: a user who uploads their own data could not give the metadata that describes it, and their data would be joined to somebody else's metadata. It protects: the result belongs to the data and metadata the user gave.
 Design (where the metadata upload appears in the Data Import panel, by flag): `.claude/design/spaces/HOME.md` section 16.
 
 **Deployment override:** The deployment can lock a flag in its `app_features_override:` block, for example `app_features_override: {data_ingestion_enabled: false}`, to suppress the entire data ingestion section regardless of app features flags. This is for automated-pipeline deployments where data is always pushed by the pipeline. `metadata_ingestion_enabled` is **not** overridden by the deployment — correcting metadata is always a legitimate user action.
@@ -161,6 +161,8 @@ Design (the other keys of an app features file: `data_analysis_recipe_selector.v
    - **No silent suppression.** The app refuses to start until the template (or the override) is corrected.
 
 6c. **FATAL: the audit needs the audit panel of HOME (Eve, 2026-12-23, item 331).** Purpose: every change of a result is recorded with its reason, so a user who can try an audit step must be able to add it. Context: the reason and the button "Confirm and add" are in the audit panel of the right panel. Rule: if `t3_sandbox_enabled` and `interactivity_enabled` are both on, and the right panel of HOME has no `audit_stack` slot, is set to `visible: false`, or the file has no `workspaces` block, the app refuses to start and the error names the flag and what is missing. A panel that is only folded is not refused. The flags are those of the file together with the deployment's `app_features_override`.
+
+9. **FATAL: data upload needs metadata upload (Eve, 2026-12-24, item 466, D-1880; built, `AppFeaturesValidator` Rule 9; words PROVISIONAL).** Purpose: whoever may upload data may also upload the metadata that goes with it. Context: with data upload on and metadata upload off, the user's own data is joined to metadata they cannot replace. Rule: if `import_helper_enabled` and `data_ingestion_enabled` are on and `metadata_ingestion_enabled` is off, judged on the flags of the file together with the deployment's `app_features_override`, the app refuses to start and names both flags (and says when a value came from the override). Metadata upload without data upload stays allowed. With `import_helper_enabled` off the data upload is ignored already (cascade 2), so the start is not refused (the builder's reading).
 
 8. **Claude helper deployment keys: wrong values FATAL at start, the command line without `users: one` only switches the helper off (BP-S16c, D-1157, D-1152, D-1300).** `AppFeaturesValidator` (`validate(..., deployment_config=)`) refuses with one plain line naming the key: a `users` value other than `one` or `many` (a missing line counts as `many`); `blueprint_agent.backends` that is not a list, is empty, names an unknown backend or names one twice; are refused. A file that still has `blueprint_agent.key` or `blueprint_agent.api_key_env` is refused too (D-1857; `app/modules/renamed_keys.py`): a deployment never gives an API key that others use, each person gives their own (typed in the panel, or remembered in the keyring of a single-user computer), and no key is read from the environment of the app. Problem it solves: one key of the deployment, set or left in its environment, was used for everybody. It protects the money and the account of the person who sets up the app. NOT fatal (D-1300, Eve's answer b of 2026-12-13; it replaces the refusal of this rule as first built): with the helper on (the flag as resolved with `app_features_override`, and `blueprint_agent.enabled` not `false`) and the command line (`claude_cli`, by `backends`) allowed while `users` is missing or `many`, the app STARTS with the helper off for the run and says why: one warning line of the validator in the start text, the flag `blueprint_agent_enabled` switched off by the Bootloader (`helper_off_reason`, `app/shared/helper_deployment.py`), and the same sentence in the Claude tab of BLUEPRINT where the helper would be (D-1390) (the message: the Claude login belongs to the account that runs the app and would be shared by every user; fix: write `users: one` on a single-user computer, or allow only `claude_api`). Words PROVISIONAL. Test: `app/tests/test_helper_deployment_keys.py`.
 

@@ -109,10 +109,11 @@ session_import:
 #   comparison_mode_enabled: rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
 #   comparison_mode_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start)
 #   data_analysis_recipe_edit_enabled: rule, if on: blueprint_enabled must be on (else the app does not start)
-#   data_ingestion_enabled: rule, if on: import_helper_enabled must be on (else this flag is ignored)
+#   data_ingestion_enabled: rule, if on: import_helper_enabled must be on (else this flag is ignored); when import_helper_enabled is on, metadata_ingestion_enabled must be on too (else the app does not start)
 #   export_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start); bundle_import_enabled has no effect
 #   import_helper_enabled: rule, if off: data_ingestion_enabled has no effect
 #   interactivity_enabled: rule, if off: comparison_mode_enabled must be off (else the app does not start); t3_sandbox_enabled and session_management_enabled have no effect
+#   metadata_ingestion_enabled: rule, if off: data_ingestion_enabled must be off while import_helper_enabled is on (else the app does not start)
 #   session_management_enabled: rule, if on: interactivity_enabled must be on (else this flag is ignored)
 #   session_management_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start); session_zip_import_enabled has no effect
 #   session_zip_import_enabled: rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)

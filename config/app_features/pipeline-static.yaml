@@ -45,9 +45,10 @@ flags:
   session_zip_import_enabled: false
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?
+  # rule, if off: data_ingestion_enabled must be off while import_helper_enabled is on (else the app does not start)
   metadata_ingestion_enabled: false
   # Can the user ingest raw data files / Excel uploads?
-  # rule, if on: import_helper_enabled must be on (else this flag is ignored)
+  # rule, if on: import_helper_enabled must be on (else this flag is ignored); when import_helper_enabled is on, metadata_ingestion_enabled must be on too (else the app does not start)
   data_ingestion_enabled: false
   # Show/hide sidebar accordion panels
   # Show active app features name in nav header

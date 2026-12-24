@@ -504,7 +504,7 @@ The file, its records and its copy in every export: `session_register.md` sectio
 
 ## 16. The Data Import panel and the metadata update
 
-**The panel** (D-0034, D-0763, D-0720, D-1034; built, words PROVISIONAL). Gate: `metadata_ingestion_enabled` or `data_ingestion_enabled` (the latter needs `import_helper_enabled`; section 22). With data upload only, the panel takes data files and offers no metadata table. The user uploads files and assigns each to a table.
+**The panel** (D-0034, D-0763, D-0720, D-1034; built, words PROVISIONAL). Gate: `metadata_ingestion_enabled` or `data_ingestion_enabled` (the latter needs `import_helper_enabled`; section 22). A setup with data upload and no metadata upload is refused at the start (D-1880); with metadata upload only, the panel takes one metadata file. The user uploads files and assigns each to a table.
 
 **The check, before anything is written** (D-0763, D-0965, D-1190; built). Each file is read whole by the ingestion as the data of that table: format by name, declared columns, types, missing-value words. The refusal is the ingestion's reason in plain words; for headers the way out is written for the person who uploads. An undeclared extra column is accepted (D-0374: HOME tells nothing about it).
 

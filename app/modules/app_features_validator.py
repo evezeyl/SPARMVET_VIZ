@@ -78,16 +78,29 @@ _NO_EFFECT_WITHOUT: list[tuple[str, str, str]] = [
     ("session_zip_import_enabled", "session_management_enabled", "Session panel"),
 ]
 
+# Rule 9 (D-1880): whoever may upload data may also upload metadata. It holds only while the data upload itself is on, which needs `import_helper_enabled`
+# (without it the data upload is ignored, `_CASCADE_GATES`), so it is a rule of three flags and not one of the pairs of `flag_requirements()`.
+_UPLOAD_HELPER, _UPLOAD_DATA, _UPLOAD_METADATA = "import_helper_enabled", "data_ingestion_enabled", "metadata_ingestion_enabled"
+
 # Requirements that are not a flag needing another flag, said in the comment of the flag (words PROVISIONAL).
 _EXTRA_ON_CLAUSES: dict[str, list[str]] = {
     # Rule 6c
     "t3_sandbox_enabled": [
         f"when interactivity_enabled is on, the right panel of HOME must have a visible {AUDIT_SLOT} slot (else the app does not start)"
     ],
+    # Rule 9
+    _UPLOAD_DATA: [f"when {_UPLOAD_HELPER} is on, {_UPLOAD_METADATA} must be on too (else the app does not start)"],
     # Rule 8 (D-1300)
     "blueprint_agent_enabled": [
         "the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)"
     ],
+}
+
+
+# The same for a flag that is off.
+_EXTRA_OFF_CLAUSES: dict[str, list[str]] = {
+    # Rule 9
+    _UPLOAD_METADATA: [f"{_UPLOAD_DATA} must be off while {_UPLOAD_HELPER} is on (else the app does not start)"],
 }
 
 
@@ -133,6 +146,7 @@ def flag_comment_lines(flag: str) -> list[str]:
     no_effect = [f for f, n, _ in _NO_EFFECT_WITHOUT if n == flag]
     if no_effect:
         off_parts.append(f"{_join(no_effect, 'and')} {'has' if len(no_effect) == 1 else 'have'} no effect")
+    off_parts += _EXTRA_OFF_CLAUSES.get(flag, [])
     lines = []
     if on_parts:
         lines.append("rule, if on: " + "; ".join(on_parts))
@@ -143,7 +157,7 @@ def flag_comment_lines(flag: str) -> list[str]:
 
 def flags_with_rules() -> list[str]:
     """The flags that have a comment line, in a fixed order."""
-    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES) | {f for f, _, _ in _NO_EFFECT_WITHOUT} | {n for _, n, _ in _NO_EFFECT_WITHOUT}
+    names = {f for f, _, _ in flag_requirements()} | {n for _, n, _ in flag_requirements()} | set(_EXTRA_ON_CLAUSES) | set(_EXTRA_OFF_CLAUSES) | {f for f, _, _ in _NO_EFFECT_WITHOUT} | {n for _, n, _ in _NO_EFFECT_WITHOUT}
     return sorted(names)
 
 
@@ -293,6 +307,19 @@ class AppFeaturesValidator:
                     reference=".claude/rules/rules_app_features_flags.md (Rule 6b, cascade 1)",
                     related=("comparison_mode_enabled", "interactivity_enabled"),
                 ))
+
+        # Rule 9 (D-1880): data upload on with metadata upload off is refused, never changed. Judged on the RESOLVED flags (file plus override). With
+        # import_helper_enabled off nobody may upload data (the flag is ignored, warned below), so the start is not refused. PROVISIONAL words.
+        if features.get(_UPLOAD_HELPER, False) and features.get(_UPLOAD_DATA, False) and not features.get(_UPLOAD_METADATA, False):
+            errors.append(DeploymentError(
+                component="AppFeaturesValidator",
+                problem=f"{_UPLOAD_DATA} is true but {_UPLOAD_METADATA} is false: whoever may upload data must also be able to upload metadata",
+                location=_where(_UPLOAD_DATA, _UPLOAD_METADATA, *([_UPLOAD_HELPER] if _UPLOAD_HELPER in overrides else [])),      # the helper is named when the override switched it on
+                fix=f"Set {_UPLOAD_METADATA}: true, or set {_UPLOAD_DATA}: false. Both flags must agree.",
+                who="operator",
+                reference=".claude/rules/rules_app_features_flags.md (Rule 9)",
+                related=(_UPLOAD_DATA, _UPLOAD_METADATA),
+            ))
 
         # Rule 5: child flags must not be True when their master gate is False
         # (Soft cascade — bootloader will silently suppress at runtime; warn so operator knows.)

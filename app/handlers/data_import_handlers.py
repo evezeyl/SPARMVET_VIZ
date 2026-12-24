@@ -337,13 +337,11 @@ def define_data_import_server(input, output, session, *,
         return reactive.Effect(fn) if _upload_on else fn
 
     def _kind_refusal(candidates: list) -> str | None:
-        """The plain sentence when a file is assigned to a kind of data whose switch is off here (the control only offers what is on), else None."""
-        for kind, flag, off in (("a metadata file", "metadata_ingestion_enabled", lambda c: c.ds_id == METADATA_ID),
-                                ("data files", "data_ingestion_enabled", lambda c: c.ds_id and c.ds_id != METADATA_ID)):
-            if not bootloader.is_enabled(flag) and any(off(c) for c in candidates):
-                # `flag` is the switch in the deployment file; its name is for the code reader, not for the user
-                return (f"This app is set up without the upload of {kind}, so nothing was imported. "
-                        "Suggestion: ask the person who runs this app to allow it.")
+        """The plain sentence when a data file is assigned here and the data upload is off (the control only offers what is on), else None. The metadata
+        upload is on wherever anything can be uploaded: no setup has the data upload without it (D-1880)."""
+        if not bootloader.is_enabled("data_ingestion_enabled") and any(c.ds_id and c.ds_id != METADATA_ID for c in candidates):
+            return ("This app is set up without the upload of data files, so nothing was imported. "
+                    "Suggestion: ask the person who runs this app to allow it.")
         return None
 
     @_effect_if_on

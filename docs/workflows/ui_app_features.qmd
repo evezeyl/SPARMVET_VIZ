@@ -159,10 +159,10 @@ Data ingestion features form their own group. `import_helper_enabled` is the mas
 ```
 import_helper_enabled: true
   └─ data_ingestion_enabled: true   → Multi-file upload, schema association
-  └─ metadata_ingestion_enabled: true → Metadata replacement upload (also standalone — see below)
+  └─ metadata_ingestion_enabled: true → Metadata replacement upload (required with data upload; also alone)
 ```
 
-**`metadata_ingestion_enabled` is semi-independent:** It can be `true` even when `import_helper_enabled: false` — for example, a `pipeline-exploration-advanced` app features can upload corrected metadata but cannot perform general data ingestion. When `import_helper_enabled: false`, the metadata upload appears as a standalone control in Export (not nested under the full ingestion panel).
+**Whoever may upload data may also upload metadata.** `metadata_ingestion_enabled` needs no `import_helper_enabled` and may be on alone (only the metadata can then be replaced). Data upload on (`import_helper_enabled` and `data_ingestion_enabled`) with metadata upload off is refused: the app does not start and names both settings, also when the value comes from the deployment's `app_features_override`.
 
 ## Group D — Developer Features
 
@@ -212,9 +212,9 @@ With no block, no `backends` or `enabled: false`, the helper is off and the Clau
 | `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal**: the audit requires comparison, sessions and export; comparison requires the audit |
 | `session_management_enabled` | `interactivity_enabled` | — | Soft |
 | `export_enabled` | Nothing (Group A — always safe, even a read-only app features can export) | ✅ | — |
-| `metadata_ingestion_enabled` | Nothing (semi-standalone) | ✅ | — |
+| `metadata_ingestion_enabled` | Nothing (must be on when the data upload is on) | ✅ | — |
 | `import_helper_enabled` | Nothing | ✅ | — |
-| `data_ingestion_enabled` | `import_helper_enabled` | — | Soft |
+| `data_ingestion_enabled` | `import_helper_enabled`; `metadata_ingestion_enabled` | — | Soft for `import_helper_enabled`; **Fatal** for `metadata_ingestion_enabled` |
 | `test_lab_enabled` | Nothing | ✅ | — |
 | `gallery_enabled` | Nothing | ✅ | — |
 | `blueprint_enabled` | Nothing | ✅ | — |
