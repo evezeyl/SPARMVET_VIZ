@@ -45,9 +45,9 @@ NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUN
 RECIPE = "1_test_data_ST22_dummy"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
-# The place the plot `mlst_bar` reads (its `from:`): a named T2. A step for the plot is written there, never at the figure (D-1456); `place_line` words, as the audit panel writes them.
+# The place the plot `mlst_bar` reads (its `from:`): a named T2. A step for the plot is written there, never at the figure (D-1456); `utils.place_names` words, as the audit panel writes them.
 MLST_PLACE = "T2:samples_with_era"
-MLST_WORDS = "Samples of 2023 to 2025 with their era (Early / Recent): Place, T2"
+MLST_WORDS = "T2: Samples of 2023 to 2025 with their era (Early / Recent) (of MLST_with_metadata)"
 
 
 @pytest.fixture(scope="module")
@@ -235,8 +235,8 @@ def test_the_right_panel_follows_the_item_shown_for_a_plot_and_for_a_table(ready
     expect(panel).to_contain_text("My Adjustments", timeout=15_000)
     expect(panel).to_contain_text("AMR Heatmap")
     show_place(page, "T1:ResFinder", keep_chosen=False)
-    expect(panel).to_contain_text("ResFinder: Table, T1", timeout=15_000)                        # the heading names the table as the lineage does
-    expect(panel).to_contain_text("No audit steps are written at ResFinder: Table, T1 or above it yet")
+    expect(panel).to_contain_text("T1: ResFinder", timeout=15_000)                        # the heading names the table as every message does (D-1766)
+    expect(panel).to_contain_text("No audit steps are written at T1: ResFinder or above it yet")
     expect(page.locator("#audit_nodes_header_ui")).to_contain_text("Collection: ResFinder")
     show_plot(page, "mlst_bar")
     expect(panel).to_contain_text("MLST Bar", timeout=15_000)

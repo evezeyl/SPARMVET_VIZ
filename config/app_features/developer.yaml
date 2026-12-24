@@ -3,35 +3,50 @@ ui_label: "Workflow Developer"
 
 flags:
   # Can the user interact with the Tier 3 View?
+  # rule, if off: comparison_mode_enabled must be off (else the app does not start); t3_sandbox_enabled and session_management_enabled have no effect
   interactivity_enabled: true
   # Does the user have access to the Gallery Browser?
   gallery_enabled: true
   # Can the user access the Blueprint Architect (data analysis recipe IDE)?
+  # rule, if off: data_analysis_recipe_edit_enabled and blueprint_agent_enabled must be off (else the app does not start)
   blueprint_enabled: true
   # Can the user edit the YAML escape hatch in Blueprint IDE? (ADR-075; depends on blueprint_enabled)
+  # rule, if on: blueprint_enabled must be on (else the app does not start)
   data_analysis_recipe_edit_enabled: true
   # Can the user converse with the BLUEPRINT AI Agent helper? (ADR-076; depends on blueprint_enabled)
+  # rule, if on: blueprint_enabled must be on (else the app does not start); the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)
   blueprint_agent_enabled: true
   # Can the user access the Test Lab (data utilities)?
   test_lab_enabled: true
   # Comparison Theater (Phase 12-A)
+  # rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
   comparison_mode_enabled: true
   # Session Management visibility
+  # rule, if on: interactivity_enabled must be on (else this flag is ignored)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start); session_zip_import_enabled has no effect
   session_management_enabled: true
   # External Import helper visibility
+  # rule, if off: data_ingestion_enabled has no effect
   import_helper_enabled: true
   # Can the user access T3 sandbox (wrangling + right sidebar audit panel)?
+  # rule, if on: comparison_mode_enabled, session_management_enabled and export_enabled must be on (else the app does not start); interactivity_enabled must be on (else this flag is ignored); when interactivity_enabled is on, the right panel of HOME must have a visible audit_stack slot (else the app does not start)
+  # rule, if off: comparison_mode_enabled must be off (else the app does not start)
   t3_sandbox_enabled: true
   # Can the user export results (bundle zip + scope toggle)?
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start); bundle_import_enabled has no effect
   export_enabled: true
   # Can the user import a reproducibility bundle (Export panel)? A flag that is not written counts as on (D-1334; PROVISIONAL)
+  # rule, if on: no effect unless export_enabled is on (its control is in the Export panel)
   bundle_import_enabled: true
   # Can the user import a session zip (Session Management panel; the panel itself needs session_management_enabled)? (D-1334; PROVISIONAL)
+  # rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)
   session_zip_import_enabled: true
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?
   metadata_ingestion_enabled: true
   # Can the user ingest raw data files / Excel uploads?
+  # rule, if on: import_helper_enabled must be on (else this flag is ignored)
   data_ingestion_enabled: true
   # Show/hide sidebar accordion panels
   # Show active app features name in nav header
@@ -46,18 +61,14 @@ automation:
   ghost_save:
     enabled: true
 
-# BLUEPRINT AI Agent Helper (ADR-076). Active only when features.blueprint_agent_enabled
-# is true AND the configured backend initialises successfully (auth probe, binary present).
-# On any init failure the bootloader falls back to DisabledAdapter and hides the chat panel.
-# model, api_key_env, endpoint and gallery_awareness below are reserved for the claude_api and
-# local backends, which are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# The Claude helper of BLUEPRINT (ADR-076): the Claude tab. It is offered when features.blueprint_agent_enabled is true,
+# `enabled` is not false, `backends` names what is allowed (claude_cli, claude_api) and `model` names the model.
+# The command line (claude_cli) needs `users: one` in the deployment file.
 blueprint_agent:
   enabled: true
-  backend: "claude_cli"             # claude_cli | claude_api | local | disabled
-  model: "claude-opus-4-7"          # claude_api only — ignored by other backends
+  backends: [claude_cli]            # the allowed backends: claude_cli, claude_api
+  model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
-  endpoint: null                    # local only — full URL incl. port (e.g. http://localhost:11434)
-  gallery_awareness: false          # reserved (Phase 1 = false; see ADR-076 §9)
 
 workspaces:
   home:

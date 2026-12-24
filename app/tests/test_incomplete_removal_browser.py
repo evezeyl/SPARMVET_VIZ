@@ -1,6 +1,6 @@
 """The note "incomplete removal" beside the sample counts, in the browser (questions 322, 367 and 412, D-1650; HOME, Audit mode, the demo recipe `1_test_data_ST22_dummy`).
 
-What a person does and sees: with the tier 1 of ResFinder shown, a condition on `sample_id` (one sample left out) is added the one way (build the condition, Try, reason, Add to audit pipeline); the right panel says "samples: N before, M
+What a person does and sees: with the tier 1 of ResFinder shown, a condition on `sample_id` (one sample left out) is added the one way (build the condition, Try, reason, Confirm and add); the right panel says "samples: N before, M
 after" and, under it, short parts: in how many figures the rows still are, where to start removing them, the figures to look at (named, a click shows one) and what is known of the figures that show totals. The note is still there when another table is shown (it never just disappears). The demo data
 hold no look-alike id, so that sentence is absent. After the step is removed (the bin of its card) the note is gone.
 
@@ -47,7 +47,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
     assert lines[:2] == ["Removed samples still in 8 figures", "This can be right, for example for quality control."]
     assert lines[2] == "The removed samples may still be counted in 2 figures" and len(lines) > 5
-    assert "To remove them there too, start at FastP: Table, T1; Quast: Table, T1 and 4 more" in lines and "Look at 4 figures" in lines and "The app cannot tell if they hold the same samples." in lines
+    assert "To remove them there too, start at T1: FastP; T1: Quast and 4 more" in lines and "Look at 4 figures" in lines and "The app cannot tell if they hold the same samples." in lines
     assert "1 figure shows totals: the app cannot tell if the removed samples are counted in it." in lines and lines[-1] == "2 figures with totals do not count the removed samples."
     assert note.first.locator("li").count() == 0
     heads = note.first.locator(".spv-audit-incomplete-head")

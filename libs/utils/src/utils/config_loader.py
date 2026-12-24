@@ -1,7 +1,7 @@
 # @deps
 # provides: class:ConfigManager, func:_normalise_yaml_boolean_keys, func:project_root_of, func:inside_root, func:include_refusal
 # consumes: utils.deployment_error
-# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, libs/utils/src/utils/recipe_loader.py, app/src/bootloader.py (_recipe_files)
+# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, libs/utils/src/utils/recipe_loader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-041, ADR-078, .claude/rules/rules_data_analysis_recipe_structure.md#7
 # @end_deps
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from utils.deployment_error import DeploymentError, exit_if_errors
 from utils.legacy_keys import renamed_data_analysis_recipe_file_key_errors
 
-_REF = "ADR-041 + .claude/rules/rules_data_analysis_recipe_structure.md"
+_REF = ".claude/rules/rules_data_analysis_recipe_structure.md"
 
 
 # The shape the loader and its neighbours index into: a path of keys ("*" is any key) -> whether an empty value (`key:` with nothing) is tolerated; the value must be a mapping.
@@ -255,7 +255,7 @@ class ConfigManager:
                 problem="Root-level 'plots:' key is not a valid authoring format.",
                 location=f"plots: key in {yaml_path}",
                 fix=(
-                    "The flat 'plots:' root key was removed in Phase 21-B (LEGACY-FLAT-PLOTS-1). "
+                    "The flat 'plots:' root key is not accepted any more. "
                     "Declare all plots inside 'analysis_groups:'. "
                     "See rules_data_analysis_recipe_structure.md §8."
                 ),

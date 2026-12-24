@@ -3,7 +3,7 @@
 `server.py` (the composition root) builds it from the bootloader; nothing in `app/blueprint` imports the bootloader or HOME's modules. A test builds it by hand.
 
 # @deps
-# provides: class:BlueprintSettings, class:ScreenHooks
+# provides: class:BlueprintSettings (test_lab_offered: the deployment offers Test Lab), class:ScreenHooks
 # consumes: app/shared/gate.py (NameCheck), app/shared/engines.py (PlotEngines)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_screen_model.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 1.6, 6.1, 13)
@@ -34,6 +34,7 @@ class BlueprintSettings:
     plot_engines: Optional[PlotEngines] = None
     helper: Optional[Any] = None
     alerts: Optional[Callable[[list], None]] = None
+    test_lab_offered: bool = False      # the flag `test_lab_enabled` of the deployment: a refused data file then says which Test Lab tool converts it (as HOME's Data Import does)
     data_folders: tuple = ()      # D-1596: the folders (besides the project folder) a data file of a draft's example data may lie in, built by the app from the deployment (`Bootloader.allowed_data_folders`)
 
 

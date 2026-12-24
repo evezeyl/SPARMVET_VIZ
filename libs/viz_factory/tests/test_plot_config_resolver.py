@@ -146,21 +146,22 @@ class TestDedupeLayers:
         facets = [l["name"] for l in result if is_family(l["name"], "facet")]
         assert facets == ["plotnine_facet_wrap"]
 
-    def test_element_text_dedup_per_axis(self):
-        """x and y element_text deduplicate independently."""
+    def test_element_text_of_one_list_all_stay(self):
+        """Inside one tier every element_text layer is applied, so no property of a target is lost."""
         layers = [
-            {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 45, "size": 8}},
-            {"name": "modif_element_text", "params": {"target": "axis_text_y", "size": 8}},
-            {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 0, "size": 10}},  # overrides
+            {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 45}, "_tier": "L4"},
+            {"name": "modif_element_text", "params": {"target": "axis_text_y", "size": 8}, "_tier": "L4"},
+            {"name": "modif_element_text", "params": {"target": "axis_text_x", "size": 10}, "_tier": "L4"},
         ]
-        result = _dedupe_layers(layers)
-        x_layers = [l for l in result if l["name"] == "modif_element_text"
-                    and l["params"].get("target") == "axis_text_x"]
-        y_layers = [l for l in result if l["name"] == "modif_element_text"
-                    and l["params"].get("target") == "axis_text_y"]
-        assert len(x_layers) == 1
-        assert x_layers[0]["params"]["rotation"] == 0   # last wins
-        assert len(y_layers) == 1
+        assert _dedupe_layers(layers) == layers
+
+    def test_element_text_of_a_higher_tier_replaces_the_same_target_only(self):
+        layers = [
+            {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 45}, "_tier": "L2"},
+            {"name": "modif_element_text", "params": {"target": "axis_text_y", "size": 8}, "_tier": "L2"},
+            {"name": "modif_element_text", "params": {"target": "axis_text_x", "size": 10}, "_tier": "L4"},
+        ]
+        assert _dedupe_layers(layers) == layers[1:]
 
     def test_empty_list(self):
         assert _dedupe_layers([]) == []

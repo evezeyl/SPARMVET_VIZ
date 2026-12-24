@@ -43,7 +43,7 @@ If deleted: no audit copy can be made, checked or keyed.
 
 # @deps
 # provides: function:start_audit, function:add_step, function:remove_step, function:all_audit_steps, function:with_audit_steps, function:add_step_for_plot, function:base_of, function:plot_only_place, class:NoPlaceLeft, function:integrity_errors, function:live_steps, function:is_audit_id, function:audit_operation, function:parse_place, class:AuditCopy, class:AuditStep, class:AuditCopyError
-# consumes: libs/utils/src/utils/key_drop.py (DropGate: a key column cannot be dropped where a join later reads it, D-0358, D-0297; `plans`: the engine's plan book of the original), libs/utils/src/utils/plan_book.py (PlanBook), libs/utils/src/utils/recipe_graph.py (build_graph: the readers of a place), libs/utils/src/utils/recipe_tiers.py (named_place_index, named_places, AUDIT_ID, is_audit_step, collection_bodies, collection_body, plot_entries, plot_entry, plot_targets, without_audit_steps, audit_step_places, old_form_places, TWO_LIST_REMOVED), libs/utils/src/utils/action_names.py (AUDIT_ACTIONS)
+# consumes: libs/utils/src/utils/key_drop.py (DropGate: a key column cannot be dropped where a join later reads it, D-0358, D-0297; `plans`: the engine's plan book of the original), libs/utils/src/utils/plan_book.py (PlanBook), libs/utils/src/utils/recipe_graph.py (build_graph: the readers of a place), libs/utils/src/utils/recipe_tiers.py (named_place_index, named_places, AUDIT_ID, is_audit_step, collection_bodies, collection_body, plot_entries, plot_entry, without_audit_steps, audit_step_places, old_form_places, TWO_LIST_REMOVED), libs/utils/src/utils/action_names.py (AUDIT_ACTIONS)
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/audit_run.py, libs/utils/tests/test_audit_copy.py, app/tests/test_audit_keys.py, app/tests/test_audit_run_places.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md, .claude/design/recipe_format_spec.md (DEC18)
 # @end_deps
@@ -57,6 +57,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from utils import action_names, key_drop, recipe_tiers
 from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot, without_audit_place
 from utils.action_names import AUDIT_ACTIONS
+from utils.place_names import place_name
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraphError, build_graph
 
@@ -192,7 +193,7 @@ def _target(audit_recipe: dict, place: str) -> Tuple[dict, str]:
             raise AuditCopyError(f"The recipe has no table or join '{name}', so there is no {place} to add a step to.")
         held = body.get("tier1")
         if held is not None and (not isinstance(held, dict) or _list_in(body, "tier1", "steps") is None):
-            raise AuditCopyError(f"The tier 1 of '{name}' is not written as a mapping with a list of steps, so no step can be added to {place}.")
+            raise AuditCopyError(f"The tier 1 of '{name}' is not written as a mapping with a list of steps, so no step can be added to {place_name(audit_recipe, place)}.")
         return body, "tier1"
     held = recipe_tiers.named_place_index(audit_recipe).get(name)
     if held is None or held[0] != tier:
@@ -201,7 +202,7 @@ def _target(audit_recipe: dict, place: str) -> Tuple[dict, str]:
     if held[1] == recipe_tiers.METADATA_SCHEMA:
         raise AuditCopyError(recipe_tiers.METADATA_NOT_A_PLACE)
     if not isinstance(held[2].get("steps"), list):
-        raise AuditCopyError(f"The place '{name}' is not written with a list of steps, so no step can be added to {place}.")
+        raise AuditCopyError(f"The place '{name}' is not written with a list of steps, so no step can be added to {place_name(audit_recipe, place)}.")
     return {"place": held[2]}, "place"
 
 
@@ -469,7 +470,7 @@ def _made_place_errors(audit_recipe: dict, original_recipe: dict) -> List[str]:
         elif not all(recipe_tiers.is_audit_step(step) for step in steps):
             errors.append(f"The place '{place_id}' is not in the original recipe and holds a step that is not an audit step: a place the audit makes only holds audit steps.")
         if not (isinstance(place.get("ui_label"), str) and place["ui_label"].strip()):
-            errors.append(f"The place '{place_id}' made by the audit has no ui_label (D-1451).")
+            errors.append(f"The place '{place_id}' made by the audit has no ui_label.")
     return errors
 
 
@@ -505,13 +506,13 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
         audit_here = [(number, step) for number, step in enumerate(held, start=1) if recipe_tiers.is_audit_step(step)]
         table = owner if place.startswith("T1:") else (recipe_tiers.named_place_index(audit_recipe).get(owner) or ("", "", {}))[1]
         if table == recipe_tiers.METADATA_SCHEMA and audit_here:
-            errors.append(f"The audit steps of {place}: {recipe_tiers.METADATA_NOT_A_PLACE}")
+            errors.append(f"The audit steps of {place_name(audit_recipe, place)}: {recipe_tiers.METADATA_NOT_A_PLACE}")
             continue
         for number, step in audit_here:
             step_id = step["id"]
-            where = f"step {number} of {place} ({step_id})"
+            where = f"step {number} of {place_name(audit_recipe, place)} ({step_id})"
             if step_id in seen:
-                errors.append(f"The id {step_id} is used twice ({seen[step_id]} and {place}).")
+                errors.append(f"The id {step_id} is used twice ({place_name(audit_recipe, seen[step_id])} and {place_name(audit_recipe, place)}).")
             else:
                 seen[step_id] = place
             reason = step.get("comment")
@@ -526,9 +527,10 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 errors.append(problem if isinstance(problem, key_drop.FaultSentence) else f"The audit {where}: {problem}")   # a fault of the recipe is said alone, in its one set of words
     for place, container, key, _ in _holders(audit_recipe):
         for step in recipe_tiers.audit_before_own(container, key):
-            errors.append(f"The audit step {step.get('id')} of {place} stands before one of the recipe's own steps; an audit step stands after every one of them (D-1294).")
+            errors.append(f"The audit step {step.get('id')} of {place_name(audit_recipe, place)} stands before one of the recipe's own steps; an audit step stands after every one of them.")
     for place, kind in _unread_audit_steps(audit_recipe):
-        errors.append(f"An audit step is written at {place}, where no list of steps is read ({kind}): nothing would run it.")
+        errors.append(f"An audit step is written at {place_name(audit_recipe, place)}, where no list of steps is read ({kind}): nothing would run it.")
     errors.extend(_made_place_errors(audit_recipe, original_recipe))
-    errors.extend(_differences(_normal(original_recipe), restored(audit_recipe, original_recipe), ""))
+    # both sides without audit steps: an original that holds some is refused above, and its audit steps must not be said to be removed original steps
+    errors.extend(_differences(_normal(recipe_tiers.without_audit_steps(original_recipe)), restored(audit_recipe, original_recipe), ""))
     return errors

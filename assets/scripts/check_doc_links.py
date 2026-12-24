@@ -31,14 +31,10 @@ def tracked(root: Path):
     return [f for f in out.split("\n") if f.endswith((".md", ".qmd")) and not f.startswith(SKIP_PREFIXES) and "/outdated/" not in f]
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", type=Path, default=Path("."), help="repository copy to check (default: here)")
-    ap.add_argument("--max", type=int, default=0, help="print at most N problems (0: all)")
-    args = ap.parse_args()
-    root = args.root.resolve()
+def find_problems(root: Path, files) -> list[tuple[str, int, str, str]]:
+    """The broken references of the given documents (paths relative to root): (file, line, "link" or "path", target)."""
     problems = []
-    for f in tracked(root):
+    for f in files:
         text = (root / f).read_text(encoding="utf-8", errors="ignore")
         for n, line in enumerate(text.split("\n"), 1):
             for tgt in LINK.findall(line):
@@ -50,6 +46,16 @@ def main() -> int:
             for p in TICK.findall(line):
                 if p.startswith(ROOTS) and not re.search(r"[<>*{}]|\.\.\.", p) and not PLACEHOLDER.search(p) and not (root / p).exists():
                     problems.append((f, n, "path", p))
+    return problems
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", type=Path, default=Path("."), help="repository copy to check (default: here)")
+    ap.add_argument("--max", type=int, default=0, help="print at most N problems (0: all)")
+    args = ap.parse_args()
+    root = args.root.resolve()
+    problems = find_problems(root, tracked(root))
     for f, n, kind, tgt in (problems[:args.max] if args.max else problems):
         print(f"{f}:{n}: {kind} -> {tgt}")
     print(f"{len(problems)} problem(s)")

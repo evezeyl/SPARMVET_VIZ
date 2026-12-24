@@ -10,12 +10,13 @@
       "predicted_phenotype:String",
       "identity:Float64",
       "overlap:Float64",
+      "accession:String",
       "ResFinder_not_in_original_data:Boolean",
       "status:String",
       "total_gene_count:UInt32"
      ],
      "rows": 57,
-     "sha256": "d3f45071a6b9cfef52f307c66bd60fad2a336b3a35ae6daf4ce123ac0c4da6f4"
+     "sha256": "2a87862f9e197841ea38641f120b4666dd65e40c2339572bac4806b0788f5d13"
     },
     "assembly_quality_dotplot": {
      "columns": [
@@ -218,12 +219,13 @@
       "sequence_type_label:Categorical",
       "samples_in_sequence_type:UInt32",
       "Selected_Virulence_Genes:String",
+      "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
       "tile_count_label:String"
      ],
      "rows": 174,
-     "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e"
+     "sha256": "b9c4f5cc1c8ac19f173b44df13ebe20b1e6929c9b4ec577591a3fff5c19d0bee"
     },
     "year_distribution": {
      "columns": [
@@ -249,13 +251,14 @@
       "predicted_phenotype:String",
       "identity:Float64",
       "overlap:Float64",
+      "accession:String",
       "ResFinder_not_in_original_data:Boolean",
       "status:String",
       "total_gene_count:UInt32"
      ],
      "place": "T3 own",
      "rows": 57,
-     "sha256": "d3f45071a6b9cfef52f307c66bd60fad2a336b3a35ae6daf4ce123ac0c4da6f4",
+     "sha256": "2a87862f9e197841ea38641f120b4666dd65e40c2339572bac4806b0788f5d13",
      "table": "hits_no_hit_labelled"
     },
     "assembly_quality_dotplot": {
@@ -493,13 +496,14 @@
       "sequence_type_label:Categorical",
       "samples_in_sequence_type:UInt32",
       "Selected_Virulence_Genes:String",
+      "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
       "tile_count_label:String"
      ],
      "place": "T2",
      "rows": 174,
-     "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e",
+     "sha256": "b9c4f5cc1c8ac19f173b44df13ebe20b1e6929c9b4ec577591a3fff5c19d0bee",
      "table": "gene_share_by_st"
     },
     "year_distribution": {
@@ -711,11 +715,12 @@
       "predicted_phenotype:String",
       "identity:Float64",
       "overlap:Float64",
+      "accession:String",
       "ResFinder_not_in_original_data:Boolean",
       "status:String"
      ],
      "rows": 57,
-     "sha256": "1eada9ec911766ce0c45ea46a95e3eaeb278a24fc754b7c41b7311c54d4f5137"
+     "sha256": "40844d9e9f9acd51a84c20fa898488e4502ff1b9f91b6078b4b1b98683d8344a"
     },
     "ResFinder_with_metadata": {
      "columns": [
@@ -724,6 +729,7 @@
       "predicted_phenotype:String",
       "identity:Float64",
       "overlap:Float64",
+      "accession:String",
       "ResFinder_not_in_original_data:Boolean",
       "status:String",
       "source:String",
@@ -737,7 +743,7 @@
       "multiresistant:String"
      ],
      "rows": 57,
-     "sha256": "6b676ea960761095b75eb2616e1d01472ba996751ac049af7878ff95d1a700ec"
+     "sha256": "1ad71f135f0ff0fa7fb97ae73bdebf0324ecbbbb8fbb61b19d2afe79ec2adcad"
     },
     "ST22_Anchor": {
      "columns": [
@@ -804,12 +810,13 @@
       "sequence_type_label:Categorical",
       "samples_in_sequence_type:UInt32",
       "Selected_Virulence_Genes:String",
+      "after_the_genes:Int8",
       "samples_with_gene:UInt32",
       "share_of_samples_pct:Float64",
       "tile_count_label:String"
      ],
      "rows": 174,
-     "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e"
+     "sha256": "b9c4f5cc1c8ac19f173b44df13ebe20b1e6929c9b4ec577591a3fff5c19d0bee"
     },
     "hits_by_gene_count": {
      "columns": [
@@ -818,12 +825,13 @@
       "predicted_phenotype:String",
       "identity:Float64",
       "overlap:Float64",
+      "accession:String",
       "ResFinder_not_in_original_data:Boolean",
       "status:String",
       "total_gene_count:UInt32"
      ],
      "rows": 57,
-     "sha256": "cfa641f9700e77456471d77b69f2050c7d4ec392be5fa4061b6da4614d04f35b"
+     "sha256": "12a9bc5116a0b070ac6f14ff721c79c92c5a36853ecb4552a34b809b12d15e7c"
     },
     "hits_by_virulence_count": {
      "columns": [
@@ -870,6 +878,7 @@
       "predicted_phenotype:String",
       "identity:Float64",
       "overlap:Float64",
+      "accession:String",
       "ResFinder_not_in_original_data:Boolean",
       "status:String",
       "source:String",
@@ -883,7 +892,7 @@
       "multiresistant:String"
      ],
      "rows": 42,
-     "sha256": "c26059ab05fd03e754f76bedc9b2d4156a855d24cf778948425dd8a3f7705355"
+     "sha256": "2bd1bcd9f05aeb9086f861f2a32860de2a5f1a77d8fa7091755b050a4ea1fc68"
     },
     "plasmid_counts": {
      "columns": [

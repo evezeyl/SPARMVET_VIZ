@@ -12,13 +12,13 @@ the user states (`id_column=None`); a missing choice is refused. The id column a
 a number loses the zeros of "007"), every other column starts with the type the rule proposes; a type the user changed is kept as written. What the scaffold decided by a
 rule of the format and not by the user (the metadata is joined `left`, J16) is told in the notes.
 
-Not here: the old TEST_LAB scaffold (`test_lab.scaffolder`) stays until TL10; BLUEPRINT's export (BP-S15); the screen (BP-S18); a reading of `decisions.yaml` (BLUEPRINT does
+Not here: BLUEPRINT's export (BP-S15); the screen (BP-S18); a reading of `decisions.yaml` (BLUEPRINT does
 not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (BP-S1 boundary test).
 
 # @deps
-# provides: function:read_tables, function:scaffold, function:table_schema, constant:TABLE_KINDS, constant:KIND_DATA, constant:KIND_ADDITIONAL, constant:KIND_METADATA, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
+# provides: function:read_tables, function:read_file, function:column_note, function:check_readable, function:scaffold, function:scaffold_tables, function:table_schema, constant:TABLE_KINDS, constant:KIND_DATA, constant:KIND_ADDITIONAL, constant:KIND_METADATA, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
 # consumes: app/shared/file_check.py (reason, name_refusal), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (NotUtf8Error), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
-# consumed_by: app/tests/test_blueprint_scaffold.py, app/blueprint/screen_model.py, app/tests/test_blueprint_add_table.py
+# consumed_by: app/tests/test_blueprint_new_recipe_steps.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_scaffold.py, app/blueprint/screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225, D-1135)
 # @end_deps
 """
@@ -35,7 +35,7 @@ from utils import action_names
 from utils.errors import IngestionError, NotUtf8Error
 from utils.example_data import example_data_file_of
 from utils.field_suggest import ColumnSuggestion, read_text_table, sanitize_name, suggest_columns
-from utils.polars_types import text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, text_dtype_names
 from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_factory import minimal_join, minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_tiers import METADATA_SCHEMA
@@ -109,6 +109,7 @@ class TableChoice:
     null_values: Tuple[str, ...] = ()
     strip: bool = False
     types: Mapping[str, str] = field(default_factory=dict)
+    kind: str = KIND_DATA      # what kind of table the file is (D-1404): used by `scaffold_tables`; `scaffold` (the older way, with joins) reads every table as it always did
 
 
 @dataclass(frozen=True)
@@ -144,8 +145,8 @@ def _table_id(file: Path, given: Optional[str]) -> str:
     return table_id
 
 
-def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: bool = False) -> Tuple[int, List[ColumnSuggestion]]:
-    wrong_name = name_refusal(file.name)       # by the NAME, as HOME does: only `.tsv`; the content is not guessed
+def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: bool = False, test_lab_offered: bool = False) -> Tuple[int, List[ColumnSuggestion]]:
+    wrong_name = name_refusal(file.name, test_lab_offered=test_lab_offered)       # by the NAME, as HOME does: only `.tsv`; the content is not guessed
     if wrong_name:
         raise ScaffoldRefused(wrong_name)
     if not file.is_file():
@@ -154,7 +155,7 @@ def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: boo
         # a file that is not UTF-8 is told in HOME's own words (the ingestion's check, shown as HOME's Data Import shows it): the text is not copied here (D-1177, D-1190)
         check_text_encoding(file, table_id, file.name, full=True, as_text=True)
     except NotUtf8Error as error:
-        raise ScaffoldRefused(file_check_reason(error))
+        raise ScaffoldRefused(file_check_reason(error, test_lab_offered))
     try:
         # a row with more or fewer fields than the header is told in HOME's own words, with its line, by the same check (the reader's own text names no line and pads a short row)
         check_row_widths(file, table_id, file.name)
@@ -169,7 +170,13 @@ def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: boo
         raise ScaffoldRefused(f"the data file {file.name} cannot be read as a tab-separated table: {str(error).splitlines()[0] if str(error) else type(error).__name__}")
 
 
-def read_tables(files: Sequence[Union[str, Path]], *, table_ids: Optional[Mapping[str, str]] = None) -> List[TableInfo]:
+def check_readable(file: Path, table_id: Optional[str] = None, *, test_lab_offered: bool = False) -> None:
+    """Raise `ScaffoldRefused` with HOME's own words when `file` cannot be the data of a table (not `.tsv` by name, not UTF-8, a row of another width, not readable as a table);
+    return when it can. The one check of `read_tables`, run at once when a file is given, so that a refused file never stays in the list and blocks the files that come after it."""
+    _read(file, table_id or sanitize_name(file.stem) or "table", test_lab_offered=test_lab_offered)
+
+
+def read_tables(files: Sequence[Union[str, Path]], *, table_ids: Optional[Mapping[str, str]] = None, test_lab_offered: bool = False) -> List[TableInfo]:
     """Read each data file as text (all rows) and describe its columns, for the screen that asks the user which column is the id. `table_ids` maps a file path (as given) to a table id
     when the user named one. Two files that give the same table id are refused, never renamed behind the user's back."""
     given = {str(k): v for k, v in (table_ids or {}).items()}
@@ -181,10 +188,25 @@ def read_tables(files: Sequence[Union[str, Path]], *, table_ids: Optional[Mappin
         if table_id in seen:
             raise ScaffoldRefused(f"the files {seen[table_id].name} and {file.name} both give the table id '{table_id}': give one of them another table id")
         seen[table_id] = file
-        rows, suggested = _read(file, table_id)
-        columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header)) for c in suggested)
-        tables.append(TableInfo(table_id, file, rows, columns))
+        tables.append(read_file(file, table_id, test_lab_offered=test_lab_offered))
     return tables
+
+
+def read_file(file: Union[str, Path], table_id: Optional[str] = None, *, test_lab_offered: bool = False) -> TableInfo:
+    """One data file read and described, with NO rule about its table id (`table_id`, else the file name as a key, which may be empty, equal to another file's or
+    `metadata_schema`). For the screen: every file the user gave is shown, a problem with the ids is said where she can correct it, and `scaffold_tables` refuses it at Create."""
+    file = Path(file)
+    table_id = table_id if table_id is not None else sanitize_name(file.stem)
+    rows, suggested = _read(file, table_id or "table", test_lab_offered=test_lab_offered)
+    columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header)) for c in suggested)
+    return TableInfo(table_id, file, rows, columns)
+
+
+def column_note(column: ColumnInfo, rows: int) -> str:
+    """What the screen says about a column beside its proposed type (why it is text, whether every row is different, whether the name often holds an id, how many are missing).
+    A file with no row says nothing about its values."""
+    return " ".join(x for x in (column.reason, "every row has its own value" if rows and column.all_different else "", "the name often holds an id" if column.often_an_id else "",
+                                f"{column.missing} missing" if column.missing else "") if x)
 
 
 # -- the draft
@@ -219,7 +241,7 @@ def scaffold(recipe_id: str, tables: Sequence[TableChoice], joins: Sequence[Join
     if metadata is not None and metadata not in infos:
         raise ScaffoldRefused(f"the metadata is said to be the table '{metadata}', and no table has that id (the tables: {', '.join(infos)})")
     if metadata is not None and len(infos) < 2:
-        raise ScaffoldRefused("a metadata table needs at least one other table: with one file, it is a data table (D-0636)")
+        raise ScaffoldRefused("a metadata table needs at least one other table: with one file, it is a data table")
     order = [t for t in infos if t != metadata] + ([metadata] if metadata is not None else [])
     recipe_id_of = {t: (METADATA_SCHEMA if t == metadata else t) for t in order}
 
@@ -290,6 +312,64 @@ def scaffold(recipe_id: str, tables: Sequence[TableChoice], joins: Sequence[Join
     return ScaffoldResult(recipe_file, listing, recipe_id_of, tuple(notes))
 
 
+def scaffold_tables(recipe_id: str, tables: Sequence[TableChoice], out_dir: Union[str, Path], *, label: Optional[str] = None) -> ScaffoldResult:
+    """Write the draft recipe `<out_dir>/<recipe_id>.yaml` and its example-data file from the tables ONLY, no join (the step by step way, Eve 2026-12-23: the joins are added later in the
+    open recipe with "New join"). Each `TableChoice.kind` says where the table goes (D-1404): a data table in `data_schemas`; additional data (a look-up table) in
+    `additional_datasets_schemas`, with no id column and no `completion` (E07); the metadata as `metadata_schema` (one at most; its id is `metadata_schema`, whatever the file is
+    called). A recipe of source tables alone is valid; a metadata that no join lists is a problem BLUEPRINT shows and HOME's gate refuses (S11) until its join is added. Everything is
+    checked before the first byte is written; a file that is already there is never overwritten. The draft has no plot yet."""
+    out = Path(os.path.normpath(Path(out_dir).absolute()))
+    if not isinstance(recipe_id, str) or not RECIPE_ID_FORM.match(recipe_id):
+        raise ScaffoldRefused(f"{recipe_id!r} is not the form of a recipe id (letters, digits, underscore, hyphen; it is also the file name)")
+    recipe_file = out / f"{recipe_id}.yaml"
+    listing = example_data_file_of(recipe_file)
+    for existing in (recipe_file, listing):
+        if existing.exists():
+            raise ScaffoldRefused(f"{existing.name} is already in {out}: a draft never replaces a file")
+    if not tables:
+        raise ScaffoldRefused("no data file was given")
+    seen: Dict[str, Path] = {}
+    parts: List[Tuple[str, str, TableChoice, Path, List[ColumnSuggestion]]] = []      # (kind, table id, choice, file, columns)
+    for choice in tables:
+        if choice.kind not in TABLE_KINDS:
+            raise ScaffoldRefused(f"'{choice.kind}' is not a kind of table (the kinds: {', '.join(TABLE_KINDS)})")
+        file = Path(os.path.normpath(Path(choice.file).absolute()))
+        table_id = METADATA_SCHEMA if choice.kind == KIND_METADATA else _table_id(file, choice.table_id)
+        if table_id in seen:
+            what = "two files are the metadata: a recipe has only one metadata table" if table_id == METADATA_SCHEMA else \
+                f"the files {seen[table_id].name} and {file.name} both give the table id '{table_id}': give one of them another table id"
+            raise ScaffoldRefused(what[0].upper() + what[1:])
+        seen[table_id] = file
+        if choice.kind == KIND_ADDITIONAL:
+            choice = replace(choice, id_column=None)      # a look-up table takes no part in the completion of the ids: no id column (E07)
+        _, columns = _read(file, table_id, choice.null_values, choice.strip)
+        parts.append((choice.kind, table_id, choice, file, columns))
+    notes: List[str] = []
+    schemas: Dict[str, Dict[str, dict]] = {KIND_DATA: {}, KIND_ADDITIONAL: {}, KIND_METADATA: {}}
+    for kind, table_id, choice, _file, columns in parts:
+        label_of = "Metadata" if kind == KIND_METADATA else table_id.replace("_", " ").capitalize()
+        table_notes: List[str] = []
+        schemas[kind][table_id] = _build_schema(table_id, choice, columns, set(), label=label_of, recipe_table_id=table_id, notes=table_notes)
+        if kind == KIND_ADDITIONAL:
+            table_notes = [n for n in table_notes if "has no id column" not in n]
+            table_notes.append(f"Table '{table_id}' is additional data (a look-up): it takes no part in the completion of the ids, so it declares no id column.")
+        if kind == KIND_METADATA:
+            table_notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. Its join comes next.")
+        notes.extend(table_notes)
+    recipe = minimal_recipe(recipe_id, label=label, schemas=schemas[KIND_DATA], joins=None, plots={})
+    placed: dict = {}
+    for key, value in recipe.items():      # the order of the format's sections: data, metadata, additional data (the order "Add a table" keeps)
+        placed[key] = value
+        if key == "data_schemas":
+            if schemas[KIND_METADATA]:
+                placed[METADATA_SCHEMA] = next(iter(schemas[KIND_METADATA].values()))
+            if schemas[KIND_ADDITIONAL]:
+                placed["additional_datasets_schemas"] = schemas[KIND_ADDITIONAL]
+    listed = {table_id: _listed_path(file, out) for _kind, table_id, _choice, file, _columns in parts}
+    write_recipe(recipe_file, placed, data=listed)
+    return ScaffoldResult(recipe_file, listing, {table_id: table_id for _k, table_id, *_ in parts}, tuple(notes))
+
+
 def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSuggestion], key_headers: set, *, label: str, recipe_table_id: str, notes: List[str]) -> dict:
     """The schema of one table from the user's choices (the one place that makes it: a new recipe and a table added to an open recipe both come here). The id column and the join key
     columns start as text; a type the user changed is kept as written; `notes` get what a rule of the format decided."""
@@ -307,11 +387,18 @@ def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSugge
         as_text = c.header == choice.id_column or c.header in key_headers
         type_name = choice.types.get(c.header, TEXT_TYPE if as_text else c.type)
         fields[c.key] = {**c.field(), "type": type_name}      # the label and the exact header are the suggestion's (one place, `utils.field_suggest`)
+        if type_name != c.type:
+            fields[c.key].pop("format", None)      # the proposed format belongs to the proposed type only
+        if type_name in FORMAT_EXAMPLES and "format" not in fields[c.key]:
+            first, second = FORMAT_EXAMPLES[type_name]
+            notes.append(f"Table '{table}', column '{c.header}': write its format (how the {type_name} is written, for example {first} or {second}); the app does not guess it.")
+        if type_name == "Decimal":
+            notes.append(f"Table '{table}', column '{c.header}': write its scale (the number of digits after the point, for example 2); the app does not choose it.")
         if c.header in choice.types:
             notes.append(f"Table '{table}', column '{c.header}': the type is {type_name}, as you changed it (the rule proposed {c.type}).")
         elif as_text and c.type != TEXT_TYPE:
             role = "the id" if c.header == choice.id_column else "a join key"
-            notes.append(f"Table '{table}', column '{c.header}' is {role}: it starts as text ({TEXT_TYPE}), not {c.type}, so that no zero or sign is lost (an id is text, D-0225).")
+            notes.append(f"Table '{table}', column '{c.header}' is {role}: it starts as text ({TEXT_TYPE}), not {c.type}, so that no zero or sign is lost (an id is text).")
         elif c.reason:
             notes.append(f"Table '{table}', column '{c.header}' is text: {c.reason}.")
     id_key = by_header[choice.id_column].key if choice.id_column is not None else None
@@ -339,7 +426,7 @@ def table_schema(choice: TableChoice, kind: str = KIND_DATA) -> Tuple[str, dict,
         notes = [n for n in notes if "has no id column" not in n]
         notes.append(f"Table '{table_id}' is additional data (a look-up): it takes no part in the completion of the ids, so it declares no id column.")
     if kind == KIND_METADATA:
-        notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. It must be joined with a left join from a data table in tier 1 (J16), and the recipe needs another table (S10).")
+        notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. It must be joined with a left join from a data table in tier 1, and the recipe needs another table.")
     return table_id, schema, tuple(notes)
 
 

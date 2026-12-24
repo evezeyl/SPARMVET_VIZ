@@ -52,7 +52,7 @@ The keys `cache` (D-0731) and `raw_data` (D-1102: nothing reads it since a recip
 
 ## The demo deployment of December 2026
 
-`testing/deployments/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (the first recipe that passes the load gate opens; the selector is visible), the shipped recipes folder, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
+`testing/deployments/202612_demo_deployment.yaml` is for the owner's demo: app features `developer`, no default recipe (HOME opens with no recipe chosen; the selector is visible), the shipped recipes folder, and `user_data: USER_DIRECTORY/` (the simulated user directory at the repository root, git-ignored, created on demand). PROVISIONAL. Start it with:
 
 ```bash
 PYTHONPATH=. SPARMVET_DEPLOYMENT=testing/deployments/202612_demo_deployment.yaml ./.venv/bin/shiny run app/src/main.py --port 8000

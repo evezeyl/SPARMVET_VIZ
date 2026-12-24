@@ -525,7 +525,7 @@ class Migration:
             if place.kind not in ("named_t2", "named_t3"):
                 raise NotPlaced(f"place {place.id}: kind {place.kind!r} is neither named_t2 nor named_t3")
             if place.id in table_ids:
-                raise NotPlaced(f"place {place.id} has the name of a table of the recipe: one name space per recipe (D-1463); give the place another name")
+                raise NotPlaced(f"place {place.id} has the name of a table of the recipe: one name space per recipe; give the place another name")
             if place.table not in table_ids:
                 raise NotPlaced(f"place {place.id} sits in {place.table!r}, which is not a table of the recipe (after the merges)")
             if place.kind == "named_t2" and place.source_from != place.table:
@@ -533,10 +533,10 @@ class Migration:
             if place.kind == "named_t3":
                 source = self.places.get(place.source_from)
                 if source is None or source.kind != "named_t2" or source.table != place.table:
-                    raise NotPlaced(f"place {place.id}: a named T3 reads a named T2 of its own table ({place.table}); {place.source_from!r} is not one (D-1470)")
+                    raise NotPlaced(f"place {place.id}: a named T3 reads a named T2 of its own table ({place.table}); {place.source_from!r} is not one")
             if "plot" in place.take:
                 if place.kind == "named_t2" and place.table in t2_of_table:
-                    raise NotPlaced(f"place {place.id}: the table {place.table} has a tier 2, so the own steps of a plot go into a named T3, not a named T2 (D-1450)")
+                    raise NotPlaced(f"place {place.id}: the table {place.table} has a tier 2, so the own steps of a plot go into a named T3, not a named T2")
                 if place.kind == "named_t3" and place.table not in t2_of_table and not any(
                         q.kind == "named_t2" and q.table == place.table for q in self.places.values()):
                     raise NotPlaced(f"place {place.id}: a named T3 needs a named T2 in table {place.table}")
@@ -596,10 +596,10 @@ class Migration:
                     mine = [self.old_steps(plot)[i - 1] for i in chosen]
                     theirs = [self.old_steps(other)[i - 1] for i in other_chosen]
                     if mine != theirs:
-                        raise NotPlaced(f"{place.id} writes once steps that plots {plot} and {other} hold, and they are not the same (the move of D-1469 is not allowed)")
+                        raise NotPlaced(f"{place.id} writes once steps that plots {plot} and {other} hold, and they are not the same (steps are written once only when both plots hold the same ones)")
                     if self.step_texts(plot, place.take.get("steps")) != self.step_texts(other, other_chosen or None):
                         raise NotPlaced(f"{place.id} writes once steps that plots {plot} and {other} hold: the steps are the same, their texts (comments) are not, "
-                                        f"so one of the texts would be lost. Give each plot its own place in the mapping, with its own texts (D-1615); a new "
+                                        f"so one of the texts would be lost. Give each plot its own place in the mapping, with its own texts; a new "
                                         f"starter mapping (--write-mapping) does this")
                     covered.setdefault(other, []).extend(other_chosen)
         for plot_id, plot in self.plots.items():
@@ -629,7 +629,7 @@ class Migration:
             else:
                 derived = self.new_table(table)
             if mapped is not None and mapped != derived:
-                raise NotPlaced(f"plot {plot_id}: the mapping says it reads {mapped}, the rule (D-1450) says {derived}")
+                raise NotPlaced(f"plot {plot_id}: the mapping says it reads {mapped}, the rule of this move says {derived}")
             self.plot_from[plot_id] = derived
         self.tier2_place = tier2_place
 
@@ -676,7 +676,7 @@ class Migration:
             ca = plain(self.rec.follow(doc, pa[1])[1])
             cb = plain(self.rec.follow(doc, pb[1])[1])
             if ca != cb:
-                raise NotPlaced(f"{a_id} and {b_id} are not merged: their `{what}` differ (D-1462: merge only when nothing says the repeat is wanted)")
+                raise NotPlaced(f"{a_id} and {b_id} are not merged: their `{what}` differ (they are merged only when nothing says the repeat is wanted)")
         own = {"ui_label", "description", "labels", "tier2", "tier1", "ingredients", "from"}
         for key, value in pairs(a.node):
             if key.value not in own and find(b.node, key.value) is None:
@@ -724,7 +724,7 @@ class Migration:
         first, last = doc.pair_lines(b.key, b.node)
         last_blank = last + 1 if last + 1 < len(doc.starts) - 1 and not doc.line_text(last + 1).strip() else last
         doc.replace_lines(first, last_blank, [])
-        self.out.notes.append(f"{a_id} and {b_id} merged into {into} (same from, same tier 1; D-1462, D-1464)")
+        self.out.notes.append(f"{a_id} and {b_id} merged into {into} (same from, same tier 1)")
 
     # -- writing the named places
     def places_of(self, table_id: str, kind: str) -> List[Place]:
@@ -928,7 +928,7 @@ class Migration:
         for i, (pa, ia, sa) in enumerate(steps_of):
             for pb, ib, sb in steps_of[i + 1:]:
                 if pa != pb and sa == sb and self.places[pa].table == self.places[pb].table:
-                    self.out.repeats.append(f"step {ia} of {pa} and step {ib} of {pb} are the same step, written twice (D-1428)")
+                    self.out.repeats.append(f"step {ia} of {pa} and step {ib} of {pb} are the same step, written twice")
 
 
 def include_text(doc: Doc, tier: OldTier) -> str:

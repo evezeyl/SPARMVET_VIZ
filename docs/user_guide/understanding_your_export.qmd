@@ -5,17 +5,17 @@ subtitle: "What those long strings of letters and numbers in your README mean â€
 
 ## What is an export bundle?
 
-When you click **Export Bundle** in the Export panel, SPARMVET_VIZ always produces a self-contained archive: your plots, your data at each tier, and a record of every audited decision you made and why.
+When you click **Export Bundle** in the Reproducibility bundle panel, SPARMVET_VIZ always produces a self-contained archive: your plots, your data at each tier, and a record of every audited decision you made and why.
 
 The export shows what you see. The plots and tables in the archive are the Result, exactly like the Result plot in the app: each plot is drawn from the table of the place it reads (a table, a named T2 or a named T3), the same table the app uses; that table is in the archive as a file, and the report says which file under each plot. Steps you have sent to audit (a filter, an exclusion or a column drop with a reason, for example to remove poor quality data) are always applied to the exported plot and its data, and the table with them is saved beside the original as `..._audited.tsv`. Filters you only tried while exploring are never exported.
 
 **There is no separate audited recipe file.** Your audit steps are listed in `audit_steps.yaml`, in the README and in the report (what each step did, where it was written, why, how many rows and samples it removed, which plots it changes and the date), and they are in the session part of the bundle (below). The app builds the audited tables and plots from your session's own copy of the template and your audit steps; it never writes a recipe with the audit steps inside. A recipe that holds audit steps is refused in the recipes folder, in BLUEPRINT, and at import. See [the audit pipeline](audit_pipeline.qmd).
 
-**Every bundle holds your whole session, and so your raw data files.** The folder `session/<session id>/` of the bundle is the session exactly as the app keeps it: the register, the copy of your template as the session works on it (unchanged, with no audit step), the data files and every save of your audit steps, each with its checksum, and a copy of the audit log and of the log of the ids. There is no tick box: the bundle is always whole, and it can always be imported again as a session (see [Importing an export](#importing-an-export) below). Because the data files are in it, check that they may be shared before you send the bundle on (the Export panel says so beside the button).
+**Every bundle holds your whole session, and so your raw data files.** The folder `session/<session id>/` of the bundle is the session exactly as the app keeps it: the register, the copy of your template as the session works on it (unchanged, with no audit step), the data files and every save of your audit steps, each with its checksum, and a copy of the audit log and of the log of the ids. There is no tick box: the bundle is always whole, and it can always be imported again as a session (see [Importing an export](#importing-an-export) below). Because the data files are in it, check that they may be shared before you send the bundle on (the Reproducibility bundle panel says so beside the button).
 
 ## What is in the zip
 
-The zip holds one folder, named with the date, the time and your user name. In it:
+The zip holds one folder, named with the date, the time and the label you typed. In it:
 
 | File | What it is |
 |---|---|
@@ -290,4 +290,4 @@ Differences are not errors â€” they are informative. They tell you exactly which
 
 The fingerprints use the SHA-256 algorithm, a widely-used cryptographic hash function. It produces a 64-character hexadecimal string. The same input always produces the same output; no two meaningfully different inputs have ever been found to produce the same output (this is called collision resistance).
 
-For the full technical specification of how these hashes are computed, see the [developer reference: ADR-066](../foundations/reproducibility_hash_schema.qmd).
+For the full technical specification of how these hashes are computed, see the [developer reference: the hashes of an export](../foundations/reproducibility_hash_schema.qmd).

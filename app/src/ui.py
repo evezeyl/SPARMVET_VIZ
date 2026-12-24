@@ -1,11 +1,11 @@
 # @deps
 # provides: app_ui (Shiny UI definition, page_fillable layout)
-# consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20)
+# consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20), app/testlab/screen.py (testlab_ui: the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumes: app/src/www/guide_window.js (the movable guide window), app/handlers/recipe_guide_handlers.py (guide_window_ui)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
-# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
+# consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/keep_click.js (STRIP-CLICK-1: a click made while a control of HOME is drawn again is kept), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
 # consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
@@ -89,6 +89,23 @@ def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
     return tab_icon_src or logo_src or NO_ICON
 
 
+def _testlab_screen() -> list:
+    """The CENTRE of the user space TEST_LAB (slices TL9a and TL9b): only the tool that is open in the menu of the left panel. "Prepare and check files" and the other tools (Dummy data, Anonymise)
+    are each in the page once, shown by a conditional panel, so what a user did in one stays when she uses another. Positive inclusion: no element when `test_lab_enabled` is off (ADR-071)."""
+    if not bootloader.is_enabled("test_lab_enabled"):
+        return []
+    from app.testlab.screen import other_tools_ui, testlab_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_ui("tl"), *other_tools_ui(), class_="theater-container-main")]
+
+
+def _testlab_menu() -> list:
+    """The LEFT panel of TEST_LAB: the accordion menu of its tools, mounted once in the frame's left panel below the panels the sidebar file lists (the alerts come first, item 335). Same gate as the centre."""
+    if not bootloader.is_enabled("test_lab_enabled"):
+        return []
+    from app.testlab.screen import testlab_menu_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.TEST_LAB}'", testlab_menu_ui("tl"), class_="px-2")]
+
+
 def _blueprint_screen() -> list:
     """The BLUEPRINT screen (slice BP-S18), mounted once in the page and shown only in the user space BLUEPRINT (a conditional panel on the navigation value). It replaces the
     old screen at once (Eve's answer to question 233): the old one is no longer mounted. Positive inclusion: no element when `blueprint_enabled` is off (ADR-071). It stays
@@ -161,6 +178,8 @@ app_ui = ui.page_fillable(
         # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
         ui.tags.script(home_return.data_script(frame_widths.HOME)),
         ui.tags.script(src=_versioned("/return_state.js")),
+        # a choice clicked while the server draws "Table to view", the source table list or "All rows" again is put on the new control (STRIP-CLICK-1)
+        ui.tags.script(src=_versioned("/keep_click.js")),
         # HOME keeps what the user looks at when she switches between Exploration and Audit: the block at the top of the view stays at the same distance from the top (HOME-AUDIT-ENTRY-MOVE part 1, D-1488)
         ui.tags.script(src=_versioned("/scroll_keep.js")),
     ),
@@ -199,6 +218,7 @@ app_ui = ui.page_fillable(
                 ),
                 ui.div(
                     ui.output_ui("sidebar_tools_ui"),
+                    *_testlab_menu(),      # after the panels of the sidebar file: the Alerts are the first accordion under the chooser in every user space (item 335)
                     class_="flex-grow-1 overflow-auto"
                 ),
                 class_="h-100 w-100 d-flex flex-column"
@@ -221,6 +241,7 @@ app_ui = ui.page_fillable(
                 ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
                 ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                 ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                *_testlab_screen(),
                 ui.output_ui("dynamic_tabs"),
                 *_blueprint_screen(),
                 class_="central-theater p-0 bg-transparent h-100",
@@ -248,6 +269,7 @@ app_ui = ui.page_fillable(
                     ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
                     ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                     ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                    *_testlab_screen(),
                     ui.output_ui("dynamic_tabs"),
                     *_blueprint_screen(),
                     class_="central-theater p-0 bg-transparent h-100"

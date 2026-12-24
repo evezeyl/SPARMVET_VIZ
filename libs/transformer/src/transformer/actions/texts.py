@@ -103,7 +103,7 @@ PARAMETER_HELP: Dict[str, Dict[str, str]] = {
     },
     "polars_cast": {
         "columns": "The columns whose values change type.",
-        "dtype": "The type the values get, for example text, whole number, decimal number, true/false or date.",
+        "dtype": "The type the values get, for example text, whole number, decimal number, true/false or date. A column of text is not turned into a date or a time here: declare the column as a date with its format, or add a column with str.to_date and a format.",
         "strict": "On: a value that cannot be converted stops the step with an error. Off: it becomes a missing value, silently.",
         "wrap_numerical": "On: a number outside the range of the new type, too large or negative, wraps round: for example 300 as a type that holds 0 to 255 becomes 44, and -1 becomes 255. Off: such a number is invalid, which is an error when strict is on and a missing value when strict is off. Turning it on changes values, so use with care.",
         "target_column": _TARGET,

@@ -20,7 +20,7 @@ from typing import Any, Dict
 import polars as pl
 
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS, register_action
-from transformer.actions.polars_calls import (FRAME, NOT_EXPOSED, OVERRIDE, PICKER, REQUIRED, _checked, _formula, _frame,
+from transformer.actions.polars_calls import (FRAME, NOT_EXPOSED, OVERRIDE, PICKER, REQUIRED, _checked, _formula, _frame, _refuse_years_not_written,
                                               _schema)
 from utils.errors import TransformationError
 
@@ -147,13 +147,14 @@ def _remove_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     names = lf.collect_schema().names()
     predicates = []
     for text in clean["predicates"]:
-        predicate = _formula(text)
+        predicate = _formula(text, lf.collect_schema())
         _require_columns("polars_remove", predicate.meta.root_names(), names)
         dtype = lf.select(predicate.alias("_predicate")).collect_schema()["_predicate"]
         if dtype != pl.Boolean:
             raise TransformationError(f"step polars_remove: the predicate {text!r} is not a true/false condition (it gives {dtype}), so it would remove rows by accident",
                                       tip="Write a comparison, for example pl.col('a') > 0")
         predicates.append(predicate)
+    _refuse_years_not_written("polars_remove", lf, clean["predicates"], lf.collect_schema())
     return lf.remove(*predicates)
 
 

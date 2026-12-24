@@ -98,8 +98,6 @@ def format_errors_block(errors: Iterable[DeploymentError], header: str | None = 
         + ("\n\n".join(e.format() for e in items))
         + sep
         + "Fix the errors above and restart. The app cannot start in a contradictory state.\n"
-        + "(See ADR-077 for the no-silent-suppression rule and ADR-078 for the\n"
-        + " diagnostic-error discipline that produced this output.)\n"
     )
 
 

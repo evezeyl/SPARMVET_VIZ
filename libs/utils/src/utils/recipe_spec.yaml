@@ -84,7 +84,7 @@ elements:
       ui_label: {kind: text, help: "The name of the column shown in the app"}
       categories: {kind: text_list, help: "The levels of an Enum, in their order"}
       precision: {kind: whole_number, help: "The number of digits of a Decimal"}
-      scale: {kind: whole_number, help: "The number of digits after the point of a Decimal"}
+      scale: {kind: whole_number, help: "The number of digits after the point of a Decimal; required for a Decimal (FD08)"}
       format: {kind: text, help: "How a date or a time is written in the file, for example %Y-%m-%d"}
       time_unit: {kind: text, help: "The unit of a Datetime: ns, us or ms"}
       time_zone: {kind: text, help: "The time zone of a Datetime, for example Europe/Oslo"}
@@ -230,7 +230,7 @@ choice_sources:
   polars_text_types: "the Polars types a text file can hold (utils.polars_types.text_dtype_names)"
   recipe.tables: "the ids of the tables of the recipe (data_schemas, additional_datasets_schemas, metadata_schema)"
   recipe.tables_and_joins: "the ids of the tables and of the joins of the recipe"
-  recipe.places: "the ids of the tables, the joined tables, the named places of tier 2 and the named places of tier 3 of the recipe (one name space, D-1463)"
+  recipe.places: "the ids of the tables, the joined tables, the named places of tier 2 and the named places of tier 3 of the recipe (one name space)"
   catalogs.themes: "the themes of the plot registry (the checker's catalogues)"
   catalogs.components: "the plot components of the plot registry (the checker's catalogues)"
   gallery.terms: "the terms of each axis (gallery.terms of this file)"
@@ -276,9 +276,9 @@ renamed:
     join_manifests: "joins"  # audit:allow-old-word
   info:
     display_name: "ui_label"
-    label: "ui_label (the recipe's one name: the HOME banner and the lists show it; D-0410)"
-    name: "ui_label (the recipe's one name: the HOME banner and the lists show it; D-0410)"
-    ui_title: "ui_label for the name; a longer text goes in description, shown in the Info panel (D-0410)"
+    label: "ui_label (the recipe's one name: the HOME banner and the lists show it)"
+    name: "ui_label (the recipe's one name: the HOME banner and the lists show it)"
+    ui_title: "ui_label for the name; a longer text goes in description, shown in the Info panel"
   schema:
     label: "ui_label"
     info: "removed: write description (what the table is) and comment (why) on the schema"
@@ -301,11 +301,11 @@ renamed:
     recipe: "steps"
   group:
     label: "renamed ui_label (the short name of the tab, of the lists and of the report)"
-    ui_title: "removed: the report uses ui_label, the same name as the tab (D-0409); a longer text goes in description"
+    ui_title: "removed: the report uses ui_label, the same name as the tab; a longer text goes in description"
   plot:
     info: "description"
     label: "renamed ui_label (the short name of the tab, of the lists and of the report)"
-    ui_title: "removed: the report uses ui_label, the same name as the tab (D-0409); the figure title is written in a labs layer (its title argument)"
+    ui_title: "removed: the report uses ui_label, the same name as the tab; the figure title is written in a labs layer (its title argument)"
     family: "taxonomy on the plot entry"
     pattern: "taxonomy on the plot entry"
     difficulty: "taxonomy on the plot entry"
@@ -326,7 +326,7 @@ old_shapes:
     steps: "write tier1 directly in the join as a mapping with steps: [...] (and an optional data_engine), and its named places under tier2 and tier3; there is no steps container now"
   plot:
     spec: "write the content of the plot (mapping, layers, theme, palette, ...) and its from directly in the plot entry; there is no spec key now"
-    title: "removed from the plot (D-0253): write the figure title in a labs layer (its title argument); the name used by the report is ui_label"
+    title: "removed from the plot: write the figure title in a labs layer (its title argument); the name used by the report is ui_label"
 
 # The keys of the form before `from:` (D-1424 to D-1426, D-1454; study from_keyword_2026-12 section 6, words PROVISIONAL): refused with the code and
 # what to write now. `{value}` is the value written, `{table}` the table the plot reads and `{named_place}` the kind of named place its steps belong in
@@ -338,8 +338,8 @@ from_forms:
   plot:
     target_dataset: {code: F02, text: "`target_dataset` is now `from:`", fix: "write from: {value}"}
     reads: {code: F02, text: "`reads` is now `from:`", fix: "write from: {value}"}
-    tier3: {code: F06, text: "Plot {plot} holds data steps. A plot only draws (D-1426)", fix: "move them into {named_place} of {table} and set from: to it"}
-    steps: {code: F06, text: "Plot {plot} holds data steps. A plot only draws (D-1426)", fix: "move them into {named_place} of {table} and set from: to it"}
+    tier3: {code: F06, text: "Plot {plot} holds data steps. A plot only draws", fix: "move them into {named_place} of {table} and set from: to it"}
+    steps: {code: F06, text: "Plot {plot} holds data steps. A plot only draws", fix: "move them into {named_place} of {table} and set from: to it"}
 
 # Tombstones of removed keys (rules_legacy_management.md section 2c): a key that did nothing was dead code and is removed from the
 # structure (D-0220); the checker refuses it with this text. "expires" is a distance, not a phase number: the removal task is made

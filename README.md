@@ -109,7 +109,7 @@ Each library is independently installable and usable without the UI layer. If yo
 - [**transformer**](./libs/transformer/): The central wrangling and assembly engine (DataWrangler, DataAssembler).
 - [**viz_factory**](./libs/viz_factory/): Graphical composition and Plotnine orchestration.
 - [**viz_gallery**](./libs/viz_gallery/): Gallery persistence layer — bundles, index, example governance.
-- [**test_lab**](./libs/test_lab/): AquaSynthesizer for synthetic test data, data analysis recipe bootstrapping, and reconciliation.
+- [**test_lab**](./libs/test_lab/): preparing and checking files, synthetic test data and anonymisation.
 - [**utils**](./libs/utils/): Configuration loading, hashing, and shared utilities. **Base layer** — may be imported by any domain lib.
 - [**connector**](./libs/connector/): Deployment resolution and data-source adapters (ADR-048, Phase 23).
 - [**blueprint_arch**](./libs/blueprint_arch/): Blueprint Architect pure-Python logic (TubeMap mapper, data analysis recipe navigator). Headless-safe — usable in CLI tools and export handlers without Shiny.
@@ -129,7 +129,7 @@ SPARMVET is designed to be deployed in different contexts — from a read-only p
 | **Import** | Upload metadata or full data mapped to the data analysis recipe |
 | **Gallery** | Browse chart example templates |
 | **Blueprint Architect** | Inspect and design data analysis recipe lineage |
-| **Test Lab** | Generate synthetic data and scaffold data analysis recipes |
+| **Test Lab** | Prepare and check files, Dummy data, Anonymise |
 
 ### Non-negotiable rule: full audit trail in every export
 

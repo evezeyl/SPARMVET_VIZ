@@ -31,9 +31,9 @@ SKIP_PARTS = frozenset("tests build .venv __pycache__ node_modules".split())
 # S5 corrected audit_run.py (place_steps) and view_badge.py (it reads no steps any more); orchestrator.py, app/shared/build.py and table_keys.py are the work of S6 and the key worker, not corrected here
 # file (relative to the project root) -> (number of direct reads or writes of the key, why that file may do it)
 ALLOWED = {
-    "libs/utils/src/utils/recipe_tiers.py": (7, "the helper module itself (read in the file, S7 pass): strips the audit steps (`without_audit_steps`, lines 155-156), judges the shape of a body (172), reads the steps of a named place (`place_steps`, 268) and asks whether a table has a named T2 with steps (306); its readers use a key held in a variable"),
+    "libs/utils/src/utils/recipe_tiers.py": (7, "the helper module itself (read in the file, S7 pass): strips the audit steps (`without_audit_steps`, lines 151-152), judges the shape of a body (172), reads the steps of a named place (`place_steps`, 268) and asks whether a table has a named T2 with steps (306); its readers use a key held in a variable"),
     "libs/utils/src/utils/audit_copy.py": (2, "the audit copy checks that a place it adds a step to is written with a list of steps, and writes an audit step at the end of that list (`_append`); every other reading of a place goes through `recipe_tiers.place_steps`"),
-    "libs/utils/src/utils/recipe_check.py": (9, "the checker judges the SHAPE of a tier body and of a named place (is `steps` there, empty or a list; the join and tier 1 steps it walks for J-codes); it does not run steps"),
+    "libs/utils/src/utils/recipe_check.py": (10, "the checker judges the SHAPE of a tier body and of a named place (is `steps` there, empty or a list; the join and tier 1 steps it walks for J-codes, and the tier 1 steps of a right table that `_types_after_tier1` walks to know the column types a join brings in, for ST18: the whole list as written, audit steps included); it does not run steps"),
     "libs/transformer/src/transformer/data_wrangler.py": (1, "`DataWrangler.tier_steps` is the engine's own validated reading of a tier body: it checks the shape, refuses the removed `audit_steps` key, returns the steps in run order"),
     "libs/utils/src/utils/recipe_factory.py": (2, "writes the author's list of a recipe it builds (a writer, not a reader)"),
     "libs/viz_gallery/src/viz_gallery/example_recipe.py": (1, "reads back the author's list of a gallery example recipe it has just built (a gallery recipe has no audit list)"),
@@ -44,8 +44,6 @@ ALLOWED = {
     "libs/utils/src/utils/recipe_branch.py": (1, "the branch actions EDIT a recipe's text: `_steps_place` reads the steps written in the tier that steps are copied from or to (to know whether to add the list or to insert into it); it runs nothing (BP-S12a)"),
     "app/blueprint/screen_model.py": (2, "the new BLUEPRINT screen EDITS a recipe's text: `_tier_edit_for_new` adds a step to the author's `steps` list of a tier 1 or of a named place (or adds the key); it does not run steps"),
     "app/modules/data_analysis_recipe_validator.py": (5, "reads the steps of an UPLOADED fragment file (an author's file): the checker refuses audit keys there"),
-    "libs/id_reconciliation/src/id_reconciliation/data_structures.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
-    "libs/id_reconciliation/src/id_reconciliation/id_transformation.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
 }
 
 # files that RUN, follow or count the steps of a tier -> {helper name: the number of CALLS of it in the file}. The count is exact: a site that is dropped, or switched to
@@ -60,9 +58,8 @@ MUST_USE_THE_HELPER = {
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
     "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 3},   # read in the file (S7 pass): the steps of a place (702), and the tier 1 steps of a table or join (723, 797)
-    "libs/utils/src/utils/recipe_tiers.py": {"step_list": 3},   # read in the file (S7 pass): `tier2_steps` of a join and of a table (327, 330) and `tier3_steps` of a plot entry (363)
     "libs/utils/src/utils/join_keys.py": {"step_list": 2},
-    "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 2},   # `base_of` and the check that the copy minus the audit steps equals the original
+    "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 3},   # `base_of`, `restored`, and the original side of the integrity check (both sides of the comparison are without audit steps)
 }
 
 
@@ -147,7 +144,7 @@ def test_the_call_counter_sees_through_an_alias_on_import():
 
 @pytest.mark.parametrize("name", sorted(MUST_USE_THE_HELPER))
 def test_the_files_that_run_follow_or_count_steps_call_the_helper_as_often_as_named(name):
-    """A reader that RUNS or follows the steps of a tier must reach the audit steps: it calls the helper (`step_list`, `tier2_steps`, `tier3_steps`, `tier_steps`, or the two
+    """A reader that RUNS or follows the steps of a tier must reach the audit steps: it calls the helper (`step_list`, `place_steps`, `tier_steps`, or the two
     lists apart where the audit parts are kept apart) at EVERY site. The count per file is exact, so a dropped site, or one switched to the author's steps, fails."""
     calls = _calls(ROOT / name)
     wrong = {helper: (calls.get(helper, 0), wanted) for helper, wanted in MUST_USE_THE_HELPER[name].items() if calls.get(helper, 0) != wanted}

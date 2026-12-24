@@ -19,7 +19,7 @@ number (whole or decimal with a point), date (YYYY-MM-DD, with an optional time)
 the id column is not compared for kinds (an id is text everywhere, D-1181); the `batch` column is the last column; the output is tab-separated UTF-8 with LF (`change_tables.tsv_bytes`);
 the name of the log file; an empty row is one whose cells are all empty after the trim of `test_lab.reading.automatic` (the trim only decides, the cells are written as read).
 
-No Shiny, no `ingestion`, no `id_reconciliation`; no clock and no random value: the same files give the same bytes (D-1248).
+No Shiny, no `ingestion`; no clock and no random value: the same files give the same bytes (D-1248).
 
 Step B (TB2), on the cleaned combined files (order E, D-1254): `read_combined` reads them (each with the `batch` column and the id column); `analyse` lists the repeated ids
 (an id in two or more batches, read from the `batch` column, D-1238; an id repeated inside one batch is not a repeat), the look-alike ids (strong: "same"; the others:

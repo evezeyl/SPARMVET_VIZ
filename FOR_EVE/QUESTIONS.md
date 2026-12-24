@@ -1153,6 +1153,72 @@ Questions 1 to 5 of the coordinator's page:
 
 **414 (records, at the usage limit):** Her answers (Eve, 2026-12-23): the slider of 413 starts at 0.7; the old task "check a recipe when you choose it" (CHECK-ON-SELECT) is closed. The coordinator ensures no work is lost when the usage limit is reached; she uses the free reset when work is blocked and asks for a resume by hand.
 
+**415 (repository hygiene) A hygiene skill for the current app:** Her answer (Eve, 2026-12-23): yes; the coordinator uses the draft hygiene skill and the research of the refactoring folder as a model and adapts them to the needs of this app; the original in the refactoring folder is not modified.
+
+**416 (release tests) The password of the Windows test machine is in the repository:** Found by her (Eve, 2026-12-23). Her instruction: a new sandbox is made whose password is hidden and kept on her computer, and it is said that a fix for this was applied. Added by her: the commits say that the old test machine is gone; this kind of leak is to be prevented, even if the risk is low.
+
+**417 (HOME; follows 409) Numbers changed when the file is read:** Her answer (Eve, 2026-12-23): option a, a Decimal column must state the number of decimals in the recipe, and a value that does not fit is refused with its column and value.
+
+**418 (BLUEPRINT and recipes; follows 409) A date converted inside a formula or a type step:** Her answer (Eve, 2026-12-23): option a, the same rule everywhere, refused without a stated format.
+
+**419 (follows 409, 417, 418; BLUEPRINT and HOME) Where the reading rules are enforced:** Her instruction (Eve, 2026-12-23): these rules are enforced in BLUEPRINT, and the check of a recipe before it is used in HOME enforces them too.
+
+**420 (recipes; ResFinder lines with NaN, the coordinator's question) :** Her answer (Eve, 2026-12-23): ResFinder never writes NaN; because its results are not complete for all the ids of the data, a processing step adds the missing ids to the ResFinder results and says how to fill the fields. So the solution is in how the recipe is used: it adds the missing results so that all ids are in all results. READING, flagged (mine): such lines are added lines ("ran, no hit" or what the recipe says), not lost values; whether the step she means is the app's completion of the ids or a step before the app is to be confirmed.
+
+**421 (recipes; tie between two equally good hits) :** Her answer (Eve, 2026-12-23): (1) yes, PlasmidFinder follows the same tie rule as ResFinder. (2) Hits are compared on identity and overlap; a missing accession number would be strange, since a hit is a comparison with an existing allele that should have one. READING, flagged (mine): a hit without an accession is not expected; the accession step of the tie rule (D-0111, her decision of 16 November) stays; whether such a hit should also be reported is being asked.
+
+**422 (recipes; a hit without an accession) :** Her answer (Eve, 2026-12-23): option A, left as built (it loses a tie); the recipe guide says that an empty accession is not expected. No warning.
+
+**423 (running the work) Quota until Saturday:** Her instruction (Eve, 2026-12-23): the limit was reached and reset; about double the usual use is available and the next reset is Saturday at 15:00; the quota is to be used as fully as possible until then, to finish as much as possible of the app.
+
+**424 (running the work) Tonight without questions:** Her instruction (Eve, 2026-12-23): the coordinator works on what needs no answer from her; where that is not enough, it does the repository hygiene. She reviews the waiting questions on the morning of 2026-12-24.
+
+**425 (HOME and BLUEPRINT; recipe advice, removal note, lineage mark; typed in the coordinator chat) :** Her answers (Eve, 2026-12-23): (a) the advice about a recipe is shown in BLUEPRINT and not in HOME; (b) the general advice to remove ids as early as possible in an audit goes into the help of HOME, as good practice; (c) the author of a recipe acts on an advice, or explains it in the guide of the recipe; (d) the note about the removed sample could be better; (e) the mark "shown" on the lineage map does not say clearly which table it belongs to. (d) and (e) are not closed: she has not yet judged the corrected pictures. Also: two long test runs at the same time are allowed until Saturday 2026-12-26 15:00, monitored; she says when she needs the computer.
+
+**426 (recipes; theme "void", the coordinator's question 12a) :** Her answer (Eve, 2026-12-24): option A, the plot is drawn as the recipe says (no axis numbers added). Condition: recipes of ours that use this theme are to be corrected. Checked: no recipe file, Gallery example or configuration of the repository uses it, so nothing to correct.
+
+**427 (HOME, Audit mode; lineage map and the note after removing samples) :** Her answer (Eve, 2026-12-24): option B. The map is good as it is (the "shown" mark is clear): merge. The note is then improved. READING, flagged: the part to improve is "Not checked", which should name the figures that were not checked and say why.
+
+**428 (recipes and plots; a weight that a trend line ignores, the coordinator's question 13) :** Her answer (Eve, 2026-12-24): option A, with the small fix for `lm`, and re-evaluate at a new release of the plot library. READING, flagged: a weighted `lm` without a formula is made to use the weight (the library has a one-letter fault); wherever a weight would still be ignored (other methods, and "auto") the recipe is refused and the message says why and what to write; no upgrade now; at the next release this is checked again (a test that says when it changes). Facts read in the source: the fault is in 0.15.4 and in 0.15.9, fixed in the unreleased development code; `loess` uses the weight.
+
+**429 (plots; large data that stops the app, the coordinator's question 29) :** Her answer (Eve, 2026-12-24): option A (refuse above a limit). The limit for large data can be adjusted in the configuration settings of the app, because it depends on the computer. READING, flagged: it belongs in the deployment file (a property of the machine). Default value (her answer, same day): 50 000 rows in one group. READING, flagged: calculating in blocks is kept as a later task of low priority.
+
+**430 (demo recipe; new demo data, item 382, choice 1 of 3: the sample ids) :** Her answer (Eve, 2026-12-24): option A, new invented sample ids. Whether today's ids are real internal numbers was not answered.
+
+**431 (demo recipe; new demo data, choice 2 of 3: the reference entries) :** Her answer (Eve, 2026-12-24): option A, real public reference entries (sequence types with their alleles, gene names and accessions, plasmid names), listed with source, date and licence; the licences are read before publication. Sequence type 22 appears in the data.
+
+**432 (demo recipe; resistance heatmap, items 383 and 384, choice 3 of 3) :** Her answer (Eve, 2026-12-24): option B. Genes whose drugs are only in the second phenotype column (qacE, sitABCD) get their category from it for the heatmap only; the multi-resistance count stays as today. The two-category gene case is tested on a small made table, not shown in the demo (the guide says so).
+
+**433 (BLUEPRINT; sessions, page 1 of the plan) :** Her answer (Eve, 2026-12-24): yes, the plan is good (after asking whether an existing session can be continued: it can, with Open). READING, flagged: building starts after closing and hygiene (401). The three choices of the page are asked separately.
+
+**434 (BLUEPRINT; what the Claude helper is sent, long conversations, choice 1 of the sessions plan) :** Her answer (Eve, 2026-12-24): not decided; a study first. Goal: the helper makes, or helps make, recipes with good data science, efficiently and with as few tokens as possible; context is kept; work can take more than one day and needs rounds of refining and testing. First list all the constraints, then study how to reach the goal within them: subscription or API key; the rules and agent instructions; what is stored in the session; work that is not done at once; the caching of context.
+
+**435 (BLUEPRINT; a readable report of the conversation, choice 2 of the sessions plan) :** Her answer (Eve, 2026-12-24): option A only: the session export also holds the full conversation (not a summary) as a readable page; no separate save button.
+
+**436 (BLUEPRINT; removing one message of the conversation, choice 3 of the sessions plan) :** Her answer (Eve, 2026-12-24): option B: one message at a time can be removed; its place says that a message was removed and when. The screen says that this takes back neither what was already sent to Claude nor copies already exported. This refines items on the export holding the whole conversation. CHANGED the same day: see 437.
+
+**437 (BLUEPRINT; removing one message of the conversation, changes 436) :** Her answer (Eve, 2026-12-24): option A, not B: no message is removed; the conversation goes only with the session. She may revise this later.
+
+**438 (BLUEPRINT; a session whose change history was cut off, the coordinator's question 3d) :** Her answer (Eve, 2026-12-24): option A: it opens read-only, says that the last change may be incomplete, and offers to save it as a new session.
+
+**439 (BLUEPRINT; a data file name the import cannot take, the coordinator's question 3e) :** Her answer (Eve, 2026-12-24): option A: the session export refuses and names the file; nothing is renamed.
+
+**440 (BLUEPRINT and HOME; rows a plot does not draw, the coordinator's question 4 point 1) :** Her answer (Eve, 2026-12-24): yes. The app never decides what an empty value means: the recipe maker does. BLUEPRINT shows under the plot preview the line and "Show these rows", and the maker changes the recipe (null_values, fill, drop, na_rm); no audit step in BLUEPRINT (added to the places decided on 18 December). HOME in Audit mode: the line, "Show these rows" and the removal button, a step only with a reason, written with a new filter condition "has a value". Export report and Gallery: the sentence only.
+
+**441 (reading data; what an empty cell means) :** Her answer (Eve, 2026-12-24): option B: an empty cell means "no value" only if the recipe says so ("" in null_values); with an empty list it stays an empty text. READING, flagged: our recipes get "" added so that no result changes, and a recipe without it gets a visible warning when its data has empty cells.
+
+**442 (BLUEPRINT; the Claude helper: constraints and requirements, item 434) :** Her answer (Eve, 2026-12-24): the model can be chosen and changed. A user logs in with their own Claude plan through the command line, only if Anthropic allows it, or brings their own API key; her plan and her key are never shared with the app's other users, and this must be clear. A deployment can switch the helper off (also the way for computers without internet). Dummy data is offered and encouraged for what is sent. The faults found must be fixed. Not answered: which of the other lines marked as her decisions the study may reopen.
+
+**443 (BLUEPRINT; whose plan and key the Claude helper uses, and the model) :** Her answer (Eve, 2026-12-24): the model is chosen in the app. Each user uses their own plan and brings their own API key. A deployment never gives a key that is shared by all: that is a no. This changes the earlier design in which a deployment can provide its own key.
+
+**444 (BLUEPRINT; the helper study, step 2) :** Her instruction (Eve, 2026-12-24): start the study. It includes what needs to be sent with each question; perhaps the whole recipe is needed, but that has to be established, not assumed.
+
+**445 (plots; values the axis has no place for, the coordinator's question 4 point 2) :** Her answer (Eve, 2026-12-24): no false plot is drawn. A plot with such values (0 on a log axis, infinite values) is refused. BLUEPRINT: the message names the column, the number of rows and the fixes in the recipe (another axis such as symlog or sqrt; a filter step; a step that replaces the value). HOME: refused the same way, with "Show these rows" and the removal button, so an audit step with a reason lets the plot be drawn.
+
+**446 (plots; bars lost by axis limits and hidden by a zoom, the coordinator's question 4 point 3) :** Her answer (Eve, 2026-12-24): option B: a plot that loses a bar to the axis limits is refused; and as good practice the axes are drawn from the data, because fixed axes lead to these problems. READING, flagged: a zoom gets a sentence; no removal button for this case; fixed numeric axis limits get an advice in BLUEPRINT and a line in the guidance for recipe makers (not refused as long as nothing is lost). Checked: no shipped recipe or Gallery example fixes numeric axis limits (one sets the order of categories).
+
+**447 (HOME, Audit mode; the Restore guarantee, item 353) :** Her answer (Eve, 2026-12-24): option A: the rule (an audit step is accepted only if a saved session brings it back) is written in the design page and the guardrail page. It is retested for each app version, and the guarantee is noted as holding per app version.
+
 
 
 

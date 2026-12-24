@@ -1,7 +1,7 @@
 """BLUEPRINT takes the same data files as HOME: judged by the file NAME, only `.tsv` (D-1000; owner's answer 2026-12-20, no check of the content).
 
 Three entries are tested: "New recipe from data files" (`UploadedFiles.add`), "Add a table" (`ScreenModel.add_table`) and "Data file for a table" (`ScreenModel.add_data_file`).
-Each gives, for a `.csv`, a `.txt` and a `.TSV`, the sentence of HOME's `file_check` (`name_refusal`, the rule `check_file` uses), and a refused file changes nothing.
+Each gives, for a `.csv`, a `.txt` and a `.TSV`, the sentence of `file_check.name_refusal` (the rule `check_file` uses), and a refused file changes nothing.
 One test puts the same list of names to HOME's `check_file` and to BLUEPRINT: the verdicts are equal.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_tsv_only.py -q
@@ -109,7 +109,8 @@ def test_a_name_with_no_table_is_still_refused_whatever_the_name(tmp_path):
 
 
 def test_home_and_blueprint_give_the_same_verdict_for_the_same_names(tmp_path):
-    """HOME's `check_file` (the file is a good tsv) and BLUEPRINT's two entries agree on every name; the sentence is the same word for word."""
+    """HOME's `check_file` (the file is a good tsv) and BLUEPRINT's two entries agree on every name. The sentence is the one rule's, but BLUEPRINT has no dataset and no Data Import
+    panel, so it does not use those two words (HOME's sentence is unchanged)."""
     m = _model(tmp_path)
     table = m.tables()[0]
     for i, name in enumerate(SAME_AS_HOME):
@@ -128,5 +129,6 @@ def test_home_and_blueprint_give_the_same_verdict_for_the_same_names(tmp_path):
             up.close()
         added = m.add_data_file(table, name, TSV)
         copy = added.text if isinstance(added, Refused) else ""
-        assert (home.error, home.error) == (new_recipe, copy), name
+        assert new_recipe == copy == (name_refusal(name) or ""), name
+        assert "dataset" not in new_recipe and "Data Import" not in new_recipe, name
         assert bool(home.error) == (name not in ("amr.tsv", "amr.TSV", "amr.Tsv")), name

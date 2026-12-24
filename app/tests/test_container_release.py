@@ -77,7 +77,7 @@ def test_the_image_holds_the_files_of_the_zip_and_only_its_own_few_more(containe
 def test_what_must_not_ship_is_not_in_the_image_context(container_stage):
     shipped = files_of(container_stage)
     assert not [f for f in shipped if "/tests/" in f or f.startswith(("app/tests", "testing/", ".claude", "FOR_EVE", "tmpAI", "USER_DIRECTORY", "docs/", ".git"))]
-    assert not [f for f in shipped if f.startswith(("libs/test_lab", "libs/id_reconciliation"))], "no Test Lab"
+    assert not [f for f in shipped if f.startswith("libs/test_lab")], "no Test Lab"
     assert not [f for f in shipped if f.startswith("config/app_features/") and f != "config/app_features/release.yaml"], "no developer or qa app features"
     assert not [f for f in shipped if "blueprint_standard" in f or f.startswith("config/ui/agents")], "no BLUEPRINT sidebars, no agent prompts"
     assert not [f for f in shipped if "cgmlst" in f.lower() and f != "recipes/cgmlst_hamming.yaml"], "the cgMLST data is not public: the recipe ships alone"
@@ -401,6 +401,21 @@ def _dockerfile_mounts() -> set:
     return {m for m in re.findall(r"/sparmvet/[a-z_]+", line)}
 
 
+def _folders_of_the_image(text: str) -> set:
+    """The `/sparmvet/...` folders a page names: a path that starts there, not the middle of a path such as `~/.config/sparmvet/x`."""
+    return set(re.findall(r"(?<![\w.~/}-])/sparmvet/[a-z_]+", text))
+
+
+@pytest.mark.parametrize("text, found", [
+    ("`/sparmvet/my_dta`", {"/sparmvet/my_dta"}),
+    ('-v "${PWD}/my_data:/sparmvet/my_data"', {"/sparmvet/my_data"}),
+    ("--bind x:/sparmvet/wrong", {"/sparmvet/wrong"}),
+    ("kept in `~/.config/sparmvet/sandbox_windows/`", set()),
+])
+def test_a_folder_of_the_image_is_read_from_the_start_of_a_path(text, found):
+    assert _folders_of_the_image(text) == found
+
+
 def test_the_mount_points_in_the_docs_are_the_ones_of_the_dockerfile():
     mounts = _dockerfile_mounts()
     assert mounts == {"/sparmvet/my_data", "/sparmvet/recipes", "/sparmvet/settings"}
@@ -408,9 +423,9 @@ def test_the_mount_points_in_the_docs_are_the_ones_of_the_dockerfile():
     howto = (ROOT / "docs" / "deployment" / "release_howto.qmd").read_text(encoding="utf-8")
     guide = (ROOT / "docs" / "deployment" / "_tester_guide.md").read_text(encoding="utf-8")
     for text, name in ((page, "container.qmd"), (howto, "release_howto.qmd"), (guide, "_tester_guide.md")):
-        named = set(re.findall(r"/sparmvet/[a-z_]+", text))
+        named = _folders_of_the_image(text)
         assert named <= mounts | {"/sparmvet/app"}, f"{name} names a folder the image does not have: {sorted(named - mounts - {'/sparmvet/app'})}"
-    assert {"/sparmvet/my_data", "/sparmvet/recipes", "/sparmvet/settings"} <= set(re.findall(r"/sparmvet/[a-z_]+", page)), "the page names every mount point"
+    assert {"/sparmvet/my_data", "/sparmvet/recipes", "/sparmvet/settings"} <= _folders_of_the_image(page), "the page names every mount point"
     settings = yaml.safe_load((ROOT / "release" / "container_settings.yaml").read_text(encoding="utf-8"))["locations"]
     assert {settings["user_data"].rstrip("/"), settings["data_analysis_recipes"].rstrip("/")} == mounts - {"/sparmvet/settings"}
 

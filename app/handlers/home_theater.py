@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
@@ -66,6 +66,7 @@ from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
 from utils.error_notice import notice
+from utils import recipe_tiers
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
@@ -96,6 +97,7 @@ from app.handlers.id_warning_handlers import define_server as define_id_warning_
 from app.handlers.result_lines_handlers import define_result_lines_server
 from app.handlers.opening_handlers import define_server as define_opening_server, opening_cover_text, opening_waits
 from utils.missing_values import column_missing_words
+from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.viz_factory import show_draw_errors
@@ -457,13 +459,14 @@ def define_server(input, output, session, *,
             return None
 
     def _view_offer():
-        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and T1, an open plot the places on its path and
+        """(the values of the choices of what is shown, the choice the radio shows when the user's is not among them): a picked table gives its places and `place_path.fallback_of_table` (D-1699), an open plot the places on its path and
         the start choice; (None, "T3") when nothing is shown."""
         picked = _picked_table()
         try:
             graph, raw = _open_graph(), active_cfg().raw_config
             if picked is not None:
-                return [c.value for c in place_path.table_choices(graph, raw, picked)], place_path.T1
+                entries = place_path.table_choices(graph, raw, picked)
+                return [c.value for c in entries], place_path.fallback_of_table(entries, data_view.get())
             plot = _open_plot_id()
             if plot and graph.has_node(f"P:{plot}"):
                 return [c.value for c in place_path.choices(graph, raw, plot)], place_path.start_choice(graph, plot)
@@ -594,12 +597,12 @@ def define_server(input, output, session, *,
         open_recipe["samples"] = lambda node: _samples_at(node)
         open_recipe["incomplete"] = lambda node, here: _incomplete_at(node, here)
 
-    def _place_words_of(place: str) -> str:
+    def _place_words_of(place: str, table: bool = True) -> str:
         """A place as the screen names it (`place_path.place_text_with_table`: "T3: <ui_label>"); "" when there is no place or the recipe cannot be read now."""
         if not place:
             return ""
         try:
-            return place_path.place_text_with_table(_open_graph(), active_cfg().raw_config, place)
+            return place_path.place_text_with_table(_open_graph(), active_cfg().raw_config, place, table)
         except Exception as exc:
             _reader_fault(exc, "_place_words_of", "the name of a place is not shown")
             return ""
@@ -707,9 +710,12 @@ def define_server(input, output, session, *,
             raise RuntimeError(f"The table '{picked}' reads no source table, so there is no Source view for it." if picked
                                else f"The plot '{plot_id}' reads no source table, so there is no Source view for it.")
         data_analysis_recipe_id = _open_recipe_id()
-        # the key holds the recipe's own hash too (review F1): after an edit of how a source table is declared the table is read again
+        # the key holds the recipe's own hash too (review F1): after an edit of how a source table is declared the table is read again.
+        # It holds the file that is read too: the kept table is a lazy read of that path, and the same bytes move to another path (the intake
+        # copy of a first use, then the session's own copy, the first one removed)
         keys = _data_analysis_recipe_keys()
-        key = (data_analysis_recipe_id, table, keys.data_batch_hash, keys.data_analysis_recipe_sha256)
+        key = (data_analysis_recipe_id, table, keys.data_batch_hash, keys.data_analysis_recipe_sha256,
+               str(orchestrator.locate_dataset_file(data_analysis_recipe_id, table, {})))
         if key not in _source_memo:
             if len(_source_memo) >= 8:
                 _source_memo.clear()
@@ -804,7 +810,7 @@ def define_server(input, output, session, *,
                 return lineage.node(node_id).shown
             return plot_id
 
-        def place_name(place):      # as "Path of the data" writes it; the audit panel's form for a place the lineage does not draw
+        def place_name(place):      # HOME's name of a place (D-1766); the form of the audit panel's line for a place it does not know
             name = _place_name(place)
             return name if name != place else place_line(place, raw)
 
@@ -1040,7 +1046,9 @@ def define_server(input, output, session, *,
         return shown.table or ""
 
     def _place_name(node_id: str) -> str:
-        """The name of a place as the lineage panel writes it (`lineage_layout.line_text`); the id itself when the lineage cannot be drawn or does not have it."""
+        """The name of a place in a message: HOME's form (`utils.place_names`, D-1766). A plot or a source file (not a place) as the lineage panel writes it; the id itself when neither is known."""
+        if node_id.partition(":")[0] in recipe_tiers.PLACE_KINDS:
+            return _place_words_of(node_id) or node_id
         lineage, _ = _lineage_calc()
         if lineage is not None and any(n.id == node_id for n in lineage.nodes):
             return line_text(lineage.node(node_id))
@@ -1192,6 +1200,26 @@ def define_server(input, output, session, *,
         warning = _save_session_after_step(state, from_reshuffle=True)
         if warning:
             _notify(warning, type="warning", duration=12)
+
+    def _drawn_for() -> list:
+        """The recipe and session a button of a plot cell is drawn for. It travels with the click (RESHUFFLE-AFTER-RECIPE-SWITCH): the click is judged against what is open when
+        it is processed, and the two can differ when the recipe was changed just before."""
+        return [_open_recipe_id(), (home_state.get() if home_state is not None else {}).get("session_id") or ""]
+
+    def _click_script(input_id: str) -> str:
+        return f"Shiny.setInputValue({json.dumps(input_id)}, {json.dumps(_drawn_for())}, {{priority: 'event'}})"
+
+    def _click_is_for_what_is_open(clicked, p_id: str, not_done: str) -> bool:
+        """True when the recipe and session of the click are the ones open now; else one line says that nothing was written."""
+        try:
+            now = _drawn_for()
+        except NoRecipeChosen:
+            now = None
+        if now is not None and list(clicked) == now and _steps_recipe["id"] in (None, now[0]):
+            return True
+        _notify(f"{not_done} was not done for the plot '{p_id}': the recipe or session changed while your click was on its way. Nothing was changed. "
+                f"Click again on the plot shown now.", type="warning", duration=12)      # PROVISIONAL words
+        return False
 
     def _make_group_plot_handler(p_id: str):
         """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
@@ -1383,6 +1411,8 @@ def define_server(input, output, session, *,
         _reshuffle_output_id = f"plot_reshuffle_{_bid(p_id)}"
         _reshuffle_btn_id = f"plot_reshuffle_btn_{_bid(p_id)}"
         _unpin_btn_id = f"plot_unpin_btn_{_bid(p_id)}"
+        _reshuffle_click_id = f"plot_reshuffle_click_{_bid(p_id)}"      # what the button sends when clicked: the recipe and session it was drawn for
+        _unpin_click_id = f"plot_unpin_click_{_bid(p_id)}"
 
         def _seeds_in_use():
             """The seed of every random layer of this plot as it is drawn (plot_seeds.seed_in_use: the resolver's
@@ -1414,15 +1444,16 @@ def define_server(input, output, session, *,
                 class_="btn-outline-secondary btn-sm",
                 style="font-size:0.7em; padding:1px 6px;",
                 title=RESHUFFLE_TITLE,
+                onclick=_click_script(_reshuffle_click_id),
             )
 
         @reactive.Effect
-        @reactive.event(getattr(input, _reshuffle_btn_id, lambda: None))
+        @reactive.event(getattr(input, _reshuffle_click_id, lambda: None))
         def _handle_reshuffle():
             if home_state is None or not _in_audit():
                 return
             try:
-                clicks = getattr(input, _reshuffle_btn_id)()
+                clicked = getattr(input, _reshuffle_click_id)()
             except SilentException:
                 return          # the button is not drawn yet: nothing was clicked
             except Exception as exc:
@@ -1430,7 +1461,7 @@ def define_server(input, output, session, *,
                     f"The Reshuffle click of the plot '{p_id}' could not be read, so the arrangement was not changed",
                     "reload the page (F5) and click Reshuffle again", exc), type="error", duration=10)
                 return
-            if not clicks:
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Reshuffle'"):
                 return
             new_seed = secrets.randbits(31)
             hs = home_state.get()
@@ -1456,17 +1487,18 @@ def define_server(input, output, session, *,
                 parts.append(ui.input_action_button(
                     _unpin_btn_id, "Remove the pinned seed", class_="btn-link btn-sm spv-view-note",
                     style="padding:0 6px;",
-                    title="Remove this audit step: the plot goes back to the seed of the recipe."))
+                    title="Remove this audit step: the plot goes back to the seed of the recipe.",
+                    onclick=_click_script(_unpin_click_id)))
             return ui.div(*parts, class_="spv-view-badge-row")
 
         @reactive.Effect
-        @reactive.event(getattr(input, _unpin_btn_id, lambda: None))
+        @reactive.event(getattr(input, _unpin_click_id, lambda: None))
         def _handle_unpin():
             """The way back from Reshuffle: remove the pinned seed (the audit step) of this plot."""
             if home_state is None:
                 return
             try:
-                clicks = getattr(input, _unpin_btn_id)()
+                clicked = getattr(input, _unpin_click_id)()
             except SilentException:
                 return          # the button is not drawn yet: nothing was clicked
             except Exception as exc:
@@ -1474,7 +1506,7 @@ def define_server(input, output, session, *,
                     f"The click on 'Remove the pinned seed' of the plot '{p_id}' could not be read, so the seed stays pinned",
                     "reload the page (F5) and click again", exc), type="error", duration=10)
                 return
-            if not clicks:
+            if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Remove the pinned seed'"):
                 return
             hs = home_state.get()
             overrides = dict(hs.get("plot_overrides", {}))
@@ -1499,7 +1531,7 @@ def define_server(input, output, session, *,
             if audit and _trial_reaches(p_id):
                 # FLOW-1: the figure is drawn from the trial (the step being tried, not applied): the badge says so in words
                 return _badge_ui(ViewBadge("PLOT", "TRIAL, not applied", (audit_try.TRIAL_WORDS,), "trial"))
-            return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id)),
+            return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id), table=False),
                                         preview_filters=len(_applied_for_view()), audited_steps=_audited_step_count(f"subtab_{p_id}"),
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
                                         table_changed=_plot_table_changed(p_id) if audit and _audited_step_count(f"subtab_{p_id}") else None))
@@ -1801,9 +1833,8 @@ def define_server(input, output, session, *,
             # the BLUEPRINT screen (app/blueprint/screen.py) is mounted once by ui.py
             return ui.div()
         if active_sidebar == "Test Lab":
-            if dev_studio is None:
-                return ui.div()
-            return ui.div(dev_studio.render_ui(), class_="theater-container-main")
+            # the TEST_LAB screen (its tools, only the one open) is mounted once by ui.py (slice TL9b)
+            return ui.div()
         if active_sidebar == "Gallery":
             return ui.div(gallery_viewer.render_explorer_ui(), class_="theater-container-main")
 
@@ -1843,6 +1874,7 @@ def define_server(input, output, session, *,
         # again (a return from another user space, a recipe change) does not put them back: "All rows" and the folded data panel (HOME-RETURN-STATE).
         with reactive.isolate():
             _all_rows_now = bool(safe_input(input, "preview_all_rows", False))
+            _all_rows_seen = safe_input(input, "preview_all_rows_click", 0)
             # `open=None` of an accordion opens its FIRST panel; an empty list closes all (the folded state must be written as the empty list)
             _data_panel_open = ["data_panel"] if accordion_open(input, "acc_home_data", "data_panel", True) else []
         data_preview_section = ui.div(
@@ -1858,7 +1890,8 @@ def define_server(input, output, session, *,
                         ),
                         # PREVIEW-ALLROWS-1: "Show all rows" toggle — off by default (100-row cap).
                         # the switch sits inside the panel's header button; app/src/www/preview_switch.js keeps its click from folding the panel
-                        ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
+                        ui.div(ui.input_switch("preview_all_rows", "All rows", value=_all_rows_now),
+                               data_click_of="preview_all_rows", data_seen_click=str(_all_rows_seen)),
                         class_="d-flex align-items-center justify-content-between w-100 pe-3",
                     ),
                     # Phase 21-F-3: Column selector above the DataGrid
@@ -1992,7 +2025,7 @@ def define_server(input, output, session, *,
         both modes and the audited plot with no step is the picture of the Result (`test_shiny_plot_tier3.py`). The card header holds the line that tells what is shown, where Exploration has its tabs."""
         return ui.div(
             ui.div(
-                ui.div(ui.div(ui.tags.span(header, class_="spv-view-note"), extra if extra is not None else ui.span(), class_="card-header"), ui.div(*body, class_="card-body"), class_="card"),
+                ui.div(ui.div(ui.tags.span(header, class_="spv-view-note spv-two-lines", title=header), extra if extra is not None else ui.span(), class_="card-header"), ui.div(*body, class_="card-body"), class_="card"),
                 class_="p-2"),
             class_="spv-panel spv-audit-plot-area",
             style="padding: 8px 10px 0 10px;",
@@ -2191,7 +2224,7 @@ def define_server(input, output, session, *,
         with reactive.isolate():
             marked = tables_list.marked_table(_picked_table(), _open_plot_target())
         choices = {
-            e.id: ui.HTML(f'<span class="spv-table-name">{_html.escape(e.label)}</span>'
+            e.id: ui.HTML(f'<span class="spv-table-name spv-two-lines" title="{_html.escape(e.label)}">{_html.escape(e.label)}</span>'
                           f'<span class="spv-table-note">{_html.escape(e.read_words)}</span>')
             for e in entries}
         return ui.div(ui.input_radio_buttons("tables_pick", label=None, choices=choices, selected=marked if marked in choices else None), class_="spv-tables-list")
@@ -2246,13 +2279,14 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
         with reactive.isolate():
             _cur_data_view = _exploration_view()        # the choice in force: what the rows, the label and the filters read
+            seen = _clicks_seen.get("data_view", 0)
         radios = ui.input_radio_buttons(
             "data_view", label=None, choices=data_choices,
             selected=_cur_data_view if _cur_data_view in data_choices else None, inline=True)
         return ui.div(
             ui.div(
                 ui.tags.span("Table to view:", class_="fw-semibold me-3 spv-strip-label"),
-                radios,
+                ui.div(radios, data_click_of="data_view", data_seen_click=str(seen)),
                 class_="d-flex align-items-center",
             ),
             ui.output_ui("source_table_ui"),
@@ -2273,9 +2307,13 @@ def define_server(input, output, session, *,
             if mode in ("exploration", "audit") and (mode == "exploration" or _audit_available()) and home_mode.get() != mode:
                 home_mode.set(mode)
 
+    # STRIP-CLICK-1: the count of the last click the app has taken from each control; each draw of the control carries it, and the page (keep_click.js) puts back a later click
+    _clicks_seen: dict[str, int] = {}
+
     @reactive.Effect
     def _track_data_view_input():
         view = safe_input(input, "data_view", None)
+        _clicks_seen["data_view"] = safe_input(input, "data_view_click", 0)
         with reactive.isolate():
             if (view == "SRC" or place_path.is_choice(view)) and data_view.get() != view:
                 data_view.set(view)
@@ -2283,6 +2321,7 @@ def define_server(input, output, session, *,
     @reactive.Effect
     def _track_source_table_input():
         pick = safe_input(input, "source_table", None)
+        _clicks_seen["source_table"] = safe_input(input, "source_table_click", 0)
         with reactive.isolate():
             if pick and source_table.get() != pick:
                 source_table.set(pick)
@@ -2464,10 +2503,11 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.small("No source table feeds this plot.", class_="text-muted"), class_="d-flex align-items-center")
         with reactive.isolate():
             picked = source_table.get()
+            seen = _clicks_seen.get("source_table", 0)
         return ui.div(
             ui.tags.span("Source table:", class_="fw-semibold me-3 spv-strip-label"),
             ui.input_select("source_table", label=None, choices=tables, selected=picked if picked in tables else tables[0]),
-            class_="d-flex align-items-center",
+            class_="d-flex align-items-center", data_click_of="source_table", data_seen_click=str(seen),
         )
 
     @output
@@ -2681,7 +2721,7 @@ def define_server(input, output, session, *,
                 saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
                 if saved:
                     with reactive.isolate():
-                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
+                        _notify("This template on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
                                 "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:
@@ -2984,7 +3024,7 @@ def define_server(input, output, session, *,
                     df = df.select(visible_cols)
 
             # summary off: the grid counts the table it is handed (the first 100 rows), so "of 100" would read as the table's total; the badge says the size (D-0488)
-            return render.DataGrid(df, filters=False, height="300px", summary=False)
+            return render.DataGrid(exact_times_as_text(df), filters=False, height="300px", summary=False)
         except Exception as e:
             if isinstance(e, AUDIT_ERRORS):
                 _report_plot_exception(e, "T3Audit", "audit steps of the data preview")
@@ -3261,20 +3301,6 @@ def define_server(input, output, session, *,
                 icon=ui.tags.i(class_="bi bi-info-circle-fill")
             )
 
-        def _render_test_lab_info():
-            """Test Lab's own Info panel — Eve, 2026-11-08: deliberately distinct from
-            data_analysis_recipe_info. Test Lab tools don't operate on an open data
-            analysis recipe at all, so showing recipe info: content here is actively
-            wrong, not just unused. Empty placeholder for now — Test Lab's own panels
-            aren't finished yet either, so this isn't filled in prematurely; reserved
-            for Test-Lab-specific instructions once that's decided."""
-            return ui.accordion_panel(
-                "Info",
-                ui.p("Test Lab tools — instructions coming soon.",
-                     class_="text-muted small p-2 mb-0"),
-                icon=ui.tags.i(class_="bi bi-info-circle-fill")
-            )
-
         def _render_deployment_info():
             banner = bootloader.get_ui_banner()
             if not banner:
@@ -3362,7 +3388,6 @@ def define_server(input, output, session, *,
         _left_panel_renderers = {
             "data_analysis_recipe_info":       _render_data_analysis_recipe_info,
             "gallery_info":       _render_gallery_info,
-            "test_lab_info":      _render_test_lab_info,
             "deployment_info":    _render_deployment_info,
             "data_analysis_recipe_choice":    _render_data_analysis_recipe_choice,
             "tables":             _render_tables,
@@ -3518,67 +3543,15 @@ def define_server(input, output, session, *,
                 class_="mb-2 shadow-sm border-0"
             )
 
-        def _render_test_lab_right_info():
-            # VOCAB NOTE (issue #55, 2026-11-10): this function existed and was correct for
-            # some time before it was reachable — the only thing missing was the slot list in
-            # config/ui/sidebars/testlab_standard_right.yaml (visible:false, panels:[]). A
-            # renderer having correct code is NOT evidence a panel is live: always check the
-            # sidebar config too. GUARDED: test_shiny_smoke.py::TestPhase25Panels::
-            # test_test_lab_right_sidebar_shows_the_tool_descriptions (mutation-tested against
-            # the slot-config-only regression, not just this function breaking). UML
-            # cross-reference: UI-TESTLAB wireframe, the "Right sidebar: ..." panel.
-            return ui.accordion(
-                ui.accordion_panel(
-                    "ID Reconciliation",
-                    ui.tags.small(
-                        "Match and align ID columns across related files before "
-                        "assembling a pipeline.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-link-45deg"),
-                ),
-                ui.accordion_panel(
-                    "Data analysis recipe Scaffolding",
-                    ui.tags.small(
-                        "Generate boilerplate pipeline data analysis recipe from uploaded files.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-file-earmark-code"),
-                ),
-                ui.accordion_panel(
-                    "Synthetic Data",
-                    ui.tags.small(
-                        "Generate demo or stress-test datasets from a schema or "
-                        "example file.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-table"),
-                ),
-                ui.accordion_panel(
-                    "Anonymisation",
-                    ui.tags.small(
-                        "Replace real IDs with consistent synthetic equivalents. "
-                        "Reversible via BLUEPRINT join.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-person-lock"),
-                ),
-                ui.accordion_panel(
-                    "File Reformatting",
-                    ui.tags.small(
-                        "Convert XLSX (multi-sheet) and CSV files to TSV.",
-                        class_="text-muted d-block p-1",
-                    ),
-                    icon=ui.tags.i(class_="bi bi-arrow-left-right"),
-                ),
-                id="test_lab_sidebar_accordion",
-                open=False,
-            )
+        def _render_test_lab_decisions():
+            """The right panel of TEST_LAB holds the decisions of the tool that is open, with Undo, and nothing else (Eve, 2026-12-20, slice TL9b). The slot is the output of the TEST_LAB screen
+            (`tl-right_view`, `app.testlab.screen.RIGHT_SLOT`; a test keeps the two names equal), mounted here by its page id so that this file imports nothing of TEST_LAB (rule T3)."""
+            return ui.tags.div(id="tl-right_view", class_="shiny-html-output")      # an output slot by its page id (output_ui refuses a hyphen in an id given outside a module)
 
         _right_panel_renderers = {
             "audit_stack":             _render_audit_stack,
             "gallery_right_info":      _render_gallery_right_info,
-            "test_lab_right_info":     _render_test_lab_right_info,
+            "test_lab_decisions":      _render_test_lab_decisions,
         }
 
         def _build_right_sidebar(workspace_key: str) -> list:
@@ -3858,12 +3831,12 @@ def define_server(input, output, session, *,
 
     def _save_session_after_step(state: dict, from_reshuffle: bool = False):
         """Write the session file (`audit_session_save.save_audit_session`); a plain warning when it could not be written, None when it was
-        or when ghost save is off. Called by "Add to audit pipeline" after the step is in the state."""
+        or when ghost save is off. Called by "Confirm and add" after the step is in the state."""
         if session_manager is None or not bootloader.get_automation_setting("ghost_save", "enabled"):
             return None
         return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [], from_reshuffle=from_reshuffle)
 
-    # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the marks, the reason, the Add, the discard and the ends of a trial are here) ──
+    # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the reason, Confirm and add, the discard and the ends of a trial are here) ──
     define_trial_server(
         input, output, session,
         trial_state=trial_state,

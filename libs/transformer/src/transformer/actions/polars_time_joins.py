@@ -282,7 +282,13 @@ def _join_where(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     if not predicates or not all(isinstance(text, str) for text in predicates):
         raise TransformationError("step modif_join_where: `predicates` is a list of one or more formulas written as text",
                                   tip="Write for example predicates: [\"pl.col('year') >= pl.col('start_year')\"]")
-    expressions = [calls._formula(text) for text in predicates]
+    suffix = clean.get("suffix") or "_right"
+    left_names = lf.collect_schema()
+    both = dict(left_names)     # the columns a predicate can read: the first table's, then the second's (with the suffix when the name is taken)
+    for name, dtype in right.collect_schema().items():
+        both[name + suffix if name in left_names else name] = dtype
+    expressions = [calls._formula(text, both) for text in predicates]
+    calls._refuse_years_not_written("modif_join_where", lf.join(right, how="cross", suffix=suffix), predicates, both)
     # Polars returns the matching pairs in a different order on every run (a row index would be the only stable thing in
     # them): the pairs are put in the order of the first table, then of the second (ADR-090).
     left_row = _free_name("__row_of_first_table__", lf, right)
@@ -307,7 +313,7 @@ def _join_where_schema() -> dict:
         "is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. "
         "WHAT IT CHANGES AGAINST POLARS: only the order of the rows. Polars returns the matching pairs in another order on every run; this action returns "
         "the same pairs (the same rows as a set, nothing added or dropped) in a fixed order: by the row of the first table, then by the row of the second table "
-        "(DEC31, DEC32, ADR-090). A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; "
+        ". A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; "
         "columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.",
         "- action: modif_join_where\n  right_ingredient: reference_ranges\n  predicates:\n    - \"pl.col('year') >= pl.col('start_year')\"\n    - \"pl.col('year') <= pl.col('end_year')\"")
     # not a plain Polars call: the order is fixed (DEC31/DEC32), so the registry field is "modified" and the name starts with modif_
@@ -392,7 +398,9 @@ def _window_action(action: str, method: str):
         if not clean["named_aggs"]:
             raise TransformationError(f"step {action}: `named_aggs` is empty, so the step would compute nothing",
                                       tip="Write at least one result column with its formula, for example n: \"pl.len()\"")
-        aggregations = {name: calls._formula(text) for name, text in clean["named_aggs"].items()}
+        schema = lf.collect_schema()
+        aggregations = {name: calls._formula(text, schema) for name, text in clean["named_aggs"].items()}
+        calls._refuse_years_not_written(action, lf, clean["named_aggs"].values(), schema)
         _require_window_index(lf, clean, action)
         try:
             result = getattr(lf, method)(**calls._kwargs(clean, target, action)).agg(**aggregations)

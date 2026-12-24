@@ -194,7 +194,11 @@ Common primary geoms: `geom_bar`, `geom_col` (needs `y`), `geom_point`, `geom_ti
 
 `type` is required on every field and is a Polars dtype that a text file can hold, written with its Polars name (`String`, `Categorical`, `Int64`, `Float64`, `Boolean`, ...); the declared dtype is given to the reader, which fails strictly and names the value (D-0035, D-0057; built, check FD02). `String` and `Categorical` are both valid types (D-0057). The old names `categorical`, `utf8`, `string`, `character`, `numeric`, `integer`, `int`, `i64`, `float` are refused with the replacement named; `categorical` always meant `String` ("this was String").
 
-**Primary key rule:** the sample id is a string or a categorical, never a number: a number gives join and type problems (it loses leading zeros, and type-parity mismatches in `polars_join` steps). The checker refuses a number type on a field marked `is_entity_id` (code E03; D-0225).
+**Dates and times:** every `Date`, `Datetime` and `Time` field states its `format` (for example `%Y-%m-%d`, `%d/%m/%Y`); nothing is guessed (item 409; check FD07).
+
+**Decimals:** a `Decimal` field states `scale`, the digits kept after the point (check FD08). A value with more digits is refused by name when the file is read; the app rounds nothing (item 417).
+
+**Primary key rule:** the sample id is a `String` or a `Categorical`, never another type: a number gives join and type problems (it loses leading zeros, and type-parity mismatches in `polars_join` steps), and a date, a Boolean or an `Enum` is not a name either. The checker refuses every other type on a field marked `is_entity_id` (code E03; D-0067, D-0225).
 
 ---
 

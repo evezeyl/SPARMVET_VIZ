@@ -11,6 +11,7 @@ from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.component_names import plotnine_name_of
 from utils.list_params import text_for_list
+from utils.polars_types import times_finer_than_microseconds
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
@@ -118,7 +119,7 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
         text = text_for_list(layer_name, key, value, list_only)
         if text:
             raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
-                               evidence={key: value}, reference="ADR-106 V4")
+                               evidence={key: value})
 
 
 def _refuse_non_number(where: str, written, plot_id: str) -> None:
@@ -251,7 +252,7 @@ class VizFactory:
             known = spec_key_names()
             close = difflib.get_close_matches(str(unknown[0]), known, n=1, cutoff=0.6)
             if unknown[0] == "title":
-                fix = "remove it and write the figure title in a labs layer (its title argument); the name used by the report is its ui_label (D-0409)"
+                fix = "remove it and write the figure title in a labs layer (its title argument); the name used by the report is its ui_label"
             else:
                 fix = f"write {close[0]}" if close else "remove it, or write one of " + ", ".join(known)
             raise plot_failure(
@@ -294,7 +295,24 @@ class VizFactory:
                 df = df.filter(keep_missing(condition, col, na_of(f)))
 
         # 2. Single materialisation point — after all Polars filters (ADR-010).
-        df_pandas = df.collect().to_pandas()
+        table = df.collect()
+        # A picture cannot hold digits below a microsecond (pandas refuses them): cut to microseconds and SAY so (TIME-NANOSECONDS-DRAW-1, D-0050).
+        cut = times_finer_than_microseconds(table)
+        if cut:
+            table = table.with_columns(((pl.col(n).cast(pl.Int64) // 1000) * 1000).cast(pl.Time) for n in cut)
+            warn(PipelineError(
+                component="VizFactory",
+                problem=(f"The column{'s' if len(cut) > 1 else ''} {', '.join(repr(n) for n in cut)} hold{'' if len(cut) > 1 else 's'} times with digits "
+                         "below a microsecond; the picture is drawn with the times cut to microseconds. The data and the tables keep every digit."),
+                location=f"VizFactory.render(plot_id='{plot_id}')",
+                fix="Suggestion: round the times in a step of the recipe if the cut should be part of the data, or plot another column.",
+                who="data_analysis_recipe_author",
+                category="visualization",
+                surface="notification",
+                severity="warning",
+                evidence={"columns": list(cut)},
+            ))
+        df_pandas = table.to_pandas()
 
         # 3. Resolve five-tier cascade (L1 built-ins through L5 seed pin).
         try:

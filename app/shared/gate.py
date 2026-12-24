@@ -38,6 +38,7 @@ from utils.recipe_loader import check_recipe_file, load_recipe
 from utils.recipe_tiers import NAMED_TIERS, named_places
 from utils.table_keys import load_error_text
 
+from app.shared.build import date_from_text_refusals
 from app.shared.catalogues import checker_catalogs
 from app.shared.failure_kind import APP, FILE, fault_owner
 
@@ -370,10 +371,12 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
 
     problems: list[DataAnalysisRecipeProblem] = []
     warnings: list[str] = []
+    tables: dict = {}
     for location, ds_id, spec in schemas:
         try:
             frame = reader.prepare_ingredient(ds_id, spec, recipe_id=path.stem, recipe=raw)
             columns = frame.collect_schema().names()
+            tables[ds_id] = frame
         except Exception as exc:
             fault = fault_kind_of(exc)
             if fault is not None:
@@ -422,6 +425,9 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 name, location, f"wrangling cannot run on this dataset: {exc}",
                 "Suggestion: look at the wrangling step that the message names and at the values of the column it reads, then change the step or correct the data.",
                 kind=fault_kind_of(exc) or "wrong_file", table=ds_id, file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
+    # Item 418: a join or a named place can read a date from text in a column whose type no declaration says; only planning its steps shows it.
+    for location, exc in date_from_text_refusals(path.stem, raw, tables):
+        problems.append(DataAnalysisRecipeProblem(name, location, f"the recipe cannot be built: {exc}", getattr(exc, "tip", None)))
     # The checks of the ids (D-0581, D-0590): warnings only. A table that could not be read is already a problem above; the checks need every table that takes part.
     ids, ids_error = None, None
     try:

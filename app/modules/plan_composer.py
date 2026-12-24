@@ -31,7 +31,7 @@ If deleted: the walk and the gate of a key drop have no engine plan, only the na
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
 # consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -43,6 +43,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from utils.place_names import place_name
 from utils.build_failure import step_failure_error
 from app.modules.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
@@ -98,23 +99,15 @@ def _failure(error: BaseException, node: str, step: Optional[int]) -> PlanFailur
 
 @dataclass(frozen=True)
 class Composition:
-    """What one composition made: the book, and (kept so that a candidate can reuse them) the recipe id, the recipe, its graph and the lazy table at the end of every node that was planned.
-    The lazy tables are plans, not data: nothing here is built or stored."""
-    recipe_id: str
+    """What one composition made: the book and the graph of the recipe."""
     book: PlanBook
-    raw: dict
     graph: RecipeGraph
-    frames: Dict[str, Any]
 
 
 class _Composer:
-    """The state of one composition: the orchestrator, the recipe, the graph, the frames at the end of every node already composed, the book.
+    """The state of one composition: the orchestrator, the recipe, the graph, the frames at the end of every node already composed, the book."""
 
-    `reuse`: the `Composition` of a recipe that differs from this one in some places only. A node is taken from it (its entries and its lazy table) when its definition (the whole
-    body of its table, join or plot, with its steps and the engines) is equal by value and every node it reads is taken too: so it is correct for any base, and a base that
-    differs in more than the places the caller expects simply gives less reuse, never a wrong plan."""
-
-    def __init__(self, orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: RecipeGraph, reuse: Optional[Composition] = None) -> None:
+    def __init__(self, orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: RecipeGraph) -> None:
         self.orch = orchestrator
         self.recipe_id = recipe_id
         self.loaded = loaded
@@ -125,8 +118,6 @@ class _Composer:
         self.entries: Dict[Tuple[str, int], PlanOrFailure] = {}
         self.frames: Dict[str, Any] = {}               # node id -> the lazy table at the end of the node (only when its plan is a Plan)
         self.sources: Dict[str, Any] = {}              # schema id -> (lazy source table, engine, tier-1 steps) or the error of reading it
-        self.reuse = reuse if (reuse is not None and reuse.recipe_id == recipe_id and all(reuse.raw.get(key) == self.raw.get(key) for key in _RECIPE_WIDE_KEYS)) else None
-        self._taken: Dict[str, bool] = {}
 
     # ------------------------------------------------------------------ the entries
     def _fail_from(self, nid: str, first: int, failure: PlanFailure) -> PlanFailure:
@@ -143,38 +134,9 @@ class _Composer:
     def end(self, nid: str) -> PlanOrFailure:
         """The plan at the end of the node, composing the node (and what it reads) on the first ask."""
         n = len(self.graph.node(nid).steps)
-        if (nid, n) not in self.entries and not self._take(nid):
+        if (nid, n) not in self.entries:
             self._compose(nid)
         return self.entries[(nid, n)]
-
-    def _definition(self, raw: dict, graph: RecipeGraph, nid: str) -> Any:
-        node = graph.node(nid)
-        if node.kind == "P":
-            return node.kind, recipe_tiers.plot_entry(raw, node.name)
-        if node.kind in recipe_tiers.NAMED_KINDS:
-            return node.kind, node.name, recipe_tiers.collection_body(raw, node.table)    # a named place is written inside its table: the body holds its steps, engine and `from:`
-        return node.kind, recipe_tiers.collection_body(raw, node.name)
-
-    def _take(self, nid: str) -> bool:
-        """Take the node from the base composition when it is the same definition and everything it reads is taken as well. The definition is the whole body of the schema,
-        join or plot entry: it holds the steps, the engines of its tiers, the ingredients and the target, so equal definitions mean equal steps and equal parents."""
-        if self.reuse is None:
-            return False
-        if nid not in self._taken:
-            base, node = self.reuse, self.graph.node(nid)
-            same = (base.graph.has_node(nid) and self._definition(base.raw, base.graph, nid) == self._definition(self.raw, self.graph, nid)
-                    and all(base.book.has(nid, k) for k in range(len(node.steps) + 1))
-                    and all(self._take(parent) for parent in self.graph.parents(nid)))
-            if same:
-                ends = base.book.get(nid, len(node.steps))
-                same = isinstance(ends, PlanFailure) or nid in base.frames
-            if same:
-                for k in range(len(node.steps) + 1):
-                    self.entries[(nid, k)] = base.book.get(nid, k)
-                if nid in base.frames:
-                    self.frames[nid] = base.frames[nid]
-            self._taken[nid] = same
-        return self._taken[nid]
 
     def _compose(self, nid: str) -> None:
         node = self.graph.node(nid)
@@ -230,7 +192,7 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        self._steps(node, engine, self.frames[f"DS:{node.name}"], rules, f"The tier 1 of the table '{node.name}'")
+        self._steps(node, engine, self.frames[f"DS:{node.name}"], rules, place_name(self.raw, nid, self.graph))
 
     def _steps(self, node: Any, engine: Any, lf: Any, steps: list, where: str) -> None:
         """Run the steps of `node` one at a time through the build's runner and read the schema after each; the first that cannot be planned fails it and what is below."""
@@ -263,7 +225,7 @@ class _Composer:
         if mismatch:
             self._fail_from(nid, 0, mismatch)
             return
-        where = f"The tier 1 of the join '{node.name}'"
+        where = place_name(self.raw, nid, self.graph)
         steps = parts.steps
         if not steps:   # an empty list: the build assembles nothing and fails unless one ingredient is the whole table
             try:
@@ -297,7 +259,7 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        self._steps(node, engine, self.frames[f"T1:{node.table}"], steps, f"The tier 2 '{node.name}' of the table '{node.table}'")
+        self._steps(node, engine, self.frames[f"T1:{node.table}"], steps, place_name(self.raw, nid, self.graph))
 
     def _tier3(self, node: Any) -> None:
         nid = node.id
@@ -314,7 +276,7 @@ class _Composer:
         self.entries[(nid, 0)] = before
         lf = self.frames[read]
         done = 0
-        frames = tier3_frames(engine.wrangler(), lf, steps, self.recipe_id, node.name)
+        frames = tier3_frames(engine.wrangler(), lf, steps, self.recipe_id, node.name, raw=self.raw)
         try:
             for done, lf in frames:
                 self.entries[(nid, done)] = _plan_of(lf)
@@ -335,29 +297,22 @@ class _Composer:
         self._finish(nid, before, self.frames.get(read))
 
 
-# What a composition reads from the recipe as a whole: the engines the tiers fall back to (a table's own tier may name its own, that is part of its body).
-_RECIPE_WIDE_KEYS = ("data_engine", "plot_engine")
-
-
-def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None, reuse: Optional[Composition] = None) -> Composition:
-    """The plan of every place of `loaded` (the original recipe, or an audit copy in the form `table_keys.loaded_from_resolved` gives) with the lazy tables behind it.
+def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> Composition:
+    """The plan of every place of `loaded` (the original recipe, or an audit copy in the form `table_keys.loaded_from_resolved` gives).
 
     `graph` is the graph of the same recipe when the caller has it (the walk needs it too); else it is built from `loaded.raw` (and `RecipeGraphError` goes up when
-    the recipe cannot be drawn). `reuse`: the composition of a recipe that differs only in some places (the audit as it is now, for a candidate with one more step): the places
-    that are the same by definition and read only such places are taken from it and not planned again (so the source files they read are not read again). Nothing is built, stored
-    or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised for a fault of the recipe or its data.
-
-    A `reuse` base is valid only for the same data files: a changed file is not seen (nothing in the app uses `reuse` today)."""
+    the recipe cannot be drawn). Nothing is built, stored or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised
+    for a fault of the recipe or its data."""
     graph = graph or build_graph(loaded.raw)
-    composer = _Composer(orchestrator, recipe_id, loaded, graph, reuse)
+    composer = _Composer(orchestrator, recipe_id, loaded, graph)
     try:
         refuse_an_unsound_audit_form(loaded, recipe_id)
     except Exception as error:   # the engine refuses every build of this recipe: every place is the same failure
         failure = _failure(error, "", None)
-        return Composition(recipe_id, PlanBook({(nid, k): failure for nid in graph.nodes() for k in range(len(graph.node(nid).steps) + 1)}), loaded.raw, graph, {})
+        return Composition(PlanBook({(nid, k): failure for nid in graph.nodes() for k in range(len(graph.node(nid).steps) + 1)}), graph)
     for nid in composition_order(loaded.raw, graph):
         composer.end(nid)
-    return Composition(recipe_id, PlanBook(composer.entries), loaded.raw, graph, composer.frames)
+    return Composition(PlanBook(composer.entries), graph)
 
 
 def compose_plan_book(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> PlanBook:

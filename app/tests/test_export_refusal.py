@@ -11,6 +11,10 @@ import pytest
 
 from app.modules.export_refusal import export_refusal, unavailable_export_text
 from app.modules.orchestrator import DataOrchestrator
+from app.tests.test_export_download_path import _Bootloader
+from app.tests.test_export_unread_tables import Wide
+from app.tests.test_session_part_writer import export, make_session
+from utils.table_keys import clear_data_analysis_recipe_cache
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -103,3 +107,28 @@ def test_a_session_copy_that_cannot_be_used_keeps_the_session_wording():
     refusal = export_refusal(FakeBootloader(), "r", CopyError("the session's copy of its template is no longer in the app's data folder"), Notes())
     text = zipfile.ZipFile(io.BytesIO(refusal)).read("EXPORT_NOT_CREATED.txt").decode()
     assert "this session cannot run" in text and "Delete this session" in text
+
+
+@pytest.mark.parametrize("on_session_copy", [True, False])
+def test_a_rejected_template_stops_only_a_view_without_its_own_session_copy(tmp_path, monkeypatch, on_session_copy):
+    """W2: a view on its session's copy does not run the template, so a bug in the template in the list does not stop its export; a view without a copy is refused."""
+    clear_data_analysis_recipe_cache()
+    world = Wide(tmp_path)
+    manager, session_id = make_session(world)
+    if on_session_copy:
+        world.orch.set_recipe_run("tiny", manager.run_of_session(manager.read_register(session_id)))
+    real_init = _Bootloader.__init__
+
+    def with_rejected_template(self, *args, **kwargs):
+        real_init(self, *args, **kwargs)
+        self.rejected_data_analysis_recipes = {"tiny": {"problems": ["[ST02] unknown action 'zz'"], "contact": ""}}
+
+    monkeypatch.setattr(_Bootloader, "__init__", with_rejected_template)
+
+    members, _ = export(world, monkeypatch, [], manager, session_id)
+
+    clear_data_analysis_recipe_cache()
+    if on_session_copy:
+        assert "EXPORT_NOT_CREATED.txt" not in members and "README.txt" in members
+    else:
+        assert list(members) == ["EXPORT_NOT_CREATED.txt"]

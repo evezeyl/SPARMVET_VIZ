@@ -23,13 +23,14 @@ from __future__ import annotations
 # @deps
 # provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/session_part.py (write_session_part), app/modules/audit_log.py (log_path: the audit log is carried in the session part, D-1318), app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
-# consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
+# consumes: libs/utils/src/utils/zip_check.py (size_problem), libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/session_import.py (LegacySessionError)
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -43,16 +44,18 @@ from typing import Any, TypedDict
 from app.modules import app_versions as av
 from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
-from utils import timestamps
+from utils import timestamps, zip_check
 from app.modules import session_register as sr
 from app.modules.trial_guard import refuse_trial_steps
 from app.modules.app_root import app_folder
-from app.modules.audit_places import place_words
 from utils.table_keys import audit_steps_hash, batch_hash_of, dataset_file_hashes
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
+from utils.place_names import place_name
+from utils.step_for_one_plot import with_places_for_plots
 from utils.id_completion import METADATA_ID
 from utils.id_log import log_path as id_log_path
+from utils.links import is_any_link
 from utils.na_choice import with_na
 
 # The node types that are a row filter: each one records `na` (keep or remove the rows with no value).
@@ -164,6 +167,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     kept: list[dict] = []
     refused: list[dict] = []
+    named_from = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if gate is not None else recipe_raw      # names a made place too
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
@@ -177,7 +181,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
             if is_drop and not problem:
                 problem = _copy_refusal(node, recipe_raw, plans)
         if problem:
-            refused.append({"place": place, "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
+            refused.append({"place": place, "place_words": place_name(named_from, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
     for item in refused:
@@ -227,7 +231,7 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
     for item in refused:
         entry = by_decision.setdefault((item["id"] or f"{item['place']}/{item['column']}", item["column"]),
                                        {"column": item["column"], "places": [], "reason": item["reason"], "problem": item.get("problem", "")})
-        entry["places"].append(place_words(item["place"]))
+        entry["places"].append(item.get("place_words") or item["place"])
         entry["reason"] = entry["reason"] or item["reason"]
     parts = []
     for entry in by_decision.values():
@@ -250,15 +254,51 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
 # ---------------------------------------------------------------------------
 
 class SessionDeleteError(Exception):
-    """`delete_all_sessions` stopped at a session it could not delete: what was done and what was not (D-0050).
+    """`delete_all_sessions` could not delete every session: what was done and what was not (D-0050).
 
-    `deleted`: keys removed before the failure; `failed_key`: the one that could not be removed; `not_attempted`: the keys
-    after it, still there; `cause`: the error of the operating system."""
+    `deleted`: the keys removed; `failed`: `(key, the error)` of each session that could not be removed and is still listed."""
 
-    def __init__(self, deleted: list[str], failed_key: str, not_attempted: list[str], cause: BaseException):
-        self.deleted, self.failed_key, self.not_attempted, self.cause = deleted, failed_key, not_attempted, cause
-        super().__init__(f"{len(deleted)} session(s) deleted; {failed_key} could not be deleted ({type(cause).__name__}: {cause})")
+    def __init__(self, deleted: list[str], failed: list[tuple[str, BaseException]]):
+        self.deleted, self.failed = deleted, failed
+        why = "; ".join(f"{key} ({type(cause).__name__}: {cause})" for key, cause in failed)
+        super().__init__(f"{len(deleted)} session(s) deleted; {len(failed)} could not be deleted: {why}")
 
+
+class SessionDeleteFailed(OSError):
+    """A session that was not deleted, or not completely. `what` says what is true now (whether files are gone, whether the session is still listed) and `remedy` what to do:
+    the one source of those words, for the message of one Delete and of Delete all. `partial`: something of the session is gone, so a view of it must not go on."""
+
+    def __init__(self, what: str, remedy: str, *, partial: bool = False):
+        super().__init__(f"{what} {remedy[0].upper()}{remedy[1:]}.")
+        self.what, self.remedy, self.partial = what, remedy, partial
+
+
+_SESSION_RECORDS = (sr.REGISTER_FILE, "assembly.json")      # the files that make a folder a listed session: removed last
+
+
+def _cannot_be_removed(folder: Path, logs: list[Path]) -> Path | None:
+    """The first folder that would stop the removal of the session folder `folder` or of its log files, else None. Looked for BEFORE anything is removed. It reads the
+    rights of the folders (on Windows also the read-only mark of the files); a file that another program holds open cannot be seen here."""
+    change = os.R_OK | os.W_OK | os.X_OK
+    for log in logs:
+        if log.exists() and not os.access(log.parent, os.W_OK | os.X_OK):
+            return log.parent
+    if not folder.exists():
+        return None
+    if not os.access(folder.parent, os.W_OK | os.X_OK):
+        return folder.parent
+    todo = [folder]
+    while todo:
+        current = todo.pop()
+        if not os.access(current, change):
+            return current
+        with os.scandir(current) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False) and not is_any_link(entry.path):
+                    todo.append(Path(entry.path))
+                elif os.name == "nt" and not os.access(entry.path, os.W_OK):
+                    return current
+    return None
 
 
 def session_data_refusal(register: dict, current_files: dict | None) -> str | None:
@@ -419,9 +459,9 @@ def found_on_disk_notice(session_record: dict) -> str:
     items = session_record["items"]
     shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
     return notice(
-        f"The data file(s) of this recipe were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
+        f"The data file(s) of this template were changed since the session {session_record['label']} (made {session_record['created'] or 'earlier'}) was saved: {shown}. "
         "This data is opened as another session; the earlier session and its audit steps are as they were, and its steps are not applied to this data",
-        ["to work on the earlier data again, put the original file back and reopen the recipe: the earlier session is found again",
+        ["to work on the earlier data again, put the original file back and choose the template again: the earlier session is found again",
          "or keep working on this data in its own session"])
 
 
@@ -612,7 +652,7 @@ class SessionManager:
             by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
         same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
-        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
+        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session panel).")
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
@@ -1031,17 +1071,47 @@ class SessionManager:
 
     def delete_session(self, session_id: str) -> DeletedSession | None:
         """Remove the session's folder (its register, its saves, its copy of its template and its data files: D-1034, nothing outside it is shared) and its audit log (D-0683). Returns what
-        the folder held. The user's own files are never touched."""
+        the folder held. The user's own files are never touched.
+
+        All or nothing as far as it can be known: a folder that cannot be changed refuses the deletion before anything is removed (PermissionError, naming it). The register
+        is removed last, so that a removal that fails midway leaves a session that is still listed and can be deleted again."""
         if not self.writable:
             return None
         d = self._folder_to_delete(session_id)
+        if is_any_link(d):
+            raise SessionDeleteFailed(f"The folder {d} is a link to another folder, so nothing of the session was deleted: the app does not delete through a link.",
+                                      "put the session folder itself in place of the link and delete the session again")
         contents = self.session_contents([session_id])
-        if d.exists():
-            shutil.rmtree(d)
-        from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
-        delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
+        from app.modules.audit_log import delete_for_session, log_path      # D-0683: the audit log goes with its session
+        audit_logs = app_folder(self.location_4, "audit_logs")
         idl = id_log_path(app_folder(self.location_4, "id_logs"), session_id)      # D-0982: the id log goes with its session; exports made before keep their copy
-        idl.unlink(missing_ok=True)
+        blocked = _cannot_be_removed(d, [log_path(audit_logs, session_id), idl])
+        if blocked is not None:
+            raise SessionDeleteFailed(f"The folder {blocked.resolve()} cannot be changed, so nothing of the session was deleted.",
+                                      "check that the folder can be written and delete the session again")
+        before = [p for p in (log_path(audit_logs, session_id), idl) if p.exists()]
+        for here, folders, files in os.walk(d):      # a link is listed, never entered (`os.walk` does not follow a symbolic link; a junction is pruned below)
+            before += [Path(here) / name for name in folders + files]
+            folders[:] = [name for name in folders if not is_any_link(Path(here) / name)]
+        try:
+            if d.exists():
+                for child in d.iterdir():
+                    if child.name in _SESSION_RECORDS:
+                        continue
+                    if child.is_dir() and not is_any_link(child):
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink()      # a file, or a link: the link goes, what it points to is never touched
+            delete_for_session(audit_logs, session_id)
+            idl.unlink(missing_ok=True)
+            if d.exists():
+                shutil.rmtree(d)      # only the register is left
+        except OSError as exc:
+            listed = any((d / name).exists() for name in _SESSION_RECORDS)
+            raise SessionDeleteFailed(f"Not everything could be removed ({exc}); a part of the session's files may already be removed, and the session is "
+                                      f"{'still' if listed else 'no longer'} in the list.",
+                                      "close the program that uses the file and delete it again" if listed else f"remove the folder {d} by hand if it is left",
+                                      partial=any(not os.path.lexists(p) for p in before)) from exc
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:
@@ -1081,18 +1151,23 @@ class SessionManager:
         """Delete every session — HOM-54 (Eve, 2026-11-08): faster test cleanup than
         deleting one by one. Reuses delete_session() per key rather than rmtree-ing the
         root directly, so a legacy/malformed session entry can't abort the whole sweep.
+        A session that cannot be deleted does not stop the others; then `SessionDeleteError` names those that stayed.
         Returns the number of sessions deleted."""
         if not self.writable:
             return 0
         keys = [s["session_id"] for s in self.list_all_sessions()]
         deleted: list[str] = []
-        for i, sk in enumerate(keys):
+        failed: list[tuple[str, BaseException]] = []
+        for sk in keys:
             try:
                 self.delete_session(sk)      # W4a: each deletion removes the session's folder with its copies (D-1034)
             except Exception as exc:
-                raise SessionDeleteError(deleted, sk, keys[i + 1:], exc) from exc
+                failed.append((sk, exc))
+                continue
             deleted.append(sk)
-        return len(keys)
+        if failed:
+            raise SessionDeleteError(deleted, failed)
+        return len(deleted)
 
     # ------------------------------------------------------------------
     # Utilities
@@ -1103,13 +1178,15 @@ class SessionManager:
         register = self.read_register(session_id)
         return (register or {}).get("label", "") or ""
 
-    def set_session_label(self, session_id: str, label: str) -> None:
-        """Set the session's label in its register (works before any save). A register of another format number is not written to."""
+    def set_session_label(self, session_id: str, label: str) -> str | None:
+        """Set the session's label in its register (works before any save) and return the label that was stored: a label that another session of the sessions folder has gets " (2)", " (3)" (D-1764). None when nothing is written (a register of another format number is not written to)."""
         if not self.writable:
             return None
         if not (self.root / session_id / sr.REGISTER_FILE).exists():
-            return
-        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", label))
+            return None
+        saved = sr.unique_label(label, sr.labels_under(self.root, skip=session_id))
+        sr.update_register(self.root / session_id, lambda reg: reg.__setitem__("label", saved))
+        return saved
 
 
 # ---------------------------------------------------------------------------
@@ -1154,7 +1231,7 @@ class SessionSameRegister(SessionImportRefused):
         files = (stored.get("main_data") or {}).get("files") or {}
         data = "; ".join(sr.file_words(files[t]) for t in sorted(files)) or "no data files recorded"
         self.stored_session_id = stored.get("session_id")
-        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data with the same audit steps: "
+        self.text = (f"The zip was refused and nothing was written: you already have a session for this template on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
                      "Use that session, or delete it in the Session panel and import the zip again.")
         super().__init__(self.text)
@@ -1214,17 +1291,17 @@ def export_size_warning(size_bytes: int, limits: SessionImportLimits) -> str | N
 
 def check_zip_limits(zip_bytes: bytes, infos, limits: SessionImportLimits, what: str) -> None:
     """Raise SessionImportRefused when the zip file or its declared unpacked size is over the limits (D-0972, D-0973); `what` names the kind of zip."""
-    if len(zip_bytes) > limits.max_zip_bytes:
+    problem = zip_check.size_problem(len(zip_bytes), infos, max_zip_bytes=limits.max_zip_bytes, max_unpacked_bytes=limits.max_unpacked_bytes)
+    if problem == zip_check.ZIP_TOO_LARGE:
         raise SessionImportRefused(
             f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported {what} zip is "
             f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
-    if infos is not None:
+    if problem == zip_check.UNPACKED_TOO_LARGE:
         declared = sum(i.file_size for i in infos)
-        if declared > limits.max_unpacked_bytes:
-            raise SessionImportRefused(
-                f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
-                f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
-                f"{limits.where}.")
+        raise SessionImportRefused(
+            f"The zip is {_human_bytes(len(zip_bytes))} but would unpack to {_human_bytes(declared)} and the "
+            f"limit for the unpacked size is {_human_bytes(limits.max_unpacked_bytes)}. The limit is set by "
+            f"{limits.where}.")
 
 
 def _human_bytes(n: int) -> str:
@@ -1233,9 +1310,6 @@ def _human_bytes(n: int) -> str:
     if n >= 1024:
         return f"{n / 1024:.1f} KB ({n} bytes)"
     return f"{n} bytes"
-
-
-S_IFMT, S_IFLNK, S_IFREG, S_IFDIR = 0o170000, 0o120000, 0o100000, 0o040000
 
 
 KEY_CHARS = re.compile(r"[A-Za-z0-9_:]+")

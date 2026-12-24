@@ -75,7 +75,7 @@ narrow UI, not a revival of that panel.
 ### 1f. TEST_LAB is the wrong home for bundle verification
 
 `rules_test_lab.md` — TEST_LAB is gated by `test_lab_enabled`, built for people *preparing*
-recipes/analyses (ID Reconciliation, AquaSynthesizer, scaffolding). The audience for "verify a
+recipes/analyses (Dummy data, Anonymise, Prepare and check files). The audience for "verify a
 reproducibility bundle" may have none of that — may not even have `blueprint_enabled`. It needs
 to live wherever Export already lives (`export_enabled`), as an **Import**, not a TEST_LAB tool
 (§4E).

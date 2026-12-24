@@ -135,12 +135,15 @@ def test_nothing_sticks_out_of_the_real_panels_at_1100(page: Page, shiny_app: Sh
     _open_recipe(page, shiny_app.url, 1100)
     _navigate_to_mlst_plot(page)
     _open_filters_panel(page)
-    for _ in range(12):                            # open every panel of the left sidebar (the list shrinks as they open)
-        collapsed = page.locator("#nav_sidebar .accordion-button.collapsed")
+    opened = 0
+    for _ in range(12):                            # open every panel the user sees in the left sidebar (the list shrinks as they open); the sections of another user space are in the page, hidden
+        collapsed = page.locator("#nav_sidebar .accordion-button.collapsed:visible")
         if collapsed.count() == 0:
             break
         collapsed.first.click()
+        opened += 1
         page.wait_for_timeout(150)
+    assert opened, "no collapsed section is visible in the left panel: nothing was opened, so the check below would prove nothing"
     wait_shiny(page)
     set_mode(page, "audit")
     _wait_right(page, True)
@@ -286,7 +289,7 @@ def test_the_handles_cover_no_first_control_in_every_user_space(page: Page, shin
         page.locator("#sidebar_nav").get_by_text(space, exact=True).first.click()
     # The right panel opens when the server says so (0.5 to 3 s on a busy machine) and slides open; its handle has no width until the slide ends. A fixed
     # sleep raced it: NEAREST then found no handle ("reading 'top'"). Wait for both handles instead.
-    page.wait_for_function("() => [...document.querySelectorAll('.bslib-sidebar-resize-handle')].filter(h => h.getBoundingClientRect().width > 0).length === 2", timeout=30_000)
+    page.wait_for_function("() => [...document.querySelectorAll('.bslib-sidebar-resize-handle')].filter(h => h.getBoundingClientRect().width > 0).length === 2", timeout=120_000)
     for side in ("left", "right"):
         got = page.evaluate(NEAREST, [side])
         if got is None:

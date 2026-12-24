@@ -5,7 +5,7 @@ Pure: it reads the recipe (a dictionary) and the data of the specification file 
 files, the registries or the disk. What it cannot know it is given:
 - `catalogs`: the registries as plain data (`actions`: name -> ui_schema, `components`: name -> allowed argument names or
   None for free-form, `themes`: a set of names, `component_kinds`: component name -> exact, modified or own, what it is to
-  plotnine, named in the messages about its arguments). Without them the checks of actions and components are not run, and
+  plotnine, named in the messages about its arguments; `component_refused`: name -> {parameter: (why, fix)}, never writable). Without them the checks of actions and components are not run, and
   `coverage` says so. `action_engines` and `component_engines` (name -> engine, the `engine` field of every registry entry,
   D-0238) let it refuse a step or a layer written in a block of another engine (EN02); without them `coverage` lacks `engines`;
 - `graph`: an object with `columns_of(dataset_id)` (the columns of a table after its tier 1), for the checks of columns
@@ -40,7 +40,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 import polars as pl
 import yaml
 
-from utils import action_names, recipe_tiers
+from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of
 from utils.list_params import text_for_list
@@ -48,12 +48,13 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, unse
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import exponent_columns, formula_problems
+from utils.formula_check import cast_problems, exponent_columns, formula_problems, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
+from utils.plot_text_check import guides_block_problems
 
 # The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
 REWRITE_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
@@ -557,7 +558,7 @@ class _Check:
             self.add("S01", path, "a schema is a mapping", "write ui_label, source, null_values, strip, input_fields, tier1")
             return
         if "from" in schema:
-            self.add("F10", f"{path}.from", f"{path.rsplit('.', 1)[-1]} is a source table: it reads its file (`source:`), so it writes no from: (D-1515)",
+            self.add("F10", f"{path}.from", f"{path.rsplit('.', 1)[-1]} is a source table: it reads its file (`source:`), so it writes no from:",
                      "remove from: (a source table keeps source:; a named T2 or T3 sits inside the table it reads)")
         self.unknown_keys("schema", schema, path, "S01", {"wrangling": "S06"}, skip={"from"})
         if "ui_label" not in schema and "label" not in schema:   # an old `label` is told as renamed (above), not also as missing
@@ -584,6 +585,7 @@ class _Check:
         if isinstance(fields_, dict):
             self.sum_advices(tiers, fields_)
             self.exponent_advices(tiers, fields_)
+            self.text_date_casts(tiers, self._declared_types(fields_), list(fields_))
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(tiers, [(table_id, fields_)], joins=False)
 
@@ -611,19 +613,22 @@ class _Check:
             self.add("S05", f"{path}.type", f"source type {source.get('type')!r} is not built", "write one of " + ", ".join(types))
 
     def entity_key_type(self, definition: Any, path: str, table: str, slug: str) -> None:
-        """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never a number.
+        """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never another type.
 
-        A number as an id loses leading zeros and makes 001, 1 and 1.0 one sample, and it gives join and type problems.
+        A number as an id loses leading zeros and makes 001, 1 and 1.0 one sample; a date, a time or a Boolean read from a name changes or
+        loses it; and each gives join and type problems.
         Only a column marked is_entity_id is judged: nothing is guessed from a column name. A type that cannot be read is
         left to FD02 and FD05.
         """
         if not isinstance(definition, dict) or definition.get("is_entity_id") is not True:
             return
         declared = _declared_dtype(definition)
-        if declared is not None and declared.is_numeric():
+        if declared is not None and declared.base_type() not in (pl.String, pl.Categorical):
+            kind = ("a number. A number as an id loses leading zeros, makes 001, 1 and 1.0 one sample, and gives join and type problems."
+                    if declared.is_numeric() else
+                    "not a text type. A sample id is a name: as another type it can be changed on reading, and it gives join and type problems.")
             self.add("E03", path,
-                     f"The sample id {slug!r} of the table {table!r} is declared {declared}, a number. A number as an id loses leading zeros, "
-                     "makes 001, 1 and 1.0 one sample, and gives join and type problems.",
+                     f"The sample id {slug!r} of the table {table!r} is declared {declared.base_type()}, {kind}",
                      f"Suggestion: declare it as String (or Categorical) in input_fields of {table!r}.")
 
     def missing_values(self, mapping: dict, path: str, *, required: bool) -> None:
@@ -669,12 +674,38 @@ class _Check:
             for key, users in PARAMETER_KEYS.items():
                 if key in definition and type_ not in users:
                     self.add("FD05", f"{path}.{key}", f"{key} is for {', '.join(users)}, not {type_}", f"remove {key}")
+            if type_ in FORMAT_EXAMPLES:
+                self.date_format(definition, type_, path)
+            if type_ == "Decimal":
+                self.decimal_scale(definition, path)
             if type_ == "Enum" and not (isinstance(definition.get("categories"), list) and definition["categories"]
                                          and all(isinstance(c, str) for c in definition["categories"])):
                 self.add("FD05", f"{path}.categories", "an Enum needs its levels, in order", "write categories: [low, high]")
         if "is_entity_id" in definition and not isinstance(definition["is_entity_id"], bool):
             self.add("FD05", f"{path}.is_entity_id", "is_entity_id is true or false", "write true or false")
         self.missing_values(definition, path, required=False)
+
+    def date_format(self, definition: dict, type_name: str, path: str) -> None:
+        """FD07 (item 409): a Date, Datetime or Time column states how its text is written; nothing is guessed (`03/04/2024` is two different days)."""
+        problem = format_problem(type_name, definition.get("format"))
+        if problem is None:
+            return
+        table, _, column = path.rpartition(".input_fields.")
+        first, second = FORMAT_EXAMPLES[type_name]
+        self.add("FD07", f"{path}.format",
+                 f"The column {column!r} of the table {table.rsplit('.', 1)[-1]!r} is declared {type_name}, and {problem}. The app does not guess how it is written.",
+                 f"write format in the field, as the data is written: for example format: '{first}' or format: '{second}'")
+
+    def decimal_scale(self, definition: dict, path: str) -> None:
+        """FD08 (item 417): a Decimal column states how many digits it keeps after the point; no value is rounded without a word."""
+        problem = decimal_problem(definition)
+        if problem is None:
+            return
+        table, _, column = path.rpartition(".input_fields.")
+        key = "precision" if problem.startswith("precision") else "scale"
+        self.add("FD08", f"{path}.{key}",
+                 f"The column {column!r} of the table {table.rsplit('.', 1)[-1]!r} is declared Decimal, and {problem}. The app does not choose how many to keep.",
+                 "write scale in the field, the number of digits after the point: for example scale: 2 (1.25) or scale: 0 (whole numbers)")
 
     # -- steps
     def tiers(self, parent: Any, path: str, code: str, element: str, table_id: Any) -> "_Tiers":
@@ -736,7 +767,7 @@ class _Check:
         example = f"{tier}: {{<name>: {{ui_label: ..., from: " + ("<a named T2 of this table>" if named_t3 else "<this table>") + ", steps: [...]}}"
         if recipe_tiers.is_old_tier_form(held) or not isinstance(held, dict):
             what = "a list" if isinstance(held, list) else ("one list of steps" if isinstance(held, dict) else "not a mapping")
-            self.add("F02", path, f"`{tier}` now holds named places, each with its id, its ui_label and its steps (D-1452); here it is {what}",
+            self.add("F02", path, f"`{tier}` now holds named places, each with its id, its ui_label and its steps; here it is {what}",
                      f"write {example}")
             return
         element = self.spec["named_places"][tier]
@@ -767,7 +798,7 @@ class _Check:
             steps = None
             if "steps" not in place or place["steps"] == []:
                 self.add("F08", where if "steps" not in place else f"{where}.steps",
-                         f"{label} has no steps: a named place is written only with steps (D-1419); without steps the tier equals the one before it",
+                         f"{label} has no steps: a named place is written only with steps; without steps the tier equals the one before it",
                          "remove it, or add its steps")
             elif not isinstance(place["steps"], list):
                 self.add(code, f"{where}.steps", f"the steps of {name} are a list of steps", "write steps: [...]")
@@ -807,7 +838,7 @@ class _Check:
         if not self.from_names_a_place(source, f"{where}.from", name):
             return
         if not t2s:
-            self.add("F05", f"{where}.from", f"{name} is a third-level place, and {table_id} has no second level: a named T3 reads a named T2 of its own table (D-1470)",
+            self.add("F05", f"{where}.from", f"{name} is a third-level place, and {table_id} has no second level: a named T3 reads a named T2 of its own table",
                      f"write these steps as a named T2 of {table_id} (under tier2:, with from: {table_id})")
         elif self.place_kind[source] != "t2" or self.place_table[source] != table_id:
             self.add("F05", f"{where}.from", f"{name} is a named T3 of {table_id}: it reads a named T2 of {table_id}, and {source!r} is {self.kind_words(source)}",
@@ -916,6 +947,129 @@ class _Check:
                              "A")
             if not isinstance(name, str) or name not in JOIN_KEEPS_COLUMNS and name not in (action_names.SUM, action_names.CUM_SUM):
                 return False  # the columns after this step are not known from the declarations
+        return True
+
+    @staticmethod
+    def _declared_types(fields: dict) -> Dict[str, Any]:
+        found = {name: _declared_dtype(definition) for name, definition in fields.items()}
+        return {name: dtype for name, dtype in found.items() if dtype is not None}
+
+    def _types_after_tier1(self, table_id: Any) -> Optional[Tuple[Dict[str, Any], list]]:
+        """({column: type}, [columns]) of a source table as a join reads it, after its tier 1; None when its declaration or its steps do not say."""
+        schema = self.schema_bodies.get(table_id) if isinstance(table_id, str) else None
+        fields = schema.get("input_fields") if isinstance(schema, dict) else None
+        tier1 = schema.get("tier1") if isinstance(schema, dict) else None
+        steps = tier1.get("steps") or [] if isinstance(tier1, dict) else []
+        if not isinstance(fields, dict) or not fields or not isinstance(steps, list):
+            return None
+        types, known = self._declared_types(fields), list(fields)
+        actions = (self.catalogs or {}).get("actions") or {}
+        return (types, known) if self._text_date_segment(steps, "", types, known, actions, None) else None
+
+    def text_date_casts(self, tiers: "_Tiers", types_at_start: Dict[str, Any], columns_at_start: list) -> None:
+        """ST18 and ST06 (item 418): a type step or a formula that turns a text into a date without a written format, in a table or a join.
+
+        The type of a column is its declared type, followed along each chain of places through a `polars_cast`, a select, a drop, a rename and a fill of
+        empty values (the column keeps its type), and a join, which adds the columns of its right table. A column that a formula makes has no known type.
+        Any other step that may change the columns ends the walk. What is not known here is refused when the step runs."""
+        actions = (self.catalogs or {}).get("actions") or {}
+        said: set = set()
+        for chain, _first in tiers.chains():
+            types, known = dict(types_at_start), list(columns_at_start)
+            for _place, steps_path, steps in chain:
+                if not self._text_date_segment(steps, steps_path, types, known, actions, said):
+                    break
+
+    def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], known: list, actions: dict, said: Optional[set]) -> bool:
+        """One place of a chain; False when the columns after a step are not known. `types` and `known` are changed as the steps change them; `said` None: nothing is reported."""
+        def say(code: str, where: str, message: str) -> None:
+            if said is not None and (where, message) not in said:
+                said.add((where, message))
+                what, fix = split_fix(message)
+                self.add(code, where, what, fix)
+
+        for index, step in enumerate(steps, start=1):
+            if not isinstance(step, dict):
+                return False
+            name = step.get("action")
+            where = f"{steps_path}[{index}]"
+            if "right_ingredient" in step:      # a join: the columns of its right table are added (a column the left table already has keeps its type)
+                right = self._types_after_tier1(step["right_ingredient"])
+                if right is None:
+                    return False
+                if step.get("how") not in ("semi", "anti"):
+                    suffix = step.get("suffix", "_right")
+                    for column in right[1]:
+                        named = column if column not in known else f"{column}{suffix}"
+                        if named not in known:
+                            known.append(named)
+                            if column in right[0]:
+                                types[named] = right[0][column]
+                continue
+            if name == action_names.CAST:
+                columns, dtype = step.get("columns"), step.get("dtype")
+                if not isinstance(columns, list) or not isinstance(dtype, str) or not all(isinstance(c, str) for c in columns):
+                    return False
+                for column in columns_named(columns, list(known)):
+                    if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical, pl.Enum):
+                        say("ST18", f"{where}.dtype", text_cast_message(f"polars_cast of the column {column!r}", dtype))
+                    made = _declared_dtype({"type": dtype})
+                    if made is None:
+                        types.pop(column, None)
+                    else:
+                        types[column] = made
+                continue
+            schema = actions.get(name) if isinstance(name, str) else None
+            if isinstance(schema, dict):
+                for param, texts in _formula_texts(step, schema):
+                    for text in texts:
+                        if not formula_problems(text):  # a formula that is refused already is told once (ST06)
+                            for message in cast_problems(text, types):
+                                say("ST06", f"{where}.{param}", message)
+            if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
+                for made in step["named_exprs"]:
+                    types.pop(made, None)   # the type of a column made here is not known
+                    if made not in known:
+                        known.append(made)
+                continue
+            if isinstance(name, str) and name in JOIN_KEEPS_COLUMNS:
+                continue
+            if not self._follow_columns(step, types, known):
+                return False
+        return True
+
+    @staticmethod
+    def _follow_columns(step: dict, types: Dict[str, Any], known: list) -> bool:
+        """`types` and `known` after a select, a drop, a rename or a fill of empty values; False when the step is another one or cannot be read."""
+        if step.get("action") == action_names.FILL_NULL:     # the values are filled, the type stays; `target_column` gets the type of the column that is read
+            columns, target = step.get("columns"), step.get("target_column")
+            if target is None:
+                return True
+            if not isinstance(target, str) or not isinstance(columns, list) or len(columns) != 1 or not isinstance(columns[0], str):
+                return False
+            types.pop(target, None)
+            if columns[0] in types:
+                types[target] = types[columns[0]]
+            if target not in known:
+                known.append(target)
+            return True
+        effect = step_effects.effect_of(step)                # the one reading of these steps (`step_effects`)
+        if effect.kind == step_effects.KEEPS:                # only rows are removed, reordered or picked
+            return True
+        if effect.kind == step_effects.RENAME:
+            names = dict(effect.pairs)                       # all names change at once, so that two columns can swap
+            renamed = {names.get(column, column): dtype for column, dtype in types.items()}
+            types.clear()
+            types.update(renamed)
+            known[:] = [names.get(column, column) for column in known]
+        elif effect.kind == step_effects.SELECT:
+            known[:] = [column for column in effect.columns if column in known]
+        elif effect.kind == step_effects.DROP:
+            known[:] = [column for column in known if column not in effect.columns]
+        else:
+            return False
+        for column in [c for c in types if c not in known]:
+            del types[column]
         return True
 
     def exponent_advices(self, tiers: "_Tiers", fields: dict) -> None:
@@ -1056,7 +1210,7 @@ class _Check:
                     self.add("ST08", f"{where}.id", "authors write no step id (the app writes it)", "remove id")
             if last_audit is not None and not recipe_tiers.is_audit_step(step) and self.is_audit_recipe():
                 self.add("ST16", where, f"the step {index} ({step.get('action')}) is one of the recipe's own steps and stands after the audit step {last_audit[1]} (step {last_audit[0]}); "
-                         "an audit step stands after every one of the recipe's own steps of its tier (D-1294)",
+                         "an audit step stands after every one of the recipe's own steps of its tier",
                          "move the audit step to the end of the steps of its tier, or remove it")
             if recipe_tiers.is_audit_step(step):
                 last_audit = (index, step.get("id"))
@@ -1087,6 +1241,9 @@ class _Check:
                 continue
             for problem in step_problems(name, step, schema):
                 self.add(problem.code, f"{where}.{problem.param}" if problem.param else where, problem.message, problem.fix)
+            if name == action_names.CAST and step.get("dtype") == "Decimal":
+                what, fix = decimal_cast_refusal(step.get("columns"))
+                self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:
@@ -1187,6 +1344,9 @@ class _Check:
             ingredient_ids = self.join_from(join, path, jid)
             tiers = self.tiers(join, path, "J07", "join", jid)
             self.join_steps(tiers, path, ingredient_ids)
+            base = self._types_after_tier1(ingredient_ids[0]) if ingredient_ids else None
+            if base is not None:
+                self.text_date_casts(tiers, *base)
             self.metadata_join_rule(tiers, path, ingredient_ids)
             self.metadata_listed_not_joined_rule(tiers, path, ingredient_ids)
             first = self.declared_fields(ingredient_ids[0]) if ingredient_ids else None
@@ -1243,7 +1403,7 @@ class _Check:
             if not self.from_names_a_place(name, where, jid):
                 continue
             if self.place_kind[name] != "table":
-                self.add("F05", where, f"{jid} is a joined table: it reads source tables only (D-0344), and {name!r} is {self.kind_words(name)}",
+                self.add("F05", where, f"{jid} is a joined table: it reads source tables only, and {name!r} is {self.kind_words(name)}",
                          "name a table of data_schemas, additional_datasets_schemas or metadata_schema")
                 continue
             if name in ids:
@@ -1541,7 +1701,7 @@ class _Check:
                 judge(name, path, "place id")
                 tables.append(name)
             if name in seen and (kind in named or seen[name][0] in named):
-                self.add("N02", path, f"the id {name!r} names two places, {seen[name][1]} and {path}: tables, joined tables and named places share one name space (D-1463), "
+                self.add("N02", path, f"the id {name!r} names two places, {seen[name][1]} and {path}: tables, joined tables and named places share one name space, "
                          "so a from: would not know which one it reads", "rename one of them")
             seen.setdefault(name, (kind, path))
         clash(tables, "data_schemas", "table and place")
@@ -1603,7 +1763,7 @@ class _Check:
         """A plot entry (D-0237, D-0253): the content of the plot is written in the entry itself, there is no `spec:`. It says what it reads with `from:`
         (D-1425: a table, a named T2 or a named T3) and holds no steps (D-1426, F06)."""
         if not portable_names.is_snake(pid):
-            self.add("P03", path, f"the plot id {pid!r} is not a valid plot id", "start with a lowercase letter (the Nordic ones too), then use lowercase letters, digits, underscores and hyphens; no space (D-1344)")
+            self.add("P03", path, f"the plot id {pid!r} is not a valid plot id", "start with a lowercase letter (the Nordic ones too), then use lowercase letters, digits, underscores and hyphens; no space")
         if not isinstance(plot, dict):
             self.add("P01", path, "a plot is a mapping", "write ui_label, from, mapping and layers")
             return
@@ -1659,8 +1819,10 @@ class _Check:
         if theme is not None and themes is not None and (not isinstance(theme, str) or theme not in themes):
             self.add("PS05", f"{path}.theme", f"{theme!r} is not a registered theme" + ("" if isinstance(theme, str) else " (the theme is a name, text)"),
                      "write one of " + ", ".join(sorted(themes)))
+        for what, suggestion in guides_block_problems(plot.get("guides")):
+            self.add("PS06", f"{path}.guides", what, suggestion)
         if "filters" in plot:
-            self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws (D-1426)",
+            self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
 
     def layers(self, layers: list, path: str, *, needs_geom: bool = True, plot_engine: Any = None) -> None:
@@ -1668,6 +1830,7 @@ class _Check:
         arguments = (self.catalogs or {}).get("component_arguments", {})
         kinds = (self.catalogs or {}).get("component_kinds", {})
         list_only = (self.catalogs or {}).get("component_list_only", {})
+        refused = (self.catalogs or {}).get("component_refused", {})     # offered by plotnine, never writable: (why, how to get the effect)
         has_geom = False
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
@@ -1714,16 +1877,27 @@ class _Check:
                             self.add("PS04", f"{where}.params.{key}", f"random_state is {value!r}, but a seed is {SEED_WORDS}",
                                      "write random_state: 0 (any whole number from 0 to 4294967295)")
                         continue
+                    if key in refused.get(name, {}):
+                        why, instead = refused[name][key]
+                        self.add("PS04", f"{where}.params.{key}", f"'{key}' cannot be written for {name}: {why}", f"remove {key}; {instead}")
+                        continue
                     if key not in allowed:
                         close = difflib.get_close_matches(str(key), sorted(allowed), n=1, cutoff=0.6)
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
                         continue
-                    text = text_for_list(name, key, params[key], list_only.get(name, ()))      # a text where plotnine takes a list (same rule as the plot factory)
-                    if text:
-                        self.add("PS04", f"{where}.params.{key}", *text)
+                    self.refuse_text_for_list(name, key, params[key], list_only, where)
+            elif isinstance(params, dict):      # free names (plotnine_lims): the argument names cannot be judged, a text for a list still can
+                for key in params:
+                    self.refuse_text_for_list(name, key, params[key], list_only, where)
         if needs_geom and not has_geom:
             self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
+
+    def refuse_text_for_list(self, name: str, key: str, value: Any, list_only: dict, where: str) -> None:
+        """A text where plotnine takes a list (same rule as the plot factory, `utils.list_params`)."""
+        text = text_for_list(name, key, value, list_only.get(name, ()))
+        if text:
+            self.add("PS04", f"{where}.params.{key}", *text)
 
     def plot_defaults(self, raw: dict) -> None:
         defaults = raw.get("plot_defaults")
@@ -1737,8 +1911,8 @@ class _Check:
         for key, why in dead.items():
             if key in defaults:
                 self.add("PD02", f"plot_defaults.{key}",
-                         f"{key} was removed from plot_defaults (REMOVED, {why['decision']}, {why['date']}): the key did nothing, and a key that does nothing is "
-                         f"removed from the recipe (D-0220). {why['why']}.",
+                         f"{key} was removed from plot_defaults (removed on {why['date']}): the key did nothing, and a key that does nothing is "
+                         f"removed from the recipe. {why['why']}.",
                          f"Remove the key. Rewrite tool: {self.spec['old_shapes']['tool']} removes it and prints its old value. "
                          f"Tombstone expires: {self.spec['removed']['tombstone_expires']}")
         # PROVISIONAL (S3): the one seed of the whole recipe, a whole number

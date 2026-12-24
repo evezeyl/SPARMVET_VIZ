@@ -69,9 +69,9 @@ def test_add_a_table_then_see_it_in_the_tree_and_on_the_map_and_undo_it(demo_pag
     page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='T1:lookup']", state="attached", timeout=30000)
     expect(page.locator(".spv-bp-addtable")).to_be_hidden()
     page.click("#bp-undo")
-    _wait(page)
-    expect(page.locator(".spv-bp-tree")).not_to_contain_text("lookup")
-    assert page.locator(".spv-bp-map .spv-lin-dot[data-id='T1:lookup']").count() == 0
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone", timeout=30000)      # the server takes seconds on the demo recipe
+    expect(page.locator(".spv-bp-tree")).not_to_contain_text("lookup", timeout=30000)
+    expect(page.locator(".spv-bp-map .spv-lin-dot[data-id='T1:lookup']")).to_have_count(0, timeout=30000)
 
 
 def test_a_file_that_does_not_read_is_refused_in_one_line_and_the_tree_is_unchanged(demo_page: Page, tmp_path):
@@ -81,7 +81,7 @@ def test_a_file_that_does_not_read_is_refused_in_one_line_and_the_tree_is_unchan
     before = page.locator(".spv-bp-tree").inner_text()
     page.click("#bp-add_table_open")
     page.set_input_files("#bp-add_table_file", str(bad))
-    expect(page.locator(".spv-bp-addtable .spv-bp-bad")).to_contain_text("Nothing was written", timeout=30000)
+    expect(page.locator("#bp-message_text")).to_contain_text("UTF-8", timeout=30000)      # refused when it is given, in HOME's words; the file is not kept
     expect(page.locator("#bp-add_table_do")).to_have_count(0)
     page.click("#bp-add_table_close")
     _wait(page)

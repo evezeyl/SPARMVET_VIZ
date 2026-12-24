@@ -13,6 +13,7 @@ registries, the form and the checker cannot disagree.
 
 A parameter's shape is what the recipe holds: a scalar, a list, a mapping, or a list of mappings.
 """
+import ast
 import datetime
 import difflib
 from dataclasses import dataclass
@@ -25,7 +26,7 @@ WIDGETS = (
     "expression",         # a Polars expression as text
     "enum",               # one of `options`, or several when `multi`
     "dtype_picker",       # a Polars dtype name
-    "number",
+    "number",             # with `or_column: true` also the name of a column, as text
     "string",             # plain text, a scalar
     "color",              # hex, name, or a mapping to a column or palette (Blueprint)
     "column_or_literal",  # a column name or a literal value
@@ -108,8 +109,10 @@ def _single_value_problem(param_def: dict, value: Any) -> Optional[str]:
         return "write a single value"
     if widget == "bool" and not isinstance(value, bool):
         return "write true or false"
-    if widget == "number" and (isinstance(value, bool) or not isinstance(value, (int, float))):
-        return "write a number"
+    if widget == "number":
+        column = bool(param_def.get("or_column"))                   # Polars takes a column name there too
+        if isinstance(value, bool) or not isinstance(value, (int, float, str) if column else (int, float)):
+            return "write a number or a column name" if column else "write a number"
     return None
 
 
@@ -145,7 +148,37 @@ def _names_problem(param_def: dict, value: Any) -> Optional[str]:
                 # YAML turns an unquoted 2022, yes, null or 2024-01-01 into a number, true/false, empty value or date
                 fix += f"; a column named like this must be written in quotes, for example \"{item}\""
             return fix
+        if _is_formula(item):
+            # DEC37: a list of names takes no formula; the read would fail later with "unable to find column" (FORMULA-IN-SELECT-EXPRS-LATE)
+            return (f"write column names only; {item!r} is a formula, not a column name: make the column with a polars_with_columns step first "
+                    "and write its name here")      # PROVISIONAL words
     return None
+
+
+def _is_formula(text: str) -> bool:
+    """True for a text that calls something that `pl.` holds (`pl.col('a')`, `pl.lit(1).alias('b')`): no column is named like that. A name with brackets (`Length (bp)`,
+    `pl (mm)`: a platelet count) or with a dot and no call (`pl.x`) is a name."""
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            root, dotted = node.func, False
+            while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
+                dotted = dotted or isinstance(root, ast.Attribute)
+                root = root.func if isinstance(root, ast.Call) else root.value
+            if dotted and isinstance(root, ast.Name) and root.id == "pl":
+                return True
+    return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            root = node.func
+            while isinstance(root, (ast.Attribute, ast.Call, ast.Subscript)):
+                root = root.func if isinstance(root, ast.Call) else root.value
+            if isinstance(root, ast.Name) and root.id == "pl":
+                return True
+    return False
 
 
 def _options_problem(param_def: dict, value: Any) -> Optional[str]:

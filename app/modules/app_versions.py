@@ -1,5 +1,5 @@
 # @deps
-# provides: function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# provides: function:is_release, release_field, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
 # consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess)
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/session_import.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
@@ -25,6 +25,7 @@ from typing import Dict, Mapping, Optional
 UNKNOWN = "unknown"
 COMPARED = ("app", "polars", "plotnine")       # the keys whose difference refuses a session (D-0961); `git_commit` is recorded, never compared
 KEYS = COMPARED + ("git_commit",)
+RELEASE_FILE = "VERSION.txt"      # written by the release build at the root of the app
 _ROOT = Path(__file__).resolve().parents[2]    # the root of the checkout: app/modules/app_versions.py -> app/modules -> app -> root
 
 
@@ -48,11 +49,40 @@ def _package_version(package: str) -> str:
         return UNKNOWN
 
 
+def is_release() -> bool:
+    """True when `VERSION.txt` is at the root of the app: this is a release, not a checkout, and any git repository around it is not the app's."""
+    return (_ROOT / RELEASE_FILE).exists()
+
+
+def git_checkout_root() -> Optional[Path]:
+    """The folder of the app when it is a git checkout (a worktree holds a `.git` file), else None: git walks up to any repository around the folder, which is not the app's."""
+    return _ROOT if (_ROOT / ".git").exists() else None
+
+
+def release_field(key: str) -> str:
+    """One value of `VERSION.txt` at the root of the app, which the release build writes (`assets/scripts/build_portable_release.py`); `unknown` when the file or the value is not there
+    (a checkout has no such file) or says `nogit` (a release built without git)."""
+    try:
+        for line in (_ROOT / RELEASE_FILE).read_text(encoding="utf-8").splitlines():
+            name, sep, value = line.partition(":")
+            if sep and name.strip() == key:
+                return value.strip() if value.strip() not in ("", "nogit") else UNKNOWN
+    except (OSError, UnicodeDecodeError):
+        pass
+    return UNKNOWN
+
+
 @lru_cache(maxsize=1)
 def git_commit() -> str:
-    """The short commit of the checkout the app runs from, or `unknown` when there is no git or no repository (a container). Read once per process: the running code does not change under it."""
+    """The short commit of the code that runs: `VERSION.txt` of a release, else the git of the app's own folder; `unknown` when it cannot be read or the folder is no git checkout. Read once per process: the running code does not change
+    under it. In a release git is never asked, so that a release unzipped inside another repository never reports that repository's commit."""
+    if is_release():
+        return release_field("git_commit")
+    app_folder = git_checkout_root()      # as the release name of an export: never the repository around the app's folder
+    if app_folder is None:
+        return UNKNOWN
     try:
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(app_folder), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
         return out or UNKNOWN
     except Exception:       # noqa: BLE001
         return UNKNOWN

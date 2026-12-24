@@ -43,7 +43,7 @@ default_app_features: pipeline-static
 
 # users: who uses this deployment (D-1157; PROVISIONAL words). `one`: one person (the keyring and the Claude login of the account that runs
 #   the app may serve BLUEPRINT's Claude helper). `many`: several people. A missing line counts as `many`. With `many` (or no line) the app starts with the Claude
-#   helper OFF and says why, when the app features file allows the Claude login (blueprint_agent.backends or backend: claude_cli) and the helper is on (D-1300); the
+#   helper OFF and says why, when the app features file allows the Claude login (blueprint_agent.backends) and the helper is on (D-1300); the
 #   keyring is not offered. A computer for one person writes `users: one`.
 users: many
 
@@ -98,6 +98,26 @@ session_import:
 #   data_analysis_recipe_id: 42
 #   auth: oauth2         # token read from SPARMVET_IRIDA_TOKEN at runtime
 #   local_cache: "/tmp/sparmvet_cache/inputs/"   # where API files land before app reads them
+
+# ─── App features flags locked by the deployment (optional) ───────────────────
+# app_features_override: flags written here win over the app features file; the flag rules are checked on the file and the override together.
+#   Example: app_features_override: {data_ingestion_enabled: false}
+#   What each flag asks of the others (generated from AppFeaturesValidator, checked by a test):
+#   blueprint_agent_enabled: rule, if on: blueprint_enabled must be on (else the app does not start); the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)
+#   blueprint_enabled: rule, if off: data_analysis_recipe_edit_enabled and blueprint_agent_enabled must be off (else the app does not start)
+#   bundle_import_enabled: rule, if on: no effect unless export_enabled is on (its control is in the Export panel)
+#   comparison_mode_enabled: rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
+#   comparison_mode_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start)
+#   data_analysis_recipe_edit_enabled: rule, if on: blueprint_enabled must be on (else the app does not start)
+#   data_ingestion_enabled: rule, if on: import_helper_enabled must be on (else this flag is ignored)
+#   export_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start); bundle_import_enabled has no effect
+#   import_helper_enabled: rule, if off: data_ingestion_enabled has no effect
+#   interactivity_enabled: rule, if off: comparison_mode_enabled must be off (else the app does not start); t3_sandbox_enabled and session_management_enabled have no effect
+#   session_management_enabled: rule, if on: interactivity_enabled must be on (else this flag is ignored)
+#   session_management_enabled: rule, if off: t3_sandbox_enabled must be off (else the app does not start); session_zip_import_enabled has no effect
+#   session_zip_import_enabled: rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)
+#   t3_sandbox_enabled: rule, if on: comparison_mode_enabled, session_management_enabled and export_enabled must be on (else the app does not start); interactivity_enabled must be on (else this flag is ignored); when interactivity_enabled is on, the right panel of HOME must have a visible audit_stack slot (else the app does not start)
+#   t3_sandbox_enabled: rule, if off: comparison_mode_enabled must be off (else the app does not start)
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
 runtime:

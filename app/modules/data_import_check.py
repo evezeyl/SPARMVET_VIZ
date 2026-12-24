@@ -41,11 +41,11 @@ import io
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable, Iterable, Mapping
 
 from app.modules import session_data
 from app.shared.build import tier1_path_for
-from app.shared.file_check import check_file, reason, say
+from app.shared.file_check import check_file, reason, say, table_kind
 from utils.errors import SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, read_ids
 from app.modules import metadata_update
@@ -113,6 +113,18 @@ def same_file_tables(orchestrator: Any, recipe_id: str) -> dict[str, tuple[str, 
     return {table: tuple(sorted(other for other, h in hashes.items() if other != table and h == sha)) for table, sha in hashes.items()}
 
 
+def offered_tables(schemas: Mapping[str, Any], *, data_on: bool, meta_on: bool) -> list[str]:
+    """The tables a file can be uploaded for: the data tables with data upload on, the metadata with metadata upload on (the two switches of the app features)."""
+    return sorted(d for d in schemas if (meta_on if d == METADATA_ID else data_on))
+
+
+def picker_accept(schemas: Mapping[str, Any], ds_ids: Iterable[str]) -> list[str]:
+    """The suffixes the file picker of Data Import offers: the formats of the tables `ds_ids` it can upload for. With nothing known, the two formats a table can be read from.
+    A file of another format that is chosen anyway is refused by `check_file` with what to do."""
+    kinds = {table_kind(schemas[d]) for d in ds_ids if d in schemas}
+    return [f".{k}" for k in ("tsv", "parquet") if k in kinds] or [".tsv", ".parquet"]
+
+
 def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], test_lab_offered: bool = False) -> list[Verdict]:
     """Check every candidate before anything is written; one Verdict per candidate, in the same order.
 
@@ -140,11 +152,13 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
 @dataclass(frozen=True)
 class _UpdateContext:
     """What the rule of the ids of a metadata update reads (S7): the metadata participant, the ids of the main tables and of the metadata the view reads now; `problem` when they
-    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence)."""
+    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence). `no_id`: the recipe declares no id on the metadata,
+    so there is nothing to compare: the file is checked as any other and the user is told that the ids were not checked."""
     participant: Any = None
     main_ids: frozenset = frozenset()
     previous_ids: frozenset = frozenset()
     problem: str = ""
+    no_id: bool = False
 
 
 def _sha_of_file(path: Path) -> str:
@@ -200,7 +214,7 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
                                            "Check the data files of the session, then upload the metadata again."))
     meta = next((p for p in parts if p.table == METADATA_ID), None)
     if meta is None:
-        return None
+        return _UpdateContext(no_id=True)      # the metadata declares no `is_entity_id` (`id_completion.candidate_tables`): nothing to compare, and it is said
     main_ids = frozenset(i for t in read.values() if t.kind == DATA and t.table not in metadata_like for i in t.ids)
     return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset())
 
@@ -237,6 +251,10 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         # ids of the data undescribed is accepted and told that it is not complete (D-0714)
         if update.problem:
             return update.problem
+        if update.no_id:
+            warnings.append(f"The ids in '{c.name}' were NOT compared with your data: the recipe does not say which column of the metadata holds the ids (is_entity_id). "
+                            "Check yourself that these are the ids of your data.")      # PROVISIONAL words
+            return None
         check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
         refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
         if refusal:

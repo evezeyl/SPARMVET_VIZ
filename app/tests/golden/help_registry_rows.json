@@ -344,14 +344,14 @@
  },
  {
   "Category": "aggregation",
-  "Description": "The first row of the table, one row (Polars LazyFrame.first). It takes the row the previous steps left first: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.",
+  "Description": "The first row of the table, one row (Polars LazyFrame.first). It takes the row the previous steps left first: the order of the rows decides the result, so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.",
   "Name": "`polars_first`",
   "Type": "action",
   "YAML Example": "- action: polars_first"
  },
  {
   "Category": "aggregation",
-  "Description": "The last row of the table, one row (Polars LazyFrame.last). It takes the row the previous steps left last: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.",
+  "Description": "The last row of the table, one row (Polars LazyFrame.last). It takes the row the previous steps left last: the order of the rows decides the result, so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.",
   "Name": "`polars_last`",
   "Type": "action",
   "YAML Example": "- action: polars_last"
@@ -442,7 +442,7 @@
  },
  {
   "Category": "relational",
-  "Description": "Join each row of the table of the step with every row of the second table `right_ingredient` for which all `predicates` are true: a join on conditions, not on equal keys (Polars LazyFrame.join_where). A predicate is a formula such as \"pl.col('v') >= pl.col('lo')\"; a column that has the same name in both tables is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. WHAT IT CHANGES AGAINST POLARS: only the order of the rows. Polars returns the matching pairs in another order on every run; this action returns the same pairs (the same rows as a set, nothing added or dropped) in a fixed order: by the row of the first table, then by the row of the second table (DEC31, DEC32, ADR-090). A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.",
+  "Description": "Join each row of the table of the step with every row of the second table `right_ingredient` for which all `predicates` are true: a join on conditions, not on equal keys (Polars LazyFrame.join_where). A predicate is a formula such as \"pl.col('v') >= pl.col('lo')\"; a column that has the same name in both tables is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. WHAT IT CHANGES AGAINST POLARS: only the order of the rows. Polars returns the matching pairs in another order on every run; this action returns the same pairs (the same rows as a set, nothing added or dropped) in a fixed order: by the row of the first table, then by the row of the second table . A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.",
   "Name": "`modif_join_where`",
   "Type": "action",
   "YAML Example": "- action: modif_join_where\n  right_ingredient: reference_ranges\n  predicates:\n    - \"pl.col('year') >= pl.col('start_year')\"\n    - \"pl.col('year') <= pl.col('end_year')\""
@@ -470,7 +470,7 @@
  },
  {
   "Category": "aggregation",
-  "Description": "Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically (ADR-090), rows keep their order. Mirrors top_n_other() of the R code of the APEC study.",
+  "Description": "Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically, so the result is the same every time; rows keep their order. Mirrors top_n_other() of the R code of the APEC study.",
   "Name": "`step_top_n_other`",
   "Type": "action",
   "YAML Example": "- action: step_top_n_other\n  column: variant\n  n: 10\n  other_label: Other\n  new_column: variant_top10"
@@ -1016,14 +1016,14 @@
  },
  {
   "Category": "theme",
-  "Description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
   "Name": "`modif_theme_matplotlib`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_theme_matplotlib"
  },
  {
   "Category": "theme",
-  "Description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
   "Name": "`modif_theme_seaborn`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_theme_seaborn"
@@ -1037,14 +1037,14 @@
  },
  {
   "Category": "theme",
-  "Description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only — not for scientific publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only — not for scientific publications. Differs from plotnine: `base_size` goes to the theme (it takes no `base_family`); every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
   "Name": "`modif_theme_xkcd`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_theme_xkcd"
  },
  {
   "Category": "theme",
-  "Description": "SPARMVET custom dashboard theme tuned for app display; it is not applied unless a recipe names it (without a theme the figure uses plotnine's own default, D-0258). Not in plotnine: theme_bw with `base_size` 14 unless given; other keys are added as `theme()` settings.",
+  "Description": "SPARMVET custom dashboard theme tuned for app display; it is not applied unless a recipe names it (without a theme the figure uses plotnine's own default). Not in plotnine: theme_bw with `base_size` 14 unless given; other keys are added as `theme()` settings.",
   "Name": "`step_theme_dashboard`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_theme_dashboard"
@@ -1751,14 +1751,14 @@
  },
  {
   "Category": "guide",
-  "Description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is passed on to plotnine as it is.",
+  "Description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is refused. Settings written by other guide layers for the same aesthetic are kept.",
   "Name": "`modif_guides`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_guides\n    params:\n      color: legend\n      fill: colorbar"
  },
  {
   "Category": "guide",
-  "Description": "Render a discrete guide as a key-legend; the default for categorical fill/colour — configure nrow, ncol, or key size here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
+  "Description": "Render a discrete guide as a key-legend; the default for categorical fill/colour — configure nrow or ncol here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
   "Name": "`modif_guide_legend`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_guide_legend\n    params:\n      mapping: fill\n      nrow: 2"

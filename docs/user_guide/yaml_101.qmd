@@ -68,4 +68,4 @@ tier1:
 1. Open a YAML data analysis recipe in your plain text editor (Notepad/TextEdit/Gedit).
 2. Look at the colons `:` for dictionaries and dashes `-` for lists.
 3. Only use spaces to indent. Never use Tabs.
-4. Save the file and upload it to the SPARMVET Dashboard!
+4. Save the file in the recipe folder and restart the app, then choose the recipe. If you already have a session of this recipe, it keeps its own copy: start a new session to use your change.

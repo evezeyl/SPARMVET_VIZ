@@ -215,16 +215,6 @@ def read_data_analysis_recipe_header(path: Union[str, Path]) -> Optional[dict]:
     return {"id": raw.get("id"), "info": raw.get("info") if isinstance(raw.get("info"), dict) else {}}
 
 
-def resolve_contact(info: Optional[dict], deployment_contact: Optional[str]) -> Optional[str]:
-    """Two-tier contact resolution (ADR-094): the data analysis recipe's own `info.contact`,
-    else the deployment's own contact, else None (never a fabricated placeholder)."""
-    if info:
-        recipe_contact = info.get("contact")
-        if recipe_contact:
-            return str(recipe_contact)
-    return deployment_contact or None
-
-
 def _clean_contact(value) -> Optional[str]:
     """A contact that is empty after strip counts as absent."""
     if value is None:
@@ -233,15 +223,19 @@ def _clean_contact(value) -> Optional[str]:
     return text or None
 
 
+def resolve_contact(info: Optional[dict], deployment_contact: Optional[str]) -> Optional[str]:
+    """Two-tier contact resolution (ADR-094): the data analysis recipe's own `info.contact`,
+    else the deployment's own contact, else None (never a fabricated placeholder). A contact of only spaces is absent."""
+    return _clean_contact((info or {}).get("contact")) or _clean_contact(deployment_contact)
+
+
 def export_contact_record(info: Optional[dict], deployment_contact: Optional[str]) -> dict:
     """Contact and its origin for the export bundle (D-0208): whose contact it is is stated, never guessed.
 
-    The values are cleaned first (a contact of only spaces is absent, the written text is stripped) and then given to
-    resolve_contact(), which keeps its own behaviour. When neither tier names a contact the value is None.
+    The contact is the one HOME shows (resolve_contact). When neither tier names a contact the value is None.
     """
     recipe_contact = _clean_contact((info or {}).get("contact"))
-    cleaned_info = {"contact": recipe_contact} if recipe_contact else {}
-    contact = resolve_contact(cleaned_info, _clean_contact(deployment_contact))
+    contact = resolve_contact(info, deployment_contact)
     if contact is None:
         return {"contact": None, "contact_source": None}
     source = "recipe (info.contact)" if recipe_contact else "deployment (branding.contact)"

@@ -38,6 +38,7 @@ from app.handlers.recipe_gate_handlers import PIPELINE_REFUSED, view_data_status
 from app.modules import pipeline_data as pd
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
+from app.modules.data_import_check import Candidate, apply_import
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import data_status_of
 from app.modules.home_data_check import check_data_analysis_recipe_data
@@ -210,6 +211,24 @@ def test_a_pipeline_deployment_reads_only_from_the_session_and_never_offers_the_
     other = _view(world)
     other.pipeline_data = None
     assert other.example_offer(DEMO), "the same template outside a pipeline deployment offers its example data"
+
+
+def test_an_upload_in_a_pipeline_deployment_never_changes_the_pipelines_file(world, monkeypatch):
+    """S5 (D-0720): an upload is kept as a copy and read from there. The files the pipeline lists keep their bytes and their modification time."""
+    monkeypatch.chdir(world.base)
+    view = _view(world)
+    assert not pd.take_pipeline_data(view, world.manager, DEMO).refused
+    _sync(view, world.manager)
+    listed = world.base / world.entries[TABLE].text
+    before = {t: _stamp(world.base / e.text) for t, e in world.entries.items()}
+    changed = b"".join(listed.read_bytes().splitlines(keepends=True)[:-1])      # one line less: other data, still readable
+    upload = world.tmp / "upload" / listed.name
+    upload.parent.mkdir()
+    upload.write_bytes(changed)
+    outcome = apply_import(view, DEMO, [Candidate(name=upload.name, tmp_path=upload, ds_id=TABLE)], view.intake_dir)
+    assert outcome.ok and outcome.written, [v.error for v in outcome.verdicts]
+    assert Path(view.get_source_files(DEMO)[TABLE]).read_bytes() == changed, "the view reads the upload"
+    assert {t: _stamp(world.base / e.text) for t, e in world.entries.items()} == before
 
 
 def test_a_listed_file_that_is_missing_is_named_and_nothing_is_imported(world):

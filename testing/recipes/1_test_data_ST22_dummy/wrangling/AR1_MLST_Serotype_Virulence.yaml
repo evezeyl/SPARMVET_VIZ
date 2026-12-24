@@ -7,6 +7,11 @@ steps:
     how: left
     maintain_order: left_right
 
+  # One number for each line of the table so far (a sample). The join with VirulenceFinder repeats such a line once for each virulence
+  # gene; the number says which lines came from the same one.
+  - action: polars_with_row_index
+    name: line_before_virulence
+
   # Step 2: Bring in the Virulence Hits
   - action: polars_join
     right_ingredient: VirulenceFinder
@@ -14,15 +19,29 @@ steps:
     how: left
     maintain_order: left_right
 
-  # Step 3: Map/Filter against the Reference Table (Secondary Key)
-  # From VirulenceFinder output_fields
-  # From Reference Table input_fields
+  # Step 3: Choose the listed genes (APEC STEC reference table) without losing a sample, as in ST22_Anchor. A plain inner join would remove
+  # every sample with none of the listed genes, and a plain left join would keep the genes that are not on the list. So: a left join marks the
+  # listed genes (on_the_list), a gene that is not on the list loses its name and protein, and of the lines without a listed gene one stays,
+  # only where no gene of that sample is listed.
   - action: polars_join
     right_ingredient: APEC_STEC_virulence_genes
     left_on: [VF_gene]
     right_on: [Gene_name]
-    how: inner
-    maintain_order: left_right           # 'inner' acts as a whitelist filter
+    how: left
+    maintain_order: left_right
+
+  - action: polars_with_columns
+    named_exprs:
+      VF_gene: pl.when(pl.col('on_the_list')).then(pl.col('VF_gene'))
+
+  - action: polars_with_columns
+    named_exprs:
+      VF_protein: pl.when(pl.col('on_the_list')).then(pl.col('VF_protein'))
+
+  - action: polars_remove
+    comment: "A line without a listed gene is removed when another gene of the same line is listed, and otherwise all but the first are removed: a sample with no listed virulence gene stays, with an empty gene name."
+    predicates:
+      - "pl.col('VF_gene').is_null() & (pl.col('VF_gene').is_not_null().any().over('line_before_virulence') | ~pl.col('line_before_virulence').is_first_distinct())"
 
   # Step 4: Final Tidy-up (Post-Wrangling)
   - action: polars_rename

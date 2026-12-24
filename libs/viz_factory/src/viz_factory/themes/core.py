@@ -195,8 +195,8 @@ def handle_theme_538(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["theme_matplotlib"]}],
     "plotnine": "modified",
     "allow_extra_params": False,
-    "params": _THEME_BASE_PARAMS,
-    "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+    "params": {},
+    "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
     "yaml_example": "layers:\n  - name: modif_theme_matplotlib",
 })
 def handle_theme_matplotlib(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -211,8 +211,8 @@ def handle_theme_matplotlib(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["theme_seaborn"]}],
     "plotnine": "modified",
     "allow_extra_params": False,
-    "params": _THEME_BASE_PARAMS,
-    "description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+    "params": {},
+    "description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: plotnine's theme takes no `base_size` or `base_family` here; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
     "yaml_example": "layers:\n  - name: modif_theme_seaborn",
 })
 def handle_theme_seaborn(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -243,8 +243,8 @@ def handle_theme_tufte(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "wraps": [{"lib": "plotnine", "attr_path": ["theme_xkcd"]}],
     "plotnine": "modified",
     "allow_extra_params": False,
-    "params": _THEME_BASE_PARAMS,
-    "description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only \u2014 not for scientific publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+    "params": {"base_size": _THEME_BASE_PARAMS["base_size"]},
+    "description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only \u2014 not for scientific publications. Differs from plotnine: `base_size` goes to the theme (it takes no `base_family`); every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
     "yaml_example": "layers:\n  - name: modif_theme_xkcd",
 })
 def handle_theme_xkcd(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -263,7 +263,7 @@ def handle_theme_xkcd(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "base_size": {"widget": "number", "label": "Base font size (pt)", "required": False, "default": 14},
         "base_family": {"widget": "string", "label": "Base font family", "required": False},
     },
-    "description": "SPARMVET custom dashboard theme tuned for app display; it is not applied unless a recipe names it (without a theme the figure uses plotnine's own default, D-0258). Not in plotnine: theme_bw with `base_size` 14 unless given; other keys are added as `theme()` settings.",
+    "description": "SPARMVET custom dashboard theme tuned for app display; it is not applied unless a recipe names it (without a theme the figure uses plotnine's own default). Not in plotnine: theme_bw with `base_size` 14 unless given; other keys are added as `theme()` settings.",
     "yaml_example": "layers:\n  - name: step_theme_dashboard",
 })
 def handle_theme_dashboard(p: ggplot, spec: Dict[str, Any]) -> ggplot:

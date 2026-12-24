@@ -14,8 +14,8 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# consumed_by: app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
 """
@@ -31,17 +31,30 @@ import polars as pl
 from shiny import module, reactive, render, ui
 
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
-from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
-from app.blueprint.scaffold import JoinChoice, KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, often_an_id
-from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
+from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
+from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
+from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
+from app.blueprint import words
+from app.blueprint.form_text import LIST_HELP, Control
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
-from utils.recipe_forms import choices as form_choices
-from utils.strict_yaml import dump_plain
+from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
+MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
+
+
+def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
+    """The Shiny input of a form control (`form_text.Control`): what it shows is what `ScreenModel` compares the saved value with."""
+    if control.widget == "textarea":
+        return ui.input_text_area(ns_id, label, value=control.shown, rows=rows, width="100%")
+    if control.widget == "text":
+        return ui.input_text(ns_id, label, value=control.shown, width="100%")
+    make = ui.input_selectize if control.widget == "selectize" else ui.input_select
+    selected = list(control.shown) if control.multi else control.shown
+    return make(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%")
 
 
 def _esc(value: Any) -> str:
@@ -54,6 +67,7 @@ def _click(ns_id: str, payload: Any) -> str:
 
 
 def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
+    df = exact_times_as_text(df)
     head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
     body = []
     for row in df.head(limit).iter_rows():
@@ -129,6 +143,7 @@ def blueprint_ui(helper=None):
     return ui.div(
         ui.output_ui("top_bar"),
         ui.output_ui("message_line"),
+        ui.output_ui("next_step"),
         ui.output_ui("export_panel"),
         ui.div(ui.output_text("stage_name"), ui.output_text("add_table_state"), style="display:none"),
         ui.panel_conditional(when_add(), _add_table_layout()),
@@ -229,11 +244,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         rev.get()
         m = model.get()
         if m is None or stage.get() == "start":
-            return ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
-                          ui.span("Make a recipe: start from your data files, or import a recipe file.", class_="spv-bp-sub"), class_="spv-bp-bar")
+            return ui.div(ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
+                                 ui.span("Make a recipe: start from your data files, or import a recipe file.", class_="spv-bp-sub"), class_="spv-bp-titles"), class_="spv-bp-bar")
         return ui.div(
-            ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
-                   ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"),
+            ui.div(ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
+                          ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"), class_="spv-bp-titles"),
                    ui.input_action_button("undo", "Undo", class_="spv-bp-btn", disabled=None if m.can_undo() else True),
                    ui.input_action_button("redo", "Redo", class_="spv-bp-btn", disabled=None if m.can_redo() else True),
                    ui.input_action_button("add_table_open", "Add a table from a data file", class_="spv-bp-btn"),
@@ -249,25 +264,35 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     # ------------------------------------------------------------------ export for HOME and export of the session (design 6.2, 6.4, 8.1, 8.2)
     @render.ui
-    def export_panel():
+    def export_home_note():
+        """The words of the Export for HOME box, apart from it: they follow the recipe, and the box (with the folder the user types) is not drawn again for that."""
         rev.get()
+        m = model.get()
+        if m is None:
+            return ui.div()
+        return ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
+                      "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note")
+
+    @render.ui
+    def export_panel():
+        # Not `rev`: a redraw of the box can overwrite what is being typed. Each box has its own folder input, so one never takes the other's folder.
         kind = export_kind.get()
         m = model.get()
         if not kind or m is None:
             return ui.div()
+        target_id = "export_home_target" if kind == "home" else "export_session_target"
         with reactive.isolate():                       # a click must not draw the box again (R4); the folder the user wrote is kept
-            folder = val("export_target", "") or str(m.default_export_folder())
+            folder = val(target_id, "") or str(m.default_export_folder())
         if kind == "home":
             return ui.div(
-                ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
-                       "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note"),
-                ui.input_text("export_target", "Write the folder into", value=folder, width="100%"),
+                ui.output_ui("export_home_note"),
+                ui.input_text("export_home_target", "Write the folder into", value=folder, width="100%"),
                 ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
                 ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
         return ui.div(
             ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
                    "It keeps unfinished work too.", class_="spv-bp-note"),
-            ui.input_text("export_target", "Write the zip file into", value=folder, width="100%"),
+            ui.input_text("export_session_target", "Write the zip file into", value=folder, width="100%"),
             ui.input_checkbox("export_with_data", "Include the copies of the data files", value=False),
             ui.input_action_button("export_session_do", "Export session", class_="spv-bp-btn spv-bp-primary"),
             ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
@@ -294,7 +319,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.export_home_do)
     def _export_home_do():
         m = model.get()
-        target = (val("export_target", "") or "").strip()
+        target = (val("export_home_target", "") or "").strip()
         if m is None or not target:
             say("Write the folder to export into.")
             changed()
@@ -310,7 +335,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.export_session_do)
     def _export_session_do():
         m = model.get()
-        target = (val("export_target", "") or "").strip()
+        target = (val("export_session_target", "") or "").strip()
         if m is None or not target:
             say("Write the folder to export into.")
             changed()
@@ -328,6 +353,15 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         rev.get()
         text = message.get()
         return ui.div(text, class_="spv-bp-message", role="status", id=ns("message_text")) if text else ui.div()
+
+    @render.ui
+    def next_step():
+        """What the open recipe still needs that the user must do next: it stays while it is true, whatever the message line says meanwhile."""
+        rev.get()
+        m = model.get()
+        if m is None or stage.get() != "work" or not m.metadata_needs_join():
+            return ui.div()
+        return ui.div(words.METADATA_JOIN_LINE, class_="spv-bp-note", id=ns("next_step_text"))
 
     @output(suspend_when_hidden=False)
     @render.text
@@ -448,7 +482,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         up = uploads.get()
         if up is not None:
             up.close()
-        uploads.set(UploadedFiles())
+        uploads.set(UploadedFiles(test_lab_offered=settings.test_lab_offered))
+        card_keys.clear()
+        card_choices.clear()
         upload_rev.set(upload_rev.get() + 1)
         ui.update_text("new_id", value="")
         ui.update_text("new_label", value="")
@@ -473,12 +509,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         files = input.data_files()
         if up is None or not files:
             return
+        keep_choices(up)      # before the cards are drawn again: what the user chose for the files already there
+        taken: List[str] = []
+        refused: List[str] = []
         for f in files:
             try:
                 with open(f["datapath"], "rb") as handle:
                     up.add(f["name"], handle.read())
+                taken.append(Path(f["name"]).name)
             except (OSError, ScaffoldRefused) as error:
-                say(str(error))
+                refused.append(str(error))
+        say(words.files_taken(taken, refused))      # ONE line for THIS upload: the refusal of an earlier upload is replaced, not left beside the files that now take (Eve's report 349)
         upload_rev.set(upload_rev.get() + 1)
         changed()
 
@@ -493,8 +534,24 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         except Exception as error:  # noqa: BLE001 - the file is the user's: the reason is shown, nothing else changes
             return [str(error)]  # type: ignore[list-item]
 
+    card_keys: Dict[str, str] = {}              # file name -> the part of its cards' input ids (cleared with each new recipe)
+    card_choices: Dict[str, CardChoice] = {}    # file name -> what the user chose on its card, so that a redraw shows it again (R4)
+
+    def key_of_file(name: str) -> str:
+        if name not in card_keys:
+            card_keys[name] = card_key(name, tuple(card_keys.values()))
+        return card_keys[name]
+
+    def keep_choices(up: UploadedFiles) -> None:
+        for name in up.names:
+            k = card_keys.get(name)
+            if k is None:
+                continue
+            old = card_choices.get(name, CardChoice(""))
+            card_choices[name] = CardChoice(str(val(f"tid_{k}", old.table_id)), str(val(f"idcol_{k}", old.id_column)), str(val(f"kind_{k}", old.kind)))
+
     def table_id_of(info: TableInfo) -> str:
-        return str(val(f"tid_{_key(info.file.name)}", "") or info.table_id).strip()
+        return str(val(f"tid_{key_of_file(info.file.name)}", "") or info.table_id).strip()
 
     def _key(name: str) -> str:
         return "".join(c if c.isalnum() else "_" for c in name)
@@ -506,26 +563,76 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if infos and isinstance(infos[0], str):
             parts.append(ui.div(f"A file could not be read: {infos[0]}", class_="spv-bp-note spv-bp-bad"))
             infos = []
+        if infos:
+            parts.append(ui.div(words.NEW_RECIPE_ASKS, class_="spv-bp-note"))
         for info in infos:
-            k = _key(info.file.name)
-            cols = [ui.tags.tr(ui.tags.td(c.header), ui.tags.td(ui.input_select(f"type_{k}_{_key(c.header)}", None, choices=list(_types()), selected=c.type, width="150px")),
-                               ui.tags.td(" ".join(x for x in (c.reason, "every row has its own value" if c.all_different else "",
-                                                                "the name often holds an id" if c.often_an_id else "",
-                                                                f"{c.missing} missing" if c.missing else "") if x)))
-                    for c in info.columns]
+            k = key_of_file(info.file.name)
+            was = card_choices.get(info.file.name, CardChoice(info.table_id))
+            idcols = {"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns}
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-                ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
-                ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
-                                width="320px"),
-                ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Column"), ui.tags.th("Type"), ui.tags.th("Note"))), ui.tags.tbody(*cols), class_="spv-bp-table"),
+                ui.input_text(f"tid_{k}", "Table id", value=was.table_id, width="220px"),
+                ui.output_ui(f"clash_{k}"),
+                ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices=idcols, selected=was.id_column if was.id_column in idcols else "", width="320px"),
+                ui.input_select(f"kind_{k}", "What kind of table is it?", choices={"": words.KIND_NOT_CHOSEN} | words.KIND_CHOICES,
+                                selected=was.kind if was.kind in words.KIND_CHOICES else "", width="320px"),
+                ui.input_action_button(f"preview_{k}", words.PREVIEW_BUTTON, class_="spv-bp-btn"),
                 class_="spv-bp-filecard"))
-        if len(infos) > 1:
-            parts.append(ui.output_ui("join_choices"))
-            parts.append(ui.input_select("meta_table", "Which table is the metadata (one row per sample)?", choices={"": "None"} | {i.table_id: i.table_id for i in infos}, width="320px"))
         if infos:
+            parts.append(ui.div(words.NO_JOIN_YET, class_="spv-bp-note"))
             parts.append(ui.input_action_button("create_session", "Create the recipe", class_="spv-bp-btn spv-bp-primary"))
         return ui.div(*parts)
+
+    clash_outputs: set = set()
+
+    @reactive.calc
+    def card_clashes() -> Dict[str, str]:
+        infos = [i for i in read_infos() if not isinstance(i, str)]
+        return id_clashes([(i.file.name, table_id_of(i), str(val(f"kind_{key_of_file(i.file.name)}", ""))) for i in infos])
+
+    def _clash_output(k: str) -> None:
+        """The note under the table id of one card: an output of its own, so that typing never draws the cards again (R4)."""
+        @output(id=f"clash_{k}")
+        @render.ui
+        def _clash():
+            upload_rev.get()
+            name = next((n for n, key in card_keys.items() if key == k), "")
+            text = card_clashes().get(name, "")
+            return ui.div(text, class_="spv-bp-note spv-bp-bad", role="alert") if text else ui.div()
+
+    @reactive.effect
+    def _clash_outputs():
+        for info in [i for i in read_infos() if not isinstance(i, str)]:
+            k = key_of_file(info.file.name)
+            if k not in clash_outputs:
+                clash_outputs.add(k)
+                _clash_output(k)
+
+    previews_seen: Dict[str, int] = {}
+
+    @reactive.effect
+    def _preview_popup():
+        """A click on "Preview" of a file opens the popup of that file: the first rows as read and the proposed type of each column (nothing is changed by it)."""
+        for info in [i for i in read_infos() if not isinstance(i, str)]:
+            k = key_of_file(info.file.name)
+            clicks = val(f"preview_{k}", 0) or 0
+            if not clicks:
+                previews_seen.pop(k, None)      # the button was drawn again (the files changed): its count starts from 0, so the next click is a new one
+            elif clicks != previews_seen.get(k):
+                previews_seen[k] = clicks
+                with reactive.isolate():
+                    chosen, kind, table_id = str(val(f"idcol_{k}", "")), str(val(f"kind_{k}", "")), table_id_of(info)
+                ui.modal_show(_preview_modal(preview_of(info, id_column=None if kind == KIND_ADDITIONAL else chosen, table_id=table_id)))
+
+    def _preview_modal(pv):
+        head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(h, ui.tags.br(), ui.tags.span(t, class_="spv-bp-note")) for h, t in zip(pv.headers, pv.types)]))
+        body = ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(v) for v in row]) for row in pv.first_rows])
+        notes = [f"{h}: {n}" for h, n in zip(pv.headers, pv.notes) if n]
+        return ui.modal(ui.div(ui.div(words.preview_line(len(pv.first_rows), pv.rows), class_="spv-bp-note"),
+                               ui.div(ui.tags.table(head, body, class_="spv-bp-table"), class_="spv-bp-tablewrap"),
+                               *([ui.div(ui.strong("Notes on the proposed types"), ui.tags.ul(*[ui.tags.li(n) for n in notes]), class_="spv-bp-note")] if notes else []),
+                               id="new_recipe_preview"),
+                        title=words.preview_title(pv.table_id), easy_close=True, size="xl", footer=ui.modal_button("Close"))
 
     def _types():
         m = current()
@@ -533,23 +640,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return m.type_names()
         from utils.polars_types import text_dtype_names
         return tuple(text_dtype_names())
-
-    @render.ui
-    def join_choices():
-        infos = [i for i in read_infos() if not isinstance(i, str)]
-        ids = [table_id_of(i) for i in infos]
-        rows = []
-        for n, info in enumerate(infos[1:], start=1):
-            k = _key(info.file.name)
-            earlier = infos[:n]
-            rows.append(ui.div(
-                ui.div(f"How {ids[n]} is joined onto the tables before it", class_="spv-bp-h"),
-                ui.input_select(f"jwith_{k}", "Joined with", choices={i: i for i in ids[:n]}, width="200px"),
-                ui.input_select(f"jleft_{k}", "Column in that table", choices={c.header: c.header for e in earlier for c in e.columns}, width="220px"),
-                ui.input_select(f"jright_{k}", f"Column in {ids[n]}", choices={c.header: c.header for c in info.columns}, width="220px"),
-                ui.input_select(f"jhow_{k}", "Rows that stay", choices={"": "Choose..."} | {h: h for h in JOIN_KINDS}, width="200px"),
-                class_="spv-bp-filecard"))
-        return ui.div(ui.h5("Joins"), *rows)
 
     @reactive.effect
     @reactive.event(input.cancel_new)
@@ -572,29 +662,29 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
             return
         recipe_id = str(val("new_id", "") or "").strip()
-        tables, joins = [], []
-        ids = [table_id_of(i) for i in infos]
+        tables = []
         for info in infos:
-            k = _key(info.file.name)
+            k = key_of_file(info.file.name)
             chosen = val(f"idcol_{k}", "")
             if not chosen:
                 say(f"Say which column of {table_id_of(info)} holds the id of each row, or that the table has none. Nothing was written.")
                 changed()
                 return
-            overrides = {c.header: val(f"type_{k}_{_key(c.header)}", c.type) for c in info.columns if val(f"type_{k}_{_key(c.header)}", c.type) != c.type}
-            tables.append(TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=table_id_of(info), types=overrides))
-        for n, info in enumerate(infos[1:], start=1):
-            k = _key(info.file.name)
-            joins.append(JoinChoice(ids[n], val(f"jwith_{k}", ""), val(f"jleft_{k}", ""), val(f"jright_{k}", ""), val(f"jhow_{k}", "") or None))
+            kind = str(val(f"kind_{k}", "") or "")
+            if kind not in words.KIND_CHOICES:
+                say(words.kind_not_chosen(info.file.name))
+                changed()
+                return
+            tables.append(TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=table_id_of(info), kind=kind))
         try:
-            created: Created = create_session(store, recipe_id, str(val("new_label", "") or "").strip() or None, tables, joins, metadata=(val("meta_table", "") or None) if len(infos) > 1 else None)
+            created: Created = create_session(store, recipe_id, str(val("new_label", "") or "").strip() or None, tables)
         except (ScaffoldRefused, SessionRefused) as error:
             say(getattr(error, "reason", None) or str(error))
             changed()
             return
         up.close()
         uploads.set(None)
-        open_session(created.session, created.notes)
+        open_session(created.session, tuple(x for x in (words.created_line(len(tables), any(t.kind == KIND_METADATA for t in tables)),) if x) + tuple(created.notes))
 
     # ------------------------------------------------------------------ add a table to the open recipe (D-1381)
     @output(suspend_when_hidden=False)
@@ -617,7 +707,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         up = add_up.get()
         if up is not None:
             up.close()
-        add_up.set(UploadedFiles())
+        add_up.set(UploadedFiles(test_lab_offered=settings.test_lab_offered))
         add_rev.set(add_rev.get() + 1)
         add_open.set(True)
         export_kind.set("")
@@ -644,6 +734,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             for name in before:                 # the new file replaces the old one only when it was accepted
                 if name != Path(f["name"]).name:
                     up.remove(name)
+            say("")      # the refusal of an earlier file is not left beside the file that now takes
         except (OSError, ScaffoldRefused) as error:
             say(str(error))
         add_rev.set(add_rev.get() + 1)
@@ -696,8 +787,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if isinstance(info, str):
             return ui.div(f"This file cannot be added: {info}. Nothing was written.", class_="spv-bp-note spv-bp-bad")
         cols = [ui.tags.tr(ui.tags.td(c.header), ui.tags.td(ui.input_select(f"atype_{_key(c.header)}", None, choices=list(_types()), selected=c.type, width="150px")),
-                           ui.tags.td(" ".join(x for x in (c.reason, "every row has its own value" if c.all_different else "",
-                                                            "the name often holds an id" if c.often_an_id else "", f"{c.missing} missing" if c.missing else "") if x)))
+                           ui.tags.td(column_note(c, info.rows)))
                 for c in info.columns]
         return ui.div(
             ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
@@ -1115,31 +1205,18 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         existing = steps[index] if index is not None and index < len(steps) else None
         if existing is not None and existing.get("action") != action:
             existing = None
-        columns = m.columns_here(sel)
-        form = m.step_form_of(sel, action, existing)
+        form, _, controls = m.step_controls(sel, action, index)
         out: List[Any] = []
         for f in form.fields:
-            if f.kind != "param" and f.key != "comment":
+            control = controls.get(f.key)
+            if control is None:
                 continue
-            wid = f"sp_{f.key}"
-            label = f.label + (" (required)" if f.required else "")
-            value = f.value
-            if f.key == "comment":
-                out.append(ui.input_text(wid, "Comment", value=str(value or ""), width="100%"))
-            elif f.widget == "bool":
-                out.append(ui.input_select(wid, label, choices={"": "Not set", "true": "true", "false": "false"}, selected="" if value is None else str(bool(value)).lower()))
-            elif f.widget == "enum" and f.choices:
-                out.append(ui.input_select(wid, label, choices=list(f.choices), selected=value if value in f.choices else None, multiple=f.multi, width="100%"))
-            elif f.widget == "column_selector" and columns:
-                chosen = value if isinstance(value, list) else ([value] if value else [])
-                out.append(ui.input_selectize(wid, label, choices=list(columns), selected=[v for v in chosen if v in columns], multiple=f.multi, width="100%"))
-            elif f.widget in ("list", "mapping", "any") and value is not None:
-                out.append(ui.input_text_area(wid, label, value=dump_plain(value, default_flow_style=True, sort_keys=False).strip(), rows=2, width="100%"))
-            else:
-                shown = ", ".join(map(str, value)) if isinstance(value, list) else ("" if value is None else str(value))
-                out.append(ui.input_text(wid, label, value=shown, width="100%"))
+            label = "Comment" if f.key == "comment" else f.label + (" (required)" if f.required else "")
+            out.append(control_input_of(f"sp_{f.key}", label, control, rows=2))
             if f.help:
                 out.append(ui.div(f.help, class_="spv-bp-nodenote"))
+            if control.read == "list":
+                out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             for problem in f.problems:
                 out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
         out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
@@ -1166,10 +1243,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         index = editing.get()
         steps = m.steps(sel)
         existing = steps[index] if index is not None and index < len(steps) else None
-        form = m.step_form_of(sel, action, existing if existing and existing.get("action") == action else None)
-        params = (m.catalogs.get("actions") or {}).get(action, {}).get("params", {})
-        values = {f.key: val(f"sp_{f.key}") for f in form.fields if f.kind == "param"}
-        step = build_step(action, values, comment=str(val("sp_comment", "") or ""), params=params)
+        keys = m.step_controls(sel, action, index)[2]
+        got = {key: val(f"sp_{key}", MISSING) for key in keys}
+        step = m.step_from_form(sel, action, index, {k: v for k, v in got.items() if v is not MISSING})
         if existing is not None:
             ok = finish(m.replace_step(sel, index, step), lambda both: m.replace_step(sel, index, step, change_shared=both))
         else:
@@ -1351,6 +1427,24 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         options = [ui.tags.option(t, value=t, selected="selected" if t == current_type else None) for t in types]
         return ui.tags.select(*options, id=ns(dom_id), class_="form-select spv-bp-typesel", onchange=script, **{"aria-label": f"Type of {name}"})
 
+    def _format_input(name: str, type_name: str, current_format):
+        """The `format` of a date or a time column (item 409: required, never guessed). Shown also when a column of another type still has one, so it can be cleared."""
+        if type_name not in FORMAT_EXAMPLES and current_format is None:
+            return None
+        script = f"Shiny.setInputValue({json.dumps(ns('format_change'))}, {{name: {json.dumps(name)}, value: this.value}}, {{priority: 'event'}});"
+        example = " or ".join(FORMAT_EXAMPLES.get(type_name, ()))
+        return ui.tags.input(type="text", value="" if current_format is None else str(current_format), placeholder=f"format, for example {example}" if example else "format",
+                             class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Format of {name}"})
+
+    def _scale_input(name: str, type_name: str, current_scale, in_data):
+        """The `scale` of a Decimal column (item 417: required, never chosen by the app). Shown also when another type still has one, so it can be cleared."""
+        if type_name != "Decimal" and current_scale is None:
+            return None
+        script = f"Shiny.setInputValue({json.dumps(ns('scale_change'))}, {{name: {json.dumps(name)}, value: this.value}}, {{priority: 'event'}});"
+        hint = "digits after the point (scale)" if in_data is None else f"scale: the data file has up to {in_data} digits after the point"
+        return ui.tags.input(type="text", inputmode="numeric", value="" if current_scale is None else str(current_scale), placeholder=hint,
+                             class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Scale of {name}", "title": hint})
+
     # --- fields of a table (design 2.5)
     def fields_panel(m: ScreenModel, sel: Selection):
         rows = m.fields_of(sel)
@@ -1364,7 +1458,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         for r in rows:
             k = _key(r["name"])
             body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else "")),
-                                   ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"])),
+                                   ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
+                                              _format_input(r["name"], r["type"], r["format"]),
+                                              _scale_input(r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)),
                                    ui.tags.td(ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
@@ -1403,6 +1499,28 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         finish(m.set_field_type(sel, name, value), lambda both: m.set_field_type(sel, name, value, change_shared=both))
 
     @reactive.effect
+    @reactive.event(input.format_change)
+    def _format_change():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.format_change()
+        name, value = act["name"], act["value"]
+        finish(m.set_field_format(sel, name, value), lambda both: m.set_field_format(sel, name, value, change_shared=both))
+
+    @reactive.effect
+    @reactive.event(input.scale_change)
+    def _scale_change():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.scale_change()
+        name, value = act["name"], act["value"]
+        finish(m.set_field_scale(sel, name, value), lambda both: m.set_field_scale(sel, name, value, change_shared=both))
+
+    @reactive.effect
     @reactive.event(input.table_file)
     def _table_file():
         m = current()
@@ -1421,32 +1539,20 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         form = m.element_form(sel)
         if form is None:
             return ui.div(*out, ui.div("Choose a part of a table, a join or a plot.", class_="spv-bp-note"))
-        recipe = m.raw()
-        for f in form.fields:
-            wid = f"ef_{f.key}"
+        for f, control in m.element_controls(sel):
             help_line = ui.div(f.help, class_="spv-bp-nodenote") if f.help else ""
             if f.kind == "steps" and sel.kind == "tier":
                 continue                                              # the steps of a named place are edited in the list of steps below
             if sel.holder == "named_t2" and f.key == "from":
                 out.append(ui.div(ui.strong("from: "), str(f.value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
                 continue
-            if f.kind in KINDS_EDITED_IN_A_FORM:
-                value = f.value
-                if f.kind == "bool":
-                    out.append(ui.input_select(wid, f.key, choices={"": "(not set)", "true": "true", "false": "false"}, selected=str(bool(value)).lower() if f.present else ""))
-                elif f.kind == "choice":
-                    options = list(f.choices) if f.choices else list(form_choices(f.choices_from, recipe, m.catalogs) or []) if f.choices_from else []
-                    options = [o if isinstance(o, str) else str(o) for o in options]
-                    out.append(ui.input_select(wid, f.key, choices={"": "(not set)"} | {o: o for o in options}, selected=value if value in options else ""))
-                elif f.kind == "long_text":
-                    out.append(ui.input_text_area(wid, f.key, value=str(value or ""), rows=3, width="100%"))
-                elif f.kind == "text_list":
-                    out.append(ui.input_text(wid, f.key, value=", ".join(map(str, value or [])), width="100%"))
-                else:
-                    out.append(ui.input_text(wid, f.key, value="" if value is None else str(value), width="100%"))
+            if control is not None:
+                out.append(control_input_of(f"ef_{f.key}", f.key, control, rows=3))
             else:
                 out.append(ui.div(ui.strong(f.key + ": "), "kept as written. Change it in the recipe text." if f.present else "not set.", class_="spv-bp-nodenote"))
             out.append(help_line)
+            if control is not None and control.read == "list":
+                out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             for problem in f.problems:
                 out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
         if any(f.kind in KINDS_EDITED_IN_A_FORM for f in form.fields):
@@ -1464,20 +1570,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         sel = sel_of(m) if m else None
         if m is None or sel is None:
             return
-        form = m.element_form(sel)
-        if form is None:
-            return
+        boxes = [f.key for f, control in m.element_controls(sel) if control is not None]
+        got = {key: val(f"ef_{key}", MISSING) for key in boxes}
         made = 0
-        for f in form.fields:
-            if f.kind not in KINDS_EDITED_IN_A_FORM or (sel.holder == "named_t2" and f.key == "from"):
-                continue
-            got = val(f"ef_{f.key}")
-            if got is None or (f.kind == "bool" and got == ""):
-                continue
-            text = [w.strip() for w in str(got).split(",") if w.strip()] if f.kind == "text_list" else got
-            result = m.set_value(sel, f.key, f.kind, text)
+        for key, kind, value in m.changed_values(sel, {k: v for k, v in got.items() if v is not MISSING}):
+            result = m.set_value(sel, key, kind, value)
             if isinstance(result, (Shared, Refused)):
-                finish(result, lambda both, k=f.key, kd=f.kind, t=text: m.set_value(sel, k, kd, t, change_shared=both))
+                finish(result, lambda both, k=key, kd=kind, t=value: m.set_value(sel, k, kd, t, change_shared=both))
                 return
             if result.what != "Nothing changed.":
                 made += 1

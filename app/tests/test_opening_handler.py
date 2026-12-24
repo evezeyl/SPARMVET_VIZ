@@ -218,6 +218,22 @@ def test_a_large_plot_is_warned_about_and_nothing_is_refused(tmp_path, monkeypat
     assert opening.current()["status"] == "ready" and opening.drawn == ["p_steps", "p_plain"]
 
 
+@pytest.mark.parametrize("limit, warned", [(5, 0), (4, 2)])
+def test_the_large_plot_warning_is_above_the_limit_not_at_it(tmp_path, monkeypatch, limit, warned):
+    """D-0336, D-0363: both plots of the world receive 5 rows. A limit of 5 warns about none; a limit of 4 warns about both."""
+    world = Tier3World(tmp_path, tier2=[], tier3=None)
+    monkeypatch.setattr(opening_build, "LARGE_PLOT_ROWS", limit)
+    opening = Opening(world, monkeypatch)
+    opening.run()
+    warnings = [text for kind, text in opening.notes if kind == "warning"]
+    assert len(warnings) == warned and all("5 rows" in text for text in warnings)
+    assert opening.current()["status"] == "ready" and opening.drawn == ["p_steps", "p_plain"]
+
+
+def test_the_large_plot_limit_is_one_million_rows():
+    assert opening_build.LARGE_PLOT_ROWS == 1_000_000      # D-0363: the decided value
+
+
 def test_a_stop_of_the_opening_itself_is_told_and_home_goes_on(tmp_path, monkeypatch):
     world = Tier3World(tmp_path)
     opening = Opening(world, monkeypatch)

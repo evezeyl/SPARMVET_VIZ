@@ -3,7 +3,7 @@
 Pure of Shiny (a code module, importable by the handlers and by tests). It was a private function of `app/handlers/audit_stack.py` that `home_theater.py` imported across the handler boundary
 (`_write_t3_ghost`); FLOW-3 (2026-11-27) made it a public function of its own module.
 
-WHEN IT IS CALLED. After "Add to audit pipeline" (`trial_handlers.py`) and after a removal of an applied step (the bin of its card, `audit_stack.py`): only applied steps are saved, never a trial
+WHEN IT IS CALLED. After "Confirm and add" (`trial_handlers.py`) and after a removal of an applied step (the bin of its card, `audit_stack.py`): only applied steps are saved, never a trial
 and never a staged condition (D-0302, D-0314). It never raises: a failure to save is a plain warning that the caller shows (D-0050: nothing is lost silently).
 
 PROVISIONAL (the builder's words): every sentence of the warnings.

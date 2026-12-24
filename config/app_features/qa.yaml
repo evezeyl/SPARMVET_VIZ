@@ -18,26 +18,41 @@ ui_label: "QA / Test Harness"
 
 flags:
   # All feature flags ON — tests need access to every UI surface
+  # rule, if off: comparison_mode_enabled must be off (else the app does not start); t3_sandbox_enabled and session_management_enabled have no effect
   interactivity_enabled: true
   gallery_enabled: true
   # Can the user access the Blueprint Architect (data analysis recipe IDE)?
+  # rule, if off: data_analysis_recipe_edit_enabled and blueprint_agent_enabled must be off (else the app does not start)
   blueprint_enabled: true
   # Can the user edit the YAML escape hatch in Blueprint IDE? (ADR-075; depends on blueprint_enabled)
+  # rule, if on: blueprint_enabled must be on (else the app does not start)
   data_analysis_recipe_edit_enabled: true
   # Can the user converse with the BLUEPRINT AI Agent helper? (ADR-076; depends on blueprint_enabled)
+  # rule, if on: blueprint_enabled must be on (else the app does not start); the Claude command line helper runs only when the deployment says users: one (else the helper is off for the run, the app starts)
   blueprint_agent_enabled: true
   # Can the user access the Test Lab (data utilities)?
   test_lab_enabled: true
+  # rule, if on: t3_sandbox_enabled and interactivity_enabled must be on (else the app does not start)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start)
   comparison_mode_enabled: true
+  # rule, if on: interactivity_enabled must be on (else this flag is ignored)
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start); session_zip_import_enabled has no effect
   session_management_enabled: true
+  # rule, if off: data_ingestion_enabled has no effect
   import_helper_enabled: true
+  # rule, if on: comparison_mode_enabled, session_management_enabled and export_enabled must be on (else the app does not start); interactivity_enabled must be on (else this flag is ignored); when interactivity_enabled is on, the right panel of HOME must have a visible audit_stack slot (else the app does not start)
+  # rule, if off: comparison_mode_enabled must be off (else the app does not start)
   t3_sandbox_enabled: true
+  # rule, if off: t3_sandbox_enabled must be off (else the app does not start); bundle_import_enabled has no effect
   export_enabled: true
   # Can the user import a reproducibility bundle (Export panel)? A flag that is not written counts as on (D-1334; PROVISIONAL)
+  # rule, if on: no effect unless export_enabled is on (its control is in the Export panel)
   bundle_import_enabled: true
   # Can the user import a session zip (Session Management panel; the panel itself needs session_management_enabled)? (D-1334; PROVISIONAL)
+  # rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)
   session_zip_import_enabled: true
   metadata_ingestion_enabled: true
+  # rule, if on: import_helper_enabled must be on (else this flag is ignored)
   data_ingestion_enabled: true
   # Show/hide sidebar accordion panels
   # Show active app features name in nav header
@@ -55,19 +70,12 @@ automation:
     # behaviour invoke session_manager.write_t3_ghost() explicitly.
     enabled: false
 
-# BLUEPRINT AI Agent Helper (ADR-076). Active in QA so the chat panel and
-# adapter init paths are exercised in headless smoke tests. Tests that need
-# deterministic responses should mock the adapter rather than rely on a live
-# backend — the default backend below is `disabled` for that reason.
-# model, api_key_env, endpoint and gallery_awareness below are reserved for the claude_api and
-# local backends, which are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# The Claude helper of BLUEPRINT (ADR-076). Switched off in QA.
 blueprint_agent:
-  enabled: true
-  backend: "disabled"               # QA mocks the adapter; flip to claude_cli for manual runs
+  enabled: false                    # off in QA: no test run calls Claude; for a manual run write true
+  backends: [claude_cli]
   model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"
-  endpoint: null
-  gallery_awareness: false
 
 workspaces:
   home:

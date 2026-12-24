@@ -34,7 +34,7 @@ Step 3: analysis_groups  →  define plots; each plot says in `from:` which tabl
 
 BLUEPRINT is the user space where you write and check a recipe. It writes the text of the recipe files and nothing else. HOME runs the recipe. Your work lives in BLUEPRINT's own sessions, so nothing in HOME changes until you move a recipe there yourself.
 
-To open it, click **Blueprint Architect** in the top navigation. The start page offers **New recipe from data files** (you choose your data files, the id of each table and how they join), **Import a recipe file** (the original is not changed; the import makes a new session) and the list of your sessions.
+To open it, click **Blueprint Architect** in the top navigation. The start page offers **New recipe from data files** (you choose your data files, then for each table its id, the column that holds the id of each row and the kind of table: data, metadata or look-up, which you must choose; **Preview the data** shows the first rows and the type of each column; you add the joins afterwards with **New join** and a join step, and a line on the screen says how as long as the metadata is not joined), **Import a recipe file** (the original is not changed; the import makes a new session) and the list of your sessions.
 
 ### The screen
 
@@ -84,14 +84,14 @@ data_schemas:
 | Field | Required | Purpose |
 |---|---|---|
 | `ui_label` | Yes | Short name shown in the app |
-| `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file (W5): the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
+| `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file: the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
 | `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
 | `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
 | `input_fields` | Yes | Columns to ingest: the slug must match the exact TSV header; each has a `type` that is a Polars name (`String`, `Int64`, `Float64`, `Categorical`) |
 | `tier1` | Yes | The first tier: `steps` is the list of cleaning steps (can be empty `[]`). An optional `data_engine` is its first key; without it the data analysis recipe's `data_engine` applies |
 
 ::: {.callout-warning}
-**Column names must match exactly.** If your TSV has a header `Sample_ID` but your data analysis recipe says `sample_id`, the column will be silently skipped. Use `head -1 yourfile.tsv` to inspect the exact headers before writing `input_fields`.
+**Column names must match exactly.** If your TSV has a header `Sample_ID` but your data analysis recipe says `sample_id`, the app refuses the file and names the column. Use `head -1 yourfile.tsv` to inspect the exact headers before writing `input_fields`.
 :::
 
 ### Missing values: you must say how they are read

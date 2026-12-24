@@ -78,6 +78,7 @@ app/
 ├── blueprint/             # BLUEPRINT's new code (design round 2; slice BP-S14). Imports the libraries and `app/shared` only, never `app.modules`, `app.handlers` or `app.src` (test_import_boundary rule 1).
 │   ├── check_service.py        # CheckService: the build check after each change, "What HOME would say" (the shared gate and data check), the Gallery check, the data check of Validate.
 │   ├── problem_form.py         # From a problem path of the checker to the form node that fixes it.
+│   ├── form_text.py            # What a form box shows for a value of the recipe and how a changed box is read; an untouched box is not read, so Save keeps the recipe as written (no Shiny).
 │   ├── draft_reader.py         # The tables of a draft recipe read from its own example data, for the shared data check (app/shared/gate.py TableReader).
 │   ├── screen.py               # The BLUEPRINT screen as a Shiny module (blueprint_ui, blueprint_server): top bar, left tree and map panel, centre work tabs with Claude last, right forms (BP-S18); draws and routes clicks only, no rule of its own.
 │   ├── screen_model.py         # ScreenModel: the headless controller of one open draft session (tree, steps, forms, check line, each change as ONE undoable edit; no Shiny).
@@ -111,7 +112,7 @@ app/
 │   ├── export_handlers.py      # Export panel and bundle; the key check (ADR-089).
 │   ├── data_import_handlers.py # Data Import panel: upload, assign, replace metadata.
 │   ├── gallery_handlers.py     # Gallery: filtering, preview, clone, submission.
-│   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
+│   └── test_lab_handlers.py    # Test Lab tools: ID reconciliation, synthetic data, anonymisation.
 │
 └── assets/                # Static/utility scripts (no Shiny).
     (empty: the export's report.qmd is written by `app/handlers/export_handlers.py`)
@@ -194,7 +195,7 @@ def define_server(input, output, session, *,
 | The Pipeline Audit stack (Violet recipe steps, the cards of the added steps, the bin) | `app/handlers/audit_stack.py` (the session save: `app/modules/audit_session_save.py`) |
 | The BLUEPRINT screen (sessions, tree, forms, map, tabs, Claude helper tab) | `app/blueprint/screen.py` and its neighbours (`screen_model.py`, `map_panel.py`, `helper_tab.py`) |
 | Gallery filtering, preview, clone, submission | `app/handlers/gallery_handlers.py` |
-| Test Lab tools (scaffolding, ID reconciliation, synthetic data) | `app/handlers/test_lab_handlers.py` |
+| Test Lab tools (ID reconciliation, synthetic data, anonymisation) | `app/handlers/test_lab_handlers.py` |
 | Which panel types exist, their gate flag, their label | `app/modules/sidebar_registry.py` (ADR-073) |
 | The plot lineage of a recipe (the export bundle) | `libs/utils/src/utils/recipe_structure.py` |
 | The catalogues of the registries (actions, plot components) | `app/shared/catalogues.py` |

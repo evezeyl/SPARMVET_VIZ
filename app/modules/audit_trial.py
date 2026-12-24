@@ -46,7 +46,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 
 # @deps
 # provides: class:PlaceTrial, class:TrialResult, class:PlaceEffect, class:ReachItem, class:TrialRefused, function:clean_trials, function:new_token, function:with_applied_at, constant:TRIAL_FOLDER, constant:TRIAL_REASON, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature), libs/utils/src/utils/place_names.py (place_namer), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_audit_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/home_audit_what_is_true_now.md, .claude/rules/rules_data_engine.md
 # @end_deps
@@ -58,9 +58,10 @@ import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
-from app.modules.audit_places import audit_copy_for, nodes_signature, place_words
+from utils.place_names import place_namer
+from app.modules.audit_places import audit_copy_for, nodes_signature
 from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
@@ -71,6 +72,7 @@ from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from app.modules.trial_guard import TRIAL_REASON
 from utils.plan_book import PlanBook
+from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
 
@@ -167,15 +169,15 @@ def clean_trials(trial_root: Path, token: Optional[str] = None) -> List[str]:
     if token is not None and (not token or Path(token).name != token or token in (".", "..")):
         raise ValueError(f"'{token}' is not the name of a trial folder: nothing was removed.")
     try:
-        if root.is_symlink() or not root.is_dir():
+        if is_any_link(root) or not root.is_dir():
             return []
-        victims = ([root / token] if (root / token).exists() or (root / token).is_symlink() else []) if token is not None else sorted(root.iterdir())
+        victims = ([root / token] if (root / token).exists() or is_any_link(root / token) else []) if token is not None else sorted(root.iterdir())
     except OSError:
         return []
     removed: List[str] = []
     for path in victims:
         try:
-            if path.is_symlink():
+            if is_any_link(path):
                 continue
             if path.is_dir():
                 shutil.rmtree(path, ignore_errors=True)
@@ -183,7 +185,7 @@ def clean_trials(trial_root: Path, token: Optional[str] = None) -> List[str]:
                 path.unlink(missing_ok=True)
         except OSError:
             pass
-        if not path.exists() and not path.is_symlink():
+        if not path.exists() and not is_any_link(path):
             removed.append(path.name)
     try:
         if not any(root.iterdir()):
@@ -269,7 +271,8 @@ class PlaceTrial:
             # the place its plot reads in the copy, so the readers of the shared place are not told that the step reaches them
             graph = run.context.graph if run.context is not None else build_graph(original.raw)
             effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
-                                                              [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"])
+                                                              [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
+                                                              place_namer(original.raw, graph))
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
@@ -287,7 +290,7 @@ class PlaceTrial:
             return {"column": None, "ids": None, "distinct": None, "why": "the trial of this place is not available"}
         return removed_ids(pair[0], pair[1], list(id_columns))
 
-    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str] = ()) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
+    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str], name_of: Callable[[str], str]) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
         changed: Set[str] = set()
         pairs: dict = {}
         effects: List[PlaceEffect] = []
@@ -298,7 +301,7 @@ class PlaceTrial:
             rows_before, rows_after, columns_before, columns_after, same = compare_shapes(before, after)
             if not same:
                 changed.add(place)
-            effects.append(PlaceEffect(place, place_words(place), rows_before, rows_after, NO_ROW_CHANGED if same else TABLE_CHANGED, columns_before, columns_after))
+            effects.append(PlaceEffect(place, name_of(place), rows_before, rows_after, NO_ROW_CHANGED if same else TABLE_CHANGED, columns_before, columns_after))
         reached: Set[str] = set()
         for place in chosen:
             reached.update(graph.below(place))
@@ -315,7 +318,7 @@ class PlaceTrial:
             differs = not same
             if differs:
                 changed.add(node_id)
-            reaches.append(ReachItem(node_id, place_words(node_id), "plot" if node.kind == "P" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED, besides))
+            reaches.append(ReachItem(node_id, name_of(node_id), "plot" if node.kind == "P" else "table", TABLE_CHANGED if differs else NO_ROW_CHANGED, besides))
         return effects, reaches, changed, pairs
 
     @staticmethod

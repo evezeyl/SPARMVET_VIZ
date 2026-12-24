@@ -15,6 +15,7 @@ strip: false
 input_fields:
   d:
     type: Date
+    format: '%Y-%m-%d'
     label: d
 tier1:
   steps:

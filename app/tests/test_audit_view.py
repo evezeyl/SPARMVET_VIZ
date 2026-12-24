@@ -164,7 +164,7 @@ def test_a_step_the_engine_cannot_apply_is_refused_with_its_id_and_its_place_nev
     bad = world.node(column="no_such_column", params={"column": "no_such_column", "op": "eq", "value": "x", "na": "remove"})
     with pytest.raises(AuditRunError) as excinfo:
         audit.run_of(RECIPE_ID, [bad], world.plans)
-    assert "T1:ResFinder" in str(excinfo.value) and "audit_" in str(excinfo.value)
+    assert "T1: ResFinder" in str(excinfo.value) and "audit_" in str(excinfo.value)
     assert not world.audit_dir.exists() or not any(world.audit_dir.rglob("*.parquet")), "a run that failed leaves nothing it built"
 
 
@@ -279,7 +279,7 @@ def test_inside_a_tier_the_steps_run_in_the_order_written_and_a_step_on_a_column
     with pytest.raises(AuditRunError) as excinfo:
         audit.plot_lazy(RECIPE_ID, "amr_heatmap", [drop, keep], world.plans)
     text = str(excinfo.value)
-    assert "T3:hits_no_hit_labelled" in text and "audit_" in text and excinfo.value.place == "T3:hits_no_hit_labelled", text
+    assert 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap)' in text and "audit_" in text and excinfo.value.place == "T3:hits_no_hit_labelled", text
     assert not world.audit_dir.exists() or not any(world.audit_dir.rglob("*.parquet")), "a refused run leaves nothing it built"
 
 
@@ -325,7 +325,7 @@ def test_a_step_that_cannot_run_shows_its_error_only_at_the_plots_it_reaches_and
         assert audit.plot_lazy(RECIPE_ID, plot, [bad], world.plans) is None, f"{plot} is not reached by the failing step: its original table, no error"
     with pytest.raises(AuditRunError) as excinfo:
         audit.plot_lazy(RECIPE_ID, "amr_heatmap", [bad], world.plans)
-    assert "T1:ResFinder" in str(excinfo.value) and "no_such_column" in str(excinfo.value)
+    assert "T1: ResFinder" in str(excinfo.value) and "no_such_column" in str(excinfo.value)
     # the export still refuses the whole run: one step that cannot run, nothing is exported
     with pytest.raises(AuditRunError):
         audit.run_of(RECIPE_ID, [bad], world.plans)

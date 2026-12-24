@@ -11,7 +11,7 @@ folder = "sparmvet"             # the one folder inside the zip (short on purpos
 name = "sparmvet-demo"          # the first part of the zip's file name (then the version, the commit and the system)
 python = "3.14"                 # the Python of the release; the same as .python-version and requires-python
 
-# The libraries of libs/ that ship (their src folder). test_lab and id_reconciliation are not imported unless the Test Lab is on.
+# The libraries of libs/ that ship (their src folder). test_lab is not imported unless the Test Lab is on.
 libs = ["utils", "ingestion", "transformer", "viz_factory", "viz_gallery", "connector", "blueprint_arch"]
 
 [[copy]]

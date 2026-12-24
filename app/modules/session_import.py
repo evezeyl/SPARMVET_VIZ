@@ -15,7 +15,7 @@ Pure of Shiny.
 
 # @deps
 # provides: function:import_zip, function:session_zip_layout, function:imported_line, class:ZipLayout
-# consumes: app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
+# consumes: libs/utils/src/utils/zip_check.py (names_problem), app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
 # consumed_by: app/modules/session_manager.py (SessionManager.import_session_zip), app/handlers/session_handlers.py, app/tests/test_session_import_one_reader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3), .claude/knowledge/decision_ledger.md (D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330)
 # @end_deps
@@ -44,10 +44,11 @@ from app.modules.session_part import SESSION_PART_DIR
 from app.modules.recipe_copy import FlatCopy, copy_check_refusal, copy_file_name
 from app.modules.session_manager import (
     LegacySessionError, SessionIdExists, SessionsNotWritable, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister,
-    check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, S_IFMT, S_IFDIR, S_IFREG, KEY_CHARS, mark_as_imported_copy,
+    check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, KEY_CHARS, mark_as_imported_copy,
     shown_name, now_timestamp, not_a_mapping_line,
 )
-from utils import timestamps
+from utils import timestamps, zip_check
+from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
@@ -83,37 +84,25 @@ def session_zip_layout(names: list[str]) -> ZipLayout | None:
     return None
 
 
-def _member_problem(info: zipfile.ZipInfo, seen: set[str]) -> str | None:
-    """Row 1: what is wrong with ONE member name (a hostile zip may hold any of these), or None."""
-    name = info.filename
-    parts = name.replace("\\", "/").split("/")
-    if not name:
-        return "an empty name"
-    if name.startswith(("/", "\\")) or (len(name) > 1 and name[1] == ":" and name[0].isalpha() and (len(name) == 2 or name[2] in "/\\")):
-        return "an absolute path or a drive"
-    if ".." in parts:
-        return "a path with a '..' part that goes up"
-    if "\\" in name:
-        return "a name with a backslash"
-    if len(name) > 500 or any(len(p.encode("utf-8", "replace")) > 200 for p in parts):
-        return "a name that is too long"
-    if name in seen:
-        return "a name that appears twice in the zip"
-    if "\x00" in name:
-        return "a name with a null character"
-    if ((info.external_attr >> 16) & S_IFMT) not in (0, S_IFREG, S_IFDIR):
-        return "a link or a special file"
-    return None
+# what is wrong with a member name, in HOME's words (the check itself: `utils.zip_check`)
+_NAME_WORDS = {
+    zip_check.EMPTY_NAME: "an empty name",
+    zip_check.ABSOLUTE: "an absolute path or a drive",
+    zip_check.PARENT_PART: "a path with a '..' part that goes up",
+    zip_check.BACKSLASH: "a name with a backslash",
+    zip_check.TOO_LONG: "a name that is too long",
+    zip_check.SAME_NAME: "a name that appears twice in the zip",
+    zip_check.NULL_CHARACTER: "a name with a null character",
+    zip_check.SPECIAL_FILE: "a link or a special file",
+}
 
 
 def _safe_names(infos: list[zipfile.ZipInfo]) -> None:
     """Row 1: every member name is safe. Nothing has been written when this runs."""
-    seen: set[str] = set()
-    for info in infos:
-        problem = _member_problem(info, seen)
-        seen.add(info.filename)
-        if problem:
-            raise SessionImportRefused(f"{_REFUSED}: the member '{shown_name(info.filename)}' is {problem}. A session zip holds only plain files inside one session folder; a bundle only plain files inside one folder.")
+    found = zip_check.names_problem(infos)
+    if found:
+        info, code = found
+        raise SessionImportRefused(f"{_REFUSED}: the member '{shown_name(info.filename)}' is {_NAME_WORDS[code]}. A session zip holds only plain files inside one session folder; a bundle only plain files inside one folder.")
 
 
 def _top_folder(infos: list[zipfile.ZipInfo], layout: ZipLayout) -> None:
@@ -421,6 +410,9 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         if same is not None:
             raise SessionSameRegister(same, zipped)
         target = manager.root / session_id
+        if is_any_link(target) and on_exists != "keep_both":      # a link is not replaced and not written over: it would be left beside the new folder
+            raise SessionImportRefused(f"{_REFUSED}: the stored session folder {target} is a link to another folder, and the app does not replace a link. "
+                                       "Put the session folder itself in place of the link and import again.")      # PROVISIONAL words
         if target.exists() and on_exists is None:
             raise SessionIdExists(session_id)
         return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists)

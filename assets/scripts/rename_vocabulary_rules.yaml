@@ -50,7 +50,7 @@ pairs:
   - [manifest, data_analysis_recipe]
 
   # --- recipe, by old meaning ---
-  # (a) saved set of ID transformations in libs/id_reconciliation
+  # (a) saved set of ID transformations
   - [transformation_recipe, id_transformation]
   - [reconciliation_recipe, id_transformation]
   - [id_cleaning_recipes, id_cleaning_steps]
@@ -221,12 +221,10 @@ recipe_phrases:
 #   steps: a list of wrangling or join steps in a data analysis recipe
 #   audit: the T3 audit steps of the user (audit stack, ghosts, export)
 #   example: a gallery bundle (data, text, preview and its data analysis recipe)
-#   id_transformation: a saved set of id transformations (libs/id_reconciliation)
+#   id_transformation: a saved set of id transformations
 recipe_nouns:
-  - {prefix: libs/id_reconciliation/, noun: id_transformation}
   - {prefix: app/handlers/test_lab_handlers.py, noun: id_transformation}
   - {prefix: docs/workflows/test_lab_sdk.qmd, noun: id_transformation}
-  - {prefix: .claude/design/outdated/id_reconciliation_module_sketch.md, noun: id_transformation}
   - {prefix: .claude/design/spaces/TEST_LAB.md, noun: id_transformation}
   - {prefix: .claude/rules/rules_test_lab.md, noun: id_transformation}
   - {prefix: libs/viz_gallery/, noun: example}
@@ -264,8 +262,7 @@ nouns:
   id_transformation: {snake: id_transformation, snake_pl: id_transformations, prose: id transformation, prose_pl: id transformations, title: Id transformation, title_pl: Id transformations}
 
 # Paths whose new name depends on the area of the bare word (decided by hand).
-paths_exact:
-  libs/id_reconciliation/src/id_reconciliation/recipe.py: libs/id_reconciliation/src/id_reconciliation/id_transformation.py
+paths_exact: {}
 
 # Clean-up of grammar after the recipe rewrite (applied to every text file, idempotent).
 recipe_postfix:

@@ -52,9 +52,10 @@ def test_start_from_a_data_file_and_see_the_fields(bp_page: Page):
     page.set_input_files("#bp-data_files", str(page.data_file))
     expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
     page.select_option("#bp-idcol_isolates_tsv", "isolate")
+    page.select_option("#bp-kind_isolates_tsv", "data")
     page.click("#bp-create_session")
     _wait(page)
-    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)      # creating the session reads and checks the files: slow on a busy machine
     page.click("button:has-text('Fields')")
     _wait(page)
     expect(page.locator("#bp-fields_table")).to_contain_text("weight")
@@ -67,11 +68,31 @@ def test_a_type_is_changed_and_undone(bp_page: Page):
     before = select.input_value()
     page.select_option("#bp-fields_table select[aria-label='Type of code']", "Categorical")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("Set the type of code")
+    expect(page.locator("#bp-message_text")).to_contain_text("Set the type of code", timeout=30000)
     page.click("#bp-undo")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("Undone")
-    assert page.locator("#bp-fields_table select[aria-label='Type of code']").input_value() == before
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone", timeout=30000)
+    expect(page.locator("#bp-fields_table select[aria-label='Type of code']")).to_have_value(before, timeout=30000)
+
+
+def test_a_date_type_shows_a_format_box_and_the_problem_goes_when_it_is_written(bp_page: Page):
+    """Item 409: choosing a date type asks for its format; the app guesses none. The change is undone so the next tests see the same recipe."""
+    page = bp_page
+    box = page.locator("#bp-fields_table input[aria-label='Format of code']")
+    expect(box).to_have_count(0)
+    page.select_option("#bp-fields_table select[aria-label='Type of code']", "Date")
+    _wait(page)
+    expect(box).to_have_value("")
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
+    box.fill("%d/%m/%Y")
+    box.press("Tab")
+    _wait(page)
+    expect(box).to_have_value("%d/%m/%Y")
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
+    for _ in range(2):
+        page.click("#bp-undo")
+        _wait(page)
+    expect(box).to_have_count(0)
 
 
 def test_a_table_is_shown_before_any_plot_and_a_new_plot_is_added(bp_page: Page):
@@ -84,10 +105,10 @@ def test_a_table_is_shown_before_any_plot_and_a_new_plot_is_added(bp_page: Page)
     page.fill("#bp-br_label", "First plot")
     page.click("#bp-branch_do")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("plot")
+    expect(page.locator("#bp-message_text")).to_contain_text("plot", timeout=30000)
     page.click("button:has-text('Tier 1')")
     _wait(page)
-    expect(page.locator("#bp-table_line")).to_contain_text("20 rows")
+    expect(page.locator("#bp-table_line")).to_contain_text("20 rows", timeout=30000)
 
 
 def test_a_step_is_added_shown_and_undone(bp_page: Page):
@@ -101,12 +122,12 @@ def test_a_step_is_added_shown_and_undone(bp_page: Page):
     page.fill("#bp-sp_n", "5")
     page.click("#bp-step_save")
     _wait(page)
-    expect(page.locator(".spv-bp-step")).to_contain_text("polars_head")
-    expect(page.locator("#bp-table_line")).to_contain_text("5 rows")
+    expect(page.locator(".spv-bp-step")).to_contain_text("polars_head", timeout=30000)
+    expect(page.locator("#bp-table_line")).to_contain_text("5 rows", timeout=30000)
     page.click("#bp-undo")
     _wait(page)
-    expect(page.locator(".spv-bp-step")).to_have_count(0)
-    expect(page.locator("#bp-table_line")).to_contain_text("20 rows")
+    expect(page.locator(".spv-bp-step")).to_have_count(0, timeout=30000)
+    expect(page.locator("#bp-table_line")).to_contain_text("20 rows", timeout=30000)
 
 
 def test_the_recipe_text_is_read_only_without_the_flag(bp_page: Page):
@@ -132,7 +153,7 @@ def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places
     _wait(page)
     page.locator("#bp-fields_table select").first.select_option("String")
     _wait(page)
-    expect(page.locator("#bp-shared_text")).to_contain_text("would change all of them")
+    expect(page.locator("#bp-shared_text")).to_contain_text("would change all of them", timeout=30000)
     expect(page.locator("#bp-shared_own")).to_be_visible()
     page.click("#bp-shared_cancel")
     _wait(page)
@@ -147,7 +168,7 @@ def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_sess
     _wait(page)
     expect(page.locator("#bp-export_box")).to_contain_text("The recipe id stays 1_test_data_ST22_dummy")
     out = tmp_path / "for_home"
-    page.fill("#bp-export_target", str(out))
+    page.fill("#bp-export_home_target", str(out))
     page.click("#bp-export_home_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("HOME would open this recipe", timeout=60000)
@@ -159,8 +180,10 @@ def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_sess
     expect(page.locator("#bp-message_text")).to_contain_text("already there", timeout=60000)
     page.click("#bp-export_session_open")
     _wait(page)
+    expect(page.locator("#bp-export_box")).to_contain_text("Write the zip file into", timeout=30000)      # the session box, not still the box for HOME
     zips = tmp_path / "zips"
-    page.fill("#bp-export_target", str(zips))
+    expect(page.locator("#bp-export_session_target")).not_to_have_value(str(out))          # its own box: never pre-filled with HOME's folder
+    page.fill("#bp-export_session_target", str(zips))
     page.click("#bp-export_session_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("Session exported to", timeout=30000)

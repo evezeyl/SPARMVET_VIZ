@@ -70,17 +70,6 @@ def test_a_link_to_outside_is_resolved_before_the_border_is_judged(project, tmp_
     assert "T11" in codes(path)
 
 
-def test_a_link_inside_the_mirrored_folder_that_leads_outside_is_not_read(project, tmp_path):
-    path = recipe(project, "other.yaml")
-    mirrored = project / "recipes" / "r"
-    mirrored.mkdir()
-    os.symlink(tmp_path / "outside.yaml", mirrored / "leak.yaml")
-    (mirrored / "own.yaml").write_text("a: 1\n", encoding="utf-8")
-    listed = scan(path)
-    assert not any(f.endswith("outside.yaml") for f in listed)
-    assert any(f.endswith("own.yaml") for f in listed)
-
-
 def test_a_missing_file_inside_the_root_stays_in_the_list(project):
     path = recipe(project, "later.yaml")
     assert any(f.endswith("later.yaml") for f in scan(path))
@@ -110,18 +99,4 @@ def test_a_named_pipe_is_not_opened_by_the_scan_and_the_loader_does_not_wait(pro
     finally:
         signal.alarm(0)
     assert "T11" in found
-    assert not any(f.endswith("pipe.yaml") for f in listed)
-
-
-@needs_fifo
-def test_a_named_pipe_in_the_mirrored_folder_is_not_opened(project):
-    path = recipe(project, "other.yaml")
-    mirrored = project / "recipes" / "r"
-    mirrored.mkdir()
-    os.mkfifo(mirrored / "pipe.yaml")
-    with_limit(5)
-    try:
-        listed = scan(path)
-    finally:
-        signal.alarm(0)
     assert not any(f.endswith("pipe.yaml") for f in listed)

@@ -115,7 +115,7 @@ def test_a_recipe_with_no_join_and_no_plot_has_a_map(tmp_path):
     up = UploadedFiles()
     up.add("isolates.tsv", ("isolate\tweight\n" + "".join(f"{i:03d}\t{i}\n" for i in range(1, 6))).encode())
     try:
-        created = create_session(DraftStore(tmp_path / "bp"), "iso", "Isolates", [TableChoice(up.folder / "isolates.tsv", "isolate")], [])
+        created = create_session(DraftStore(tmp_path / "bp"), "iso", "Isolates", [TableChoice(up.folder / "isolates.tsv", "isolate")])
         model = ScreenModel(created.session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
     finally:
         up.close()

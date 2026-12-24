@@ -44,9 +44,9 @@ def _lineage_counts():
 
 
 N_NODES, N_GRAPHS = _lineage_counts()
-# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `place_line` (the lineage panel and the audit panel write a place this way).
+# The place the plot `amr_heatmap` reads: a named T3 (`from:`); its words are the ones of `utils.place_names` (every message and the lineage list write a named place this way).
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"
-HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
+HEATMAP_WORDS = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap) (of ResFinder)'
 
 
 def _open_panel(page: Page, wait_timeout: int = 10_000) -> None:
@@ -252,7 +252,7 @@ def test_a_step_at_a_result_table_no_plot_reads(ready: Page):
     expect(page.locator(".spv-trial-panel")).to_contain_text("No table or plot is built from these places", timeout=15_000)
     add_to_pipeline(page, "check the table of the quality metrics", expected_places=1)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("No plot is built from there", timeout=10_000)
-    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at Quality metrics: Table, T1")
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-mine .spv-audit-place")).to_contain_text("Written at T1: Quality metrics")
     expect(_line(page, "T1:Quality_metrics").locator(".spv-lin-mark")).to_have_text("*", timeout=10_000)
     assert "*" in page.locator("#lineage_root .spv-lin-dotmark[data-for='T1:Quality_metrics']").text_content()
     # the step shows in the audit panel of another plot too, and its bin removes it and its mark
@@ -436,13 +436,13 @@ def test_legend_joined_tag_and_the_viewable_nodes(ready: Page):
         assert word in legend, (word, legend)
     tag = page.locator("#lineage_root .spv-lin-madeof")
     assert tag.count() >= 1 and tag.first.inner_text().startswith("= "), "a joined table says what it is made of"
-    anchor_tag = _line(page, "T1:ST22_Anchor").locator(".spv-lin-madeof").inner_text()      # the real join order, the row-removing join marked (2026-12-02)
+    anchor_tag = _line(page, "T1:ST22_Anchor").locator(".spv-lin-madeof").inner_text()      # the real join order; a followed join has no mark (2026-12-02)
     parts = anchor_tag[2:].split(" + ")
     assert parts[0] == "FastP" and parts[1] == "meta" and anchor_tag.count("(") == 0, anchor_tag
     assert "made of" in (_dot(page, "T1:ST22_Anchor").get_attribute("aria-label") or ""), "the dot says what the table is made of"
     _line(page, "T1:ST22_Anchor").hover()
     text_area = page.locator("#lineage_root .spv-lin-text").inner_text()
-    assert "Made of, in order:" in text_area and "1. FastP (base table)" in text_area and "inner join with" in text_area and "keeps only the rows found in both" in text_area, text_area
+    assert "Made of, in order:" in text_area and "1. FastP (base table)" in text_area and "left join with APEC" in text_area and "keeps every row of the table so far" in text_area, text_area
     # a source file and a figure are dots of the map, grey, with their meaning in words, and are never chosen
     src, fig = _dot(page, "DS:ResFinder"), _dot(page, "P:amr_heatmap")
     assert _style(src, ["fill"])["fill"] == "rgb(108, 117, 125)" and _style(fig, ["fill"])["fill"] == "rgb(108, 117, 125)"

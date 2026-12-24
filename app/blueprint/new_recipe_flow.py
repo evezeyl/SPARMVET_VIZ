@@ -1,14 +1,14 @@
 """The headless part of "New recipe from data files" on the screen (slice BP-S18; design BLUEPRINT.md section 14.2, words of 8.2 "New recipe").
 
-The screen holds the uploaded files in a scratch folder (`UploadedFiles`), reads them as text (`scaffold.read_tables`: the proposed type of every column, whether a column can be an
-id), asks the user for the id column of each table, the join keys and the kind of each join, and then `create_session` writes the draft with the scaffold (`scaffold.scaffold`)
+The screen holds the uploaded files in a scratch folder (`UploadedFiles`), reads them as text (`scaffold.read_file`: the proposed type of every column, whether a column can be an
+id), asks the user for the table id, the id column and the kind of each table (data, metadata, look-up), shows a preview of each file on request, and then `create_session` writes the draft with the scaffold (`scaffold.scaffold_tables`: the tables only, no join; the joins are added later with "New join")
 into a scratch folder and imports it as a NEW BLUEPRINT session (`DraftStore.import_recipe`): the session holds its own copy of the recipe, of the example-data file and of
-every data file. Nothing is written in HOME's folders or next to the user's files. Nothing is assumed: the scaffold refuses a missing id choice, join key or kind of join.
+every data file. Nothing is written in HOME's folders or next to the user's files. Nothing is assumed: the scaffold refuses a missing id choice.
 
 # @deps
-# provides: class:UploadedFiles, function:create_session, class:Created
+# provides: function:card_key, class:CardChoice, function:id_clashes, class:UploadedFiles, function:create_session, class:Created, class:Preview, function:preview_of, constant:PREVIEW_ROWS
 # consumes: app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_flow.py
+# consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_flow.py, app/tests/test_blueprint_new_recipe_steps.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
 # @end_deps
 """
@@ -22,15 +22,21 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from app.shared.file_check import name_refusal
-from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, TableInfo, read_tables, scaffold
+from app.blueprint.scaffold import KIND_METADATA, TEXT_TYPE, ScaffoldRefused, TableChoice, TableInfo, check_readable, column_note, read_file, scaffold_tables
+from utils.field_suggest import read_text_table
 from blueprint_arch.draft_session import DraftSession, DraftStore, SessionRefused
+
+
+# PROVISIONAL (Eve proposed 20, 2026-12-23): how many rows of a file the preview popup shows. One constant.
+PREVIEW_ROWS = 20
 
 
 class UploadedFiles:
     """The data files the user gave for a new recipe, kept in a scratch folder of their own until the session is made (or the screen is left). A file of a name already
     there is replaced (the user chose it again)."""
 
-    def __init__(self, parent: Optional[Path] = None) -> None:
+    def __init__(self, parent: Optional[Path] = None, test_lab_offered: bool = False) -> None:
+        self.test_lab_offered = test_lab_offered      # the deployment offers Test Lab: a refused file then says which tool converts it
         self.folder = Path(tempfile.mkdtemp(prefix="bp_new_", dir=str(parent) if parent else None))
         self.names: List[str] = []
 
@@ -38,11 +44,20 @@ class UploadedFiles:
         name = Path(name).name
         if not name or name.startswith("."):
             raise ScaffoldRefused("A file has no usable name.")
-        wrong_name = name_refusal(name)        # the rule of HOME, by the name: a refused file adds nothing and leaves the chosen files as they are
+        wrong_name = name_refusal(name, test_lab_offered=self.test_lab_offered)        # the rule of HOME, by the name: a refused file adds nothing and leaves the chosen files as they are
         if wrong_name:
             raise ScaffoldRefused(wrong_name)
         target = self.folder / name
+        earlier = target.read_bytes() if target.is_file() else None
         target.write_bytes(data)
+        try:
+            check_readable(target, test_lab_offered=self.test_lab_offered)      # the content, in HOME's words (not UTF-8, a row of another width): a refused file is not kept
+        except ScaffoldRefused:
+            if earlier is None:
+                target.unlink(missing_ok=True)
+            else:
+                target.write_bytes(earlier)
+            raise
         if name not in self.names:
             self.names.append(name)
         return target
@@ -55,13 +70,41 @@ class UploadedFiles:
     def paths(self) -> List[Path]:
         return [self.folder / n for n in self.names]
 
-    def read(self, table_ids: Optional[Dict[str, str]] = None) -> List[TableInfo]:
-        """Each file read as text (all rows): the columns, the proposed types, the facts about each column. `table_ids` maps a file name to the id the user gave its table."""
-        ids = {str(self.folder / n): v for n, v in (table_ids or {}).items() if v}
-        return read_tables(self.paths(), table_ids=ids)
+    def read(self) -> List[TableInfo]:
+        """Each file read as text (all rows): the columns, the proposed types, the facts about each column. Each file is read on its own, so that two files whose names give
+        the same table id are both shown (`id_clashes` says it; Create refuses it)."""
+        return [read_file(path, test_lab_offered=self.test_lab_offered) for path in self.paths()]
 
     def close(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def card_key(name: str, taken: Sequence[str]) -> str:
+    """The part of an input id that stands for a file. Two names must never share one (`a-b.tsv` and `a_b.tsv` would): the second gets a number."""
+    base = "".join(c if c.isalnum() else "_" for c in name)
+    key, n = base, 2
+    while key in taken:
+        key, n = f"{base}_{n}", n + 1
+    return key
+
+
+@dataclass(frozen=True)
+class CardChoice:
+    """What the user has said on the card of one file, kept while other files are given: the table id, the id column ("" not chosen yet) and the kind ("" not chosen yet)."""
+    table_id: str
+    id_column: str = ""
+    kind: str = ""
+
+
+def id_clashes(cards: Sequence[Tuple[str, str, str]]) -> Dict[str, str]:
+    """`cards` is (file name, table id as typed, kind). The files whose table ids are equal, each with the sentence shown on its card (PROVISIONAL words). The metadata is left out:
+    the recipe names it `metadata_schema` whatever is typed."""
+    by_id: Dict[str, List[str]] = {}
+    for name, table_id, kind in cards:
+        if table_id and kind != KIND_METADATA:
+            by_id.setdefault(table_id, []).append(name)
+    return {name: f"The table id '{table_id}' is given to {' and '.join(names)}. Give one of them another table id: the recipe is not made while two are equal."
+            for table_id, names in by_id.items() if len(names) > 1 for name in names}
 
 
 @dataclass(frozen=True)
@@ -70,12 +113,12 @@ class Created:
     notes: Tuple[str, ...]
 
 
-def create_session(store: DraftStore, recipe_id: str, label: Optional[str], tables: Sequence[TableChoice], joins: Sequence[JoinChoice], *,
-                   metadata: Optional[str] = None, name: Optional[str] = None) -> Created:
-    """Make the draft from the user's choices and open it as a new session. Raises `ScaffoldRefused` (a choice is missing or wrong) or `SessionRefused`; nothing is left behind."""
+def create_session(store: DraftStore, recipe_id: str, label: Optional[str], tables: Sequence[TableChoice], *, name: Optional[str] = None) -> Created:
+    """Make the draft from the tables the user chose (each with its kind) and open it as a new session. NO join is made here: the joins are added later in the open recipe with "New join"
+    (Eve 2026-12-23, the step by step way). Raises `ScaffoldRefused` (a choice is missing or wrong) or `SessionRefused`; nothing is left behind."""
     out = Path(tempfile.mkdtemp(prefix="bp_scaffold_"))
     try:
-        result = scaffold(recipe_id, tables, joins, out, label=label, metadata=metadata)
+        result = scaffold_tables(recipe_id, tables, out, label=label)
         # the data files are the user's uploads, kept by the app in its own scratch folder (`UploadedFiles`): the app names that folder, the draft's list does not
         imported = store.import_recipe(result.recipe_file, name=name or label or recipe_id, data_folders=tuple({Path(t.file).parent for t in tables}))
         return Created(imported.session, tuple(result.notes) + tuple(imported.notes))
@@ -83,4 +126,27 @@ def create_session(store: DraftStore, recipe_id: str, label: Optional[str], tabl
         shutil.rmtree(out, ignore_errors=True)
 
 
-__all__ = ["UploadedFiles", "Created", "create_session", "ScaffoldRefused", "SessionRefused", "os"]
+@dataclass(frozen=True)
+class Preview:
+    """What the preview popup shows of one file: its columns with the type the rule proposes (and the note that goes with it), and the first `PREVIEW_ROWS` rows as the file reads
+    (text, nothing converted); `rows` is the number of rows of the whole file."""
+    table_id: str
+    headers: Tuple[str, ...]
+    types: Tuple[str, ...]
+    notes: Tuple[str, ...]
+    first_rows: Tuple[Tuple[str, ...], ...]
+    rows: int
+
+
+def preview_of(info: TableInfo, limit: int = PREVIEW_ROWS, *, id_column: Optional[str] = None, table_id: Optional[str] = None) -> Preview:
+    """The preview of a file already read (`UploadedFiles.read`): the first rows as read plus the type of every column as it would be written: the proposed one, and text for
+    `id_column`, the column the user chose as the id. Nothing is written or changed."""
+    frame = read_text_table(info.file).head(limit)
+    first = tuple(tuple("" if v is None else str(v) for v in row) for row in frame.iter_rows())
+    types = tuple(TEXT_TYPE if c.header == id_column else c.type for c in info.columns)
+    notes = tuple(" ".join(x for x in ("written as text because you chose it as the id." if c.header == id_column and c.type != TEXT_TYPE else "", column_note(c, info.rows)) if x)
+                  for c in info.columns)
+    return Preview(table_id or info.table_id, tuple(c.header for c in info.columns), types, notes, first, info.rows)
+
+
+__all__ = ["card_key", "CardChoice", "id_clashes", "UploadedFiles", "Created", "Preview", "preview_of", "PREVIEW_ROWS", "create_session", "ScaffoldRefused", "SessionRefused", "os"]

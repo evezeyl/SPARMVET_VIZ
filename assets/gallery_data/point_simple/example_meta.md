@@ -6,7 +6,7 @@
 Shows individual measurements against a date, one dot for each isolate. A scatter plot shows association or a time pattern; it does not show a cause.
 
 ### Data Schema (Tier 1)
-- `example_data.tsv` contains headers: id, date, growth_index, species. The column `date` is read as a date (`type: Date`): read as text, each of the 100 dates became its own category and the labels overlapped.
+- `example_data.tsv` contains headers: id, date, growth_index, species. The column `date` is read as a date (`type: Date`, `format: '%Y-%m-%d'`): read as text, each of the 100 dates became its own category and the labels overlapped.
 
 ### Transformation Logic (Tier 2)
 - None. Each row is one dot.

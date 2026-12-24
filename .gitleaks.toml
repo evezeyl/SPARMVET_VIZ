@@ -1,0 +1,29 @@
+# gitleaks, as run by the pre-push check (assets/scripts/check_secrets.py). All its rules stay on. Allowed: places where its rule `generic-api-key` takes a name or a hash of the
+# app for a key. Each entry names the file (and, in code, the line); add an entry only after reading the line it reports.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "keys of pictures, tables and builds: hashes of the recipe and the data, written by the app"
+targetRules = ["generic-api-key"]
+paths = [
+    '''^assets/gallery_data/[^/]+/preview_plot\.picture_key\.json$''',
+    '''^docs/UML/app\.mdj$''',
+    '''^\.claude/design/studies/scratch_records_2026-11/engine_keys/(red_after_step4a_app\.txt|merge_dev_filter_report\.md)$''',
+]
+
+[[allowlists]]
+description = "names of metadata fields that hold a table key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^app/shared/build\.py$''']
+regexes = ['''TIER[123]_KEY_META = "sparmvet_tier[123]_key"''']
+
+[[allowlists]]
+description = "a test that compares table keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^app/tests/test_place_keys\.py$''']
+regexes = ['''tier1_key_of\(''']

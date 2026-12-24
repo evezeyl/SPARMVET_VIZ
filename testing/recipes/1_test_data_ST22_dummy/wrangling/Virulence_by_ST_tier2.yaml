@@ -23,13 +23,18 @@ steps:
       - "pl.col('Selected_Virulence_Genes').is_null()"
       - "pl.col('sample_has_listed_gene')"
 
+  - action: polars_with_columns
+    comment: "Which part of the figure the column belongs to: 0 = a gene of the list, 1 = the column of the samples with no listed gene. The figure draws the second part to the right of the genes; the genes themselves are not listed anywhere in the figure, so a gene added to the list appears."
+    named_exprs:
+      after_the_genes: pl.col('Selected_Virulence_Genes').is_null().cast(pl.Int8)
+
   - action: polars_fill_null
-    comment: "A sample with no listed virulence gene keeps its place in its sequence type: it is counted under this name, not dropped."
+    comment: "A sample with no listed virulence gene keeps its place in its sequence type: it is counted under this name, not dropped. The name is not a gene. Its number is the length of the APEC/STEC list (11 genes), and the figure's subtitle and description repeat it: change them together."
     columns: [Selected_Virulence_Genes]
-    value: "(no listed gene)"
+    value: "None of the 11 preselected genes"
 
   - action: polars_group_by
-    by: [sequence_type, sequence_type_label, samples_in_sequence_type, Selected_Virulence_Genes]
+    by: [sequence_type, sequence_type_label, samples_in_sequence_type, Selected_Virulence_Genes, after_the_genes]
     maintain_order: true
     named_aggs:
       samples_with_gene: pl.col('sample_id').n_unique()
@@ -42,11 +47,20 @@ steps:
     named_exprs:
       tile_count_label: pl.col('samples_with_gene').cast(pl.String)
 
+  - action: polars_with_columns
+    comment: "Puts the samples of an unknown sequence type apart, so that their row can be drawn under all the types. 'Non Determined' is not a sequence type: it is the value the MLST table writes for an unknown or empty one (MLST_wrangling.yaml); change it here too if it changes there."
+    named_exprs:
+      sequence_type_is_known: (pl.col('sequence_type') != 'Non Determined').cast(pl.Int8)
+
   - action: polars_sort
-    comment: "Sequence types with most samples at the top of the figure (the first row is drawn at the bottom); the genes in alphabetical order."
-    by: [samples_in_sequence_type, sequence_type, Selected_Virulence_Genes]
-    descending: [false, false, false]
+    comment: "The row 'Non Determined' at the bottom of the figure whatever its number of samples; above it the sequence types with most samples at the top (the first row is drawn at the bottom); the genes in alphabetical order."
+    by: [sequence_type_is_known, samples_in_sequence_type, sequence_type, Selected_Virulence_Genes]
+    descending: [false, false, false, false]
     maintain_order: true
+
+  - action: polars_drop
+    comment: "The mark was only for the order of the rows."
+    columns: [sequence_type_is_known]
 
   - action: polars_cast
     comment: "Keeps this order of the rows on the axis."

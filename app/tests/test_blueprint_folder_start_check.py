@@ -44,6 +44,7 @@ def test_a_user_directory_inside_the_recipe_folder_stops_the_start(tmp_path, mon
     out = capsys.readouterr()
     text = out.out + out.err
     assert "inside HOME's recipe folder" in text
+    assert "deployment_guide" not in text, "no page explains this: none is named"
     assert not (root / "data_analysis_recipes" / "my_user_data").exists(), "nothing is made before the refusal"
 
 

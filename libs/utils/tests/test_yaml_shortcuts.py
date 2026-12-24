@@ -7,10 +7,8 @@ The tests use small inputs only and each has its own time limit.
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_yaml_shortcuts.py -q
 """
 import ast
-import io
 import re
 import signal
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -151,27 +149,6 @@ def test_the_blueprint_draft_card_writes_no_shortcut():
     _no_shortcut(_card_text({"a": SHARED, "b": SHARED}).decode("utf-8"))
 
 
-def test_the_scaffolder_writes_no_shortcut():
-    from test_lab.scaffolder import DataAnalysisRecipeScaffolder
-    buffer = io.BytesIO()
-    scaffolder = DataAnalysisRecipeScaffolder()
-    with zipfile.ZipFile(buffer, "w") as zf:
-        scaffolder._write_fragment(zf, "f.yaml", {"a": SHARED, "b": SHARED})
-        scaffolder._write_wrangling(zf, "w.yaml", [], [SHARED, SHARED])
-    with zipfile.ZipFile(buffer) as zf:
-        for name in zf.namelist():
-            _no_shortcut(zf.read(name).decode("utf-8"))
-
-
-def test_the_bootstrapper_writes_no_shortcut(tmp_path):
-    from test_lab.bootstrapper import DataAnalysisRecipeBootstrapper
-    tsv = tmp_path / "t.tsv"
-    tsv.write_text("sample_id\tx\ns1\t1\n", encoding="utf-8")
-    DataAnalysisRecipeBootstrapper().write_table_files(tmp_path, "t", tsv, [SHARED, SHARED])
-    for name in tmp_path.glob("t_*.yaml"):
-        _no_shortcut(name.read_text(encoding="utf-8"))
-
-
 def _raw_dump_calls(path: Path) -> list:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     hits = []
@@ -188,7 +165,7 @@ def _raw_dump_calls(path: Path) -> list:
 NOT_RECIPE_WRITERS = {
     "libs/utils/src/utils/strict_yaml.py",                   # the one writer itself
     "libs/utils/src/utils/example_data.py",                  # one path or comment text per line
-    "libs/test_lab/src/test_lab/aqua_synthesizer.py", "libs/test_lab/src/test_lab/anonymiser.py", "libs/test_lab/src/test_lab/dummy.py",   # records of a tool, not recipes
+    "libs/test_lab/src/test_lab/anonymiser.py", "libs/test_lab/src/test_lab/dummy.py",   # records of a tool, not recipes
     "assets/scripts/create_test_deployment.py",              # a deployment file
 }
 

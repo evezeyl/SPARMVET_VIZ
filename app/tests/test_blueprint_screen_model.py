@@ -369,3 +369,27 @@ def test_the_words_of_a_named_place_say_what_it_reads(model):
     t3 = " ".join(model.tier_words(model.selection("tier:named_t3:c_final:tier3")))
     assert "named T2 c_clean" in t3 and "never a tier 1" in t3
     assert model.tier_words(model.selection("tier:schema:T:tier1")) == []
+
+
+def test_the_format_of_a_date_is_written_and_removed_and_the_check_line_follows(model):
+    """Item 409: the form of a field has a box for `format`; setting the type to a date leaves the problem until the user writes it."""
+    sel = next(model.selection(n.key) for n in model.tree() if n.kind == "fields" and model.fields_of(model.selection(n.key)))
+    name = model.fields_of(sel)[0]["name"]
+
+    def change(call):
+        result = call(False)
+        return call(True) if isinstance(result, Shared) else result
+
+    def of():
+        return next(r for r in model.fields_of(sel) if r["name"] == name)
+
+    assert isinstance(change(lambda both: model.set_field_type(sel, name, "Date", change_shared=both)), Done)
+    assert of()["format"] is None
+    assert any(p.code == "FD07" for p in model.report_problems())                     # said, until the user writes it
+    assert isinstance(change(lambda both: model.set_field_format(sel, name, " %d/%m/%Y ", change_shared=both)), Done)
+    assert of()["format"] == "%d/%m/%Y"
+    assert not any(p.code == "FD07" for p in model.report_problems())
+    assert isinstance(change(lambda both: model.set_field_format(sel, name, "%Y-%m-%d", change_shared=both)), Done) and of()["format"] == "%Y-%m-%d"
+    assert isinstance(change(lambda both: model.set_field_format(sel, name, "", change_shared=both)), Done) and of()["format"] is None
+    assert isinstance(model.set_field_format(sel, name, ""), Refused)                  # nothing to remove
+    assert isinstance(model.set_field_format(sel, "no_such_field", "%Y-%m-%d"), Refused)

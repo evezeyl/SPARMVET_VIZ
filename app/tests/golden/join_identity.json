@@ -345,7 +345,7 @@
       },
       {
        "action": "polars_join",
-       "how": "inner",
+       "how": "left",
        "left_on": [
         "VF_gene"
        ],
@@ -611,7 +611,7 @@
       },
       {
        "action": "polars_join",
-       "how": "inner",
+       "how": "left",
        "left_on": [
         "VF_gene"
        ],
@@ -705,10 +705,10 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-bfb7bc7c9265a5dfd8a7afc4dbe6183e"
+       "rC-8fb1da0a6552b2fc7cbc42020353da33"
       ],
       "s2": [
-       "s2-1b0687a404624992a18e8d1d7c9bada4"
+       "s2-5022f500073707e9bd941d09b2a7a3f7"
       ]
      },
      "hits_by_gene_count": {
@@ -733,7 +733,7 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-32b11c55708d6ffd1b743ef030c44a99"
+       "rC-3e79b196eabe578854b07ec4e5cf68ea"
       ],
       "s2": [
        "s2-7335e3484db61c41fcbb48d85e6cc19b"
@@ -868,7 +868,7 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-32b11c55708d6ffd1b743ef030c44a99"
+       "rC-3e79b196eabe578854b07ec4e5cf68ea"
       ],
       "s2": [
        "s2-7335e3484db61c41fcbb48d85e6cc19b"
@@ -1110,7 +1110,7 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-32b11c55708d6ffd1b743ef030c44a99"
+       "rC-3e79b196eabe578854b07ec4e5cf68ea"
       ],
       "s2": [
        "s2-7335e3484db61c41fcbb48d85e6cc19b"
@@ -1127,10 +1127,10 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-bfb7bc7c9265a5dfd8a7afc4dbe6183e"
+       "rC-8fb1da0a6552b2fc7cbc42020353da33"
       ],
       "s2": [
-       "s2-1b0687a404624992a18e8d1d7c9bada4"
+       "s2-5022f500073707e9bd941d09b2a7a3f7"
       ]
      },
      "year_distribution": {
@@ -1186,19 +1186,19 @@
      "E-af68be1ba0774b58a12bcbfd11a45d9a.rC-a56cae3259fda74a52afab248183d1ab.dC-d9f5b15feeb14c14f3de749ea1b00122",
      "E-af68be1ba0774b58a12bcbfd11a45d9a.rC-a56cae3259fda74a52afab248183d1ab.dC-d9f5b15feeb14c14f3de749ea1b00122",
      "E-bb814d325cf593d7d35424cb4cc8c60a.rC-3d2d16f4d97c2f8235e096543a8be54b.dC-d9f5b15feeb14c14f3de749ea1b00122",
-     "E-bd41d21702cd6f64986d18a396d41b84.rC-32b11c55708d6ffd1b743ef030c44a99.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
-     "E-bd41d21702cd6f64986d18a396d41b84.rC-32b11c55708d6ffd1b743ef030c44a99.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b",
-     "E-bd41d21702cd6f64986d18a396d41b84.rC-32b11c55708d6ffd1b743ef030c44a99.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-8c06d3d9350cd06a260ead1db19d53e3",
-     "E-bd41d21702cd6f64986d18a396d41b84.rC-32b11c55708d6ffd1b743ef030c44a99.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-8c06d3d9350cd06a260ead1db19d53e3",
-     "E-c7063c06d52205b560e81c8dc101848b.rC-bfb7bc7c9265a5dfd8a7afc4dbe6183e.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
-     "E-c7063c06d52205b560e81c8dc101848b.rC-bfb7bc7c9265a5dfd8a7afc4dbe6183e.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-1b0687a404624992a18e8d1d7c9bada4",
-     "E-c7063c06d52205b560e81c8dc101848b.rC-bfb7bc7c9265a5dfd8a7afc4dbe6183e.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-1b0687a404624992a18e8d1d7c9bada4",
+     "E-bd41d21702cd6f64986d18a396d41b84.rC-3e79b196eabe578854b07ec4e5cf68ea.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
+     "E-bd41d21702cd6f64986d18a396d41b84.rC-3e79b196eabe578854b07ec4e5cf68ea.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b",
+     "E-bd41d21702cd6f64986d18a396d41b84.rC-3e79b196eabe578854b07ec4e5cf68ea.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-8c06d3d9350cd06a260ead1db19d53e3",
+     "E-bd41d21702cd6f64986d18a396d41b84.rC-3e79b196eabe578854b07ec4e5cf68ea.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-7335e3484db61c41fcbb48d85e6cc19b.s3-8c06d3d9350cd06a260ead1db19d53e3",
+     "E-c7063c06d52205b560e81c8dc101848b.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
+     "E-c7063c06d52205b560e81c8dc101848b.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-5022f500073707e9bd941d09b2a7a3f7",
+     "E-c7063c06d52205b560e81c8dc101848b.rC-8fb1da0a6552b2fc7cbc42020353da33.dC-3f5dd7d9e6a5621faa6ad555d5cc1803.s2-5022f500073707e9bd941d09b2a7a3f7",
      "E-da9eabe294b3771ea5a28903baadeac0.rC-cf73d9c876b7a4992d5c0d29c920aeea.dC-d9f5b15feeb14c14f3de749ea1b00122",
      "E-e1908533bcc8230c171365135efd6fb1.rC-33921d35997126768ebbf9ff7dba55f6.dC-d9f5b15feeb14c14f3de749ea1b00122",
      "E-e1908533bcc8230c171365135efd6fb1.rC-33921d35997126768ebbf9ff7dba55f6.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-2ea1ca2a9f35b229df2f750e43a31dc4",
      "E-e1908533bcc8230c171365135efd6fb1.rC-33921d35997126768ebbf9ff7dba55f6.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-2ea1ca2a9f35b229df2f750e43a31dc4.s3-687f5ec577c7eceab66ff8dbe44a985a",
      "E-e1908533bcc8230c171365135efd6fb1.rC-33921d35997126768ebbf9ff7dba55f6.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-2ea1ca2a9f35b229df2f750e43a31dc4.s3-687f5ec577c7eceab66ff8dbe44a985a",
-     "E-e61f142cbca69d9c06f5510f50124b3b.rC-9f61f807ccf2b279ec7f66318e496670.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
+     "E-e61f142cbca69d9c06f5510f50124b3b.rC-b5d7ee3e6bcb208dd93f8f3353ee8d44.dC-3f5dd7d9e6a5621faa6ad555d5cc1803",
      "E-f620d2475c243847dfbac71e222778a6.rC-f349577f42f3ec330f4debd7e2b3ddf7.dC-d9f5b15feeb14c14f3de749ea1b00122",
      "E-f620d2475c243847dfbac71e222778a6.rC-f349577f42f3ec330f4debd7e2b3ddf7.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-30d802766b75934c3176346e079fe4e3",
      "E-f620d2475c243847dfbac71e222778a6.rC-f349577f42f3ec330f4debd7e2b3ddf7.dC-d9f5b15feeb14c14f3de749ea1b00122.s2-30d802766b75934c3176346e079fe4e3",
@@ -1246,7 +1246,7 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-9f61f807ccf2b279ec7f66318e496670"
+       "rC-b5d7ee3e6bcb208dd93f8f3353ee8d44"
       ]
      },
      "Bracken": {
@@ -1488,7 +1488,7 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-32b11c55708d6ffd1b743ef030c44a99"
+       "rC-3e79b196eabe578854b07ec4e5cf68ea"
       ]
      },
      "Summary": {
@@ -1543,7 +1543,7 @@
        "dC-3f5dd7d9e6a5621faa6ad555d5cc1803"
       ],
       "rC": [
-       "rC-bfb7bc7c9265a5dfd8a7afc4dbe6183e"
+       "rC-8fb1da0a6552b2fc7cbc42020353da33"
       ]
      },
      "metadata_schema": {
@@ -1568,12 +1568,13 @@
        "predicted_phenotype:String",
        "identity:Float64",
        "overlap:Float64",
+       "accession:String",
        "ResFinder_not_in_original_data:Boolean",
        "status:String",
        "total_gene_count:UInt32"
       ],
       "rows": 57,
-      "sha256": "d3f45071a6b9cfef52f307c66bd60fad2a336b3a35ae6daf4ce123ac0c4da6f4"
+      "sha256": "2a87862f9e197841ea38641f120b4666dd65e40c2339572bac4806b0788f5d13"
      },
      "assembly_quality_dotplot": {
       "columns": [
@@ -1776,12 +1777,13 @@
        "sequence_type_label:Categorical",
        "samples_in_sequence_type:UInt32",
        "Selected_Virulence_Genes:String",
+       "after_the_genes:Int8",
        "samples_with_gene:UInt32",
        "share_of_samples_pct:Float64",
        "tile_count_label:String"
       ],
       "rows": 174,
-      "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e"
+      "sha256": "b9c4f5cc1c8ac19f173b44df13ebe20b1e6929c9b4ec577591a3fff5c19d0bee"
      },
      "year_distribution": {
       "columns": [
@@ -1990,11 +1992,12 @@
        "predicted_phenotype:String",
        "identity:Float64",
        "overlap:Float64",
+       "accession:String",
        "ResFinder_not_in_original_data:Boolean",
        "status:String"
       ],
       "rows": 57,
-      "sha256": "1eada9ec911766ce0c45ea46a95e3eaeb278a24fc754b7c41b7311c54d4f5137"
+      "sha256": "40844d9e9f9acd51a84c20fa898488e4502ff1b9f91b6078b4b1b98683d8344a"
      },
      "ResFinder_with_metadata": {
       "columns": [
@@ -2003,6 +2006,7 @@
        "predicted_phenotype:String",
        "identity:Float64",
        "overlap:Float64",
+       "accession:String",
        "ResFinder_not_in_original_data:Boolean",
        "status:String",
        "source:String",
@@ -2016,7 +2020,7 @@
        "multiresistant:String"
       ],
       "rows": 57,
-      "sha256": "6b676ea960761095b75eb2616e1d01472ba996751ac049af7878ff95d1a700ec"
+      "sha256": "1ad71f135f0ff0fa7fb97ae73bdebf0324ecbbbb8fbb61b19d2afe79ec2adcad"
      },
      "ST22_Anchor": {
       "columns": [
@@ -2083,12 +2087,13 @@
        "sequence_type_label:Categorical",
        "samples_in_sequence_type:UInt32",
        "Selected_Virulence_Genes:String",
+       "after_the_genes:Int8",
        "samples_with_gene:UInt32",
        "share_of_samples_pct:Float64",
        "tile_count_label:String"
       ],
       "rows": 174,
-      "sha256": "b0c7997108b7e02f59c9afdf36845976e4fe81d3ac320573119393367ea9d51e"
+      "sha256": "b9c4f5cc1c8ac19f173b44df13ebe20b1e6929c9b4ec577591a3fff5c19d0bee"
      },
      "hits_by_gene_count": {
       "columns": [
@@ -2097,12 +2102,13 @@
        "predicted_phenotype:String",
        "identity:Float64",
        "overlap:Float64",
+       "accession:String",
        "ResFinder_not_in_original_data:Boolean",
        "status:String",
        "total_gene_count:UInt32"
       ],
       "rows": 57,
-      "sha256": "cfa641f9700e77456471d77b69f2050c7d4ec392be5fa4061b6da4614d04f35b"
+      "sha256": "12a9bc5116a0b070ac6f14ff721c79c92c5a36853ecb4552a34b809b12d15e7c"
      },
      "hits_by_virulence_count": {
       "columns": [
@@ -2149,6 +2155,7 @@
        "predicted_phenotype:String",
        "identity:Float64",
        "overlap:Float64",
+       "accession:String",
        "ResFinder_not_in_original_data:Boolean",
        "status:String",
        "source:String",
@@ -2162,7 +2169,7 @@
        "multiresistant:String"
       ],
       "rows": 42,
-      "sha256": "c26059ab05fd03e754f76bedc9b2d4156a855d24cf778948425dd8a3f7705355"
+      "sha256": "2bd1bcd9f05aeb9086f861f2a32860de2a5f1a77d8fa7091755b050a4ea1fc68"
      },
      "plasmid_counts": {
       "columns": [

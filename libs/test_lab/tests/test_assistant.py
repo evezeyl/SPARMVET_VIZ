@@ -25,6 +25,7 @@ from openpyxl import Workbook
 
 import independent_applier
 from ingestion.ingestor import ingest_file
+from utils import value_variants as vv
 from test_lab import assistant, cleaning
 from test_lab.change_tables import tsv_line
 from test_lab.assistant import AssistantError, Run, Source, WriteRefused, read_record
@@ -795,3 +796,203 @@ def test_no_column_name_is_assumed_and_no_invisible_character_is_written_in_the_
 def test_the_applier_is_independent_of_the_cleaning_and_the_assistant():
     text = Path(independent_applier.__file__).read_text(encoding="utf-8")
     assert not re.search(r"^\s*(from|import)\s+test_lab\.(cleaning|assistant)|from test_lab import (cleaning|assistant)", text, re.M)
+
+
+def test_a_set_with_too_many_ids_to_compare_stops_the_run_and_nothing_is_written(tmp_path):
+    """Item 339: the similar-spellings check is never skipped. Above the cap (a small one is given, so no huge file is made) the run refuses to write, in the library too."""
+    a = put(tmp_path, "a.tsv", tsv(("sample_id", "v"), *[(f"A{n:03d}", "1") for n in range(30)]))
+    b = put(tmp_path, "b.tsv", tsv(("sample_id", "w"), *[(f"B{n:03d}", "1") for n in range(30)]))
+    run = Run([src(a, is_metadata=True), src(b)], clock=TICK, similar_cap=100)
+    stop = run.similar_stop()
+    assert stop is not None and stop.cap == 100 and dict(stop.unmatched) == {"a.tsv": 30, "b.tsv": 30}
+    assert "Not written" in run.refusal() and "Add other files" in run.refusal()
+    with pytest.raises(WriteRefused):
+        run.write(tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+    again = Run([src(a, is_metadata=True), src(b)], clock=TICK, similar_cap=100_000)
+    assert again.similar_stop() is None
+
+
+# --- the cause of a repeated id -------------------------------------------------------------------------------------------------------
+def test_a_repeat_made_by_a_merge_names_the_decision_and_not_the_end_spaces(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", "id\tc\nS001\ta\ns001\tb\nS2\tc\n")
+    run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
+    (group,) = [i for i in run.open_items() if i.category.startswith("group")]
+    entry = run.decide(group.id, assistant.USE, value="S001")
+    (rep,) = [i for i in run.open_items() if i.category == "repeat"]
+    assert rep.payload.created_by == ("decision",) and rep.payload.decisions == (entry.number,)
+
+
+def test_a_repeat_made_by_the_end_spaces_and_then_a_merge_names_both(tmp_path):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", "id\tc\nS001\ta\nS001 \tb\ns001\tc\nS2\tc\n")
+    run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
+    (group,) = [i for i in run.open_items() if i.category.startswith("group")]
+    entry = run.decide(group.id, assistant.USE, value="S001")
+    (rep,) = [i for i in run.open_items() if i.category == "repeat"]
+    assert rep.payload.lines == (2, 3, 4)
+    assert rep.payload.created_by == ("trim", "decision") and rep.payload.decisions == (entry.number,)
+
+
+# --- how alike two spellings are before they are suggested (D-1193; the value the user sets) -----------------------------------------
+
+NEAR, FAR, CLOSE = "ALPHA-12345", "ALPHA-12999", "QLPHAX-12345"      # 0.73 alike to NEAR, and 0.87 alike to NEAR
+
+
+def near_set(tmp_path, *extra):
+    d = tmp_path / "in"
+    d.mkdir()
+    meta = put(d, "meta.tsv", tsv(["id"], [NEAR], ["zz"]))
+    data = put(d, "data.tsv", tsv(["id"], [FAR], *[[x] for x in extra], ["zz"]))
+    return [src(meta, id_column="id", is_metadata=True), src(data, id_column="id")], {"meta.tsv": meta, "data.tsv": data}
+
+
+def similar_of(run):
+    return [i for i in run.open_items() if i.category == "similar"]
+
+
+def test_the_lab_suggests_from_0_7_and_homes_warning_is_as_it_was(tmp_path):
+    sources, _files = near_set(tmp_path)
+    assert 0.7 < cleaning.pair_ratio(NEAR, FAR) < 0.75
+    run = Run(sources, clock=TICK)
+    assert run.similar_threshold == cleaning.SIMILAR_THRESHOLD == 0.7
+    assert [(i.payload.first.value, i.payload.second.value) for i in similar_of(run)] == [(NEAR, FAR)]
+    assert vv.SIMILAR_THRESHOLD == 0.75                                       # HOME's id warning takes this one and no other
+    assert not vv.similar_pairs({NEAR: {"a"}, FAR: {"b"}}, {"a", "b"}).pairs
+
+
+def test_a_pair_comes_and_goes_with_the_value_and_a_wrong_value_is_refused(tmp_path):
+    sources, _files = near_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    run.set_similar_threshold(0.75)
+    assert run.similar_threshold == 0.75 and not similar_of(run) and run.refusal() is None
+    run.set_similar_threshold(0.7)
+    assert len(similar_of(run)) == 1 and run.refusal() is not None
+    for bad in (-0.1, 0, 1.5, "much", None, True, float("nan")):
+        with pytest.raises(AssistantError):
+            run.set_similar_threshold(bad)
+    assert run.similar_threshold == 0.7
+
+
+@pytest.mark.parametrize("choice", [assistant.USE, assistant.NOT_SAME])
+def test_a_decision_about_a_pair_that_is_no_longer_suggested_stays_and_is_listed(tmp_path, choice):
+    sources, files = near_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    (pair,) = similar_of(run)
+    entry = run.decide(pair.id, choice, value=FAR if choice == assistant.USE else None)
+    assert run.not_suggested() == frozenset()
+    run.set_similar_threshold(0.75)
+    assert [e.number for e in run.active_decisions()] == [entry.number]
+    assert run.not_suggested() == {entry.number}
+    out = tmp_path / "out"
+    proof(run, out, files)
+    assert copy_cells(out / "meta.tsv")[1][0] == ((FAR,) if choice == assistant.USE else (NEAR,))
+    report = (out / "report.txt").read_text(encoding="utf-8")
+    assert "Similar spellings were suggested from 0.75 alike" in report
+    assert "not asked at the value set now" in report
+    run.set_similar_threshold(0.7)
+    assert run.not_suggested() == frozenset() and [e.number for e in run.active_decisions()] == [entry.number]
+
+
+def left_alone(tmp_path):
+    """A run with a "leave it" whose question exists only while the 0.73 pair is suggested; returns (run, files, the two decisions)."""
+    sources, files = near_set(tmp_path, CLOSE, "ZZ")                 # `ZZ` beside `zz`: one more item, for a decision taken later
+    run = Run(sources, clock=TICK)
+    (first,) = [i for i in similar_of(run) if i.payload.second.value == CLOSE]
+    taken = run.decide(first.id, assistant.USE, value=CLOSE)
+    (lost,) = [i for i in run.open_items() if i.category == "lost_partner"]
+    return run, files, taken, run.decide(lost.id, assistant.LEAVE)
+
+
+def test_a_leave_it_whose_question_goes_with_the_value_is_kept_and_listed(tmp_path):
+    run, files, taken, left = left_alone(tmp_path)
+    run.set_similar_threshold(0.75)
+    assert run.similar_threshold == 0.75
+    (capitals,) = [i for i in run.open_items() if i.category.startswith("group")]
+    later = run.decide(capitals.id, assistant.USE, value="zz")                                  # a decision after the change settles the run
+    assert [e.number for e in run.active_decisions()] == [taken.number, left.number, later.number]
+    assert not [e for e in run.log if e.action == "undo"]                                       # not reverted: no "undo" entry was written
+    assert run.not_suggested() == {left.number}
+    out = tmp_path / "out"
+    proof(run, out, files)
+    assert "not asked at the value set now" in (out / "report.txt").read_text(encoding="utf-8")
+    run.set_similar_threshold(0.7)
+    assert run.not_suggested() == frozenset() and run.is_decided(left.item)
+
+
+def test_a_leave_it_that_is_kept_at_another_value_is_still_reverted_when_its_cause_is_undone(tmp_path):
+    run, _files, taken, left = left_alone(tmp_path)
+    run.set_similar_threshold(0.75)
+    run.undo(taken.number)
+    assert left.number not in [e.number for e in run.active_decisions()]
+    run.set_similar_threshold(0.7)
+    assert [i for i in run.open_items() if i.category == "lost_partner"] == []
+
+
+def test_the_value_is_recorded_and_set_again_by_a_reuse(tmp_path):
+    sources, _files = near_set(tmp_path)
+    first = Run(sources, clock=TICK, similar_threshold=0.85)
+    record = read_record(first.record_text())
+    assert record["similar_threshold"] == "0.85"
+    second = Run(sources, clock=TICK)
+    plan = second.reuse_plan(first.record_text())
+    assert plan.similar_threshold == 0.85 and "0.85" in plan.similar_note and "Reusing sets that value" in plan.similar_note
+    assert second.similar_threshold == 0.7                       # reading the record changes nothing
+    second.reuse(plan)
+    assert second.similar_threshold == 0.85 and not similar_of(second)
+
+
+def test_an_old_record_with_no_value_says_it_was_made_with_0_75(tmp_path):
+    sources, _files = near_set(tmp_path)
+    old = read_record(Run(sources, clock=TICK).record_text())
+    del old["similar_threshold"]
+    second = Run(sources, clock=TICK)
+    plan = second.reuse_plan(old)
+    assert plan.similar_threshold == 0.75
+    assert "holds no value" in plan.similar_note and "0.75" in plan.similar_note
+    second.reuse(plan)
+    assert second.similar_threshold == 0.75 and not similar_of(second)
+
+
+def test_a_record_holds_the_value_a_leave_it_was_taken_at_and_a_replay_sets_the_records_value(tmp_path):
+    run, _files, _taken, left = left_alone(tmp_path)
+    run.set_similar_threshold(0.75)
+    record = read_record(run.record_text())
+    assert [e.get("similar_from") for e in record["log"]] == [None, "0.70"]
+    (tmp_path / "again").mkdir()
+    sources, _f = near_set(tmp_path / "again", CLOSE)
+    second = Run(sources, clock=TICK)
+    second.reuse(second.reuse_plan(run.record_text()))
+    assert second.similar_threshold == 0.75 and second.refusal() is None
+
+
+# --- what the screen reads of the tables (TESTLAB-RUN-STATE-ACCESSOR) -----------------------------------------------------------------
+
+def test_tables_now_gives_each_table_as_the_copies_would_hold_it_without_the_removed_rows(tmp_path):
+    d, sources, originals = mixed_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    tables = {table.label: table for table in run.tables_now()}
+    meta, amr = tables["meta.tsv"], tables["amr.csv"]
+    assert meta.headers == ("sample_id", "country") and meta.id_column == 0 and meta.is_metadata and not amr.is_metadata
+    decide_mixed(run)
+    written = run.write(tmp_path / "out")
+    assert written
+    now = {table.label: table for table in run.tables_now()}
+    for label, copy_name in (("meta.tsv", "meta.tsv"), ("amr.csv", "amr.tsv")):
+        headers, rows = copy_cells(tmp_path / "out" / copy_name)
+        assert (now[label].headers, list(now[label].rows)) == (headers, rows), label
+
+
+def test_tables_now_cannot_change_the_run(tmp_path):
+    d, sources, originals = mixed_set(tmp_path)
+    run = Run(sources, clock=TICK)
+    table = run.tables_now()[0]
+    assert isinstance(table.headers, tuple) and isinstance(table.rows, tuple) and all(isinstance(row, tuple) for row in table.rows)
+
+
+def test_no_code_outside_the_library_reads_the_private_state_of_a_run():
+    app = Path(__file__).resolve().parents[3] / "app"
+    assert [p.relative_to(app).as_posix() for p in app.rglob("*.py") if "tests" not in p.parts and "._state().tabs" in p.read_text(encoding="utf-8")] == []

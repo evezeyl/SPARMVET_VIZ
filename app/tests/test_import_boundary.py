@@ -48,7 +48,7 @@ SHARED_DIRS = ("app/shared",)
 # the composition root wires every user space, so it may import the new BLUEPRINT package: server.py wires its server part, ui.py mounts its screen (BP-S18)
 COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",), "app/src/ui.py": ("app.blueprint",)}
 # libraries a library may import besides utils: the named exception of test_lab
-LIBRARY_EXCEPTIONS = {"test_lab": ("id_reconciliation", "ingestion")}
+LIBRARY_EXCEPTIONS = {"test_lab": ("ingestion",)}
 
 # (HOME file, imported module, the slice that removes it): empty since BP-S21
 ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = ()
@@ -58,14 +58,13 @@ ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = ()
 TESTLAB_DIRS = ("app/testlab", "libs/test_lab/src")
 TESTLAB_MODULES = ("test_lab", "app.testlab", "app.modules.test_lab_studio", "app.handlers.test_lab_handlers")
 NEW_TESTLAB_APP_DIR = "app/testlab"
-TESTLAB_COMPOSITION_ROOT = {"app/src/server.py": ("app.testlab",)}
+TESTLAB_COMPOSITION_ROOT = {"app/src/server.py": ("app.testlab",), "app/src/ui.py": ("app.testlab",)}
 # (HOME file, imported module, the slice that removes it): the old TEST_LAB code that HOME's tree still imports, from the grep of 2026-12-10
 ALLOWED_TESTLAB_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "app.modules.test_lab_studio", "TL10"),
     ("app/src/server.py", "app.handlers.test_lab_handlers", "TL10"),
     ("app/handlers/test_lab_handlers.py", "test_lab", "TL10"),
-    ("app/handlers/test_lab_handlers.py", "app.modules.test_lab_studio", "TL10"),
-    ("app/modules/test_lab_studio.py", "test_lab", "TL10"),
+    ("app/handlers/test_lab_handlers.py", "app.testlab", "TL10"),
 )
 
 

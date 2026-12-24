@@ -48,16 +48,17 @@ The five **production app features files** (1, 3, 5, 6, 7) are ordered — highe
 | Feature | pipeline-static | pipeline-simple | pipeline-advanced | standalone | developer |
 |---|:---:|:---:|:---:|:---:|:---:|
 | View plots (T1/T2) | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Row filter builder | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Row filter builder | — | ✅ | ✅ | ✅ | ✅ |
 | Export results bundle | ✅ | ✅ | ✅ | ✅ | ✅ |
 | T3 sandbox (wrangling) | — | — | ✅ | ✅ | ✅ |
 | Comparison mode | — | — | ✅ | ✅ | ✅ |
 | Right sidebar (audit trail) | — | — | ✅ | ✅ | ✅ |
 | Metadata ingestion | — | — | ✅ | ✅ | ✅ |
 | Session save / restore | — | — | ✅ | ✅ | ✅ |
-| Data ingestion + Excel | — | — | — | ✅ | ✅ |
+| Data ingestion (.tsv) | — | — | — | ✅ | ✅ |
 | Data analysis recipe selector | — | — | — | ✅ | ✅ |
-| Gallery browser | — | — | — | — | ✅ |
+| Gallery browser | — | — | — | ✅ | ✅ |
+| BLUEPRINT | — | — | — | ✅ | ✅ |
 | Test Lab | — | — | — | — | ✅ |
 
 ## Right Sidebar Visibility
@@ -81,15 +82,9 @@ The left sidebar content changes depending on which top-level panel is active. W
 | Export Results Bundle | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Metadata Ingestion | — | — | ✅ | ✅ | ✅ |
 | Session Save / Import | — | — | ✅ | ✅ | ✅ |
-| Data Ingestion + Excel | — | — | — | ✅ | ✅ |
+| Data Ingestion (.tsv) | — | — | — | ✅ | ✅ |
 
-> **Export scope, not a separate feature.** There is no standalone "Export Active Graph" feature
-> any more — it was removed in the 2026-05-04 export redesign. The Export panel (gated by
-> `export_enabled`, same flag as Export Results Bundle, so available to every app features above)
-> offers a 3-way scope toggle instead: **global** (all plots), **group** (active analysis-group
-> tab), or **plot** (active plot sub-tab only). Selecting "plot" and downloading the bundle
-> produces what used to be a separate single-graph export. See `ui_implementation_contract.md`
-> §7.2/§7.3 (agent rules) for the full spec.
+Every export holds all plots of the loaded recipe.
 
 ---
 
@@ -106,7 +101,7 @@ These features are always available regardless of app features. They require onl
 - Export Results Bundle
 - Data Preview with column selector
 
-## Group B — Exploration and Audit mode (slice B; ADR-085, ADR-086 as changed by D-0016, D-0310)
+## Group B — Exploration and Audit mode
 
 The HOME header strip has two choices (not one combined toggle):
 
@@ -114,7 +109,7 @@ The HOME header strip has two choices (not one combined toggle):
   are both on. Without the audit flag there is no switch and the app is in Exploration.
 - **"Table to view"** (drives the data preview, in Exploration only): Source | T1 | T2 | T3. A second list names the source tables
   that feed the open plot when Source is chosen. In Audit mode the choice is not drawn: the data preview follows the place
-  shown from "Path of the data" (slice 3a).
+  shown from "Path of the data".
 
 `interactivity_enabled` is the master gate for the Filters panel and for the header strip. If it is `false`,
 the Filters panel and the entire header strip are absent: the plots show the Result and the table shows T3.
@@ -143,7 +138,7 @@ t3_sandbox_enabled: true   (together with interactivity_enabled)
 
 **Effect if `interactivity_enabled: false`:** The Filters panel and the whole header strip are
 absent — no mode switch and no table selector at all. `t3_sandbox_enabled` and `session_management_enabled` have no effect even if set to `true` (soft cascade — the
-bootloader forces them to `false` and logs a warning). `comparison_mode_enabled: true` is refused at start instead (the app does not start; D-1535). `export_enabled` is unaffected
+bootloader forces them to `false` and logs a warning). `comparison_mode_enabled: true` is refused at start instead (the app does not start). `export_enabled` is unaffected
 (Group A).
 
 ## Right Sidebar (part of Group B; requires `interactivity_enabled: true`)
@@ -163,7 +158,7 @@ Data ingestion features form their own group. `import_helper_enabled` is the mas
 
 ```
 import_helper_enabled: true
-  └─ data_ingestion_enabled: true   → Multi-file upload, schema association, Excel converter
+  └─ data_ingestion_enabled: true   → Multi-file upload, schema association
   └─ metadata_ingestion_enabled: true → Metadata replacement upload (also standalone — see below)
 ```
 
@@ -172,50 +167,48 @@ import_helper_enabled: true
 ## Group D — Developer Features
 
 ```
-test_lab_enabled: true/false    ← gate for the Test Lab (AquaSynthesizer, ID reconciliation, scaffolding)
+test_lab_enabled: true/false    ← gate for the Test Lab (preparing files, Dummy data, Anonymise)
 gallery_enabled: true/false     ← Gallery browser (independent)
 
 blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: its tab, its panels and its state
                                   (the flags developer_mode_enabled and wrangle_studio_enabled were retired, issue evezeyl/SPARMVET_VIZ#29)
   ├─ data_analysis_recipe_edit_enabled      → YAML escape hatch in Blueprint IDE (editable mode)
   │                                When false: YAML panel is read-only; always visible.
-  │                                FATAL cascade (ADR-077): true requires blueprint_enabled: true.
-  └─ blueprint_agent_enabled    → the Claude helper, a tab of the BLUEPRINT centre panel (ADR-109)
+  │                                FATAL cascade: true requires blueprint_enabled: true.
+  └─ blueprint_agent_enabled    → the Claude helper, a tab of the BLUEPRINT centre panel
                                    When false: the Claude tab is absent.
-                                   FATAL cascade (ADR-077): true requires blueprint_enabled: true.
+                                   FATAL cascade: true requires blueprint_enabled: true.
 ```
 
 ### `blueprint_agent:` config block
 
-When `blueprint_agent_enabled: true`, the app features file must also declare a `blueprint_agent:` block specifying the backend and connection details:
+When `blueprint_agent_enabled: true`, the app features file also declares a `blueprint_agent:` block that says which ways to Claude are allowed and which model is used:
 
 <!-- example: not a recipe -->
 ```yaml
 blueprint_agent:
-  backend: claude_cli          # claude_cli | claude_api | disabled
-  model: claude-sonnet-4-6     # model ID (claude_api backend only)
-  api_key_env: ANTHROPIC_API_KEY  # env var name for API key (claude_api only)
-  endpoint: ~                  # optional API endpoint override
-  gallery_awareness: true      # whether agent can reference gallery examples
+  enabled: true                # false switches the helper off
+  backends: [claude_cli]       # claude_cli, claude_api or both
+  model: claude-sonnet-4-6     # model ID
+  api_key_env: ANTHROPIC_API_KEY  # name of the variable that holds the API key (claude_api)
 ```
 
-| Backend | How it connects | Required env vars |
+| Backend | How it connects | Needs |
 |---|---|---|
-| `claude_cli` | Calls the Claude Code CLI subprocess (`claude` binary) | Claude Code must be installed and authenticated |
-| `claude_api` | Direct Anthropic API call | `ANTHROPIC_API_KEY` (or the value of `api_key_env`) |
-| `disabled` | Chat panel shows "agent unavailable" banner | None |
+| `claude_cli` | Calls the Claude Code command line (`claude`) | Claude Code installed and logged in; `users: one` in the deployment file |
+| `claude_api` | Calls the Anthropic API | an API key |
 
-If the `blueprint_agent:` block is missing or `backend: disabled`, the Bootloader falls back to `DisabledAdapter` and logs the cause. The `qa` app features always uses `backend: disabled` to prevent live API calls during automated test runs.
+With no block, no `backends` or `enabled: false`, the helper is off and the Claude tab says why. The older key `backend` was removed: the app refuses to start on a file that still has it and names `backends`. The `qa` app features has the helper switched off, so that no test run calls Claude.
 
 ## Dependency Summary Table
 
-**Cascade type** — *Soft*: bootloader silently forces child to false and logs a warning. *Fatal (ADR-077)*: `AppFeaturesValidator` raises a startup error; app refuses to boot until the template is corrected.
+**Cascade type** — *Soft*: bootloader silently forces child to false and logs a warning. *Fatal*: `AppFeaturesValidator` raises a startup error; app refuses to boot until the template is corrected.
 
 | Flag | Depends on | Independent? | Cascade type |
 |---|---|---|---|
 | `interactivity_enabled` | Nothing | ✅ | — |
-| `comparison_mode_enabled` | `interactivity_enabled` and `t3_sandbox_enabled` | — | **Fatal (D-1535)** for `interactivity_enabled`; **Fatal (D-0018)** for `t3_sandbox_enabled` |
-| `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal (D-0018)**: the audit requires comparison, sessions and export; comparison requires the audit |
+| `comparison_mode_enabled` | `interactivity_enabled` and `t3_sandbox_enabled` | — | **Fatal** for `interactivity_enabled`; **Fatal** for `t3_sandbox_enabled` |
+| `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal**: the audit requires comparison, sessions and export; comparison requires the audit |
 | `session_management_enabled` | `interactivity_enabled` | — | Soft |
 | `export_enabled` | Nothing (Group A — always safe, even a read-only app features can export) | ✅ | — |
 | `metadata_ingestion_enabled` | Nothing (semi-standalone) | ✅ | — |
@@ -224,8 +217,8 @@ If the `blueprint_agent:` block is missing or `backend: disabled`, the Bootloade
 | `test_lab_enabled` | Nothing | ✅ | — |
 | `gallery_enabled` | Nothing | ✅ | — |
 | `blueprint_enabled` | Nothing | ✅ | — |
-| `data_analysis_recipe_edit_enabled` | `blueprint_enabled` | — | **Fatal (ADR-077)** |
-| `blueprint_agent_enabled` | `blueprint_enabled` | — | **Fatal (ADR-077)** |
+| `data_analysis_recipe_edit_enabled` | `blueprint_enabled` | — | **Fatal** |
+| `blueprint_agent_enabled` | `blueprint_enabled` | — | **Fatal** |
 
 ---
 
@@ -258,13 +251,13 @@ flags:
   gallery_enabled: true
   # Can the user access the Blueprint Architect (data analysis recipe IDE)?
   blueprint_enabled: true
-  # Can the user edit the YAML escape hatch in Blueprint IDE? (ADR-075; depends on blueprint_enabled)
+  # Can the user edit the YAML escape hatch in Blueprint IDE? (depends on blueprint_enabled)
   data_analysis_recipe_edit_enabled: true
-  # Can the user converse with the BLUEPRINT AI Agent helper? (ADR-076; depends on blueprint_enabled)
+  # Can the user converse with the BLUEPRINT AI Agent helper? (depends on blueprint_enabled)
   blueprint_agent_enabled: true
   # Can the user access the Test Lab (data utilities)?
   test_lab_enabled: true
-  # Comparison needs the audit (t3_sandbox_enabled) and the audit needs comparison (D-0018)
+  # Comparison needs the audit (t3_sandbox_enabled) and the audit needs comparison
   comparison_mode_enabled: true
   # Session visibility
   session_management_enabled: true
@@ -272,7 +265,7 @@ flags:
   import_helper_enabled: true
   # Can the user access T3 sandbox (wrangling + right sidebar audit panel)?
   t3_sandbox_enabled: true
-  # Can the user export results (bundle zip + scope toggle)?
+  # Can the user export results (bundle zip)?
   export_enabled: true
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?
@@ -292,18 +285,12 @@ automation:
   ghost_save:
     enabled: true
 
-# BLUEPRINT AI Agent Helper (ADR-076). Active only when features.blueprint_agent_enabled
-# is true AND the configured backend initialises successfully (auth probe, binary present).
-# On any init failure the bootloader falls back to DisabledAdapter and hides the chat panel.
-# model, api_key_env, endpoint and gallery_awareness below are reserved for the claude_api and
-# local backends, which are not implemented yet (task CONFIG-AGENT-BACKENDS-1); only claude_cli runs.
+# The Claude helper of BLUEPRINT: offered when features.blueprint_agent_enabled is true and the block names allowed backends.
 blueprint_agent:
   enabled: true
-  backend: "claude_cli"             # claude_cli | claude_api | local | disabled
-  model: "claude-opus-4-7"          # claude_api only — ignored by other backends
+  backends: [claude_cli]            # claude_cli, claude_api
+  model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
-  endpoint: null                    # local only — full URL incl. port (e.g. http://localhost:11434)
-  gallery_awareness: false          # reserved (Phase 1 = false; see ADR-076 §9)
 
 workspaces:
   home:
@@ -341,13 +328,14 @@ The base theme (`config/ui/theme.css`) is always available as a reference and fa
 
 The app features is resolved at startup in this order (first match wins):
 
-1. `default_app_features` in the active deployment file
-2. App features selector in the UI (if visible — `developer` app features only by default)
-3. Fallback: `pipeline-static`
+1. The `app_features=` argument of the code that starts the app (rarely used)
+2. The environment variable `SPARMVET_APP_FEATURES`
+3. `default_app_features` in the active deployment file
+4. If none names one, the app does not start and says so.
 
-In production deployments (Galaxy, IRIDA, server), the deployment always sets `default_app_features`, so the selector is never shown. In development, the developer template allows switching app features files from the UI for testing.
+Production deployments (Galaxy, IRIDA, server) set `default_app_features` in their deployment file. There is no selector in the app.
 
-The active app features is loaded by `Bootloader` (`app/src/bootloader.py`) at bootload time and cached for the session. The resolved template path is printed to the terminal at startup: `[Bootloader] App features: <id> → <absolute/path/to/name.yaml>`. Changing app features requires a page reload.
+The active app features is loaded by `Bootloader` (`app/src/bootloader.py`) at bootload time and cached for the session. The resolved template path is printed to the terminal at startup: `[Bootloader] App features: <id> → <absolute/path/to/name.yaml>`. To change the app features, restart the app.
 
 ---
 
@@ -371,16 +359,16 @@ The only feature that is jointly controlled is **data ingestion** — the deploy
 # For Users: What Each App features Means in Practice
 
 ## pipeline-static
-You see the results. You can filter what is displayed and export a bundle. You cannot change how data is processed. This is the default for automated pipeline integrations (Galaxy, IRIDA).
+You see the results. You can export a bundle. You cannot filter. You cannot change how data is processed. This is the default for automated pipeline integrations (Galaxy, IRIDA).
 
 ## pipeline-exploration-simple
-Same as above, plus you can view the data at different processing stages (T1 raw, T2 analysis-ready) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean.
+As above, but you can also view the data at different processing stages (T1 raw, T2 analysis-ready) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean.
 
 ## pipeline-exploration-advanced
-Full analytical access. You can add your own processing steps in T3, compare them side-by-side with the pipeline's output, export individual graphs, upload corrected metadata, and save/restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session panel. Importing a session you already have (same recipe, same data) is refused: use the stored session, or delete it first.
+Full analytical access. You can add audit steps (row filters and column drops, each with a reason), compare them side by side with the pipeline's output, upload corrected metadata, and save and restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session panel. A session counts as one you already have when it has the same recipe, the same data files and the same audit steps. A different metadata file does not make it a different session. Such an import is refused; the app names the stored session, and that session can be used. A session with other audit steps is not refused for this. If it has the same session key as a stored session, you are asked to choose Replace, Keep both or Cancel.
 
 ## standalone
-Everything above, plus you can upload your own data files (including Excel output from pipelines), associate them with the correct pipeline schemas, and switch between different pipeline data analysis recipes. Intended for researchers running analyses independently of an automated pipeline.
+Everything above, plus you can upload your own tab-separated (.tsv) data files (turn an Excel file into .tsv first), associate them with the correct pipeline schemas, and switch between different pipeline data analysis recipes. Intended for researchers running analyses independently of an automated pipeline.
 
 ## developer
 All features. Access to the Gallery for browsing and cloning examples, the Test Lab for generating synthetic test data, the full action registry in the audit panel, and the Blueprint Architect with AI agent assistance. Intended for pipeline developers and system administrators.
@@ -396,7 +384,7 @@ Identical capabilities to `developer`, but `automation.ghost_save: false` disabl
 
 ---
 
-# Sidebar Configuration (ADR-073)
+# Sidebar Configuration
 
 Each app features file declares its sidebar layout per user workspace (Home, Blueprint, Gallery, Test Lab). This replaces the previous hardcoded accordion sequence and adds full configurability without touching Python.
 
@@ -481,12 +469,12 @@ Changing a shared sidebar file propagates to all app features files that `!inclu
 | `deployment_info` | — | any | Branding: logo, contact, institution. Params: `logo`, `contact`, `institution`. |
 | `data_analysis_recipe_choice` | `data_analysis_recipe_selector.visible` | home | Data analysis recipe selector dropdown |
 | `filters` | `interactivity_enabled` | home | Row filter builder |
-| `export` | `export_enabled` | home | Export bundle with scope toggle |
+| `export` | `export_enabled` | home | Export bundle |
 | `session_management` | `session_management_enabled` | home | Session save/restore/import |
 | `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file ingestion |
 | `audit_stack` | `t3_sandbox_enabled` | home (right) | T3 audit trail panel |
 | `gallery_search` | `gallery_enabled` | gallery | Focus mode: search and filter |
-| `notification_log` | — | any (right) | Alert log (ADR-060) |
+| `notification_log` | — | any (left) | Alert log |
 
 ## Sidebar visibility
 
@@ -513,7 +501,7 @@ The script checks: panel types against the registry, `!include` targets exist, g
 ## Adding a new panel type (developer guide)
 
 1. Register it in `app/modules/sidebar_registry.py`: add an entry to `PANEL_REGISTRY` with the renderer function reference and optional gate flag.
-2. Implement the renderer as a function in the relevant handler (Shiny-aware code stays in handlers per ADR-045 Two-Category Law).
+2. Implement the renderer as a function in the relevant handler (Shiny-aware code stays in handlers, not in modules).
 3. Add the panel type to the `!include` sidebar YAML files for any app features/workspace that should show it.
 4. Run `scripts/validate_app_features_config.py --all` to verify no existing templates are broken.
 

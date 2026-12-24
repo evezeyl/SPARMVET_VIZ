@@ -28,15 +28,15 @@ What it does, for any number of files made in ONE run:
   ids: it is a file of its own (`dummy_id_map.tsv`), written only when asked, and kept by the user with the real data. A later run can reuse it (`--ids-from`), so a
   new file gets the same fake ids (D-1355); ids it does not know get new fake ids.
 
-Not part of it: anonymisation (D-1354), copying whole real lines, demo or stress tests (the AquaSynthesizer class stays until TL10 retires it).
+Not part of it: anonymisation (D-1354), copying whole real lines, demo or stress tests (dropped, D-1757).
 
 Consumed by: `app/handlers/test_lab_handlers.py` (the Synthetic Data panel), the command `python -m test_lab.dummy`.
 If deleted: TEST_LAB cannot make dummy data whose files share ids.
 """
 # @deps
 # provides: function:plan, function:make_dummy, function:output_files, function:read_table, function:zip_bytes, function:format_plan, function:main, class:TableIn, class:Plan, class:Result, class:DummyRefused
-# consumes: test_lab.reading (the one reader of TEST_LAB), pyyaml, standard library
-# consumed_by: app/handlers/test_lab_handlers.py, libs/test_lab/tests/test_dummy.py
+# consumes: test_lab.reading (the one reader of TEST_LAB), utils.read_note, pyyaml, standard library
+# consumed_by: app/handlers/test_lab_handlers.py, libs/test_lab/tests/test_dummy.py, libs/test_lab/tests/test_dummy_comma_file.py
 # doc: .claude/design/spaces/TEST_LAB.md#8, D-1352, D-1353, D-1354, D-1355, D-1159
 # @end_deps
 from __future__ import annotations
@@ -60,6 +60,7 @@ from typing import Optional, Sequence
 import yaml
 
 from test_lab import reading
+from utils.read_note import SeparatorMisread, require_columns
 
 RECORD_FIRST_LINE = "# NOT a data analysis recipe. Record of one run of the TEST_LAB dummy data tool; read by TEST_LAB only."
 RECORD_FORMAT = 1
@@ -91,7 +92,7 @@ class TableIn:
 
     `id_column` is chosen by the user (never guessed); `invented` are columns set to "invented"; `groups` are groups of columns picked together.
     `lines` is the number of lines to make (None: the line count of the input file, the default).
-    `separator` and `source_sha256` only serve the output (same separator) and the record (which input the run read)."""
+    `separator` (how the input was read) only serves the sentence that says the copy is written otherwise, `source_sha256` the record (which input the run read)."""
     name: str
     headers: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
@@ -121,6 +122,7 @@ class Plan:
     columns: tuple[ColumnPlan, ...]
     warnings: tuple[str, ...]
     notes: tuple[str, ...] = ()       # which files get new ids and which are extended (not warnings: what will happen)
+    written_as: tuple[str, ...] = ()  # a sentence for each file whose copy differs in form from the file (not tab-separated, or another ending)
 
     def real_columns(self) -> tuple[ColumnPlan, ...]:
         """The columns that will hold REAL values of the user's file."""
@@ -133,7 +135,6 @@ class TableOut:
     source: str               # the input file name
     headers: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
-    separator: str
     new_id_lines: int = 0     # lines at the end that carry NEW fake ids (more lines than the input, or a file extended for the new ids of another file)
 
 
@@ -161,9 +162,18 @@ class Result:
 
 
 def dummy_name(name: str) -> str:
-    """The name of the output file of an input file: `<stem>_dummy<suffix>`."""
-    p = Path(name)
-    return f"{p.stem}_dummy{p.suffix}"
+    """The name of the output file of an input file: `<stem>_dummy.tsv`. Every copy the lab writes is tab-separated UTF-8, which HOME reads (item 348 (c), D-1000)."""
+    return f"{Path(name).stem}_dummy.tsv"
+
+
+def _written_as(tables: Sequence[TableIn]) -> tuple[str, ...]:
+    """PROVISIONAL words: what is said when the copy is not in the form of the file."""
+    out = []
+    for t in tables:
+        tabbed, named = t.separator == "\t", Path(t.name).suffix == ".tsv"
+        if not (tabbed and named):
+            out.append(f"{t.name} is written as {dummy_name(t.name)}: a tab-separated UTF-8 file, the form HOME reads.")
+    return tuple(out)
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +182,11 @@ def dummy_name(name: str) -> str:
 
 def _check(tables: Sequence[TableIn]) -> None:
     seen: set = set()
+    copies: dict = {}
     for t in tables:
+        other = copies.setdefault(dummy_name(t.name).casefold(), t.name)
+        if other != t.name:
+            raise DummyRefused(f"{other} and {t.name} would both be written under one name, {dummy_name(t.name)}. Give the files different names.")
         if t.name in seen:
             raise DummyRefused(f"Two files are named '{t.name}'. Give the files different names: the choices are made per file name.")
         seen.add(t.name)
@@ -472,7 +486,7 @@ def _build_plan(tables: Sequence[TableIn], run: _Run, n_ids: Optional[int]) -> P
     if any(L.new_ids for L in lay.values()):
         notes.append("The new ids have no real id. They are written in the id map (empty real-id cell) only when you keep the id map (--keep-id-map); without it a later run "
                      "cannot know them and may number the same fake ids again.")
-    return Plan(tuple(cols), tuple(warnings), tuple(notes))
+    return Plan(tuple(cols), tuple(warnings), tuple(notes), _written_as(tables))
 
 
 def format_plan(p: Plan, seed: Optional[int] = None) -> str:
@@ -496,6 +510,8 @@ def format_plan(p: Plan, seed: Optional[int] = None) -> str:
             out.append(f"  {f}: " + ", ".join(names))
     else:
         out.append("No column will hold a real value.")
+    for note in p.written_as:
+        out.append(note)
     for note in p.notes:
         out.append(f"NEW IDS: {note}")
     for w in p.warnings:
@@ -655,7 +671,7 @@ def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT
             else:
                 drawn[h] = _fill(col, n, rng)
         rows = tuple(zip(*(drawn[h] for h in t.headers))) if n else ()
-        out_tables.append(TableOut(dummy_name(t.name), t.name, t.headers, rows, t.separator, n - m if L.new_ids else 0))
+        out_tables.append(TableOut(dummy_name(t.name), t.name, t.headers, rows, n - m if L.new_ids else 0))
     return Result(tuple(out_tables), p, ids, seed, id_prefix, tuple(extra), n_ids, k_ids)
 
 
@@ -743,7 +759,7 @@ def output_files(result: Result, tables: Sequence[TableIn], *, keep_id_map: bool
     """Every file of the run as bytes, by name: the dummy tables, the record, and (only when asked) the id map."""
     out: dict = {}
     for o in result.tables:
-        out[o.name] = table_bytes(o.headers, o.rows, o.separator)
+        out[o.name] = table_bytes(o.headers, o.rows, "\t")
     map_sha = None
     if keep_id_map:
         mb = id_map_bytes(result.id_map, result.new_ids)
@@ -772,7 +788,8 @@ _SEPARATORS = {"tab": "\t", "comma": ",", "semicolon": ";"}
 def read_table(path, *, encoding: str = "utf-8", separator: Optional[str] = None, name: Optional[str] = None, id_column: Optional[str] = None,
                invented: Sequence[str] = (), groups: Sequence[Sequence[str]] = (), lines: Optional[int] = None) -> TableIn:
     """Read a file as text cells with `test_lab.reading.read_text` (the one reader of TEST_LAB; the named encoding is strict). The separator is the one named, else
-    a comma for `.csv` and a tab for any other name. Blank lines are not cells and are dropped; a line of another width than the header is refused."""
+    a comma for `.csv` and a tab for any other name. Blank lines are not cells and are dropped; a line of another width than the header is refused,
+    and so is a read that gave one column while the first line holds another separator (TL-READ-DELIM-1)."""
     path = Path(path)
     sep = separator or ("," if path.suffix.lower() == ".csv" else "\t")
     try:
@@ -782,6 +799,10 @@ def read_table(path, *, encoding: str = "utf-8", separator: Optional[str] = None
     if read.width_problems:
         line, width = read.width_problems[0]
         raise DummyRefused(f"{path.name}: line {line} has {width} cells but the header has {len(read.headers)}. Correct the file at its source.")
+    try:
+        require_columns(path, len(read.headers), file_name=name or path.name, separator=sep)
+    except SeparatorMisread as exc:
+        raise DummyRefused(str(exc)) from exc
     rows = tuple(r for r in read.rows if r)
     return TableIn(name or path.name, tuple(read.headers), rows, id_column, tuple(invented), tuple(tuple(g) for g in groups), sep,
                    hashlib.sha256(path.read_bytes()).hexdigest(), lines)

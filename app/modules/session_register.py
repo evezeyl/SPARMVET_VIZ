@@ -261,10 +261,22 @@ def _numbered(build: Callable[[int], str], taken: Iterable[str]) -> str:
 
 
 def unique_label(label: str, taken: Iterable[str]) -> str:
-    """A label that is kept as it is (an imported session's own text) made different from `taken` only when it equals one: " (2)", " (3)", the first free number (D-1708, D-1709). An empty label stays empty."""
+    """A label that is kept as it is (typed, or an imported session's own text) made different from `taken` only when it equals one (D-1708, D-1764): " (2)", " (3)", the first free number. An empty label stays empty.
+
+    The number at the end of a label is our counter only when it continues a row that exists: "X (2)" when "X" is taken, "X (n)" when "X (n-1)" is taken. Then the name "X" is numbered on from 2
+    (taken "X" and "X (2)", typed "X (2)": "X (3)"). In every other case the typed label is kept whole and gets its own number: a taken "Trial (2019)" becomes "Trial (2019) (2)", also when "Trial" exists."""
     if not (label or "").strip():
         return label
-    return _numbered(lambda n: label if n == 1 else f"{label} ({n})", taken)
+    taken_set = {str(t).strip() for t in taken}
+    if label not in taken_set:
+        return label
+    base = label
+    found = re.fullmatch(r"(.*\S) \(([2-9]|[1-9][0-9]+)\)", label)
+    if found:
+        stem, number = found.group(1), int(found.group(2))
+        if (stem if number == 2 else f"{stem} ({number - 1})") in taken_set:
+            base = stem
+    return _numbered(lambda n: base if n == 1 else f"{base} ({n})", taken_set | {base})      # never the bare name: a typed clash gets a number
 
 
 def labels_under(root: Path, skip: str | None = None) -> list[str]:

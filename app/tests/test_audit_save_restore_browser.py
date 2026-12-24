@@ -73,7 +73,7 @@ def test_an_added_step_is_saved_and_restored_from_the_session_card_after_a_reloa
     page.locator(ADD).click()
     wait_shiny(page, 60_000)
     expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
-    expect(page.locator(CARDS)).to_contain_text("Written at ResFinder: Table, T1", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
     # the save on Add (D-0302): one file, holding the step with its place, its reason and its mark
     saves = _saves(dev_app.user)
     assert len(saves) == 1, saves
@@ -95,7 +95,7 @@ def test_an_added_step_is_saved_and_restored_from_the_session_card_after_a_reloa
     restore.first.click()
     wait_shiny(page, 60_000)
     show_place(page, "T1:ResFinder", keep_chosen=False)
-    expect(page.locator(CARDS)).to_contain_text("Written at ResFinder: Table, T1", timeout=30_000)
+    expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
     expect(page.locator(CARDS)).to_contain_text("User verified")
     expect(page.locator(CARDS)).to_contain_text(REASON)
     wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)

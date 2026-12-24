@@ -1,8 +1,7 @@
 # engine: python-polars (suggests the input fields of a table from the whole text of its data file)
 """The suggestion of the `input_fields` of a table from its data file: one field per column, a type, the original name.
 
-This is the one place of the suggestion. It was in TEST_LAB (`bootstrapper._map_dtype`, `_sanitize_name`, `scaffolder._infer_fields`) and moved
-here so that BLUEPRINT and TEST_LAB use the same code without importing each other (D-1153, D-1163; BP-S11c). Nothing here decides for the
+This is the one place of the suggestion. It is in `utils` so that a user space can use it without importing another one (D-1153, D-1163; BP-S11c). Nothing here decides for the
 recipe maker: it is a proposal, shown before it is applied, and every field can be corrected or deleted (D-1153, D-1188).
 
 The rule of the type (BP-S12d; D-1188, D-1181; the exact rule is PROVISIONAL, `spaces/TEST_LAB.md` section 13): EVERY row of a column is read as text, no
@@ -13,7 +12,9 @@ missing-value words; missing values do not vote. Then, in this order:
    and the reason says which value and why;
 2. `Int64` when every value is a whole number written the plain way (at most 15 digits, so it always fits);
 3. `Float64` when every value is a decimal number written the plain way (and is finite);
-4. `Boolean` when every value is `true` or `false`; `Date` when every value is `YYYY-MM-DD` and a real date;
+4. `Boolean` when every value is `true` or `false`; `Date`, with `format: '%Y-%m-%d'`, when every value is `YYYY-MM-DD` and a real date and at least one value
+   proves the order (item 409: a format is required, and nothing is picked silently). When every value could also be year-day-month (all the last parts are 12 or
+   less, and not every value has the same two numbers) the column is `String` and the reason says so;
 5. otherwise `String`; when the column holds plain numbers and something else ("NaN", "n/a"), the reason names the first such value. A column with no value at all is `String` (nothing to vote), and says so.
 No column is marked as an id by its name and no join key is assumed (D-1181): which column is the id is the recipe maker's choice. The type stays editable
 (`utils.recipe_edit.set_field_type`).
@@ -24,7 +25,7 @@ the lower-case `true` and `false`.
 # @deps
 # provides: function:sanitize_name, function:read_text_table, function:suggest_type, function:suggest_columns, function:infer_fields, function:suggest_input_fields, function:columns_not_imported, function:not_imported_sentence, class:TypeSuggestion, class:ColumnSuggestion
 # consumes: polars (the engine)
-# consumed_by: libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/src/utils/recipe_edit.py, app/blueprint/scaffold.py, libs/utils/tests/test_field_suggest.py
+# consumed_by: libs/utils/src/utils/recipe_edit.py, app/blueprint/scaffold.py, libs/utils/tests/test_field_suggest.py
 # doc: .claude/design/spaces/TEST_LAB.md (section 13, the rule of the type suggestion), .claude/design/spaces/BLUEPRINT.md (sections 2.5, 14.2), .claude/knowledge/decision_ledger.md (D-1153, D-1163, D-1181, D-1188)
 # @end_deps
 """
@@ -42,6 +43,7 @@ _LONG_DIGITS = r"^[+-]?[0-9]{16,}"      # the whole-number part: a long run afte
 _WHOLE = r"^-?(0|[1-9][0-9]*)$"
 _DECIMAL = r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$"
 _ISO_DATE = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+_ISO_FORMAT = "%Y-%m-%d"
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class TypeSuggestion:
     (PROVISIONAL words; empty when there is nothing to say)."""
     type: str
     reason: str = ""
+    format: str = ""        # how the text of a date is written; empty for every other type
 
 
 @dataclass(frozen=True)
@@ -63,10 +66,14 @@ class ColumnSuggestion:
     values: int
     missing: int
     all_different: bool
+    format: str = ""
 
     def field(self) -> Dict[str, Any]:
         """The input field this column gets: type, label, the exact file header."""
-        return {"type": self.type, "ui_label": self.header.replace("_", " ").title(), "original_name": self.header}
+        field = {"type": self.type, "ui_label": self.header.replace("_", " ").title(), "original_name": self.header}
+        if self.format:
+            field["format"] = self.format
+        return field
 
 
 def sanitize_name(name: str) -> str:
@@ -112,7 +119,11 @@ def suggest_type(values: pl.Series, null_values: Iterable[str] = (), strip: bool
     if vote.is_in(["true", "false"]).all():
         return TypeSuggestion("Boolean")
     if vote.str.contains(_ISO_DATE).all() and vote.str.to_date("%Y-%m-%d", strict=False).is_not_null().all():
-        return TypeSuggestion("Date")
+        month, day = vote.str.slice(5, 2), vote.str.slice(8, 2)
+        if (day.cast(pl.Int8) <= 12).all() and (month != day).any():
+            return TypeSuggestion("String", f"the dates fit both %Y-%m-%d and %Y-%d-%m (no value has a number above 12 to tell the month from the day, for example "
+                                            f"'{vote.filter(month != day)[0]}'): if the file is year-month-day, set the type Date and the format %Y-%m-%d")
+        return TypeSuggestion("Date", format=_ISO_FORMAT)
     plain = vote.str.contains(_DECIMAL)
     if plain.any() and not plain.all():
         # numbers and something else: the column is text, and the screen says which value stopped it (a word such as NaN or n/a is the usual one)
@@ -135,7 +146,7 @@ def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip:
         column = df[header]
         picked = suggest_type(column, words, strip)
         voting = _voting(column, words, strip)
-        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), column.len() - voting.len(), column.n_unique() == df.height))
+        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), column.len() - voting.len(), column.n_unique() == df.height, picked.format))
     return out
 
 

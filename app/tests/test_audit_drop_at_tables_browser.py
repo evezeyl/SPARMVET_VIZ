@@ -91,7 +91,7 @@ def test_a_join_key_drop_at_a_t1_table_is_refused_with_the_reason_on_screen_and_
     page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     notices = page.locator("#shiny-notification-panel")
-    expect(notices).to_contain_text("Cannot drop 'sample_id' at ResFinder (Table, T1)", timeout=30_000)
+    expect(notices).to_contain_text("Cannot drop 'sample_id' at T1: ResFinder", timeout=30_000)
     expect(notices).to_contain_text("key of a later join", timeout=5_000)
     expect(notices).to_contain_text("Nothing was tried.", timeout=5_000)
     expect(page.locator(".spv-trial-panel")).to_have_count(0)

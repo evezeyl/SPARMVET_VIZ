@@ -58,6 +58,8 @@ def test_the_recipes_own_file_is_accepted_and_a_file_with_slug_headers_is_refuse
     slugs.write_text("sample_id\tsource\tyear\tcountry\n" + rest)
     try:
         _open_data_import(page, shiny_app.url)
+        # the picker offers only what the panel accepts for this recipe's tables (all tab-separated)
+        expect(page.locator("#data_import_multi_upload")).to_have_attribute("accept", ".tsv")
 
         # the file with the slug headers: refused with the ingestion's reason, the data file is not written
         _assign_and_apply(page, slugs)

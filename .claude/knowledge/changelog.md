@@ -4,6 +4,19 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-23] - a date is never guessed: `format` is required (item 409; branch `task/faults-reading`)
+
+- ⚠️ 🔑 **Every `Date`, `Datetime` and `Time` field states `format`** (new check FD07). A recipe without it, or with a format that can never give the date (a Time: hour and minute), is refused; the reader guesses nothing either. Reading also refuses a year before 1000 that the text does not write with four digits (`03/04/24` under `%Y` was read as the year 24). Before, `03/04/2024` was read as 3 April without a word. Older recipes, sessions and export bundles that declare a date type without a format are refused until the format is written.
+- A proposed date field (new recipe, "Propose the fields") carries `format: '%Y-%m-%d'`; dates that also fit year-day-month are proposed as `String`. BLUEPRINT's field table has a box for `format`.
+- The Gallery examples `point_simple` and `point_faceted` write `%Y-%m-%d` (pictures unchanged).
+
+- ⚠️ 🔑 **Every `Decimal` field states `scale`** (new check FD08). A recipe without it is refused, and a value with more digits after the point than `scale` is refused by name when read (before: `1.234` became `1` without a word). BLUEPRINT's field table has a box for it.
+- ⚠️ A number too large for its Float type (`1e400`) and a date outside what `time_unit: ns` can hold are refused by name; before they became infinite, or another date.
+- ⚠️ 🔑 **Text becomes a date only with a written format, in formulas and type steps too** (item 418). `str.to_date()`, `str.strptime` and a cast of a text column to `Date`, `Datetime` or `Time` (formula or `polars_cast`) are refused, at the recipe check (ST06, ST18) and at the run. Write the format: declare the column with `type: Date` and `format`, or use `pl.col('x').str.to_date('%d/%m/%Y')`.
+- ⚠️ The same rule holds for the steps of a join, for column patterns (`^wo.*$`) and for `Enum` text; a formula with `%Y` that reads `24` as the year 24 is refused at the run; a type step to `Decimal` is refused (new check ST19); a typed filter gives the right rows for every date (before, a date after 2262 or before 1677 was wrapped on a nanosecond column). Stored tables are built once again (cache version 8).
+- A table with times finer than a microsecond can be drawn: the picture cuts them to microseconds and says so; the data preview shows every digit (TIME-NANOSECONDS-DRAW-1).
+---
+
 ## [2026-12-19] - FROM-KEYWORD-FORMAT: every place says what it reads with `from:`; plots only draw; prefixed plot components (D-1424 to D-1426, D-1452, D-1517)
 
 - ⚠️ 🔑 **The recipe format changes; the format number stays 1 (D-1525).** A joined table writes `from: [A, B]` in place of `ingredients:` (the first is the base, D-1454); a plot writes `from:` in place of `target_dataset` (D-1425); `tier2:` and `tier3:` of a table hold NAMED places, each with an id, a `ui_label`, a `from:` and its steps (D-1452, D-1515, D-1470); a plot holds no `tier3` and no `steps` (D-1426). The old keys are refused with the new form (checks F02, F06; the `from:` rules are F01 to F12: `.claude/design/recipe_format_spec.md` section 11).
