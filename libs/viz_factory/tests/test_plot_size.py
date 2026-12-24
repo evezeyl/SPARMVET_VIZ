@@ -13,6 +13,8 @@ import json
 import subprocess
 import sys
 import textwrap
+import warnings
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import polars as pl
@@ -291,3 +293,19 @@ def test_an_empty_table_and_a_single_row_are_not_counted_wrong(rows):
         draw(plot)
     except VisualizationError as error:
         assert "the app draws at most" not in str(error)
+
+
+# --- the breaks of dates give no warning of their own --------------------------------------------------------------------
+@pytest.mark.parametrize("days", [
+    [datetime.date(2020, 1, 1), datetime.date(2020, 3, 1)],
+    [datetime.datetime(2020, 1, 1), datetime.datetime(2020, 3, 1)],
+    [datetime.datetime(2020, 1, 1, tzinfo=ZoneInfo("Europe/Oslo")), datetime.datetime(2020, 3, 1, tzinfo=ZoneInfo("Europe/Oslo"))],
+], ids=["date", "datetime", "datetime with a zone"])
+def test_written_date_breaks_are_drawn_without_a_warning(days):
+    scale = "scale_x_date" if type(days[0]) is datetime.date else "scale_x_datetime"
+    plot = make(pl.DataFrame({"d": days, "v": [1.0, 2]}), {"x": "d", "y": "v"}, layer("geom_point"),
+                layer(scale, date_breaks="1 month", date_minor_breaks="1 week"))
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        draw(plot)
+    assert [str(warning.message) for warning in seen] == []

@@ -29,7 +29,7 @@ import copy
 import math
 import warnings
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable, Iterator, NamedTuple, Optional
 
 import numpy as np
@@ -290,6 +290,13 @@ def raster_grids(lay, built) -> Iterator[tuple]:
 
 
 # --- the breaks of a date axis or legend ----------------------------------------------------------------------------------
+def _without_zone(limit):
+    """A time with a zone as the same moment in UTC without one: numpy holds no zone and warns when it is given one."""
+    if isinstance(limit, datetime) and limit.tzinfo is not None:
+        return limit.astimezone(timezone.utc).replace(tzinfo=None)
+    return limit
+
+
 class _CountedDates(breaks_date_width):
     """`date_breaks: 1 second` over ten years: plotnine makes the list of all dates before it drops one. Counted when plotnine asks, with the limits it asks for."""
 
@@ -297,7 +304,7 @@ class _CountedDates(breaks_date_width):
         from mizani._datetime.utils import as_datetime, as_relativedelta
         start = datetime(2000, 1, 1)
         try:
-            low, high = as_datetime([np.datetime64(limit).astype("datetime64[us]").astype(datetime) for limit in limits])
+            low, high = as_datetime([np.datetime64(_without_zone(limit)).astype("datetime64[us]").astype(datetime) for limit in limits])
             step, span = (start + as_relativedelta(self.width) - start).total_seconds(), (high - low).total_seconds()
         except (TypeError, ValueError, AttributeError, OverflowError):   # no dates, or no width that mizani reads: it says so itself
             step, span = 0, 0
