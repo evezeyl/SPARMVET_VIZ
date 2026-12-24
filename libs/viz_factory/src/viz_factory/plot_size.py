@@ -54,8 +54,8 @@ class Kind:
 KINDS = {
     # 4 million cells 0.5 GB, 10 million 0.9 GB, 20 million 1.5 GB, 50 million more than 3 GB; a picture of 8 by 5 inches at 300 dpi has 3.6 million points.
     "raster cells": Kind(10_000_000, added_up=True),
-    # The bins of one group along one axis, a bar or a point of the line for each: 1,000 bins 3 s, 10,000 bins 18 to 34 s, 29,500 bins 0.55 GB in 115 s, a
-    # thousand million killed at 2 GB. A picture is at most 2,400 points wide (8 inches at 300 dpi).
+    # The bins of one group along one axis, a bar or a point of the line for each: 1,000 bins 3 s, 10,000 bins 18 to 34 s, 29,500 bins 0.55 GB in 115 s,
+    # 59,000 bins 0.84 GB in 265 s, a thousand million killed at 2 GB. A picture is at most 2,400 points wide (8 inches at 300 dpi).
     "bins": Kind(50_000, added_up=False),
     # The same over all groups, panels and layers. Many small groups are quicker: 1,000 groups of 30 bins 26 s.
     "bins in all": Kind(200_000, added_up=True),
