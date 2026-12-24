@@ -329,6 +329,7 @@ SIMILAR_RANGE = (0.5, 1.0, 0.05)       # (lowest, highest, step) of the slider
 SIMILAR_HELP = ('The number is how much of two spellings is the same, from 0.50 (about half) to 1.00. Capitals and separators count here: "Ola_Vet" and "ola-vet" are 0.57 alike '
                 '(a difference of capitals or separators only is suggested by another check, at every value). Invisible characters, unusual spaces and end spaces are set aside, and '
                 'words parted by spaces may stand in another order: "north Oslo" and "Oslo north" are 1.00 alike. A lower value gives more suggestions, and more false ones. '
+                'Two ids that differ only in their numbers, such as "sample_001" and "sample_002", are never suggested; the line at the top says how many pairs were left out. '
                 'It only chooses which pairs are suggested: it changes no value by itself. It does not change the suggestions for the same parts in another order, or for a '
                 'beginning or an ending in front of or behind an id. Decisions you have taken stay.')
 
@@ -552,10 +553,11 @@ def could_not_read(name: str, why: str) -> str:
     return f"{name} could not be read: {why}"
 
 
-def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: int) -> str:
+def read_summary(files: int, auto_text: str, kinds: int, items_open: int, made: int, numbers_only: str = "") -> str:
     """The second line of the top bar once the files are checked (design 4.1)."""
     return (f"{_n(files, 'file')} read. {auto_text} Inside values: {_n(kinds, 'kind')} offered (ticked). "
-            f"{counts_line(items_open, made)} Nothing is written until every item is decided.")
+            f"{counts_line(items_open, made)} Nothing is written until every item is decided."
+            + (f" {numbers_only}" if numbers_only else ""))
 
 
 def _sep_word(separator: str) -> str:
@@ -985,9 +987,9 @@ def choice_dummy_map(given: bool) -> str:
 # (PROVISIONAL): "Anonymise" was "Anonymisation".
 ANON_NOTE_BEFORE = ("The result is two folders in one zip: the anonymised files (to share) and the mapping file with the record of the run (to keep). "
                     "Do not send the mapping file. Keep it safely.")
+CLOSES_ON_CHANGE = "If you change a setting or a file after a run, the download closes until you run it again."   # PROVISIONAL words (item 469)
 ANON_DATA_NAME = "data"                  # the name the file gets in the zip: a file name can itself hold a real id or a name (PROVISIONAL words)
 ANON_FILE_NAMES = "Your file {name} is in the zip as to_share/anonymised_{stem}.tsv. Its own name is not used there: a file name can hold a real id or a name."   # PROVISIONAL words
-CLOSES_ON_CHANGE = "If you change a setting or a file after a run, the download closes until you run it again."   # PROVISIONAL words (item 469)
 ANON_PERSONAL_UNREAD = "Nothing was anonymised: the personal columns you chose could not be read. Upload the file again and choose them again."   # PROVISIONAL words
 ANON_NOTE_AFTER = "Done. Share only the folder `to_share`. Do not send the mapping file. Keep it safely: it is in the folder `keep_private`."
 

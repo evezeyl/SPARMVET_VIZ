@@ -38,8 +38,8 @@ def _two(tmp_path, a: bytes, b: bytes, similar_cap=None, metadata: str = "") -> 
 
 
 def _capitals(tmp_path) -> PrepareModel:
-    """Three groups that differ only by capitals (a bulk of one kind), plus similar-spelling guesses (other items), plus the id S002 in both files."""
-    return _two(tmp_path, b"id\tv\nS001\t1\nT001\t2\nU001\t3\nS002\t4\n", b"id\tw\ns001\t1\nt001\t2\nu001\t3\nS002\t4\n")
+    """Three groups that differ only by capitals (a bulk of one kind), plus similar-spelling guesses (other items), plus the id Saac in both files."""
+    return _two(tmp_path, b"id\tv\nSaab\t1\nTaab\t2\nUaab\t3\nSaac\t4\n", b"id\tw\nsaab\t1\ntaab\t2\nuaab\t3\nSaac\t4\n")
 
 
 def _titles(m):
@@ -142,11 +142,11 @@ def test_apply_to_every_item_asks_first_when_a_result_meets_the_id_of_another_sa
     """The wiring of the bulk press to the merge check (the check itself is `merge_check`, tested below): the press asks, only the question's own control decides, and it is marked in the record."""
     import app.testlab.model as model_module
     m = _capitals(tmp_path)
-    monkeypatch.setattr(model_module, "merge_check", lambda existing, own, new: [("S900", ["z.tsv"])])
+    monkeypatch.setattr(model_module, "merge_check", lambda existing, own, new: [("Sjaa", ["z.tsv"])])
     view = m.item_view()
     with pytest.raises(NeedsConfirm) as caught:
         m.press_bulk(view.bulk.kind, view.bulk.scope, True)
-    assert "`S900`" in str(caught.value) and "z.tsv" in str(caught.value)
+    assert "`Sjaa`" in str(caught.value) and "z.tsv" in str(caught.value)
     assert m.decisions() == () and m.question() is not None
     m.press_bulk(view.bulk.kind, view.bulk.scope, True)         # the same press again never confirms: it closes the question
     assert m.decisions() == () and m.question() is None
@@ -210,18 +210,18 @@ def test_a_small_set_says_nothing_about_a_skipped_check(tmp_path):
 # ---------------------------------------------------------------------------------------------------- 3 a typed value that is another sample
 def test_a_typed_value_that_is_an_existing_id_asks_before_it_counts_and_is_marked_in_the_record(tmp_path):
     m = _capitals(tmp_path)
-    first = m.item_view()                                    # S001 / s001
+    first = m.item_view()                                    # Saab / saab
     with pytest.raises(NeedsConfirm) as caught:
-        m.press(first.item_id, "type", typed="S002")
+        m.press(first.item_id, "type", typed="Saac")
     said = str(caught.value)
-    assert "`S002`" in said and "a.tsv" in said and "b.tsv" in said and "ONE" in said
+    assert "`Saac`" in said and "a.tsv" in said and "b.tsv" in said and "ONE" in said
     q = m.question()
     assert q.text == said and q.confirm_label == "Make them one sample" and q.back_label == "Go back"
     assert m.decisions() == (), "nothing was decided by the first press"
     m.confirm_question()
     assert len(m.decisions()) == 1 and m.question() is None
     record = m.record_bytes().decode("utf-8")
-    assert "S002" in record and "confirmed" in record
+    assert "Saac" in record and "confirmed" in record
     m.undo(m.decisions()[0].number)
     assert "confirmed" not in m.record_bytes().decode("utf-8"), "the mark goes with the decision"
 
@@ -231,12 +231,12 @@ def test_the_same_press_again_never_confirms_however_often(tmp_path, again):
     m = _capitals(tmp_path)
     first = m.item_view()
     with pytest.raises(NeedsConfirm):
-        m.press(first.item_id, "type", typed="S002")
+        m.press(first.item_id, "type", typed="Saac")
     for _ in range(again):
-        m.press(first.item_id, "type", typed="S002")         # while the question is open the item's buttons only close it (and the next press asks again)
+        m.press(first.item_id, "type", typed="Saac")         # while the question is open the item's buttons only close it (and the next press asks again)
         assert m.decisions() == ()
         with pytest.raises(NeedsConfirm):
-            m.press(first.item_id, "type", typed="S002")
+            m.press(first.item_id, "type", typed="Saac")
     assert m.decisions() == () and m.question() is not None
 
 
@@ -244,7 +244,7 @@ def test_any_button_of_the_item_only_closes_an_open_question(tmp_path):
     m = _capitals(tmp_path)
     first = m.item_view()
     with pytest.raises(NeedsConfirm):
-        m.press(first.item_id, "type", typed="S002")
+        m.press(first.item_id, "type", typed="Saac")
     m.press(first.item_id, "keep")                           # another button: closes, decides nothing
     assert m.decisions() == () and m.question() is None
     assert m.item_view().item_id == first.item_id, "the item is still open"
@@ -254,11 +254,11 @@ def test_go_back_leaves_everything_as_it_was_and_gives_the_text_back(tmp_path):
     m = _capitals(tmp_path)
     first = m.item_view()
     with pytest.raises(NeedsConfirm):
-        m.press(first.item_id, "type", typed="S002")
+        m.press(first.item_id, "type", typed="Saac")
     m.cancel_question()
     assert m.question() is None and m.decisions() == ()
     back = m.item_view()
-    assert back.item_id == first.item_id and back.typed_value == "S002" and back.open_total == first.open_total
+    assert back.item_id == first.item_id and back.typed_value == "Saac" and back.open_total == first.open_total
     with pytest.raises(StaleItem):
         m.confirm_question()                                 # nothing is held any more: a late click on "Make them one sample" does nothing
 
@@ -267,7 +267,7 @@ def test_confirm_question_decides_once(tmp_path):
     m = _capitals(tmp_path)
     first = m.item_view()
     with pytest.raises(NeedsConfirm):
-        m.press(first.item_id, "type", typed="S002")
+        m.press(first.item_id, "type", typed="Saac")
     m.confirm_question()
     with pytest.raises(StaleItem):
         m.confirm_question()
@@ -279,13 +279,13 @@ def test_what_else_the_user_does_ends_an_open_question(tmp_path):
         m = _capitals(tmp_path)
         item = m.item_view()
         with pytest.raises(NeedsConfirm):
-            m.press(item.item_id, "type", typed="S002")
+            m.press(item.item_id, "type", typed="Saac")
         return m, item
     m, item = asked()
     m.go(1)
     assert m.question() is None                              # another item
     m, item = asked()
-    m.press(item.item_id, "type", typed="S900")               # another typed value: it only closes the question
+    m.press(item.item_id, "type", typed="Sjaa")               # another typed value: it only closes the question
     assert m.question() is None and m.decisions() == ()
     m, item = asked()
     with pytest.raises(StaleItem):
@@ -303,14 +303,14 @@ def test_what_else_the_user_does_ends_an_open_question(tmp_path):
 def test_a_typed_value_that_is_a_new_id_needs_no_confirmation(tmp_path):
     m = _capitals(tmp_path)
     first = m.item_view()
-    m.press(first.item_id, "type", typed="S900")
+    m.press(first.item_id, "type", typed="Sjaa")
     assert len(m.decisions()) == 1 and "confirmed" not in m.record_bytes().decode("utf-8")
 
 
 def test_a_typed_value_equal_to_one_of_the_items_own_ids_is_not_a_merge_with_another_sample(tmp_path):
     m = _capitals(tmp_path)
     first = m.item_view()
-    m.press(first.item_id, "type", typed="S001")
+    m.press(first.item_id, "type", typed="Saab")
     assert len(m.decisions()) == 1
 
 
@@ -321,9 +321,9 @@ def test_merge_check_is_pure(tmp_path):
 
 def test_the_merge_check_names_the_files_and_covers_a_value_that_meets_an_id_outside_the_item():
     from app.testlab.model import merge_problem
-    assert merge_problem({"a.tsv": {"S001", "S002"}, "b.tsv": {"S002"}, "c.tsv": {"X"}}, own={"S001"}, new=["S002"]).startswith("`S002` is already an id in a.tsv and b.tsv")
-    assert merge_problem({"a.tsv": {"S001"}}, own={"S001"}, new=["S001"]) == ""
-    assert merge_problem({"a.tsv": {"S001"}}, own={"S009"}, new=["S010"]) == ""
+    assert merge_problem({"a.tsv": {"Saab", "Saac"}, "b.tsv": {"Saac"}, "c.tsv": {"X"}}, own={"Saab"}, new=["Saac"]).startswith("`Saac` is already an id in a.tsv and b.tsv")
+    assert merge_problem({"a.tsv": {"Saab"}}, own={"Saab"}, new=["Saab"]) == ""
+    assert merge_problem({"a.tsv": {"Saab"}}, own={"Saaj"}, new=["Saba"]) == ""
 
 
 # ---------------------------------------------------------------------------------------------------- 4 file names, judged when the file is added
@@ -384,14 +384,14 @@ def test_no_sentence_is_typed_in_the_model_or_the_screen():
 
 # ---------------------------------------------------------------------------------------------------- 5 the question tells whether the rows of the two samples are equal (item 341)
 def _typed_id_question(m: PrepareModel) -> object:
-    first = m.item_view()                                    # S001 / s001
+    first = m.item_view()                                    # Saab / saab
     with pytest.raises(NeedsConfirm):
-        m.press(first.item_id, "type", typed="S002")
+        m.press(first.item_id, "type", typed="Saac")
     return m.question()
 
 
 def test_the_question_says_when_the_rows_of_the_two_samples_are_identical_in_every_file(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t1\nT001\t5\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n")
+    m = _two(tmp_path, b"id\tv\nSaab\t1\nSaac\t1\nTaab\t5\n", b"id\tw\nsaab\t7\nSaac\t7\nTaab\t5\n")
     q = _typed_id_question(m)
     assert "a.tsv: the rows of the two samples are identical." in q.details
     assert "b.tsv: the rows of the two samples are identical." in q.details
@@ -400,7 +400,7 @@ def test_the_question_says_when_the_rows_of_the_two_samples_are_identical_in_eve
 
 
 def test_the_question_says_in_which_columns_the_rows_differ_and_warns_of_two_rows_for_one_id(tmp_path):
-    m = _two(tmp_path, b"id\tv\tx\nS001\t1\tp\nS002\t4\tp\nT001\t5\tq\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n")
+    m = _two(tmp_path, b"id\tv\tx\nSaab\t1\tp\nSaac\t4\tp\nTaab\t5\tq\n", b"id\tw\nsaab\t7\nSaac\t7\nTaab\t5\n")
     q = _typed_id_question(m)
     assert "a.tsv: the rows of the two samples differ in v." in q.details, "only the column that differs is named, not x"
     assert "b.tsv: the rows of the two samples are identical." in q.details
@@ -408,13 +408,13 @@ def test_the_question_says_in_which_columns_the_rows_differ_and_warns_of_two_row
 
 
 def test_a_file_that_has_only_one_of_the_samples_is_said_not_to_double_a_row(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t1\nT001\t5\n", b"id\tw\ns001\t7\nT001\t5\nU001\t2\n")
+    m = _two(tmp_path, b"id\tv\nSaab\t1\nSaac\t1\nTaab\t5\n", b"id\tw\nsaab\t7\nTaab\t5\nUaab\t2\n")
     q = _typed_id_question(m)
     assert "a.tsv: only one of the samples has rows in this file, so no row is doubled there." in q.details or any("b.tsv: only one" in d for d in q.details)
 
 
 def test_the_question_says_what_a_repeated_id_means_in_the_metadata_and_in_a_data_table(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t1\nT001\t5\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n", metadata="a.tsv")
+    m = _two(tmp_path, b"id\tv\nSaab\t1\nSaac\t1\nTaab\t5\n", b"id\tw\nsaab\t7\nSaac\t7\nTaab\t5\n", metadata="a.tsv")
     q = _typed_id_question(m)
     text = " ".join(q.details)
     assert "In the metadata file a repeated id is refused by HOME" in text and "In a data table several rows with one id are allowed" in text
@@ -426,7 +426,7 @@ def test_the_question_says_what_a_repeated_id_means_in_the_metadata_and_in_a_dat
 
 
 def test_the_record_carries_what_the_user_was_told_about_the_rows(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS001\t1\nS002\t4\nT001\t5\n", b"id\tw\ns001\t7\nS002\t7\nT001\t5\n")
+    m = _two(tmp_path, b"id\tv\nSaab\t1\nSaac\t4\nTaab\t5\n", b"id\tw\nsaab\t7\nSaac\t7\nTaab\t5\n")
     _typed_id_question(m)
     m.confirm_question()
     record = m.record_bytes().decode("utf-8")
@@ -573,11 +573,11 @@ def test_the_total_size_is_told_and_a_warning_comes_above_the_limit_but_nothing_
     from app.testlab import model as model_module
     m = PrepareModel(tmp_path / "scratch", clock=CLOCK)
     assert m.size_notes() == ()
-    m.add("a.tsv", b"id\tv\n" + b"S001\t1\n" * 100)
+    m.add("a.tsv", b"id\tv\n" + b"Saab\t1\n" * 100)
     notes = m.size_notes()
     assert len(notes) == 1 and notes[0].startswith("Total size of the files added: ")
     monkeypatch.setattr(model_module, "TOTAL_SIZE_WARNING", 100)
-    m.add("b.tsv", b"id\tw\nS001\t1\n")                                   # still accepted: nothing is refused
+    m.add("b.tsv", b"id\tw\nSaab\t1\n")                                   # still accepted: nothing is refused
     notes = m.size_notes()
     assert len(notes) == 2 and "slow" in notes[1] and "memory" in notes[1] and "Nothing is refused" in notes[1]
     assert {f.name for f in m.files} == {"a.tsv", "b.tsv"}
@@ -658,22 +658,22 @@ def _press_label(m, label: str, category: str):
 
 
 def _eve(tmp_path) -> PrepareModel:
-    """Her own case: the metadata has SAMPLE_008, a data file has sample_008, another file has SAMPLE_003."""
-    return _three(tmp_path, b"id\tv\nSAMPLE_008\t1\n", b"id\tw\nsample_008\t2\n", b"id\tx\nSAMPLE_003\t3\n")
+    """Her own case: the metadata has SAMPLE_aai, a data file has sample_aai, another file has SAMPLE_aad."""
+    return _three(tmp_path, b"id\tv\nSAMPLE_aai\t1\n", b"id\tw\nsample_aai\t2\n", b"id\tx\nSAMPLE_aad\t3\n")
 
 
 def test_an_id_that_was_asked_with_a_partner_and_is_left_alone_by_a_decision_becomes_an_item_that_names_the_decision(tmp_path):
     m = _eve(tmp_path)
     before = sorted(i.category for i in m.run.open_items())
     assert before == ["group_strong", "similar"] or len(before) == 2
-    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    _press_label(m, "Use SAMPLE_aad for SAMPLE_aai", "similar")
     lost = _open(m, "lost_partner")
-    assert [(i.table, i.payload.value) for i in lost] == [("data.tsv", "sample_008")]
+    assert [(i.table, i.payload.value) for i in lost] == [("data.tsv", "sample_aai")]
     line = m.item_view(lost[0].id).lines[0]
-    assert "`sample_008`" in line and "data.tsv" in line and "`SAMPLE_008`" in line and "meta.tsv" in line and "decision 1" in line
+    assert "`sample_aai`" in line and "data.tsv" in line and "`SAMPLE_aai`" in line and "meta.tsv" in line and "decision 1" in line
     assert m.refusal() is not None, "the copy is not written while that id is not looked at"
     settled = m.decisions()[0].settled
-    assert any("sample_008" in n for n in settled.new), "shown as new, under the decision that made it"
+    assert any("sample_aai" in n for n in settled.new), "shown as new, under the decision that made it"
     m.undo(m.decisions()[0].number)
     assert sorted(i.category for i in m.run.open_items()) == before and not _open(m, "lost_partner")
 
@@ -681,8 +681,8 @@ def test_an_id_that_was_asked_with_a_partner_and_is_left_alone_by_a_decision_bec
 def test_a_typed_value_on_one_member_leaves_the_others_alone_and_says_it(tmp_path):
     m = _eve(tmp_path)
     group = next(i for i in m.run.open_items() if i.category.startswith("group"))
-    m.run.decide(group.id, "type", values={"SAMPLE_008": "SAMPLE_900"})          # the library's route: one member only
-    assert sorted((i.table, i.payload.value) for i in _open(m, "lost_partner")) == [("data.tsv", "sample_008"), ("meta.tsv", "SAMPLE_900")]
+    m.run.decide(group.id, "type", values={"SAMPLE_aai": "SAMPLE_jaa"})          # the library's route: one member only
+    assert sorted((i.table, i.payload.value) for i in _open(m, "lost_partner")) == [("data.tsv", "sample_aai"), ("meta.tsv", "SAMPLE_jaa")]
 
 
 @pytest.mark.parametrize("answer", ["Keep separate", "Not the same"])
@@ -698,30 +698,30 @@ def test_what_the_user_herself_says_is_not_the_same_makes_no_lost_item(tmp_path,
 
 
 def test_a_guess_that_is_asked_again_with_the_new_spelling_makes_no_lost_item_and_a_guess_that_is_gone_does(tmp_path):
-    """`sample_010` is only in the metadata; `sample-011` (data) is like it (a guess) and like `sample_011` (another separator)."""
-    files = (b"id\tv\nsample_010\t1\nsample_011\t2\n", b"id\tw\nsample-011\t2\n", b"id\tx\nsample_011\t3\n")
+    """`sample_aba` is only in the metadata; `sample-abb` (data) is like it (a guess) and like `sample_abb` (another separator)."""
+    files = (b"id\tv\nsample_aba\t1\nsample_abb\t2\n", b"id\tw\nsample-abb\t2\n", b"id\tx\nsample_abb\t3\n")
     m = _three(tmp_path / "same", *files)
-    _press_label(m, "Use sample_011 for all", "group_strong" if _open(m, "group_strong") else "group_medium")
+    _press_label(m, "Use sample_abb for all", "group_strong" if _open(m, "group_strong") else "group_medium")
     assert not _open(m, "lost_partner"), "the guess is asked again with the new spelling"
-    assert any(i.category == "similar" and "sample_010" in (i.payload.first.value, i.payload.second.value) for i in m.run.open_items())
+    assert any(i.category == "similar" and "sample_aba" in (i.payload.first.value, i.payload.second.value) for i in m.run.open_items())
     m2 = _three(tmp_path / "gone", *files)
     group = next(i for i in m2.run.open_items() if i.category.startswith("group"))
     m2.press(group.id, "type", typed="ZZZ")
-    lost = [i for i in _open(m2, "lost_partner") if i.payload.value == "sample_010"]
+    lost = [i for i in _open(m2, "lost_partner") if i.payload.value == "sample_aba"]
     assert len(lost) == 1
     line = m2.item_view(lost[0].id).lines[0]
-    assert "`sample-011`" in line and "decision 1" in line and "guess" in line
+    assert "`sample-abb`" in line and "decision 1" in line and "guess" in line
 
 
 def test_apply_to_every_item_of_a_kind_also_says_who_is_left_alone(tmp_path):
-    m = _three(tmp_path, b"id\tv\nSAMPLE_008\t1\nT001\t1\nU001\t1\n", b"id\tw\nsample_008\t2\nt001\t1\nu001\t1\n", b"id\tx\nSAMPLE_003\t3\n")
-    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
-    assert [i.payload.value for i in _open(m, "lost_partner")] == ["sample_008"]
+    m = _three(tmp_path, b"id\tv\nSAMPLE_aai\t1\nTaab\t1\nUaab\t1\n", b"id\tw\nsample_aai\t2\ntaab\t1\nuaab\t1\n", b"id\tx\nSAMPLE_aad\t3\n")
+    _press_label(m, "Use SAMPLE_aad for SAMPLE_aai", "similar")
+    assert [i.payload.value for i in _open(m, "lost_partner")] == ["sample_aai"]
 
 
 def test_a_leave_decision_whose_cause_is_undone_is_undone_with_it_and_said(tmp_path):
     m = _eve(tmp_path)
-    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    _press_label(m, "Use SAMPLE_aad for SAMPLE_aai", "similar")
     lost = _open(m, "lost_partner")[0]
     m.press(lost.id, "leave")
     assert len(m.decisions()) == 2
@@ -733,18 +733,18 @@ def test_a_leave_decision_whose_cause_is_undone_is_undone_with_it_and_said(tmp_p
 def _chain(tmp_path) -> PrepareModel:
     """Her case, then two decisions: one spelling for all (decision 1), then the other file's id for it (decision 2)."""
     m = _eve(tmp_path)
-    _press_label(m, "Use SAMPLE_008 for all", "group_strong")
-    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
-    assert not _open(m, "lost_partner") and m.refusal() is None          # all three files hold SAMPLE_003
+    _press_label(m, "Use SAMPLE_aai for all", "group_strong")
+    _press_label(m, "Use SAMPLE_aad for SAMPLE_aai", "similar")
+    assert not _open(m, "lost_partner") and m.refusal() is None          # all three files hold SAMPLE_aad
     return m
 
 
 def test_undoing_an_earlier_decision_never_leaves_an_id_alone_silently_and_nothing_is_written(tmp_path):
     m = _chain(tmp_path)
     m.undo(m.decisions()[0].number)
-    assert [(i.table, i.payload.value) for i in _open(m, "lost_partner")] == [("data.tsv", "sample_008")]
+    assert [(i.table, i.payload.value) for i in _open(m, "lost_partner")] == [("data.tsv", "sample_aai")]
     line = m.item_view(_open(m, "lost_partner")[0].id).lines[0]
-    assert "`SAMPLE_008` of meta.tsv" in line and "`SAMPLE_008` of meta.tsv is now written `SAMPLE_003`" in line
+    assert "`SAMPLE_aai` of meta.tsv" in line and "`SAMPLE_aai` of meta.tsv is now written `SAMPLE_aad`" in line
     assert m.refusal() is not None
     with pytest.raises(FileRefused):
         m.write()
@@ -825,14 +825,14 @@ def test_the_sentence_under_every_button_says_the_change_that_the_button_makes(t
 
 
 def test_the_sentences_read_as_said_keep_separate_changes_nothing_and_a_similar_pair_counts_only_what_it_changes(tmp_path):
-    m = _three(tmp_path, b"id\tv\nS008\t1\n", b"id\tw\ns008\t2\n", b"id\tx\nS008\t3\n")
+    m = _three(tmp_path, b"id\tv\nSaai\t1\n", b"id\tw\nsaai\t2\n", b"id\tx\nSaai\t3\n")
     group = next(i for i in m.run.open_items() if i.category.startswith("group"))
     view = m.item_view(group.id)
     assert view.scope == "Scope: the id column of every file."
     said = dict(zip([b.label for b in view.buttons], view.effects))
     assert said["Keep separate"] == "Keep separate: changes 0 places."
-    assert said["Use S008 for all"] == "Use S008 for all: changes 1 place in 1 file: data.tsv 1."
-    assert said["Use s008 for all"] == "Use s008 for all: changes 2 places in 2 files: meta.tsv 1, other.tsv 1."
+    assert said["Use Saai for all"] == "Use Saai for all: changes 1 place in 1 file: data.tsv 1."
+    assert said["Use saai for all"] == "Use saai for all: changes 2 places in 2 files: meta.tsv 1, other.tsv 1."
 
 
 def test_the_bulk_buttons_say_their_change_too(tmp_path):
@@ -914,30 +914,30 @@ def test_a_decision_that_would_be_undone_by_a_fix_choice_is_named_before_it_happ
 
 # ---- round 2, step 4: the rows of the samples are compared as rows, not column by column -----------------------------------------
 
-LONG = b"id\tgene\tcov\nS001\tblaTEM\t99\nS001\tsul1\t80\ns001\tsul1\t80\ns001\tblaTEM\t99\nT001\ttetA\t5\n"
+LONG = b"id\tgene\tcov\nSaab\tblaTEM\t99\nSaab\tsul1\t80\nsaab\tsul1\t80\nsaab\tblaTEM\t99\nTaab\ttetA\t5\n"
 
 
 def test_a_long_table_where_both_samples_have_the_same_several_rows_is_identical(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", LONG.replace(b"s001", b"z001"))
-    lines = m._merge_rows(m.run, {"z001"}, "S001")
+    m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", LONG.replace(b"saab", b"z001"))
+    lines = m._merge_rows(m.run, {"z001"}, "Saab")
     assert "b.tsv: the rows of the two samples are identical." in lines, lines
 
 
 def test_a_long_table_that_differs_says_how_many_rows_are_only_in_one_sample(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\nS001\ta\nS001\tb\nz001\ta\nz001\tc\nT001\ta\n")
-    assert "b.tsv: the rows of the two samples differ: 2 rows are only in one of them." in m._merge_rows(m.run, {"z001"}, "S001")
+    m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\nSaab\ta\nSaab\tb\nz001\ta\nz001\tc\nTaab\ta\n")
+    assert "b.tsv: the rows of the two samples differ: 2 rows are only in one of them." in m._merge_rows(m.run, {"z001"}, "Saab")
 
 
 def test_a_row_that_one_sample_holds_twice_and_the_other_once_is_not_called_identical(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\nS001\ta\nS001\ta\nz001\ta\nT001\ta\n")
-    assert "b.tsv: the rows of the two samples differ: 1 row is only in one of them." in m._merge_rows(m.run, {"z001"}, "S001")
+    m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\nSaab\ta\nSaab\ta\nz001\ta\nTaab\ta\n")
+    assert "b.tsv: the rows of the two samples differ: 1 row is only in one of them." in m._merge_rows(m.run, {"z001"}, "Saab")
 
 
 def test_three_samples_that_meet_are_counted_and_compared_together(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\nS001\ta\ny001\ta\nz001\ta\nT001\tb\n")
-    assert "b.tsv: the rows of the 3 samples are identical." in m._merge_rows(m.run, {"y001", "z001"}, "S001")
-    m2 = _two(tmp_path, b"id\tv\nS002\t1\nT001\t5\n", b"id\tgene\ny001\ta\nz001\tb\n")
-    assert "b.tsv: the rows of the two samples differ in gene." in m2._merge_rows(m2.run, {"y001", "z001"}, "S001"), "the sample with no row in this file is not counted"
+    m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\nSaab\ta\ny001\ta\nz001\ta\nTaab\tb\n")
+    assert "b.tsv: the rows of the 3 samples are identical." in m._merge_rows(m.run, {"y001", "z001"}, "Saab")
+    m2 = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\ny001\ta\nz001\tb\n")
+    assert "b.tsv: the rows of the two samples differ in gene." in m2._merge_rows(m2.run, {"y001", "z001"}, "Saab"), "the sample with no row in this file is not counted"
 
 
 # ---- round 2, step 5: an ending that cannot be removed is said, with the ids -------------------------------------------------------
@@ -961,12 +961,12 @@ def test_an_ending_that_would_make_two_ids_equal_is_said_with_the_ids_and_cannot
 
 # ---- round 2, step 6: a repeated id made by a merge names the merge ----------------------------------------------------------------
 def test_a_repeated_id_made_by_a_merge_names_the_decision_as_its_cause(tmp_path):
-    m = _two(tmp_path, b"id\tv\nS001\t1\ns001\t2\nT001\t5\n", b"id\tw\nS001\t7\nT001\t5\n", metadata="a.tsv")
+    m = _two(tmp_path, b"id\tv\nSaab\t1\nsaab\t2\nTaab\t5\n", b"id\tw\nSaab\t7\nTaab\t5\n", metadata="a.tsv")
     first = m.item_view()
-    m.press(first.item_id, next(b.key for b in m.item_view(first.item_id).buttons if b.label == "Use S001 for all"))
+    m.press(first.item_id, next(b.key for b in m.item_view(first.item_id).buttons if b.label == "Use Saab for all"))
     repeat = next(i for i in m.run.open_items() if i.category == "repeat")
     text = " ".join(m.item_view(repeat.id).lines)
-    assert text.startswith("After decision 1, `S001` appears twice in a.tsv"), text
+    assert text.startswith("After decision 1, `Saab` appears twice in a.tsv"), text
     assert "end spaces" not in text
 
 
@@ -989,25 +989,25 @@ def _three_affixed(tmp_path, side: str, meta: bytes, data: bytes, other: bytes) 
 
 
 def test_a_partner_matched_after_an_ending_was_taken_out_is_not_forgotten(tmp_path):
-    m = _three_affixed(tmp_path, "suffix", b"id\tv\nSAMPLE_008\t1\n", b"id\tw\nSAMPLE_003_assembly_contigs_final\t2\nSAMPLE_008_assembly_contigs_final\t2\n",
-                 b"id\tx\nSAMPLE_003_R1_trimmed\t3\n")
+    m = _three_affixed(tmp_path, "suffix", b"id\tv\nSAMPLE_aai\t1\n", b"id\tw\nSAMPLE_aad_assembly_contigs_final\t2\nSAMPLE_aai_assembly_contigs_final\t2\n",
+                 b"id\tx\nSAMPLE_aad_R1_trimmed\t3\n")
     assert not _open(m, "lost_partner")
-    _press_label(m, "Use SAMPLE_008 for SAMPLE_003", "similar")
+    _press_label(m, "Use SAMPLE_aai for SAMPLE_aad", "similar")
     lost = _open(m, "lost_partner")
-    assert [(i.table, i.payload.value) for i in lost] == [("other.tsv", "SAMPLE_003_R1_trimmed")]
-    assert "asked together with `SAMPLE_003` of data.tsv" in m.item_view(lost[0].id).lines[0]
+    assert [(i.table, i.payload.value) for i in lost] == [("other.tsv", "SAMPLE_aad_R1_trimmed")]
+    assert "asked together with `SAMPLE_aad` of data.tsv" in m.item_view(lost[0].id).lines[0]
     assert m.refusal() is not None
 
 
 def test_a_partner_matched_after_a_beginning_was_taken_out_is_not_forgotten_after_an_undo(tmp_path):
-    m = _three_affixed(tmp_path, "prefix", b"id\tv\nSAMPLE_008\t1\nSAMPLE_011\t1\n", b"id\tw\nbatch2024run_sample_008\t2\nbatch2024run_SAMPLE_011\t2\n",
-                 b"id\tx\nSAMPLE_003\t3\nSAMPLE_011\t3\n")
-    _press_label(m, "Use SAMPLE_008 for all", "group_strong")
-    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    m = _three_affixed(tmp_path, "prefix", b"id\tv\nSAMPLE_aai\t1\nSAMPLE_abb\t1\n", b"id\tw\nbatch2024run_sample_aai\t2\nbatch2024run_SAMPLE_abb\t2\n",
+                 b"id\tx\nSAMPLE_aad\t3\nSAMPLE_abb\t3\n")
+    _press_label(m, "Use SAMPLE_aai for all", "group_strong")
+    _press_label(m, "Use SAMPLE_aad for SAMPLE_aai", "similar")
     assert not _open(m, "lost_partner") and m.refusal() is None
-    first_pressed = [d for d in m.decisions() if "SAMPLE_008" in d.text and "sample_008" in d.text][0]
+    first_pressed = [d for d in m.decisions() if "SAMPLE_aai" in d.text and "sample_aai" in d.text][0]
     m.undo(first_pressed.number)
-    assert [(i.table, i.payload.value) for i in _open(m, "lost_partner")] == [("data.tsv", "sample_008")]
+    assert [(i.table, i.payload.value) for i in _open(m, "lost_partner")] == [("data.tsv", "sample_aai")]
     assert m.refusal() is not None
 
 
@@ -1020,9 +1020,9 @@ def test_ids_the_screens_proposal_made_equal_stay_partners_when_the_character_is
 
 # ---------------------------------------------------------------------------------------------------- the work of a press grows with the files, not with their square
 def test_a_press_and_an_undo_do_not_repeat_the_work_for_every_item_or_every_pair_of_steps(tmp_path, monkeypatch):
-    """Numbered ids look alike, so there are many items (here more than 100). Counted: how often the files are checked, the decisions are matched with the items
+    """These ids look alike, so there are many items (here more than 100). Counted: how often the files are checked, the decisions are matched with the items
     and the members of an item are read."""
-    ids = [f"SAMPLE_{n:03d}" for n in range(1, 31)]
+    ids = ["SAMPLE_" + "".join("abcdefghij"[int(d)] for d in f"{n:03d}") for n in range(1, 31)]      # letters: ids that differ only in numbers are never guesses (item 473)
     low = [i.lower() if n < 6 else i for n, i in enumerate(ids)]
     body = lambda values: ("id\tv\n" + "".join(f"{v}\t1\n" for v in values)).encode()
     m = _three(tmp_path, body(ids), body(low), body(ids))
@@ -1070,9 +1070,9 @@ def test_an_undo_of_the_last_decision_gives_the_state_from_before_it(tmp_path):
     def state():
         return [(i.id, i.category, i.payload) for i in m.run.open_items()], _cells(m)
 
-    _press_label(m, "Use SAMPLE_008 for all", "group_strong")
+    _press_label(m, "Use SAMPLE_aai for all", "group_strong")
     before = state()
-    _press_label(m, "Use SAMPLE_003 for SAMPLE_008", "similar")
+    _press_label(m, "Use SAMPLE_aad for SAMPLE_aai", "similar")
     m.undo(m.decisions()[-1].number)
     assert state() == before
 

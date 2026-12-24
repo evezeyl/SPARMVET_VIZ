@@ -253,8 +253,8 @@ def _set_slider(page: Page, value: str, event: str) -> None:
 
 def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page: Page, tmp_path):
     """Items 413 and 414: it starts at 0.70; dragging sends nothing; the release checks the set once; decisions stay."""
-    meta = b"id\tv\nALPHA-12345\t1\nzz\t2\n"
-    data = b"id\tw\nALPHA-12999\t1\nQLPHAX-12345\t2\nzz\t3\n"
+    meta = b"id\tv\nALPHA-abcde\t1\nzz\t2\n"
+    data = b"id\tw\nALPHA-abjjj\t1\nQLPHAX-abcde\t2\nzz\t3\n"
     _upload(page, tmp_path, {"meta.tsv": meta, "data.tsv": data})
     slider, shown, message = page.locator("#tl-similar_range"), page.locator(".spv-tl-similar output"), page.locator(".spv-tl-message")
     expect(slider).to_have_value("0.7")
@@ -264,7 +264,7 @@ def test_the_slider_sends_its_value_only_on_release_and_keeps_the_decisions(page
     missing = page.locator(".spv-tl-missing")
     expect(missing).to_contain_text("Information only")
     expect(missing.locator("summary")).to_have_text(["data.tsv lacks 1 id of the other files", "meta.tsv lacks 2 ids of the other files"])
-    page.click("button:has-text('Use QLPHAX-12345 for')")
+    page.click("button:has-text('Use QLPHAX-abcde for')")
     _wait(page)
     page.click("button:has-text('Leave it as it is')")
     _wait(page)

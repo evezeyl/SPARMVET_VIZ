@@ -104,6 +104,12 @@ _LINE_BREAKS = "\n\r" + chr(0x2028) + chr(0x2029)
 PENDING, ACCEPTED, KEPT = "pending", "accepted", "kept"
 
 
+def numbers_only_line(pairs: int) -> str:
+    """The one line about the pairs of ids that are not suggested because they differ only in their numbers (item 473)."""
+    what = "1 pair of ids differs" if pairs == 1 else f"{pairs:,} pairs of ids differ"
+    return f"{what} only in the numbers: not suggested as similar spellings."
+
+
 class AssistantError(ValueError):
     """A request the assistant refuses, with a plain message (`str(error)`)."""
 
@@ -1437,6 +1443,10 @@ class Run:
             parts.append(f"The fixes of the characters inside values are not accepted yet ({_n(count.kinds_pending, 'kind')}): accept them, or untick a kind to keep it as written.")
         return "Not written: " + " ".join(parts) + " Decide them, or save your choices so far."
 
+    def numbers_only(self) -> int:
+        """How many pairs of ids are not suggested because they differ only in their numbers (item 473)."""
+        return self._state().findings.similar.numbers_only
+
     def similar_stop(self) -> Optional[cleaning.Similar]:
         """The stop of the similar-spellings check (item 339): not None when there were too many ids to compare. The check is never skipped: while this holds nothing can be written."""
         similar = self._state().findings.similar
@@ -1573,6 +1583,9 @@ class Run:
         active = self.active_decisions()
         below = self.not_suggested()
         lines += ["", f"Similar spellings were suggested from {self._threshold:.2f} alike (0 to 1)."]
+        left_out = st.findings.similar.numbers_only
+        if left_out:
+            lines.append(numbers_only_line(left_out))
         lines += ["", f"Your decisions: {len(active)}"]
         for position, e in enumerate(active, 1):                 # the number the screen shows; the log number is added when it differs
             lines.append("")
@@ -1684,7 +1697,9 @@ class Run:
             for item_id, sig, value, kind in parts:
                 fst = fork._state()
                 found = next((it for it in fst.findings.items if it.id == item_id), None)
-                if found is None:
+                if found is None and kind == "SimilarPair" and len(e.names) == 2 and vv.differ_only_in_numbers(e.names[0][0], e.names[1][0]):
+                    why, ok = "the two ids differ only in their numbers: they are not suggested as one id", False
+                elif found is None:
                     why, ok = "its values are not found again (a file changed, or an earlier choice changed them)", False
                 elif _signature(found.payload) != sig:
                     why, ok = "the item has other values now (a new member or a new value): it is asked again", False

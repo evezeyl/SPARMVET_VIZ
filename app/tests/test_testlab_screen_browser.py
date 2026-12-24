@@ -102,7 +102,7 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
     # 2 Automatic: counts, each opens its list
     expect(page.locator(".spv-tl-centre")).to_contain_text("Cleaned automatically: 2 spaces at the ends of cells, 1 invisible marker at the start of the file, 1 empty line. Nothing else changed.")
     page.locator(".spv-tl-details summary:visible", has_text="spaces at the ends").click()
-    expect(page.locator(".spv-tl-table:visible")).to_contain_text("S002")
+    expect(page.locator(".spv-tl-table:visible")).to_contain_text("Saac")
 
     # 3 Inside values: kinds offered ticked
     page.click(".spv-tl-node:has-text('3 Inside')")
@@ -165,11 +165,11 @@ def test_the_whole_path_from_files_to_the_downloaded_copies(tl_page: Page, tmp_p
         meta = list(csv.reader(io.StringIO(zf.read("metadata.tsv").decode("utf-8")), delimiter="\t"))
         amr = list(csv.reader(io.StringIO(zf.read("amr.tsv").decode("utf-8")), delimiter="\t"))
     # what she decided, written here from the invented set, not read back from the screen: the first choice of each item
-    assert meta == [["sample_id", "country", "year"], ["S001", "NO", "2021"], ["S002", "NO", "2021"], ["S003", "SE", "2022"], ["S004", "SE", "2022"], ["S005", "DK", "2022"],
-                    ["S006", "DK", "2023"], ["S007", "NO", "2023"], ["S008", "NO", "2023"]]
-    assert amr == [["sample_id", "drug", "mic", "city"], ["S001", "ampicillin", "0.5", "Troms\u00f8"], ["S002", "ampicillin", "1.5", "Oslo"], ["S003", "ampicillin", "2.0", "Oslo"],
-                   ["S004", "tetracycline", "0.25", "\u00c5lesund"], ["S005", "tetracycline", "0.5", "Bergen"], ["S006", "tetracycline", "1.0", "Bergen"],
-                   ["S007", "ampicillin", "0.5", "Troms\u00f8"], ["S008", "ampicillin", "1.0", "A B"]]
+    assert meta == [["sample_id", "country", "year"], ["Saab", "NO", "2021"], ["Saac", "NO", "2021"], ["Saad", "SE", "2022"], ["Saae", "SE", "2022"], ["Saaf", "DK", "2022"],
+                    ["Saag", "DK", "2023"], ["Saah", "NO", "2023"], ["Saai", "NO", "2023"]]
+    assert amr == [["sample_id", "drug", "mic", "city"], ["Saab", "ampicillin", "0.5", "Troms\u00f8"], ["Saac", "ampicillin", "1.5", "Oslo"], ["Saad", "ampicillin", "2.0", "Oslo"],
+                   ["Saae", "tetracycline", "0.25", "\u00c5lesund"], ["Saaf", "tetracycline", "0.5", "Bergen"], ["Saag", "tetracycline", "1.0", "Bergen"],
+                   ["Saah", "ampicillin", "0.5", "Troms\u00f8"], ["Saai", "ampicillin", "1.0", "A B"]]
     assert _sha(page.files.values()) == page.before, "her files are byte-identical afterwards"
 
 

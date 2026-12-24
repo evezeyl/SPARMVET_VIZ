@@ -24,6 +24,7 @@ Each stage can be used on its own:
 ### Stage B: Prepare and check files (`test_lab.cleaning`, `test_lab.assistant`)
 - **Input**: text files and the tabs you tick of Excel workbooks, checked together.
 - **Process**: the checks suggest (unusual spaces, ids that look alike or are missing from a file, similar spellings); you decide; corrected copies are written with a record of every change. Your files are not changed.
+- **Numbers**: two ids that differ only in their numbers (`sample_001`, `sample_002`) are never suggested as one id, here or in HOME's warning. The screen says how many pairs were left out. An id with no match in the metadata is still reported.
 
 To correct a file, add it again under the same name: the new file replaces the old one, and the line under the button names any choice that no longer fits it.
 
@@ -35,9 +36,9 @@ To correct a file, add it again under the same name: the new file replaces the o
 - **Same input, same choices and same seed give the same files.** A record file (`dummy_data.yaml`, no real value) says what was done. The id map (real id, fake id) holds real ids, so it is written only when you ask (`--keep-id-map`) and kept with your real data; a later run reads it (`--ids-from`) so a new file gets the same fake ids.
 - **Command**: `python -m test_lab.dummy FILE [FILE ...] --out-dir DIR --id-column FILE COLUMN [--group FILE COL COL] [--invent FILE COL] [--lines FILE N] [--seed N] [--keep-id-map] [--ids-from MAP] [--dry-run]` (`--help` explains each option). The same function is behind the **Dummy data** section of TEST_LAB.
 
-### Stage D: Anonymise (`test_lab.anonymiser`)
 In the **Dummy data** and **Anonymise** sections of TEST_LAB the download closes after any change of a setting or a file, with the line "Something was changed. Run it again to get the files." It stays closed until you run the tool again, also when you put the setting back.
 
+### Stage D: Anonymise (`test_lab.anonymiser`)
 Replaces the ids of a set of prepared copies by codes and writes a mapping file. It is a pseudonymiser: the other columns are not changed.
 
 ## GUI Integration (shipped)

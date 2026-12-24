@@ -870,7 +870,9 @@ class PrepareModel:
         stop = self.similar_stop()
         if stop:
             return stop
-        return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions)
+        left_out = run.numbers_only()
+        return words.read_summary(len(run.sources), self.automatic_text(), len(run.panel), counts.open_items, counts.decisions,
+                                  assistant.numbers_only_line(left_out) if left_out else "")
 
     # ---- the items (step 4) ---------------------------------------------------------------------------------------------------
     def open_numbers(self) -> list[int]:

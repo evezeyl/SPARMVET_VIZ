@@ -373,7 +373,8 @@ class SimilarPair:
 class Similar:
     """The similar spellings: `pairs`, how many pairs were looked at, and `skipped` (a plain sentence) when there were too many to compare. A check that is not made is never passed over
     (item 339): the run then STOPS and nothing can be written. For that the stop carries what the screen says: `cap` (the pairs the check looks at), `unmatched` (for each table, how many of
-    its ids are missing from at least one other table), `ids` (how many different ids there are in all) and `candidates` (how many of them are missing from some table)."""
+    its ids are missing from at least one other table), `ids` (how many different ids there are in all) and `candidates` (how many of them are missing from some table).
+    `numbers_only`: how many pairs are alike enough but differ only in their numbers and so are not suggested (item 473)."""
     pairs: tuple[SimilarPair, ...] = ()
     compared: int = 0
     skipped: Optional[str] = None
@@ -381,6 +382,7 @@ class Similar:
     unmatched: tuple[tuple[str, int], ...] = ()
     ids: int = 0
     candidates: int = 0
+    numbers_only: int = 0
 
 
 @dataclass(frozen=True)
@@ -701,9 +703,10 @@ def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Map
         return SimilarMember(v, vv.spelled(v), tuple(sorted(found_in[v])), tuple(sorted(universe - found_in[v])), tuple(sorted(ids[v])))
     offered = {(a.table, a.side, a.text) for a in affixes.find(ids_by_table or {}) if not a.blocked}
     pairs = {(p.first, p.second): SimilarPair(_hash("similar", p.first, p.second), member(p.first), member(p.second), p.ratio, p.differ_by_one) for p in result.pairs}
-    for m in mismatches.find(found_in, group_of, offered):
+    numbers_only = set(result.numbers_only)
+    for m in mismatches.find(found_in, group_of, offered, numbers_only):
         pairs[(m.first, m.second)] = SimilarPair(_hash("similar", m.first, m.second), member(m.first), member(m.second), pair_ratio(m.first, m.second), False, m.why, m.several)
-    return Similar(tuple(pairs.values()), result.compared)
+    return Similar(tuple(pairs.values()), result.compared, numbers_only=len(numbers_only))
 
 
 def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id", similar_cap: Optional[int] = None,

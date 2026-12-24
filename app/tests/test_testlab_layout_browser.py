@@ -223,7 +223,7 @@ def test_a_decision_shows_what_it_settled_in_the_right_card_and_undo_brings_it_b
     right = page.locator("#audit_sidebar")
     expect(right.locator(".spv-tl-rightcard")).to_have_count(1)
     expect(right).to_contain_text("Decisions made: 1.")
-    expect(right.locator(".spv-tl-decision")).to_contain_text("1. s008 becomes S008")
+    expect(right.locator(".spv-tl-decision")).to_contain_text("1. saai becomes Saai")
     right.locator(".spv-tl-settled summary").click()                                               # foldable: more than two items
     expect(right.locator(".spv-tl-settled li")).to_have_count(7)
     undo = right.locator("button:has-text('Undo')")

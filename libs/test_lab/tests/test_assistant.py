@@ -118,8 +118,8 @@ def mixed_set(tmp_path):
     """A metadata file (UTF-8, CRLF, an empty line, end spaces, a zero-width space that makes a repeat) and a data file (Windows-1252, semicolons, a quoted line break)."""
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", tsv(["sample_id", "country"], ["S010", "Norway "], [], ["S1" + ZW, "NO"], ["S1 ", "no"], ["s2", "Tromsø"], end="\r\n"))
-    amr = put(d, "amr.csv", 'sample_id;gene\nS010;blaA\ns010;"x\ny"\nS2;"g""1"\n', encoding="cp1252")
+    meta = put(d, "meta.tsv", tsv(["sample_id", "country"], ["Saba", "Norway "], [], ["S1" + ZW, "NO"], ["S1 ", "no"], ["s2", "Tromsø"], end="\r\n"))
+    amr = put(d, "amr.csv", 'sample_id;gene\nSaba;blaA\nsaba;"x\ny"\nS2;"g""1"\n', encoding="cp1252")
     return d, [src(meta, is_metadata=True), src(amr, "windows-1252", ";")], {"meta.tsv": meta, "amr.csv": amr}
 
 
@@ -146,9 +146,9 @@ def test_no_silent_change_the_independent_applier_gives_every_copy_byte_for_byte
     decide_mixed(run)
     proof(run, tmp_path / "out", originals)
     meta = (tmp_path / "out" / "meta.tsv").read_text(encoding="utf-8")
-    assert meta == "sample_id\tcountry\nS010\tNorway\nS1\tNO\ns2\tTromsø\n"          # the metadata's form is offered first
+    assert meta == "sample_id\tcountry\nSaba\tNorway\nS1\tNO\ns2\tTromsø\n"          # the metadata's form is offered first
     amr = (tmp_path / "out" / "amr.tsv").read_bytes()
-    assert amr == b'sample_id\tgene\nS010\tblaA\nS010\tx y\ns2\t"g""1"\n'
+    assert amr == b'sample_id\tgene\nSaba\tblaA\nSaba\tx y\ns2\t"g""1"\n'
 
 
 def test_the_applier_fails_when_a_change_is_not_logged_or_logged_wrong(tmp_path):
@@ -362,8 +362,8 @@ def test_no_copy_while_one_item_is_open_field_items_included(tmp_path):
 def test_keep_separate_and_not_the_same_count_as_decisions(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", tsv(["id"], ["S001"], ["S002"], ["S010"]))
-    data = put(d, "data.tsv", tsv(["id"], ["S011"], ["S002"], ["s010"]))
+    meta = put(d, "meta.tsv", tsv(["id"], ["Saab"], ["Saac"], ["Saba"]))
+    data = put(d, "data.tsv", tsv(["id"], ["Sabb"], ["Saac"], ["saba"]))
     run = Run([src(meta, id_column="id", is_metadata=True), src(data, id_column="id")], clock=TICK)
     similar = [i for i in run.open_items() if i.category == "similar"]
     assert similar, "a similar spelling is always listed (D-1193)"
@@ -371,7 +371,7 @@ def test_keep_separate_and_not_the_same_count_as_decisions(tmp_path):
     decide_all(run)
     assert run.refusal() is None
     proof(run, tmp_path / "out", {"meta.tsv": meta, "data.tsv": data})
-    assert copy_cells(tmp_path / "out" / "data.tsv")[1] == [("S011",), ("S002",), ("s010",)]
+    assert copy_cells(tmp_path / "out" / "data.tsv")[1] == [("Sabb",), ("Saac",), ("saba",)]
 
 
 def test_an_item_whose_values_change_after_its_decision_is_asked_again(tmp_path):
@@ -400,20 +400,20 @@ def test_an_item_whose_values_change_after_its_decision_is_asked_again(tmp_path)
 def test_use_rewrites_every_member_in_every_file_and_the_id_change_table_gives_the_rematch(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", tsv(["sid", "c"], ["S010", "a"], ["S2", "b"]))
-    data = put(d, "data.tsv", tsv(["key", "g"], ["s010 ", "x"], ["s010", "y"], ["S2", "z"]))
+    meta = put(d, "meta.tsv", tsv(["sid", "c"], ["Saba", "a"], ["S2", "b"]))
+    data = put(d, "data.tsv", tsv(["key", "g"], ["saba ", "x"], ["saba", "y"], ["S2", "z"]))
     run = Run([src(meta, id_column="sid", is_metadata=True), src(data, id_column="key")], clock=TICK)
     (group,) = [i for i in run.open_items() if i.category == "group_strong"]
-    assert group.payload.suggestions[0].value == "S010"            # the metadata's form first
-    run.decide(group.id, assistant.USE, value="S010")
+    assert group.payload.suggestions[0].value == "Saba"            # the metadata's form first
+    run.decide(group.id, assistant.USE, value="Saba")
     decide_all(run)
     out = tmp_path / "out"
     proof(run, out, {"meta.tsv": meta, "data.tsv": data})
     ids = list(csv.DictReader(open(out / "id_changes.tsv", encoding="utf-8", newline=""), delimiter="\t"))
     assert [(r["file"], r["column"], r["id_before"], r["id_after"], r["lines"]) for r in ids] == [
-        ("data.tsv", "key", "s010", "S010", "3"), ("data.tsv", "key", "s010 ", "S010", "2")]
+        ("data.tsv", "key", "saba", "Saba", "3"), ("data.tsv", "key", "saba ", "Saba", "2")]
     rematch = {r["id_after"] for r in ids}
-    assert rematch == {"S010"}
+    assert rematch == {"Saba"}
 
 
 def test_a_field_choice_stays_in_its_column(tmp_path):
@@ -565,13 +565,13 @@ def test_undo_reverts_a_later_decision_that_named_a_value_only_it_made(tmp_path)
 def test_unticking_a_fix_reverts_the_decisions_that_named_its_fixed_values(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", tsv(["id"], ["S010" + ZW], ["S2"]))
-    data = put(d, "data.tsv", tsv(["id"], ["s010"], ["S2"]))
+    meta = put(d, "meta.tsv", tsv(["id"], ["Saba" + ZW], ["S2"]))
+    data = put(d, "data.tsv", tsv(["id"], ["saba"], ["S2"]))
     run = Run([src(meta, id_column="id", is_metadata=True), src(data, id_column="id")], clock=TICK)
     run.accept_fixes()
     (group,) = [i for i in run.open_items() if i.category == "group_strong"]
-    assert {m.value for m in group.payload.group.members} == {"S010", "s010"}
-    dec = run.decide(group.id, assistant.USE, value="S010")
+    assert {m.value for m in group.payload.group.members} == {"Saba", "saba"}
+    dec = run.decide(group.id, assistant.USE, value="Saba")
     run.undo_fix("zero_width")
     added = run.accept_fixes(ticked=[])
     assert added.action == "fixes"
@@ -660,8 +660,8 @@ def test_reuse_refused_when_the_run_changed_since_the_plan_and_a_record_is_check
 def test_not_the_same_is_not_offered_again_after_reuse(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", tsv(["id"], ["S001"], ["S002"]))
-    data = put(d, "data.tsv", tsv(["id"], ["S011"], ["S002"]))
+    meta = put(d, "meta.tsv", tsv(["id"], ["Saab"], ["Saac"]))
+    data = put(d, "data.tsv", tsv(["id"], ["Sabb"], ["Saac"]))
     sources = [src(meta, id_column="id", is_metadata=True), src(data, id_column="id")]
     first = Run(sources, clock=TICK)
     pairs = [i for i in first.open_items() if i.category == "similar"]
@@ -817,10 +817,10 @@ def test_a_set_with_too_many_ids_to_compare_stops_the_run_and_nothing_is_written
 def test_a_repeat_made_by_a_merge_names_the_decision_and_not_the_end_spaces(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", "id\tc\nS001\ta\ns001\tb\nS2\tc\n")
+    meta = put(d, "meta.tsv", "id\tc\nSaab\ta\nsaab\tb\nS2\tc\n")
     run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
     (group,) = [i for i in run.open_items() if i.category.startswith("group")]
-    entry = run.decide(group.id, assistant.USE, value="S001")
+    entry = run.decide(group.id, assistant.USE, value="Saab")
     (rep,) = [i for i in run.open_items() if i.category == "repeat"]
     assert rep.payload.created_by == ("decision",) and rep.payload.decisions == (entry.number,)
 
@@ -828,10 +828,10 @@ def test_a_repeat_made_by_a_merge_names_the_decision_and_not_the_end_spaces(tmp_
 def test_a_repeat_made_by_the_end_spaces_and_then_a_merge_names_both(tmp_path):
     d = tmp_path / "in"
     d.mkdir()
-    meta = put(d, "meta.tsv", "id\tc\nS001\ta\nS001 \tb\ns001\tc\nS2\tc\n")
+    meta = put(d, "meta.tsv", "id\tc\nSaab\ta\nSaab \tb\nsaab\tc\nS2\tc\n")
     run = Run([src(meta, id_column="id", is_metadata=True)], clock=TICK)
     (group,) = [i for i in run.open_items() if i.category.startswith("group")]
-    entry = run.decide(group.id, assistant.USE, value="S001")
+    entry = run.decide(group.id, assistant.USE, value="Saab")
     (rep,) = [i for i in run.open_items() if i.category == "repeat"]
     assert rep.payload.lines == (2, 3, 4)
     assert rep.payload.created_by == ("trim", "decision") and rep.payload.decisions == (entry.number,)
@@ -839,7 +839,7 @@ def test_a_repeat_made_by_the_end_spaces_and_then_a_merge_names_both(tmp_path):
 
 # --- how alike two spellings are before they are suggested (D-1193; the value the user sets) -----------------------------------------
 
-NEAR, FAR, CLOSE = "ALPHA-12345", "ALPHA-12999", "QLPHAX-12345"      # 0.73 alike to NEAR, and 0.87 alike to NEAR
+NEAR, FAR, CLOSE = "ALPHA-abcde", "ALPHA-abjjj", "QLPHAX-abcde"      # 0.73 alike to NEAR, and 0.87 alike to NEAR
 
 
 def near_set(tmp_path, *extra):

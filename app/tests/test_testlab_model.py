@@ -153,8 +153,8 @@ def test_an_excel_file_is_read_by_sheet(tmp_path):
     one = book.active
     one.title = "isolates"
     one.append(["sample_id", "mic"])
-    one.append(["S001", 0.5])
-    one.append(["S002 ", 1.0])
+    one.append(["Saab", 0.5])
+    one.append(["Saac ", 1.0])
     two = book.create_sheet("notes")
     two.append(["text"])
     two.append(["nothing here"])
@@ -248,7 +248,7 @@ def test_a_set_with_nothing_to_decide_can_be_written_at_once(tmp_path):
     assert all(a.count == 0 for a in m.automatic())
     m.write()
     with zipfile.ZipFile(io.BytesIO(m.zip_bytes())) as zf:
-        assert _tsv(zf, "data.tsv") == [["sample_id", "value"], ["S001", "1"], ["S002", "2"], ["S003", "3"]]
+        assert _tsv(zf, "data.tsv") == [["sample_id", "value"], ["Saab", "1"], ["Saac", "2"], ["Saad", "3"]]
 
 
 # ---------------------------------------------------------------------------------------------------- write, undo, the copy
@@ -298,7 +298,7 @@ def test_the_written_copy_read_again_holds_what_was_decided(tmp_path):
             break
         by_key = {b.key: b for b in view.buttons}
         if view.title.startswith("Only capitals"):
-            key = next(k for k, b in by_key.items() if b.label.startswith("Use S008"))
+            key = next(k for k, b in by_key.items() if b.label.startswith("Use Saai"))
         elif view.title.startswith("A whole column"):
             key = "convert"
         elif view.title.startswith("A repeated id"):
@@ -317,9 +317,9 @@ def test_the_written_copy_read_again_holds_what_was_decided(tmp_path):
     assert not raw_meta.startswith(b"\xef\xbb\xbf"), "the byte-order mark is gone"
     ids = [row[0] for row in meta[1:]]
     assert all(i == i.strip() for i in ids), "the spaces at the ends are gone"
-    assert ids.count("S007") == 1, "the repeated id was kept once, by the decision"
-    assert "S008" in ids and "s008" not in [row[0] for row in amr[1:]], "the look-alike ids were joined as decided"
-    assert [row[0] for row in amr[1:]].count("S008") == 1
+    assert ids.count("Saah") == 1, "the repeated id was kept once, by the decision"
+    assert "Saai" in ids and "saai" not in [row[0] for row in amr[1:]], "the look-alike ids were joined as decided"
+    assert [row[0] for row in amr[1:]].count("Saai") == 1
     mic = [row[2] for row in amr[1:]]
     assert "0.5" in mic and all("," not in v for v in mic), "the decimal commas became dots, as decided"
     assert any(row[1] == "SE" for row in meta[1:]), "the invisible marker inside a value was removed"
@@ -422,7 +422,7 @@ def test_the_record_has_a_blank_line_between_decisions_and_each_has_its_log_numb
 
 
 # --- how alike two spellings must be (items 413 and 414) ---------------------------------------------------------------------------
-NEAR_IDS = ("ALPHA-12345", "ALPHA-12999")          # 0.73 alike: suggested from 0.7, not from 0.75
+NEAR_IDS = ("ALPHA-abcde", "ALPHA-abjjj")          # 0.73 alike: suggested from 0.7, not from 0.75
 
 
 def _near(tmp_path) -> PrepareModel:
@@ -472,7 +472,7 @@ def test_a_leave_it_is_kept_and_listed_when_its_question_goes_with_the_value(tmp
     folder = tmp_path / "three"
     folder.mkdir()
     (folder / "meta.tsv").write_text(f"sample_id\n{NEAR_IDS[0]}\nzz\n", encoding="utf-8")
-    (folder / "data.tsv").write_text(f"sample_id\n{NEAR_IDS[1]}\nQLPHAX-12345\nzz\n", encoding="utf-8")
+    (folder / "data.tsv").write_text(f"sample_id\n{NEAR_IDS[1]}\nQLPHAX-abcde\nzz\n", encoding="utf-8")
     m = _model(tmp_path)
     for name in ("meta.tsv", "data.tsv"):
         m.add_path(folder / name)
@@ -483,8 +483,8 @@ def test_a_leave_it_is_kept_and_listed_when_its_question_goes_with_the_value(tmp
     m.set_metadata("meta.tsv")
     m.check()
     view = m.item_view()                                             # the closer pair comes first: take the data spelling
-    assert "QLPHAX-12345" in str(view)
-    m.press(view.item_id, next(b for b in view.buttons if b.label.startswith("Use QLPHAX-12345 for")).key)
+    assert "QLPHAX-abcde" in str(view)
+    m.press(view.item_id, next(b for b in view.buttons if b.label.startswith("Use QLPHAX-abcde for")).key)
     lost = m.item_view()
     assert lost.title == words.TITLE_LOST
     m.press(lost.item_id, lost.buttons[0].key)

@@ -30,7 +30,7 @@ is empty (nothing but invisible characters and spaces) is not grouped, as a miss
 `RULES_VERSION` number; the length of the group id (10 hex characters).
 
 # @deps
-# provides: function:variant_groups, function:similar_pairs, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
+# provides: function:variant_groups, function:similar_pairs, function:differ_only_in_numbers, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
 # consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/utils/src/utils/id_completion.py, libs/utils/tests/test_value_variants.py, libs/utils/tests/test_lookalike_kinds.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md (6.1), .claude/knowledge/decision_ledger.md (D-1161)
 # @end_deps
@@ -47,7 +47,7 @@ from functools import lru_cache
 from typing import Callable, Collection, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # Bumped when a key function, a kind or the order of the kinds changes; written in every decision record beside unicodedata.unidata_version.
-RULES_VERSION = 4
+RULES_VERSION = 5
 
 # strongest first
 INVISIBLE_OR_FORM = "invisible_or_form"
@@ -240,17 +240,32 @@ class SimilarFound:
 
 @dataclass(frozen=True)
 class SimilarResult:
-    """`pairs` strongest ratio first; `compared` is how many pairs were looked at; `skipped` is a plain sentence when there were too many to compare (then no pair is given)."""
+    """`pairs` strongest ratio first; `compared` is how many pairs were looked at; `skipped` is a plain sentence when there were too many to compare (then no pair is given).
+    `numbers_only` are the pairs that are alike enough but differ only in their numbers, so they are not offered (item 473); each is `(first, second)`, sorted."""
     pairs: Tuple[SimilarFound, ...] = ()
     compared: int = 0
     skipped: Optional[str] = None
+    numbers_only: Tuple[Tuple[str, str], ...] = ()
+
+
+_DIGIT_RUN = re.compile(r"\d+")
+
+
+def differ_only_in_numbers(first: str, second: str) -> bool:
+    """True when the two ids are written the same except for the numbers in them (`sample_2023_001`, `sample_2023_002`): two different things, never offered as one id
+    (item 473). The same number written differently (`S1`, `S01`) is not this case: the numbers are equal, and the kind "leading zeros" says it."""
+    a, b = cleaned(first), cleaned(second)
+    if _DIGIT_RUN.sub("\0", a) != _DIGIT_RUN.sub("\0", b):
+        return False
+    return [n.lstrip("0") for n in _DIGIT_RUN.findall(a)] != [n.lstrip("0") for n in _DIGIT_RUN.findall(b)]
 
 
 def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[str], group_of: Optional[Mapping[str, Collection[str]]] = None,
                   threshold: Optional[float] = None, cap: Optional[int] = None) -> SimilarResult:
     """The similar spellings: ids that are missing from at least one file (table) of the set, against the ids of the other files; the measure is `difflib`'s ratio of
     the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair of two ids that are both present in
-    every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered. Only ids with no match in another file
+    every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered, and neither is a pair that differs only in
+    its numbers (`differ_only_in_numbers`; it is listed in `numbers_only`). Only ids with no match in another file
     are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
 
     `found_in` maps each value to the files (tables) it is in; `universe` is every file of the set. With fewer than two files nothing is compared. This is the one
@@ -271,7 +286,7 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
     key1 = {v: cleaned(v) for v in values}
     key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
     cand_set = set(candidates)
-    out, compared = [], 0
+    out, compared, numbers_only = [], 0, []
     for c in candidates:
         sm = difflib.SequenceMatcher(None, autojunk=False)
         sm.set_seq2(key1[c])
@@ -297,12 +312,15 @@ def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[
                 ratio = max(ratio, tok.ratio())
             if ratio >= threshold:
                 first, second = sorted((c, o))
+                if differ_only_in_numbers(first, second):
+                    numbers_only.append((first, second))
+                    continue
                 out.append((ratio, first, second))
     found = []
     for ratio, first, second in sorted(out, key=lambda x: (-x[0], x[1], x[2])):
         one = len(first) == len(second) and sum(1 for x, y in zip(first, second) if x != y) == 1
         found.append(SimilarFound(first, second, round(ratio, 4), one))
-    return SimilarResult(tuple(found), compared)
+    return SimilarResult(tuple(found), compared, numbers_only=tuple(sorted(numbers_only)))
 
 
 # Excel turns a name such as `SEPT2` or `MARCH1` into a date and shows it as `2-Sep` or `1-Mar` (a date format with a day and a month and no year). Month names in English

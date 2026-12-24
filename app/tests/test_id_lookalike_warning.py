@@ -35,7 +35,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysi
 ZW = "\u200b"
 NFD = "A\u030a7"
 NFC = "\u00c57"
-META = ["S010", "S-009", "S01", "S001", "S011", "2-Sep", NFC]
+META = ["S010", "S-009", "S01", "S001", "Sx01", "2-Sep", NFC]
 AMR = ["s010", "S009", "S001", NFD]
 
 
@@ -259,3 +259,15 @@ def test_other_words_for_the_same_kinds_and_members_still_count_as_read(tmp_path
     run = run_of(report)
     read_once(tmp_path, run)
     assert status(tmp_path, run).read and content_fingerprint(run) == lookalike_fingerprint(ids)
+
+
+# ---- item 473: ids that differ only in their numbers
+
+def test_an_id_with_no_match_that_differs_only_in_its_numbers_is_reported_and_no_similar_one_is_offered(tmp_path):
+    _, _, report = the_world(tmp_path, tables={"A": ["VET-2023-001", "VET-2023-002"]}, metadata=["VET-2023-001", "VET-2023-003"])
+    table = next(t for t in report.tables if t.table == "A")
+    assert table.not_in_metadata == ("VET-2023-002",)
+    assert report.lookalikes == ()
+    lines = "\n".join(warning_lines(run_of(report), False))
+    assert "A: 1 id(s) are not in the metadata." in lines and "similar" not in lines.lower()
+    assert "VET-2023-002" in "\n".join(report_lines(report))
