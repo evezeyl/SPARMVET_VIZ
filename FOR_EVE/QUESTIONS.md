@@ -1349,6 +1349,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **507 (2026-12-24) Old studies list, the five questions at the end of `tmpAI/reports/old_studies_481.md` (coordinator 48).** Her answers: (1) the working records that open tasks name stay until those tasks are done; then a new hygiene turn makes sure everything still current is clear and documented, and the outdated is removed. (2) The whole picture and lineage scope studies are removed. (3) The built reports of the final reports folder may go, if we have no more use for them. (4) The idea of a separate list of excluded samples is dropped. (5) The list of future features may be added to the future page she keeps.
 
+**508 (2026-12-24) The list of old studies and pages is accepted as written (coordinator 48), and a thorough cleaning is ordered.** Her words as decided: the uncertain points of the report are verified now; we need to know, for the studies, what has been implemented and what has not; the coordinator may run several hygiene tasks to clean this. READING, flagged: before any removal, each study gets a short status per finding (built and checked in the code, planned in a named task, dropped by a decision, or none of these), folders judged only by name are read, and what is none of these comes to her as one list.
+
 
 
 
