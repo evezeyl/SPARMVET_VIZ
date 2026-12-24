@@ -1,3 +1,5 @@
+Replaced on 2026-12-24 (FOR_EVE item 487) by `.claude/rules/rules_verification_testing.md` section 3. Not current.
+
 ---
 description: Unified Workflow for Viz Factory Layer Output Testing
 ---

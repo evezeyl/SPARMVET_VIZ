@@ -28,13 +28,8 @@ pip install -e libs/ingestion
 
 ## Tests
 
-This library has no pytest-discoverable tests today — `libs/ingestion/tests/` holds two
-standalone CLI scripts, not `test_*.py` files. Run the integrity suite directly
-(`rules_verification_testing.md §1`):
-
 ```bash
-PYTHONPATH=. .venv/bin/python libs/ingestion/tests/ingestion_integrity_suite.py \
-  --output_dir tmpAI/ingestion/
+PYTHONPATH=. .venv/bin/python -m pytest libs/ingestion/tests -q
 ```
 
 ## Debug CLI

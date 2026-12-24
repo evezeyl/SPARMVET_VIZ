@@ -132,10 +132,10 @@ def find_project_root(start: Path) -> Path:
     return start
 
 
-def should_skip(path: Path) -> bool:
+def should_skip(path: Path, project_root: Path) -> bool:
     if path.name in SKIP_FILES:
         return True
-    for part in path.parts:
+    for part in path.relative_to(project_root).parts:
         if part in SKIP_DIRS:
             return True
     return False
@@ -199,7 +199,7 @@ def scan(project_root: Path) -> list[dict]:
         if not base.exists():
             continue
         for py_file in sorted(base.rglob("*.py")):
-            if should_skip(py_file):
+            if should_skip(py_file, project_root):
                 continue
             violations += scan_file(py_file, project_root)
     return violations

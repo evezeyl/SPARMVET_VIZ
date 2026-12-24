@@ -598,7 +598,8 @@ Spec: `.claude/design/recipe_format_spec.md`. The recipe session owns these; the
 > 2 items done 2026-12-17, moved to tasks_archive_2026_12.md (task-cleaning)
 - [ ] **CONFIG-IRIDA-CHECK-1** (evezeyl/SPARMVET_VIZ#28) `[opus/medium]`: check ADR-048's IRIDA token assumption with someone who knows IRIDA before the IRIDA connector is built.
 
-- [ ] **AUDITS-REACTIVATE-1** `[sonnet/medium]`: the automatic audits are paused since 2026-11-13 (Eve; see the banner of `.claude/workflows/schedule_commands.md`). After the refactor: re-check every routine of `audit_routine_registry.md` against the new code (several test the old HOME, the recipe shapes and the flag matrix), repair or retire each, run `./scripts/systemd/install.sh`, and triage the first reports. `run_audits.sh` also switches the branch to `dev`: decide if that stays.
+- [ ] **AUDITS-REACTIVATE-1** `[sonnet/medium]`: the automatic audits are paused since 2026-11-13 (Eve; `.claude/workflows/audits.md`). After the refactor: re-check each audit of `scripts/run_audits.sh` against the new code (several test the old HOME, the recipe shapes and the flag matrix), repair or retire each, run `./scripts/systemd/install.sh`, and triage the first reports.
+- [ ] **AUDIT-LIMITS-1** `[sonnet/low]` (review of 2026-12-24, B5): `scripts/audit_hardcoded_config.py` does not scan `assets/scripts`; `scripts/audit_task_drift.py` does not check `testing/` or `release/` paths; `scripts/run_audits.sh` ends with exit 0 when an audit script crashed; `app/tests/test_audits_find_planted_faults.py` cannot fail for the relative-import rule of `audit_cross_lib.py`; with `status.showUntrackedFiles=no` the runner may miss new files (not tried). Also `.claude/rules/rules_viz_factory.md` section 3 names `viz_factory_integrity_suite.py`, which does not exist.
 
 ---
 
@@ -912,7 +913,7 @@ Demo goal (D-0228, her words: "Id like to have something good as soon as possibl
 > Status: COMPLETED. 1 done items moved to: `.claude/tasks/tasks_archive_tasks_2026_11_17.md` (AUDIT-LOGS-2026-11-17)
 - [ ] **AUDIT-PLAN-FORMAT-1** `[haiku/low]` [AUDIT] — `audit_changelog` and `audit_phase_order` check 0 phases because the plan file has no "Phase" headers; the two checks pass without checking anything. Decide with Eve whether to adapt the two scripts to the plan format or retire them from the registry — from audit_changelog_2026-11-17.md, audit_phase_order_2026-11-17.md
   - **Waits for (wave 2):** adapt the two audit scripts to the plan format, or retire them.
-- [ ] **AUDIT-SCRIPTS-REPAIR-1** `[sonnet/low]` (survey of 2026-12-19): `scripts/audit_package_deps.py` calls `pip`, which the environment does not have (use `uv pip`); `scripts/audit_parity_coverage.py` reads 3 of the 68 registered actions and passes; `scripts/audit_task_drift.py` reports 10 paths, partly because of how it reads the text. A check that passes without checking must fail.
+- [ ] **AUDIT-SCRIPTS-REPAIR-1** `[sonnet/low]` (survey of 2026-12-19): `scripts/audit_package_deps.py` calls `pip`, which the environment does not have (use `uv pip`); `scripts/audit_task_drift.py` reports 10 paths, partly because of how it reads the text. A check that passes without checking must fail.
 - [ ] **AUDIT-FINDINGS-CSS-1** `[sonnet/low]`: `scripts/audit_css_style.py` reports 8 blockers in `config/ui/theme.css`: the green `#1e7e34` is in the rule file (D-1422, provisional), so the script's palette is behind; the font sizes of 10 and 12 px are SVG text, which the rule file allows for the map: teach the script both, then look at what is left.
 - [ ] **AUDIT-FINDINGS-DOCS-1** `[haiku/low]`: `scripts/audit_docs_sync.py` reports 12 paths that do not exist: 3 `documents:` links in rule files (`rules_agent_channel`, `rules_runtime_environment`, `rules_verification_testing`) and 9 in `docs/deployment/release_howto.qmd` and five library READMEs.
 
@@ -1737,7 +1738,7 @@ Deferred by the owner to her own testing (2026-11-20 evening; no ledger line):
 - [tasks_archive_infrastructure.md](archives/tasks_archive_infrastructure.md)
 - [tasks_archive_integration_qa.md](archives/tasks_archive_integration_qa.md)
 - [tasks_archive_viz_factory.md](archives/tasks_archive_viz_factory.md)
-- Older archive and plan files of this folder are indexed in `.claude/INDEX.md`.
+- Older archive and plan files are in `.claude/tasks/archives/` and `.claude/tasks/outdated/`.
 - [tasks_archive_home_audit.md](tasks_archive_home_audit.md) — HOME audit build and the audit redesign, done items (with the wave 2 move of 2026-11-26)
 - [tasks_archive_backlog.md](tasks_archive_backlog.md) — recipe format, configuration and backlog, done items (with the wave 2 move)
 - [tasks_archive_decisions_2026_11_15.md](tasks_archive_decisions_2026_11_15.md), [tasks_archive_tasks_2026_11_16.md](tasks_archive_tasks_2026_11_16.md), [tasks_archive_tasks_2026_11_17.md](tasks_archive_tasks_2026_11_17.md) — done items of those days (with the wave 2 move)

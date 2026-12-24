@@ -1,3 +1,5 @@
+Replaced on 2026-12-24 (FOR_EVE item 487) by `.claude/workflows/audits.md`. Not current.
+
 # Audit Triage Protocol
 
 **Authority:** @dasharch  
@@ -127,7 +129,7 @@ If multiple reports are unprocessed, process them in this priority order:
 4. `audit_recipe_check_*.md` — broken data analysis recipes break the app
 5. `audit_deps_verify_*.md`, `audit_task_drift_*.md` — hygiene
 6. `audit_phase_order_*.md`, `audit_changelog_sync_*.md` — documentation
-7. `audit_docs_sync_*.md`, `audit_library_tests_*.md`, `audit_package_deps_*.md` — lower urgency
+7. `audit_docs_sync_*.md`, `audit_package_deps_*.md` — lower urgency
 
 Triage all of them before starting any implementation work.
 

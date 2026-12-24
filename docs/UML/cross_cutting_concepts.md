@@ -72,7 +72,7 @@ Four rules, found the hard way from real bugs this session traced through `COM-R
 
 Every UI or logic decision reads `bootloader.is_enabled(flag)`. Comparing the app features name
 against a string (`if app_features in ("developer", "qa")`) is a protocol violation: it makes a
-custom combination of flags invisible to the app. Checked by grep in the audit routine registry; the
+custom combination of flags invisible to the app. Checked by grep in the review of the behaviour against the ADRs (`.claude/workflows/audits.md` section 5); the
 `flag` tag in the UML model is checked against the real flag names by `audit_uml_model.py`.
 
 ## The Two-Category Law (ADR-045)

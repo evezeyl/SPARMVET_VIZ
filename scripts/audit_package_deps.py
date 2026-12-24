@@ -326,14 +326,14 @@ def render_report(
         "# Run full smoke tests",
         "PYTHONPATH=. SPARMVET_APP_FEATURES=qa .venv/bin/python -m pytest app/tests/test_shiny_smoke.py -v",
         "# If parity mandate package: run action/component inventory audit",
-        ".venv/bin/python scripts/audit_library_tests.py --lib transformer  # or viz_factory",
+        "PYTHONPATH=. .venv/bin/python assets/scripts/run_capped.py -- .venv/bin/python -m pytest libs/transformer libs/viz_factory -q",
         "```",
         "",
         "## References",
         "- `rules_data_engine.md §5` — Polars Parity Mandate (ADR-035)",
         "- `rules_viz_factory.md §1` — Artist Parity Mandate (ADR-036)",
         "- `rules_verification_testing.md §8` — Playwright smoke testing after updates",
-        "- Routine 11 (Package dependency health) in `.claude/workflows/audit_routine_registry.md`",
+        "- `.claude/workflows/audits.md`",
     ]
 
     return "\n".join(lines)

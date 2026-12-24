@@ -8,7 +8,7 @@ This workflow defines the mandatory process for implementing new plotting compon
 
 ## 1. Specification & Contract
 
-- **Source Material**: Search `EVE_WORK/reference/plotnine_api_context.md` for the component signature and available parameters.
+- **Source Material**: the signature of the component in the installed plotnine (`help(plotnine.<name>)`).
 - **Contract Definition**: Define the `mapping` and `params` dictionary schema for the data analysis recipe.
 
 ## 2. Implementation Phase
@@ -17,22 +17,11 @@ This workflow defines the mandatory process for implementing new plotting compon
 - **Registration**: Use the `@register_plot_component("name")` decorator.
 - **Imports**: Ensure all necessary Plotnine classes are imported in the target file.
 
-## 3. The Artist Law Triplet (Evidence Loop)
+## 3. Tests (Evidence Loop)
 
-No component is complete without an automated triplet test in `libs/viz_factory/tests/test_data/`:
+The component's `yaml_example` is its recipe: `libs/viz_factory/tests/test_every_yaml_example_renders.py` renders and draws it. `test_registry_audit_vs_plotnine.py` and `test_component_plotnine_field.py` check it against plotnine. A behaviour of its own gets a test of its own that can fail. The names with `plotnine_`, `modif_`, `step_` are decided and not built (`rules_viz_factory.md` section 1a).
 
-1. **Data (`{component}_test.tsv`)**: Create a minimal TSV file with synthetic data suited for the component.
-2. **Data analysis recipe (`{component}_test.yaml`)**: Define a data analysis recipe that MUST strictly follow the standards dictated in `[rules_data_analysis_recipe_structure.md](../rules/rules_data_analysis_recipe_structure.md)` and that additionally:
-    - Points to the TSV via a `data_path` key.
-    - Defines the aesthetic `mapping`.
-    - Includes the new component in the `layers` list.
-3. **Artifact Generation**: Run the **Unified Test Runner** from the project root:
-
-    ```bash
-    ./.venv/bin/python libs/viz_factory/tests/debug_runner.py libs/viz_factory/tests/test_data/{component}_test.yaml
-    ```
-
-4. **Verification**: Confirm the high-resolution plot is materialized at `tmp/viz_factory/USER_debug_{component}.png`.
+To look at a plot of a recipe: `libs/viz_factory/tests/debug_gallery.py` (`--help`).
 
 ## 4. Documentation & Task Closure
 
