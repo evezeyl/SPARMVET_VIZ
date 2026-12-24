@@ -1205,6 +1205,8 @@ Questions 1 to 5 of the coordinator's page:
 
 **440 (BLUEPRINT and HOME; rows a plot does not draw, the coordinator's question 4 point 1) :** Her answer (Eve, 2026-12-24): yes. The app never decides what an empty value means: the recipe maker does. BLUEPRINT shows under the plot preview the line and "Show these rows", and the maker changes the recipe (null_values, fill, drop, na_rm); no audit step in BLUEPRINT (added to the places decided on 18 December). HOME in Audit mode: the line, "Show these rows" and the removal button, a step only with a reason, written with a new filter condition "has a value". Export report and Gallery: the sentence only.
 
+**441 (reading data; what an empty cell means) :** Her answer (Eve, 2026-12-24): option B: an empty cell means "no value" only if the recipe says so ("" in null_values); with an empty list it stays an empty text. READING, flagged: our recipes get "" added so that no result changes, and a recipe without it gets a visible warning when its data has empty cells.
+
 
 
 
