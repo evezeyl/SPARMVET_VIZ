@@ -18,7 +18,8 @@ same name is not proof of the same thing, so it is not counted as holding rows a
 
 A FIGURE WHOSE TABLE HAS NO COLUMN OF THE CONDITION (a count, a total) can still count the removed rows, so it is never passed over. On each path back from the figure the first place that has
 the column (by the name the walk proves) is looked at, as it is now (`_nearest_places`): all of them still hold rows the condition removes: the figure may still count them, and it is one of the
-figures to act on; none does: it does not count them; they differ, or a table on the way has a column of that name the walk does not link, cannot be read, or no path holds it: the app cannot
+figures to act on; none does, and every side its rows come from has the column (`_row_parents`: a join can take it from a side that only adds columns):
+it does not count them; else (they differ, a table on the way has a column of that name the walk does not link or cannot be read, no path holds it): the app cannot
 tell, and says so. "May": a step inside the counting table can drop those rows before it counts. No table is built for this: the places of the recipe are read as they are.
 
 The column in a figure's table is the one the lineage walk (`utils.lineage_walk.walk`, the walk of the audit dialog) gives for that figure from the places the condition is written at.
@@ -55,7 +56,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import polars as pl
 
-from utils import value_variants as vv
+from utils import action_names, value_variants as vv
 from utils.filter_values import FilterValueError
 from utils.lineage_records import T1, T2, T3, TICK, Start
 from utils.lineage_walk import LineageError, walk
@@ -127,6 +128,7 @@ class Condition:
     unknown: Tuple[str, ...] = ()           # figures without the column for which the app cannot tell
     short: str = ""
     on_id: bool = False      # the condition is on an entity id column of the recipe, under one of the names it has where it is written
+    read_fault: bool = False      # a read of a table failed: what is said may be different at the next read
 
 
 @dataclass(frozen=True)
@@ -288,7 +290,7 @@ class _NotJudged(Exception):
         self.why = why
 
 
-def _matching(read: Callable[[], Any], params: Dict[str, Any], column: str, id_columns: Sequence[str], faults: Tuple[type, ...]) -> _Matching:
+def _matching(read: Callable[[], Any], params: Dict[str, Any], column: str, id_columns: Sequence[str], faults: Tuple[type, ...], unread: List[bool]) -> _Matching:
     """The rows of one table that the condition would remove, or `_NotJudged` with the reason."""
     try:
         before = read()
@@ -297,6 +299,7 @@ def _matching(read: Callable[[], Any], params: Dict[str, Any], column: str, id_c
             raise _NotJudged(no_column(column))
         total = int(before.select(pl.len()).collect().item())
     except faults:
+        unread.append(True)
         raise _NotJudged(NOT_READ) from None
     try:
         kept = _apply_filter_rows(before, [{**params, "column": column}])
@@ -317,17 +320,18 @@ def _matching(read: Callable[[], Any], params: Dict[str, Any], column: str, id_c
     return _Matching(rows, samples, empty)
 
 
-def _same_name(read: Callable[[], Any], called: Sequence[str], faults: Tuple[type, ...]) -> Optional[str]:
+def _same_name(read: Callable[[], Any], called: Sequence[str], faults: Tuple[type, ...], unread: List[bool]) -> Optional[str]:
     """The first of the names of the condition's column that the table also has, "" when it has none, None when the table cannot be read."""
     try:
         names = read().collect_schema().names()
     except faults:
+        unread.append(True)
         return None
     return next((c for c in called if c in names), "")
 
 
 def _nearest_places(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot: str, place_table: Callable[[str], Any], faults: Tuple[type, ...],
-                    columns_of: Dict[str, Optional[Sequence[str]]], on_id: bool) -> Optional[List[str]]:
+                    columns_of: Dict[str, Optional[Sequence[str]]], on_id: bool, unread: List[bool]) -> Optional[List[str]]:
     """For a figure whose table has no column of the condition: on each path back from it, the first place where the column is (by the name the lineage walk proves there), so that what the figure
     was counted from can be looked at. None when that cannot be told: a table on the way has a column of the same name the walk does not link (a join the app does not follow), cannot be read, or
     no path holds the column, or (for a sample id) a path ends without it at a table that declares a sample id. Any other path with no such column is left out. Only the
@@ -342,10 +346,7 @@ def _nearest_places(graph: RecipeGraph, followed: _Followed, called: Sequence[st
             continue
         seen.add(place)
         if place not in columns_of:
-            try:
-                columns_of[place] = place_table(place).collect_schema().names()
-            except faults:
-                columns_of[place] = None
+            columns_of[place] = _columns(lambda p=place: place_table(p), faults, unread)
         names = columns_of[place]
         if names is None:
             return None
@@ -362,26 +363,81 @@ def _nearest_places(graph: RecipeGraph, followed: _Followed, called: Sequence[st
     return found or None
 
 
+def _columns(read: Callable[[], Any], faults: Tuple[type, ...], unread: List[bool]) -> Optional[Sequence[str]]:
+    """The columns of a table, None when it cannot be read."""
+    try:
+        return read().collect_schema().names()
+    except faults:
+        unread.append(True)
+        return None
+
+
+_JOINS = (action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE)
+
+
+def _row_parents(graph: RecipeGraph, place: str, places: set) -> List[str]:
+    """The places the rows of a place come from. For a joined table: the first table of its `from:`, then by each join step: a left, semi or anti join and the as-of join add columns only; a right
+    join takes its rows from the joined table alone; every other join (inner, full, cross, on conditions) takes them from both. A join with no `how` is an inner join."""
+    above = [p for p in graph.parents(place) if p in places]
+    if len(above) < 2:
+        return above
+    rows = [above[0]]
+    for step in graph.node(place).steps:
+        action = step.get("action")
+        if action not in _JOINS:
+            continue
+        how = "left" if action == action_names.JOIN_ASOF else "inner" if action == action_names.JOIN_WHERE else str(step.get("how") or "inner")
+        other = f"T1:{step.get('right_ingredient')}"
+        if how == "right":
+            rows = [other]
+        elif how not in ("left", "semi", "anti") and other not in rows:
+            rows.append(other)
+    return [p for p in rows if p in places]
+
+
 def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plots: Sequence[str], params: Dict[str, Any], place_table: Callable[[str], Any], id_columns: Sequence[str],
-            faults: Tuple[type, ...]) -> Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]:
+            faults: Tuple[type, ...], written: Sequence[Tuple[str, str]], unread: List[bool]) -> Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]:
     """(counted, clean, unknown) for the figures without the column: counted when every nearest place with the column still holds rows the condition removes, clean when none does, unknown
-    when that cannot be told or when they differ (a count of a join that is not a place of its own: which side it counts is not known)."""
+    when that cannot be told or when they differ (a count of a join that is not a place of its own: which side it counts is not known). A figure is clean only when, besides, every side its rows come
+    from has the column up to its source, or the step is written on the way: a join can take the column from a side that only adds columns, and the rows of the other side are still counted."""
     counted: List[str] = []
     clean: List[str] = []
     unknown: List[str] = []
     on_id = any(c in id_columns for c in called)
     columns_of: Dict[str, Optional[Sequence[str]]] = {}
-    holding: Dict[str, Optional[bool]] = {}
+    holding: Dict[Tuple[str, str], Optional[bool]] = {}
+    carried: Dict[str, bool] = {}
+    of_graph = set(graph.places())
+    applied: Dict[str, str] = dict(written)
+
+    def holds(place: str, column: str) -> Optional[bool]:
+        if (place, column) not in holding:
+            try:
+                holding[(place, column)] = _matching(lambda: place_table(place), params, column, id_columns, faults, unread).rows > 0
+            except _NotJudged:
+                holding[(place, column)] = None
+        return holding[(place, column)]
+
+    def carries(place: str) -> bool:
+        """True when no row without the removed values' column can come through this place: the step is applied here or on every side above, or every source of its rows has the column."""
+        if place not in carried:
+            if place in applied and holds(place, followed.name(place) or applied[place]) is False:
+                carried[place] = True
+            elif above := _row_parents(graph, place, of_graph):
+                carried[place] = all([carries(p) for p in above])
+            else:
+                if place not in columns_of:
+                    columns_of[place] = _columns(lambda p=place: place_table(p), faults, unread)
+                names = columns_of[place] or ()
+                keys = graph.declared_entity_keys(graph.node(place).table) if on_id else ()
+                carried[place] = followed.name(place) in names or any(c in names and c in keys for c in called)
+        return carried[place]
+
     for plot in plots:
-        places = _nearest_places(graph, followed, called, plot, place_table, faults, columns_of, on_id)
-        states: set = set()
-        for place in places or ():
-            if place not in holding:
-                try:
-                    holding[place] = _matching(lambda p=place: place_table(p), params, followed.name(place), id_columns, faults).rows > 0
-                except _NotJudged:
-                    holding[place] = None
-            states.add(holding[place])
+        places = _nearest_places(graph, followed, called, plot, place_table, faults, columns_of, on_id, unread)
+        states = {holds(place, followed.name(place)) for place in places or ()}
+        if states == {False} and not all([carries(p) for p in graph.parents(f"P:{plot}") if p in of_graph]):
+            states = {None}
         (counted if states == {True} else clean if states == {False} else unknown).append(plot)
     return tuple(counted), tuple(clean), tuple(unknown)
 
@@ -403,6 +459,7 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
             out.append(Condition(condition.decision, words, params["column"], skipped=True, short=short))
             continue
         followed = _Followed(graph, plans, condition.written)
+        unread: List[bool] = []
         called = tuple(dict.fromkeys([params["column"], *(c for _, c in condition.written)]))      # the names the condition has where it is written
         holds: List[FigureRows] = []
         not_checked: List[NotChecked] = []
@@ -415,7 +472,7 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
                 if index >= max_figures:      # not read, so nothing can be said of its columns
                     not_checked.append(NotChecked(plot, OVER_FIGURES))
                     continue
-                same = _same_name(lambda p=plot: figure_table(p), called, faults)
+                same = _same_name(lambda p=plot: figure_table(p), called, faults, unread)
                 if same is None:
                     not_checked.append(NotChecked(plot, NOT_READ))
                     continue
@@ -428,9 +485,9 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
                 not_checked.append(NotChecked(plot, OVER_FIGURES))
                 continue
             try:
-                found = _matching(lambda p=plot: figure_table(p), params, column, id_columns, faults)
+                found = _matching(lambda p=plot: figure_table(p), params, column, id_columns, faults, unread)
             except _NotJudged as told:
-                if told.why == no_column(column) and not _same_name(lambda p=plot: figure_table(p), called, faults):
+                if told.why == no_column(column) and not _same_name(lambda p=plot: figure_table(p), called, faults, unread):
                     without.append(plot)
                 else:
                     not_checked.append(NotChecked(plot, told.why))
@@ -439,15 +496,20 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
                 holds.append(FigureRows(plot, column, found.rows, found.samples, found.empty))
             else:
                 clean += 1
-        counted, totals_clean, unknown = _totals(graph, followed, called, without, params, place_table, id_columns, faults)
-        act, no_place = _where_to_act(graph, places, followed, [*(f.plot for f in holds), *counted], params, place_table, id_columns, faults)
+        counted, totals_clean, unknown = _totals(graph, followed, called, without, params, place_table, id_columns, faults, condition.written, unread)
+        act, no_place = _where_to_act(graph, places, followed, [*(f.plot for f in holds), *counted], params, place_table, id_columns, faults, unread)
         out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=any(c in id_columns for c in called),
-                             counted=counted, totals_clean=totals_clean, unknown=unknown))
+                             counted=counted, totals_clean=totals_clean, unknown=unknown, read_fault=bool(unread)))
     return out
 
 
+def storable(conditions: Sequence[Condition]) -> bool:
+    """True when the conditions may be kept until the steps or the data change."""
+    return not any(c.read_fault for c in conditions)
+
+
 def _where_to_act(graph: RecipeGraph, places: Sequence[str], followed: _Followed, holds: Sequence[str], params: Dict[str, Any], place_table: Callable[[str], Any],
-                  id_columns: Sequence[str], faults: Tuple[type, ...]) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
+                  id_columns: Sequence[str], faults: Tuple[type, ...], unread: List[bool]) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
     """(the places where to act, the holding figures with none): for each holding figure, the places it is built from whose table still holds matching rows, without those that come after another
     such place."""
     matches: Dict[str, bool] = {}
@@ -456,7 +518,7 @@ def _where_to_act(graph: RecipeGraph, places: Sequence[str], followed: _Followed
         if place not in matches:
             column = followed.name(place)
             try:
-                matches[place] = column is not None and _matching(lambda: place_table(place), params, column, id_columns, faults).rows > 0
+                matches[place] = column is not None and _matching(lambda: place_table(place), params, column, id_columns, faults, unread).rows > 0
             except _NotJudged:
                 matches[place] = False
         return matches[place]
