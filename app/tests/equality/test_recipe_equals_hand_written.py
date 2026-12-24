@@ -37,7 +37,7 @@ def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     """The dirty data must change the result: filters remove rows, keys have no match, values are missing, the multi-resistance rule meets its cases."""
     clean = lambda name: scenarios.hand_table("clean", name)  # noqa: E731
     dirty = lambda name: scenarios.hand_table("dirty", name)  # noqa: E731
-    assert clean("ResFinder").height == 57 and clean("PlasmidFinder").height == 84  # the best hit rule keeps 41 of 70 and 79 of 163 hits (D-0757), plus one line for each sample with no hit above threshold (D-0776) and for the samples the file lacks
+    assert clean("ResFinder").height == 87 and clean("PlasmidFinder").height == 127  # the best hit rule keeps 71 of 91 and 122 of 148 hits (D-0757), plus one line for each of the 16 and 5 samples with no hit above the thresholds or none in the file (D-0776)
     assert dirty("metadata_schema").null_count().row(0) != (0, 0, 0, 0)  # missing values in the metadata
     assert dirty("metadata_schema").filter(pl.col("sample_id").is_not_null())["sample_id"].is_duplicated().any()
     # the files hold NaN hits, which the computer counts as above every threshold; none of them may reach a table (D-0113), so none can be a best hit or be counted

@@ -36,7 +36,7 @@ FILES = {
 # The columns the recipe declares (`original_name` of the input_fields), in the file's order.
 COLUMNS = {
     "metadata": ["sample_id", "Source", "Year", "Country"],
-    "amr": ["sample_id", "Gene", "Predicted Phenotype", "%Identity", "%Overlap", "Accession"],
+    "amr": ["sample_id", "Gene", "Predicted Phenotype", "CGE Predicted Phenotype", "%Identity", "%Overlap", "Accession"],
     "plasmid": ["sample_id", "Plasmid", "%Identity", "%Overlap", "Accession"],
 }
 # Staged recipes: scenario name -> (recipe id, data folder, the recipe's null_values)
@@ -195,6 +195,9 @@ def make_dirty(clean: dict[str, list[dict]], seed: int) -> tuple[dict[str, list[
     for gene, phenotype in (("aph(3')-Ia", "kanamycin"), ("tet(B)", "tetracycline"), ("ant(2'')-Ia", "Amikacin")):
         amr.append({"sample_id": s_not_in_table, "Gene": gene, "Predicted Phenotype": phenotype, "%Identity": "94", "%Overlap": "86", "Accession": "AF024602"})
     log.append(f"- ResFinder: 3 rows appended for sample `{s_not_in_table}`: kanamycin, tetracycline and Amikacin (a drug that is not in the reference table: two categories, one hit with no category)")
+
+    for row in amr:      # an appended line says nothing in the second phenotype column
+        row.setdefault("CGE Predicted Phenotype", "")
 
     # --- PlasmidFinder
     taken = set()

@@ -26,7 +26,8 @@ METADATA_FIELDS = {"sample_id": ("sample_id", pl.String), "source": ("Source", p
 # recipe: metadata_schema_input_fields.yaml: the field sample_id has `null_values: ["", "-"]` of its own
 FIELD_NULLS = {"metadata_schema": {"sample_id": ["", "-"]}}
 AMR_FIELDS = {"sample_id": ("sample_id", pl.String), "gene": ("Gene", pl.String),
-              "predicted_phenotype": ("Predicted Phenotype", pl.String), "identity": ("%Identity", pl.Float64),
+              "predicted_phenotype": ("Predicted Phenotype", pl.String),
+              "cge_predicted_phenotype": ("CGE Predicted Phenotype", pl.String), "identity": ("%Identity", pl.Float64),
               "overlap": ("%Overlap", pl.Float64), "accession": ("Accession", pl.String)}
 PLASMID_FIELDS = {"sample_id": ("sample_id", pl.String), "plasmid_name": ("Plasmid", pl.String),
                   "identity": ("%Identity", pl.Float64), "overlap": ("%Overlap", pl.Float64),
@@ -129,7 +130,7 @@ def schema_table(name: str, files: dict[str, Path], null_values: list[str], comp
         # recipe: tier1: steps []
         return read_completed(name, files, null_values, complete)
     if name == "ResFinder":
-        t1 = best_hits(read_completed(name, files, null_values, complete), name, "gene", ["gene", "predicted_phenotype", "identity", "overlap", "accession"])
+        t1 = best_hits(read_completed(name, files, null_values, complete), name, "gene", ["gene", "predicted_phenotype", "cge_predicted_phenotype", "identity", "overlap", "accession"])
         if tier == 1:
             return t1
         # recipe (wrangling/ResFinder_wrangling_tier2.yaml): total_gene_count = the lines of the sample that are not added and have a gene; sorted by total_gene_count from the highest,
@@ -273,18 +274,7 @@ def sample_counts_table(plot_id: str, table: pl.DataFrame) -> pl.DataFrame:
                   "share_low": pl.Float64, "share_high": pl.Float64, "group_label": pl.String}
         return pl.DataFrame(out, schema=schema, orient="row")
     if plot_id == "plasmid_by_country":
-        samples: dict = {}
-        for r in rows:
-            country = r["country"] if r["country"] is not None else "no country"
-            samples.setdefault(country, set()).add(r["sample_id"])
-        have: dict = {}
-        for r in rows:
-            country = r["country"] if r["country"] is not None else "no country"
-            plasmid = r["plasmid_name"] if r["plasmid_name"] is not None else "no plasmid hit"
-            have.setdefault((country, plasmid), set()).add(r["sample_id"])
-        out = [(c, len(samples[c]), plasmid, len(ids), f"{c} ({len(samples[c])} samples)") for (c, plasmid), ids in sorted(have.items())]
-        schema = {"country": pl.String, "country_n": pl.UInt32, "plasmid_name": pl.String, "n_samples": pl.UInt32, "country_label": pl.String}
-        return pl.DataFrame(out, schema=schema, orient="row")
+        return plasmid_share(table)
     raise KeyError(plot_id)
 
 
@@ -297,6 +287,7 @@ PLACES = {
     "multiresistant_per_country": ("ResFinder_with_metadata", 3),
     "multiresistant_per_source": ("ResFinder_with_metadata", 3),
     "plasmid_counts": ("PlasmidFinder_with_metadata", 2),
+    "plasmid_share_by_country": ("PlasmidFinder_with_metadata", 3),
 }
 
 
@@ -318,8 +309,42 @@ def plasmid_counts(table: pl.DataFrame) -> pl.DataFrame:
 
 
 def hits_no_hit_labelled(hits_by_gene_count: pl.DataFrame) -> pl.DataFrame:
-    """recipe place `hits_no_hit_labelled`: the gene hits with an empty gene shown as "no hit" (for the heatmap)."""
-    return hits_by_gene_count.with_columns(pl.col("gene").fill_null("no hit"))
+    """recipe place `hits_no_hit_labelled` (the heatmap; Eve's items 460 and 486): one row for EVERY sample and EVERY gene of the table, so that every cell is drawn. An empty gene is the column "no hit";
+    its cell says "no hit" for a sample that has such a line. Another cell holds the phenotype of the sample's hit of that gene ("gene found, no phenotype given" when the file gives none),
+    or "gene not found in the sample". `no_hit_column` is 1 in the column "no hit". Rows: the white cells first, then the grey ones, then the drugs from Z to A; within that by sample, then gene."""
+    found: dict = {}
+    for r in hits_by_gene_count.to_dicts():
+        gene = r["gene"] if r["gene"] is not None else "no hit"
+        phenotype = r["predicted_phenotype"] if r["predicted_phenotype"] is not None else "gene found, no phenotype given"
+        found.setdefault((r["sample_id"], gene), "no hit" if gene == "no hit" else phenotype)
+    samples = list(dict.fromkeys(s for s, _ in found))
+    genes = list(dict.fromkeys(g for _, g in found))
+    out = []
+    for sample in samples:
+        for gene in genes:
+            value = found.get((sample, gene), "gene not found in the sample")
+            rank = {"gene not found in the sample": 0, "no hit": 1}.get(value, 2)
+            out.append((sample, gene, value, int(gene == "no hit"), rank))
+    schema = {"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "no_hit_column": pl.Int8, "_rank": pl.Int8}
+    grid = pl.DataFrame(out, schema=schema, orient="row")
+    grid = grid.sort(["_rank", "predicted_phenotype", "sample_id", "gene"], descending=[False, True, False, False], maintain_order=True)
+    return grid.drop("_rank").with_columns(pl.col("predicted_phenotype").cast(pl.Categorical))
+
+
+def plasmid_share(table: pl.DataFrame) -> pl.DataFrame:
+    """recipe place `plasmid_share_by_country` (Eve's item 460): every plasmid type for every country (0 samples when the country has none), and the percentage of ALL samples of the country
+    (also those with no plasmid hit), one decimal; the legend text is "<country> (n=<samples>)"; sorted by that text, then by plasmid type."""
+    counts = plasmid_counts(table).to_dicts()
+    have = {(r["country"], r["plasmid_name"]): r["n_samples"] for r in counts}
+    size = {r["country"]: r["country_n"] for r in counts}
+    plasmids = {r["plasmid_name"] for r in counts}
+    out = []
+    for country, n in size.items():
+        for plasmid in plasmids:
+            k = have.get((country, plasmid), 0)
+            out.append((plasmid, f"{country} (n={n})", k, n, math.floor(k * 1000 / n + 0.5) / 10))
+    schema = {"plasmid_name": pl.String, "country_label": pl.String, "n_samples": pl.UInt32, "country_n": pl.Int64, "share_of_samples_pct": pl.Float64}
+    return pl.DataFrame(out, schema=schema, orient="row").sort(["country_label", "plasmid_name"])
 
 
 def reference_place(place: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
@@ -334,6 +359,8 @@ def reference_place(place: str, files: dict[str, Path], null_values: list[str], 
         return one_row_per_sample(base)
     if place == "plasmid_counts":
         return plasmid_counts(base)
+    if place == "plasmid_share_by_country":
+        return plasmid_share(base)
     plot_id = {"multiresistant_per_country": "multi_resistance_by_country", "multiresistant_per_source": "multi_resistance_by_source"}[place]
     return sample_counts_table(plot_id, base)
 
@@ -355,9 +382,10 @@ def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
                 + p9.labs(title=f"Multi-resistant samples (at least 3 antimicrobial categories) by {name}", caption=CAPTION, x=name, y="Number of samples", fill="Multi-resistant")
                 + p9.theme_light())
     if plot_id == "plasmid_by_country":
-        return (p9.ggplot(data, p9.aes(x="plasmid_name", y="n_samples")) + p9.geom_col()
+        return (p9.ggplot(data, p9.aes(x="plasmid_name", y="share_of_samples_pct", fill="country_label")) + p9.geom_col(width=0.8, position="dodge")
+                + p9.scale_fill_manual(values=["#0072B2", "#E69F00", "#333333", "#56B4E9", "#CC79A7", "#999999"])
                 + p9.labs(title="Samples with each plasmid type, by Country",
-                          caption="Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'.",
-                          x="Plasmid type", y="Number of samples")
-                + p9.facet_wrap("country_label") + p9.theme_light())
+                          caption="Percentage of all samples of the country. A sample can carry several plasmid types,\nso the bars of a country do not add up to 100 %.",
+                          x="Plasmid type", y="Samples of the country (%)", fill="Country")
+                + p9.theme_light())
     raise KeyError(plot_id)

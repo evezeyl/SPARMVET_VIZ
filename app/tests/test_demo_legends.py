@@ -5,8 +5,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
-import pytest
 
+import transformer.actions  # noqa: F401  (loads the registry)
+from transformer.data_assembler import DataAssembler
 from utils.config_loader import ConfigManager
 from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import plot_entries
@@ -52,3 +53,14 @@ def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_n
     texts = _draw("amr_heatmap", table)
     assert {"newdrug", NOT_FOUND, "no hit"} <= set(texts)
     assert [text for text in texts if "that gene was not found" in text and "no gene at all" in text]
+
+
+def test_a_gene_that_was_found_without_a_phenotype_is_not_shown_as_not_found():
+    """The heatmap's own steps on a made table: the white words are for a gene a sample does not have, never for a hit whose phenotype is empty."""
+    raw = ConfigManager(RECIPE).raw_config
+    steps = raw["data_schemas"]["ResFinder"]["tier3"]["hits_no_hit_labelled"]["steps"]
+    table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", "geneB"], "predicted_phenotype": [None, "drug"]})
+    built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
+    cells = {(row["sample_id"], row["gene"]): row["predicted_phenotype"] for row in built.to_dicts()}
+    assert cells == {("s1", "geneA"): "gene found, no phenotype given", ("s1", "geneB"): NOT_FOUND,
+                     ("s2", "geneA"): NOT_FOUND, ("s2", "geneB"): "drug"}

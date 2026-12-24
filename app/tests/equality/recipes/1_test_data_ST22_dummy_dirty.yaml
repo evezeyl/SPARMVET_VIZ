@@ -186,6 +186,11 @@ data_schemas:
           comment: The tile of the no hit column has its own colour, so that it is told apart from an empty cell.
           named_exprs:
             predicted_phenotype: pl.when(pl.col('gene') == 'no hit').then(pl.lit('no hit')).otherwise(pl.col('predicted_phenotype'))
+        - action: polars_fill_null
+          comment: A gene that was found but has no predicted phenotype is said so, so that it is not read as a gene that was not found (words PROVISIONAL).
+          columns:
+          - predicted_phenotype
+          value: gene found, no phenotype given
         - action: polars_pivot
           comment: 'One column per gene: a sample without the gene gets an empty value, so that its cell is drawn (one line per sample and gene: the best hit).'
           'on':
