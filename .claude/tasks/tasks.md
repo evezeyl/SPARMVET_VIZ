@@ -29,7 +29,7 @@ To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date val
 Words on screen are PROVISIONAL.
 
 > 19 items done, moved to tasks_archive_2026_12.md (section "Closed 2026-12-24").
-> 11 items of the small faults round 2 done, moved to tasks_archive_2026_12.md (section "Closed 2026-12-24, small faults round 2").
+> 10 items of the small faults round 2 done, moved to tasks_archive_2026_12.md (section "Closed 2026-12-24, small faults round 2").
 
 From her answers:
 
@@ -266,6 +266,7 @@ Marks on earlier tasks (2026-12-13): EXPORT-REPRODUCIBILITY-TWO-PARTS replaced b
 - [ ] **PRE-EXPORT-REVIEW-GATE-SPEC** `[opus/high]` (D-1278): write the specification of the pre-export review gate (O7, accepted in principle) for Eve's confirmation before any build. The items D7 (`audit_policy`), D8 (honest checks) and D10 ("N audit steps active") of `home_audit_steps.md` are proposals and are not built without her yes.
 - [x] **EXPORT-T3-FILE-EVERY-PLOT** `[sonnet/medium]` (D-1269): write `<table>/T3_data_<plot>.tsv` for EVERY plot, not only for a plot with audit steps. A plot without steps of its own gets the table it reads (T1, T2 or T3). README.txt and report.qmd say which table it is. Test: every plot has its file and it equals the table HOME shows; a plot that reads T1 with no steps; the key check still refuses a changed export. Code: `app/handlers/export_handlers.py` (the audited-plot rule). (landed on dev e58ae075, 2026-12-13): every plot has a T3 file; one-reader count of export_handlers is 4.
 - [x] **TEST-DATA-IN-PLACE-1** `[sonnet/low]` (2026-12-13; landed on dev e58ae075): no test writes the shipped test data any more: test_export_download.py works on a temporary copy of testing/data/1_test_data_ST22_dummy; the restoring writes in test_data_import_session_browser.py and test_export_uploaded_data_browser.py are removed. Why: stopping a browser run in the middle of test_export_download left 12 shipped TSV files changed (2026-12-12).
+- [ ] **TL10-ID-PATTERNS-RETIRE** `[sonnet/low]`: the module `libs/utils/src/utils/id_patterns.py` retires with slice TL10 of the data-matching study (`.claude/design/data_matching.md`, lines 155, 222, 243). Until TL10 is built it stays; its users are `libs/id_reconciliation` (re-export shim) and, by the rule of `rules_test_lab.md` section 2c, `libs/blueprint_arch` (Join Designer); check the second by grep before the retirement. Source: `tmpAI/reports/verify_open_items_D.md` B4.
 
 ## Order (2026-12-10; the demo is past, D-1166)
 
