@@ -58,7 +58,7 @@ def test_dummy_data_closes_the_download_after_a_change_until_the_next_run(page: 
     expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data.tsv", timeout=60_000)
     url = _run(page, run, button)
 
-    page.locator("#tl_dummy_options_ui summary").click()      # a fold changes only the view
+    page.locator("#tl_dummy_options_ui summary", has_text="belong together").click()      # a fold changes only the view
     _away_and_back(page, "Dummy data", "#tl_dummy_files")
     expect(page.locator(button)).to_be_visible()
 

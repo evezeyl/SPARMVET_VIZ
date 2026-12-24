@@ -294,7 +294,7 @@ def test_the_tick_for_typing_errors_in_the_numbers_is_on_and_unticking_it_checks
     _wait(page)
     expect(page.locator(".spv-tl-message")).to_contain_text("The check for a typing error in the numbers is now off: 0 new, 1 no longer suggested.")
     expect(page.locator("button:has-text('Use S001 for')")).to_have_count(0)
-    expect(page.locator("body")).to_contain_text("The check for a typing error in the numbers is off: 1 pair of ids")
+    expect(page.locator("body")).to_contain_text("The check for a typing error in the numbers is off: 2 ids without a match differ only in the numbers")
     expect(box).not_to_be_checked()
     _alive(page)
 
