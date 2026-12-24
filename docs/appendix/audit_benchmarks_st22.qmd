@@ -22,12 +22,14 @@ The **ST22_Anchor** serves as the master assembly for the SPARMVET platform. Due
 | Assembly Module | Unique Samples | Result Rows | Ratio | Verdict |
 | :--- | :--- | :--- | :--- | :--- |
 | **FastP + Metadata** | 42 | 42 | 1.00 | Clean Join |
-| **ResFinder (AMR)** | 38* | 70 | 1.84 | Expected (Multiple Genes) |
-| **Virulence (VF)** | 42 | 984 | 23.4 | Expected (High feature density) |
-| **ST22_Anchor (Final)**| 42 | 617 | 14.69 | **PASSED** |
+| **ResFinder (AMR)** | 38* | 91 | 2.39 | Expected (Multiple Genes) |
+| **Virulence (VF)** | 41* | 930 | 22.7 | Expected (High feature density) |
+| **ST22_Anchor (Final)**| 42 | 520 | 12.38 | **PASSED** |
+
+Rows and samples measured on the invented data of the demo (2026-12-24); 38* and 41*: samples with at least one line in that file.
 
 > [!NOTE]
-> The final ratio of **14.69** is lower than the raw Virulence input (23.4) because the `join_filter` (now `polars_join`) in the ST22 data analysis recipe correctly pruned the dataset to include ONLY high-priority APEC/STEC virulence markers.
+> The final ratio of **12.38** is lower than the raw Virulence input (22.7) because the `join_filter` (now `polars_join`) in the ST22 data analysis recipe correctly pruned the dataset to include ONLY high-priority APEC/STEC virulence markers.
 
 ### Audit Conclusion
 The relational pipeline is **stable**. No 1:Many cross-joins were detected that would lead to memory-critical explosions.

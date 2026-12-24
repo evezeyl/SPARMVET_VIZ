@@ -36,4 +36,4 @@ A sample is multi-resistant when its hits predict resistance in **at least 3 ant
 | Kanamycin | Aminoglycosides | ResFinder database, `phenotypes.txt` (class of the aminoglycoside resistance genes lists kanamycin); CARD drug class "aminoglycoside antibiotic"; Magiorakos 2012 category "Aminoglycosides" |
 | Sulfisoxazole | Sulfonamides | ResFinder database, `phenotypes.txt` (class "Sulphonamide" lists sulfisoxazole for the sul genes); CARD drug class "sulfonamide antibiotic"; Magiorakos 2012 (sulfonamides belong to "Folate pathway inhibitors", see above) |
 
-The 17 earlier rows keep their original source (CGE / ResFinder output guidelines). The drugs of the demo data and where each is covered: trimethoprim, tetracycline, ampicillin, gentamicin, spectinomycin, streptomycin (earlier rows); kanamycin, sulfisoxazole (added).
+The 17 earlier rows keep their original source (CGE / ResFinder output guidelines). The drugs of the column `Predicted Phenotype` of the demo data: trimethoprim, doxycycline, sulfamethoxazole, gentamicin, spectinomycin, amoxicillin, streptomycin; each has a row in this table (checked 2026-12-24).
