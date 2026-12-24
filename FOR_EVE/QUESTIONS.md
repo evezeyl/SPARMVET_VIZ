@@ -1365,6 +1365,10 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **515 (2026-12-24) Ids that differ only in their numbers (coordinator 55; reopens 473 in a limited form).** A: such a pair is offered, as a guess, only when neither id has a match and they differ by one digit or by two swapped digits; HOME's id warning follows the same rule. The limits are stated on the screen: a wrong number that is another real id cannot be detected, nothing is changed unless the user accepts it, and the check of the ids stays the user's responsibility. In the example of the approved text only the words saying that S001 is in every file are changed, since such an id has a match; the example says instead which file lacks it.
 
+**516 (2026-12-24) The older task list.** It is checked: each open task is marked done, replaced or obsolete where that is so, and what is no longer current is then removed. Part of the hygiene work.
+
+**517 (2026-12-24) Ids that differ only in their numbers, addition to 515.** The check for a typing error in the numbers can be turned off by the user in TEST_LAB. READING, flagged: it is on at the start, and HOME's id warning is not given a switch.
+
 
 
 
