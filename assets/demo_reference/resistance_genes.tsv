@@ -1,0 +1,15 @@
+gene	allele_id	accession	template_length	drug_class	phenotype	notes	database
+blaTEM-1B	blaTEM-1B_1_AY458016	AY458016	861	Beta-lactam	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	Class A	resfinder_db
+blaTEM-1C	blaTEM-1C_1_FJ560503	FJ560503	861	Beta-lactam	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	Class A	resfinder_db
+sul1	sul1_2_U12338	U12338	840	Folate pathway antagonist	Sulfamethoxazole		resfinder_db
+sul2	sul2_1_AF542061	AF542061	816	Folate pathway antagonist	Sulfamethoxazole		resfinder_db
+aac(3)-VIa	aac(3)-VIa_1_M88012	M88012	900	Aminoglycoside	Gentamicin, Sisomicin, Netilmicin, Tobramycin		resfinder_db
+aadA5	aadA5_1_AF137361	AF137361	789	Aminoglycoside	Spectinomycin, Streptomycin		resfinder_db
+tet(A)	tet(A)_1_AJ313332	AJ313332	1200	Tetracycline	Doxycycline, Tetracycline		resfinder_db
+tet(A)	tet(A)_2_X00006	X00006	1200	Tetracycline	Doxycycline, Tetracycline		resfinder_db
+dfrA17	dfrA17_1_FJ460238	FJ460238	474	Folate pathway antagonist	Trimethoprim		resfinder_db
+aph(3'')-Ib	aph(3'')-Ib_2_AF024602	AF024602	804	Aminoglycoside	Streptomycin	Alternative name strA, orfH	resfinder_db
+aph(6)-Id	aph(6)-Id_1_M28829	M28829	837	Aminoglycoside	Streptomycin	Alternative name strB	resfinder_db
+ant(3'')-Ia	ant(3'')-Ia_1_X02340	X02340	972	Aminoglycoside	Streptomycin	Alternative name aadA, aad(3')(9), aadA1, aadA1a	resfinder_db
+qacE	qacE_1_X68232	X68232	333	Quaternary Ammonium Compounds	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride		disinfinder_db
+sitABCD	sitABCD_1_AY598030	AY598030	3459	Peroxides	Hydrogen peroxide		disinfinder_db

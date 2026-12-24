@@ -1,0 +1,19 @@
+name	accession	second_accession	accession_source	template_length_invented
+Col(MG828)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	152
+Col156	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	164
+Col440I	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	171
+ColRNAI	EU370913		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	189
+ColpVC	CP023920		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	205
+IncB/O/K/Z	K02380		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	220
+IncFIA	DQ298019		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	236
+IncFIB(AP001918)	AP001918	CP023920	first: part of the replicon name; second: held by the shipped demo file, not checked	250
+IncFIB(pLF82-PhagePlasmid)	CP003035		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	262
+IncFIC(FII)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	280
+IncFII	EU370913		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	300
+IncFII(29)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	330
+IncFII(pEH01)	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	370
+IncFII(pHN7A8)	CP023920		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	430
+IncFII(pSE11)	AY458016		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	480
+IncI1-I(Alpha)	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	560
+IncX1	AJ851089		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	640
+IncY	AP005147		held by the demo file shipped on 2026-12-24; the link to this replicon is not checked	700
