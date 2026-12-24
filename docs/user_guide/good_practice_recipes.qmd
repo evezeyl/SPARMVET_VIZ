@@ -14,7 +14,7 @@ A short word list first.
 - A **joined table** is a table that the recipe builds by joining other tables.
 - An **audit step** removes observations from the results. It is written in the audit of HOME.
 - The **lineage** of a column is the path the column takes through the tables of the recipe: read, renamed, joined, copied.
-- **Remove from all the data** is an option of the audit: it removes the values of the entity id from every table that holds it. The library for it is built; its screen is not.
+- **Removing an entity everywhere:** HOME has no single action that removes an entity from every table that holds it. In HOME an audit step is written at the places you choose. To remove a sample everywhere, choose the first table (T1) of each table that holds it in **Path of the data**, build the condition on one of them and press **Try**: the step is tried at all the chosen places, and you press **Confirm and add** at each one. If a place does not have the column under the same name and type, the app names it and tries nothing: write a separate step there.
 
 ## Why the place of a step matters
 
@@ -28,13 +28,13 @@ What stays true: it is not the entity that stays or goes, it is where the remova
 
 ### One column name, one meaning
 
-Do not use the same column name for two different meanings in different tables. In the lineage, and in the key of "remove from all the data" when it is asked at a given place, two columns with the same name are the same column only when the recipe links them: by a declared key, a join on them, or a rename. Two exceptions today: HOME's warning on a filter of a key column takes the names of the columns used as join keys; and "remove from all the data", when it is asked for a column with no place, judges the column by its name.
+Do not use the same column name for two different meanings in different tables. In the lineage, two columns with the same name are the same column only when the recipe links them: by a declared key, a join on them, or a rename. One exception today: HOME's warning on a filter of a key column takes the names of the columns used as join keys.
 
 The recipe checker already refuses one case. A column that both tables of a join carry and that is not a join key is refused (check J08), because Polars would rename the second one silently. Rename or drop one of the two before the join.
 
 ### Declare the ID key
 
-Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key when a removal by key is asked. A column that a join equates with the declared key is taken as the same key.
+Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key. A column that a join equates with the declared key is taken as the same key.
 
 The user may not be the author. Without a declaration, the app has no way to tell the user which column is the key.
 
@@ -99,7 +99,7 @@ A plot id is written once in a recipe. The same id in two groups is refused with
 
 ## Three gotchas of the key
 
-The app removes by the key. Three ways of writing a recipe make the key hard to follow. Avoid them when you make a recipe.
+To remove an entity you follow its key from table to table. Three ways of writing a recipe make the key hard to follow. Avoid them when you make a recipe.
 
 **1. A step recomputes the key.** A step writes the key column again under the same name, for example `polars_with_columns` with a new formula for `sample_id`, or an aggregate. The app sees that the step writes that column name. It does not read the formula, so it cannot know whether the new values come from the old key. What happens: the app writes a note for each such step. You cannot see these notes on screen yet.
 
@@ -117,7 +117,7 @@ It does not read any other step. For such a step, the app knows only what the en
 
 A line the app cannot trace is shown as a place it cannot follow. The line cannot be ticked, and the app gives the reason. The step is never guessed.
 
-When a user drops a column in HOME, the app checks the drop. If the column crosses a join the app cannot follow, the message begins: "The app cannot YET follow this column through this kind of join". The word YET is written in capitals on purpose, to say that this is a limit of today. The rest of the wording may change. HOME writes the drop at the plot's own table, after every join, so this message is rare today. The list of places with such lines is not built yet. A table behind such a join is not written by "remove from all the data"; it is in that option's list of tables not reached.
+When a user drops a column in HOME, the app checks the drop. If the column crosses a join the app cannot follow, the message begins: "The app cannot YET follow this column through this kind of join". The word YET is written in capitals on purpose, to say that this is a limit of today. The rest of the wording may change. HOME writes the drop at the plot's own table, after every join, so this message is rare today. The list of places with such lines is not built yet.
 
 ## Joins the app cannot follow yet
 
