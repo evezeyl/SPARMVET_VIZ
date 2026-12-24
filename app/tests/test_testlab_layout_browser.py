@@ -172,6 +172,7 @@ def test_the_whole_path_in_the_new_layout(page: Page, shiny_app: ShinyAppProc, t
     _decide_all(page)
     nav.locator(".spv-tl-node:has-text('6 Write')").click()
     _wait(page)
+    expect(page.locator("#tl-copies")).to_have_count(0)                  # nothing is offered before the copies are written
     page.click("button:has-text('Write the corrected copies')")
     _wait(page)
     with page.expect_download() as downloaded:
