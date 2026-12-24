@@ -13,7 +13,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply
+# provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply, input:filter_remove
 # consumes: app/modules/t3_audit_engine.py (stale_filter_rows, stale_filters_notice, rows_built_on, view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/design/spaces/HOME.md section 6
@@ -42,6 +42,11 @@ from utils.na_choice import default_na, na_of
 
 _log = logging.getLogger(__name__)
 BOX_NOT_DRAWN = "No filter was added: the value box for this column and operator was not drawn yet. Press + Add again."   # words PROVISIONAL
+
+
+def remove_row_js(row: int, count: int) -> str:
+    """The script of the bin of one staged row: the ONE input `filter_remove`, which says the row and how many rows the list it was drawn in held."""
+    return f"Shiny.setInputValue('filter_remove', {{row: {row}, of: {count}}}, {{priority: 'event'}});"
 
 
 def _time_boxes(suffix: str, d: dict):
@@ -314,8 +319,9 @@ def define_filter_audit_server(input, output, session, *,
                     class_="flex-grow-1"
                 ),
                 *([] if not bootloader.is_enabled("interactivity_enabled") else [
-                    ui.input_action_button(
-                        f"filter_remove_{i}", "🗑",
+                    # one input for the bins of all rows (`remove_row_js`): a list of any length, so no row has a bin that nothing reads
+                    ui.tags.button(
+                        "🗑", id=f"filter_remove_{i}", type="button", onclick=remove_row_js(i, len(pending)),
                         class_="btn btn-sm btn-link p-0 text-danger",
                     )
                 ]),
@@ -973,27 +979,25 @@ def define_filter_audit_server(input, output, session, *,
         ui.update_selectize("fb_value", selected=[])
         ui.update_text("fb_value", value="")
 
-    # Dynamic remove buttons — one effect per row index up to a generous cap
-    def _make_remove_handler(idx: int):
-        @reactive.Effect
-        @reactive.event(getattr(input, f"filter_remove_{idx}", lambda: None))
-        def _remove():
-            try:
-                _ = getattr(input, f"filter_remove_{idx}")()
-            except Exception as exc:
-                _reader_fault(exc, "filter._remove", "a click on Remove of a filter row could not be read, so the row stays")
-                return
-            current = list(_pending_filters.get())
-            if idx < len(current):
-                removed = current.pop(idx)
-                _pending_filters.set(current)
-                # GUARDED (issue #56 retest, HOM-09): removing a row also takes it out of the applied
-                # filters, so the view updates at once; Apply is for new rows, not for undoing one.
-                applied = list(applied_filters.get())
-                if removed in applied:
-                    applied.remove(removed)
-                    applied_filters.set(applied)
-        return _remove
-
-    # Register remove handlers for up to 50 filter rows
-    _remove_handlers = [_make_remove_handler(i) for i in range(50)]
+    @reactive.Effect
+    @reactive.event(input.filter_remove)
+    def _filter_remove():
+        """The bin of one staged row. The click carries the row and the number of rows of the list it was drawn in; a click on a list that
+        has changed since (a second click before the redraw) removes nothing, so no other row goes in place of the one clicked."""
+        try:
+            click = input.filter_remove()
+        except Exception as exc:
+            _reader_fault(exc, "filter._remove", "a click on Remove of a filter row could not be read, so the row stays")
+            return
+        current = list(_pending_filters.get())
+        idx = click.get("row") if click else None
+        if idx is None or click.get("of") != len(current) or not 0 <= idx < len(current):
+            return
+        removed = current.pop(idx)
+        _pending_filters.set(current)
+        # GUARDED (issue #56 retest, HOM-09): removing a row also takes it out of the applied
+        # filters, so the view updates at once; Apply is for new rows, not for undoing one.
+        applied = list(applied_filters.get())
+        if removed in applied:
+            applied.remove(removed)
+            applied_filters.set(applied)

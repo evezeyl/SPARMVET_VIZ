@@ -222,3 +222,38 @@ def test_in_compares_the_typed_value_not_its_text(page: Page, typed_app):
     page.locator("#filter_apply").click()
     _wait_shiny(page)
     _wait_rows(page, 1)
+
+
+def test_the_bins_beyond_fifty_rows_remove_their_row_and_the_table_follows(page: Page, typed_app):
+    """51 staged filters (D-1799): the last bin and one in the middle remove their own filter, and the rows of the table follow.
+    49 of them keep every row; the one in the middle keeps the years below 2003, the last one those above 1999. MUTATION R1 fails here."""
+    _open_dialog(page, typed_app)
+    rows = page.locator("#filter_rows_ui .spv-filter-text")
+
+    def add(op: str, value: int, times: int = 1):
+        page.locator("#fb_op").select_option(op)
+        _wait_shiny(page)
+        _set_number(page, "#fb_value", value)
+        for _ in range(times):
+            have = rows.count()
+            page.locator("#filter_add_row").click()
+            expect(rows).to_have_count(have + 1, timeout=10_000)
+
+    add("ge", 1900, 25)
+    add("lt", 2003)
+    add("ge", 1900, 24)
+    add("gt", 1999)
+    expect(rows).to_have_count(51)
+    page.locator("#filter_apply").click()
+    _wait_shiny(page)
+    _wait_rows(page, sum(1 for y in YEARS if 1999 < y < 2003))
+
+    page.locator("#filter_remove_50").click()
+    expect(rows).to_have_count(50, timeout=10_000)
+    assert page.locator("#filter_rows_ui", has_text="year > 1999").count() == 0 and page.locator("#filter_rows_ui", has_text="year < 2003").count() == 1
+    _wait_rows(page, sum(1 for y in YEARS if y < 2003))
+
+    page.locator("#filter_remove_25").click()
+    expect(rows).to_have_count(49, timeout=10_000)
+    assert page.locator("#filter_rows_ui", has_text="year < 2003").count() == 0
+    _wait_rows(page, ALL_ROWS)
