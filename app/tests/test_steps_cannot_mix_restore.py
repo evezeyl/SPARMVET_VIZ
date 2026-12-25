@@ -35,13 +35,13 @@ def _register(tmp_path, **kw):
 
 def test_the_same_data_is_allowed(tmp_path):
     register, files = _register(tmp_path)
-    assert session_data_refusal(register, files) is None
+    assert session_data_refusal(register, files, import_offered=True) is None
 
 
 def test_other_main_data_is_refused_and_names_the_table_that_differs_on_both_sides(tmp_path):
     register, files = _register(tmp_path)
     other = data_files(tmp_path / "second", main="sample_id\tgene\nS9\tmecA\n")
-    text = session_data_refusal(register, other)            # MUTATION G1a fails here
+    text = session_data_refusal(register, other, import_offered=True)            # MUTATION G1a fails here
     assert text and "was made on other data" in text and "not restored" in text
     assert f"amr (amr.tsv, " in text and f", hash {files['amr']['sha256'][:8]})" in text and f", hash {other['amr']['sha256'][:8]})" in text, text
     assert text.index("amr.tsv") < text.index(files['amr']['sha256'][:8]), "the name first, the short hash after it"
@@ -54,15 +54,15 @@ def test_other_main_data_is_refused_and_names_the_table_that_differs_on_both_sid
 def test_a_table_added_or_missing_is_refused_and_named(tmp_path):
     register, files = _register(tmp_path)
     without = {k: v for k, v in files.items() if k != "amr"}
-    assert "amr (" in session_data_refusal(register, without) and "no such file" in session_data_refusal(register, without)
+    assert "amr (" in session_data_refusal(register, without, import_offered=True) and "no such file" in session_data_refusal(register, without, import_offered=True)
     more = {**files, "extra": {"path": "/x/extra.tsv", "sha256": "9" * 64}}
-    assert "extra (extra.tsv, no date, hash 99999999)" in session_data_refusal(register, more)
+    assert "extra (extra.tsv, no date, hash 99999999)" in session_data_refusal(register, more, import_offered=True)
 
 
 def test_a_comparison_that_cannot_be_made_is_refused(tmp_path):
     register, files = _register(tmp_path)
     for current in (None, {}):
-        text = session_data_refusal(register, current)         # MUTATION G1c fails here
+        text = session_data_refusal(register, current, import_offered=True)         # MUTATION G1c fails here
         assert text and "could not be compared" in text and "load the recipe and its data" in text, text
 
 
@@ -70,7 +70,7 @@ def test_an_edited_record_is_not_trusted_even_when_the_files_look_equal(tmp_path
     """The reviewer's note: the overall hash differing while every per-file hash is equal must not pass as 'the metadata only'."""
     register, files = _register(tmp_path)
     register["main_data"]["data_hash"] = hashlib.sha256(b"edited").hexdigest()      # the record's hash no longer follows from its files
-    text = session_data_refusal(register, files)               # MUTATION G1e fails here
+    text = session_data_refusal(register, files, import_offered=True)               # MUTATION G1e fails here
     assert text and "not consistent" in text and "delete the session" in text, text
 
 
@@ -80,7 +80,7 @@ def test_only_the_metadata_differs_is_not_refused_and_the_change_is_named(tmp_pa
     register, files = _register(tmp_path)
     now = data_files(tmp_path / "second", meta="sample_id\tspecies\nS1\tdog\nS2\tcat\n")
     now["amr"] = files["amr"]
-    assert session_data_refusal(register, now) is None          # MUTATION G1d fails here
+    assert session_data_refusal(register, now, import_offered=True) is None          # MUTATION G1d fails here
     old, new = session_metadata_change(register, now)
     assert old == files["metadata_schema"]["sha256"][:8] and new == now["metadata_schema"]["sha256"][:8]
 
@@ -88,14 +88,14 @@ def test_only_the_metadata_differs_is_not_refused_and_the_change_is_named(tmp_pa
 def test_a_data_file_and_the_metadata_both_differ_is_refused_and_lists_the_data_only(tmp_path):
     register, files = _register(tmp_path)
     now = data_files(tmp_path / "second", main="sample_id\tgene\nS9\tmecA\n", meta="sample_id\tspecies\nS1\tdog\n")
-    text = session_data_refusal(register, now)
+    text = session_data_refusal(register, now, import_offered=True)
     assert text and "amr (" in text and "metadata_schema" not in text, text
 
 
 def test_the_metadata_missing_now_is_a_metadata_change_not_a_refusal(tmp_path):
     register, files = _register(tmp_path)
     now = {k: v for k, v in files.items() if k != "metadata_schema"}
-    assert session_data_refusal(register, now) is None
+    assert session_data_refusal(register, now, import_offered=True) is None
     assert session_metadata_change(register, now)[1] == "no metadata file"
 
 

@@ -40,6 +40,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable, Mapping
 
+from app.modules.import_switch import ASK_FOR_UPLOAD
+
 DATA_FOLDER = "data"                     # inside a session folder (and an intake folder): the copies of the data files, `data/<12 hex><suffix>`
 INTAKE_FOLDER_KEY = "session_intake"     # the key of the intake folder in `app_root.FOLDERS`: the files of a view that has no session yet; scratch, removed at start
 
@@ -277,7 +279,7 @@ def session_files_of_register(register: Mapping, session_dir: Path, metadata_ver
     return out
 
 
-def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: str | None = None) -> str | None:
+def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: str | None = None, *, import_offered: bool) -> str | None:
     """The plain refusal of a Restore whose data copies are not usable, or None. The check is made here, at Restore (D-0744 allows a check at the choice of a session, at upload and at
     Restore; never at every read): a copy that is gone (deleted by hand) or whose content is no longer the hash recorded when it was copied in. The file is named by its original name and
     date first, the short hash after (D-0724). PROVISIONAL wording."""
@@ -304,7 +306,7 @@ def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: 
     if changed:
         parts.append("the copy the session holds of " + "; ".join(changed) + " was changed outside the app and is no longer the file that was uploaded")
     return notice(f"Session {name} was not restored: " + ", and ".join(parts) + ". No audit step and nothing else of it was put into this view",
-                  ["upload the same file again in the Data Import panel: a new session is made on it",
+                  ["upload the same file again in the Data Import panel: a new session is made on it" if import_offered else ASK_FOR_UPLOAD,
                    "or delete this session in the Session panel"])
 
 

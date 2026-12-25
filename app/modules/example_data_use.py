@@ -140,7 +140,7 @@ def taken_words(taken: ExampleTaken) -> str:
     """The one plain notice after "Continue" (PROVISIONAL words): how many tables were imported, and each table for which nothing was imported, with why."""
     text = f"The example data was copied into this session for {len(taken.imported)} table(s); your own files and the template's files were not changed."
     if taken.not_imported:
-        text += " Nothing was imported for: " + "; ".join(f"{t} ({why})" for t, why in taken.not_imported.items()) + ". Upload a file for each in the Data Import panel."
+        text += " Nothing was imported for: " + "; ".join(f"{t} ({why})" for t, why in taken.not_imported.items()) + ". Each of these tables waits for its file."
     if taken.problems:
         text += " " + " ".join(taken.problems)
     return text

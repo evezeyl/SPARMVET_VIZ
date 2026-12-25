@@ -261,8 +261,8 @@ def test_an_edit_of_the_template_data_after_the_session_changes_no_row_and_resto
     page = _view(world)
     assert edu.example_session(page, world.manager, DEMO) is None, "the edited file is other data: no session is on it"
     page.set_session_files(DEMO, session_data.session_files_of_register(register, world.manager.folder_of(register["session_id"])))
-    assert session_data.stored_data_problem(register, world.manager.folder_of(register["session_id"])) is None
-    assert session_data_refusal(register, files_now(page, DEMO)) is None, "Restore is not refused"
+    assert session_data.stored_data_problem(register, world.manager.folder_of(register["session_id"]), import_offered=True) is None
+    assert session_data_refusal(register, files_now(page, DEMO), import_offered=True) is None, "Restore is not refused"
     assert _rows(page, TABLE) == rows
 
 

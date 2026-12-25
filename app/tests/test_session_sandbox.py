@@ -219,7 +219,7 @@ def test_the_zip_of_a_session_holds_its_template_copy_and_data_and_restores_in_a
     folder = empty.folder_of(sid)
     assert rc.read_kept(folder, sr.copy_record(restored)).sha256 == register["data_analysis_recipe_sha256"], "the copy of the template came with the zip"
     from app.modules.session_data import session_files_of_register, stored_data_problem
-    assert stored_data_problem(restored, folder) is None
+    assert stored_data_problem(restored, folder, import_offered=True) is None
     held = session_files_of_register(restored, folder)
     assert held[TABLE].path.read_bytes() == up.read_bytes() and held[TABLE].path.is_relative_to(folder)
     run = empty.run_of_session(restored)
@@ -315,7 +315,7 @@ def test_a_moved_session_folder_still_restores(world, tmp_path):
     restored = moved.read_register(sid)
     folder = moved.folder_of(sid)
     from app.modules.session_data import session_files_of_register, stored_data_problem
-    assert stored_data_problem(restored, folder) is None
+    assert stored_data_problem(restored, folder, import_offered=True) is None
     assert session_files_of_register(restored, folder)[TABLE].path.read_bytes() == up.read_bytes()
     assert moved.run_of_session(restored).path == folder / f"{DEMO}.yaml"
 

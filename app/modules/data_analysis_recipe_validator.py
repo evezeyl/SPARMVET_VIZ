@@ -30,6 +30,7 @@ from utils.step_migration import old_action_hint
 from utils.config_loader import ConfigManager, include_refusal, project_root_of
 from utils.fix_text import with_fix
 from utils.table_keys import load_error_text
+from app.modules.import_switch import DATA_UPLOAD_OFF
 
 from app.shared.catalogues import checker_catalogs
 from app.shared.gate import DataAnalysisRecipeProblem, DataCheck, graph_of
@@ -336,7 +337,7 @@ def data_status_of(check: "DataCheck") -> DataStatus:
     return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings), tuple(faults))
 
 
-def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None, has_example_data: bool = True) -> str:
+def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None, has_example_data: bool = True, *, import_offered: bool) -> str:
     """What HOME says for a chosen recipe whose data is not usable: which files are missing and which are refused and why (PROVISIONAL words).
 
     It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
@@ -348,12 +349,14 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
         if all(NO_SESSION_FILE_WORDS in text for text in status.missing):
             # W4b (PROVISIONAL words): a template with example data names no place to put a file: the data of the session is only what it holds (D-0966, D-0968)
             if has_example_data:
-                parts.append("Missing: " + " ".join(status.missing) + " Upload a file for each in the Data Import panel; or choose the empty choice, then this template again, "
-                             "and continue on its example data.")
+                way = "Upload a file for each in the Data Import panel; or" if import_offered else f"{DATA_UPLOAD_OFF} Or"
+                parts.append("Missing: " + " ".join(status.missing) + f" {way} choose the empty choice, then this template again, and continue on its example data.")
             else:      # a template with no example-data file has nothing to continue on (the release ships the cgMLST recipe without data)
-                parts.append("Missing: " + " ".join(status.missing) + " This template has no example data: upload a file for each table in the Data Import panel.")
+                way = "upload a file for each table in the Data Import panel." if import_offered else f"it cannot be used here. {DATA_UPLOAD_OFF}"
+                parts.append("Missing: " + " ".join(status.missing) + f" This template has no example data: {way}")
         else:
-            parts.append("Missing: " + " ".join(status.missing) + " Provide the file (upload it in Data Import, or put it where the recipe expects it), then choose the recipe again.")
+            way = "Upload it in Data Import, then choose the recipe again." if import_offered else DATA_UPLOAD_OFF
+            parts.append("Missing: " + " ".join(status.missing) + f" {way}")
     if status.wrong:
         parts.append("Refused: " + " ".join(status.wrong))
     if status.faults:
@@ -370,9 +373,9 @@ def rejected_recipe_text(name: str, record: dict) -> str:
 
     `record` is an entry of `bootloader.rejected_data_analysis_recipes`. At most three problems are listed."""
     problems = [str(p) for p in record.get("problems", [])]
-    shown = "; ".join(problems[:3]) or "see Validate in Blueprint"
+    shown = "; ".join(problems[:3]) or "the reason was not recorded"
     more = f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""
     contact = record.get("contact") or "not configured for this deployment"
     return (f"The data analysis recipe '{name}' failed its checks, so HOME does not use it. "
-            f"Problems: {shown}{more}. Open it in Blueprint, fix it and save; HOME takes it back when it passes. "
+            f"Problems: {shown}{more}. It has to be corrected and saved (in Blueprint, or by the person who runs this app); HOME takes it back when it passes. "
             f"Contact: {contact}.")

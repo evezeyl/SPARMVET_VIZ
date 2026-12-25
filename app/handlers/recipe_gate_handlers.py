@@ -131,7 +131,7 @@ def gate_notes(rejected, switched, warnings=None):
 
 
 EXAMPLE_WAITING = "the template's example data waits for your answer:"      # W4b: before the first run on example data HOME asks "Replace it" or "Continue" (D-0967; PROVISIONAL words)
-TEMPLATE_PROBLEM = "the template cannot be read now, so no session copy could be made (fix the template in Blueprint):"      # GATE-GAP: an unreadable template is the template's fault, not a session's (PROVISIONAL words)
+TEMPLATE_PROBLEM = "the template cannot be read now, so no session copy could be made (the template has to be corrected, in Blueprint or by the person who runs this app):"      # GATE-GAP: an unreadable template is the template's fault, not a session's (PROVISIONAL words)
 COPY_PROBLEM = "the session's copy of the template cannot be used:"      # W2: how a problem of the session's copy starts (HOME's heading names it apart from a data problem; PROVISIONAL words)
 
 

@@ -81,9 +81,9 @@ class Recorder:
             "engine_load": g(lambda: self.probs(G.engine_load_problems(path, name_check=name_problem))),
             "validate": g(lambda: self.probs(G.validate_data_analysis_recipe(path, home_gate=False, name_check=name_problem))),
             "validate_home": g(lambda: self.probs(G.validate_data_analysis_recipe(path, home_gate=True, name_check=name_problem))),
-            "data_with_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=True))),
-            "data_no_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False))),
-            "data_session_only": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False, session_only=True))),
+            "data_with_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=True, import_offered=True))),
+            "data_no_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False, import_offered=True))),
+            "data_session_only": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False, session_only=True, import_offered=True))),
             "validate_data": g(lambda: self.probs(validate_data_analysis_recipe_data(path))),
         }
 

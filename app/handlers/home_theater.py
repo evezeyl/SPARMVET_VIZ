@@ -72,6 +72,7 @@ from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
 from app.shared.build import inputs_changed_during_build_notice
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
+from app.modules.session_choice import left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
@@ -1714,7 +1715,7 @@ def define_server(input, output, session, *,
         if not _data.usable:
             return ui.div(
                 ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),
-                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe), has_example_data=orchestrator.example_data_file(_open_recipe).is_file()), id="home_recipe_waiting_data"),
+                ui.tags.p(data_status_text(_open_recipe, _data, bootloader.recipe_contact(_open_recipe), has_example_data=orchestrator.example_data_file(_open_recipe).is_file(), import_offered=orchestrator.import_offered), id="home_recipe_waiting_data"),
                 _held_files_ui(_open_recipe),
                 class_="alert alert-info m-3",
             )
@@ -2694,7 +2695,7 @@ def define_server(input, output, session, *,
                         _skipped_told["ids"] = _skipped
                         with reactive.isolate():
                             _notify("⚠️ " + notice(f"{len(_skipped)} stored session folder(s) could not be used and were left out when this session was looked up ({', '.join(_skipped[:3])}"
-                                                   f"{', ...' if len(_skipped) > 3 else ''})", "open the Session panel: each is listed there with its reason and can be deleted"),
+                                                   f"{', ...' if len(_skipped) > 3 else ''})", left_out_remedy(bootloader.is_enabled("session_management_enabled"))),
                                     type="warning", duration=12)
                 except Exception as exc:
                     # the record could not be read or written: the view stays on the session it was on while the data and the recipe are the same (the steps are not taken away because of a disk error)
@@ -2707,8 +2708,7 @@ def define_server(input, output, session, *,
                         _tell_provenance_failure("record", "⚠️ " + str(exc), _notify_session)
                     else:
                         _tell_provenance_failure("record", "⚠️ " + notice(
-                            "The record of this session could not be written, so the session cannot be exported or restored "
-                            "from the Session panel", "check that the user data folder can be written, then change "
+                            "The record of this session could not be written, so the session cannot be exported or restored", "check that the user data folder can be written, then change "
                             "the recipe or data box again (the record is written again at every change)", exc))
             fields = {"data_analysis_recipe_sha256": new_msig, "data_batch_hash": new_dbh, "data_files": new_data_files, "primary_keys": new_pks}
             target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
@@ -2721,8 +2721,7 @@ def define_server(input, output, session, *,
                 saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
                 if saved:
                     with reactive.isolate():
-                        _notify("This template on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
-                                "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
+                        _notify(reopened_words(bootloader.is_enabled("session_management_enabled")), type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:
             with reactive.isolate():

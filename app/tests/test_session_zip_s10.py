@@ -89,7 +89,7 @@ def test_an_imported_session_holds_its_copies_and_writes_the_event_imported(tmp_
     [event] = [e for e in register["events"] if e["kind"] == sr.EVENT_IMPORTED]       # MUTATION M1 fails here
     assert "copies_not_carried" not in event and "whole session folder" in event["detail"]
     assert (other.folder_of(KEY) / copy.rel).read_bytes() == UPLOAD.encode()
-    assert session_data.stored_data_problem(register, other.folder_of(KEY)) is None
+    assert session_data.stored_data_problem(register, other.folder_of(KEY), import_offered=True) is None
     assert rc.read_kept(other.folder_of(KEY), sr.copy_record(register)).text == TINY
 
 
@@ -180,7 +180,7 @@ def test_restore_of_an_imported_session_reads_its_own_copies_with_no_upload(tmp_
 def test_a_copy_deleted_by_hand_is_told_so(tmp_path):
     sm, copy = _source(tmp_path)
     copy.path.unlink()
-    text = session_data.stored_data_problem(sm.read_register(KEY), sm.folder_of(KEY))
+    text = session_data.stored_data_problem(sm.read_register(KEY), sm.folder_of(KEY), import_offered=True)
     assert "deleted outside the app" in text and "my_amr.tsv" in text
 
 

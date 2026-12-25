@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from app.modules import app_versions as av
+from app.modules.import_switch import ASK_FOR_UPLOAD
 from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
 from utils import timestamps, zip_check
@@ -303,7 +304,7 @@ def _cannot_be_removed(folder: Path, logs: list[Path]) -> Path | None:
     return None
 
 
-def session_data_refusal(register: dict, current_files: dict | None) -> str | None:
+def session_data_refusal(register: dict, current_files: dict | None, *, import_offered: bool) -> str | None:
     """The plain line that refuses a Restore of a session made on other main data (G1; Eve 2026-11-28: audit steps never mix across data), or None.
 
     `register` is the session's register; `current_files` is `{table: {"path", "sha256"}}` for the data files now on disk, as HOME keeps them. The register keeps ONE main dataset (M727):
@@ -343,7 +344,7 @@ def session_data_refusal(register: dict, current_files: dict | None) -> str | No
         f"Session {name} was made on other data, so it was not restored: no audit step and nothing else of it was put into this view. "
         f"Data this session needs (session made {when}, data key {str((register.get('main_data') or {}).get('data_hash') or '')[:8]}): {_line(recorded)}. "
         f"Data now loaded (data key {sr.main_data_hash_of(current_files)[:8]}): {_line(now_main)}",
-        ["upload the same data files again (the files must be identical to the ones of the session), then restore the session",
+        ["upload the same data files again (the files must be identical to the ones of the session), then restore the session" if import_offered else ASK_FOR_UPLOAD,
          "or start a new session on the data now loaded"])
 
 
@@ -655,7 +656,7 @@ class SessionManager:
         same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
         raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
-                                "Continue the one you want from the list of sessions (Session panel).")
+                                "Continue the one you want from the list of sessions (Session panel; where this app has none, ask the person who runs it).")
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template

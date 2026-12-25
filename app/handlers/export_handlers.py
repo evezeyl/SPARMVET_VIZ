@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
 from shiny import reactive, render, ui
@@ -867,7 +868,8 @@ def define_export_server(input, output, session, *,
                     ),
                     ui.tags.small(
                         "Only a reproducibility bundle can be imported here; a session zip is imported in the Session panel (Import session). "
-                        "The session of the bundle is stored in the Session panel (it is not opened: press Restore there).",
+                        + ("The session of the bundle is stored in the Session panel (it is not opened: press Restore there)."
+                           if bootloader.is_enabled("session_management_enabled") else f"The session of the bundle is stored but cannot be restored here. {NO_SESSION_PANEL}"),
                         class_="text-muted d-block mb-1",
                         style="font-size:0.7em;",
                     ),

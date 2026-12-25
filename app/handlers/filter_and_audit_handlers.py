@@ -836,7 +836,7 @@ def define_filter_audit_server(input, output, session, *,
                     "filter_apply", f"Apply ({n_pending})",
                     class_="btn-primary btn-sm spv-text-xs",
                     title="Applies these filters to the table you view (Source, T1, T2 or T3) for exploration. They change that "
-                          "table only, never a plot. Not written to the audit log, and not exported.",
+                          "table only, never a plot. Not saved and not exported.",
                 ))
         buttons.append(
             ui.input_action_button(

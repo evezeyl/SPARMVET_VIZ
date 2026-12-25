@@ -38,6 +38,7 @@ import yaml
 from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
+from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure, is_write_cause
 from app.modules.session_part import SESSION_PART_DIR
@@ -256,12 +257,13 @@ def _stored_duplicate(manager: SessionManager, zipped: dict, zip_steps: str) -> 
     return None
 
 
-def imported_line(manager: SessionManager, session_id: str) -> str:
+def imported_line(manager: SessionManager, session_id: str, *, sessions_offered: bool) -> str:
     """The line the user sees after an import (PROVISIONAL, DESIGN.md section 3): the import never opens the session."""
     register = manager.read_register(session_id) or {}
     label = register.get("label") or session_id
     recipe = register.get("recipe_name") or register.get("data_analysis_recipe_id") or "the recipe"
-    return f"Imported as a session of '{recipe}' ({label}). Find it in the Session panel and press Restore."
+    way = "Find it in the Session panel and press Restore." if sessions_offered else f"It cannot be restored here. {NO_SESSION_PANEL}"
+    return f"Imported as a session of '{recipe}' ({label}). {way}"
 
 
 KIND_REFUSALS = {

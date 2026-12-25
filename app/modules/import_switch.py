@@ -22,6 +22,11 @@ IMPORT_KINDS: dict[str, str] = {
     "session_zip": "session_zip_import_enabled",
 }
 
+# What is said in place of "upload a file" and of "the Session panel" where the setup has neither (PROVISIONAL words).
+DATA_UPLOAD_OFF = "This app is set up without the upload of data files. Suggestion: ask the person who runs this app to allow it."
+ASK_FOR_UPLOAD = "ask the person who runs this app to allow the upload of data files"
+NO_SESSION_PANEL = "This app has no Session panel. Suggestion: ask the person who runs this app."
+
 _KIND_WORDS = {"bundle": "a reproducibility bundle", "session_zip": "a session zip"}
 
 

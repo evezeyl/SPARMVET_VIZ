@@ -23,6 +23,7 @@ from shiny import reactive, render, ui
 
 from app.modules.example_data_use import can_replace
 from app.modules import session_choice as sc
+from app.modules.session_choice import nothing_loaded_words
 from app.shared.notices import make_notifier
 from app.modules.recipe_start import recipe_choice
 
@@ -109,6 +110,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
                 own = ", or replace it with your own files" if can_replace(bootloader.is_enabled) else ""
                 _notify(f"Nothing is loaded. Answer the question about the example data{own}.", type="message", duration=10)
             else:
-                ui.update_accordion_panel("nav_accordion", DATA_IMPORT_PANEL, show=True)
-                _notify("Nothing is loaded. Upload a file for each table in the Data Import panel; each table waits for its file.", type="message", duration=10)
+                if orchestrator.import_offered:
+                    ui.update_accordion_panel("nav_accordion", DATA_IMPORT_PANEL, show=True)
+                _notify(nothing_loaded_words(orchestrator.import_offered), type="message", duration=10)
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)

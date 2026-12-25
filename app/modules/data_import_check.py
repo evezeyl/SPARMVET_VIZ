@@ -251,7 +251,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         sha = _sha_of_file(c.tmp_path)
         if not any(t in missing and missing[t].sha256 == sha for t in (c.ds_id, *sharing.get(c.ds_id, ()))):
             table = c.ds_id if c.ds_id in missing else min(missing)
-            return refused(reason(StoredFileMissing(table, missing[table])) + " Other files can be imported only after that file is back.")
+            return refused(reason(StoredFileMissing(table, missing[table], import_offered=True)) + " Other files can be imported only after that file is back.")
     identical = identical_metadata_refusal(orchestrator, recipe_id, c)
     if identical:
         return refused(identical)

@@ -8,11 +8,11 @@ STATUS = DataStatus((f"The table 'hamming' {NO_SESSION_FILE_WORDS}.",), (), (), 
 
 
 def test_a_recipe_with_example_data_offers_to_continue_on_it():
-    text = data_status_text("r", STATUS, "me")
+    text = data_status_text("r", STATUS, "me", import_offered=True)
     assert "continue on its example data" in text
 
 
 def test_a_recipe_without_example_data_does_not_and_says_to_upload():
-    text = data_status_text("r", STATUS, "me", has_example_data=False)
+    text = data_status_text("r", STATUS, "me", has_example_data=False, import_offered=True)
     assert "example data" in text and "continue on its example data" not in text
     assert "has no example data" in text and "Data Import" in text
