@@ -15,8 +15,8 @@ from utils.recipe_tiers import plot_entries
 from viz_factory.viz_factory import VizFactory
 
 RECIPE = "testing/recipes/1_test_data_ST22_dummy.yaml"
-NOT_FOUND = "no hit above the applied thresholds"
-NO_GENE = "no AMR gene"      # the column of the samples with no antimicrobial resistance gene
+NOT_FOUND = "no reported result"
+NO_GENE = "no AMR gene reported"      # the column of the samples with no antimicrobial resistance gene
 
 
 def _draw(plot_id: str, table: pl.DataFrame):
@@ -54,16 +54,16 @@ def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_n
                          orient="row")
     texts = _draw("amr_heatmap", table)
     assert {"newdrug", NOT_FOUND, NO_GENE} <= set(texts)
-    assert [text for text in texts if "White: no hit above the applied thresholds for this antimicrobial resistance gene" in text
-            and "can have removed a hit" in text]
+    assert [text for text in texts if "White: no reported result for this gene in this sample." in text
+            and "Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it." in text]
     assert "Predicted drug" in texts and "predicted phenotype" not in texts, "the legend uses the words of the title"
 
 
 @pytest.mark.parametrize("join,place,column,extra", [
-    ("ResFinder_genes", "hits_no_hit_labelled", "no AMR gene", {"predicted_phenotype": ["drug", None]}),
-    ("ResFinder_genes", "disinfectant_genes_per_sample", "no disinfectant gene", {})])
+    ("ResFinder_genes", "hits_no_hit_labelled", "no AMR gene reported", {"predicted_phenotype": ["drug", None]}),
+    ("ResFinder_genes", "disinfectant_genes_per_sample", "no disinfectant gene reported", {})])
 def test_the_grey_column_of_a_heatmap_has_a_cell_only_for_a_sample_with_no_such_gene(join, place, column, extra):
-    """A white, framed cell in the grey column looked like "no hit" of one more gene (item 532): a sample that has a gene has no cell there."""
+    """A white, framed cell in the grey column looked like one more gene with no result (item 532): a sample that has a gene has no cell there."""
     raw = ConfigManager(RECIPE).raw_config
     steps = raw["joins"][join]["tier3"][place]["steps"]
     table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", None], "gene_kind": ["antimicrobial", None], **extra, **SAMPLE_FACTS},
@@ -72,14 +72,14 @@ def test_the_grey_column_of_a_heatmap_has_a_cell_only_for_a_sample_with_no_such_
     assert {(row["sample_id"], row["gene"]) for row in built.to_dicts()} == {("s1", "geneA"), ("s2", "geneA"), ("s2", column)}
 
 
-@pytest.mark.parametrize("plot,column", [("amr_heatmap", "no AMR gene"), ("disinfectant_heatmap", "no disinfectant gene")])
+@pytest.mark.parametrize("plot,column", [("amr_heatmap", "no AMR gene reported"), ("disinfectant_heatmap", "no disinfectant gene reported")])
 def test_the_text_under_a_heatmap_says_what_the_grey_column_holds(plot, column):
-    """A grey cell is a sample with no such gene OR with no line in the ResFinder file; an empty place in that column is a sample that has a gene. At most five lines."""
+    """A grey cell is a sample with no reported result for any gene of the figure; the empty places of that column say nothing. At most five lines."""
     raw = ConfigManager(RECIPE).raw_config
     entry = plot_entries(raw)[plot]
     caption = next(layer for layer in entry["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
-    assert f"Grey column '{column}': no such gene passes the limits, or the ResFinder file has no line for the sample." in caption
-    assert "An empty place in that column: the sample has at least one such gene." in caption
+    assert f"Grey column '{column}': no reported result for any gene of this figure." in caption
+    assert "An empty place in the grey column says nothing about the sample." in caption
     assert len(caption.split("\n")) <= 5
 
 
@@ -103,7 +103,7 @@ def test_a_gene_that_was_found_without_a_phenotype_is_not_shown_as_not_found():
                           "gene_kind": ["antimicrobial", "antimicrobial"], **SAMPLE_FACTS})
     built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
     cells = {(row["sample_id"], row["gene"]): row["predicted_phenotype"] for row in built.to_dicts()}
-    assert cells == {("s1", "geneA"): "gene found, no phenotype given", ("s1", "geneB"): NOT_FOUND,
+    assert cells == {("s1", "geneA"): "gene reported, no phenotype given", ("s1", "geneB"): NOT_FOUND,
                      ("s2", "geneA"): NOT_FOUND, ("s2", "geneB"): "drug"}
     for row in built.to_dicts():                                    # the added lines know what their sample is, and nothing of a hit
         index = ["s1", "s2"].index(row["sample_id"])

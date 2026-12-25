@@ -40,7 +40,7 @@ PLOT = "virulence_by_sequence_type"
 DATA = "1_test_data_ST22_dummy"
 VF_FILE = "test_data_VIGAS_VirulenceFinder_20260307_105756.tsv"
 APEC_GENES = {"astA", "cvaC", "hlyF", "iroN", "irp2", "iss", "iucC", "iutA", "ompT", "papC", "tsh"}
-NO_GENE = "None of the 11 preselected genes"       # the column of the samples with no listed gene (item 380; words PROVISIONAL)
+NO_GENE = "None of the 11 preselected genes reported"# the column of the samples with no listed gene (item 380; words PROVISIONAL)
 LONE_ST_SAMPLE = "18156666"           # the only sample of ST 101 in the demo data; it has listed genes
 
 
@@ -237,15 +237,16 @@ def test_the_demo_recipe_has_no_old_virulence_variants_plot():
 def test_the_column_name_says_the_length_of_the_gene_list_and_every_text_that_names_it_agrees():
     """The name holds a number: it must be the number of genes of the list the recipe reads, in the step that writes it and in every text that repeats it."""
     genes = pl.read_csv(ROOT / "testing/data" / DATA / "Virulence_genes_APEC/Virulence_genes_APEC.tsv", separator="\t")["Gene_name"].drop_nulls().unique()
-    name = f"None of the {genes.len()} preselected genes"
+    name = f"None of the {genes.len()} preselected genes reported"
     folder = ROOT / "testing/recipes" / RECIPE_ID
     steps = yaml.safe_load((folder / "wrangling/Virulence_by_ST_tier2.yaml").read_text(encoding="utf-8"))["steps"]
     assert [s["value"] for s in steps if s["action"] == "polars_fill_null"] == [name]
     recipe_text = (ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml").read_text(encoding="utf-8")
-    assert f"str.replace('{name}', 'None of the {genes.len()}\\npreselected\\ngenes', literal=True)" in recipe_text, "the axis text writes the same name on three lines"
+    start = name.removesuffix(" reported")     # the axis text breaks the start of the name in three lines; the last word stays on the third line
+    assert f"str.replace('{start}', 'None of the {genes.len()}\\npreselected\\ngenes', literal=True)" in recipe_text, "the axis text writes the same name on three lines"
     plot = yaml.safe_load((folder / f"plots/{PLOT}.yaml").read_text(encoding="utf-8"))
     subtitle = next(layer for layer in plot["layers"] if layer["name"] == "plotnine_labs")["params"]["subtitle"]
-    words = f'"{name}" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result.'
+    words = f'"{name}" is not a gene: the sample has no reported result for a listed gene.'
     assert words in " ".join(subtitle.split("\n")) and words in plot["description"]
     guide = (ROOT / "testing/recipes" / f"{RECIPE_ID}_readme.md").read_text(encoding="utf-8")
     assert guide.count(f"`{name}`") == 2 and "(no listed gene)" not in guide

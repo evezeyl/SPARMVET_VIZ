@@ -20,12 +20,14 @@ def _steps(tier):
 
 def _tables():
     mlst = pl.DataFrame({"sample_id": ["a", "b", "c"], "sequence_type": ["10", "10", "22"]}).lazy()
+    # The shape of ResFinder (T1): one sample line (no gene) for every sample, then the hits.
     resfinder = pl.DataFrame({
-        "sample_id": ["a", "a", "b", "c"],
-        "gene": ["two", "disinfectant", "one", None],
-        "predicted_phenotype": ["unknown[two_1]", "unknown[disinfectant_1]", "ampicillin", None],
+        "sample_id": ["a", "a", "a", "b", "b", "c"],
+        "gene": [None, "two", "disinfectant", None, "one", None],
+        "status": ["sample line", "Detected", "Detected", "sample line", "Detected", "sample line"],
+        "predicted_phenotype": [None, "unknown[two_1]", "unknown[disinfectant_1]", None, "ampicillin", None],
         # two drugs of two categories; a biocide; and two drugs of one category (one line, not two)
-        "cge_predicted_phenotype": ["Ampicillin, Chloramphenicol", "Chlorhexidine", "Ampicillin, Amoxicillin", None],
+        "cge_predicted_phenotype": [None, "Ampicillin, Chloramphenicol", "Chlorhexidine", None, "Ampicillin, Amoxicillin", None],
     }).lazy()
     reference = pl.DataFrame({
         "phenotype_key": ["ampicillin", "chloramphenicol", "chlorhexidine"],
@@ -57,7 +59,7 @@ def test_every_sample_is_counted_and_an_empty_cell_stays():
     rows = {(r["sequence_type"], r["category_heading"], r["gene"]): r for r in table.to_dicts()}
     assert rows[("10", "Beta-lactams", "one")]["samples_with_gene"] == 1
     assert rows[("10", "Beta-lactams", "one")]["share_of_samples_pct"] == 50.0
-    assert rows[("22", "No AMR gene", "No AMR gene reported")]["samples_with_gene"] == 1
+    assert rows[("22", "No AMR gene reported", "No AMR gene reported")]["samples_with_gene"] == 1
     empty = rows[("22", "Beta-lactams", "one")]
     assert empty["samples_with_gene"] is None and empty["tile_count_label"] == ""
     assert table.height == 2 * 4, "two sequence types times four cells (gene in panel)"

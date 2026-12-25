@@ -52,10 +52,10 @@ def test_a_filter_at_tier1_of_resfinder_shows_the_audited_tier1_and_the_named_ti
 def test_a_table_built_from_the_place_shows_the_audited_table(world):
     nodes = [world.node(place="T1:ResFinder", value=world.victim)]
     built = view(world, "T1:ResFinder_with_metadata", nodes)
-    # the table starts from the list of samples (item 528): the sample whose hits the step removed keeps one line with no hit
+    # the table starts from the list of samples (item 528): the sample whose hits the step removed keeps its sample line
     assert built is not None
     line = built.filter(pl.col("sample_id") == world.victim)
-    assert line.height == 1 and line["status"].to_list() == ["no hit"] and line["gene"].to_list() == [None]
+    assert line.height == 1 and line["status"].to_list() == ["sample line"] and line["gene"].to_list() == [None]
     assert "T1:ResFinder_with_metadata" in world.audit().run_of(RECIPE_ID, nodes, world.plans).audited_place_frames(), "the export writes it too"
 
 

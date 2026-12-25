@@ -61,9 +61,9 @@ def _run(tables, steps):
 def _made_tables():
     rows = []
     for sample, hits in CASES.items():
-        for gene, predicted, second in hits or [(None, None, None)]:
+        for gene, predicted, second in [(None, None, None), *hits]:       # as ResFinder (T1): the sample line of each sample first, then its hits
             value = None if gene is None else 95.0
-            rows.append((sample, gene, predicted, value, value, gene and f"{gene}_acc", second, False, "no hit" if gene is None else "Detected"))
+            rows.append((sample, gene, predicted, value, value, gene and f"{gene}_acc", second, False, "sample line" if gene is None else "Detected"))
     resfinder = pl.DataFrame(rows, orient="row", schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "identity": pl.Float64,
                                                           "overlap": pl.Float64, "accession": pl.String, "cge_predicted_phenotype": pl.String,
                                                           "ResFinder_not_in_original_data": pl.Boolean, "status": pl.String})
@@ -88,9 +88,10 @@ def _lines(table):
 
 def test_every_hit_keeps_one_line_and_says_the_kind_of_its_gene(made):
     assert made["genes"].height == made["resfinder"].height, "the lookup of the drugs multiplies no line and loses none"
-    kinds = {(r["sample_id"], r["gene"]): r["gene_kind"] for r in made["genes"].to_dicts()}
+    assert made["genes"].filter(pl.col("status") == "sample line")["gene_kind"].null_count() == len(CASES), "a sample line has no gene and no kind"
+    kinds = {(r["sample_id"], r["gene"]): r["gene_kind"] for r in made["genes"].filter(pl.col("status") == "Detected").to_dicts()}
     assert kinds == {("amr", "blaA"): "antimicrobial", ("disinfectant_only", "qacX"): "biocide", ("both_kinds", "twoX"): "antimicrobial and biocide",
-                     ("not_in_table", "newX"): "not in the drug table", ("no_gene", None): None, ("mixed", "blaA"): "antimicrobial", ("mixed", "qacX"): "biocide"}
+                     ("not_in_table", "newX"): "not in the drug table", ("mixed", "blaA"): "antimicrobial", ("mixed", "qacX"): "biocide"}
     assert made["genes"].filter(pl.col("gene") == "qacX")["predicted_phenotype"].to_list() == ["unknown[qacX_1]"] * 2, "the values of the hit are not rewritten"
 
 
@@ -99,22 +100,27 @@ def test_the_resistance_table_has_no_biocide_gene_and_loses_no_sample(made):
     assert _lines(table) == [("amr", "blaA"), ("both_kinds", "twoX"), ("disinfectant_only", None), ("mixed", "blaA"), ("no_gene", None), ("not_in_table", "newX")]
     only = table.filter(pl.col("sample_id") == "disinfectant_only").to_dicts()[0]
     assert [only[c] for c in ("predicted_phenotype", "identity", "overlap", "accession", "cge_predicted_phenotype", "gene_kind")] == [None] * 6
-    assert only["status"] == "no hit" and only["total_gene_count"] == 0 and only["country"] == "Norway"
+    assert only["status"] == "no reported result" and only["total_gene_count"] == 0 and only["country"] == "Norway"
     assert dict(table.select("sample_id", "total_gene_count").rows())["mixed"] == 1
 
 
 def test_the_disinfectant_table_has_only_biocide_genes_and_loses_no_sample(made):
     table = made["disinfectant"]
     assert _lines(table) == [("amr", None), ("both_kinds", "twoX"), ("disinfectant_only", "qacX"), ("mixed", "qacX"), ("no_gene", None), ("not_in_table", None)]
-    assert table.filter(pl.col("sample_id") == "amr")["status"].to_list() == ["no hit"]
+    assert table.filter(pl.col("sample_id") == "amr")["status"].to_list() == ["no reported result"]
 
 
 def test_the_figure_by_sequence_type_has_no_biocide_category_and_loses_no_sample(made):
     mlst = pl.DataFrame({"sample_id": list(CASES), "sequence_type": "1"})
     table = _run({"MLST": mlst, "ResFinder": made["resfinder"], "AMR_phenotype_reference": made["reference"]}, _steps("ResFinder_by_ST_tier1.yaml"))
-    assert sorted(table.rows(), key=lambda r: r[0]) == [
-        ("amr", "1", "blaA", "class of Ampicillin"), ("both_kinds", "1", "twoX", "class of Ampicillin"), ("disinfectant_only", "1", None, None),
-        ("mixed", "1", "blaA", "class of Ampicillin"), ("no_gene", "1", None, None), ("not_in_table", "1", "newX", "not in the reference table")]
+    # every sample keeps its sample line (no gene); the second figure step drops it where the sample has a line with a gene
+    assert sorted(table.rows(), key=lambda r: (r[0], r[2] or "")) == [
+        ("amr", "1", None, None), ("amr", "1", "blaA", "class of Ampicillin"),
+        ("both_kinds", "1", None, None), ("both_kinds", "1", "twoX", "class of Ampicillin"),
+        ("disinfectant_only", "1", None, None),
+        ("mixed", "1", None, None), ("mixed", "1", "blaA", "class of Ampicillin"),
+        ("no_gene", "1", None, None),
+        ("not_in_table", "1", None, None), ("not_in_table", "1", "newX", "not in the reference table")]
 
 
 # -- the shipped data: the engine against a count written here ---------------------------------------------------------------
@@ -154,15 +160,15 @@ def _samples():
 
 
 @pytest.mark.parametrize("plot,kind,no_gene,found", [
-    ("amr_heatmap", "antimicrobial", "no AMR gene", "predicted_phenotype"),
-    ("disinfectant_heatmap", "biocide", "no disinfectant gene", "gene_finding")])
+    ("amr_heatmap", "antimicrobial", "no AMR gene reported", "predicted_phenotype"),
+    ("disinfectant_heatmap", "biocide", "no disinfectant gene reported", "gene_finding")])
 def test_each_heatmap_holds_the_genes_of_its_kind_and_every_sample(engine, plot, kind, no_gene, found):
     hits = _plain_hits()
     assert {k for _, _, k in hits} == {"antimicrobial", "biocide"}, "the demo data has no gene that is both or not in the table"
     table = engine[plot]
     samples = _samples()
     assert len(samples) == 42 and set(table["sample_id"]) == samples, "every sample has its row"
-    shown = table.filter((pl.col("gene") != no_gene) & (pl.col(found) != "no hit above the applied thresholds"))
+    shown = table.filter((pl.col("gene") != no_gene) & (pl.col(found) != "no reported result"))
     assert set(shown.select("sample_id", "gene").rows()) == {(s, g) for s, g, k in hits if k == kind}
     none = set(table.filter(pl.col(found) == no_gene)["sample_id"])
     assert none == samples - {s for s, _, k in hits if k == kind}

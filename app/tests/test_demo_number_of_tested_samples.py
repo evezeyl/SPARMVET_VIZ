@@ -1,6 +1,6 @@
 """In the figures of the demo recipe that give a percentage of the samples (predicted multidrug resistance, plasmid prevalence), n is the number of samples in the list of
 samples, not the number of samples that have a hit left. The two tables behind them start from the table MLST (one line per sample, completed with every sample that the
-metadata or a result file names); the hits come in by a left join, so a sample whose hits a step removes stays with "no hit" (predicted MDR: No) or "no plasmid hit".
+metadata or a result file names); the hits come in by a left join, so a sample whose hits a step removes keeps its sample line (predicted MDR: No) or "no plasmid reported".
 
 Removing hits at the joined table still lowers n, and so does a filter at MLST: the guide says at which table to remove hits.
 
@@ -101,17 +101,19 @@ def test_hits_removed_at_resfinder_keep_n_and_the_samples_are_not_multidrug_resi
     assert mdr_numbers(by_country, "country") == {c: (0, n) for c, n in COUNTRY.items()}
     assert {s: n for s, (_, n) in mdr_numbers(demo.plot(run, "predicted_mdr_by_source"), "source").items()} == SOURCE
     lines = _quiet(lambda: run.place_lazy("T1:ResFinder_with_metadata").collect())
-    assert lines.height == 42 and lines["sample_id"].n_unique() == 42, "one line for each sample of the list, with no hit"
-    assert set(lines["status"]) == {"no hit"} and lines["predicted_mdr"].to_list() == ["No"] * 42
-    assert lines["categories_per_sample"].to_list() == [0] * 42 and lines["hits_without_category"].to_list() == [0] * 42
-    assert lines["category_note"].drop_nulls().len() == 0, "a line with no hit has no note about a drug"
+    assert lines.height == 42 and lines["sample_id"].n_unique() == 42, "one line for each sample of the list, the sample line only"
+    assert set(lines["status"]) == {"sample line"}
+    assert lines["category_note"].drop_nulls().len() == 0, "a sample line has no note about a drug"
+    samples = _quiet(lambda: run.place_lazy("T2:one_row_per_sample").collect())
+    assert samples.height == 42 and samples["predicted_mdr"].to_list() == ["No"] * 42
+    assert samples["categories_per_sample"].to_list() == [0] * 42 and samples["hits_without_category"].to_list() == [0] * 42
     assert lines["ResFinder_not_in_original_data"].drop_nulls().len() == 0, "empty: neither a line of the file nor one the app added"
 
 
-def test_hits_removed_at_plasmidfinder_keep_n_and_read_as_no_plasmid_hit(demo):
+def test_hits_removed_at_plasmidfinder_keep_n_and_read_as_no_plasmid_reported(demo):
     table = demo.plot(demo.audited("T1:PlasmidFinder", NOTHING_LEFT), "plasmid_by_country")
     assert plasmid_n(table) == COUNTRY
-    assert set(table["plasmid_name"]) == {"no plasmid hit"} and table["share_of_samples_pct"].to_list() == [100.0] * 3
+    assert set(table["plasmid_name"]) == {"no plasmid reported"} and table["share_of_samples_pct"].to_list() == [100.0] * 3
 
 
 def test_hits_of_one_sample_removed_keep_it_in_n(demo):
@@ -152,7 +154,7 @@ def test_a_list_with_two_lines_for_a_sample_gives_one_line_per_hit():
     steps = yaml.safe_load((folder / "PlasmidFinder_Metadata_wrangling.yaml").read_text())["steps"]
     table = _quiet(lambda: DataAssembler({"MLST": mlst.lazy(), "PlasmidFinder": plasmid.lazy(), "metadata_schema": meta.lazy()}, recipe_id="t", join_id="t")
                    .assemble(steps).collect())
-    assert table.select("sample_id", "plasmid_name", "status").rows() == [("a", "IncX", "Detected"), ("b", None, "no hit")]
+    assert table.select("sample_id", "plasmid_name", "status").rows() == [("a", "IncX", "Detected"), ("b", None, "sample line")]
 
 
 # the export default (8 x 5 inches) and the plot area of HOME in a window about 1100 pixels wide (700 x 440 pixels at 96 per inch)
