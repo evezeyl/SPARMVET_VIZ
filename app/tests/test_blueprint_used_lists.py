@@ -137,7 +137,7 @@ def test_no_function_that_judges_takes_the_lines_made_with_those_names():
         if relative.startswith("app/tests/"):
             continue
 
-        def visit(node, inside):
+        def visit(node, inside, relative):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 inside = node.name
             name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
@@ -146,9 +146,9 @@ def test_no_function_that_judges_takes_the_lines_made_with_those_names():
             if isinstance(node, ast.ImportFrom):
                 users.update((relative, "import", a.name) for a in node.names if a.name in _LINE_MAKERS)
             for child in ast.iter_child_nodes(node):
-                visit(child, inside)
+                visit(child, inside, relative)
 
-        visit(ast.parse(path.read_text(encoding="utf-8")), "")
+        visit(ast.parse(path.read_text(encoding="utf-8")), "", relative)
     assert users == {("app/modules/audit_tiers.py", "recipe_lines", "_facts_of"), ("app/modules/audit_tiers.py", "file_audit_lines", "_facts_of"),
                      ("app/handlers/audit_stack.py", "import", "recipe_lines"), ("app/handlers/audit_stack.py", "import", "file_audit_lines"),
                      ("app/handlers/audit_stack.py", "_tier_accordion", "recipe_lines"), ("app/handlers/audit_stack.py", "_tier_accordion", "file_audit_lines")}
