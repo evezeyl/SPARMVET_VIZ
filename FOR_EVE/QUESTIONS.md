@@ -1598,3 +1598,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **619 (2026-12-25) Shortened decisions, batch 2 (D-0573, D-0602, D-0501).** Her answer: yes to these three, in the texts as checked again on 2026-12-25 (D-0501 with item 615). D-0663 is item 618. D-0574 is not yet approved: when the confirmation is asked is being clarified.
 
 **620 (2026-12-25) Added lines, when "I have read this" is asked (D-0574).** Her answer: A, once per data batch. Her addition: good practice is that the user is encouraged to fix the files. READING, flagged: the message about added lines says what to correct in the source files; the shortened D-0574 line says once per data batch, and that the button still does not block.
+
+**621 (2026-12-25) Shortened decisions, batch 3 (D-0088, D-0315, D-0437).** Her answer: yes to these three, in the texts as checked again on 2026-12-25. D-0744 stays whole. D-0701 (going back) is being made clearer.
