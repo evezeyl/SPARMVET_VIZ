@@ -1587,4 +1587,6 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 
 **614 (2026-12-25) The list of shortened decisions (item 284.9.10).** Her answer: B. The list is checked again against the decisions made since it was written, so that it is current, and she then reviews it in short batches. Nothing is shortened before her yes.
 
-**615 (2026-12-25) Question 81, a warning when a removal also lowers n.** Her answer: B. When a step is tried, the app says which samples will no longer be counted in which figures; it blocks nothing. The warnings are also registered in the log. READING, flagged: the log is the record of the audit steps of the session, so the warning goes with the step into the export and the report.
+**615 (2026-12-25) Question 81, a warning when a removal also lowers n.** Her answer: B. When a step is tried, the app says which samples will no longer be counted in which figures; it blocks nothing. The warnings are also registered in the log. She confirmed: the log meant is the audit log of the session.
+
+**616 (2026-12-25) Question K5, three features of the old dummy data tool.** Her answer: A, closed: changing saved settings, the 10-row preview and tidying column names are not built.
