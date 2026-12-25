@@ -631,18 +631,32 @@ def test_the_info_card_has_a_field_for_the_contact():
 SHIPPED = [path for folder in recipe_folders() for path in find_data_analysis_recipes(folder)] + sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
 
 
+def _on_disk(recipe: Path) -> dict:
+    """The recipe file and every file its `!include` lines lead to, by name relative to the recipe folder: found with text only, without the app's readers."""
+    found, queue = {}, [recipe]
+    while queue:
+        file = queue.pop()
+        name = os.path.relpath(file, recipe.parent).replace(os.sep, "/")
+        if name in found:
+            continue
+        found[name] = file.read_text(encoding="utf-8")
+        for line in found[name].splitlines():
+            queue += [Path(os.path.normpath(recipe.parent / target)) for target in re.findall(r"!include\s+['\"]?([^\s'\",}\]#]+)", line.split("#")[0])]
+    return found
+
+
 @pytest.mark.parametrize("recipe", SHIPPED, ids=lambda p: f"{p.parent.name}/{p.name}")
-def test_every_file_of_a_shipped_recipe_is_sent_with_the_same_lines(recipe, monkeypatch):
+def test_every_file_of_a_shipped_recipe_is_sent_with_the_same_lines(recipe):
     recipe = Path(recipe)
-    opened = SimpleNamespace(recipe_file=recipe, recipe_folder=recipe.parent)
-    with_change = recipe_files_text(opened)
-    monkeypatch.setattr(helper_request, "redact", lambda file: Redacted({}, frozenset(), ()))
-    plain = recipe_files_text(opened)                            # as before the contact was taken out
-    before, after = plain.split("\n"), with_change.split("\n")
-    assert len(before) == len(after)
-    changed = [(old, new) for old, new in zip(before, after) if old != new]
-    assert all("contact" in old and new.endswith("(contact not sent)") for old, new in changed), changed
-    assert "this file is not sent" not in with_change and ("cannot be read" in with_change) == ("cannot be read" in plain)
+    text = recipe_files_text(SimpleNamespace(recipe_file=recipe, recipe_folder=recipe.parent))
+    sent = dict(re.findall(r"^### ([^\n]+)\n```yaml\n(.*?)\n```$", text, flags=re.M | re.S))
+    disk = _on_disk(recipe)
+    assert sorted(sent) == sorted(disk) and len(sent) == len(re.findall(r"^### ", text, flags=re.M))
+    for name, source in disk.items():
+        before, after = source.rstrip("\n").split("\n"), sent[name].split("\n")
+        assert len(before) == len(after), name
+        changed = [(old, new) for old, new in zip(before, after) if old != new]
+        assert all("contact" in old and new.endswith("(contact not sent)") for old, new in changed), (name, changed)
 
 
 def test_the_shipped_recipes_hold_many_included_files_and_contacts():
