@@ -1433,6 +1433,10 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **549 (2026-12-25) Figure remarks, the text file beside an exported picture (coordinator 88, choice 5).** Her answer: A, the file holds each audit step that changes the figure with its reason and what it removed. The app is responsible for providing the information; the user is responsible for what is sent on.
 
+**550 (2026-12-25) Figure remarks, the sentence about rows that are not drawn (coordinator 88, choice 6).** Her answer: the app adds the sentence itself with the other remarks, with the current number, without any change of the recipe; in the Gallery it stands under the picture and its number is kept in the record the preview script already writes (no new file). Changes item 262 point 4 for the Gallery (sentence inside the picture).
+
+**551 (2026-12-25) The growing number of files.** A clean-up of the large base of files is needed and is part of the hygiene tasks.
+
 
 
 
