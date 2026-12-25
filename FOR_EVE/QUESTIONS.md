@@ -1630,3 +1630,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **635 (2026-12-25) Question 100, texts of the recipe steps (579).** Her answers: 100.1 A, the heading and its sentence are written on the first step of each group; 100.2 B, rows and samples are counted beside each group; 100.3 B, changing only a heading or a sentence causes no rebuild, but a rebuild is needed before exporting.
 
 **636 (2026-12-25) A guide updated after a session was made (follows 634).** Her answer: B. An older session keeps its own guide and shows a notice that the recipe has a newer guide, with a way to read it.
+
+**637 (2026-12-25) Question 99, the look of the right panel.** Her answer: the first picture (v1_270) is better: look A, each tier one box with recipe steps and audit steps inside. She asked how the recipe steps become informative for the user (answered: headings and sentences of items 579 and 635; a link to the guide is being asked).
