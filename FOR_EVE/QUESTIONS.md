@@ -1445,6 +1445,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **555 (2026-12-25) Accepting a proposal with linked changes (coordinator 91, choice 4).** Her answer: B, the recipe steps are accepted together with one tick, and each text and each sheet line with its own. READING, flagged: with the addition proposed with it, that the app says what no longer agrees when a linked item is unticked.
 
+**556 (2026-12-25) The Claude model preselected in the helper (coordinator 91, choice 5).** Her answer: B, the middle model (Sonnet). She judges from experience that it has been good enough for building recipes step by step, and that this experience can be used.
+
 
 
 
