@@ -632,10 +632,10 @@ class Watch:
             for loss in _Loss.of_each_axis(lay, _BAR_EDGES, before, after, holds, int(holds.sum()), layout):
                 self._refuse_bars(loss, "bar", "plotnine does not draw a bar that is not wholly inside: it would read as 0")
 
-    def _zoom(self, axis: str) -> str:
+    def _zoom(self, axis: str, reversed_axis: bool) -> str:
         """The zoom that the coordinate of THIS plot can do; a second coordinate would take its place, and turn a flipped plot back. '' when it has none."""
         from plotnine import coord_fixed, coord_flip, coord_trans
-        ends, coordinate = f"`{axis}lim`", self.coordinate
+        ends, coordinate = f"`{axis}lim`" + (" written from high to low" if reversed_axis else ""), self.coordinate
         if isinstance(coordinate, coord_trans):   # plotnine 0.15.4 shows another part of the axis, or none, when the coordinate or the scale transforms it or holds dates
             return ""
         if isinstance(coordinate, coord_flip):
@@ -652,7 +652,7 @@ class Watch:
         if not loss.numbers:
             fix = f"name every category in the limits of {axis}, or take them out of the recipe"
         else:
-            zoom = self._zoom(axis) if zoom_does else ""
+            zoom = self._zoom(axis, loss.is_reversed()) if zoom_does else ""
             fix = (f"write `{loss.free_end()}` as the limits of {axis}: that end of the axis then follows the data" if loss.by_rounding and loss.free_end()
                    else f"take the limits of {axis} out of the recipe, so that the axis follows the data") + (f". {zoom}{zoom_does}" if zoom else "")
         return fix + (_FILTER if filter_step and not loss.by_rounding and loss.count < loss.of else "")   # all of them are cut (a bar that starts at 0): no filter helps
@@ -718,6 +718,13 @@ class _Loss:
         past = np.maximum(low - self._all(), self._all() - high)
         return bool(len(past)) and bool((past < 1e-9 * (high - low)).all())
 
+    def is_reversed(self) -> bool:
+        """The axis runs from the high end to the low end: the two numbers of a zoom are then written in that order (`utils.axis_zoom`)."""
+        if not self.numbers:
+            return False
+        ends = self.scale.inverse(np.asarray(sorted(self.scale.final_limits)))
+        return bool(ends[0] > ends[-1])
+
     def free_end(self) -> Optional[str]:
         """`[0, null]`: the limits of the recipe with a free end where the values are; None when they are past both. No key: a scale writes `limits`, plotnine_lims the axis."""
         below, above = self._sides()
@@ -732,8 +739,9 @@ class _Loss:
     def where(self, named: bool = True, brackets: bool = True) -> str:
         """'v' (at 12): the column and the place of what is lost, in the numbers of the table: the user can write limits that hold them."""
         if self.by_rounding:
-            seen = {None: f"at {_written(self.scale.inverse(self._all())[0])}: " + ("the pieces of a stack add up to a little more than the limit, by rounding"
-                                                                                  if self.axis == "y" and _stacks(self.lay, next(iter(self.outside.values())).index) else "past the limit by rounding only")}
+            seen = {None: f"at {_written(self.scale.inverse(self._all())[0])}: " + ("the pieces of a stack add up to a little more than the limit"
+                                                                                  if self.axis == "y" and _stacks(self.lay, next(iter(self.outside.values())).index) else "past the limit by very little")
+                    + ", more than the app counts as rounding"}
         elif named:
             seen = {ae: _seen(self.scale, values) for ae, values in self.outside.items()}
         else:

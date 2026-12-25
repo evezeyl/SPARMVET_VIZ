@@ -89,6 +89,8 @@ SAME, ZOOM, VALUES, DRAWN = "the numbers of the plot without limits", "the same 
 def zoomed(case, found):
     axis, ends = case.limits()
     free, component = case.without_limits(), re.findall(r"plotnine_coord_\w+", found[1])
+    if "written from high to low" in found[1]:
+        ends = ends[::-1]
     assert f"`{axis}lim`" in found[1]
     own = [one for one in free.layers if one["name"].startswith("plotnine_coord_")]
     if own:
@@ -362,28 +364,28 @@ def test_limits_that_cut_on_a_coordinate_of_the_plot(case, coordinate):
     assert "coord_cartesian" not in text or coordinate["name"] == "plotnine_coord_cartesian"
 
 
-# --- a sum that passes its limit by rounding -----------------------------------------------------------------------------------------------------------------
+# --- a sum that passes its limit by very little, more than rounding (rounding itself is drawn: test_limit_rounding.py) -----------------------------------------------------------------------------------------------------------------
 PERCENT = {"g": ["a"] * 3, "k": list("uvw"), "y": [100 * n / 6 for n in (1, 4, 1)]}
+OVER = {**PERCENT, "y": [PERCENT["y"][0], PERCENT["y"][1], PERCENT["y"][2] + 1e-10]}   # 100.0000000001: not rounding, and shown as 100 in six digits
 
 
 @pytest.mark.parametrize("scale, name", [("scale_y_continuous", "geom_col"), ("scale_y_reverse", "geom_col"), ("scale_y_continuous", "geom_area")])
-def test_a_percentage_that_adds_up_to_a_little_more_than_100(scale, name):
-    assert np.cumsum(PERCENT["y"])[-1] == 100.00000000000001, "one row of six, four of six, one of six"
-    table = PERCENT if name == "geom_col" else {"g": [1.0] * 3 + [2.0] * 3, "k": PERCENT["k"] * 2, "y": PERCENT["y"] * 2}
+def test_a_percentage_that_adds_up_to_very_little_more_than_100(scale, name):
+    table = OVER if name == "geom_col" else {"g": [1.0] * 3 + [2.0] * 3, "k": OVER["k"] * 2, "y": OVER["y"] * 2}
     case = Case(table, IN_COLOUR, layer(name), y_limits(0, 100, scale))
     text = refusal(case.plot())
-    assert "at 100.00000000000001: the pieces of a stack add up to a little more than the limit, by rounding" in text
+    assert "the pieces of a stack add up to a little more than the limit, more than the app counts as rounding" in text
     assert "Fix: write `[0, null]` as the limits of y: that end of the axis then follows the data" in text and "filter" not in text and ("zoom" in text) == (name == "geom_area")
     follow_every_way(case)
 
 
-def test_one_value_that_passes_its_limit_by_rounding():
-    case = Case({"g": list("aab"), "y": [5.0, 100.00000000000001, 7]}, G_Y, layer("geom_boxplot"), y_limits(0, 100))
-    assert "'y' (at 100.00000000000001: past the limit by rounding only)" in refusal(case.plot())
+def test_one_value_that_passes_its_limit_by_very_little():
+    case = Case({"g": list("aab"), "y": [5.0, 100.0000000001, 7]}, G_Y, layer("geom_boxplot"), y_limits(0, 100))
+    assert "past the limit by very little, more than the app counts as rounding" in refusal(case.plot())
     assert "`[0, null]`" in follow_every_way(case)
     assert "rounding" not in refusal(case.changed(table={**case.table, "y": [5.0, 100.001, 7]}).plot())
-    one_bar = case.changed(layers=[layer("geom_col"), layer("lims", y=[0, 100])], table={"g": list("ab"), "y": [5.0, 100.00000000000001]})
-    assert "(at 100.00000000000001: past the limit by rounding only)" in refusal(one_bar.plot()), "one bar in its place is no stack"
+    one_bar = case.changed(layers=[layer("geom_col"), layer("lims", y=[0, 100])], table={"g": list("ab"), "y": [5.0, 100.0000000001]})
+    assert "past the limit by very little, more than the app counts as rounding" in refusal(one_bar.plot()), "one bar in its place is no stack"
     follow_every_way(one_bar)
 
 
