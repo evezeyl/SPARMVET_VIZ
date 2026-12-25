@@ -20,7 +20,7 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
@@ -56,6 +56,10 @@ OWN_WAY_LINE = ("This app is a connector to Claude, not Claude Code, and it ship
                 "A sign-in given by variables (gateway, cloud) is not passed on.")
 
 
+# The warning under the question about rows, above its buttons (item 534; words PROVISIONAL).
+DATA_WARNING = "Do not send confidential data. You decide, and you are responsible for what is sent."
+
+
 # -- the words and the pure parts (tested without a browser) ---------------------------------------------------------------------------------------------------
 
 def files_summary(session: Any) -> Tuple[int, int]:
@@ -67,11 +71,14 @@ def files_summary(session: Any) -> Tuple[int, int]:
 
 
 def before_sending_sentence(session: Any, backend: Optional[str], problems: int) -> str:
-    """Design 8.2, "Claude, before sending". The column names and types are part of the recipe text (D-1153); data rows are never sent without a Yes (D-1143)."""
+    """Design 8.2, "Claude, before sending": a word for every kind of part a request can hold (`app/tests/test_blueprint_helper_tab.py` fails when a part has
+    none). No row of the data files goes without a Yes to the rows shown (D-1143, D-1391); names and values written in the recipe are part of its text."""
     files, lines = files_summary(session)
     way = _BACKEND_WORDS.get(backend or "", "Claude")
-    return (f"Claude (through {way}) will receive: the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), "
-            f"the {problems} problem{'' if problems == 1 else 's'} of the check. No data rows.")
+    return (f"Claude (through {way}) will receive the app's instructions with its list of steps and plot parts, the descriptions of steps your message names, "
+            f"the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), the {problems} problem{'' if problems == 1 else 's'} of the check, "
+            "this conversation and your message, with folders of this computer replaced. "
+            "No data values are sent unless you say yes to the rows shown.")
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -463,6 +470,7 @@ class HelperPanel:
                 if offer.get() is not None:
                     held = offer.get()
                     parts.append(ui.div(ui.div(held.question, id=hooks_id("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
+                                        ui.div(DATA_WARNING, class_="spv-bp-warn", id=hooks_id("helper_warning")),
                                         ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
                                         ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared"))
                 p = pending.get()
