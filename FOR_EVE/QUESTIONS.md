@@ -1393,6 +1393,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **529 (2026-12-25) The old before-and-after comparison (coordinator 58), and a limit to state.** Her answer: A, applied to cgMLST as well: the comparison ends for the recipes whose data change and stays for the others. She adds that it is a limit to make clear: a person who modifies a recipe must understand it for it to give correct results; the percentage in item 528 is a good example. READING, flagged: this goes into the known limits and into the advice for recipe makers.
 
+**530 (2026-12-25) The new demo opens more slowly (coordinator 76).** Her answer: A, accepted as it is. Drawing figures in the background is not ordered; it stays on the list of things to consider later.
+
 
 
 
