@@ -42,6 +42,9 @@ from utils.na_choice import default_na, na_of
 
 _log = logging.getLogger(__name__)
 BOX_NOT_DRAWN = "No filter was added: the value box for this column and operator was not drawn yet. Press + Add again."   # words PROVISIONAL
+# The notice under the Filters buttons in Exploration (D-1263): the first text everywhere, the second sentence only where the setup has Audit mode
+EXPLORATION_NOTICE = "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."
+EXPLORATION_NOTICE_AUDIT = "To change a plot, use Audit mode."
 
 
 def remove_row_js(row: int, count: int) -> str:
@@ -276,19 +279,9 @@ def define_filter_audit_server(input, output, session, *,
                     class_="text-muted d-block px-1 spv-text-sm"
                 )
             )
-        # Without Audit mode a filter is for looking only: the line says so. The upload switches have no part in it.
-        disclaimer = None
-        if not bootloader.is_enabled("t3_sandbox_enabled"):
-            disclaimer = ui.div(
-                ui.tags.small(
-                    "Exploration only — filters are not saved and do not modify data permanently.",
-                    class_="text-warning d-block px-1 mb-1 border-start border-warning ps-2 spv-text-xs"
-                )
-            )
         # The form is built here in both modes (one mount: the ids of its inputs exist once in the page). In Audit mode the step bar above the data preview (`step_bar_handlers`) names the staged
         # condition and holds the one button Try; the form could not be moved into the bar soundly (see step_bar_handlers.py, "WHY THE FORM STAYS IN THE FILTERS PANEL").
         return ui.div(
-            disclaimer or ui.div(),
             *form_slots(),
             class_="spv-text-sm"
         )
@@ -864,7 +857,8 @@ def define_filter_audit_server(input, output, session, *,
             reminder = ui.tags.small(f"Audit: build the condition here ({FILTER_ADD_LABEL}), press {TRY_LABEL}, then write the reason in the Pipeline Audit panel and press {ADD_LABEL}. An added step changes the plots built from its place and is exported.",
                                      class_="text-warning d-block mt-1 spv-text-xxs")
         else:
-            reminder = ui.tags.small("Exploration: filters change this table only, never a plot. Nothing here is exported.",
+            # D-1263: the notice names no function the setup lacks
+            reminder = ui.tags.small(EXPLORATION_NOTICE + (" " + EXPLORATION_NOTICE_AUDIT if bootloader.is_enabled("t3_sandbox_enabled") else ""),
                                      class_="text-muted d-block mt-1 spv-text-xxs")
         return ui.div(
             status,
