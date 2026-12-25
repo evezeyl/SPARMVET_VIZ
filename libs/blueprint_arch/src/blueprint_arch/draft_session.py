@@ -39,6 +39,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import posixpath
 import re
@@ -73,6 +74,7 @@ RECIPE_DIR = "recipe"
 JOURNAL_DIR = "journal"
 PREVIEW_DIR = "preview"
 DATA_DIR = "data"                 # inside recipe/: the example-data file names `data/<file>` (D-1148)
+STATES_DIR = "read-states"                # in the session folder: earlier states of the recipe already read (a copy that only saves time)
 OUTSIDE_DIR = "imported"          # inside recipe/: a file the original included from outside its folder
 _SESSION_ID = re.compile(r"^s_\d{8}T\d{6}_[0-9a-f]{6}$")
 _KEPT_TEXT = re.compile(r"journal/texts/[0-9a-f]{64}")
@@ -226,6 +228,8 @@ class DraftSession:
             raise SessionRefused(f"The session '{self.name}' cannot be opened. {error.reason}")
         self._cache = RecipeReadCache()
         self._read: Optional[Tuple[Optional[dict], list]] = None
+        self._states: Dict[str, Optional[dict]] = {}          # the earlier states of the recipe already read, see `earlier_recipes`
+        self._states_cache = RecipeReadCache()
 
     @property
     def id(self) -> str:
@@ -336,6 +340,65 @@ class DraftSession:
 
     def can_redo(self) -> bool:
         return self.journal.can_redo()
+
+    def _kept_state(self, key: str) -> Optional[dict]:
+        """An earlier state read before (None when there is none that can be used: it is then read again)."""
+        try:
+            held = json.loads((self.folder / STATES_DIR / f"{key}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return held if isinstance(held, dict) else None
+
+    def _keep_state(self, key: str, state: Optional[dict]) -> None:
+        """Keep an earlier state on disk, only when it comes back exactly as it was read (a date or a number as a key would not): else it is read again in a later run of the app."""
+        try:
+            text = json.dumps(state, allow_nan=False)
+            if state is None or json.loads(text) != state:
+                return
+            target = self.folder / STATES_DIR / f"{key}.json"
+            target.parent.mkdir(exist_ok=True)
+            made = target.with_name(f".{target.name}.tmp-{os.getpid()}")
+            made.write_text(text, encoding="utf-8")
+            os.replace(made, target)
+        except (OSError, TypeError, ValueError, RecursionError):
+            return                  # the copy only saves time
+
+    def earlier_recipes(self) -> List[dict]:
+        """The recipe as it read before each change in force, oldest first, rebuilt from the texts the journal kept. An earlier state never changes, so each is read once and kept, in memory
+        and in the session's folder `read-states` (never exported): a new change costs one read, also after the session was closed. The files are rebuilt in a folder of its own inside the session, removed at once; a state that does not read without a problem is left out. The list
+        "these texts still say ..." compares them with the recipe as it is now. A damaged journal raises `EditRefused`."""
+        changes = self.journal.changes()
+        running, keys = hashlib.sha256(), []
+        for change in changes:            # a state is fixed by the changes up to and including the one that follows it
+            running.update(json.dumps([change["n"], change["time"], change["files"]], sort_keys=True).encode("utf-8"))
+            keys.append(running.hexdigest())
+        for key in keys:
+            if key not in self._states:
+                held = self._kept_state(key)
+                if held is not None:
+                    self._states[key] = held
+        missing = [i for i, key in enumerate(keys) if key not in self._states]
+        if missing:
+            made = self.folder / "earlier-states"          # always the same path, so that the read cache knows the unchanged files again
+            shutil.rmtree(made, ignore_errors=True)
+            try:
+                shutil.copytree(self.recipe_folder, made, ignore=lambda folder, names: [DATA_DIR] if Path(folder) == self.recipe_folder else [])
+                main = made / self.recipe_file.relative_to(self.recipe_folder)
+                for number in range(len(changes) - 1, missing[0] - 1, -1):
+                    for rel, (before, _) in changes[number]["files"].items():
+                        target = made / rel
+                        if before is None:
+                            target.unlink(missing_ok=True)
+                        else:
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            target.write_bytes(self.journal.kept_text(before))
+                    if keys[number] not in self._states:
+                        recipe, problems = load_recipe(main, include_root=made, cache=self._states_cache)
+                        self._states[keys[number]] = recipe if isinstance(recipe, dict) and not problems else None
+                        self._keep_state(keys[number], self._states[keys[number]])
+            finally:
+                shutil.rmtree(made, ignore_errors=True)
+        return [self._states[key] for key in keys if self._states[key] is not None]
 
     def changes(self) -> List[dict]:
         return self.journal.changes()

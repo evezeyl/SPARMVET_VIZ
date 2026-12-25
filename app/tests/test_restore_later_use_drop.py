@@ -4,7 +4,7 @@
 into the audit copy): there is no second copy of the rule. The refused step is told once (`key_drop_notice`) and every other step is kept, so the audit view works.
 The recipe is the one of `test_one_plot_drop_gate.py`: `p_3` draws `group`, `score`, `site`; `p_3b` draws `sample_id`.
 
-Mutation index (each seen failing): R1 `_copy_refusal` returns None; R2 `split_key_drops` does not ask it.
+Mutation index (each seen failing): R1 `_copy_refusal` returns None; R2 `split_key_drops` does not ask it; R3 the drop is judged on the recipe without the made places.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_later_use_drop.py -q
 """
@@ -104,3 +104,18 @@ def test_a_stored_drop_that_only_a_formula_reads_is_restored_as_try_accepts_it_a
     steps.append({"action": "polars_cast", "columns": ["score"], "dtype": "String"})          # now a step names it
     kept, refused = split_key_drops([keep, drop], raw)
     assert [n["id"] for n in kept] == ["f1"] and [r["id"] for r in refused] == ["d1"]
+
+
+def test_a_drop_written_at_a_place_the_audit_made_is_judged_like_the_others():
+    """After a step "only for this plot" the place made for it can take a step of its own (no `for_plot` on it). The recipe on disk does not have that place."""
+    from utils.step_for_one_plot import with_place_for_one_plot
+    plan = with_place_for_one_plot(recipe(), "p_3")[1]
+    assert plan.is_new
+    maker = node("f1", {"column": "score", "op": "ge", "value": 2, "dtype": "Int64", "na": "remove"}, node_type="filter_row", reason=REASON_FILTER, for_plot="p_3")
+    bad = node("d1", {"column": "group"}, place=plan.node)       # p_3 draws group
+    ok = node("d2", {"column": "sample_id"}, place=plan.node)    # p_3 does not draw sample_id
+    audit_copy_for(recipe(), [maker, ok])
+    kept, refused = split_key_drops([maker, bad, ok], recipe())
+    assert [n["id"] for n in kept] == ["f1", "d2"] and [r["id"] for r in refused] == ["d1"]
+    assert "p_3" in refused[0]["problem"] and "draws" in refused[0]["problem"]
+    audit_copy_for(recipe(), kept)

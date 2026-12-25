@@ -68,7 +68,7 @@ def test_the_export_in_the_duplicate_state_hands_over_not_created_with_both_sess
         caught = error
     notes = Notes()
 
-    refusal = export_refusal(SimpleNamespace(rejected_data_analysis_recipes={}), DEMO, caught, notes)
+    refusal = export_refusal(SimpleNamespace(rejected_data_analysis_recipes={}, is_enabled=lambda flag: True), DEMO, caught, notes)
 
     assert refusal is not None
     archive = zipfile.ZipFile(io.BytesIO(refusal))
@@ -87,7 +87,7 @@ def test_an_unusable_copy_is_refused_by_the_export_with_the_remedy_of_a_new_sess
     error = rc.CopyError("the session's copy of its template was changed outside the app and is no longer the one that was kept")
     notes = Notes()
 
-    refusal = export_refusal(SimpleNamespace(rejected_data_analysis_recipes={}), DEMO, error, notes)
+    refusal = export_refusal(SimpleNamespace(rejected_data_analysis_recipes={}, is_enabled=lambda flag: True), DEMO, error, notes)
 
     text = zipfile.ZipFile(io.BytesIO(refusal)).read("EXPORT_NOT_CREATED.txt").decode()
     assert "changed outside the app" in text
@@ -99,7 +99,7 @@ def test_an_unusable_copy_is_refused_by_the_export_with_the_remedy_of_a_new_sess
 def test_a_template_that_failed_the_gate_still_points_to_blueprint():
     """The case of the template on disk failing its checks keeps its own remedy (the template is the thing to fix there)."""
     record = {"problems": ["[ST02] unknown action 'zz'"], "contact": "lab@example.org"}
-    refusal = export_refusal(SimpleNamespace(rejected_data_analysis_recipes={DEMO: record}), DEMO, None, Notes())
+    refusal = export_refusal(SimpleNamespace(rejected_data_analysis_recipes={DEMO: record}, is_enabled=lambda flag: True), DEMO, None, Notes())
     assert "Blueprint" in zipfile.ZipFile(io.BytesIO(refusal)).read("EXPORT_NOT_CREATED.txt").decode()
 
 

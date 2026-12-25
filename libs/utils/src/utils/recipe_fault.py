@@ -28,4 +28,4 @@ def recipe_fault_words(place: str, blocks: List[str], why: str, judged: Optional
     else:
         said = ""
     return (f"The recipe is at fault, not an audit step: the place {place} cannot be built ({why}).{said} "
-            f"Correct the recipe at {place} (BLUEPRINT, Validate); removing an audit step does not help.")
+            f"Correct the recipe at {place} (Validate in BLUEPRINT, or the person who runs this app); removing an audit step does not help.")

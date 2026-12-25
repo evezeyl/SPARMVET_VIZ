@@ -5,7 +5,7 @@ person's own), the choice of backend when the deployment allows both, the key fi
 the DIFF of each file of the draft and the check before and after (section 7.2): "Claude proposes 2 changes (shown below). After them: 1 error, 3 warnings (now: 2 errors).
 Nothing changes until you click Apply." Apply makes ONE change of the draft (origin `claude`); the screen's Undo takes it back. Discard changes nothing. Claude never writes.
 
-What it does not do: it does not choose for the person (a backend is chosen by the person when both are allowed, data is sent only after a Yes, a proposal is applied only on
+What it does not do: it does not choose for the person (a backend is chosen by the person when both are allowed, rows of the files are sent only after a Yes, a proposal is applied only on
 a click, an unusable proposal is shown as not applicable with its reason and nothing is changed). Building never depends on it: with the helper off at either level nothing here
 is made (ADR-071): no adapter, no `anthropic`, no `claude` command.
 
@@ -20,7 +20,7 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
@@ -43,6 +43,7 @@ from app.blueprint.check_service import BuildReport, CheckService
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
                                          key_holder, load_preferences, make_adapter, save_preferences, status)
 from app.blueprint.helper_adapters import AskFailed
+from app.blueprint.helper_contact import redact
 from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
 from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
 from app.blueprint.settings import ScreenHooks
@@ -56,22 +57,41 @@ OWN_WAY_LINE = ("This app is a connector to Claude, not Claude Code, and it ship
                 "A sign-in given by variables (gateway, cloud) is not passed on.")
 
 
+# The warning under the question about rows, above its buttons (item 534; words PROVISIONAL).
+DATA_WARNING = "Do not send confidential data. You decide, and you are responsible for what is sent."
+
+
 # -- the words and the pure parts (tested without a browser) ---------------------------------------------------------------------------------------------------
 
 def files_summary(session: Any) -> Tuple[int, int]:
     """The number of recipe files and of lines the request sends (the text it sends, counted from the same function)."""
     text = recipe_files_text(session)
-    files = len(re.findall(r"^### .+\n```yaml\n", text, flags=re.M)) + len(re.findall(r"^### .+\n\(this file cannot be read", text, flags=re.M))
+    files = len(re.findall(r"^### .+\n```yaml\n", text, flags=re.M)) + len(re.findall(r"^### .+\n\(this file (?:cannot be read|is not sent)", text, flags=re.M))
     lines = sum(len(block.splitlines()) for block in re.findall(r"```yaml\n(.*?)\n```", text, flags=re.S))
     return files, lines
 
 
 def before_sending_sentence(session: Any, backend: Optional[str], problems: int) -> str:
-    """Design 8.2, "Claude, before sending". The column names and types are part of the recipe text (D-1153); data rows are never sent without a Yes (D-1143)."""
+    """Design 8.2, "Claude, before sending": a word for every kind of part a request can hold (`app/tests/test_blueprint_helper_tab.py` fails when a part has
+    none). No row of the data files goes without a Yes to the rows shown (D-1143, D-1391); names and values written in the recipe or repeated in the conversation
+    go with that text, and the sentence says so. The contact is taken out (question 561)."""
     files, lines = files_summary(session)
     way = _BACKEND_WORDS.get(backend or "", "Claude")
-    return (f"Claude (through {way}) will receive: the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), "
-            f"the {problems} problem{'' if problems == 1 else 's'} of the check. No data rows.")
+    return (f"Claude (through {way}) will receive the app's instructions with its list of steps and plot parts, the descriptions of steps your message names, "
+            f"the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), the {problems} problem{'' if problems == 1 else 's'} of the check, "
+            "this conversation and your message, with the folders the app knows replaced. "
+            "No rows of your files are sent unless you say yes to the rows shown. "
+            "The contact of your recipe is not sent; other text of the recipe, your message and this conversation are sent as written and may hold names.")
+
+
+def unread_sentence(session: Any) -> str:
+    """The words when a recipe file is not sent because it does not read as YAML and may hold the contact; empty otherwise (PROVISIONAL words)."""
+    folder = Path(session.recipe_folder)
+    names = sorted(file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name for file in redact(session.recipe_file).withheld)
+    if not names:
+        return ""
+    return (f"{', '.join(names)} cannot be read as YAML, so Claude does not get it: correct the line named in the problems of the check, "
+            "then ask again.")
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -301,7 +321,9 @@ class HelperPanel:
             if m is None:
                 return ui.div()
             sentence = before_sending_sentence(m.session, state().backend, len(m.report().findings))
+            unread = unread_sentence(m.session)
             return ui.div(ui.div(sentence, class_="spv-bp-note", id=hooks_id("helper_before")),
+                          ui.div(unread, class_="spv-bp-warn", id=hooks_id("helper_unread")) if unread else None,
                           ui.input_text_area("helper_message", "What do you want Claude to help with?", rows=3, width="100%",
                                              placeholder="for example: keep only the rows with score at least 90"),
                           ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"))
@@ -380,6 +402,9 @@ class HelperPanel:
                 return                                       # words only: an explanation or a question; nothing to apply
             result = review(m.session, answer)
             if isinstance(result, NotApplicable):
+                if result.contact_kept and not result.proposal.edits:
+                    note(f"{result.contact_kept} The proposal held nothing else to apply, so nothing was changed. You can change the contact under Info card.")
+                    return
                 note(f"Claude's proposal cannot be applied: {result.reason}. Nothing was changed.")
                 return
             before = m.report()
@@ -388,7 +413,9 @@ class HelperPanel:
             except OSError as error:
                 note(f"The check of the proposal could not run ({error.strerror}). Nothing was changed.")
                 return
-            pending.set({"proposal": answer, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
+            if result.contact_kept:
+                note(result.contact_kept)
+            pending.set({"proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
                          "diff": diff_of(result.change, Path(m.session.recipe_folder))})
 
         # -- the person's Yes or No to a request for data --------------------------------------------------------------------------------------------------------
@@ -410,7 +437,7 @@ class HelperPanel:
             if offer.get() is None:
                 return
             offer.set(None)
-            note("Nothing of the data was sent. You can answer Claude in your own words or ask differently.")
+            note("No rows of your files were sent. You can answer Claude in your own words or ask differently.")
 
         # -- Apply, Discard ---------------------------------------------------------------------------------------------------------------------------------------
         @reactive.effect
@@ -463,6 +490,7 @@ class HelperPanel:
                 if offer.get() is not None:
                     held = offer.get()
                     parts.append(ui.div(ui.div(held.question, id=hooks_id("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
+                                        ui.div(DATA_WARNING, class_="spv-bp-warn", id=hooks_id("helper_warning")),
                                         ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
                                         ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared"))
                 p = pending.get()

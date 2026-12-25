@@ -1342,6 +1342,10 @@ class Journal:
         """The changes in force, oldest first (each: n, time, origin, what, files {path: [sha before, sha after]})."""
         return self._state()[0]
 
+    def kept_text(self, sha: str) -> bytes:
+        """The text a change in force held before or after it (the two sha of `changes()`), refused when it is not there or not what its name says."""
+        return self._text(sha)
+
     def can_undo(self) -> bool:
         return bool(self._state()[0])
 

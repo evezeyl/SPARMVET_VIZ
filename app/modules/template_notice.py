@@ -38,6 +38,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
+from app.modules.import_switch import NO_SESSION_PANEL
+
 
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
@@ -174,7 +176,7 @@ def pending(session_manager, orchestrator, recipe_id: str, gate: Callable[[str],
         return None
 
 
-def notice_lines(notice: TemplateNotice) -> list[str]:
+def notice_lines(notice: TemplateNotice, *, sessions_offered: bool) -> list[str]:
     """The plain sentences of the notice, one per line (PROVISIONAL words): the name, the day, the short difference, what the two buttons do, and the gate when it fails."""
     day = notice.changed_on or "an unknown day"
     lines = [f"The template '{notice.label}' has changed since this session took its copy (the template file was last changed on {day})."]
@@ -189,7 +191,7 @@ def notice_lines(notice: TemplateNotice) -> list[str]:
         lines.append("This session goes on with its own copy. 'Keep my copy' hides this notice until the template changes again.")
     else:
         lines.append("This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. "
-                     "'Start a new session on the new template' leaves this session as it is (it stays in the session list and can be restored) and starts a new session without audit steps and without data: you choose its data.")
+                     f"'Start a new session on the new template' leaves this session as it is (it is kept{' in the session list and can be restored' if sessions_offered else ', not deleted'}) and starts a new session without audit steps and without data: its tables wait for their files.")
     return lines
 
 
@@ -257,7 +259,7 @@ def new_session_question(session_manager, session_id: str, session_files: Mappin
     return NewSessionQuestion(session_id=session_id, label=label or session_id, steps=len(steps), where=tuple(where.items()), kept_uploads=tuple(names))
 
 
-def question_lines(question: NewSessionQuestion) -> list[str]:
+def question_lines(question: NewSessionQuestion, *, sessions_offered: bool) -> list[str]:
     """The sentences of the question (PROVISIONAL words; D-1057, D-1058): the session and its audit
     steps and where they are written, what happens, and that the new session starts with no data."""
     if question.steps:
@@ -265,11 +267,12 @@ def question_lines(question: NewSessionQuestion) -> list[str]:
         steps = f"It holds {question.steps} audit step{'s' if question.steps != 1 else ''}: {placed}."
     else:
         steps = "It holds no audit step."
-    data = "The new session starts with no data: you choose the files it runs on"
+    data = "The new session starts with no data: its tables wait for their files"
     if question.kept_uploads:
         data += f" (the files you uploaded to this session, {', '.join(question.kept_uploads)}, stay in it and are not loaded into the new one)"
     return [f"This session stays as it is: {question.label}. It is not deleted and keeps its own copy of the old template, its data and its audit steps. {steps}",
-            "The app starts a new session on the template as it is now, with no audit steps. You can reopen the old session from the session list (Restore); it then runs on its own copy.",
+            "The app starts a new session on the template as it is now, with no audit steps. " + ("You can reopen the old session from the session list (Restore); it then runs on its own copy."
+                                                                                  if sessions_offered else f"The old session is kept. {NO_SESSION_PANEL}"),
             data + "."]
 
 

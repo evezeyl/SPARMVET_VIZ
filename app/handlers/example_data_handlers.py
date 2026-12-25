@@ -41,18 +41,18 @@ def _answer_js(recipe_id: str, answer: str) -> str:
 
 
 def notice_ui(recipe_id: str, example, can_replace: bool):
-    """The question (PROVISIONAL words): the sentence of the design page, the tables and their files, the two buttons. Without the Data Import panel in this deployment only
-    "Continue" is offered and one line says so."""
+    """The question (PROVISIONAL words): the sentence of the design page, the tables and their files, the two buttons. Where the user's own files cannot be uploaded
+    (`example_data_use.can_replace`) only "Continue" is offered, the sentence says so and one line says why."""
     rows = [ui.tags.li(line) for line in edu.notice_lines(example)]
     buttons = [ui.tags.button("Continue", type="button", id="example_data_continue", class_="btn btn-primary btn-sm", onclick=_answer_js(recipe_id, CONTINUE))]
     if can_replace:
         buttons.append(ui.tags.button("Replace it", type="button", id="example_data_replace", class_="btn btn-outline-secondary btn-sm", onclick=_answer_js(recipe_id, REPLACE)))
-    lines = [ui.tags.div(edu.QUESTION, id="home_example_data_question", style="font-weight: 600;"),
+    lines = [ui.tags.div(edu.QUESTION if can_replace else edu.QUESTION_CONTINUE_ONLY, id="home_example_data_question", style="font-weight: 600;"),
              ui.tags.div(f"Template '{recipe_id}': nothing is built or shown until you answer. \"Continue\" copies these files into a new session; your files and the "
                          "template's files are not changed." + (" \"Replace it\" opens the Data Import panel for your own files." if can_replace else ""), class_="spv-text-sm"),
              ui.tags.ul(*rows, class_="spv-text-sm mb-1")]
     if not can_replace:
-        lines.append(ui.tags.div("This deployment has no Data Import panel, so the example data cannot be replaced here.", class_="spv-text-sm"))
+        lines.append(ui.tags.div("Your own data files cannot be uploaded in this setup, so the example data cannot be replaced.", class_="spv-text-sm"))
     return ui.div(*lines, ui.div(*buttons, class_="d-flex gap-2 mt-1"), id="home_example_data_notice", class_="alert alert-warning m-2 p-2", role="status",
                   style="font-size: 0.8rem;")
 
@@ -91,8 +91,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         if sc.pending(session_manager, orchestrator, recipe_id, bootloader.is_enabled("session_management_enabled"))[0]:
             return ui.div()      # D-1058: the sessions of the template are listed first; the question follows when the user starts a new session
         example = orchestrator.example_data_of(recipe_id)
-        # "Replace it" needs the metadata upload: no setup has the data upload without it (D-1880)
-        return notice_ui(recipe_id, example, bootloader.is_enabled("metadata_ingestion_enabled"))
+        return notice_ui(recipe_id, example, edu.can_replace(bootloader.is_enabled))
 
     @reactive.Effect
     @reactive.event(lambda: safe_input(input, ANSWER_ID, None), ignore_none=True)

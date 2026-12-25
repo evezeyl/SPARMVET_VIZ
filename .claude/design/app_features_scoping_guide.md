@@ -90,7 +90,7 @@ How data reaches the app is basically defined by the deployment (D-0439). The th
 | Group | Flags | Rule |
 |---|---|---|
 | A, viewing | `export_enabled` | independent of interactivity: even a read-only set can export |
-| A, import of a finished result (D-1334) | `bundle_import_enabled`, `session_zip_import_enabled` | one switch per kind; off means the control is not created and the server refuses the import; not written counts as on; both off in `static`, `web-demo`, `demo-vetinst` (PROVISIONAL) |
+| A, import of a finished result (D-1334) | `bundle_import_enabled`, `session_zip_import_enabled` | one switch per kind; off means the control is not created and the server refuses the import; not written counts as on; both off in `static`, `simple`, `web-demo`, `demo-vetinst` (PROVISIONAL) |
 | B, interaction | `interactivity_enabled` (master), `t3_sandbox_enabled`, `comparison_mode_enabled`, `session_management_enabled` | with the master off, `t3_sandbox_enabled` and `session_management_enabled` are set off with a printed warning (soft), and `comparison_mode_enabled` on is refused at start (fatal, D-1535); the audit needs comparison, sessions and export, and comparison needs the audit: fatal (D-0018) |
 | C, ingestion | `import_helper_enabled` (master of `data_ingestion_enabled`), `metadata_ingestion_enabled` (semi-independent) | `import_helper_enabled: false` sets `data_ingestion_enabled` off with a warning (soft); `app_features_override: {data_ingestion_enabled: false}` is an absolute lock and does not touch the metadata upload; data upload with metadata upload off refuses the start (D-1880, fatal) |
 | D, user spaces and developer | `gallery_enabled` (independent), `test_lab_enabled`, `blueprint_enabled` (one flag for the Blueprint tab, panels and handlers: D-0007, ADR-092), `data_analysis_recipe_edit_enabled`, `blueprint_agent_enabled` | the last two require `blueprint_enabled`: fatal, never rewritten (ADR-077) |
@@ -113,7 +113,7 @@ The validator knows 13 flags (`app/modules/app_features_validator.py:15`); the s
 | `interactivity_enabled` | - | Y | Y | Y | Y | Y | - | Y |
 | `t3_sandbox_enabled`, `comparison_mode_enabled`, `session_management_enabled` | - | - | Y | Y | Y | Y | - | - |
 | `export_enabled` | Y | Y | Y | Y | Y | Y | - | - |
-| `bundle_import_enabled`, `session_zip_import_enabled` (D-1334) | - | Y | Y | Y | Y | Y | - | - |
+| `bundle_import_enabled`, `session_zip_import_enabled` (D-1334) | - | - | Y | Y | Y | Y | - | - |
 | `metadata_ingestion_enabled` | - | - | Y | Y | Y | Y | - | - |
 | `import_helper_enabled`, `data_ingestion_enabled` | - | - | - | Y | Y | Y | - | - |
 | `gallery_enabled` | - | - | - | Y | Y | Y | - | - |

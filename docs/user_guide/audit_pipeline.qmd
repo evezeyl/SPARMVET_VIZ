@@ -230,7 +230,9 @@ Your long-format table has rows like `(sample, gene, similarity)`. You want simi
 
 Each session belongs to one recipe (its content) and one set of main data. Every time you add a step or remove one, the session is saved. A trial and a condition you are still building are never saved.
 
-Nothing is restored or loaded by itself. When you choose a template, the app lists its sessions ("Sessions of this template") and loads nothing: press **Continue this session** to carry on with one, or **Start a new session with data I choose** to begin with your own data. A template that comes with example data then asks "Replace it or continue"; a template without example data (for example the cgMLST pair template) shows its tables as waiting until you upload the files in **Data Import**. You can also open the **Session** panel in the left sidebar and press **Restore** on a session.
+Nothing is restored or loaded by itself. When you choose a template, the app lists its sessions ("Sessions of this template") and loads nothing: press **Continue this session** to carry on with one, or **Start a new session with data I choose** to begin with your own data. A template that comes with example data then asks "Replace it or continue"; a template without example data (for example the cgMLST pair template) shows its tables as waiting until you upload the files in **Data Import**. Where the app does not let you upload data files, the button reads **Start a new session** and is there only for a template with example data; the new session takes the example files as they are then, and you can still replace the metadata where the app offers it. With example files that have not changed, the data is that of the session you already have, and that session is used.
+
+A session made from example data whose files have changed since (or are no longer there) says **Made with earlier example data** in the list. Continuing it runs on its own copy of the data, so it gives the same result as before. You can also open the **Session** panel in the left sidebar and press **Restore** on a session.
 
 The panel has these actions (the words are as built):
 

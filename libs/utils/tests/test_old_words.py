@@ -1,0 +1,123 @@
+"""The "these texts still say ..." list (utils.old_words).
+
+# @deps
+# provides: —
+# consumes: libs/utils/src/utils/old_words.py
+# consumed_by: —
+# doc: .claude/design/spaces/BLUEPRINT.md
+# @end_deps
+"""
+import copy
+
+import pytest
+
+from utils.old_words import old_words, recipe_mark
+
+
+def _recipe(limit=90, *, plot_text="", why="", angle=90):
+    return {
+        "info": {"ui_label": "R", "description": "Made in 1990."},
+        "data_schemas": {
+            "hits": {"input_fields": {"gene": {"type": "String"}, "identity": {"type": "Float64"}}, "tier1": {"steps": [
+                {"action": "polars_with_columns", "named_exprs": {"ok": f"pl.col('identity') > {limit}"}, "comment": "Keeps identity above 90."}]}},
+            "other": {"input_fields": {"gene": {"type": "String"}}, "tier1": {"steps": [{"action": "modif_filter", "column": "gene", "op": "ne", "value": "aminoglycoside"}]}},
+        },
+        "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {
+            "ui_label": "Hits", "from": "hits", "why": why, "mapping": {"x": "gene"},
+            "layers": [{"name": "plotnine_geom_bar"}, {"name": "plotnine_theme", "params": {"angle": angle}},
+                       {"name": "plotnine_labs", "params": {"caption": plot_text or "Hits above 90 (tier 3, 90% of rows)."}}]}}}},
+    }
+
+
+def test_a_changed_limit_lists_the_texts_of_the_place_and_of_what_is_built_from_it_and_the_guide():
+    guide = "# Limits\nA hit stays above 90 identity. Version 1990 is old.\nSee step 90.\n"
+    found = old_words([_recipe(90)], _recipe(95), guide)
+    assert [(f.node, f.field, f.word) for f in found] == [
+        ("T1:hits", "step 1, comment", "90"), ("P:p", "figure caption", "90"), ("guide", "Limits", "90")]
+    assert found[2].sentence == "A hit stays above 90 identity."
+
+
+def test_a_number_inside_a_word_a_version_or_a_tier_is_not_that_number():
+    found = old_words([_recipe(3, plot_text="In 1990, T3 and tier 3 hold 13 rows, 3.5 each.")], _recipe(4, plot_text="In 1990, T3 and tier 3 hold 13 rows, 3.5 each."))
+    assert [f.node for f in found] == []
+
+
+def test_a_styling_number_of_a_layer_is_not_a_value_of_the_recipe():
+    assert old_words([_recipe(95, angle=90)], _recipe(95, angle=45)) == ()
+
+
+def test_a_value_that_is_back_or_not_changed_is_not_listed():
+    assert old_words([_recipe(90)], _recipe(90)) == ()
+    assert old_words([_recipe(90), _recipe(95)], _recipe(90)) == ()
+
+
+def test_the_value_of_an_earlier_state_is_still_searched_after_a_second_change():
+    found = old_words([_recipe(90), _recipe(95)], _recipe(97))
+    assert {f.word for f in found} == {"90"}
+
+
+def test_a_category_that_is_nowhere_any_more_is_searched_in_every_text():
+    before = _recipe(why="Without the aminoglycoside genes.")
+    after = copy.deepcopy(before)
+    after["data_schemas"]["other"]["tier1"]["steps"][0]["value"] = "beta-lactam"
+    assert [(f.node, f.field, f.word) for f in old_words([before], after)] == [("P:p", "why", "aminoglycoside")]
+
+
+def test_a_renamed_column_is_listed_but_not_inside_a_longer_name_that_is_still_there():
+    before = _recipe(why="One bar per gene. See gene_kind.")
+    after = copy.deepcopy(before)
+    for body in after["data_schemas"].values():
+        body["input_fields"] = {("locus" if k == "gene" else k): v for k, v in body["input_fields"].items()}
+    after["data_schemas"]["other"]["tier1"]["steps"][0]["column"] = "locus"
+    after["data_schemas"]["hits"]["input_fields"]["gene_kind"] = {"type": "String"}
+    after["analysis_groups"]["g"]["plots"]["p"]["mapping"]["x"] = "locus"
+    found = old_words([before], after)
+    assert [(f.word, f.sentence) for f in found] == [("gene", "One bar per gene.")]
+
+
+def test_the_key_of_a_finding_changes_with_its_sentence_only():
+    first = old_words([_recipe(90)], _recipe(95))[0]
+    assert first.key == old_words([_recipe(90)], _recipe(97))[0].key
+    changed = _recipe(95)
+    changed["data_schemas"]["hits"]["tier1"]["steps"][0]["comment"] = "Keeps identity above 90 percent."
+    assert old_words([_recipe(90)], changed)[0].key != first.key
+
+
+def test_the_mark_of_a_recipe_changes_with_the_recipe():
+    assert recipe_mark(_recipe(90)) == recipe_mark(_recipe(90)) != recipe_mark(_recipe(91))
+
+
+def _limits(first, second, *, in_one_formula=False):
+    steps = ([{"action": "modif_filter", "column": "identity", "op": "ge", "value": first, "comment": f"Keeps identity {first}."},
+              {"action": "modif_filter", "column": "coverage", "op": "ge", "value": second}] if not in_one_formula else
+             [{"action": "polars_remove", "predicates": f"(pl.col('identity') < {first}) | (pl.col('coverage') < {second})", "comment": "Limits 90 and 80."}])
+    return {"info": {"ui_label": "R", "description": "At 90 identity and 80 coverage."}, "data_schemas": {"hits": {"input_fields": {"identity": {"type": "Float64"}}, "tier1": {"steps": steps}}}}
+
+
+def test_a_later_change_of_another_place_does_not_make_the_list_of_an_earlier_one_go_away():
+    def recipe(first, second):
+        made = _limits(first, 1)
+        made["data_schemas"]["other"] = _limits(second, 1)["data_schemas"]["hits"]
+        made["info"]["description"] = "At 90 in one and 80 in the other."
+        return made
+    found = old_words([recipe(90, 80), recipe(95, 80)], recipe(95, 90))
+    assert {f.word for f in found} == {"90", "80"}
+    assert ("info", "description", "90") in [(f.node, f.field, f.word) for f in found]
+
+
+@pytest.mark.parametrize("in_one_formula", [False, True])
+def test_two_limits_that_were_swapped_are_both_listed(in_one_formula):
+    found = old_words([_limits(90, 80, in_one_formula=in_one_formula)], _limits(80, 90, in_one_formula=in_one_formula))
+    assert {f.word for f in found} == {"90", "80"}
+
+
+def test_a_step_added_in_front_does_not_make_the_numbers_look_moved():
+    before = _limits(90, 80)
+    after = copy.deepcopy(before)
+    after["data_schemas"]["hits"]["tier1"]["steps"].insert(0, {"action": "modif_filter", "column": "depth", "op": "ge", "value": 30})
+    assert old_words([before], after) == ()
+
+
+def test_a_guide_sentence_says_its_line_in_the_file():
+    found = old_words([_recipe(90)], _recipe(95), "# Limits\n\nText.\nA hit stays above 90 identity.\n")
+    assert [f.line for f in found if f.node == "guide"] == [4]

@@ -307,7 +307,7 @@ class TableWithoutFile(IngestionError):
     def __init__(self, table: str, datasets):
         self.table, self.datasets = table, tuple(datasets)
         super().__init__(f"The table '{table}' has no key: {', '.join(self.datasets)} has no data file yet.",
-                         tip="Provide the data file of every table it reads (Data Import), then build it.")
+                         tip="Provide the data file of every table it reads, then build it.")
 
 
 def tier1_key(parts: TableKeyParts, file_hashes: Mapping[str, str]) -> str:

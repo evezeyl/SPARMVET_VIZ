@@ -121,7 +121,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 A recipe bug and a file problem cannot yet be told apart in every case: a step that cannot run on the data is told as a problem of the file (D-0765; `current_limits.md`).
 
-**Example data** (D-1022, D-1057, D-0967; built, words PROVISIONAL). A template may list example files in `<template id>.data.yaml`. Before the first run on them HOME asks above the theater: "This session uses example data from the template. It is not your own data. Replace it or continue." with one line per table and two buttons. Nothing is built before the answer. "Continue" copies the listed files into the session; "Replace it" opens Data Import. Without Data Import only "Continue" is offered. The rules: `session_register.md` section 5.4.
+**Example data** (D-1022, D-1057, D-0967; built, words PROVISIONAL). A template may list example files in `<template id>.data.yaml`. Before the first run on them HOME asks above the theater: "This session uses example data from the template. It is not your own data. Replace it or continue." with one line per table and two buttons. Nothing is built before the answer. "Continue" copies the listed files into the session; "Replace it" opens Data Import. Where the user's own data files AND metadata cannot both be uploaded, only "Continue" is offered, and the sentence ends "Choose Continue to use it." with one line saying why. The rules: `session_register.md` section 5.4.
 
 **Pipeline data** (D-0974, D-1007, D-1049; built, words PROVISIONAL). In a deployment that names a pipeline data file, HOME copies the listed files into the session without a question. All or none: if anything is wrong, nothing is imported and the theater says why. No example data is offered there. The rules: `session_register.md` section 5.5.
 
@@ -225,9 +225,7 @@ Plots never show T1 (D-0179).
 
 A filter can be made only on a column of the table viewed (D-0175, D-0196).
 
-**Notices in Exploration** (built, words PROVISIONAL). Under the Filters buttons: "Exploration: filters change this table only, never a plot. Nothing here is exported." The Export panel repeats that exploration is not exported.
-
-**Built differs: the notice by configuration** (D-1263, DECIDED IN PART: the two Exploration texts; agreed 2026-11-12, `home_preview_filters.md` lines 84-86). The agreed design has two texts and never names a function the configuration lacks: without Audit mode, "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."; with Audit mode available, the same text plus "To change a plot, use Audit mode." Built: one text for every configuration (`app/handlers/filter_and_audit_handlers.py:748`, `app/handlers/home_theater.py:2063`), which matches neither agreed text; the sentence "To change a plot, use Audit mode." is not in `app/` (text search).
+**The notice under the Filters buttons in Exploration** (D-1263; built). It names no function the setup lacks. Without Audit mode: "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."; with Audit mode, the same text plus "To change a plot, use Audit mode." In Audit mode the panel says how an audit step is built (a third text is not decided). The Export panel repeats that exploration is not exported. The first text stops being true of the plot when trying in Exploration is built (D-1581, D-1684).
 
 **Reshuffle** is not offered in Exploration (D-0341).
 
@@ -532,7 +530,7 @@ The session itself (what it holds, Restore and its refusals, the zip, growth, de
 
 | Place | What HOME shows |
 |---|---|
-| After a template is chosen | "Sessions of this template": "Continue this session", "Start a new session with data I choose" (D-1058) |
+| After a template is chosen | "Sessions of this template": "Continue this session", and the button for a new session ("with data I choose" where data can be uploaded, "Start a new session" where only example data can be taken, none where neither); a session of earlier example data is marked (D-1058; items 594, 595) |
 | Session panel | Cards grouped by template: the editable label (Enter saves: "Name saved."), the data files with dates and size, the metadata version, the audit ("none yet", or steps and saves), "last used" (D-0724, D-0728) |
 | Above the cards | One quiet line when the stored sessions pass 10 GB or 20 sessions; it deletes and blocks nothing (D-0994, D-0997, D-1015, D-1172) |
 | A card | Restore, Export session (zip), Delete with a confirmation that names the data files, their size and the logs that go with it (D-0378, D-0683, D-0982) |

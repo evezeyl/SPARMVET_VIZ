@@ -274,7 +274,7 @@ def step_problems(action: str, spec: dict, schema: Optional[dict]) -> List[StepP
         elif key == recipe_tiers.OLD_AUDIT_REASON:   # the reason key of the removed two-list form (D-1280): refused with the new form named
             problems.append(StepProblem("ST03", str(key), f"{key} is not a key of a step any more", recipe_tiers.TWO_LIST_REMOVED))
         elif key not in params and key not in STEP_KEYS and key not in extra:
-            fix = _unknown_fix(str(key), params, spec)
+            fix = schema.get("not_exposed", {}).get(key) or _unknown_fix(str(key), params, spec)
             problems.append(StepProblem("ST03", str(key), f"{key} is not a parameter of {action}", fix))
 
     for name, definition in params.items():

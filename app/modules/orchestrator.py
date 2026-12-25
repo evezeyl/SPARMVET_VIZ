@@ -20,6 +20,7 @@ from transformer.anchor import read_anchor_if_key
 from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, explain_join_failure, explain_table_failure,
                               explain_tier2_failure, explain_tier3_failure, id_report, ingredient_parts, join_parts, named_place_path_for, read_plain, schemas_of, store_table,
                               table_ids_as_read, tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts)
+from app.modules.import_switch import DATA_UPLOAD_OFF, Uploads
 from app.modules.session_data import SessionFile, user_file_name
 from utils.example_data import example_data_file_of, read_example_data
 from utils import recipe_tiers
@@ -32,23 +33,25 @@ class StoredFileMissing(IngestionError):
     """A table of the per-session mapping whose copy (in the session's folder, or in the view's intake folder before the session exists) is gone (deleted outside the app). Told plainly
     wherever the table is read; the recipe's own file is never read in its place (that would change the data of the session in silence). PROVISIONAL wording."""
 
-    def __init__(self, ds_id: str, stored: SessionFile):
+    def __init__(self, ds_id: str, stored: SessionFile, *, import_offered: bool):
         self.ds_id, self.stored = ds_id, stored
         super().__init__(
             f"The data of the table '{ds_id}' in this session is the copy the session holds of the uploaded file '{stored.original_name or stored.rel}' "
             f"({stored.path}), and that copy is no longer there: it was deleted outside the app.",
-            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the template's own data.")
+            tip="Upload the same file again in the Data Import panel, or restore another session; reloading the page opens the template's own data."
+            if import_offered else DATA_UPLOAD_OFF)
 
 
 class NoSessionFile(IngestionError):
     """W4b (D-0966, D-0968, D-0970, D-0764): a table of a template that this view reads ONLY from the session (a template with an example-data file, in HOME) has no file in the
     session yet. Never replaced in silence by the recipe's own path: the table waits for its file and is named. PROVISIONAL wording."""
 
-    def __init__(self, ds_id: str):
+    def __init__(self, ds_id: str, *, import_offered: bool):
         self.ds_id = ds_id
         super().__init__(
             f"The table '{ds_id}' has no data file in this session yet.",
-            tip="Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.")
+            tip=("Upload a file for it in the Data Import panel; or choose the template again and continue on its example data." if import_offered
+                 else f"{DATA_UPLOAD_OFF} Or choose the template again and continue on its example data."))
 
 
 class NoDataFile(IngestionError):
@@ -112,13 +115,13 @@ class DataOrchestrator:
     """
 
     def __init__(self, data_analysis_recipes_dir: Path, *, copy_opener=None, intake_dir: Path | None = None,
-                 pipeline_data: Path | None = None, example_base: Path | None = None, allowed_data_folders=None, import_offered: bool = False):
+                 pipeline_data: Path | None = None, example_base: Path | None = None, allowed_data_folders=None, uploads: Uploads = Uploads()):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
         # D-1596: the folders a data file named by an example-data list or the pipeline's file may lie in (the app builds them once, `Bootloader.allowed_data_folders`). None: the
         # project folder (a script, a test of the engine). The folder of the recipes this view reads is always one of them: in the app it is `locations.data_analysis_recipes`
         # already; for a script that names a recipe folder, the recipes are the user's own place.
         self.allowed_data_folders = tuple(allowed_data_folders) if allowed_data_folders is not None else None
-        self.import_offered = import_offered      # this app has Data Import: the refusal line of a file outside the folders may point to it
+        self.uploads = uploads      # what Data Import accepts here: a refusal points to it only for a table that can be uploaded
         # W6 (D-0974, D-0976, D-1007): the file a pipeline writes to hand its data to the app (the form of an example-data file, D-1022), named by the deployment (`pipeline_data`;
         # SPARMVET_PIPELINE_DATA overrides it, `app.modules.pipeline_data.resolve_pipeline_data`). None: not a pipeline deployment. With it, HOME reads every recipe ONLY from the
         # session (`reads_only_session`) and the paired recipe gets the listed files copied in with no question (`pipeline_data.take_pipeline_data`). PROVISIONAL (the builder's).
@@ -288,7 +291,7 @@ class DataOrchestrator:
             except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
                 recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, allowed=self._allowed(), import_offered=self.import_offered)
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, allowed=self._allowed(), import_offered=self.uploads.data)
 
     def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
         """True when this view reads the data of the recipe ONLY from the session (W4b, W5; D-0966, D-0968): every recipe in a view with sessions (HOME: it has a copy opener),
@@ -341,7 +344,7 @@ class DataOrchestrator:
         except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
             recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, allowed=self._allowed(), import_offered=self.import_offered, what="pipeline data file",
+        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, allowed=self._allowed(), import_offered=self.uploads.data, what="pipeline data file",
                                  none_offered="nothing is imported")
 
     def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
@@ -372,7 +375,7 @@ class DataOrchestrator:
         stored = self._session_files.get(data_analysis_recipe_id or "", {}).get(ds_id)
         if stored is not None:
             if not stored.path.is_file():
-                raise StoredFileMissing(ds_id, stored)
+                raise StoredFileMissing(ds_id, stored, import_offered=self.uploads.of(ds_id))
             return stored.path
         if self.reads_only_session(data_analysis_recipe_id):
             return None      # W4b, W5 (D-0968): no hidden fallback on a path; the table waits for its file (D-0764, D-0970)
@@ -393,7 +396,7 @@ class DataOrchestrator:
         held = self._example_memo.get(data_analysis_recipe_id)
         if held is not None and held[0] == signature:
             return held[1]
-        entries = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.import_offered).entries
+        entries = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.uploads.data).entries
         self._example_memo[data_analysis_recipe_id] = (signature, entries)
         return entries
 
@@ -402,7 +405,7 @@ class DataOrchestrator:
         file = self.example_data_file(data_analysis_recipe_id) if data_analysis_recipe_id else None
         if file is None or not file.is_file():
             return f"there is no example-data file {file.name if file else '(no recipe id)'} next to the recipe, and the recipe names no data file"
-        read = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.import_offered)
+        read = read_example_data(file, data_analysis_recipe_id, None, allowed=self._allowed(), import_offered=self.uploads.data)
         if read.problems and not read.entries:
             return read.problems[0]
         entry = read.entries.get(ds_id)
@@ -449,7 +452,7 @@ class DataOrchestrator:
         located = self.locate_dataset_file(recipe_id, ds_id, ds_schema)
         if located is None:
             if self.reads_only_session(recipe_id):
-                raise NoSessionFile(ds_id)      # W4b, W5 (D-0968): no path is read in place of a session's file
+                raise NoSessionFile(ds_id, import_offered=self.uploads.of(ds_id))      # W4b, W5 (D-0968): no path is read in place of a session's file
             raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
         return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
 

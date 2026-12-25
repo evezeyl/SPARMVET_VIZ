@@ -39,10 +39,10 @@ flags:
   export_enabled: true
   # Can the user import a reproducibility bundle (Export panel)? A flag that is not written counts as on (D-1334; PROVISIONAL)
   # rule, if on: no effect unless export_enabled is on (its control is in the Export panel)
-  bundle_import_enabled: true
+  bundle_import_enabled: false
   # Can the user import a session zip (Session Management panel; the panel itself needs session_management_enabled)? (D-1334; PROVISIONAL)
   # rule, if on: no effect unless session_management_enabled is on (its control is in the Session panel)
-  session_zip_import_enabled: true
+  session_zip_import_enabled: false
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?
   # rule, if off: data_ingestion_enabled must be off while import_helper_enabled is on (else the app does not start)

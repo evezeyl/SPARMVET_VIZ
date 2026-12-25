@@ -243,3 +243,12 @@ def test_a_drop_the_gate_accepts_builds_on_the_shipped_recipes_or_the_warning_na
         built = build_all(orch, recipe_id, author_version(loaded, with_author_step(loaded.raw, place, step_drop(column))), tmp_path / f"b{index}")
         assert built.error is None or gate.formula_steps(place, [column]), f"{place} {column}: the gate accepts the drop, names no step with a formula, and the engine fails: {built.error}"
     assert accepted >= 3, "the sample must hold accepted drops, or it proves nothing"
+
+
+def test_every_registered_action_says_what_it_does_to_the_column_names():
+    """The "used in" list follows a column through the steps (utils.step_effects.flow_of): every action is in exactly one of the three groups, so a new action cannot lose a column silently."""
+    groups = (fx.NAMES_KEPT, fx.JOINING, fx.RESHAPING)
+    listed = [action for group in groups for action in group]
+    assert len(listed) == len(set(listed)), "an action is in two groups"
+    assert not sorted(set(SCHEMAS) - set(listed)), "add the action to NAMES_KEPT, JOINING or RESHAPING"
+    assert not sorted(set(listed) - set(SCHEMAS)), "named but not registered"

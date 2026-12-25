@@ -40,6 +40,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable, Mapping
 
+from app.modules.import_switch import ASK_FOR_UPLOAD, WHERE_NO_SESSION_PANEL, Uploads, upload_way
+
 DATA_FOLDER = "data"                     # inside a session folder (and an intake folder): the copies of the data files, `data/<12 hex><suffix>`
 INTAKE_FOLDER_KEY = "session_intake"     # the key of the intake folder in `app_root.FOLDERS`: the files of a view that has no session yet; scratch, removed at start
 
@@ -63,7 +65,7 @@ SESSIONS_README_TEXT = (
     "session.json says which original file each copy is). An edit of the template, or of your own files, does not change a session.\n"
     "Your own files are never replaced, moved or deleted by the app. The same file used by two sessions is kept in each of them.\n\n"
     "Please do not edit, rename or delete these files by hand: a session whose copy is gone or changed cannot be restored, and the app says which file.\n"
-    "Delete a session in the Session panel: its folder is deleted, with its copies. A session zip is this folder.\n"
+    f"Delete a session in the Session panel {WHERE_NO_SESSION_PANEL}: its folder is deleted, with its copies. A session zip is this folder.\n"
     "index.json is a summary the app makes again from the folders.\n"
 )
 
@@ -277,7 +279,7 @@ def session_files_of_register(register: Mapping, session_dir: Path, metadata_ver
     return out
 
 
-def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: str | None = None) -> str | None:
+def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: str | None = None, *, uploads: Uploads) -> str | None:
     """The plain refusal of a Restore whose data copies are not usable, or None. The check is made here, at Restore (D-0744 allows a check at the choice of a session, at upload and at
     Restore; never at every read): a copy that is gone (deleted by hand) or whose content is no longer the hash recorded when it was copied in. The file is named by its original name and
     date first, the short hash after (D-0724). PROVISIONAL wording."""
@@ -288,13 +290,15 @@ def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: 
     except ValueError as exc:
         return notice(f"Session {register.get('label') or register.get('session_id')} was not restored: its record names a place outside its own folder ({exc})",
                       "delete the session and start a new one")
-    gone, changed = [], []
+    gone, changed, lost = [], [], []
     for table, held in sorted(mapping.items()):
         rec = _record_of(register, table, metadata_version)
         if not held.path.is_file():
             gone.append(f"{table} ({sr.file_words(rec)})")
+            lost.append(table)
         elif sha256_of(held.path) != held.sha256:
             changed.append(f"{table} ({sr.file_words(rec)})")
+            lost.append(table)
     if not gone and not changed:
         return None
     name = register.get("label") or register.get("session_id")
@@ -304,8 +308,9 @@ def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: 
     if changed:
         parts.append("the copy the session holds of " + "; ".join(changed) + " was changed outside the app and is no longer the file that was uploaded")
     return notice(f"Session {name} was not restored: " + ", and ".join(parts) + ". No audit step and nothing else of it was put into this view",
-                  ["upload the same file again in the Data Import panel: a new session is made on it",
-                   "or delete this session in the Session panel"])
+                  [upload_way(lost, uploads, every="upload the same file again in the Data Import panel: a new session is made on it", none=ASK_FOR_UPLOAD,
+                              some=f"upload the same file again in the Data Import panel for {{offered}}, and for {{others}} {ASK_FOR_UPLOAD}"),
+                   f"or delete this session in the Session panel {WHERE_NO_SESSION_PANEL}"])
 
 
 def _record_of(register: Mapping, table: str, metadata_version: str | None = None) -> dict:

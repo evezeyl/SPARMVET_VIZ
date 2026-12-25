@@ -245,7 +245,7 @@ def copy_check_refusal(path: Path, opening: str) -> str | None:
     more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
     return notice(
         f"The session's copy of its template does not pass the recipe check, so the session was not {opening} and nothing was changed. First problem: {first.problem}{more} (at {first.location})",
-        (first.tip or "").removeprefix("Suggestion:").strip() or "delete this session in the Session panel and start again from the template; the files of a session are not to be edited by hand")
+        (first.tip or "").removeprefix("Suggestion:").strip() or "delete this session (Session panel; where this app has none, ask the person who runs it) and start again from the template; the files of a session are not to be edited by hand")
 
 
 @dataclass(frozen=True)

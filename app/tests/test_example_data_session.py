@@ -34,6 +34,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.modules.import_switch import Uploads
 from app.handlers.recipe_gate_handlers import EXAMPLE_WAITING
 from app.modules import example_data_use as edu
 from app.modules import recipe_copy as rc
@@ -154,7 +155,7 @@ def test_nothing_runs_on_the_example_data_before_the_answer(world):
         view.read_source(DEMO, TABLE)
     assert not list(world.manager.root.glob("s_*")), "no session is made before the answer"
     from app.handlers.recipe_gate_handlers import view_data_status
-    gate = SimpleNamespace(available_data_analysis_recipes=[DEMO], data_status=lambda *a, **k: pytest.fail("the data is not checked before the answer"))
+    gate = SimpleNamespace(available_data_analysis_recipes=[DEMO], data_status=lambda *a, **k: pytest.fail("the data is not checked before the answer"), is_enabled=lambda flag: True)
     status = view_data_status(gate, view, DEMO)
     assert not status.usable and status.other[0].startswith(EXAMPLE_WAITING)
     lines = edu.notice_lines(view.example_data_of(DEMO))
@@ -261,8 +262,8 @@ def test_an_edit_of_the_template_data_after_the_session_changes_no_row_and_resto
     page = _view(world)
     assert edu.example_session(page, world.manager, DEMO) is None, "the edited file is other data: no session is on it"
     page.set_session_files(DEMO, session_data.session_files_of_register(register, world.manager.folder_of(register["session_id"])))
-    assert session_data.stored_data_problem(register, world.manager.folder_of(register["session_id"])) is None
-    assert session_data_refusal(register, files_now(page, DEMO)) is None, "Restore is not refused"
+    assert session_data.stored_data_problem(register, world.manager.folder_of(register["session_id"]), uploads=Uploads(True, True)) is None
+    assert session_data_refusal(register, files_now(page, DEMO), uploads=Uploads(True, True)) is None, "Restore is not refused"
     assert _rows(page, TABLE) == rows
 
 

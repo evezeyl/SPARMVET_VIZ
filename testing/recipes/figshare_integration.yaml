@@ -53,7 +53,7 @@ data_schemas:
     input_fields: !include 'figshare_integration/input_fields/fg_genotypes_input_fields.yaml'
     tier1: !include 'figshare_integration/wrangling/fg_genotypes_wrangling.yaml'
 
-# The metadata of the recipe: its id is the reserved word `metadata_schema` (the recipe has other tables, D-0636).
+# The metadata of the recipe: its id is the reserved word `metadata_schema` (the recipe has other tables).
 metadata_schema:
   ui_label: "fg metadata"
   description: "One row per animal sample with host species, specimen source, final diagnosis and infection site."

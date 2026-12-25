@@ -33,6 +33,7 @@ from typing import Callable, Optional
 from app.modules.data_analysis_recipe_validator import data_status_of, find_data_analysis_recipes
 from app.modules.gallery_examples import stage_example
 from app.modules.home_data_check import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
+from app.modules.import_switch import Uploads
 from app.modules.name_budget import name_problem
 from utils.example_data import rebased_text
 from app.shared import gate as G
@@ -81,9 +82,9 @@ class Recorder:
             "engine_load": g(lambda: self.probs(G.engine_load_problems(path, name_check=name_problem))),
             "validate": g(lambda: self.probs(G.validate_data_analysis_recipe(path, home_gate=False, name_check=name_problem))),
             "validate_home": g(lambda: self.probs(G.validate_data_analysis_recipe(path, home_gate=True, name_check=name_problem))),
-            "data_with_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=True))),
-            "data_no_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False))),
-            "data_session_only": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False, session_only=True))),
+            "data_with_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=True, uploads=Uploads(data=True, metadata=True)))),
+            "data_no_ids": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False, uploads=Uploads(data=True, metadata=True)))),
+            "data_session_only": g(lambda: self.data_record(check_data_analysis_recipe_data(path, with_ids=False, session_only=True, uploads=Uploads(data=True, metadata=True)))),
             "validate_data": g(lambda: self.probs(validate_data_analysis_recipe_data(path))),
         }
 

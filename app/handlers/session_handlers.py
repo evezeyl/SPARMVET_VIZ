@@ -48,7 +48,7 @@ from app.modules.session_manager import (
 )
 from app.src.bootloader import bootloader
 from app.modules.session_register import label_tooltip
-from app.modules.import_switch import import_allowed, import_refusal
+from app.modules.import_switch import WHERE_NO_SESSION_PANEL, Uploads, import_allowed, import_refusal
 from app.modules.plan_composer import PlanComposerBug
 
 
@@ -69,7 +69,7 @@ def deleted_copies_words(changed, orchestrator, what: str = "deleted") -> str:
     if asks:
         parts.append("it holds no data now and asks which data to use")
     if none:
-        parts.append("it holds no data now: load data in Data Import")
+        parts.append("it holds no data now")
     return f"This view read data of the {what} session ({', '.join(changed)}): " + "; ".join(parts) + "."
 
 
@@ -462,7 +462,7 @@ def define_session_server(input, output, session, *,
         # ES-3 (D-0950): the import never opens the session; the line says where to find it (PROVISIONAL words)
         from app.modules.session_import import imported_line
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
-        _notify(f"✅ {imported_line(session_manager, restored_key)}" + (f" ({what})" if what else ""), type="message", duration=10)
+        _notify(f"✅ {imported_line(session_manager, restored_key, sessions_offered=bootloader.is_enabled("session_management_enabled"))}" + (f" ({what})" if what else ""), type="message", duration=10)
 
     def _start_import(file_info, kind: str) -> None:
         """ONE import (D-1317, D-1342): the same reader takes the file of each import button, but each button accepts only its own kind of zip.
@@ -837,7 +837,7 @@ def define_session_server(input, output, session, *,
             _new_session_asked.update(sk=sk, recipe=recipe_id)
             mapping = orchestrator.session_files(recipe_id)
             question = template_notice.new_session_question(session_manager, sk, mapping)
-            lines = template_notice.question_lines(question)
+            lines = template_notice.question_lines(question, sessions_offered=bootloader.is_enabled("session_management_enabled"))
             ui.modal_show(ui.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
@@ -864,7 +864,7 @@ def define_session_server(input, output, session, *,
             _notify(f"No new session was started and nothing was changed: {exc}.", type="warning", duration=12)
             return
         except Exception as exc:      # noqa: BLE001 - never silent
-            _notify(notice(f"No new session was started ({sk[:24]} is unchanged)", "check the Session panel and choose again", exc), type="error", duration=12)
+            _notify(notice(f"No new session was started ({sk[:24]} is unchanged)", f"check the Session panel {WHERE_NO_SESSION_PANEL} and choose again", exc), type="error", duration=12)
             return
         # the view holds the old session's steps in memory: they are saved in the session (every Add and removal writes a save), so leaving it loses nothing; a Restore brings them back
         _clear_view_of([sk], tell=False)
@@ -873,8 +873,9 @@ def define_session_server(input, output, session, *,
             recipe_run_version.set(recipe_run_version.get() + 1)
         if started.data_changed and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-        _notify(f"The old session {sk[:24]} stays as it is (see the Session panel; Restore reopens it on its own copy of the old template). A new session starts on the template as it is now, "
-                "with no audit steps and no data: choose the data it runs on (Data Import).", type="message", duration=12)
+        kept = (" (see the Session panel; Restore reopens it on its own copy of the old template)" if bootloader.is_enabled("session_management_enabled") else "")
+        _notify(f"The old session {sk[:24]} stays as it is{kept}. A new session starts on the template as it is now, with no audit steps and no data: its tables wait for their files.",
+                type="message", duration=12)
 
     # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
     # pattern as the propagation modal in filter_and_audit_handlers.py.
@@ -1008,7 +1009,8 @@ def define_session_server(input, output, session, *,
         # S5: a copy the app kept of the session's DATA that is gone or changed is refused first, naming the file (D-0744); the copy of the template is checked after it.
         if orchestrator is not None and recipe_id:
             from app.modules.session_data import stored_data_problem as _stored_data_problem
-            _store_problem = _stored_data_problem(ghost, session_manager.folder_of(session_id), (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None)
+            _store_problem = _stored_data_problem(ghost, session_manager.folder_of(session_id), (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None,
+                                                 uploads=Uploads.of_setup(bootloader.is_enabled))
             if _store_problem:
                 _record_restore(session_id, "refused", "refused: a copy the app kept of the session's data is gone or changed (nothing was applied)")
                 _notify("❌ " + _store_problem, type="error", duration=20)
@@ -1048,7 +1050,7 @@ def define_session_server(input, output, session, *,
 
         # G1 (Eve 2026-11-28): audit steps never mix across data. A session made on other data is refused: nothing of it is put into the state.
         # Compared: the main data the register recorded with the files this view reads with the session's own data (S5), `session_register.data_problem`.
-        data_refusal = session_data_refusal(ghost, current_files)
+        data_refusal = session_data_refusal(ghost, current_files, uploads=Uploads.of_setup(bootloader.is_enabled))
         if data_refusal:
             _record_restore(session_id, "refused", "refused: the data now loaded is not the data of the session (nothing was applied)")
             _notify("❌ " + data_refusal, type="error", duration=20)

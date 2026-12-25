@@ -20,6 +20,7 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
+from app.modules.import_switch import Uploads
 from utils.recipe_tiers import plot_table_of
 from utils.table_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
@@ -97,7 +98,7 @@ def server(input, output, session):
     def _new_orchestrator():
         return DataOrchestrator(data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
                                 pipeline_data=bootloader.pipeline_data, allowed_data_folders=bootloader.allowed_data_folders,
-                                import_offered=bootloader.is_enabled("data_ingestion_enabled"))
+                                uploads=Uploads.of_setup(bootloader.is_enabled))
     orchestrator = _new_orchestrator()      # HOME's: its copy opener is set below, with the session manager (W2)
     # BP-COLOR-3: inject deployment palettes from deployment registry.
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the

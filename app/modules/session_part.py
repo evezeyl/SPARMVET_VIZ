@@ -25,6 +25,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Mapping
 
+from app.modules.import_switch import WHERE_NO_SESSION_PANEL
 from utils.error_notice import notice
 from utils.links import files_below, is_any_link
 from utils.table_keys import audit_steps_hash
@@ -102,7 +103,7 @@ def steps_check(session_manager, session_id: str, view_steps: list, view_overrid
     text = notice(
         f"The audit steps shown in this view are not the ones saved in the session (its newest save is of {when}), so nothing was exported: an export holds the session as it was saved, "
         "and a bundle made now would not give the figures on the screen again when it is imported",
-        "add or remove an audit step (each of them saves the session) or restore the session from the Session panel, then export again")
+        f"add or remove an audit step (each of them saves the session) or restore the session from the Session panel {WHERE_NO_SESSION_PANEL}, then export again")
     return "refused", text
 
 

@@ -43,9 +43,9 @@ Consumed by: libs/utils/src/utils/lineage_walk.py, libs/utils/tests/test_step_ef
 If deleted: the walk cannot follow a column across a step.
 
 # @deps
-# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, constant:ALL_COLUMNS_WHEN_ABSENT, constant:WRITE_PARAMS, function:names_read, function:read_of, function:written_names, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
+# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, constant:ALL_COLUMNS_WHEN_ABSENT, constant:WRITE_PARAMS, function:names_read, function:named_texts, function:read_of, function:written_names, constant:NAMES_KEPT, constant:JOINING, constant:RESHAPING, constant:VALUE_OR_FORMULA_PARAMS, function:flow_of, class:Flow, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
 # consumes: libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/plan_book.py (plain_names, is_pattern), libs/utils/src/utils/polars_types.py (columns_taken)
-# consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/declared_plans.py, libs/utils/tests/test_step_effects.py, libs/utils/tests/test_lineage_walk_follow.py, app/tests/test_step_reads_every_action.py, app/tests/test_drop_is_judged_as_it_runs.py
+# consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_uses.py, libs/utils/tests/test_step_effects.py, libs/utils/tests/test_lineage_walk_follow.py, app/tests/test_step_reads_every_action.py, app/tests/test_drop_is_judged_as_it_runs.py
 # doc: .claude/knowledge/decision_ledger.md (D-0351, D-0353, D-0356, D-0357, D-0452, D-0454, D-0460, D-0486), .claude/design/home_audit_steps.md
 # @end_deps
 """
@@ -180,6 +180,11 @@ def _named_texts(step: Mapping) -> List[str]:
     return found
 
 
+def named_texts(step: Any) -> List[str]:
+    """The texts of the arguments of `NAMED_READS` as written, patterns included (`names_read` leaves those out). Nothing for a step that is not a mapping."""
+    return _named_texts(step) if isinstance(step, Mapping) else []
+
+
 def names_read(step: Any) -> Tuple[str, ...]:
     """The plain column names a step names in the arguments of `NAMED_READS`. A pattern (`*`, `^...$`) is not a name and is not returned (`read_of` works it out). Nothing for a step that is not a
     mapping or whose action is not in the table."""
@@ -212,6 +217,90 @@ def read_of(step: Any, column: str, plan: Plan, moved: bool = False) -> Optional
             if column in taken and not (moved and taken[-1] == column):
                 return READS_CHOSEN
     return MAY_READ if any(step.get(param) for param in FORMULA_PARAMS.get(action, ())) else None
+
+
+# THE SECOND USE OF A STEP'S NAMES (the "used in" list of BLUEPRINT, `utils.recipe_uses`; items 536, 553): which column names a step takes away or brings. The walk of HOME does not read this.
+# A list that informs: a step the app cannot tell is `unknown` and the list says so, never a guess that the name is gone.
+NAMES_KEPT: Tuple[str, ...] = (                      # no name goes and none comes, besides the one written to `target_column` or `new_column`
+    "modif_filter", "polars_all_horizontal", "polars_any_horizontal", "polars_bottom_k", "polars_cast", "polars_coalesce", "polars_count", "polars_cum_count", "polars_cum_sum",
+    "polars_drop_nans", "polars_drop_nulls", "polars_dt_truncate", "polars_explode", "polars_fill_nan", "polars_fill_null", "polars_first", "polars_gather_every", "polars_head",
+    "polars_interpolate", "polars_last", "polars_limit", "polars_list_join", "polars_list_slice", "polars_max", "polars_max_horizontal", "polars_mean", "polars_mean_horizontal",
+    "polars_median", "polars_min", "polars_min_horizontal", "polars_null_count", "polars_quantile", "polars_rank", "polars_remove", "polars_reverse", "polars_round",
+    "polars_sample", "polars_shift", "polars_slice", "polars_sort", "polars_std", "polars_str_extract", "polars_str_replace_all", "polars_str_split", "polars_str_splitn",
+    "polars_str_strip_chars", "polars_sum", "polars_sum_horizontal", "polars_tail", "polars_top_k", "polars_unique", "polars_var", "step_complete", "step_top_n_other",
+)
+# The joins (the right table's columns come in); the steps that make a new set of columns have their own reading in `flow_of`.
+JOINING: Tuple[str, ...] = (action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE)
+RESHAPING: Tuple[str, ...] = (action_names.RENAME, action_names.DROP, action_names.SELECT, action_names.WITH_COLUMNS, action_names.GROUP_BY, action_names.GROUP_BY_DYNAMIC,
+                              action_names.ROLLING, action_names.PIVOT, action_names.UNPIVOT, action_names.UNNEST, action_names.DESCRIBE, action_names.WITH_ROW_INDEX)
+# Arguments that may hold a formula in place of a value (`column_or_literal`): a `pl.col(...)` in one reads a column.
+VALUE_OR_FORMULA_PARAMS: Dict[str, str] = {action_names.FILL_NULL: "value", action_names.FILL_NAN: "value", action_names.SHIFT: "fill_value", action_names.STR_REPLACE_ALL: "value"}
+
+
+@dataclass(frozen=True)
+class Flow:
+    """What a step does to the column NAMES of its table. `only`: the names that stay (None: all but `gone`); `gone`: the names taken away; `renamed`: (old, new); `made`: the names it writes
+    anew (a name already there keeps being that column, D-0353); `lost`: why the app cannot follow the columns past this step (empty when it can); `join`: a step that brings the columns of
+    another table (read by the caller)."""
+    only: Optional[Tuple[str, ...]] = None
+    gone: Tuple[str, ...] = ()
+    renamed: Tuple[Tuple[str, str], ...] = ()
+    made: Tuple[str, ...] = ()
+    lost: str = ""
+    join: bool = False
+
+
+def _listed(value: Any) -> Optional[Tuple[str, ...]]:
+    """Plain column names of an argument (a name or a list of names); None when it is absent, a pattern or something else."""
+    if isinstance(value, str):
+        value = [value]
+    return plain_names(value) or None if value else None
+
+
+def flow_of(step: Any, names: Sequence[str]) -> Flow:
+    """The `Flow` of one step on a table that is known to hold at least `names` (patterns of `drop` and `select` are taken against them)."""
+    action = step.get("action") if isinstance(step, Mapping) else None
+    if not isinstance(action, str):
+        return Flow(lost="a step without an action name")
+    if action in JOINING:
+        return Flow(join=True)
+    if action in NAMES_KEPT:
+        return Flow(made=written_names(step))
+    if action == action_names.DESCRIBE:
+        return Flow(made=("statistic",), lost="the step describe puts statistics in place of the values")
+    if action == action_names.WITH_ROW_INDEX:
+        return Flow(made=(str(step.get("name") or "index"),))
+    if action == action_names.UNNEST:
+        return Flow(gone=_listed(step.get("columns")) or (), lost="the step unnest makes columns whose names the recipe does not say")
+    if action == action_names.PIVOT:
+        return Flow(gone=(_listed(step.get("on")) or ()) + (_listed(step.get("values")) or ()), lost="the step pivot makes columns whose names come from the data")
+    if action == action_names.UNPIVOT:
+        index, on = _listed(step.get("index")) or (), _listed(step.get("on"))
+        made = (str(step.get("variable_name") or "variable"), str(step.get("value_name") or "value"))
+        return Flow(gone=on, made=made) if on else Flow(only=index, made=made)
+    if action in (action_names.GROUP_BY_DYNAMIC, action_names.ROLLING):
+        aggs = step.get("named_aggs")
+        kept = (_listed(step.get("index_column")) or ()) + (_listed(step.get("group_by")) or ())
+        return Flow(only=kept, made=tuple(aggs) if isinstance(aggs, Mapping) else ())
+    effect = effect_of(step)
+    if effect.kind == RENAME:
+        return Flow(renamed=effect.pairs)
+    if effect.kind == DROP:
+        return Flow(gone=effect.columns)
+    if effect.kind == SELECT:
+        return Flow(only=effect.columns)
+    if effect.kind == WRITES:
+        return Flow(made=effect.written)
+    if effect.kind == GROUP:
+        return Flow(only=effect.columns, made=tuple(n for n in effect.written if n not in effect.columns))
+    if action in (action_names.DROP, action_names.SELECT):                       # written as a pattern (`^...$`, `*`): taken against the known names
+        from utils.polars_types import columns_taken
+        value = step.get("columns" if action == action_names.DROP else "exprs")
+        texts = [value] if isinstance(value, str) else [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+        if texts:
+            taken = tuple(dict.fromkeys(n for text in texts for n in (columns_taken(text, tuple(names)) if is_pattern(text) else (text,))))
+            return Flow(gone=taken) if action == action_names.DROP else Flow(only=taken, lost="the step select takes columns by a pattern")
+    return Flow(lost=f"the app cannot tell which columns the step {action} leaves ({effect.why})")
 
 
 @dataclass(frozen=True)

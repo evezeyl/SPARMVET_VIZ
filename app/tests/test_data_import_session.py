@@ -515,6 +515,21 @@ def test_another_file_for_the_deleted_copy_is_refused_with_the_reason_and_nothin
     before = world.stored()
     out = _apply_directly(world, world.upload("other.tsv", other, table))
     assert not out.ok and "that copy is no longer there" in out.verdicts[0].error and world.stored() == before
+    assert "Other files can be imported only after that file is back." in out.verdicts[0].error
+
+
+def test_while_a_second_copy_is_still_gone_the_result_does_not_say_the_plots_are_refreshing(world, monkeypatch):
+    sid = _session_read_from_its_own_copies(world, world.upload("own_t.tsv", T_OTHER, "T"), world.upload("own_m.tsv", M_NEW, "metadata_schema"))
+    _delete_copy(world, "T"), _delete_copy(world, "metadata_schema")
+    panel = Panel(world, monkeypatch, sid)
+    panel.choose(world.upload("again_t.tsv", T_OTHER, "T"))
+    panel.apply()
+    result = [t for t in panel.texts if "imported and kept" in t]
+    assert len(result) == 1 and "Plots are refreshing" not in result[0], panel.texts
+    assert "'own_m.tsv' is still gone" in result[0] and "Upload the same file again" in result[0], result
+    panel.choose(world.upload("again_m.tsv", M_NEW, "metadata_schema"))
+    panel.apply()
+    assert "Plots are refreshing now." in panel.texts[-1] and "still gone" not in panel.texts[-1], panel.texts
 
 
 def test_a_file_for_a_table_whose_copy_is_there_is_refused_while_another_copy_is_gone(world):

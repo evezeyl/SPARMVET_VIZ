@@ -22,12 +22,12 @@ from app.tests.test_session_panel_dependencies import _flush
 REPO = Path(__file__).resolve().parents[2]
 FLAGS = ("bundle_import_enabled", "session_zip_import_enabled")
 
-# D-1334: static setups cannot import; web-demo and demo-vetinst have both off; the others (full, developer, demo, simple, advanced, qa) on.
+# D-1334: static setups cannot import; web-demo, demo-vetinst and simple exploration (item 593) have both off; the others on.
 EXPECTED = {
     "pipeline-static": (False, False),
     "web-demo": (False, False),
     "demo-vetinst": (False, False),
-    "pipeline-exploration-simple": (True, True),
+    "pipeline-exploration-simple": (False, False),      # no Session panel there (item 593)
     "pipeline-exploration-advanced": (True, True),
     "standalone": (True, True),
     "developer": (True, True),

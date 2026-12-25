@@ -131,7 +131,7 @@ def gate_notes(rejected, switched, warnings=None):
 
 
 EXAMPLE_WAITING = "the template's example data waits for your answer:"      # W4b: before the first run on example data HOME asks "Replace it" or "Continue" (D-0967; PROVISIONAL words)
-TEMPLATE_PROBLEM = "the template cannot be read now, so no session copy could be made (fix the template in Blueprint):"      # GATE-GAP: an unreadable template is the template's fault, not a session's (PROVISIONAL words)
+TEMPLATE_PROBLEM = "the template cannot be read now, so no session copy could be made (the template has to be corrected, in Blueprint or by the person who runs this app):"      # GATE-GAP: an unreadable template is the template's fault, not a session's (PROVISIONAL words)
 COPY_PROBLEM = "the session's copy of the template cannot be used:"      # W2: how a problem of the session's copy starts (HOME's heading names it apart from a data problem; PROVISIONAL words)
 
 
@@ -140,11 +140,13 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     of the view (its per-session mapping, S5). Made at every opening (D-1002; kept by the bootloader while the files keep their size and date). A copy that cannot be used (gone or changed
     outside the app, D-0960; more than one session of this template on this data) is a problem of its own, never replaced by the template. The ONE place HOME asks it."""
     from app.modules.data_analysis_recipe_validator import DataStatus
+    from app.modules.example_data_use import can_replace
     if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
         return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id))
     if orchestrator.example_offer(recipe_id):
         # W4b (D-0967): nothing runs on the example data before the user answers; HOME's theater shows the question (`example_data_handlers`), nothing is built or read
-        return DataStatus(other=(f"{EXAMPLE_WAITING} replace it with your own files, or continue on it",))
+        offered = "replace it with your own files, or continue on it" if can_replace(bootloader.is_enabled) else "continue on it"
+        return DataStatus(other=(f"{EXAMPLE_WAITING} {offered}",))
     refused = _pipeline_refusal_text(orchestrator, recipe_id) if getattr(orchestrator, "pipeline_refusal", None) else ""
     if refused:
         # W6 (D-0764, D-0968): the pipeline's handoff was refused as a whole; every reason is named and nothing is read at a path in its place (`pipeline_data_handlers`)

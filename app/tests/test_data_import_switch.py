@@ -16,6 +16,7 @@ from shiny import reactive, render
 
 import app.handlers.data_import_handlers as handlers
 import app.handlers.example_data_handlers as example_data_handlers
+import app.handlers.recipe_gate_handlers as recipe_gate_handlers
 from app.modules.data_import_check import offered_tables
 from app.modules.sidebar_registry import is_panel_active
 from app.tests.home_harness import Home, ViewWorld
@@ -121,7 +122,7 @@ def test_the_file_picker_of_the_panel_accepts_what_the_rule_says_for_the_offered
 
 
 @pytest.mark.parametrize("flags, tables, offered", [
-    ((META,), ["T", "metadata_schema"], True),
+    ((META,), ["T", "metadata_schema"], False),      # no data file could be uploaded after "Replace it"
     ((META, DATA), ["T", "metadata_schema"], True),
     ((), ["T"], False),
 ])
@@ -139,3 +140,9 @@ def test_the_question_about_the_example_data_offers_replace_it_per_the_switches(
                                         session_manager=None, data_refresh_trigger=trigger, recipe_run_version=None)
     html = str(functions["example_data_notice_ui"]())
     assert ('id="example_data_replace"' in html) is offered and 'id="example_data_continue"' in html, html
+    # the sentence offers what the buttons offer, no more
+    assert ("Replace it or continue." in html) is offered and ("Choose Continue to use it." in html) is not offered, html
+    assert ("replace it" in html.lower()) is offered, html
+    assert ("cannot be replaced" in html) is not offered, html
+    status = recipe_gate_handlers.view_data_status(boot, view, "r").other[0]
+    assert ("replace it" in status) is offered and "continue on it" in status, status

@@ -176,7 +176,7 @@ If the audit steps you see on the screen differ from the newest save of your ses
 
 ## Importing an export
 
-The Reproducibility bundle panel has **Import bundle** and the Session panel has **Import session**, and **each accepts only its own kind of zip**: a reproducibility bundle, or a session zip. A zip of the other kind is refused with one line that names the panel and the button to use. One check reads both kinds. It looks only at the session part, never at your plots or report, and it is all or nothing: if any check fails, nothing is written and you get one plain line.
+The Reproducibility bundle panel has **Import bundle** and the Session panel has **Import session**, and **each accepts only its own kind of zip**: a reproducibility bundle, or a session zip. A zip of the other kind is refused with one line that names the panel and the button to use. Not every setup of the app offers an import: some can export a bundle but not load one. One check reads both kinds. It looks only at the session part, never at your plots or report, and it is all or nothing: if any check fails, nothing is written and you get one plain line.
 
 An import is refused when the zip is not a readable zip within the size limits, holds no session or one made by an older version of the app (an old bundle with `data_analysis_recipes_reproducibility/` is not read), was made with other versions of the app, Polars or plotnine, when a save of the audit steps does not match its checksum (or has none), when the copy of the template does not pass the recipe checks, or when any file differs from the fingerprint recorded in the export (`effective_run.yaml`). A carried audit log whose chain is broken is refused too. Files of an export are not to be edited by hand.
 

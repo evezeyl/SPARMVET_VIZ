@@ -465,10 +465,10 @@ def test_the_instructions_file_of_the_deployment_is_not_read_so_the_apps_rules_a
     assert not any("instruction" in field for field in deployment.__dataclass_fields__)
     adapter = make_adapter(deployment, ON, ApiKeyHolder())
     request = build_request(session, "Make the plot tab name clearer.")
-    argv = adapter.argv("claude", request)
+    argv = adapter.argv("claude", "instructions.md")
     sentence = next(line for line in APP_INSTRUCTIONS_FILE.read_text(encoding="utf-8").splitlines() if line.startswith("You help one person write"))
-    assert request.system.count(sentence) == 1 and sum(part.count(sentence) for part in argv) == 1
-    assert argv.count("--system-prompt") == 1 and not [part for part in argv if "instructions_file" in part or part.endswith("recipe_agent.md")]
+    assert request.system.count(sentence) == 1 and sum(part.count(sentence) for part in argv) == 0     # given once, in the file
+    assert argv.count("--system-prompt-file") == 1 and "--system-prompt" not in argv and not [part for part in argv if "instructions_file" in part or part.endswith("recipe_agent.md")]
 
 
 @pytest.fixture

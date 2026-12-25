@@ -450,8 +450,12 @@ def define_data_import_server(input, output, session, *,
         # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
         names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
         warnings = [w for v in verdicts for w in v.warnings]
+        # a second copy of the session can still be gone: its table cannot be read, so no plot is promised (PROVISIONAL words)
+        gone = sorted({f.original_name or f.rel for f in missing_copies(orchestrator, data_analysis_recipe_id).values()})
+        plots = ("Plots are refreshing now." if not gone else
+                 f"The copy of {', '.join(repr(n) for n in gone)} is still gone, so what reads it stays empty. Upload the same file again.")
         _notify(
-            f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. {names}. "
+            f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. {plots} {names}. "
             "This data is a session of its own (Session panel)." + ("".join(" ⚠️ " + w for w in warnings)),
             type="warning" if warnings else "success", duration=15 if warnings else 10,
         )

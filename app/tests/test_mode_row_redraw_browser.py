@@ -4,7 +4,7 @@ Run (qa app features):
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_mode_row_redraw_browser.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the output home_mode_row_ui holds the mode control; dynamic_tabs does not; `_track_mode_input`), app/tests/browser_view.py, app/tests/test_shiny_data_import.py
+# consumes: app/handlers/home_theater.py (the output home_mode_row_ui holds the mode control; dynamic_tabs does not; `_track_mode_input`), app/tests/server_messages.py, app/tests/test_shiny_data_import.py
 # doc: .claude/rules/ui_implementation_contract.md#14
 # @end_deps
 
@@ -20,6 +20,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.tests.server_messages import drawn
 from app.tests.test_shiny_data_import import OWN_FILE, _open_data_import
 from app.tests.test_shiny_smoke import _wait_shiny
 
@@ -64,7 +65,7 @@ def test_a_click_on_audit_survives_a_redraw_of_the_theater_computed_before_the_c
         state["hold"] = True
         page.locator("#data_import_apply").click()
         for _ in range(240):                    # the redraw has been computed when the server has sent the value of dynamic_tabs
-            if any('"dynamic_tabs": {' in m for m in held):
+            if drawn(held, "dynamic_tabs"):
                 break
             page.wait_for_timeout(500)
         else:

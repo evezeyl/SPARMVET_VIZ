@@ -274,7 +274,7 @@ def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.
     path = Path(path)
     if not path.is_file():
         raise IngestionError(f"The data file of the table '{dataset_name}' is not there: {path}.",
-                             tip="Provide the file for this table (Data Import), or correct the example-data file that names it.")
+                             tip="Provide the file for this table, or correct the example-data file that names it.")
     if file_kind(path) == "parquet":
         lf = pl.scan_parquet(path)
     else:
