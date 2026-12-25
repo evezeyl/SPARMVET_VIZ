@@ -1389,6 +1389,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **527 (2026-12-25) Recipe contact, and the cgMLST example data.** No issue form for recipe problems is made: the shipped recipes are only examples, and recipes are written independently of the app. New invented example data is made for the cgMLST recipe: one dataset of 50 samples.
 
+**528 (2026-12-25) Demo recipe, the base of the plasmid and multidrug figures (coordinator 81).** Her answer: A, these tables start from the table with one line per tested sample, so that n does not fall when hits are removed. This is explained, also in the recipe guide. READING, flagged: the explanation covers where to remove hits (removing them at a later, joined table still lowers n), that the list of samples is taken as the samples tested for plasmids and resistance, and what "no plasmid hit" can mean. A warning in the app is not decided.
+
 
 
 
