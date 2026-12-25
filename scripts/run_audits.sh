@@ -2,7 +2,8 @@
 # Local audit runner for SPARMVET_VIZ.
 # Invoked by a timer for scheduled audits, or by hand.
 # It never changes the branch or a file of the tree: on another branch, or with changes that are not
-# committed, it refuses and runs nothing. Only the reports under .claude/logs/audits/ are written.
+# committed, it refuses and runs nothing. Only the reports under .claude/logs/audits/ are written: not in git,
+# one for each check, replaced at its next run, so that old results do not pile up and get read as today's.
 
 set -euo pipefail
 
@@ -10,7 +11,6 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON="${PROJECT_ROOT}/.venv/bin/python"
 LOGS_REL=".claude/logs/audits"
 LOGS="${PROJECT_ROOT}/${LOGS_REL}"
-DATE="$(date +%Y-%m-%d)"
 AUDIT_BRANCH="dev"
 
 usage() {
@@ -66,9 +66,10 @@ run_audit() {
   local script="$1"
   local out="$2"
   local dir="${3:-scripts}"
+  mkdir -p "${LOGS}"
   echo "--- $(date '+%H:%M:%S') Running ${script} ---"
-  "${PYTHON}" "${dir}/${script}" --output "${LOGS}/${out}_${DATE}.md" || true
-  echo "    -> ${LOGS}/${out}_${DATE}.md"
+  "${PYTHON}" "${dir}/${script}" --output "${LOGS}/${out}.md" || true
+  echo "    -> ${LOGS}/${out}.md"
 }
 
 if [[ "${DAY}" == "sunday" || "${DAY}" == "all" ]]; then

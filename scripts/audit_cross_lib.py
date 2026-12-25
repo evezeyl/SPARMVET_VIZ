@@ -8,7 +8,7 @@ Two-Tier Dependency Model violation (ADR-011, ADR-016).
 
 Usage:
   .venv/bin/python scripts/audit_cross_lib.py
-  .venv/bin/python scripts/audit_cross_lib.py --output .claude/logs/audits/audit_cross_lib_2026-05-12.md
+  .venv/bin/python scripts/audit_cross_lib.py --output .claude/logs/audits/audit_cross_lib.md
   .venv/bin/python scripts/audit_cross_lib.py --project-root /path/to/project --output report.md
 """
 import argparse

@@ -15,7 +15,7 @@ Runs on the checkout this file is in. Needs the repository root on PYTHONPATH (`
 
 Usage:
   PYTHONPATH=. ./.venv/bin/python scripts/audit_recipe_check.py
-  PYTHONPATH=. ./.venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check_2026-12-11.md
+  PYTHONPATH=. ./.venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check.md
   PYTHONPATH=. ./.venv/bin/python scripts/audit_recipe_check.py --recipe testing/recipes/3_test_no_joins.yaml
 """
 import argparse

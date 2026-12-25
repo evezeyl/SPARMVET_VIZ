@@ -10,7 +10,7 @@ ADR reference: ADR-081 (Deployment Palette Registry & VizFactory Palette Injecti
 
 Usage:
   .venv/bin/python scripts/audit_palette_registry.py
-  .venv/bin/python scripts/audit_palette_registry.py --output .claude/logs/audits/audit_palette_YYYY-MM-DD.md
+  .venv/bin/python scripts/audit_palette_registry.py --output .claude/logs/audits/audit_palette.md
   .venv/bin/python scripts/audit_palette_registry.py --palettes config/palettes.yaml --output report.md
 
 Exit codes:
