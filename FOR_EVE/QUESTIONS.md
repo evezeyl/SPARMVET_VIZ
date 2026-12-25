@@ -1604,3 +1604,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **622 (2026-12-25) Shortened decisions, D-0701 (going back).** Her answer: yes. The line reads "To return to earlier data and its results, choose the earlier session, of any recipe", which is clear enough. Her remark: each question needs its context.
 
 **623 (2026-12-25) Shortened decisions, batch 4 (D-0064, D-1225, D-1156, D-1119, D-1157).** Her answer: yes to all five, in the texts as checked again on 2026-12-25.
+
+**624 (2026-12-25) Shortened decisions, batch 5 (D-0997, D-0943, D-1133, D-1352, D-0903).** Her answer: yes to all. On D-1133 she adds: at the end of building a recipe, the test that it works in HOME must use HOME's rules, so most likely HOME's code. READING, flagged: the same code, not a copy; BLUEPRINT still only reports while the recipe is being built; "works in HOME" includes drawing its figures as HOME does when it opens a recipe. D-0997: TEST_LAB and BLUEPRINT sessions count toward the 10 GB.
