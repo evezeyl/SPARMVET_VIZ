@@ -1957,7 +1957,8 @@
       {
        "name": "plotnine_labs",
        "params": {
-        "caption": "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no AMR gene': no antimicrobial resistance gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit.",
+        "caption": "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no AMR gene': no such gene passes the limits, or the ResFinder file has no line for the sample.\nA white cell in that column: the sample has at least one such gene.\nA step of the recipe or of the audit can have removed a hit.",
+        "fill": "Predicted drug",
         "title": "Antimicrobial resistance genes in each sample, coloured by predicted drug"
        }
       }
@@ -2118,7 +2119,7 @@
       {
        "name": "plotnine_labs",
        "params": {
-        "caption": "White: no hit above the applied thresholds for this disinfectant gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no disinfectant gene': no disinfectant gene is reported for the sample.\nA step of the recipe or of the audit can have removed a hit.",
+        "caption": "White: no hit above the applied thresholds for this disinfectant gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no disinfectant gene': no such gene passes the limits, or the ResFinder file has no line for the sample.\nA white cell in that column: the sample has at least one such gene.\nA step of the recipe or of the audit can have removed a hit.",
         "fill": "Disinfectant gene",
         "title": "Disinfectant / stress-tolerance genes (DisinFinder)"
        }
@@ -2314,6 +2315,15 @@
           "linespacing": 1.7
          }
         }
+       }
+      },
+      {
+       "name": "plotnine_scale_y_continuous",
+       "params": {
+        "limits": [
+         0,
+         100
+        ]
        }
       },
       {

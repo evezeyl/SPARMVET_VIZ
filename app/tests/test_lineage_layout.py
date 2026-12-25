@@ -295,7 +295,7 @@ def test_the_name_without_a_label_is_the_id_with_spaces_and_the_same_name_is_in_
     plot = by["P:amr_heatmap"]
     text = "\n".join(by["T1:ResFinder"]["detail"])
     assert "AMR Heatmap (plot)" in text and "amr_heatmap" not in text.replace("Id in the recipe", "")
-    assert plot["detail"][0] == plot["line"] and "it reads Gene hits" in "\n".join(plot["detail"])
+    assert plot["detail"][0] == plot["line"] and "it reads Antimicrobial resistance genes" in "\n".join(plot["detail"])
 
 
 def test_two_different_tables_with_the_same_label_are_told_apart_by_their_id_and_only_those():

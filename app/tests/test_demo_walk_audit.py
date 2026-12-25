@@ -51,7 +51,7 @@ ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the walk answers the example-dat
 
 RECIPE = "1_test_data_ST22_dummy"
 PLOT = "amr_heatmap"
-PLOT_PLACE_WORDS = "T3: Gene hits"          # how the lineage panel writes that place (its ui_label)
+PLOT_PLACE_WORDS = "T3: Antimicrobial resistance genes"          # how the lineage panel writes that place (its ui_label)
 PLOT_PLACE = "T3:hits_no_hit_labelled"      # the named place the plot reads (the plot is the figure P:amr_heatmap, never a place)
 PLACE = "T1:ResFinder"
 REASON = "walk: keep only the hits below the median identity"

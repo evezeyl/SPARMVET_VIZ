@@ -1391,7 +1391,7 @@
      "pictures": {
       "amr_heatmap": {
        "height": 600,
-       "rgba_sha256": "3dcd2224da82133ece9347e8c63e980163bcf1607ba3c27c99ddaf0b44bd781d",
+       "rgba_sha256": "615e3a13264880cff2cbd78828ed0297b44b60854ef64cac4ec4318e2e0bfd86",
        "width": 960
       },
       "assembly_quality_dotplot": {
@@ -1401,7 +1401,7 @@
       },
       "disinfectant_heatmap": {
        "height": 600,
-       "rgba_sha256": "b1f0b4ccd02092351c789c0c423977c2aa54e1c9993a852af89800eca5fe14cd",
+       "rgba_sha256": "cabac694a502635131da7a8d9077b78a4a65f2ea09921891e3b5b08f8d714510",
        "width": 960
       },
       "miaou": {
@@ -1421,7 +1421,7 @@
       },
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "20691cb7ad15191e1d7b728e6d1bfce6fcd638667863fecc8fda4696b68c1c49",
+       "rgba_sha256": "52eb260766d2355fe6daf4f0387280c4dbfaa8b957c1fff80ffa912f7db3f643",
        "width": 960
       },
       "predicted_mdr_by_country": {
