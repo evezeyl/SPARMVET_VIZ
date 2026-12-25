@@ -154,7 +154,7 @@ def test_nothing_runs_on_the_example_data_before_the_answer(world):
         view.read_source(DEMO, TABLE)
     assert not list(world.manager.root.glob("s_*")), "no session is made before the answer"
     from app.handlers.recipe_gate_handlers import view_data_status
-    gate = SimpleNamespace(available_data_analysis_recipes=[DEMO], data_status=lambda *a, **k: pytest.fail("the data is not checked before the answer"))
+    gate = SimpleNamespace(available_data_analysis_recipes=[DEMO], data_status=lambda *a, **k: pytest.fail("the data is not checked before the answer"), is_enabled=lambda flag: True)
     status = view_data_status(gate, view, DEMO)
     assert not status.usable and status.other[0].startswith(EXAMPLE_WAITING)
     lines = edu.notice_lines(view.example_data_of(DEMO))

@@ -15,9 +15,9 @@ Pure: no Shiny. Consumed by: app/handlers/example_data_handlers.py (the question
 PROVISIONAL (the builder's): every sentence; the reading of "first run" above; "Replace it" holds for the template while it stays chosen in the view.
 
 # @deps
-# provides: class:ExampleTaken, function:take_example_data, function:copy_listed, function:session_on_listing, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION
+# provides: class:ExampleTaken, function:take_example_data, function:copy_listed, function:session_on_listing, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION, constant:QUESTION_CONTINUE_ONLY, function:can_replace
 # consumes: app/modules/session_data.py (put, session_files_of_register), app/modules/orchestrator.py (example_data_of, intake_dir, set_session_files), app/modules/session_register.py (SOURCE_EXAMPLE), libs/utils/src/utils/table_keys.py (dataset_file_hashes)
-# consumed_by: app/handlers/example_data_handlers.py, app/modules/pipeline_data.py, app/tests/test_example_data_session.py
+# consumed_by: app/handlers/example_data_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/modules/pipeline_data.py, app/tests/test_example_data_session.py
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0966, D-0967)
 # @end_deps
 """
@@ -31,6 +31,14 @@ from app.modules.session_register import SOURCE_EXAMPLE
 
 # PROPOSED words of the design page (`session_workspace.md` section 1), PROVISIONAL
 QUESTION = "This session uses example data from the template. It is not your own data. Replace it or continue."
+# where "Replace it" is not offered (PROVISIONAL)
+QUESTION_CONTINUE_ONLY = "This session uses example data from the template. It is not your own data. Choose Continue to use it."
+
+
+def can_replace(is_enabled) -> bool:
+    """True when the user can put their own files in the place of the example data: data files AND metadata can be uploaded. With the metadata upload alone the tables of
+    data would wait for a file that no one can give."""
+    return bool(is_enabled("data_ingestion_enabled") and is_enabled("metadata_ingestion_enabled"))
 
 
 @dataclass
