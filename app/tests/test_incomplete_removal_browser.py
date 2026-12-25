@@ -49,9 +49,9 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     assert lines[:2] == ["Removed samples still in 8 figures", "This can be right, for example for quality control."]
     assert lines[2] == "The removed samples may still be counted in 5 figures" and len(lines) > 5      # the multidrug figures count every tested sample, so a sample left out of ResFinder stays in their n
     assert "To remove them there too, start at T1: FastP; T1: Quast and 4 more" in lines and "Look at 4 figures" in lines and "The app cannot tell if they hold the same samples." in lines
-    # ResFinder's own steps work over several rows (a flag per sample, a row number) before the place where the removal is written,
+    # ResFinder's own steps work over several rows (a row number) before the place where the removal is written,
     # so no figure with totals is proved not to count the removed samples: none is said not to count them
-    assert "3 figures show totals: the app cannot tell if the removed samples are counted in them." in lines
+    assert "1 figure shows totals: the app cannot tell if the removed samples are counted in it." in lines
     assert not any("do not count" in line or "does not count" in line for line in lines)
     assert note.first.locator("li").count() == 0
     heads = note.first.locator(".spv-audit-incomplete-head")
@@ -69,7 +69,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     assert listed > 9      # figures that hold rows, places and the figures that cannot be checked
     expect(full).to_contain_text("exported as they are")
     expect(full).to_contain_text("the app cannot tell if their sample_id holds the same ids")
-    expect(full.locator("button.spv-audit-figure")).to_have_count(17)      # 8 that hold rows, 2 counted, 4 to look at, 3 not known
+    expect(full.locator("button.spv-audit-figure")).to_have_count(18)      # 8 that hold rows, 5 counted, 4 to look at, 1 not known
     expect(full).to_contain_text("(1 row of 1 sample)")
     show_place(page, "T1:FastP", keep_chosen=False)
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
