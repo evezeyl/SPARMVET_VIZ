@@ -1459,6 +1459,10 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **562 (2026-12-25) The limits of a recipe.** Her remark on these questions: when a recipe is made, the limits of what it can be used for have to be thought about, and they are stated in the guide of the recipe. READING, flagged: this is part of the advice to recipe makers, and the shipped recipe guides follow it.
 
+**563 (2026-12-25) Stacked bars on a square root axis (coordinator 66, choice 1).** Her answer: A, refused, as for the logarithm.
+
+**564 (2026-12-25) Good practice when a recipe template is built.** Her remark: not every possible problem can be blocked by the app, so these kinds of problems have to be thought about when recipe templates are built; it is part of good data science practice.
+
 
 
 
