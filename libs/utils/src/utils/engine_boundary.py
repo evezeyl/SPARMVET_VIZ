@@ -118,6 +118,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "guides/core.py", _G, ENGINE_LIBRARY, "the plot components of the guide family, wrapping plotnine"),
     (_V + "plotnine_parity.py", _G, ENGINE_LIBRARY, "the plot components, one for each plotnine object that needs no extra package"),
     (_V + "parameters.py", _G, ENGINE_LIBRARY, "reads the parameter list of an exact plot component from plotnine"),
+    (_V + "arguments.py", _G, ENGINE_LIBRARY, "reads from plotnine which legends the statistic of a component makes by itself"),
     (_V + "positions/core.py", _G, ENGINE_LIBRARY, "the plot components of the position family, wrapping plotnine"),
     (_V + "axis_limits.py", _G, ENGINE_LIBRARY, "completes the limits of a plotnine scale when one end follows the data"),
     (_V + "false_plot.py", _G, ENGINE_LIBRARY, "refuses a plotnine plot that would show something false; reads its layers between the steps of the build, its scales, its bars and coord_trans"),
