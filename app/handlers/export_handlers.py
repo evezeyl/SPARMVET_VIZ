@@ -14,6 +14,7 @@ from __future__ import annotations
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, output:system_tools_ui, output:export_bundle_download, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
 # consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, plots_below), libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for), libs/utils/src/utils/place_names.py (place_namer)
 # consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
+# consumes: app/modules/report_theme.py (REPORT_THEME, REPORT_THEME_NAME: the theme of report.qmd with no web font)
 # consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
@@ -91,6 +92,7 @@ from utils.engines import plot_engine_slot
 from app.modules.engine_record import engine_record, failed_plot_record
 from utils.fix_text import fix_label
 from app.modules.report_pdf_layout import REPORT_PDF_FILTER, REPORT_PDF_FILTER_NAME
+from app.modules.report_theme import REPORT_THEME, REPORT_THEME_NAME
 from app.modules.report_render import render_command, render_timeout
 from app.modules.qmd_text import code as _qc, mermaid_label as _qm, plain as _qp, yaml_string as _qy
 from app.modules.plot_seeds import (
@@ -1753,7 +1755,7 @@ def define_export_server(input, output, session, *,
                 '    toc-depth: 3',
                 '    toc-title: "Contents"',
                 '    number-sections: true',
-                '    theme: cosmo',
+                '    theme: [cosmo, report_theme.scss]',
                 '    fontsize: 11pt',
                 '  pdf:',
                 '    documentclass: article',
@@ -2040,6 +2042,7 @@ def define_export_server(input, output, session, *,
             qmd_source = "\n".join(qmd_lines)
             zf.writestr(f"{bundle_dir}/report.qmd", qmd_source)
             zf.writestr(f"{bundle_dir}/{REPORT_PDF_FILTER_NAME}", REPORT_PDF_FILTER)
+            zf.writestr(f"{bundle_dir}/{REPORT_THEME_NAME}", REPORT_THEME)
 
             # ── Render report with Quarto ─────────────────────────────────
             out_ext = {"html": "html", "pdf": "pdf", "docx": "docx"}.get(report_fmt, "html")
@@ -2050,6 +2053,7 @@ def define_export_server(input, output, session, *,
                 qmd_tmp = report_tmp_path / "report.qmd"
                 qmd_tmp.write_text(qmd_source, encoding="utf-8")
                 (report_tmp_path / REPORT_PDF_FILTER_NAME).write_text(REPORT_PDF_FILTER, encoding="utf-8")
+                (report_tmp_path / REPORT_THEME_NAME).write_text(REPORT_THEME, encoding="utf-8")
                 # Write Quarto-compatible plot copies to _render/ inside the temp dir.
                 # _render/ is separate from the user-facing plots/ in the zip so
                 # format conversions (e.g. SVG→PNG for PDF output) stay internal.
@@ -2230,6 +2234,7 @@ def define_export_server(input, output, session, *,
                 "                     applied and the library versions (`engines`). Written the same way either way.",
                 "  lineage/          — lineage_graph.json (shared-node DAG)",
                 "  report.qmd        — Quarto source (re-render: quarto render report.qmd)",
+                f"  {REPORT_THEME_NAME} — the look of report.html: no font is loaded from another computer",
                 rendered_note,
                 "  README.txt        — this file",
                 "  Do not edit the files of this export by hand: a changed file no longer matches the hashes recorded in effective_run.yaml, and the app refuses a session whose audit steps do not match their hash.",

@@ -265,6 +265,26 @@ def check_nothing_external(page) -> None:
         raise SmokeError("The page asked another computer for files (a release works without the internet): " + ", ".join(sorted(set(page.blocked))[:5]))
 
 
+def open_saved_report(page, html: str) -> None:
+    """Open a report.html in the same browser, which may talk to this computer only: what it asks for elsewhere is added to `page.blocked`."""
+    report = page.context.new_page()
+    report.set_content(html, wait_until="load", timeout=120_000)
+    report.close()
+
+
+def open_documentation(page, url: str, site: Path) -> int:
+    """Open every page of the shipped documentation (`site`, its docs/_site) from the app, in the browser that may talk to this computer only. Returns the number of pages."""
+    pages = sorted(path.relative_to(site).as_posix() for path in site.rglob("*.html"))
+    for name in pages:
+        reader = page.context.new_page()
+        address = f"{url.rstrip('/')}/docs/{name}"
+        answer = reader.goto(address, wait_until="load", timeout=60_000)
+        if answer is None or not answer.ok:
+            raise SmokeError(f"The documentation page {address} did not open: the app answered {answer.status if answer else 'nothing'}.")
+        reader.close()
+    return len(pages)
+
+
 def check_lineage_block(bundle: zipfile.ZipFile) -> None:
     """The report.qmd of the bundle holds the mermaid block of the Data Lineage: without it the PDF and Word checks would prove nothing about the browser."""
     sources = [n for n in bundle.namelist() if n.endswith("report.qmd")]
@@ -365,7 +385,7 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx
     that Quarto draws with the browser of the release: the report.qmd of the bundle must hold its mermaid block, and the Word file must hold one picture for each figure of the report PLUS the diagram.
     Returns the size of report.html. `collected`, when given, receives the bytes of each downloaded bundle (the smoke test of the image compares them with the copy written on the server)."""
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()      # the panel is titled "Export / Import"
+        page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
         page.wait_for_selector("#export_bundle_download", state="visible", timeout=60_000)
     page.locator("#export_user_name").fill("smoke")
     html_size = 0
@@ -393,6 +413,7 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx
             if len(data) < 20_000 or b"Results Report" not in data:
                 raise SmokeError(f"report.html is not a rendered report ({len(data)} bytes).")
             html_size = len(data)
+            open_saved_report(page, data.decode("utf-8"))
         elif fmt == "pdf":
             if len(data) < 50_000 or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
                 raise SmokeError(f"report.pdf is not a rendered PDF ({len(data)} bytes, starts with {data[:8]!r}).")
@@ -449,9 +470,9 @@ def tail(log: Path, lines: int = 25) -> str:
     return "\n".join(log.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]) if log.exists() else "(no output)"
 
 
-def open_demo_recipe(url: str, wait_ms: int, screenshot: Path) -> int:
+def open_demo_recipe(url: str, wait_ms: int, screenshot: Path, docs_site: Path) -> int:
     """In a headless browser that may talk to this computer only: open the page, choose the demo recipe, answer 'Continue' on its example data, wait for the plots, look at the Gallery,
-    export and check the rendered report. Returns the size of report.html."""
+    export and check the rendered report, open report.html and every page of the documentation (`docs_site`). Returns the size of report.html."""
     from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -472,6 +493,8 @@ def open_demo_recipe(url: str, wait_ms: int, screenshot: Path) -> int:
             page.locator("a.nav-link:has-text('HOME'), a.nav-link:has-text('Home')").first.click()
             page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
             size = export_and_check_report(page)
+            if docs_site.is_dir():
+                print(f"opened {open_documentation(page, url, docs_site)} pages of the documentation")
             check_nothing_external(page)
             return size
         finally:
@@ -542,7 +565,7 @@ def run(args: argparse.Namespace) -> None:
             raise SmokeError("The release is not isolated from the computer:\n  " + "\n  ".join(problems))
         print("isolated: every import-path entry and library is inside the release, the versions are those of uv.lock, no decoy library of the computer was imported")
         if not args.no_browser_check:
-            size = open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png")
+            size = open_demo_recipe(url + "/", wait_ms=240_000, screenshot=args.work.resolve() / "smoke_home.png", docs_site=release / "docs" / "_site")
             print(f"the demo recipe {RECIPE} opened on its example data; the Gallery opened; the export holds a rendered report.html ({size} bytes) a rendered report.pdf and report.docx with the Data Lineage diagram, from the Quarto, the LaTeX and the browser of the release")
             if fake_quarto["marker"].exists():
                 raise SmokeError("The app ran the Quarto of the computer (the decoy first on the PATH), not the Quarto of the release.")
