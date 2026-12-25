@@ -92,7 +92,7 @@
      "type": "wrangling"
     },
     {
-     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country with each reported plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
      "step": 9,
@@ -373,7 +373,7 @@
      "type": "wrangling"
     },
     {
-     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country with each reported plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
      "step": 9,
@@ -654,7 +654,7 @@
      "type": "wrangling"
     },
     {
-     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country with each reported plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
      "step": 9,
@@ -2449,7 +2449,7 @@
      "type": "wrangling"
     },
     {
-     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
+     "label": "plasmid_share_by_country / T3: Percentage of the samples of each country with each reported plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
      "step": 9,
@@ -2529,7 +2529,7 @@
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
-     "rel": "",
+     "rel": "1_test_data_ST22_dummy/wrangling/one_row_per_sample.yaml",
      "schema_id": "one_row_per_sample",
      "step": 10,
      "type": "wrangling"
@@ -2615,7 +2615,7 @@
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
-     "rel": "",
+     "rel": "1_test_data_ST22_dummy/wrangling/one_row_per_sample.yaml",
      "schema_id": "one_row_per_sample",
      "step": 10,
      "type": "wrangling"
@@ -3075,14 +3075,14 @@
      "type": "join"
     },
     {
-     "label": "resistance_share_by_st / T2: Share of the samples of each sequence type that carry each ResFinder gene, per category",
+     "label": "resistance_share_by_st / T2: Share of the samples of each sequence type with each reported ResFinder gene, per category",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier2.yaml",
      "schema_id": "resistance_share_by_st",
      "step": 8,
      "type": "wrangling"
     },
     {
-     "label": "resistance_share_grid / T3: Every sequence type with every gene of each panel, an empty cell where the gene was not found (for the heatmap)",
+     "label": "resistance_share_grid / T3: Every sequence type with every gene of each panel, an empty cell where there is no reported result (for the heatmap)",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier3.yaml",
      "schema_id": "resistance_share_grid",
      "step": 9,
@@ -3247,14 +3247,14 @@
      "type": "join"
     },
     {
-     "label": "gene_share_by_st / T2: Share of the samples of each sequence type that carry each virulence gene",
+     "label": "gene_share_by_st / T2: Share of the samples of each sequence type with each reported virulence gene",
      "rel": "1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier2.yaml",
      "schema_id": "gene_share_by_st",
      "step": 8,
      "type": "wrangling"
     },
     {
-     "label": "gene_share_grid / T3: Every sequence type with every gene, an empty cell where the gene was not found (for the heatmap)",
+     "label": "gene_share_grid / T3: Every sequence type with every gene, an empty cell where there is no reported result (for the heatmap)",
      "rel": "",
      "schema_id": "gene_share_grid",
      "step": 9,

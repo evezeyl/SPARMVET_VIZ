@@ -119,6 +119,7 @@ PLOTS = [(r, p) for r, plots in sorted(COUNTS_BEFORE.items()) for p in sorted(pl
 # The demo recipes (1_test_data_ST22_dummy, 3_test_no_joins) were recorded again on 2026-12-24, when the demo data were replaced by invented data (items 457 to 461) and the figures, the legends and the
 # multi-resistance rule changed (items 460, 483, 486, 492, 499, 500): every demo record holds the new data, so it needs no list of later changes. What the new tables hold is checked against hand-written
 # Polars code in `app/tests/equality/`. The records of the other recipes are the ones recorded before the migration.
+# The demo records that item 628 moved (the sample lines, the moved columns, the new words) were recorded again on 2026-12-25.
 CHANGES_BY_THE_COMPLETION = {}
 EMPTY = "<null>"
 # D-1327 (Eve, 2026-12-13): the figshare recipe names the missing values of the gene family in the tier 2 of its join: the 63283 rows with no family are 63017 rows of plasmid replicons (they have a

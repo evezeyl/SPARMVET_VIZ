@@ -807,7 +807,7 @@
         "share_of_samples_pct:Float64"
        ],
        "rows": 108,
-       "sha256": "14e1fc23fd89a3ae379f4249922865c93b4b4ff023c51e3db950b06c3673fd25"
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7"
       },
       "predicted_mdr_by_country": {
        "columns": [
@@ -850,7 +850,7 @@
        ],
        "place": "T3 own",
        "rows": 108,
-       "sha256": "14e1fc23fd89a3ae379f4249922865c93b4b4ff023c51e3db950b06c3673fd25",
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7",
        "table": "plasmid_share_by_country"
       },
       "predicted_mdr_by_country": {
@@ -902,8 +902,8 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean"
        ],
-       "rows": 126,
-       "sha256": "df4d4db7bfe0dd4317961ccc69be1aa7b3f03498b6bda754073a3b3ef1f9b64a"
+       "rows": 165,
+       "sha256": "12bc46282617d399a77300a31e29ec7d31a812acff1ec09b95a6b7a1331059f5"
       },
       "ResFinder_genes": {
        "columns": [
@@ -922,8 +922,8 @@
         "metadata_schema_not_in_original_data:Boolean",
         "gene_kind:String"
        ],
-       "rows": 94,
-       "sha256": "e942e8c249b2297858c9c388037f3f8775f1b9ea4be0ebca066e8769166e0ed2"
+       "rows": 121,
+       "sha256": "e048f28bc4b865154ae8bc9629fc958fdc272c516ddef36987316e75122fb3b4"
       },
       "ResFinder_with_metadata": {
        "columns": [
@@ -944,15 +944,10 @@
         "amr_category:String",
         "drug_kind:String",
         "category_note:String",
-        "sulfonamide_in_sample:Boolean",
-        "trimethoprim_in_sample:Boolean",
-        "counted_category:String",
-        "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
-        "predicted_mdr:String"
+        "countable:String"
        ],
-       "rows": 93,
-       "sha256": "9e4f96cc1d3c61abb838f361b45508371fa6d906a30632802a4896414757917e"
+       "rows": 120,
+       "sha256": "29feeaec0f97b6a0431b5ebd638b9d8fbce7d9fe60ef25093a14e21fdd8e9e9f"
       }
      },
      "t2": {
@@ -974,7 +969,7 @@
         "gene_kind:String"
        ],
        "rows": 45,
-       "sha256": "f2be5e59213f3af01b7cc5ee7734bb440869c4edc861ca75301e7b1dc9c0b824"
+       "sha256": "28e0d7a79e09b096250814880b3ff78e473e1f1923acb60a77d6a01f42b187b6"
       },
       "hits_by_gene_count": {
        "columns": [
@@ -995,7 +990,7 @@
         "total_gene_count:UInt32"
        ],
        "rows": 85,
-       "sha256": "e1db20de733eabcb3e2955da9e38167b5a9c6bac030f729974abcab3fc191767"
+       "sha256": "14e4b3da36d9f055655841b788c095cf296073e9ed3a38a8088a11a53e408a13"
       },
       "one_row_per_sample": {
        "columns": [
@@ -1016,15 +1011,16 @@
         "amr_category:String",
         "drug_kind:String",
         "category_note:String",
+        "countable:String",
+        "hits_without_category:UInt32",
         "sulfonamide_in_sample:Boolean",
         "trimethoprim_in_sample:Boolean",
         "counted_category:String",
         "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
         "predicted_mdr:String"
        ],
        "rows": 44,
-       "sha256": "f1028c327a0d5fb2fc08f7bc103519e125e3ecdf685fc9915553f5b1def85056"
+       "sha256": "c24bf035598b0ca64d46a7529bc6f46d6cb0729e3ace1d88009a78a28e56376e"
       },
       "plasmid_counts": {
        "columns": [
@@ -1034,8 +1030,8 @@
         "n_samples:UInt32",
         "country_label:String"
        ],
-       "rows": 53,
-       "sha256": "11af96cd1e4fd5ddb3b095d1cb004436955e74dfc62da28b793c0a71fd54ce49"
+       "rows": 108,
+       "sha256": "b0cc7d071512dde659d5ed30e8d4e990ae3fc7884bd10d28d72e8dc22b3e360d"
       }
      }
     },
@@ -1051,7 +1047,7 @@
         "share_of_samples_pct:Float64"
        ],
        "rows": 108,
-       "sha256": "14e1fc23fd89a3ae379f4249922865c93b4b4ff023c51e3db950b06c3673fd25"
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7"
       },
       "predicted_mdr_by_country": {
        "columns": [
@@ -1094,7 +1090,7 @@
        ],
        "place": "T3 own",
        "rows": 108,
-       "sha256": "14e1fc23fd89a3ae379f4249922865c93b4b4ff023c51e3db950b06c3673fd25",
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7",
        "table": "plasmid_share_by_country"
       },
       "predicted_mdr_by_country": {
@@ -1146,8 +1142,8 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean"
        ],
-       "rows": 126,
-       "sha256": "32962c4e84383f89a55704c66cc00993ceb3cfe0359a0888a864f85691803a7a"
+       "rows": 165,
+       "sha256": "14c67663f1da250c26abdd2fcc62158608c2bd361392b03c60a01d4a75d9cbc2"
       },
       "ResFinder_genes": {
        "columns": [
@@ -1166,8 +1162,8 @@
         "metadata_schema_not_in_original_data:Boolean",
         "gene_kind:String"
        ],
-       "rows": 94,
-       "sha256": "ccfb319499cfd1ec53b08ccb8a7cb600aa5706081ea5e548e61bf2e2461a916c"
+       "rows": 121,
+       "sha256": "b8814ba808d07f93af55a06c7c1b7359d0212cbb2bc575ea9ff6cfce7e13fa0b"
       },
       "ResFinder_with_metadata": {
        "columns": [
@@ -1188,15 +1184,10 @@
         "amr_category:String",
         "drug_kind:String",
         "category_note:String",
-        "sulfonamide_in_sample:Boolean",
-        "trimethoprim_in_sample:Boolean",
-        "counted_category:String",
-        "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
-        "predicted_mdr:String"
+        "countable:String"
        ],
-       "rows": 93,
-       "sha256": "ad309787ebca48e0a69bf5f6e8a80bd863f3f534e21575b8c1fbae0267d23cf1"
+       "rows": 120,
+       "sha256": "f3df9c0b63e3f455d4f837db41026eb4d64e90fb1c4372c49c37ba997fe4958d"
       }
      },
      "t2": {
@@ -1218,7 +1209,7 @@
         "gene_kind:String"
        ],
        "rows": 45,
-       "sha256": "a117baf14b1bbedc5269ea2d1088c1604967e3177ac761daf2cd40d4fbec7f83"
+       "sha256": "272347d4acbaae2befb8e985d12c85ec83f679521db7c09992b3ede0c1b3263b"
       },
       "hits_by_gene_count": {
        "columns": [
@@ -1239,7 +1230,7 @@
         "total_gene_count:UInt32"
        ],
        "rows": 85,
-       "sha256": "9985484bd7b1e278447f7d9f0708558dc97ff46ce18da50bf0de591a1244a0b6"
+       "sha256": "ca449723f5931dec5904a60f84bd0f94a638d5bb0dceecd198c2345b2b7d9336"
       },
       "one_row_per_sample": {
        "columns": [
@@ -1260,15 +1251,16 @@
         "amr_category:String",
         "drug_kind:String",
         "category_note:String",
+        "countable:String",
+        "hits_without_category:UInt32",
         "sulfonamide_in_sample:Boolean",
         "trimethoprim_in_sample:Boolean",
         "counted_category:String",
         "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
         "predicted_mdr:String"
        ],
        "rows": 44,
-       "sha256": "688e767b91fc67c4bd62ebbfbdec1f6c716f514e6ee9321ad953868c601a08c1"
+       "sha256": "cd32a5043e4d42649dae00291a258d401f8d717aa5edf3f1ab39a5faeee10183"
       },
       "plasmid_counts": {
        "columns": [
@@ -1278,8 +1270,8 @@
         "n_samples:UInt32",
         "country_label:String"
        ],
-       "rows": 53,
-       "sha256": "11af96cd1e4fd5ddb3b095d1cb004436955e74dfc62da28b793c0a71fd54ce49"
+       "rows": 108,
+       "sha256": "b0cc7d071512dde659d5ed30e8d4e990ae3fc7884bd10d28d72e8dc22b3e360d"
       }
      }
     },
@@ -1295,7 +1287,7 @@
         "share_of_samples_pct:Float64"
        ],
        "rows": 3,
-       "sha256": "db607dfe0cb8946b1840b2438791220bc4b8b05b5568eb5a507cf6ad97098f2c"
+       "sha256": "6db28ba04d1a433863b32ea3966a7d3a6b83bc18c358fff4c7a8ba91d5acb0b3"
       },
       "predicted_mdr_by_country": {
        "columns": [
@@ -1338,7 +1330,7 @@
        ],
        "place": "T3 own",
        "rows": 3,
-       "sha256": "db607dfe0cb8946b1840b2438791220bc4b8b05b5568eb5a507cf6ad97098f2c",
+       "sha256": "6db28ba04d1a433863b32ea3966a7d3a6b83bc18c358fff4c7a8ba91d5acb0b3",
        "table": "plasmid_share_by_country"
       },
       "predicted_mdr_by_country": {
@@ -1391,7 +1383,7 @@
         "metadata_schema_not_in_original_data:Boolean"
        ],
        "rows": 42,
-       "sha256": "95a35d38d5bb3ec47e20e5d037771d0e66457d7ba579abf354b5be1e91aa993f"
+       "sha256": "27495f998b141ab5a7cddf93b296817080144448efa5acd919e3c51c774cb428"
       },
       "ResFinder_genes": {
        "columns": [
@@ -1410,8 +1402,8 @@
         "metadata_schema_not_in_original_data:Boolean",
         "gene_kind:String"
        ],
-       "rows": 87,
-       "sha256": "00de958235d6858703191266b1869c9e719243dcfadf02f23cc01d36ee5c21c5"
+       "rows": 113,
+       "sha256": "9286fa0a25f7d1f2e3294f8647a2b414e0c7582f6224d9547fcedcc259df7653"
       },
       "ResFinder_with_metadata": {
        "columns": [
@@ -1432,15 +1424,10 @@
         "amr_category:String",
         "drug_kind:String",
         "category_note:String",
-        "sulfonamide_in_sample:Boolean",
-        "trimethoprim_in_sample:Boolean",
-        "counted_category:String",
-        "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
-        "predicted_mdr:String"
+        "countable:String"
        ],
-       "rows": 87,
-       "sha256": "6c8cd779f3ffcf321652b0267311f5422d6fa8899f28067e42af1407eef6d562"
+       "rows": 113,
+       "sha256": "209bd70b7552fca32c1500c633494f3933950674012323872e74f1bbcd3cd2ad"
       }
      },
      "t2": {
@@ -1462,7 +1449,7 @@
         "gene_kind:String"
        ],
        "rows": 42,
-       "sha256": "5fa86dec0d28ecb5c4f8dcd6bc0768b81bf3c75780fc5a965917e8707c43b694"
+       "sha256": "8607886e2ff1054a3a6c8e7159fb2b5693ea33077d193261e01e282e1ccf9279"
       },
       "hits_by_gene_count": {
        "columns": [
@@ -1483,7 +1470,7 @@
         "total_gene_count:UInt32"
        ],
        "rows": 76,
-       "sha256": "5b521b6577c47e56fe5964ccf85d06c5cf9046b604595e4a60f04b2fc75b0a53"
+       "sha256": "c549d7940a3bb9001ae756417dcbab46a2b49ca85abd87e88a6f71618086f03d"
       },
       "one_row_per_sample": {
        "columns": [
@@ -1504,15 +1491,16 @@
         "amr_category:String",
         "drug_kind:String",
         "category_note:String",
+        "countable:String",
+        "hits_without_category:UInt32",
         "sulfonamide_in_sample:Boolean",
         "trimethoprim_in_sample:Boolean",
         "counted_category:String",
         "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
         "predicted_mdr:String"
        ],
        "rows": 42,
-       "sha256": "cc7cccebbf2344c7ee18ac174543c89370f444b85bc9e88b38738067ca7b2ff8"
+       "sha256": "64ae67d8bfb9ba5de32b6342df7626bfdb70aca60542ce44616571a94acce2f1"
       },
       "plasmid_counts": {
        "columns": [
@@ -1523,7 +1511,7 @@
         "country_label:String"
        ],
        "rows": 3,
-       "sha256": "0fb61679378d00e8d5a1e5f6540341399e9437b957a96dd480b9d2fa02ef1530"
+       "sha256": "d3e34cfe8c0e414212fd0f0bb5018b017af4fc34879fe2292e015d8f83f10c94"
       }
      }
     }

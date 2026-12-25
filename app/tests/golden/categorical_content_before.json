@@ -1,5 +1,5 @@
 {
-"note": "content of every golden table before CATEGORICAL-MIGRATION-1 (commit 806dc852): row count, column names, content hash; types are not recorded on purpose. demo_abromics entries moved on purpose 2026-11-16 (DEMO-JOIN-1, ledger D-0167: the join keeps every sample): they record the table of the new recipe; moved again on purpose 2026-11-17 (DATA-IDS-FIX-1, ledger D-0205: one common set of ids, the MLST file has one row per sample and scheme): they record the table of the corrected demo data, not the table before the migration. The entries of 1_Abromics_general_pipeline, 2_test_data_ST22_dummy and demo_abromics were removed on 2026-11-29 (the three recipes were dropped; RECIPES-CONSOLIDATE-ST22): nothing builds them any more. The entry of the plot virulence_variants of 1_test_data_ST22_dummy was removed on 2026-12-21 (the figure was replaced by virulence_by_sequence_type, Eve's decision 299): nothing builds it any more; the new figure has no table from before the migration. The demo entries (1_test_data_ST22_dummy, 3_test_no_joins) were recorded again on 2026-12-24 from the invented demo data of items 460 to 500.",
+"note": "content of every golden table before CATEGORICAL-MIGRATION-1 (commit 806dc852): row count, column names, content hash; types are not recorded on purpose. demo_abromics entries moved on purpose 2026-11-16 (DEMO-JOIN-1, ledger D-0167: the join keeps every sample): they record the table of the new recipe; moved again on purpose 2026-11-17 (DATA-IDS-FIX-1, ledger D-0205: one common set of ids, the MLST file has one row per sample and scheme): they record the table of the corrected demo data, not the table before the migration. The entries of 1_Abromics_general_pipeline, 2_test_data_ST22_dummy and demo_abromics were removed on 2026-11-29 (the three recipes were dropped; RECIPES-CONSOLIDATE-ST22): nothing builds them any more. The entry of the plot virulence_variants of 1_test_data_ST22_dummy was removed on 2026-12-21 (the figure was replaced by virulence_by_sequence_type, Eve's decision 299): nothing builds it any more; the new figure has no table from before the migration. The demo entries (1_test_data_ST22_dummy, 3_test_no_joins) were recorded again on 2026-12-24 from the invented demo data of items 460 to 500. The 1_test_data_ST22_dummy records that item 628 moved (sample lines, the new words) were recorded again on 2026-12-25.",
 "recipes": {
 "1_test_data_ST22_dummy": {
 "plots": {
@@ -23,7 +23,7 @@
 "total_gene_count",
 "no_hit_column"
 ],
-"sha256": "33757ad0305df9b3e4b8f7ee18bce1b8199fc8300d68e777517a4b00f31b64a1"
+"sha256": "2bbde51003211b76c5eada8f4f52c91bbe2d867a7b26540992093b6bff8b96dc"
 },
 "assembly_quality_dotplot": {
 "rows": 126,
@@ -257,7 +257,7 @@
 "sha256": "472f385ba04c08bd7e0bf78b4a93d5056ff0305e50cd02fc72a3a7c75ed83b70"
 },
 "QA_AMR_per_sample": {
-"rows": 87,
+"rows": 113,
 "names": [
 "sample_id",
 "gene",
@@ -274,7 +274,7 @@
 "metadata_schema_not_in_original_data",
 "gene_kind"
 ],
-"sha256": "00de958235d6858703191266b1869c9e719243dcfadf02f23cc01d36ee5c21c5"
+"sha256": "9286fa0a25f7d1f2e3294f8647a2b414e0c7582f6224d9547fcedcc259df7653"
 },
 "QA_L50_integer": {
 "rows": 42,
@@ -372,7 +372,7 @@
 "sha256": "06c0c612da7459bae9f792d16e61e189775058fe169d7533ae9823e5f857fa76"
 },
 "ResFinder_with_metadata": {
-"rows": 87,
+"rows": 113,
 "names": [
 "sample_id",
 "MLST_not_in_original_data",
@@ -391,14 +391,9 @@
 "amr_category",
 "drug_kind",
 "category_note",
-"sulfonamide_in_sample",
-"trimethoprim_in_sample",
-"counted_category",
-"categories_per_sample",
-"hits_without_category",
-"predicted_mdr"
+"countable"
 ],
-"sha256": "6c8cd779f3ffcf321652b0267311f5422d6fa8899f28067e42af1407eef6d562"
+"sha256": "209bd70b7552fca32c1500c633494f3933950674012323872e74f1bbcd3cd2ad"
 },
 "ST22_Anchor": {
 "rows": 230,
@@ -602,10 +597,10 @@
 "gene_kind",
 "total_gene_count"
 ],
-"sha256": "5b521b6577c47e56fe5964ccf85d06c5cf9046b604595e4a60f04b2fc75b0a53"
+"sha256": "c549d7940a3bb9001ae756417dcbab46a2b49ca85abd87e88a6f71618086f03d"
 },
 "ResFinder_with_metadata": {
-"rows": 87,
+"rows": 113,
 "names": [
 "sample_id",
 "MLST_not_in_original_data",
@@ -624,14 +619,9 @@
 "amr_category",
 "drug_kind",
 "category_note",
-"sulfonamide_in_sample",
-"trimethoprim_in_sample",
-"counted_category",
-"categories_per_sample",
-"hits_without_category",
-"predicted_mdr"
+"countable"
 ],
-"sha256": "6c8cd779f3ffcf321652b0267311f5422d6fa8899f28067e42af1407eef6d562"
+"sha256": "209bd70b7552fca32c1500c633494f3933950674012323872e74f1bbcd3cd2ad"
 },
 "ST22_Anchor": {
 "rows": 230,
