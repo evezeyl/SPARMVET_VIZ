@@ -47,7 +47,7 @@ window.jQuery = (x) => ({
 window.Shiny = {
     addCustomMessageHandler: (name, fn) => { window.__handlers[name] = fn; },
     setInputValue: (name, value) => { window.__sent.push([name, value]); },
-    notifications: {show: (m) => { window.__sent.push(['notice', m.html]); }},
+    notifications: {show: (m) => { window.__sent.push(['notice', m.html]); }, remove: () => {}},
 };
 """
 

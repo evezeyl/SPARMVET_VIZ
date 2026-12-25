@@ -162,7 +162,7 @@ def test_the_report_with_the_steps_table_renders_in_html_word_and_pdf(tmp_path, 
     for plot in (n for n in archive.namelist() if "/plots/" in n and n.endswith(".png")):
         (work / "_render" / plot.rsplit("/", 1)[-1]).write_bytes(archive.read(plot))
     for name, data in members.items():
-        if name.endswith(".lua"):
+        if name.endswith((".lua", ".scss")):
             (work / name).write_bytes(data)
     (work / "report.qmd").write_bytes(members["report.qmd"])
     monkeypatch.undo()

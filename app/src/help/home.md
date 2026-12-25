@@ -17,7 +17,7 @@ The **mode** control "Exploration | Audit" sits at the right of the recipe title
 | **T2** | The same table after the tier-2 steps (T2 = T1 if the recipe has none) |
 | **T3** | The table the plot is drawn from: its named T3, or the place it reads when it has none |
 
-The badge next to the table says which table it is and when two tables are the same. In Audit mode "Table to view" is not drawn: you see the table that you show from **Path of the data**, audited where an audit step changes it. A step can be written at any table of "Path of the data". The source files stay as read.
+The badge next to the table says which table it is and when two tables are the same. In Audit mode "Table to view" is not drawn: you see the table that you show from **Path of the data**, audited where an audit step changes it. A step can be written at any table of "Path of the data". The "As received" files stay as read.
 
 ### Filters (left sidebar)
 **A filter is built on the table you are viewing, and it is cleared when that table changes.**

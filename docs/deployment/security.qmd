@@ -33,8 +33,30 @@ What the app does for you, with no setting to make:
 - **A data file named by an example-data list must lie in an allowed folder.** These are the project folder, the folders that the deployment file names under `locations`, and the folder of the pipeline data file. A recipe cannot add a folder to this list. A file that ends outside, after `..` and links, is refused with a line that names it.
 - **An uploaded session zip or results bundle is checked before anything is written.** The app checks the size of the file and of what it would unpack to, and the names of the members (a name that goes up a folder, an absolute name or a link is refused and named). Only when every check has passed is the session stored. If anything fails, nothing is written.
 - **Some modules that are switched off are not registered on the server.** The Gallery, the audit stack, BLUEPRINT, TEST_LAB and the upload of Data Import are registered only when their flag is on, so a request for them has nothing to reach. It is not only hidden. For example, the December 2026 demo deployment does not load BLUEPRINT or TEST_LAB at all. The Session panel, the export and the comparison are different: their code is always present, the controls are not drawn when the flag is off, and the import of a session or a bundle is refused on the server with a plain line.
-- **The page needs no outside network.** The scripts, styles and icons of the page are shipped with the app. A logo web address that the operator sets, IRIDA and the Claude helper do use the network. A picture that a recipe or Gallery note names by web address is never loaded; it is shown as a link.
+- **Using the app, reading its documentation and reading an exported report need no outside network.** The scripts, styles and icons of the page are shipped with the app, and the documentation and the report use the letters (fonts) of your computer. Some steps do use the network, for example the first start of the small zip and some Word or PDF exports: the [list of what connects where](#what-the-app-connects-to) is below. A logo web address that the operator sets, IRIDA and the Claude helper do use the network. A picture that a recipe or Gallery note names by web address is never loaded; it is shown as a link.
 - **No secret is kept in the settings file.** The IRIDA token is given through an environment variable only. The app takes no API key for the Claude helper from the settings or from its environment: each person types their own in the panel (kept in memory) or, on a deployment with one user, has it remembered in the system keyring of the account that runs the app. The app is a connector to Claude, not Claude Code, and ships no `claude` program: each person installs that program themselves or types their own API key. Do not let others use your program, plan or key: the app cannot see who reaches it. A sign-in given by variables (gateway, cloud) is not passed to the `claude` program. See the [terms](https://code.claude.com/docs/en/legal-and-compliance) (read on 2026-12-24) and, for what they do not say, the BLUEPRINT page. The `claude` program is started without the environment's key, sign-in, provider and address variables, and an API key is sent only to `https://api.anthropic.com`.
+
+# What the app connects to {#what-the-app-connects-to}
+
+A connection to another computer tells that computer your internet address. This is the list of the connections.
+
+| When | To whom | What goes | Can you avoid it |
+|---|---|---|---|
+| Using the app (pages, plots, tables, Gallery) | nobody | nothing | nothing to do |
+| Making an export with a report, and opening `report.html` | nobody (two exceptions in the next lines) | nothing | nothing to do |
+| Making a Word or PDF report on an installation that has no headless browser of its own (not the release zips or the image) while Google Chrome is installed: Chrome is started to draw the diagram | Google, by Chrome itself | what Chrome sends when it runs | export the HTML report, or use a release |
+| Making a PDF report on an installation that is not a release (release zips, image) and whose TeX lacks a package the report needs: Quarto may download the package | the TeX package server | a download request | export HTML or Word, use a release, or install the package first |
+| Opening, or rendering again, a report made by an earlier version of the app | Google, for letters (fonts), where the old report still names them | a request for the fonts | export again with this version |
+| Reading the documentation shipped with the app | nobody | nothing | nothing to do |
+| Clicking a link (documentation online, GitHub, a link in a recipe or Gallery note) | that site | what a browser sends to any site | do not click |
+| A logo given as a web address in the deployment settings, at every page load | that address | a request for the picture | give a file, or no logo |
+| The Claude helper of BLUEPRINT, when it is on and you ask it | Anthropic (through the API or your own `claude` program) | recipe text, check problems, your message, and rows only after you say yes | leave it off (it is off in the demonstration release) or do not ask |
+| An IRIDA deployment | the IRIDA server named in the settings | the token and the data requests | do not set it up |
+| The uv way, the first start | PyPI and Python downloads, GitHub, CTAN, the headless browser and system library servers | download requests | use the full zip |
+| The uv way, later starts | nobody is expected (not tested without a network) | | |
+| The container | the image registry when you fetch the image; running it is as above | download requests | fetch the image once |
+
+Building a release (the zip or the image) also downloads from other computers; that concerns only the person who builds it.
 
 # Layer 2: where the app runs
 

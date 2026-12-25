@@ -33,7 +33,7 @@ It maintains this **in-memory LazyFrame execution plan** passed up to the Contro
 To ensure the system is both efficient for the engine and predictable for the user, we distinguish between the **Registry** and the **Pipeline**.
 
 ### 1. The Action Registry (Internal Lookup)
-The **Registry** is a Python dictionary (`AVAILABLE_WRANGLING_ACTIONS` in `libs/transformer/src/transformer/actions/base.py`, read through `libs/transformer/src/transformer/registry.py`) used by the `DataWrangler (data_wrangler.py)` to map string action names (e.g., `"polars_fill_null"`) to their corresponding implementation functions. This dictionary-based lookup ensures that calling an action is a $O(1)$ operation.
+The **Registry** is a Python dictionary (`AVAILABLE_WRANGLING_ACTIONS` in `libs/transformer/src/transformer/actions/base.py`, read through `libs/transformer/src/transformer/registry.py`) used by the `DataWrangler (data_wrangler.py)` to map string action names (e.g., `"polars_fill_null"`) to their corresponding implementation functions. This dictionary-based lookup ensures that calling an action is a constant-time, O(1), operation.
 
 Actions are registered using a standard decorator:
 

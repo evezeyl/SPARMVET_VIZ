@@ -14,6 +14,8 @@ import atexit
 import os
 import re
 import shutil
+import time
+from collections import deque
 from pathlib import Path
 
 import pytest
@@ -292,12 +294,25 @@ def browser():
         browser.close()
 
 
+def _keep_requests(page) -> None:
+    """Keep the last requests, failed requests and downloads of a page, with their times, for the report of a failed test (`pytest_runtest_makereport`)."""
+    seen = deque(maxlen=60)
+    page.sparmvet_seen = seen
+    for event, text in (("request", lambda r: f"{r.method} {r.url}"), ("requestfailed", lambda r: f"FAILED {r.url}: {r.failure}"),
+                        ("download", lambda d: f"DOWNLOAD {d.suggested_filename} {d.url}")):
+        page.on(event, lambda item, text=text: seen.append(f"{time.strftime('%H:%M:%S')} {text(item)}"))
+
+
+_EXPORT_BUTTON = "() => { const b = document.getElementById('export_bundle_download'); return b ? b.outerHTML : '(no Export button on the page)'; }"
+
+
 @pytest.fixture(scope="module")
 def page(browser, request):
     """A page of the module. W4b: it answers "Continue" to the question asked before the first run on a template's example data (`example_data_page`), unless the module
     tests that question itself (`ANSWERS_THE_EXAMPLE_DATA_QUESTION = True`)."""
     from app.tests.example_data_page import MODULE_FLAG, SESSION_LIST_FLAG, auto_continue
     page = browser.new_page()
+    _keep_requests(page)
     if not getattr(request.module, MODULE_FLAG, False):
         auto_continue(page, sessions=not getattr(request.module, SESSION_LIST_FLAG, False))
     yield page
@@ -306,7 +321,8 @@ def page(browser, request):
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """Put the tail of the app process output (stdout and stderr) into the report of a failed browser test.
+    """Put into the report of a failed browser test what the app and the page did: the tail of the app's output (the fixture `shiny_app`, or the `server.log`
+    of an app the test started in its `tmp_path`), the state of the Export button and the last requests of the page.
 
     `create_app_fixture` only logs the app output once, at fixture teardown, so a failure report never shows what the
     server did at that moment (error or nothing). A flaky failure must show which of the two it was.
@@ -316,9 +332,21 @@ def pytest_runtest_makereport(item, call):
     if report.when != "call" or not report.failed:
         return
     app = item.funcargs.get("shiny_app")
-    if app is None:
-        return
-    for name in ("stdout", "stderr"):
-        stream = getattr(app, name, None)
-        lines = list(getattr(stream, "_lines", []))
-        report.sections.append((f"app {name} (last 40 lines)", "".join(lines[-40:]) or "(no output)"))
+    if app is not None:
+        for name in ("stdout", "stderr"):
+            stream = getattr(app, name, None)
+            lines = list(getattr(stream, "_lines", []))
+            report.sections.append((f"app {name} (last 40 lines)", "".join(lines[-40:]) or "(no output)"))
+    folder = item.funcargs.get("tmp_path")
+    if folder is not None and (folder / "server.log").is_file():
+        lines = (folder / "server.log").read_text(encoding="utf-8", errors="replace").splitlines()
+        report.sections.append(("app server.log (last 80 lines)", "\n".join(lines[-80:]) or "(no output)"))
+    page = item.funcargs.get("page")
+    seen = getattr(page, "sparmvet_seen", None)
+    if seen is not None:
+        report.sections.append(("page requests (last 60)", "\n".join(seen) or "(none)"))
+        try:
+            state = page.evaluate(_EXPORT_BUTTON)
+        except Exception as error:      # the page is closed or gone: that is part of the report, not a second failure
+            state = f"(the page could not be read: {error})"
+        report.sections.append(("Export button", state))

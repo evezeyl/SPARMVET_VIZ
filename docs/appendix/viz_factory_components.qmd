@@ -529,4 +529,4 @@ Every `example_meta.md` must include a blockquote tag strip on line 3 (immediate
 > 📊 Distribution · 🔢 1 Numeric, 1 Categorical · 📈 Intermediate · ⚙️ geom_violin · 🎯 distribution · 📏 medium+
 ```
 
-> Canonical source: [`assets/gallery_data/TAXONOMY_CHEATSHEET.md`](../../assets/gallery_data/TAXONOMY_CHEATSHEET.md)
+> Canonical source: `assets/gallery_data/TAXONOMY_CHEATSHEET.md` in the repository

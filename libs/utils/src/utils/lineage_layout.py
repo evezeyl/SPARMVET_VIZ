@@ -176,7 +176,7 @@ def _source_node(ds: str, t1: str, shown: str) -> LineageNode:
     table = ds[len(SOURCE_ID):]
     return LineageNode(ds, "source", 0, table, "source",
                        f"As received: the file of table {shown} as the pipeline delivered it. It cannot be changed. It can be viewed (read-only); no audit step can be written at it.",
-                       "", "", False, "a source file is read-only: it is viewed here and is never a place for a step", False, 0, None, "", shown)
+                       "", "", False, 'an "As received" file is read-only: it is viewed here and is never a place for a step', False, 0, None, "", shown)
 
 
 def layout(ids: Sequence[str], edges: Sequence[Tuple[str, str]], group_of: Optional[Dict[str, int]] = None, dy: int = DY) -> Tuple[Dict[str, Tuple[int, int]], Tuple[int, int]]:

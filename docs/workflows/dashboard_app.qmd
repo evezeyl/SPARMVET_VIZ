@@ -1,9 +1,6 @@
 ---
 title: "Dashboard Orchestration & Shell Architecture"
 subtitle: "Phase 11-C: Modular Shiny Frontend"
-format:
-  html:
-    css: dashboard_styles.css
 ---
 
 ```{css, echo=FALSE}

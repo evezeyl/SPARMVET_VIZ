@@ -59,9 +59,9 @@ for schema_id, schema in schemas.items():
     fields.update(schema.get("input_fields", {}).keys())
 
 # Good — explains a non-obvious constraint or decision:
-# output_fields may be absent if the schema uses identity passthrough (ADR-014)
+# fields is a set on purpose: two tables may declare the same column name, and it is one name here
 for schema_id, schema in schemas.items():
-    fields.update(schema.get("input_fields", schema.get("output_fields", {})).keys())
+    fields.update(schema.get("input_fields", {}).keys())
 ```
 
 ### Acceptable comment types

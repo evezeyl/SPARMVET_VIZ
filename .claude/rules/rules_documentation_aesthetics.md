@@ -42,4 +42,4 @@ Agents MUST use the explicit 'Violet' standard format when referring to architec
 
 - **Inline Code Blocks:** Use the 'Deep Violet' CSS theme for all **DOCUMENTATION** inline code blocks (`background: #3a2a4d`, `color: #e0cffc`).
 - **Mermaid Diagrams:** Large interactive diagrams must be wrapped in a `::: {.lightbox}` div to enable click-to-zoom in Quarto formatting.
-- **Plotting Themes:** Functional plotting themes in `libs/viz_factory/` MUST use standard descriptive names (e.g., `theme_minimal`, `theme_dashboard`). Do NOT use 'violet' as a prefix for functional logic.
+- **Plotting Themes:** Functional plotting themes in `libs/viz_factory/` MUST use standard descriptive names with the component prefix (e.g., `plotnine_theme_minimal`, `step_theme_dashboard`; `rules_viz_factory.md` section 1a). Do NOT use 'violet' as a prefix for functional logic.

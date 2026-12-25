@@ -1,4 +1,4 @@
-// export_ready.js - the Export button is ready only when the server holds the values on the screen (D-0270)
+// export_ready.js - the Export button is ready only when the server holds the values on the screen and the link has its address (D-0270)
 //
 // Vanilla JS, no external dependencies, ADR-071 compliant (no CDN). First-party script, not a vendored asset.
 //
@@ -6,6 +6,12 @@
 // it. A tick or a label changed a moment before a press on Export could arrive after the download request and be lost.
 // So the button is grey from each change of the Export panel until the server has echoed the values it holds and they
 // are equal to the values now on the screen. The echo is a real round trip, not a delay.
+//
+// Grey also means: the link has no address yet. Shiny draws the button with an empty one, and a press then downloads the
+// page's own address (`download.html`), not the bundle. Shiny sets the address and removes `aria-disabled` itself when the
+// value of the output arrives, also on a button the page holds grey, so the page watches those attributes and puts the
+// grey state back at once: a button that reads "Getting ready ..." is never one a press goes through.
+// A press on a grey button is answered with the waiting text of the button, never silently.
 //
 // Contract with app/handlers/export_handlers.py (system_tools_ui, _confirm_export_inputs, _tell_the_page_its_session):
 //   - the panel block has id "export_ready_panel" and the attributes data-ready-fields (JSON list of input ids: the Export
@@ -29,6 +35,7 @@
 
   var PANEL_ID = "export_ready_panel";
   var BUTTON_ID = "export_bundle_download";
+  var PRESS_NOTICE_ID = "export_waiting_press";
   var pending = false;      // a change was made and the server has not confirmed it yet
   var pingCount = 0;
   var timer = null;
@@ -78,25 +85,28 @@
 
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
+  // grey: a change waits for the server's echo, or the link has no address yet
+  function isGrey(b) { return pending || !b.getAttribute("href"); }
+
   function render() {
     var b = button();
     if (!b) return;
     if (readyHtml === null && !b.classList.contains("export-not-ready")) readyHtml = b.innerHTML;
     var greyed = b.classList.contains("export-not-ready");
-    if (pending) {
+    // every write is guarded: the observer below watches these attributes and calls render again
+    if (isGrey(b)) {
       if (!greyed) {
         if (readyHtml === null) readyHtml = b.innerHTML;
         b.classList.add("export-not-ready");
       }
-      // Shiny removes aria-disabled from a download link when it has received the output's value, which can come after the
-      // page greyed the button (a change made at load); the mark must be there as long as the button is grey.
-      b.setAttribute("aria-disabled", "true");
+      if (b.getAttribute("aria-disabled") !== "true") b.setAttribute("aria-disabled", "true");
       var waiting = attr("data-text-waiting", "");
       if (b.textContent.trim() !== waiting) b.textContent = waiting;
     } else if (greyed) {
       b.classList.remove("export-not-ready");
       b.removeAttribute("aria-disabled");
       if (readyHtml !== null) b.innerHTML = readyHtml;
+      if (window.Shiny && window.Shiny.notifications) window.Shiny.notifications.remove(PRESS_NOTICE_ID);
     }
   }
 
@@ -223,13 +233,17 @@
     noteValue(id, false);
   }
 
-  // a press on a grey button does nothing: not a click, not Enter, not Space
+  // a press on a grey button starts nothing: not a click, not Enter, not Space. The page says why, in the words of the button.
   function blockIfGrey(event) {
     var b = button();
-    if (!b || !pending) return;
+    if (!b || !isGrey(b)) return;
     if (event.target === b || b.contains(event.target)) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      var waiting = attr("data-text-waiting", "");
+      if (event.type !== "keyup" && waiting && window.Shiny && window.Shiny.notifications) {
+        window.Shiny.notifications.show({ id: PRESS_NOTICE_ID, html: waiting, type: "message", duration: 5000 });
+      }
     }
   }
 
@@ -328,17 +342,17 @@
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("keyup", onKey, true);
 
-  // the button may be drawn again by the server: show the waiting state on the new one
+  // The button may be drawn again by the server, and Shiny writes its address and `aria-disabled` itself: show the state on it again.
   // The server redraws the panel after a user-space switch: the new element is not the one whose values were remembered,
   // so a later change to the same value must count as a change again.
   var lastPanel = null;
   observer = new MutationObserver(function () {
     var p = panel();
     if (p !== lastPanel) { lastPanel = p; lastSeen = {}; }
-    if (pending || (button() && button().classList.contains("export-not-ready"))) render();
+    if (button()) render();
   });
   function observe() {
-    if (document.body) observer.observe(document.body, { childList: true, subtree: true });
+    if (document.body) observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "aria-disabled", "class"] });
     else document.addEventListener("DOMContentLoaded", observe);
   }
   observe();

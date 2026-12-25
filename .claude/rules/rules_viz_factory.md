@@ -19,9 +19,9 @@ Design: parity with plotnine, what is registered and what is missing: `.claude/d
 - **Maintenance**: Upon Plotnine library updates, the agent MUST perform an integrity audit to identify new visual components or parameter changes.
 - **Verification**: All new components MUST pass the 1:1:1 evidence loop (Data analysis recipe -> Data -> Plot) before being marked as [DONE].
 
-### 1a. Names of the plot components (DECIDED, not built yet)
+### 1a. Names of the plot components
 
-Status: the rule is DECIDED (D-0091, D-0210, D-0218). The rename is NOT built. Today the registered names have no prefix. The examples in this file and in the recipes still show the old names until the rename task is done.
+Status: built (D-0091, D-0210, D-0218). Every registered component has one of the prefixes below; an old name is refused and the message names the new one. `libs/viz_factory/tests/test_component_plotnine_field.py` checks what each component says it is to plotnine (exact, modified or own).
 
 - `plotnine_<name>`: the component is exactly the plotnine object `<name>`, nothing changed (D-0091, D-0210).
 - `modif_<name>`: the plotnine object `<name>` with a documented change, for example other argument defaults (D-0091, D-0210).
@@ -40,15 +40,15 @@ Status: the rule is DECIDED (D-0091, D-0210, D-0218). The rename is NOT built. T
 
 - **Agnostic Mapping**: Component wrappers MUST NOT hardcode aesthetic defaults unless required for stability. Parameters must be passed through from the YAML `spec`.
 - **Typo Defense**: All component handlers MUST be registered via `@register_plot_component`. Invalid components requested in a data analysis recipe MUST trigger a `VisualizationError` with closest-match suggestions.
-- **Prefixed names**: the naming rule of section 1a applies to every component (D-0218). The old unprefixed names are refused with "did you mean" once the rename is built (D-0091).
+- **Prefixed names**: the naming rule of section 1a applies to every component (D-0218). An old name without a prefix is refused and the message names the new one (D-0091).
 
 ## 3. The 1:1:1 Evidence Loop (Testing)
 
 No visual component is considered verified without:
 
-1. **A YAML Data Analysis Recipe**: Located in `tests/test_data/` demonstrating the component usage.
-2. **A TSV Dataset**: Providing the minimum required aesthetics for that component.
-3. **A Rendered PNG**: Materialized during the `viz_factory_integrity_suite.py` execution.
+1. **A recipe example**: the `yaml_example` of its registration (a component without one fails the tests).
+2. **Data** with the columns the component needs.
+3. **A rendered picture**: `libs/viz_factory/tests/test_every_yaml_example_renders.py` draws the example of every registered component on such data (its lists `NOT_JUDGED` and `KNOWN_DEFECTS` name the exceptions, with reasons); `libs/viz_factory/tests/debug_gallery.py` writes PNG files to look at.
 
 ## 4. Predicate Pushdown — UI Filter Contract
 
@@ -84,7 +84,7 @@ Design (the five tiers, the resolution rule, the `layers:` exception, the names 
 The same data and the same data analysis recipe must give the same picture. Every random component is seeded: an exact one by the seed written in the recipe, so that a reader of the recipe sees it; a `modif_` one by its own default seed:
 
 - `DEFAULT_RANDOM_STATE = 0` in `viz_factory.py` is the default seed of the `modif_` components.
-- A layer sets its own with `random_state` (for example `position_jitter` with `random_state: 123`); a seed set on the layer wins over the factory's.
+- A layer sets its own with `random_state` (for example `modif_position_jitter` with `random_state: 123`); a seed set on the layer wins over the factory's.
 - `VizFactory(random_state=...)` changes the default seed of the `modif_` components for the whole factory; an exact layer takes no seed from it. This is the way to fix or vary that seed in tests.
 - The seed is handed to plotnine as a numpy generator, never as a bare number: plotnine treats `random_state=0` as "no seed" (it checks `if not random_state`).
 - A seed is a number: `random_state: null` or the word `random` on a random layer or in `plot_defaults` is refused by the checker (PS04, PD01) and by the render (`viz_factory._refuse_unseeded_layer`), because the same recipe must give the same picture; every seed that is used is written in the recipe or the audit recipe (D-0056; D-0004 is replaced on this point; built, refusal wording provisional). `VizFactory(random_state=None)` stays only as the handle of a test. A seed fixed in the recipe holds; the app does not overwrite it (D-0052; built: Reshuffle is hidden when the recipe fixes a seed, `plot_config_resolver.fixed_seed_of`).

@@ -1,3 +1,8 @@
+/*-- scss:defaults --*/
+
+// No font is loaded from another computer: the themes flatly and darkly would import one from Google.
+$web-font-path: false;
+
 /*-- scss:rules --*/
 
 /*

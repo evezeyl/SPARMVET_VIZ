@@ -33,19 +33,24 @@ Design (the read of the files, the completion of the ids, Tier 1 as the Trunk, T
 
 ## 3. The Tiered Data Analysis Recipe Mandate (ADR-024)
 
-To ensure consistency across the 3-Tier Lifecycle, the tiers of every table and join in YAML data analysis recipes MUST be written as keys of their own (`tier1`, `tier2`; `tier3` in a plot entry), each a mapping with an optional `data_engine` (first key) and `steps` (D-0250; built).
+To ensure consistency across the 3-Tier Lifecycle, the tiers of every table and join in YAML data analysis recipes MUST be written as keys of their own (`tier1`, `tier2`, `tier3`). `tier1` is a mapping with an optional `data_engine` (first key) and `steps`; `tier2` and `tier3` hold named places (D-0250, D-1452; built). A plot holds no steps (check F06).
 
 ### Structure Requirement
 
 - **`tier1`**: Required (even if its `steps` are empty). Contains relational foundations (cleaning, joining, column renaming). This is the shared "Trunk" of the data tree. Its `steps` MUST be a Sequential List of actions.
-- **`tier2`**: Optional. Contains plot-specific transformations (aggregations, reshaping to long format, specific subsetting). This is the "Branch". Its `steps` MUST be a Sequential List of actions.
-- **`data_engine`**: Optional, the first key of a tier. The engine that runs the tier; without it the `data_engine` at the top of the data analysis recipe applies. The list of engine names is open: a new name ships with an app release, and an app without its library refuses the value with "no library for this engine in this app" (D-0239).
+- **`tier2`**: Optional. Named places, each `<id>: {ui_label, from, steps}` (`why`, `description` and `data_engine` are optional). `from:` names the table the place sits in. Contains plot-specific transformations (aggregations, reshaping to long format, specific subsetting). This is the "Branch". The `steps` MUST be a Sequential List of actions.
+- **`tier3`**: Optional. Named places of the same form; `from:` names a named place of tier 2 of the same table.
+- **`data_engine`**: Optional, a key of `tier1` or of a named place. The engine that runs its steps; without it the `data_engine` at the top of the data analysis recipe applies. The list of engine names is open: a new name ships with an app release, and an app without its library refuses the value with "no library for this engine in this app" (D-0239).
 
 ```yaml
 tier1:
-  steps: [ ...ordered actions... ]
-tier2:                               # Optional: skipped via Identity Logic if omitted
-  steps: [ ...ordered actions... ]
+  steps: []                          # ordered actions
+tier2:                               # optional
+  reads_per_country:
+    ui_label: Reads per country
+    from: Combined                   # the table this place sits in
+    steps:
+      - {action: polars_group_by, by: [country], maintain_order: true, named_aggs: {total_reads: "pl.col('reads').sum()"}}
 ```
 
 ### Flat List Rejection (LEGACY-FLAT-WRANGLING-1, Phase 34)
@@ -57,7 +62,7 @@ The engine rejects a tier written as a flat list, and the old container `wrangli
 YAML data analysis recipes MUST contain, for each schema:
 
 1. `input_fields`: Raw incoming schema. MUST be a Rich Dictionary (`slug: {props}`).
-2. `tier1` (and optionally `tier2`): the tiers, each with its ordered `steps` (section 3).
+2. `tier1` with its ordered `steps`, and optionally `tier2` and `tier3` with their named places (section 3).
 
 `output_fields` and `final_contract` are removed: the published columns of a collection are the last step of its tier 1, a plain `polars_select` (or `polars_drop`), so every column change is a visible step (D-0034, DEC23; built: the checker refuses both keys with the replacement named). ADR-013/014 are superseded on this point.
 

@@ -43,6 +43,10 @@ a script, flag or run word that the script does not have (the script is read, no
 (`REMOVED_NAMES` in `check.py`), agent, skill and hook event names that nothing defines, and the same instruction line
 in two agent places.
 
+Section numbers: a pointer of a rule file to sections of a design page ("`page.md`, section(s) N", after the file name) finds each
+number in the page; a page with the line `Section numbers of: <rule file>` finds each of its numbers in that rule file, in a section
+that points back to the page. A pointer written the other way round ("section N of `page.md`") is not seen.
+
 What level 1 cannot see:
 - Commands of other programs, flags added to a parser through a variable, and flags of a command written over two
   lines without a backslash.

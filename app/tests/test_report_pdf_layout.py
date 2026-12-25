@@ -19,6 +19,7 @@ import pytest
 from app.modules.program_run import run_group
 from app.tests.test_export_report_texts import RENDER_TIMEOUT_SECONDS
 from app.modules.report_pdf_layout import REPORT_PDF_FILTER_NAME
+from app.modules.report_theme import REPORT_THEME_NAME
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_unread_tables import Wide
 from app.tests.test_export_download_path import _download_function, _run
@@ -49,6 +50,7 @@ def test_the_pdf_report_has_no_line_past_the_page_width(tmp_path, monkeypatch):
     for plot in (n for n in archive.namelist() if "/plots/" in n and n.endswith(".png")):
         (work / "_render" / plot.rsplit("/", 1)[-1]).write_bytes(archive.read(plot))
     (work / REPORT_PDF_FILTER_NAME).write_bytes(archive.read(names[REPORT_PDF_FILTER_NAME]))
+    (work / REPORT_THEME_NAME).write_bytes(archive.read(names[REPORT_THEME_NAME]))
     qmd = archive.read(names["report.qmd"]).decode("utf-8")
     qmd += (f"\n\n## Long things\n\nThe sha256 is {LONG_HASH} and the file is {LONG_PATH} and `{LONG_HASH}` in code.\n\n"
             "| Step | Written at | Action | Details | Justification | Plots built from it |\n"

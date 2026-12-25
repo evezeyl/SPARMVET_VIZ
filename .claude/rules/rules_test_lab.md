@@ -16,7 +16,7 @@
 5. **`libs/test_lab/` imports only `utils`** of the repository's libraries (the exception of `rules_runtime_environment.md` section 4 still names `ingestion`; it is not used).
 6. **NEVER persist T3-style ghost state in TEST_LAB.** Tools are stateless. Only named files the user saves persist (decision records, the dummy data record and id map). No ghost saves, no `_autosave_*.json`.
 7. **NEVER mount TEST_LAB UI without `test_lab_enabled: true`.** Positive inclusion (ADR-071): the TEST_LAB panel must not exist in the DOM unless the flag is active.
-8. **NEVER use `sys.path.append/insert` in `libs/test_lab/` tests.** All imports resolve via `pip install -e` (ADR-011/016).
+8. **NEVER use `sys.path.append/insert` in `libs/test_lab/` tests.** All imports resolve via `pip install -e` (ADR-011/016; the rule for every test: `rules_runtime_environment.md` section 3).
 
 ---
 
@@ -55,12 +55,14 @@ TEST_LAB has no recipe scaffolding. A recipe from data files is made in BLUEPRIN
 
 TEST_LAB compares ids across a set of files with the one id column the user names in each file (D-1147, D-1160; `.claude/design/spaces/TEST_LAB.md` section 6.8). Keys of several columns belong to BLUEPRINT.
 
-- **Ids that differ only in their numbers are never offered as the same id**, in TEST_LAB and in the id warning of HOME: the format is often alike while the numbers usually mean different samples (D-1887; decided, not built).
-- **The guess of a search pattern from example ids has a screen of its own in TEST_LAB** (D-1889; decided, not built).
+- **A pair of ids that differ only in their numbers is offered, as a guess, only when neither id has a match and they differ by one digit or by two swapped neighbouring digits** (D-1930; TEST_LAB and the id warning of HOME use the one rule `utils.value_variants.numbers_pair_suggested`). The format is often alike while the numbers usually mean different samples; a likely typing error is seen without treating two samples as one. Nothing is changed unless the user accepts it, and a wrong number that is another real id cannot be found by the app. The user can turn the check off in TEST_LAB (D-1932; it is on at the start; HOME has no switch).
+- **The guess of a search pattern from example ids has a screen of its own in TEST_LAB** (D-1889; decided, NOT built: there is no screen; `utils.id_patterns.suggest_regex` guesses from one example and no screen calls it).
 
 ---
 
 ## 6. Two-Category Law for TEST_LAB (ADR-045 applied)
+
+The law: `rules_app_structure.md` section 1. Where each side lives in TEST_LAB:
 
 | Category | Where it lives | Rule |
 |---|---|---|

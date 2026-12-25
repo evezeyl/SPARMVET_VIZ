@@ -23,6 +23,7 @@ The rule is: **do it properly or do not do it at all.**
 - One authoritative way to do each thing — not two with one "for backwards compat".
 - Every deprecated item has a removal task. No orphaned deprecations.
 - Every removed item has a clear tombstone. No silent disappearances.
+- A section number of a rule file is never reused or renumbered, because code, tests and the ledger name it.
 - A rule text that describes something that no longer exists is removed, or rewritten where part of it still applies, because an agent that follows a rule about removed code builds the wrong thing. Agents check this themselves against the code and bring the owner only what is ambiguous (D-1892).
 - Compatibility shims that have no removal plan are tech debt in disguise — name them and schedule them.
 
@@ -69,6 +70,7 @@ being phased out. Agents should warn when it is used.
 
 **In YAML** — comment on the deprecated key:
 
+<!-- example: not a recipe -->
 ```yaml
 # DEPRECATED (ADR-083): factory_id — use explicit geom layer. Removal: BP-PLOT-LEGACY-REMOVE-1
 factory_id: bar_logic
@@ -246,8 +248,8 @@ Run this checklist across every location that referenced the deprecated item:
 - [ ] All `docs/appendix/*.yaml` and `docs/appendix/*.qmd` files — canonical examples only
 - [ ] All `docs/**/*.qmd` user documentation — no deprecated patterns in tutorials
 - [ ] All `libs/*/README.md` files — function/class names up to date
-- [ ] All `assets/template_data_analysis_recipes/` — templates use canonical format only
-- [ ] `CLAUDE.md` and `AGENT_GUIDE.md` if they referenced the deprecated item
+- [ ] All recipes that ship (`config/data_analysis_recipes/`, `testing/recipes/`, `assets/gallery_data/`) — canonical format only
+- [ ] `CLAUDE.md` if it referenced the deprecated item
 
 ### Step 7 — ADR and architecture record
 

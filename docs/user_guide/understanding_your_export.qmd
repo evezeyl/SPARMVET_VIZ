@@ -26,7 +26,7 @@ The zip holds one folder, named with the date, the time and the label you typed.
 | `<table>/plots/<plot>.png` (or `.svg`, `.pdf`) | One picture per plot. A plot has no table file of its own: the README and the report say which place it reads and which file is its table. |
 | `<table>/..._ERROR.txt` | In place of a table or a picture that could not be written: the reason. The rest is made. |
 | `README.txt` | What was exported, with which settings, and what each table file is. |
-| `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. |
+| `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. `report_theme.scss` keeps `report.html` from loading a font from another computer. |
 | `audit_steps.yaml` | Your audit steps, each at its place, with the reason (when the session holds an audit step). |
 | `<recipe id>_readme.md` | The guide of the recipe, as its author wrote it (when the recipe has one). It describes the recipe, not your audit steps. The README and the report say when there is none, or when it names another version than the recipe. |
 | `audit_log.jsonl`, `audit_log.md` | The audit log and its readable view. |

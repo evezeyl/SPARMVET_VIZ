@@ -48,7 +48,7 @@ Chats were exported as markdown files (not always working perfectly) using the b
    - **Real bugs become GitHub issues**, filed before or alongside the fix and closed with the
      evidence once resolved, so there is a trace — not just a silently-fixed local note.
    - **What AI-assisted does *not* yet mean here: human-code-reviewed.** See the notice at the top
-     of the project [README](../../README.md) — no one has yet manually read and verified the
+     of the project README — no one has yet manually read and verified the
      generated source line by line. That review is planned, one module at a time, before any
      deployment handling real data.
 

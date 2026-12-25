@@ -1,13 +1,13 @@
-# Handoff: active state (last update 2026-12-24, records pass c)
+# Handoff: active state (last update 2026-12-25, records pass d)
 
-## OPEN STATE 2026-12-24 (about noon)
+## OPEN STATE 2026-12-25
 
-The LIVE state is `tmpAI/coordinator/progress_2026-12-23.md` (main checkout): read it first.
+The LIVE state is the coordinator's note in `tmpAI/coordinator/` (main checkout): read it first.
 
-- `dev` holds merges 1 to 3 (third merge c8b1babc7, pushed).
-- Merge 4 = `task/merge-1224d` at 1c01f00dc: complete (home-marks included); its gate runs; not in dev.
-- Branches not merged: `task/records-1224c` (records of answers 426 to 482 and the rule-text corrections of 476 and 478), `task/plot-refusals` (429, 445, 446; not reviewed), `task/demo-data` (new demo data; she sees the pictures first).
-- Waiting for Eve: the helper choice (434); questions 37 (length of the removal note) and 38 (compare the join column of metadata); 24, 27, 28, 36 (no answer found up to item 482); 11 (StarUML open for the model); rule sentences 13 to 15 of `tmpAI/reports/rule_sentences_for_eve_1224.md` are written by their builds; nothing to answer there (points 1 to 12 are applied), `rules_home_proposal.md`, `rules_step_bar_proposal.md`; older ones in `FOR_EVE/QUESTIONS.md` and `tmpAI/agent_channel.md`.
-- Next builds (briefs in `tmpAI/briefs/`, tasks in `.claude/tasks/tasks.md`, section "answers 426 to 482"): FIRST the upload fault 471 (old files used after a new upload), then demo data, adjust_text, no shared key, empty cells, trend weight, plot settings (after plot-refusals), metadata ids, BLUEPRINT forms, release versions, TEST_LAB download and conversion, user texts.
+- `dev` holds merges 1 to 7 (last: fa2dc8217, merge 7) and 247e9c98f (item 487). Answers 483 to 526 are in the ledger (D-1900 to D-1941) with their tasks (`.claude/tasks/tasks.md`, section "answers 483 to 526").
+- Not merged: `task/demo-data` (new demo data and figures, 483 to 518), `task/rules-524` (rule files, 524).
+- Waiting for Eve: coordinator questions 58 to 72; the pictures of the lineage map (425 e); older ones in `FOR_EVE/QUESTIONS.md` and `tmpAI/agent_channel.md`.
+- Rule texts still saying the old thing: `rules_verification_testing.md` section 8 (before-merge set and full list, D-1937 and D-1938; "about 2 hours"), `rules_test_lab.md` section 5 (ids in numbers, D-1930, built), `rules_css_style_spec.md` 9g ("NOT built" lineage spacing, built), section 9 of `rules_data_analysis_recipe_structure.md` (`categorical`, task TYPE-WORD-CATEGORICAL).
+- Docs texts of 503 are not written (task HELPER-TERMS-TEXTS-503).
 
 Older blocks: `.claude/logs/handoffs/handoff_archive_2026-12-24.md`, then the files beside it.

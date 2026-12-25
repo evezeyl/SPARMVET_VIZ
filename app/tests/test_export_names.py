@@ -246,7 +246,7 @@ def test_the_pdf_report_of_a_recipe_with_the_nordic_letters_in_its_ids_renders_a
     for pid in plot_ids:
         png = next(n for n in z.namelist() if n.endswith(f"/plots/{pid}.png"))
         (work / "_render" / f"{en.render_name(pid)}.png").write_bytes(z.read(png))
-    for extra in (n for n in names if n.endswith(".lua")):
+    for extra in (n for n in names if n.endswith((".lua", ".scss"))):
         (work / extra).write_bytes(z.read(names[extra]))
     (work / "report.qmd").write_text(qmd, encoding="utf-8")
     assert all(ord(c) < 128 for c in re.findall(r"_render/\S+?\.png", qmd)[0]), "the figure files are named in ASCII"

@@ -47,7 +47,7 @@ from typing import Any, Callable, Mapping, Optional, Tuple
 
 from app.shared.helper_deployment import BACKEND_API, BACKEND_CLI, USERS_ONE, allowed_backends, backends_problem, effective_users, users_problem
 
-# The two backends are named in app/shared/helper_deployment.py (as the deployment keys `backend` and `backends` name them, ADR-076, D-1157).
+# The two backends are named in app/shared/helper_deployment.py (as the deployment key `backends` names them, ADR-076, D-1157).
 _BACKEND_WORDS = {BACKEND_CLI: "the Claude login (the claude command)", BACKEND_API: "an API key"}
 
 KEYRING_SERVICE = "SPARMVET-VIZ"

@@ -17,7 +17,7 @@ The invented data of a Gallery example is made by `assets/scripts/gallery_synthe
 
 ## 2. Taxonomy Requirements (6-Axis, ADR-063)
 
-The plot entry of the example holds a `taxonomy` mapping with five axes; the sixth, `geom`, is derived from the first `geom_*` or `stat_*` layer and is not typed (D-0034, D-0039, DEC47; built in all bundles, e.g. `assets/gallery_data/bar_simple/data_analysis_recipe.yaml`). The name of the example is the `ui_label` of the plot entry; `info` holds `label`, `description` and `submission_date`:
+The plot entry of the example holds a `taxonomy` mapping with five axes; the sixth, `geom`, is derived from the first `geom_*` or `stat_*` layer and is not typed (D-0034, D-0039, DEC47; built in all bundles, e.g. `assets/gallery_data/bar_simple/data_analysis_recipe.yaml`). The name of the example is the `ui_label` of the plot entry; the keys of `info` are listed below (§2-info):
 
 ```yaml
 info:
@@ -104,10 +104,11 @@ analysis_groups:
           x: column_a
           y: column_b
         layers:
-          - name: geom_point
+          - name: plotnine_geom_point
 ```
 
 Wrong (both errors):
+<!-- example: refused PS04 -->
 ```yaml
 analysis_groups:
   example:
@@ -116,7 +117,7 @@ analysis_groups:
       my_plot:
         ui_label: My plot
         layers:
-          - geom: geom_point        # ← wrong key
+          - geom: plotnine_geom_point   # ← wrong key
             mapping: {x: column_a}  # ← mapping belongs at plot level
 ```
 
