@@ -1395,6 +1395,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **530 (2026-12-25) The new demo opens more slowly (coordinator 76).** Her answer: A, accepted as it is. Drawing figures in the background is not ordered; it stays on the list of things to consider later.
 
+**531 (2026-12-25) Rounding in figure labels (coordinator 77).** Her answer: one decimal (12.5 %), and the rounding is decided in the recipe, otherwise it is a hidden choice. Then A: the recipe writes both the number of decimals and the rule for an exact half (away from zero). READING, flagged: the confidence interval numbers of the same labels also get one decimal; a sentence in the advice for recipe makers says to write both.
+
 
 
 
