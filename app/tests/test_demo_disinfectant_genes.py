@@ -167,7 +167,8 @@ def test_each_heatmap_holds_the_genes_of_its_kind_and_every_sample(engine, plot,
     none = set(table.filter(pl.col(found) == no_gene)["sample_id"])
     assert none == samples - {s for s, _, k in hits if k == kind}
     genes = {g for _, g, k in hits if k == kind} | {no_gene}
-    assert set(table["gene"]) == genes and table.height == len(samples) * len(genes), "one cell per sample and gene"
+    assert set(table["gene"]) == genes and table.height == len(samples) * (len(genes) - 1) + len(none), "one cell per sample and gene"
+    assert set(table.filter(pl.col("gene") == no_gene)["sample_id"]) == none, "the grey column has a cell only where there is no such gene"
 
 
 def test_the_number_of_genes_per_sample_counts_no_biocide_gene(engine):

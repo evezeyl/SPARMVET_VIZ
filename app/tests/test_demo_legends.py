@@ -59,14 +59,27 @@ def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_n
     assert "Predicted drug" in texts and "predicted phenotype" not in texts, "the legend uses the words of the title"
 
 
+@pytest.mark.parametrize("join,place,column,extra", [
+    ("ResFinder_genes", "hits_no_hit_labelled", "no AMR gene", {"predicted_phenotype": ["drug", None]}),
+    ("ResFinder_genes", "disinfectant_genes_per_sample", "no disinfectant gene", {})])
+def test_the_grey_column_of_a_heatmap_has_a_cell_only_for_a_sample_with_no_such_gene(join, place, column, extra):
+    """A white, framed cell in the grey column looked like "no hit" of one more gene (item 532): a sample that has a gene has no cell there."""
+    raw = ConfigManager(RECIPE).raw_config
+    steps = raw["joins"][join]["tier3"][place]["steps"]
+    table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", None], "gene_kind": ["antimicrobial", None], **extra, **SAMPLE_FACTS},
+                         schema_overrides={"gene": pl.String})
+    built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
+    assert {(row["sample_id"], row["gene"]) for row in built.to_dicts()} == {("s1", "geneA"), ("s2", "geneA"), ("s2", column)}
+
+
 @pytest.mark.parametrize("plot,column", [("amr_heatmap", "no AMR gene"), ("disinfectant_heatmap", "no disinfectant gene")])
 def test_the_text_under_a_heatmap_says_what_the_grey_column_holds(plot, column):
-    """A grey cell is a sample with no such gene OR with no line in the ResFinder file; a white cell in that column is a sample that has a gene. At most five lines."""
+    """A grey cell is a sample with no such gene OR with no line in the ResFinder file; an empty place in that column is a sample that has a gene. At most five lines."""
     raw = ConfigManager(RECIPE).raw_config
     entry = plot_entries(raw)[plot]
     caption = next(layer for layer in entry["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
     assert f"Grey column '{column}': no such gene passes the limits, or the ResFinder file has no line for the sample." in caption
-    assert "A white cell in that column: the sample has at least one such gene." in caption
+    assert "An empty place in that column: the sample has at least one such gene." in caption
     assert len(caption.split("\n")) <= 5
 
 

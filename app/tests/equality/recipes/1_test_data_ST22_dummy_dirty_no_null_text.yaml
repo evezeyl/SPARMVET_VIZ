@@ -648,6 +648,11 @@ joins:
             ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
             metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
             total_gene_count: pl.when(pl.col('_added')).then(pl.col('total_gene_count').drop_nulls().first().over('sample_id')).otherwise(pl.col('total_gene_count'))
+        - action: polars_remove
+          comment: 'The grey column gets no cell for a sample that has such a gene: the place stays empty and without a frame, so that it does not look like ''no hit'' of one more gene.'
+          predicates:
+          - pl.col('_added')
+          - pl.col('gene') == 'no AMR gene'
         - action: polars_drop
           comment: The mark of the added lines was only for the fill.
           columns:
@@ -708,6 +713,11 @@ joins:
             country: pl.when(pl.col('_added')).then(pl.col('country').drop_nulls().first().over('sample_id')).otherwise(pl.col('country'))
             ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
             metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
+        - action: polars_remove
+          comment: 'The grey column gets no cell for a sample that has such a gene: the place stays empty and without a frame, so that it does not look like ''no hit'' of one more gene.'
+          predicates:
+          - pl.col('_added')
+          - pl.col('gene') == 'no disinfectant gene'
         - action: polars_drop
           comment: The mark of the added lines was only for the fill.
           columns:

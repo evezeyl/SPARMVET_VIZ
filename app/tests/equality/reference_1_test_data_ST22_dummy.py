@@ -405,9 +405,9 @@ SAMPLE_COLUMNS = ["source", "year", "country", "ResFinder_not_in_original_data",
 
 
 def _cells(hits: pl.DataFrame, none_column: str, value_name: str, value_of) -> pl.DataFrame:
-    """One line for EVERY sample and EVERY gene of the table, so that every cell is drawn, and every column of the table stays. A line with no gene gets the gene `none_column`;
+    """One line for every sample and every GENE of the table, so that every cell of a gene is drawn, and every column of the table stays. A line with no gene gets the gene `none_column`;
     `value_of` says what a line of the table holds in the column `value_name`. The lines of the table come first; then one added line for each missing pair of a sample and a gene,
-    by sample and then gene. An added line is empty except for what belongs to the sample (source, year, country, the two marks of added data, the number of genes) and the value
+    by sample and then gene; the column `none_column` is no gene and gets no added line. An added line is empty except for what belongs to the sample (source, year, country, the two marks of added data, the number of genes) and the value
     "no hit above the applied thresholds". `no_hit_column` is 1 in the column `none_column`. Rows: the white cells first, then the grey ones, then the other values from Z to A;
     within that by sample, then gene."""
     lines = hits.to_dicts()
@@ -424,7 +424,7 @@ def _cells(hits: pl.DataFrame, none_column: str, value_name: str, value_of) -> p
             if c in columns and kept.get(c) is None:
                 kept[c] = r[c]
     for sample in sorted(s for s in of_sample if s is not None):      # a line with no sample id stays as it is and makes no pair
-        for gene in sorted({g for _, g in have}):
+        for gene in sorted({g for _, g in have} - {none_column}):      # the column of the samples with no such gene gets no added line
             if (sample, gene) not in have:
                 added = dict.fromkeys(columns)
                 added.update(of_sample[sample])

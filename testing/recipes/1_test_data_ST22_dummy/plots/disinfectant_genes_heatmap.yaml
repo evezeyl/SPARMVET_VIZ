@@ -52,7 +52,7 @@ layers:
 - name: plotnine_labs
   params:
     title: Disinfectant / stress-tolerance genes (DisinFinder)
-    caption: "White: no hit above the applied thresholds for this disinfectant gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no disinfectant gene': no such gene passes the limits, or the ResFinder file has no line for the sample.\nA white cell in that column: the sample has at least one such gene.\nA step of the recipe or of the audit can have removed a hit."
+    caption: "White: no hit above the applied thresholds for this disinfectant gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no disinfectant gene': no such gene passes the limits, or the ResFinder file has no line for the sample.\nAn empty place in that column: the sample has at least one such gene.\nA step of the recipe or of the audit can have removed a hit."
     fill: Disinfectant gene
 mapping:
   x: gene
