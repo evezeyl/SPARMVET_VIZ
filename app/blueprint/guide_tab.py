@@ -12,7 +12,7 @@ The guide is read from the draft's folder each time the tab is drawn. The senten
 """
 from __future__ import annotations
 
-from shiny import reactive, render, ui
+from shiny import reactive, render, req, ui
 
 from app.blueprint import used_lists, words
 from app.shared.guide_page import GuideView, guide_page_ui, read_page
@@ -48,7 +48,7 @@ def mount(input, output, session, *, current, rev) -> None:
         with reactive.isolate():
             count = asked.get()[1]
         asked.set((key, count + 1))
-        ui.update_navs("centre_tab", selected=words.GUIDE_TAB)
+        ui.update_navset("centre_tab", selected=words.GUIDE_TAB)
 
     @reactive.effect
     @reactive.event(input.show_guide)
@@ -60,8 +60,12 @@ def mount(input, output, session, *, current, rev) -> None:
     def _guide_at():
         _go(str(input.guide_at()))
 
+    # Drawn while "Guide" is the open tab, wherever the page is scrolled: the browser reports an output below the fold as hidden, and may go on reporting it so after the tab is opened again,
+    # so a draw that waits for "visible" would leave an old page, or never come (found in the browser test)
+    @output(suspend_when_hidden=False)
     @render.ui
     def guide_body():
+        req(input.centre_tab() == words.GUIDE_TAB, cancel_output=True)
         rev.get()
         key, count = asked.get()
         m = current()
@@ -73,4 +77,5 @@ def mount(input, output, session, *, current, rev) -> None:
         # once for each click, not for each redraw: an edit of the recipe must not move the page under the user. `count` is a number of this session; nothing of the guide is in the script
         return ui.div(content, ui.tags.script(
             f"if (window.spvGuideSeen !== {int(count)}) {{ window.spvGuideSeen = {int(count)}; "
-            f"setTimeout(function () {{ var e = document.querySelector('#{session.ns('guide_body')} .spv-guide-here'); if (e) e.scrollIntoView({{block: 'center'}}); }}, 50); }}"))
+            f"(function look(left) {{ var e = document.querySelector('#{session.ns('guide_body')} .spv-guide-here'); "      # the tab may still be opening
+            f"if (e && e.getClientRects().length) e.scrollIntoView({{block: 'center'}}); else if (left) setTimeout(function () {{ look(left - 1); }}, 50); }})(40); }}"))
