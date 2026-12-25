@@ -25,7 +25,7 @@ import pytest
 
 import app.blueprint.helper_request as helper_request
 from app.blueprint.check_service import CheckService, Finding
-from app.blueprint.helper_request import NOT_SENT_WORDS, OTHER_FOLDER, build_request, holds_a_path, mask_folders
+from app.blueprint.helper_request import APP_INSTRUCTIONS_FILE, NOT_SENT_WORDS, OTHER_FOLDER, build_request, holds_a_path, mask_folders
 from app.shared.catalogues import checker_catalogs
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, quiet, write_source
 from blueprint_arch.draft_session import DraftStore
@@ -34,9 +34,9 @@ from utils.recipe_check import actions_at, check_recipe, spec
 
 CATALOGS = checker_catalogs()
 
-# A ceiling of the instructions, in characters. Why: the `claude` command takes them as one argument, and Windows limits a whole command line to 32,767
-# characters, of which the answer's schema and the other arguments take about 2,500 and the quoting of `"` some hundreds. They were 22,057 on 2026-12-25. A
-# test that fails here says that the list has to be made shorter, or the instructions given to the command in another way; the app cuts nothing.
+# A ceiling of the instructions, in characters. Why: they go with every question, so they are paid for and take room from the recipe and the conversation each
+# time. They were 22,057 on 2026-12-25. (The `claude` command reads them from a file, so no command-line limit applies to them.) A test that fails here says that
+# the list has to be made shorter, or the ceiling raised with its reason; the app cuts nothing.
 INSTRUCTIONS_CEILING = 28_000
 
 
@@ -69,6 +69,16 @@ def test_each_action_is_listed_with_its_parameters(session):
         expected = ", ".join(key + ("*" if value.get("required") else "") for key, value in params.items()) or "no parameters"
         assert shown == expected, name
     assert "columns*, dtype*" in lines["polars_cast"]                     # the marks are really there
+
+
+def test_no_registration_is_lost_from_the_list(session):
+    """The list and the catalogue it is made from would lose a registration together. The committed generated file is made from the registries by a script
+    and is not changed by a lost registration: every action and plot part named there is in what is sent, and nothing else is."""
+    system = build_request(session, "hello").system
+    committed = (APP_INSTRUCTIONS_FILE.parent / "recipe_agent.generated.md").read_text(encoding="utf-8")
+    for title, pattern in (("## Actions", r"^- ([a-z0-9_]+):"), ("## Plot components", r"\b((?:plotnine|modif|step)_[a-z0-9_]+)")):
+        written = set(re.findall(pattern, _section(committed, title), flags=re.M))
+        assert written and set(re.findall(pattern, _section(system, title), flags=re.M)) == written, title
 
 
 def _layer_codes(name: str, raw: dict) -> set:
@@ -163,7 +173,9 @@ def test_another_known_folder_and_the_root_of_a_disk():
 @pytest.mark.parametrize("text, holds", [
     ("open /mnt/farm/a.tsv", True), ("(/srv/x/y)", True), ("see ~/notes", True), (r"D:\farm", True), ("c:/farm", True), (r"\\server\share", True),
     ("file:/srv/a", True), ("file:///srv/a/b", True),
-    ("a / b", False), ("pl.col('a')/pl.col('b')", False), ("messy/x.yaml", False), ("../up/x.yaml", False), ("https://github.com/a/b", False),
+    ("a / b", False), ("pl.col('a')/pl.col('b')", False), ("messy/x.yaml", False), ("../x.yaml", False), (r"'/[0-9]/x'", False), (r"x /\d+/", False), ("and / or / not", False),
+        ("/My Server/farm/a.tsv", True), ("path:/mnt/farm/a.tsv", True), ("../up/x.yaml", True), ("../../Ann/x.yaml", True), (r"..\..\Ann Lee\x.yaml", True),
+        ("https://github.com/a/b", False),
     ("data_schemas.T.tier1.steps[1]", False),
 ])
 def test_what_counts_as_a_full_path(text, holds):

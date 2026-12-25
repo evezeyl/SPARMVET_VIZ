@@ -149,13 +149,18 @@ OTHER_FOLDER = "(a folder of this computer)"
 RECIPE_FOLDER_WORDS = "the recipe folder"
 NOT_SENT_WORDS = "(not sent: it names a folder of this computer; the person sees it on the screen)"
 
-# A full path, whatever folder it is in: `/a/b`, `~/a`, `C:\a`, `\\server\share`, `file:/a`. One sign before the slash (a letter, a bracket) means a division or
-# a relative path, not a full one.
-_FULL_PATH = re.compile(r"(?<![\w.\-/\\:)\]])/[^\s/'\"]+/|(?<![\w.])~[\\/]|(?<![A-Za-z0-9])[A-Za-z]:[\\/]|\\{2,}[\w.$\-]+\\+[\w.$\-]|\bfile:/", re.I)
+# A full path, whatever folder it is in (`/a/b`, `path:/a/b`, `~/a`, `C:\a`, `\\server\share`, `file:/a`), or a relative path that goes up to a named
+# folder (`../../name/x`). One sign before the slash (a letter, a bracket) means a division or a relative path, not a full one. A folder name may have
+# spaces (`/My Server/x`); it starts with a letter or digit, so a regular expression such as `/[0-9]/x` is not a path.
+_FULL_PATH = re.compile(
+    r"(?<![\w.\-/\\)\]])/(?:\w[\w.\-$~]*(?: [\w.\-$~]+){0,3}|[.~$][^\s/'\"]*)/"
+    r"|(?<![\w.])~[\\/]|(?<![A-Za-z0-9])[A-Za-z]:[\\/]|\\{2,}[\w.$\-]+\\+[\w.$\-]|\bfile:/"
+    r"|(?<![\w.\-])(?:\.\.[\\/])+(?!\.\.)\w[\w.\- ]*[\\/]", re.I)
 
 
 def holds_a_path(text: str) -> bool:
-    """True when the text writes a full path (Linux, macOS or Windows form)."""
+    """True when the text writes a full path (Linux, macOS or Windows form) or one that goes up to a named folder. It does not see a single folder
+    `/name`, or a folder whose name starts with another sign than a letter, a digit, `.`, `~` or `$`."""
     return bool(_FULL_PATH.search(str(text)))
 
 
