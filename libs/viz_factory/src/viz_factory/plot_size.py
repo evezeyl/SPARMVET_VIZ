@@ -16,7 +16,7 @@ is refused with one line. No value is dropped and no width is chosen for the use
 
 Where it looks (plotnine's own code runs in between and is not copied; a count that plotnine alone knows is an upper bound):
 
-- before the statistics are computed (`_GuardedLayers`): bins in one and in two directions, and the rows of one group of a density;
+- before the statistics are computed (`_GuardedLayers`): bins in one and in two directions, and the rows of one group of a density or of a curved trend line;
 - when the breaks of a date axis or legend are asked for (`_CountedDates`);
 - after the build and before the draw: the grid of a raster.
 
@@ -38,6 +38,7 @@ from mizani.breaks import breaks_date_width
 from plotnine import ggplot
 from plotnine.layer import Layers
 from utils.component_names import scale_aesthetic
+from utils.size_limits import DEFAULT_TREND_LINE_ROWS
 
 from viz_factory.axis_limits import let_free_ends_follow
 from viz_factory.errors import Refused
@@ -73,6 +74,9 @@ KINDS = {
     # Rows of one group of a density or violin: statsmodels holds every row times every point of the curve (1,024), and gives it back before the next group.
     # 40,000 rows 1.2 GB, 50,000 rows 1.5 GB (10 groups of them 1.6 GB; with `n: 2048` 2.7 GB), 100,000 rows killed at 2 GB. Eve's number (item 429).
     "density rows": Kind(50_000, added_up=False, setting="density_rows"),
+    # Rows of one group of a curved trend line (loess, lowess): the curve is fitted again at every row, so the time grows with the square of the rows.
+    # loess 10,000 rows 15 s, 30,000 more than 45 s; lowess 10,000 rows 16 s, 50,000 more than 45 s. Eve's number (item 572).
+    "trend rows": Kind(DEFAULT_TREND_LINE_ROWS, added_up=False, setting="trend_line_rows"),
 }
 
 
@@ -259,6 +263,19 @@ def _sina(panel: _Panel) -> Iterator[Need]:
         yield from _density(panel, "y")
 
 
+def _trend_line(panel: _Panel) -> Iterator[Need]:
+    method = panel.stat.params["method"]   # `auto` is replaced by plotnine here already
+    if method not in ("loess", "lowess"):
+        return
+    rows = panel.data.dropna(subset=[ae for ae in ("x", "y") if ae in panel.data]).groupby("group", observed=True).size()
+    if not len(rows):
+        return
+    yield Need("trend rows", int(rows.max()), "rows for a curved trend line",   # PROVISIONAL words
+               lambda: f"a {method} line is fitted again at every row, so the time grows with the square of the rows and nobody can use the app meanwhile",
+               "draw a straight line (`method: lm` in this layer), which reads each row once, or make one row for many in the recipe before the plot (for example one mean for each day)",
+               subject=lambda: f"{_group_in_words(panel, rows.idxmax())} has")
+
+
 def _summary_bins(panel: _Panel) -> Iterator[Need]:
     yield from _bins(panel, kind="sorting bins")
 
@@ -266,7 +283,7 @@ def _summary_bins(panel: _Panel) -> Iterator[Need]:
 def _counters() -> list:
     import plotnine as p9
     return [(p9.stat_bin, _bins), (p9.stat_bindot, _dot_bins), (p9.stat_sina, _sina), (p9.stat_summary_bin, _summary_bins), (p9.stat_bin_2d, _cells_of_bins),
-            (p9.stat_ydensity, _violin), (p9.stat_density, _density)]   # a violin is a density of plotnine's too: it comes first
+            (p9.stat_ydensity, _violin), (p9.stat_density, _density), (p9.stat_smooth, _trend_line)]   # a violin is a density of plotnine's too: it comes first
 
 
 def _statistic_needs(lay, layout) -> Iterator[Need]:

@@ -321,3 +321,33 @@ def test_the_line_is_true_when_a_limit_of_the_recipe_makes_the_axis_long(at_most
     said = refusal(make(ONE_TO_TEN, {"x": "v"}, layer("geom_histogram", binwidth=1), cause))
     assert "or a limit written in the recipe (`limits` of a scale, `expand_limits`)" in said
     assert "look at the smallest and the largest value and at any limit in the recipe" in said
+
+
+# --- a curved trend line: rows of one group -----------------------------------------------------------------------------
+TREND = pl.DataFrame({"x": [float(n) for n in range(30)] + [float(n) for n in range(20)], "y": [float(n % 7) for n in range(50)], "g": ["a"] * 30 + ["b"] * 20})
+
+
+def trend(method, mapping=None):
+    return make(TREND, mapping or {"x": "x", "y": "y"}, layer("geom_smooth", **({"method": method} if method else {})))
+
+
+@pytest.mark.parametrize("method", ["loess", "lowess", "auto", None])
+def test_a_curved_trend_line_is_drawn_at_the_limit_and_refused_one_row_above_it(at_most, method):
+    """`auto` is loess for a table as small as this one."""
+    at_most("trend rows", 50)
+    draw(trend(method))
+    at_most("trend rows", 49)
+    said = refusal(trend(method))
+    assert "the largest group has 50 rows for a curved trend line" in said and "at most 49" in said and "`method: lm`" in said, said
+
+
+def test_a_curved_trend_line_counts_each_group_on_its_own(at_most):
+    at_most("trend rows", 30)
+    draw(trend("loess", {"x": "x", "y": "y", "color": "g"}))
+    at_most("trend rows", 29)
+    assert "the largest group ('a') has 30 rows" in refusal(trend("loess", {"x": "x", "y": "y", "color": "g"}))
+
+
+def test_a_straight_trend_line_has_no_limit(at_most):
+    at_most("trend rows", 2)
+    draw(trend("lm"))
