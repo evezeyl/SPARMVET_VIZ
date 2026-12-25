@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.import_switch import Uploads
 from app.modules import session_data
 from app.modules.session_data import SHORT_HASH_LENGTH, copy_rel, place_for, put, sha256_of, stored_data_problem, session_files_of_register
 
@@ -69,7 +70,7 @@ def test_a_session_made_before_the_change_is_read_as_it_is_and_its_file_is_reuse
     legacy.write_bytes(source.read_bytes())
     register = {"session_id": "s_20261201T000000_aaaaaa", "main_data": {"files": {"T": {"stored": True, "copy_path": f"data/{sha}.tsv", "sha256": sha, "original_name": "up.tsv"}}}}
     mapping = session_files_of_register(register, folder)
-    assert mapping["T"].path == legacy and stored_data_problem(register, folder) is None, "the register names the place: the long name is read"
+    assert mapping["T"].path == legacy and stored_data_problem(register, folder, uploads=Uploads(True, True)) is None, "the register names the place: the long name is read"
     stored, new = put(folder, _source(tmp_path, "id\nx\n", "again.tsv"), "again.tsv", ".tsv")
     assert not new and stored.path == legacy and stored.rel == f"data/{sha}.tsv", "the same bytes under the old name are reused, not copied again under a short one"
 
@@ -80,9 +81,9 @@ def test_a_copy_that_is_changed_outside_the_app_is_still_refused_at_restore_by_t
     stored, _ = put(folder, _source(tmp_path, "id\nx\n"), "up.tsv", ".tsv")
     register = {"session_id": "s_20261201T000000_aaaaaa", "label": "x",
                 "main_data": {"files": {"T": {"stored": True, "copy_path": stored.rel, "sha256": stored.sha256, "original_name": "up.tsv", "date": "2026-12-01"}}}}
-    assert stored_data_problem(register, folder) is None
+    assert stored_data_problem(register, folder, uploads=Uploads(True, True)) is None
     stored.path.write_text("id\nCHANGED\n")
-    assert "changed outside the app" in (stored_data_problem(register, folder) or "")
+    assert "changed outside the app" in (stored_data_problem(register, folder, uploads=Uploads(True, True)) or "")
 
 
 def test_a_file_at_the_short_name_that_is_another_content_is_not_taken_for_this_one(tmp_path):

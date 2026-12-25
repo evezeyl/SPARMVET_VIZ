@@ -41,6 +41,7 @@ from utils import location_overrides, portable_names
 from app.modules.app_root import AppRootError, app_folder, app_root, blueprint_folder_inside_home, build_app_root
 from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
 from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
+from app.modules.import_switch import Uploads
 from app.modules.renamed_keys import (
     renamed_app_features_key_errors,
     renamed_deployment_key_errors,
@@ -729,7 +730,7 @@ class Bootloader:
         try:
             check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
                                                     session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders,
-                                                    import_offered=self.is_enabled("data_ingestion_enabled"))
+                                                    uploads=Uploads.of_setup(self.is_enabled))
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))

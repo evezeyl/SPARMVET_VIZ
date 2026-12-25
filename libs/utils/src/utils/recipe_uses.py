@@ -1,0 +1,499 @@
+"""Where a column or a place of a data analysis recipe is used: the "used in ..." list of BLUEPRINT (items 536 and 553).
+
+A list that informs and decides nothing. It reads names: the arguments of a step that hold column names, the names INSIDE formulas (marked "in a formula", item 553; HOME's judgement of a drop
+does not read them, D-1640), the keys of a join, the mapping and facets of a figure and the display names. A column is followed from where it enters (a data file, or the step that makes it)
+through renames, joins and every place built from it, so that a same-named column of another table is another column.
+
+What it cannot follow it says: a step whose effect on the column names it cannot tell (a pivot, an unnest, a step it does not know) leaves a note with every column alive there, and what
+comes after is found by name only. A list that misses something without a word looks complete, so where in doubt it lists more (a text inside a formula that equals a column name is listed).
+
+Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engine, no data. What a step does to the names is read from `utils.step_effects` (one place for action names).
+
+# @deps
+# provides: class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
+# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables)
+# consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_recipe_uses.py
+# doc: .claude/design/spaces/BLUEPRINT.md
+# @end_deps
+"""
+from __future__ import annotations
+
+import ast
+import re
+from dataclasses import dataclass
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+
+from utils import join_keys, recipe_tiers, step_effects
+from utils.component_names import is_family
+from utils.plan_book import is_pattern
+from utils.plot_text_check import FACET_PARAMETERS, facet_variables
+from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
+
+# How a column is used.
+NAME, FORMULA, PATTERN, ALL, KEY, FIGURE, LABEL, WRITTEN, MADE = "name", "formula", "pattern", "all", "key", "figure", "label", "written", "made"
+
+# Functions of `pl` whose text arguments are values, not column names; every other text argument of a `pl` function names a column.
+_PL_VALUE_FUNCTIONS = ("lit",)
+# Functions of `pl` that take columns without naming them when they are given no name: by type (`pl.col(pl.Float64)`) or by position.
+_PL_UNNAMED_FUNCTIONS = ("col", "first", "last", "nth")
+# Methods whose text arguments name columns.
+_COLUMN_METHODS = ("over", "sort_by", "then", "otherwise", "top_k_by", "bottom_k_by")
+# Methods (and namespaces) whose text arguments are values or new names.
+_VALUE_METHODS = ("is_in", "replace", "replace_strict", "fill_null", "fill_nan", "alias", "eq", "ne", "eq_missing", "ne_missing", "gt", "ge", "lt", "le", "is_between", "cast", "round", "clip")
+_VALUE_NAMESPACES = ("str", "dt", "name", "cat", "list", "arr", "bin")
+_QUOTED = re.compile(r"""(['"])((?:(?!\1).)*)\1""")
+
+
+def _texts(node: ast.AST) -> Iterable[str]:
+    """The text constants of an argument: a text, or a list, tuple or set of texts."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        yield node.value
+    elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        for item in node.elts:
+            yield from _texts(item)
+
+
+def _chain(node: ast.AST) -> List[str]:
+    """The attribute names of `a.b.c`, from the root name on; empty when the root is not a plain name."""
+    found: List[str] = []
+    while True:
+        if isinstance(node, ast.Attribute):
+            found.append(node.attr)
+            node = node.value
+        elif isinstance(node, ast.Call):
+            node = node.func
+        elif isinstance(node, ast.Name):
+            return [node.id] + found[::-1]
+        else:
+            return []
+
+
+def formula_refs(text: str) -> Tuple[Set[str], Set[str], bool, List[str]]:
+    """(column names the formula certainly reads, other texts that may name a column, whether it takes every column, the column patterns it uses). A formula that is not Python gives its
+    quoted texts as names."""
+    certain: Set[str] = set()
+    loose: Set[str] = set()
+    patterns: List[str] = []
+    everything = False
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return {m.group(2) for m in _QUOTED.finditer(text) if m.group(2)}, set(), False, []
+
+    def add(names: Iterable[str]) -> None:
+        for name in names:
+            if is_pattern(name):
+                patterns.append(name)
+            elif name:
+                certain.add(name)
+
+    def walk(node: ast.AST, value: bool) -> None:
+        nonlocal everything
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, str) and not value and node.value:
+                loose.add(node.value)
+            return
+        if isinstance(node, ast.Attribute):
+            chain = _chain(node)
+            if len(chain) >= 3 and chain[0] == "pl" and chain[1] == "col":
+                certain.add(chain[2])                                            # pl.col.name
+            walk(node.value, value)
+            return
+        if isinstance(node, ast.Compare):
+            for side in (node.left, *node.comparators):
+                walk(side, True)
+            return
+        if isinstance(node, ast.Call):
+            chain = _chain(node.func)
+            method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+            arguments = [*node.args, *(k.value for k in node.keywords)]
+            of_pl = len(chain) == 2 and chain[0] == "pl"
+            if chain[:1] == ["cs"] or (of_pl and chain[1] in ("all", "exclude")) or (chain[:2] == ["pl", "selectors"]):
+                everything = True
+            if of_pl and chain[1] in _PL_UNNAMED_FUNCTIONS and not any(True for a in arguments for _ in _texts(a)):
+                everything = True
+            namespace = node.func.value.attr if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Attribute) else ""
+            takes_columns = (of_pl and chain[1] not in _PL_VALUE_FUNCTIONS) or method in _COLUMN_METHODS
+            holds_value = (of_pl and chain[1] in _PL_VALUE_FUNCTIONS) or method in _VALUE_METHODS or namespace in _VALUE_NAMESPACES
+            for position, argument in enumerate(arguments):
+                if takes_columns and not (of_pl and chain[1] == "format" and position == 0):
+                    add(_texts(argument))
+                walk(argument, holds_value or takes_columns)
+            walk(node.func, value)
+            return
+        for child in ast.iter_child_nodes(node):
+            walk(child, value)
+
+    walk(tree.body, False)
+    return certain, loose - certain, everything, patterns
+
+
+@dataclass(frozen=True)
+class Use:
+    """One use. `node`: the place (a node id of the recipe graph); `step`: the number of the step in the place's list (from 1), None for a figure or a display name; `action`: the step's
+    action; `how`: NAME, FORMULA, PATTERN, ALL, KEY, FIGURE, LABEL or WRITTEN; `name`: the name the column has there; `makes`: the columns a formula that reads it writes."""
+    node: str
+    step: Optional[int]
+    action: str
+    how: str
+    name: str
+    makes: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ColumnUses:
+    """The uses of one column, in the order of the recipe. `cannot_follow`: sentences that say what the app could not follow (the list may miss a use). `by_name`: the column was not found at the
+    place asked, so every column of that name is listed."""
+    uses: Tuple[Use, ...]
+    cannot_follow: Tuple[str, ...] = ()
+    by_name: bool = False
+    made: Tuple[Use, ...] = ()           # the steps that make the column: said beside the list, not counted as uses
+
+
+def whole_table_actions(schemas: Mapping[str, Mapping]) -> frozenset:
+    """The actions that replace every column by one value computed from it, read from the action registry's forms (`app.shared.catalogues.action_schemas()`): the category is aggregation and
+    the form asks for no column. No list of names is typed here, so a new summary of that category is known at once."""
+    return frozenset(name for name, form in schemas.items()
+                     if form.get("category") == "aggregation" and not any(p.get("widget") in ("column_selector", "mapping") for p in (form.get("params") or {}).values()))
+
+
+@dataclass(frozen=True)
+class PlaceReader:
+    """A place that reads a place directly: `kind` is join, place (a named place) or figure; `node` its node id."""
+    node: str
+    kind: str
+
+
+class _Table:
+    """The columns at one point: name to column identity. `open`: there may be columns the recipe does not name."""
+
+    def __init__(self, names: Optional[Mapping[str, int]] = None, open_: bool = False, suffixed: Sequence = ()) -> None:
+        self.names: Dict[str, int] = dict(names or {})
+        self.open = open_
+        self.suffixed: List[Tuple[str, "_Table"]] = list(suffixed)          # (suffix, right table) of the joins whose clashes the recipe cannot tell
+
+    def copy(self) -> "_Table":
+        return _Table(self.names, self.open, self.suffixed)
+
+
+class RecipeUses:
+    """The uses of every column and place of one recipe (a resolved recipe). `problem` is a sentence when the recipe cannot be read as connected places; then nothing is listed."""
+
+    def __init__(self, raw: Any, whole_table: Iterable[str]) -> None:
+        """`whole_table`: the actions that take every column (`whole_table_actions` of the registry's forms)."""
+        self.whole_table = frozenset(whole_table)
+        self.raw = raw
+        self.problem = ""
+        self.graph: Optional[RecipeGraph] = None
+        self._parent: List[int] = []                                            # union-find over column identities
+        self._uses: List[Tuple[int, Use]] = []
+        self._made: List[Tuple[int, Use]] = []
+        self._notes: Dict[int, List[str]] = {}
+        self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
+        self._end: Dict[str, _Table] = {}
+        self._lazy: Dict[Tuple[str, str], int] = {}
+        try:
+            self.graph = build_graph(raw)
+        except (RecipeGraphError, KeyError, TypeError, AttributeError) as error:
+            first = error.problems[0].message if isinstance(error, RecipeGraphError) else type(error).__name__
+            self.problem = f"The app cannot follow this recipe from table to table ({first}), so it cannot list where things are used."
+            return
+        for node_id in self.graph.nodes():
+            self._walk(node_id)
+
+    # ------------------------------------------------------------------ identities
+    def _new(self, name: str) -> int:
+        self._parent.append(len(self._parent))
+        ident = len(self._parent) - 1
+        self._named.setdefault(name, set()).add(ident)
+        return ident
+
+    def _find(self, ident: int) -> int:
+        while self._parent[ident] != ident:
+            self._parent[ident] = self._parent[self._parent[ident]]
+            ident = self._parent[ident]
+        return ident
+
+    def _union(self, first: int, second: int) -> None:
+        a, b = self._find(first), self._find(second)
+        if a != b:
+            self._parent[b] = a
+
+    def _get(self, table: _Table, scope: str, name: str) -> int:
+        """The identity of `name` in `table`; a name the recipe did not tell before gets one (a column of the file, or of a step the app did not follow)."""
+        ident = table.names.get(name)
+        if ident is None:
+            for suffix, right in table.suffixed:
+                if name.endswith(suffix) and name[: -len(suffix)] in right.names:
+                    ident = right.names[name[: -len(suffix)]]
+                    break
+            if ident is None:
+                ident = self._lazy.get((scope, name))
+                if ident is None:
+                    ident = self._lazy[(scope, name)] = self._new(name)
+            table.names[name] = ident
+            self._named.setdefault(name, set()).add(ident)
+        return ident
+
+    def _note(self, idents: Iterable[int], text: str) -> None:
+        for ident in idents:
+            notes = self._notes.setdefault(ident, [])
+            if text not in notes:
+                notes.append(text)
+
+    def _use(self, ident: int, use: Use) -> None:
+        self._uses.append((ident, use))
+
+    # ------------------------------------------------------------------ the walk
+    def _walk(self, node_id: str) -> None:
+        node = self.graph.node(node_id)
+        parents = self.graph.parents(node_id)
+        if node.kind == "DS":
+            self._end[node_id] = self._source(node.name)
+            return
+        table = self._end[parents[0]].copy() if parents else _Table(open_=True)
+        if node.kind == "P":
+            self._figure(node_id, node.name, table)
+            return
+        scope = node.table or node.name
+        for number, step in enumerate(node.steps, start=1):
+            if isinstance(step, Mapping):
+                table = self._step(node_id, scope, number, step, table)
+        if node.kind == "T1":
+            self._labels(node_id, scope, table, recipe_tiers.collection_body(self.raw, node.name))
+        self._end[node_id] = table
+
+    def _source(self, table_id: str) -> _Table:
+        body = recipe_tiers.schema_bodies(self.raw).get(table_id) or {}
+        fields = body.get("input_fields")
+        table = _Table(open_=not (isinstance(fields, Mapping) and fields))
+        for name in (fields if isinstance(fields, Mapping) else []):
+            table.names[str(name)] = self._new(str(name))
+        completion = body.get("completion")
+        marker = completion.get("marker") if isinstance(completion, Mapping) else None
+        if isinstance(marker, str) and marker not in table.names:
+            table.names[marker] = self._new(marker)
+        return table
+
+    def _labels(self, node_id: str, scope: str, table: _Table, body: Any) -> None:
+        labels = body.get("labels") if isinstance(body, Mapping) else None
+        for name in (labels if isinstance(labels, Mapping) else []):
+            self._use(self._get(table, scope, str(name)), Use(node_id, None, "", LABEL, str(name)))
+
+    def _step(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> _Table:
+        action = step.get("action") if isinstance(step.get("action"), str) else ""
+        if not action:
+            self._note(table.names.values(), f"Step {number} of {node_id.partition(':')[2]} has no action name the app can read; what comes after is found by name only.")
+            table.open = True
+            return table
+        flow = step_effects.flow_of(step, tuple(table.names))
+        if flow.join:
+            return self._join(node_id, scope, number, step, table)
+        self._reads(node_id, scope, number, step, table)
+        if action in self.whole_table:
+            for name in table.names:
+                self._use(table.names[name], Use(node_id, number, action, ALL, name))
+        written = step_effects.written_names(step)
+        if flow.lost:
+            where = f"From step {number} ({action}) of {node_id.partition(':')[2]} on, the app cannot follow every column: {flow.lost}. What comes after is found by name only."
+            self._note(table.names.values(), where)
+        after = table.copy()
+        if flow.renamed:
+            moved = {old: self._get(table, scope, old) for old, _ in flow.renamed}
+            after.names = {n: i for n, i in table.names.items() if n not in moved}
+            for old, new in flow.renamed:
+                after.names[new] = moved[old]
+                self._named.setdefault(new, set()).add(moved[old])
+        if flow.only is not None:
+            after.names = {n: self._get(table, scope, n) for n in flow.only}
+            after.open = False
+        for name in flow.gone:
+            after.names.pop(name, None)
+        for name in flow.made:
+            old = table.names.get(name)
+            if old is None:
+                after.names[name] = self._new(name)
+                self._made.append((after.names[name], Use(node_id, number, action, MADE, name)))
+            else:
+                after.names[name] = old
+                if name not in written:                                        # a formula writes a column that is there: it is computed again
+                    self._use(old, Use(node_id, number, action, WRITTEN, name))
+        if flow.lost:
+            after.open = True
+        return after
+
+    def _reads(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> None:
+        """Every column of `table` the step reads, recorded."""
+        action = step.get("action") if isinstance(step.get("action"), str) else ""
+        found: Dict[str, Tuple[str, Tuple[str, ...]]] = {}
+
+        def add(name: str, how: str, makes: Tuple[str, ...] = ()) -> None:
+            before = found.get(name)
+            found[name] = (before[0] if before else how, tuple(dict.fromkeys((before[1] if before else ()) + makes)))
+
+        for text in step_effects.named_texts(step):
+            if "pl." in text:
+                self._formula(text, table, add, ())
+            elif is_pattern(text):
+                for name in _taken(text, table.names):
+                    add(name, PATTERN)
+            else:
+                add(text, NAME)
+        for param, types in step_effects.ALL_COLUMNS_WHEN_ABSENT.get(action, {}).items():
+            if step.get(param) is None:
+                for name in table.names:
+                    add(name, ALL)
+        value = step.get(step_effects.VALUE_OR_FORMULA_PARAMS.get(action, ""))
+        if isinstance(value, str) and "pl." in value:
+            self._formula(value, table, add, ())
+        for param in step_effects.FORMULA_PARAMS.get(action, ()):
+            held = step.get(param)
+            if isinstance(held, Mapping):
+                for target, text in held.items():
+                    if isinstance(text, str):
+                        self._formula(text, table, add, (str(target),))
+            elif isinstance(held, (list, str)):
+                for text in [held] if isinstance(held, str) else held:
+                    if isinstance(text, str):
+                        self._formula(text, table, add, ())
+        for name, (how, makes) in found.items():
+            self._use(self._get(table, scope, name), Use(node_id, number, action, how, name, tuple(m for m in makes if m != name)))
+
+    @staticmethod
+    def _formula(text: str, table: _Table, add, makes: Tuple[str, ...]) -> None:
+        certain, loose, everything, patterns = formula_refs(text)
+        for name in certain | {n for n in loose if n in table.names}:
+            add(name, FORMULA, makes)
+        for pattern in patterns:
+            for name in _taken(pattern, table.names):
+                add(name, PATTERN, makes)
+        if everything:
+            for name in table.names:
+                add(name, ALL, makes)
+
+    def _join(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> _Table:
+        action = step.get("action")
+        other = step.get("right_ingredient")
+        right = self._end.get(f"T1:{other}")
+        if right is None:
+            self._note(table.names.values(), f"Step {number} of {node_id.partition(':')[2]} joins a table the app cannot find; what comes after is found by name only.")
+            table.open = True
+            return table
+        left_keys, right_keys = join_keys.key_columns(step)
+        left_ids = [self._get(table, scope, k) for k in left_keys]
+        right_ids = [self._get(right, str(other), k) for k in right_keys]
+        for name, ident in [*zip(left_keys, left_ids), *zip(right_keys, right_ids)]:
+            self._use(ident, Use(node_id, number, action, KEY, name))
+        for left_id, right_id in zip(left_ids, right_ids):
+            self._union(left_id, right_id)
+        how = step.get("how", "left")
+        after = table.copy()
+        if how in ("semi", "anti"):
+            return after
+        suffix = join_keys.suffix_of(step)
+        merged = set(right_keys) if step.get("coalesce") is not False else set()
+        for name, ident in right.names.items():
+            if name in merged:
+                continue
+            target = name + suffix if name in after.names else name
+            after.names[target] = ident
+            self._named.setdefault(target, set()).add(ident)
+        if right.open:
+            after.open = True
+        if table.open:
+            after.suffixed.append((suffix, right))
+        if step.get("predicates"):
+            self._reads(node_id, scope, number, step, after)
+        return after
+
+    def _figure(self, node_id: str, plot_id: str, table: _Table) -> None:
+        entry = recipe_tiers.plot_entries(self.raw).get(plot_id) or {}
+        scope = self.graph.node(node_id).table or plot_id
+        found: Dict[str, str] = {}
+
+        def add(value: Any) -> None:
+            if isinstance(value, str) and value:
+                if value in table.names or not re.search(r"[()+*/ ]", value):
+                    found.setdefault(value, FIGURE)
+                else:
+                    for word in re.findall(r"\w+", value):
+                        if word in table.names:
+                            found.setdefault(word, FORMULA)
+
+        def mappings(mapping: Any) -> None:
+            for value in (mapping.values() if isinstance(mapping, Mapping) else []):
+                add(value)
+
+        mappings(entry.get("mapping"))
+        facet = entry.get("facet_by")
+        for value in facet if isinstance(facet, list) else [facet]:
+            add(value)
+        for item in entry.get("filters") or []:
+            if isinstance(item, Mapping):
+                add(item.get("column"))
+        for layer in entry.get("layers") or []:
+            if not isinstance(layer, Mapping):
+                continue
+            params = layer.get("params") if isinstance(layer.get("params"), Mapping) else {}
+            mappings(params.get("mapping"))
+            if is_family(str(layer.get("name") or ""), "facet"):
+                for key in FACET_PARAMETERS:
+                    if key in params:
+                        for value in facet_variables(params[key]):
+                            add(value)
+        for name, how in found.items():
+            self._use(self._get(table, scope, name), Use(node_id, None, "", how, name))
+        labels = entry.get("labels")
+        for name in (labels if isinstance(labels, Mapping) else []):
+            if str(name) in table.names:
+                self._use(table.names[str(name)], Use(node_id, None, "", LABEL, str(name)))
+
+    # ------------------------------------------------------------------ the answers
+    def columns_at(self, node_id: str) -> Tuple[str, ...]:
+        """The column names the recipe tells at the end of a place (a source file: its fields), in their order. Not all of a file's columns when the recipe names none."""
+        table = self._end.get(node_id)
+        return tuple(table.names) if table else ()
+
+    def column(self, node_id: str, name: str) -> ColumnUses:
+        """Where the column `name` of the place `node_id` is used."""
+        if self.problem:
+            return ColumnUses((), (self.problem,))
+        table = self._end.get(node_id)
+        by_name = table is None or name not in table.names
+        wanted = {self._find(i) for i in (self._named.get(name, ()) if by_name else (table.names[name],))}
+        listed = list(dict.fromkeys(use for ident, use in self._uses if self._find(ident) in wanted))
+        read = {(u.node, u.step) for u in listed if u.how != WRITTEN}                       # a step that reads and writes a column is one line
+        uses = tuple(u for u in listed if u.how != WRITTEN or (u.node, u.step) not in read)
+        notes: List[str] = []
+        for ident, texts in self._notes.items():
+            if self._find(ident) in wanted:
+                notes.extend(t for t in texts if t not in notes)
+        if by_name:
+            notes.append(f"The app cannot say from the recipe where the column {name} of this place comes from: every column called {name} is listed.")
+        order = {nid: i for i, nid in enumerate(self.graph.nodes())}
+        made = tuple(dict.fromkeys(use for ident, use in self._made if self._find(ident) in wanted))
+        return ColumnUses(tuple(sorted(uses, key=lambda u: (order.get(u.node, len(order)), u.step or 0))), tuple(notes), by_name, made)
+
+    def place(self, node_id: str) -> Tuple[PlaceReader, ...]:
+        """The places that read the place `node_id` directly (a source file: what reads its tier 1)."""
+        if self.graph is None or not self.graph.has_node(node_id):
+            return ()
+        if node_id.startswith("DS:"):
+            node_id = "T1:" + node_id[3:]
+        found = []
+        for child in self.graph.children(node_id):
+            node = self.graph.node(child)
+            found.append(PlaceReader(child, "figure" if node.kind == "P" else "join" if node.kind == "T1" else "place"))
+        return tuple(found)
+
+    def figures(self, node_id: str) -> Tuple[str, ...]:
+        """The figures built from a place, directly or through other places."""
+        if self.graph is None or not self.graph.has_node(node_id):
+            return ()
+        return tuple(self.graph.plots_reading(node_id))
+
+
+def _taken(pattern: str, names: Iterable[str]) -> Tuple[str, ...]:
+    """The names a column pattern takes (`*`, `^...$`), by the engine's own reading."""
+    from utils.polars_types import columns_taken
+    return tuple(columns_taken(pattern, tuple(names)))

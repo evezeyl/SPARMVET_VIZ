@@ -7,6 +7,7 @@ removed lines -> `test_the_diff_shows_what_goes_and_what_comes`; M3 `from_bootlo
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_helper_tab.py -q
 """
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,8 +16,8 @@ from shiny import ui
 
 from app.blueprint.check_service import CheckService
 from app.blueprint.helper_access import BACKEND_API, BACKEND_CLI, DeploymentHelper
-from app.blueprint.helper_proposal import NotApplicable, Reviewed, apply_reviewed, parse_proposal, review
-from app.blueprint.helper_request import recipe_files_text
+from app.blueprint.helper_proposal import DataRequest, NotApplicable, Reviewed, apply_reviewed, parse_proposal, review
+from app.blueprint.helper_request import Turn, build_request, offer_data, recipe_files_text
 from app.blueprint.helper_tab import HelperPanel, before_sending_sentence, check_after, diff_of, files_summary, proposal_sentence
 from app.blueprint.screen import blueprint_ui
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, quiet, write_source
@@ -49,11 +50,59 @@ def test_the_words_count_what_the_request_sends(session):
     text = recipe_files_text(session)
     assert files == text.count("\n### ") + text.startswith("### ") and files >= 1 and lines > 5
     api = before_sending_sentence(session, BACKEND_API, 1)
-    assert f"{files} file" in api and f"{lines} lines" in api and "the 1 problem of the check" in api and "through the API" in api and "No data rows" in api
+    assert f"{files} file" in api and f"{lines} lines" in api and "the 1 problem of the check" in api and "through the API" in api
+    assert "No rows of your files are sent unless you say yes to the rows shown" in api
     assert "the 2 problems" in before_sending_sentence(session, BACKEND_CLI, 2) and "Claude login" in before_sending_sentence(session, BACKEND_CLI, 2)
     assert proposal_sentence(1, "1 error, 3 warnings", "2 errors, 3 warnings") == (
         "Claude proposes 1 change (shown below). After them: 1 error, 3 warnings (now: 2 errors, 3 warnings). Nothing changes until you click Apply.")
     assert "2 changes" in proposal_sentence(2, "a", "b")
+
+
+# Every part a request can hold, by the heading of the part in its message, and the words of the sentence that name it (the instructions, which are the other
+# text, have no heading of their own). A new part of a request has no entry here, so the test fails until it is named in the sentence.
+PART_WORDS = {
+    "The draft recipe (sent without asking; the data files are not sent)": "the recipe text",
+    "Problems the check of the draft reports now": "of the check",
+    "Data the person agreed to send": "say yes to the rows shown",
+    "The conversation so far": "this conversation",
+    "Full entries of what the message names": "descriptions of steps your message names",
+    "The person's message": "your message",
+}
+
+
+def test_every_part_of_a_request_has_its_words_in_the_sentence_before_sending(session):
+    consent = offer_data(session, DataRequest("T", 2, ("group",), "to see the values")).answer(True)
+    request = build_request(session, "use polars_cast on the score", conversation=(Turn("person", "a"), Turn("helper", "b")), consents=(consent,))
+    parts = re.findall(r"^## (.+)$", request.user_text, flags=re.M)
+    assert sorted(parts) == sorted(PART_WORDS), "a part of the request has no words here, or a part was not built"
+    sentence = before_sending_sentence(session, BACKEND_API, 1)
+    assert len(re.findall(r"\. |\.$", sentence)) <= 3                                        # short: three sentences at most
+    for part in parts:
+        assert PART_WORDS[part] in sentence, part
+    assert "instructions" in sentence and "list of steps and plot parts" in sentence and "the folders the app knows replaced" in sentence
+
+
+def test_values_of_the_recipe_and_of_the_conversation_are_sent_and_the_sentence_says_so(session):
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8") + "\n# a filter value: ZZPAT001\n", encoding="utf-8")
+    request = build_request(session, "go on", conversation=(Turn("helper", "the group ZZVALUE77 is small"),))
+    assert "ZZPAT001" in request.user_text and "ZZVALUE77" in request.user_text            # both leave the computer, with no Yes
+    sentence = before_sending_sentence(session, BACKEND_API, 0)
+    assert "The contact of your recipe is not sent; other text of the recipe, your message and this conversation are sent as written and may hold names." in sentence
+    assert "No data values" not in sentence and "no data is sent" not in sentence.lower()      # the promise that was not true
+
+
+def test_the_help_inside_the_app_promises_rows_only():
+    """The help pages (`app/src/help/`) must not bring back the promise that was not true: values of the recipe and of the conversation are sent with no Yes."""
+    pages = sorted((Path(__file__).resolve().parents[1] / "src" / "help").glob("*.md"))
+    assert pages
+    for page in pages:
+        text = page.read_text(encoding="utf-8").lower()
+        for promise in ("your data is sent only after", "no data values", "no data is sent", "data is sent only after"):
+            assert promise not in text, (page.name, promise)
+    blueprint = (pages[0].parent / "blueprint.md").read_text(encoding="utf-8")
+    assert ("Rows of your files are sent only after you say Yes; the contact of your recipe is not sent; other values and free text (descriptions, comments) of your recipe or repeated in the conversation are sent as written and may hold names."
+            in blueprint)
 
 
 def test_the_diff_shows_what_goes_and_what_comes(session, tmp_path):

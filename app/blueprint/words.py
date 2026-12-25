@@ -63,3 +63,29 @@ def preview_line(shown: int, total: int) -> str:
     rows = f"All {total} rows" if shown >= total else f"The first {shown} of {total} rows"
     return (f"{rows}, as the file is read (nothing is converted). The type under each column name is the one proposed; a column you choose as the id is written as text (String). "
             "You can change a type later in the Fields tab.")
+
+
+# "Used in ..." and "these texts still say ..." (items 536, 537, 553). All PROVISIONAL.
+USED_TITLE = "Where is it used?"
+COUNT = "{uses} {u} in {places} {p}"
+AT_LEAST = "{count} that the app could follow. There may be more"
+MADE_IN = "Made in {where}."
+PLACE_USED_IN = "Used in {n} {places}."
+PLACE_READ_BY = "Read by:"
+PLACE_FIGURES = "Figures built from it, directly or through other places:"
+PLACE_NOT_READ = "No other place reads it and no figure is built from it."
+COLUMN_CHOICE = "A column"
+COLUMN_NOT_CHOSEN = "Choose..."
+HOW_A_COLUMN_IS_USED = {"name": "", "formula": "in a formula", "pattern": "by a column pattern", "all": "the step takes every column", "key": "join key", "figure": "drawn", "label": "display name", "written": "written again"}
+OLD_TITLE = "These texts still say what the recipe no longer has"
+OLD_EXPLAIN = "The recipe was changed. Read each text: change it, or say that it is right. Nothing is changed for you."
+OLD_SAYS = "says {word}"
+OLD_NOT_SEARCHED = "Not searched: a one-digit number in the guide, and a name or category that still stands somewhere else in the recipe."
+GUIDE_LINE = "{where}, line {line} of the guide file"
+GUIDE_GROUP = "{word}: {n} sentences of the guide"
+RECIPE_DOES_NOT_READ = "the recipe does not read as it is now"
+OLD_OPEN = "Open"
+OLD_RIGHT = "This is right"
+GUIDE_CHANGED = "The recipe changed since you last checked the guide."
+GUIDE_CHECKED = "I checked it"
+OLD_UNREADABLE = "The list of texts that may be old cannot be made: {why}"

@@ -11,7 +11,7 @@ def test_the_sentence_names_the_place_the_cause_and_that_removing_a_step_does_no
     text = recipe_fault_words("T2:u2", ["audit_1"], "column not_a_column not found")
     assert text == ("The recipe is at fault, not an audit step: the place T2:u2 cannot be built (column not_a_column not found). "
                     "The audit step audit_1 cannot be judged because T2:u2 cannot be built. "
-                    "Correct the recipe at T2:u2 (BLUEPRINT, Validate); removing an audit step does not help.")
+                    "Correct the recipe at T2:u2 (Validate in BLUEPRINT, or the person who runs this app); removing an audit step does not help.")
 
 
 def test_several_steps_one_step_and_none_are_worded():

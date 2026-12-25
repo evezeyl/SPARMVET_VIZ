@@ -189,8 +189,8 @@ def test_the_import_reads_only_the_session_part_and_never_opens_the_session(tmp_
     stored = sorted(p.relative_to(manager.root / sid).as_posix() for p in (manager.root / sid).rglob("*") if p.is_file())
     assert not [n for n in stored if n.endswith((".tsv", ".png", ".svg", ".qmd", ".html", ".txt", "effective_run.yaml")) and not n.startswith("data/")], stored
     assert sorted(p.name for p in manager.root.iterdir()) == [sid, "index.json"] or sorted(p.name for p in manager.root.iterdir()) == [sid], "one session folder, no scratch left"
-    assert "imported" in imported_line(manager, sid).lower() or "Imported" in imported_line(manager, sid)
-    assert "press Restore" in imported_line(manager, sid)
+    assert "imported" in imported_line(manager, sid, sessions_offered=True).lower() or "Imported" in imported_line(manager, sid, sessions_offered=True)
+    assert "press Restore" in imported_line(manager, sid, sessions_offered=True)
 
 
 def test_the_event_imported_names_the_export_and_the_hashes_of_its_run_record(tmp_path, monkeypatch):

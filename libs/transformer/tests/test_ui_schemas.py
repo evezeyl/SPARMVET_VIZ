@@ -8,13 +8,16 @@ with params that match their actual spec.get() call signatures.
 Run from project root:
     PYTHONPATH=. .venv/bin/python -m pytest libs/transformer/tests/test_ui_schemas.py -v
 """
+import polars as pl
 import pytest
 
 # Importing transformer.actions runs its __init__.py, which triggers all
 # @register_action decorators and populates ACTION_SCHEMAS.
 import transformer.actions  # noqa: F401
 
-from transformer.actions.base import ACTION_SCHEMAS
+from transformer.actions.base import ACTION_SCHEMAS, AVAILABLE_WRANGLING_ACTIONS
+from utils.errors import TransformationError
+from utils.ui_schema import step_problems
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -125,6 +128,16 @@ class TestParamSignatureAlignment:
     def test_coalesce_writes_its_target(self):
         params = ACTION_SCHEMAS["polars_coalesce"]["params"]
         assert "exprs" in params and params["target_column"]["required"]
+
+    def test_coalesce_has_no_eager_and_refuses_it_with_the_reason(self):
+        """Polars refuses `eager` on the columns of a table, so the form offers it not and the check says why (it used to fail while the table was built)."""
+        schema = ACTION_SCHEMAS["polars_coalesce"]
+        assert "eager" not in schema["params"]
+        spec = {"exprs": ["a", "b"], "target_column": "c", "eager": True}
+        (problem,) = step_problems("polars_coalesce", spec, schema)
+        assert problem.code == "ST03" and "leave it out" in problem.text()
+        with pytest.raises(TransformationError, match="leave it out"):
+            AVAILABLE_WRANGLING_ACTIONS["polars_coalesce"](pl.DataFrame({"a": [1], "b": [2]}).lazy(), dict(spec))
 
     def test_rename_takes_a_mapping(self):
         assert ACTION_SCHEMAS["polars_rename"]["params"]["mapping"]["widget"] == "mapping"

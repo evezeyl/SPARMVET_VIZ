@@ -1328,9 +1328,9 @@
        "width": 960
       },
       "plasmid_by_country": {
-       "width": 960,
        "height": 600,
-       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc"
+       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc",
+       "width": 960
       }
      }
     },
@@ -1347,9 +1347,9 @@
        "width": 960
       },
       "plasmid_by_country": {
-       "width": 960,
        "height": 600,
-       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc"
+       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc",
+       "width": 960
       }
      }
     },
@@ -1504,17 +1504,17 @@
      "pictures": {
       "hamming_scatter": {
        "height": 600,
-       "rgba_sha256": "aa8866435758ecbf28e3dba4e6d091949975249cf334bd16e383f6e7dd71eb2f",
+       "rgba_sha256": "6dfe863913cfac7b2aff33285b8102bd6672ca0c74b8ee5d39e550fa55a3ea6e",
        "width": 960
       },
       "missing_alleles_categories": {
        "height": 600,
-       "rgba_sha256": "e9f2d886573a994a47c7239fcb1638eb70ca75e756970d6c9da30542e24eec86",
+       "rgba_sha256": "a02df7e5e0123144da37bafd5056f2245d45f96c043697df7cac1e06b79d9c9d",
        "width": 960
       },
       "pct_typed": {
        "height": 600,
-       "rgba_sha256": "9e98b1d63949920c069c0d31a6eaec22f6b1efe19b043a3b5e156423b257931d",
+       "rgba_sha256": "a9ce5a2d8b1d21c0b70c63d8f6bd763a7c1c73cfa02b5f9999204ecde23d5814",
        "width": 960
       }
      }

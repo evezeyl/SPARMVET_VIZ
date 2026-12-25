@@ -1455,6 +1455,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-btn.spv-bp-primary { height: 32px; color: #ffffff; background: #345beb !important; border-color: #345beb; }
 .spv-bp-btn.spv-bp-primary:hover { background: #2a4bc4 !important; }
 .spv-bp-btn.spv-bp-danger { height: 32px; color: #000; font-weight: 700; background: #ffc107; border-color: #ffc107; }
+.spv-bp-btn.spv-bp-use { height: auto; min-height: 28px; padding: 4px 10px; text-align: left; }   /* a line of "used in": it may be long, so it wraps */
 .spv-bp-work { display: grid; grid-template-columns: 240px minmax(0, 1fr) 340px; gap: 10px; align-items: start; }
 .spv-bp-screen.spv-bp-left-folded .spv-bp-work { grid-template-columns: 0 minmax(0, 1fr) 340px; }
 .spv-bp-screen.spv-bp-right-folded .spv-bp-work { grid-template-columns: 240px minmax(0, 1fr) 0; }
@@ -1473,6 +1474,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-note { font-size: 0.8rem; color: #1a1a1a; margin: 4px 0; }
 .spv-bp-bad { background: #ffe0e0; color: #d62828; border-radius: 4px; padding: 4px 8px; }
 .spv-bp-shared { background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 6px 10px; margin-bottom: 8px; }
+/* The warning above the Yes of rows of data (item 534): error red on white (5.0 to 1), bold, above the buttons. PROVISIONAL. */
+.spv-bp-warn { background: #ffffff; color: #d62828; font-weight: 700; font-size: 0.85rem; border: 1px solid #d62828; border-radius: 4px; padding: 4px 8px; margin: 6px 0; }
 .spv-bp-step { font-size: 0.8rem; font-weight: 600; }
 .spv-bp-form { border-top: 1px solid #e9ecef; margin-top: 8px; padding-top: 6px; }
 .spv-bp-filecard { border: 1px solid #dee2e6; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }

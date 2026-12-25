@@ -44,7 +44,7 @@ Consumed by: app/handlers/home_theater.py (`_incomplete_at`); app/handlers/audit
 
 # @deps
 # provides: function:check_conditions, function:note_of, class:Note, class:Condition, class:FigureRows, class:NotChecked, function:lookalikes_remaining, function:lookalike_sentence, class:LookAlikes
-# consumes: libs/utils/src/utils/filter_values.py (FilterValueError), libs/utils/src/utils/lineage_walk.py (walk), libs/utils/src/utils/value_variants.py (variant_groups, KINDS, spelled), app/modules/t3_audit_engine.py (_apply_filter_rows, describe_filter)
+# consumes: app/modules/audit_readers.py (worked_out_over_rows), libs/utils/src/utils/filter_values.py (FilterValueError), libs/utils/src/utils/lineage_walk.py (walk), libs/utils/src/utils/value_variants.py (variant_groups, KINDS, spelled), app/modules/t3_audit_engine.py (_apply_filter_rows, describe_filter)
 # consumed_by: app/handlers/home_theater.py (the Note it returns is drawn by app/handlers/audit_stack.py), app/tests/test_incomplete_removal.py
 # doc: .claude/design/home_audit_steps.md (C3), .claude/design/home_guardrails.md
 # @end_deps
@@ -61,6 +61,7 @@ from utils.filter_values import FilterValueError
 from utils.lineage_records import T1, T2, T3, TICK, Start
 from utils.lineage_walk import LineageError, walk
 from utils.recipe_graph import RecipeGraph
+from app.modules.audit_readers import worked_out_over_rows
 from app.modules.t3_audit_engine import _apply_filter_rows, describe_filter
 
 ROW_STEP_TYPES = ("filter_row", "exclusion_row")     # the committed steps that remove rows by a condition
@@ -399,7 +400,9 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
             faults: Tuple[type, ...], written: Sequence[Tuple[str, str]], unread: List[bool]) -> Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]]:
     """(counted, clean, unknown) for the figures without the column: counted when every nearest place with the column still holds rows the condition removes, clean when none does, unknown
     when that cannot be told or when they differ (a count of a join that is not a place of its own: which side it counts is not known). A figure is clean only when, besides, every side its rows come
-    from has the column up to its source, or the step is written on the way: a join can take the column from a side that only adds columns, and the rows of the other side are still counted."""
+    from has the column up to its source, or the step is written on the way: a join can take the column from a side that only adds columns, and the rows of the other side are still counted.
+    And only when it is proved that nothing it is built from was worked out from the rows before they were removed: a step is applied after the steps of its place, so a flag, a count, a rank or
+    a choice of rows made there or before it still knows the removed rows (question 609)."""
     counted: List[str] = []
     clean: List[str] = []
     unknown: List[str] = []
@@ -409,6 +412,21 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
     carried: Dict[str, bool] = {}
     of_graph = set(graph.places())
     applied: Dict[str, str] = dict(written)
+    made_before: Dict[str, bool] = {}
+
+    def stale(plot: str, nearest: Sequence[str]) -> bool:
+        """True when a value of the figure may have been worked out with the rows the step removes: at a place of the step or before it, or before the rows are gone on a part the step does
+        not change (the recipe may have dropped them itself there, after working the value out). `nearest` are the places where the rows are seen to be absent: what is worked out after
+        them cannot hold them."""
+        look = set(graph.lineage_back(f"P:{plot}")) & set(applied)
+        for near in nearest:
+            look.update(p for p in [*graph.lineage_back(near), near] if p in of_graph and not set(graph.lineage_back(p)) & set(applied))
+        for place in look:
+            if place not in made_before:
+                made_before[place] = worked_out_over_rows(graph, place)
+            if made_before[place]:
+                return True
+        return False
 
     def holds(place: str, column: str) -> Optional[bool]:
         if (place, column) not in holding:
@@ -436,7 +454,7 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
     for plot in plots:
         places = _nearest_places(graph, followed, called, plot, place_table, faults, columns_of, on_id, unread)
         states = {holds(place, followed.name(place)) for place in places or ()}
-        if states == {False} and not all([carries(p) for p in graph.parents(f"P:{plot}") if p in of_graph]):
+        if states == {False} and (stale(plot, places) or not all([carries(p) for p in graph.parents(f"P:{plot}") if p in of_graph])):
             states = {None}
         (counted if states == {True} else clean if states == {False} else unknown).append(plot)
     return tuple(counted), tuple(clean), tuple(unknown)

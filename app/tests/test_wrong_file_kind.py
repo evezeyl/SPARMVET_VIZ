@@ -10,6 +10,7 @@ import errno
 import polars as pl
 import pytest
 
+from app.modules.import_switch import Uploads
 from app.modules import data_import_check  # noqa: F401  (the importers of the changed modules load together)
 from app.modules.data_analysis_recipe_validator import data_status_of, data_status_text
 from app.modules.home_data_check import check_data_analysis_recipe_data
@@ -69,7 +70,7 @@ def test_a_machine_fault_is_told_as_a_machine_fault_with_a_suggestion(tmp_path, 
     status = data_status_of(check)
     assert status.faults and not status.wrong and not status.missing and not status.usable
     assert "A file or the machine failed, not your recipe" in status.faults[0] and "reload" in status.faults[0]
-    text = data_status_text("proj", status)
+    text = data_status_text("proj", status, uploads=Uploads(True, True))
     assert "Not read:" in text and "Refused:" not in text and "is refused" not in text
 
 

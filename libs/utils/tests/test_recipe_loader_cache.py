@@ -76,3 +76,15 @@ def test_two_places_that_include_one_file_get_two_separate_values(tmp_path):
     raw, _ = load_recipe(recipe, cache=cache)
     raw["a"]["x"].append(2)
     assert raw["b"] == {"x": [1]} and load_recipe(recipe, cache=cache)[0]["a"] == {"x": [1]}
+
+
+@pytest.mark.parametrize("which", ["main", "include"])
+def test_a_file_that_is_not_utf8_is_named_in_a_plain_problem(tmp_path, which):
+    main = tmp_path / "r.yaml"
+    part = tmp_path / "part.yaml"
+    main.write_text("id: r\nx: !include part.yaml\n", encoding="utf-8")
+    part.write_text("a: 1\n", encoding="utf-8")
+    bad = main if which == "main" else part
+    bad.write_bytes("id: r\nname: café\n".encode("latin-1"))
+    raw, problems = load_recipe(main)
+    assert any(bad.name in p.message and "not UTF-8" in p.message for p in problems), [p.message for p in problems]

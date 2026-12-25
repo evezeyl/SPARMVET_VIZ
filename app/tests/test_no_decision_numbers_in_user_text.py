@@ -128,14 +128,16 @@ def test_no_number_on_a_documentation_page():
 
 
 # The files the app reads and shows as they are: the help of each user space (`home_theater.py`), and per Gallery
-# example its guidance page and its recipe, shown with its comments (`gallery_handlers.py`).
-SHOWN_AS_TEXT = ("app/src/help/*.md", "assets/gallery_data/*/example_meta.md", "assets/gallery_data/*/data_analysis_recipe.yaml")
+# example its guidance page and its recipe, shown with its comments (`gallery_handlers.py`), and the recipes that ship, with their fragments and example-data files.
+SHOWN_AS_TEXT = ("app/src/help/*.md", "assets/gallery_data/*/example_meta.md", "assets/gallery_data/*/data_analysis_recipe.yaml", "testing/recipes/**/*.yaml")
+# The comments of the demo recipe are rewritten in a change of their own; remove this exclusion with it.
+NOT_YET = "1_test_data_ST22_dummy"
 
 
 def test_no_number_in_a_file_the_app_shows_as_text():
     found = []
     for pattern in SHOWN_AS_TEXT:
-        files = sorted(ROOT.glob(pattern))
+        files = sorted(f for f in ROOT.glob(pattern) if not f.relative_to(ROOT).as_posix().startswith(f"testing/recipes/{NOT_YET}"))
         assert files, pattern
         found += [f"{p.relative_to(ROOT).as_posix()}:{hit}" for p in files
                   for hit in page_findings(p.read_text(encoding="utf-8"), developer=False)]

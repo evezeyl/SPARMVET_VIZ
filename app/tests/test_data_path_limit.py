@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.import_switch import Uploads
 from app.modules import example_data_use as edu
 from app.modules import pipeline_data as pd
 from app.modules.orchestrator import DataOrchestrator
@@ -183,6 +184,6 @@ def test_the_refusal_names_data_import_only_when_the_app_has_it(tmp_path, monkey
     (recipes / "tpl.yaml").write_text("id: tpl\n", encoding="utf-8")
     (recipes / "tpl.data.yaml").write_text("recipe_id: tpl\ntables:\n  A:\n    path: /nowhere/at/all/x.tsv\n", encoding="utf-8")
     without = DataOrchestrator(recipes, allowed_data_folders=(recipes,)).no_file_reason("tpl", "A")
-    with_import = DataOrchestrator(recipes, allowed_data_folders=(recipes,), import_offered=True).no_file_reason("tpl", "A")
+    with_import = DataOrchestrator(recipes, allowed_data_folders=(recipes,), uploads=Uploads(True, True)).no_file_reason("tpl", "A")
     assert "ask the person who runs this app to allow its folder" in without and "Data Import" not in without
     assert "load it with Data Import" in with_import and "deployment" not in with_import

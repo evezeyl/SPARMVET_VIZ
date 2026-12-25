@@ -5,10 +5,12 @@ The agent that helps one person write a recipe gets an instruction set in six pa
 1 to 3. the CURATED text (what to return, good practice, data science and statistics): written by hand in `config/ui/agents/recipe_agent.md`;
          it names no action, no plot component and no key list, so it cannot disagree with the registries or the specification;
 4. the recipe structure: every element of `recipe_spec.yaml` with its required and optional keys, the kind of each key, the tiers;
-5. the index: every action the check accepts at this place (name and one-line summary, by category), and the plot components (names, by
-   category) when the place is a plot or `plot_defaults`;
-6. the place: the full entry (description, parameters with kind, required and choices, example) of each action or component that is already at the
-   place or that the person's message names.
+5. the list of what is allowed (D-1913): the actions (name, one-line summary, parameter names with the required ones marked, by category) and the plot
+   components (names, by category). Without a place it holds every action the check accepts in some tier and every component, so that it is the same
+   text for every message; at a place it holds the actions the check accepts there, and the components only at a plot or `plot_defaults`;
+6. the full entry (description, parameters with kind, required and choices, example) of each action or component that is already at the place or
+   that the person's message names. Without a place it is not part of the instructions: `named_details` gives it for the message, at most
+   `MAX_NAMED_DETAILS`, and the caller puts it beside the message, which changes each time.
 
 Parts 4 to 6 are GENERATED, never written by hand: from the specification (`utils.recipe_check.spec`), from the catalogues the checker gets (the
 registries of actions and components, with their one-line `summary`), and from the checker's own rule of where an action may go
@@ -23,9 +25,9 @@ are handed in, so no deployment key or panel field can name the app's part.
 Pure: no Shiny, no disk, no registry import (the catalogues come from the app layer, `app.shared.catalogues.checker_catalogs`).
 
 # @deps
-# provides: function:generated_text, function:structure_part, function:action_index, function:component_index, function:place_detail, function:assemble, function:plain_text, constant:ADDITIONS_HEADING, constant:CURATED_FILE, constant:GENERATED_FILE
+# provides: function:generated_text, function:structure_part, function:action_index, function:component_index, function:place_detail, function:named_details, constant:MAX_NAMED_DETAILS, function:assemble, function:plain_text, constant:ADDITIONS_HEADING, constant:CURATED_FILE, constant:GENERATED_FILE
 # consumes: libs/utils/src/utils/recipe_check.py (spec, actions_at), libs/utils/src/utils/recipe_forms.py (place_engine), libs/utils/src/utils/recipe_tiers.py (schema_bodies, plot_entries, author_steps)
-# consumed_by: libs/blueprint_arch/tests/test_recipe_agent.py, app/tests/test_recipe_agent_instructions.py, assets/scripts/build_recipe_agent_instructions.py
+# consumed_by: app/blueprint/helper_request.py, libs/blueprint_arch/tests/test_recipe_agent.py, app/tests/test_recipe_agent_instructions.py, assets/scripts/build_recipe_agent_instructions.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (section 7.1), .claude/knowledge/decision_ledger.md (D-1138, D-1141, D-1150, D-1154)
 # @end_deps
 """
@@ -41,6 +43,10 @@ from utils.recipe_forms import place_engine
 CURATED_FILE = "recipe_agent.md"
 GENERATED_FILE = "recipe_agent.generated.md"
 ADDITIONS_HEADING = "## Additions (they do not change the rules above)"
+
+# The most full entries given for the names one message writes (the design of the helper, 2.7): half of the entries are under 550 characters and the largest about 2,200, so a message that names
+# every action cannot add the whole registry (about 200,000 characters) to a request. What is left out is said in the text.
+MAX_NAMED_DETAILS = 8
 
 # A place: (element, id, section). element is "schema" or "join" (section "tier1": the steps of the table), "named_t2" (section "tier2") or "named_t3"
 # (section "tier3"): a named place by its own id (D-1463); or "plot" (section "layers": a plot holds no steps, D-1426, only its layers and its theme).
@@ -134,7 +140,7 @@ def _by_category(names: Iterable[str], schemas: Mapping[str, Any]) -> Dict[str, 
 
 def action_index(catalogs: Mapping[str, Any], tier: Optional[str] = None, engine: Optional[str] = None,
                  spec_data: Optional[Mapping[str, Any]] = None) -> str:
-    """Part 5, actions: name and one-line summary, by category.
+    """Part 5, actions: name, one-line summary and parameter names (a `*` marks a required one), by category.
 
     With `tier` and `engine`: the actions the check accepts at that place (`actions_at`), nothing else. Without them: the actions of every place, each
     marked with the tiers it is accepted in when that is not all of them (the committed file, which a person reads). Reads the checker's rule only;
@@ -144,9 +150,9 @@ def action_index(catalogs: Mapping[str, Any], tier: Optional[str] = None, engine
     if tier is not None:
         accepted = set(actions_at(tier, engine, dict(catalogs)))
         names = [name for name in schemas if name in accepted]
-        heading = "## Actions (name and purpose; the detail of those at this place is below)"
+        heading = "## Actions (name, purpose and parameters, * = required; the detail of those at this place is below)"
         return heading + "\n" + _category_lines(names, schemas, {})
-    heading = "## Actions (name and purpose; at a place the app lists only those the check accepts there)"
+    heading = "## Actions (name, purpose and parameters; * = required; [only in ...] = the check accepts it in that tier only)"
     blocks = [heading]
     engines = _data_engines(data)
     for engine_name in engines:
@@ -168,14 +174,21 @@ def _category_lines(names: Sequence[str], schemas: Mapping[str, Any], marks: Map
     for category, group in _by_category(names, schemas).items():
         lines.append(f"### {category}")
         for name in group:
-            lines.append(f"- {name}: {_summary('action', name, schemas[name])}{marks.get(name, '')}")
+            lines.append(f"- {name}: {_summary('action', name, schemas[name])}{marks.get(name, '')}{_parameter_names(schemas[name])}")
     return "\n".join(lines)
 
 
+def _parameter_names(entry: Mapping[str, Any]) -> str:
+    params = entry.get("params") or {}
+    if not params:
+        return " (no parameters)"
+    return " (" + ", ".join(key + ("*" if definition.get("required") else "") for key, definition in params.items()) + ")"
+
+
 def component_index(catalogs: Mapping[str, Any]) -> str:
-    """Part 5, plot components: names only, by category (a plot has 191 of them; the detail of those at the place is part 6)."""
+    """Part 5, plot components: names only, by category (there are over 200; a full entry is part 6)."""
     schemas = catalogs["component_schemas"]
-    lines = ["## Plot components (names, by category; the detail of those at this place is below)"]
+    lines = ["## Plot components (names, by category)"]
     for category, group in _by_category(sorted(schemas), schemas).items():
         for name in group:
             _summary("plot component", name, schemas[name])   # a component with no summary is a fault of the registry, even if the index names it only
@@ -188,11 +201,11 @@ def component_index(catalogs: Mapping[str, Any]) -> str:
 def generated_text(catalogs: Mapping[str, Any], spec_data: Optional[Mapping[str, Any]] = None) -> str:
     """The content of `config/ui/agents/recipe_agent.generated.md`: parts 4 and 5 for every place, so that a person can read them whole."""
     data = spec() if spec_data is None else spec_data
-    header = ("# Recipe agent: the generated parts (structure and index)\n\n"
+    header = ("# Recipe agent: the generated parts (structure and list)\n\n"
               "Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml, the registries of actions and plot components and the "
-              "checker's rule of where an action may go. Do not edit it by hand: change the source and run the script. At a place the app sends the "
-              "structure, the actions the check accepts at that place, the plot components only at a plot, and the full entry of the actions and "
-              "components that are at the place or that the person names.")
+              "checker's rule of where an action may go. Do not edit it by hand: change the source and run the script. With each question the app "
+              "sends this structure and this list, the same for every message, and the full entry of the actions and components that the person's "
+              "message names.")
     return "\n\n".join([header, structure_part(data), action_index(catalogs, spec_data=data), component_index(catalogs)]) + "\n"
 
 
@@ -360,13 +373,28 @@ def place_detail(catalogs: Mapping[str, Any], recipe: Any = None, place: Optiona
     return "\n\n".join(blocks)
 
 
+def named_details(catalogs: Mapping[str, Any], message: str) -> str:
+    """The full entry of each action and component the message writes, in the order it writes them, at most `MAX_NAMED_DETAILS`; "" when it names
+    none. For a request without a place: it changes with the message, so it is not part of the instructions."""
+    actions, components = catalogs["actions"], catalogs["component_schemas"]
+    named = sorted(_named_in(message, [*actions, *components]), key=lambda name: (re.search(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])",
+                                                                                           message).start(), name))
+    blocks = [_detail("action", name, actions[name]) if name in actions else _detail("plot component", name, components[name])
+              for name in named[:MAX_NAMED_DETAILS]]
+    if len(named) > MAX_NAMED_DETAILS:
+        blocks.append(f"The message names {len(named)}; only the first {MAX_NAMED_DETAILS} are given in full. "
+                      f"Not given: {', '.join(named[MAX_NAMED_DETAILS:])}.")
+    return "\n\n".join(blocks)
+
+
 # ---------------------------------------------------------------- the assembly
 
 def assemble(curated: str, catalogs: Mapping[str, Any], *, recipe: Any = None, place: Optional[Place] = None, message: str = "",
              additions: Sequence[str] = ()) -> str:
-    """The whole instruction set for one call: the curated text, the structure, the index of the place, the detail of the place, then the additions.
+    """The whole instruction set for one call: the curated text, the structure, the list of what is allowed, the detail of the place, then the additions.
 
-    `place` is None when the person edits something that holds no steps and no layers: the instructions then hold the curated text and the structure.
+    Without a `place` (the Claude tab gives none) the list holds every action and component and nothing depends on `message`, so the text is the same
+    for every message and every recipe (`named_details` gives what the message names). With a place the list and the detail are those of the place.
     The app's part (everything before the additions) does not depend on `additions`; an addition is placed after it, whatever it says, under a heading
     that says it does not change the rules above (D-1150)."""
     if not str(curated).strip():
@@ -374,6 +402,8 @@ def assemble(curated: str, catalogs: Mapping[str, Any], *, recipe: Any = None, p
     data = spec()
     _check_place(recipe, place)
     parts = [str(curated).strip(), structure_part(data)]
+    if place is None:
+        parts += [action_index(catalogs, spec_data=data), component_index(catalogs)]
     if _is_step_place(place):
         parts.append(action_index(catalogs, place[2], place_engine(recipe, place), spec_data=data))
     if _is_layer_place(place):
