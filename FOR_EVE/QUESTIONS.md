@@ -1521,6 +1521,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **593 (2026-12-25) Import bundle where there is no Session panel (coordinator 89, part 1).** Her answer: A, the import is switched off in the simple exploration setup (`pipeline-exploration-simple`), as in the demo setups. [Reading of the questions session, flagged: the session zip import of that setup is switched off too, its control being on the missing panel; the tables that list the flags are updated.]
 
+**594 (2026-12-25) The button that starts a new session where data cannot be uploaded (coordinator 89, part 2). Question 89 is complete.** Her answer: C, the button stays where the recipe has example data and is hidden where there are none, with words that fit. A user who may upload metadata must be able to do it, also in a new session. Her point to check: when the example data are updated, a new session then starts from them. [Checked by the questions session in the design, not run: yes, a session keeps its own copy of the files, and a new session takes the example files as they are then.]
+
 
 
 
