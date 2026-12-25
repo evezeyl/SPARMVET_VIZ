@@ -2,7 +2,8 @@
 
 The records of the form before `from:` are frozen in `app/tests/golden/s0_old_form/`; `assets/scripts/golden_vs_s0.py` builds the same records from the
 recipes as they are now and compares them by the reviewed mapping. This test runs that comparison on the tables and the Gallery (the plot and component
-pictures are drawn by `test_golden_s0b_pictures.py`, compared with its own file, and its file is compared here with the frozen S0b one by name), and proves
+pictures are drawn by `test_golden_s0b_pictures.py`, compared with its own file, and its file is compared here with the frozen S0b one by name). A recipe whose data
+changed is not compared any more (item 529; `golden_vs_s0.LEFT_OUT`); every other one is. It proves
 that the comparison can fail: a dropped plot, a dropped table, a changed step and a changed picture are each a difference.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_golden_vs_s0.py -q
@@ -109,10 +110,37 @@ def test_a_dropped_plot_a_dropped_table_and_a_dropped_recipe_are_differences(old
     del rec["plots"]["mlst_bar"]
     del rec["reads"]["year_distribution"]
     del rec["t1"]["ResFinder"]
-    del broken["baseline"]["recipes"]["cgmlst_hamming"]
+    del broken["baseline"]["recipes"]["figshare_integration"]
     lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
     text = "\n".join(lines)
-    assert "plot mlst_bar" in text and "year_distribution" in text and "T1 of ResFinder" in text and "cgmlst_hamming: recipe of S0 not built" in text
+    assert "plot mlst_bar" in text and "year_distribution" in text and "T1 of ResFinder" in text and "figshare_integration: recipe of S0 not built" in text
+
+
+def _recorded(old):
+    """{"<set> <recipe id>": (set, recipe id)} of every recipe that S0 recorded."""
+    sets = {"testing/recipes": old["baseline"]["recipes"], **{name: body["recipes"] for name, body in old["from_s0_golden"]["sets"].items()}}
+    return {f"{name} {rid}": (name, rid) for name, recipes in sets.items() for rid in recipes}
+
+
+def test_every_recipe_that_is_not_left_out_by_name_is_still_compared(old, mapping, found):
+    recorded = _recorded(old)
+    assert set(gate.LEFT_OUT) <= set(recorded), "a name in LEFT_OUT that S0 does not hold leaves nothing out"
+    assert all(why.strip() for why in gate.LEFT_OUT.values())
+    for label, (set_name, rid) in recorded.items():
+        broken = copy.deepcopy(found)
+        recipes = broken["baseline"]["recipes"] if set_name == "testing/recipes" else broken["s0"]["sets"][set_name]["recipes"]
+        del recipes[rid]
+        lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+        assert lines == ([] if label in gate.LEFT_OUT else [f"{label}: recipe of S0 not built now"]), label
+
+
+def test_every_picture_set_recipe_that_is_not_left_out_is_still_compared(old):
+    for set_name, body in old["from_s0b_pictures"]["sets"].items():
+        for rid in body["recipes"]:
+            broken = copy.deepcopy(old["from_s0b_pictures"])
+            del broken["sets"][set_name]["recipes"][rid]
+            lines = gate.compare_pictures(old["from_s0b_pictures"], broken, {})
+            assert bool(lines) == (f"{set_name} {rid}" not in gate.LEFT_OUT), (set_name, rid)
 
 
 def test_a_changed_table_and_a_changed_place_are_differences(old, mapping, found):
