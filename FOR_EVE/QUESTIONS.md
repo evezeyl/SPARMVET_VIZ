@@ -1499,6 +1499,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **582 (2026-12-25) What comes first after a step is added (coordinator 86, part 3).** Her answer: B, the new step first, then the note on the removed samples.
 
+**583 (2026-12-25) How long the folds of the right panel are remembered (coordinator 86, part 4).** Her answer: A, until the page is closed, not saved in the session.
+
 
 
 
