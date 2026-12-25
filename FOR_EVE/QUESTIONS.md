@@ -1485,6 +1485,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **575 (2026-12-25) Weights that a part of a figure ignores (coordinator 82).** Her answer: what the libraries cannot do in a scientifically correct way is either done correctly or not allowed. READING, flagged: this is choice A for now, a weight is refused for the summary point, the cumulative curve, the Q-Q comparison and the ellipse, with a message that says what works.
 
+**576 (2026-12-25) Search for settings that are silently ignored.** Her answer: A, one systematic check of every part of a figure, each case then done correctly or refused. No release is planned yet: the app is to be fixed as much as possible before the next release is planned.
+
 
 
 
