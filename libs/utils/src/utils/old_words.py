@@ -21,6 +21,7 @@ Pure: resolved recipes (dictionaries) and the guide's text in, plain records out
 from __future__ import annotations
 
 import ast
+import functools
 import hashlib
 import json
 import re
@@ -50,6 +51,7 @@ class Finding:
     sentence: str
     word: str
     key: str
+    line: int = 0           # the line of the guide (from 1); not part of the key, so a finding stays the same when lines are added above it
 
 
 def recipe_mark(raw: Any) -> str:
@@ -57,27 +59,44 @@ def recipe_mark(raw: Any) -> str:
     return hashlib.sha256(json.dumps(raw, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
-def old_words(earlier: Sequence[Any], current: Any, guide: str = "") -> Tuple[Finding, ...]:
-    """Every text that may still say a value one of the `earlier` recipes had and the `current` one has less often, in the order of the recipe, the guide last."""
+def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optional[dict] = None) -> Tuple[Finding, ...]:
+    """Every text that may still say a value one of the `earlier` recipes had and the `current` one has less often, in the order of the recipe, the guide last.
+
+    A number is judged per place and per argument: it counts as old in a place when the place holds it less often, or when an argument (or a comparison in a formula) that is still there holds
+    another number in its stead (so that two limits that were swapped are both found). A place that is gone is judged by the whole recipe. `memo` keeps what was read of an earlier state, for a
+    caller that hands the same dictionaries again."""
     if not earlier or not isinstance(current, dict):
         return ()
     graph = _graph(current)
-    now = _values(current, graph)
+    now, now_at = _values(current, graph)
     now_all = _total(now)
     present = {text for kind, text in now_all if kind == WORD} | set(_names(current))
-    numbers: Dict[str, Set[str]] = {}                          # number -> places where it was held more often
+    numbers: Dict[str, Set[str]] = {}                          # number -> places where it was held and is no longer
     words: Set[str] = set()
+    memo = {} if memo is None else memo
     for before in earlier:
         if not isinstance(before, dict):
             continue
-        held = _values(before, _graph(before))
-        total = _total(held)
+        if id(before) not in memo:
+            held, held_at = _values(before, _graph(before))
+            memo[id(before)] = (before, held, held_at, _total(held))
+        _, held, held_at, total = memo[id(before)]
         for node, counter in held.items():
             for (kind, text), count in counter.items():
-                if kind == NUMBER and count > now.get(node, Counter())[(kind, text)] and total[(kind, text)] > now_all[(kind, text)]:
+                if kind == WORD:
+                    if text not in present:
+                        words.add(text)
+                elif node not in now:
+                    if total[(kind, text)] > now_all[(kind, text)]:
+                        numbers.setdefault(text, set()).add(node)
+                elif count > now[node][(kind, text)]:
                     numbers.setdefault(text, set()).add(node)
-                elif kind == WORD and text not in present:
-                    words.add(text)
+        for node, counter in held_at.items():
+            current_at = now_at.get(node, Counter())
+            arguments = {argument for argument, _ in current_at}
+            for (argument, text), count in counter.items():
+                if argument in arguments and count > current_at[(argument, text)]:
+                    numbers.setdefault(text, set()).add(node)
     if not numbers and not words:
         return ()
 
@@ -94,11 +113,11 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "") -> Tuple[Fi
     findings: List[Finding] = []
     seen: Set[str] = set()
 
-    def add(node: str, field: str, sentence: str, word: str) -> None:
+    def add(node: str, field: str, sentence: str, word: str, line: int = 0) -> None:
         key = hashlib.sha256("\x00".join((node, field, sentence, word)).encode("utf-8")).hexdigest()[:20]
         if key not in seen:
             seen.add(key)
-            findings.append(Finding(node, field, sentence, word, key))
+            findings.append(Finding(node, field, sentence, word, key, line))
 
     def read(node: str, field: str, text: str, wanted: Iterable[str]) -> None:
         for sentence in _sentences(text):
@@ -114,10 +133,10 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "") -> Tuple[Fi
         read(node, field, text, sorted(wanted))
 
     in_guide = sorted(words) + sorted(n for n in numbers if len(n.split(".")[0].lstrip("-")) > 1 or "." in n)
-    for heading, sentence in _guide_sentences(guide):
+    for line, heading, sentence in _guide_sentences(guide):
         for word in in_guide:
             if _says(sentence, word, present):
-                add("guide", heading, sentence, word)
+                add("guide", heading, sentence, word, line)
     return tuple(findings)
 
 
@@ -134,67 +153,119 @@ def _number(value: float) -> str:
     return str(int(value)) if float(value).is_integer() else repr(float(value))
 
 
-def _tokens(value: Any, found: Counter) -> None:
-    """The numbers and texts an argument holds; a formula gives the constants it holds, not its own text."""
-    if isinstance(value, bool) or value is None:
-        return
-    if isinstance(value, (int, float)):
+@functools.lru_cache(maxsize=4096)
+def _read_formula(text: str) -> Optional[Tuple[Tuple[Tuple[float, str], ...], Tuple[str, ...]]]:
+    """((number, what it stands in), ...) and the texts of one formula, None when it does not parse. What a number stands in is the nearest comparison or call around it with every number
+    blanked, and which of its numbers it is. The same formula is read in every state of a recipe, so it is read once."""
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    constants: List[Tuple[ast.Constant, Any]] = []
+    around: List[Tuple[ast.AST, List[ast.Constant]]] = []
+    for node in ast.walk(tree):                                 # breadth first: a nearer comparison or call comes later and wins
+        if isinstance(node, ast.Constant):
+            constants.append((node, node.value))
+        elif isinstance(node, (ast.Compare, ast.Call)):
+            around.append((node, [n for n in ast.walk(node) if isinstance(n, ast.Constant) and _is_number(n.value)]))
+    for node, value in constants:
+        if _is_number(value):
+            node.value = "?"
+    inside: Dict[int, str] = {}
+    for node, numbers in around:
+        shape = ast.unparse(node)
+        for place, number in enumerate(numbers):
+            inside[id(number)] = f"{shape} #{place}"
+    numbers_found = tuple((value, inside.get(id(node), "")) for node, value in constants if _is_number(value))
+    words = tuple(v for _, v in constants if isinstance(v, str) and "{" not in v and "\n" not in v and len(v) >= 2)      # a label format is not a category
+    return numbers_found, words
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+class _Held:
+    """What one place holds: the numbers and texts (`found`), and each number with the argument it stands in (`at`)."""
+
+    def __init__(self) -> None:
+        self.found: Counter = Counter()
+        self.at: Counter = Counter()
+
+    def number(self, value: float, argument: str) -> None:
         if value == value and abs(value) != float("inf") and value not in _NOT_SEARCHED:
-            found[(NUMBER, _number(value))] += 1
-    elif isinstance(value, str):
-        if "pl." in value or "cs." in value:
-            try:
-                tree = ast.parse(value.strip(), mode="eval")
-            except (SyntaxError, ValueError, RecursionError):
-                found.update((NUMBER, n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", value) if float(n) not in _NOT_SEARCHED)
-                return
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Constant):
-                    constant = node.value
-                    if isinstance(constant, str) and ("{" in constant or "\n" in constant):
-                        continue                                     # a label format, not a category
-                    _tokens(constant, found)
-        elif len(value) >= 2:
-            found[(WORD, value)] += 1
-    elif isinstance(value, Mapping):
-        for key, item in value.items():
-            if key in _NOT_A_VALUE:
-                continue
-            if isinstance(key, str) and len(key) >= 2:
-                found[(WORD, key)] += 1
-            _tokens(item, found)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            _tokens(item, found)
+            self.found[(NUMBER, _number(value))] += 1
+            self.at[(argument, _number(value))] += 1
+
+    def formula(self, text: str, argument: str) -> None:
+        read = _read_formula(text)
+        if read is None:
+            for number in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", text):
+                self.number(float(number), argument)
+            return
+        numbers, held = read
+        for value, shape in numbers:
+            self.number(value, f"{argument} {shape}")
+        for value in held:
+            self.found[(WORD, value)] += 1
+
+    def take(self, value: Any, argument: str) -> None:
+        """The numbers and texts an argument holds; a formula gives the constants it holds, not its own text."""
+        if isinstance(value, bool) or value is None:
+            return
+        if isinstance(value, (int, float)):
+            self.number(value, argument)
+        elif isinstance(value, str):
+            if "pl." in value or "cs." in value:
+                self.formula(value, argument)
+            elif len(value) >= 2:
+                self.found[(WORD, value)] += 1
+        elif isinstance(value, Mapping):
+            for key, item in value.items():
+                if key in _NOT_A_VALUE:
+                    continue
+                if isinstance(key, str) and len(key) >= 2:
+                    self.found[(WORD, key)] += 1
+                self.take(item, f"{argument}.{key}")
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                self.take(item, argument)
 
 
-def _step_tokens(step: Any, found: Counter) -> None:
+def _plain(value: Any) -> bool:
+    return isinstance(value, str) and "pl." not in value and "cs." not in value
+
+
+def _take_step(step: Any, held: _Held) -> None:
     if not isinstance(step, Mapping):
         return
+    # what tells one step from another: its action, its operator and the names it is given
+    named = [f"{k}={v}" for k, v in sorted(step.items(), key=lambda i: str(i[0])) if k not in _NOT_A_VALUE and (_plain(v) or (isinstance(v, list) and all(map(_plain, v))))]
+    base = f"{step.get('action')} {step.get('op', '')} {' '.join(named)}"
     for key, item in step.items():
         if key not in _NOT_A_VALUE:
-            _tokens(item, found)
+            held.take(item, f"{base} {key}")
 
 
-def _values(raw: Any, graph: Optional[RecipeGraph]) -> Dict[str, Counter]:
-    """{place: the numbers and texts of its logic}."""
-    out: Dict[str, Counter] = {}
+def _values(raw: Any, graph: Optional[RecipeGraph]) -> Tuple[Dict[str, Counter], Dict[str, Counter]]:
+    """({place: the numbers and texts of its logic}, {place: (argument, number)})."""
+    places: Dict[str, _Held] = {}
     if graph is None:
-        whole = out[_WHOLE] = Counter()
-        _tokens({k: v for k, v in raw.items() if k not in ("info", "analysis_groups")}, whole)
-        return out
-    plots = recipe_tiers.plot_entries(raw)
-    for node_id in graph.nodes():
-        node = graph.node(node_id)
-        found = out[node_id] = Counter()
-        if node.kind == "P":
-            entry = plots.get(node.name) or {}
-            for key in ("mapping", "facet_by", "filters"):
-                _tokens(entry.get(key), found)
-            continue
-        for step in node.steps:
-            _step_tokens(step, found)
-    return out
+        places[_WHOLE] = _Held()
+        places[_WHOLE].take({k: v for k, v in raw.items() if k not in ("info", "analysis_groups")}, "")
+    else:
+        plots = recipe_tiers.plot_entries(raw)
+        for node_id in graph.nodes():
+            node = graph.node(node_id)
+            held = places[node_id] = _Held()
+            if node.kind == "P":
+                entry = plots.get(node.name) or {}
+                for key in ("mapping", "facet_by", "filters"):
+                    held.take(entry.get(key), key)
+                continue
+            for step in node.steps:
+                _take_step(step, held)
+    return {n: h.found for n, h in places.items()}, {n: h.at for n, h in places.items()}
 
 
 def _total(held: Dict[str, Counter]) -> Counter:
@@ -279,14 +350,14 @@ def _sentences(text: str) -> Iterable[str]:
                 yield sentence.strip()
 
 
-def _guide_sentences(guide: str) -> Iterable[Tuple[str, str]]:
+def _guide_sentences(guide: str) -> Iterable[Tuple[int, str, str]]:
     heading = ""
-    for line in guide.split("\n"):
+    for number, line in enumerate(guide.split("\n"), start=1):
         bare = line.strip()
         if bare.startswith("#"):
             heading = bare.lstrip("#").strip()
         for sentence in _sentences(bare.lstrip("#>-*| ").replace("**", "")):
-            yield heading, sentence
+            yield number, heading, sentence
 
 
 def _says(sentence: str, word: str, present: Set[str]) -> bool:

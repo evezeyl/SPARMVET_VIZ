@@ -10,7 +10,7 @@ comes after is found by name only. A list that misses something without a word l
 Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engine, no data. What a step does to the names is read from `utils.step_effects` (one place for action names).
 
 # @deps
-# provides: class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
+# provides: class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables)
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
@@ -30,10 +30,12 @@ from utils.plot_text_check import FACET_PARAMETERS, facet_variables
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
 # How a column is used.
-NAME, FORMULA, PATTERN, ALL, KEY, FIGURE, LABEL, WRITTEN = "name", "formula", "pattern", "all", "key", "figure", "label", "written"
+NAME, FORMULA, PATTERN, ALL, KEY, FIGURE, LABEL, WRITTEN, MADE = "name", "formula", "pattern", "all", "key", "figure", "label", "written", "made"
 
 # Functions of `pl` whose text arguments are values, not column names; every other text argument of a `pl` function names a column.
 _PL_VALUE_FUNCTIONS = ("lit",)
+# Functions of `pl` that take columns without naming them when they are given no name: by type (`pl.col(pl.Float64)`) or by position.
+_PL_UNNAMED_FUNCTIONS = ("col", "first", "last", "nth")
 # Methods whose text arguments name columns.
 _COLUMN_METHODS = ("over", "sort_by", "then", "otherwise", "top_k_by", "bottom_k_by")
 # Methods (and namespaces) whose text arguments are values or new names.
@@ -108,6 +110,8 @@ def formula_refs(text: str) -> Tuple[Set[str], Set[str], bool, List[str]]:
             of_pl = len(chain) == 2 and chain[0] == "pl"
             if chain[:1] == ["cs"] or (of_pl and chain[1] in ("all", "exclude")) or (chain[:2] == ["pl", "selectors"]):
                 everything = True
+            if of_pl and chain[1] in _PL_UNNAMED_FUNCTIONS and not any(True for a in arguments for _ in _texts(a)):
+                everything = True
             namespace = node.func.value.attr if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Attribute) else ""
             takes_columns = (of_pl and chain[1] not in _PL_VALUE_FUNCTIONS) or method in _COLUMN_METHODS
             holds_value = (of_pl and chain[1] in _PL_VALUE_FUNCTIONS) or method in _VALUE_METHODS or namespace in _VALUE_NAMESPACES
@@ -143,6 +147,14 @@ class ColumnUses:
     uses: Tuple[Use, ...]
     cannot_follow: Tuple[str, ...] = ()
     by_name: bool = False
+    made: Tuple[Use, ...] = ()           # the steps that make the column: said beside the list, not counted as uses
+
+
+def whole_table_actions(schemas: Mapping[str, Mapping]) -> frozenset:
+    """The actions that replace every column by one value computed from it, read from the action registry's forms (`app.shared.catalogues.action_schemas()`): the category is aggregation and
+    the form asks for no column. No list of names is typed here, so a new summary of that category is known at once."""
+    return frozenset(name for name, form in schemas.items()
+                     if form.get("category") == "aggregation" and not any(p.get("widget") in ("column_selector", "mapping") for p in (form.get("params") or {}).values()))
 
 
 @dataclass(frozen=True)
@@ -167,12 +179,15 @@ class _Table:
 class RecipeUses:
     """The uses of every column and place of one recipe (a resolved recipe). `problem` is a sentence when the recipe cannot be read as connected places; then nothing is listed."""
 
-    def __init__(self, raw: Any) -> None:
+    def __init__(self, raw: Any, whole_table: Iterable[str]) -> None:
+        """`whole_table`: the actions that take every column (`whole_table_actions` of the registry's forms)."""
+        self.whole_table = frozenset(whole_table)
         self.raw = raw
         self.problem = ""
         self.graph: Optional[RecipeGraph] = None
         self._parent: List[int] = []                                            # union-find over column identities
         self._uses: List[Tuple[int, Use]] = []
+        self._made: List[Tuple[int, Use]] = []
         self._notes: Dict[int, List[str]] = {}
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
         self._end: Dict[str, _Table] = {}
@@ -267,10 +282,17 @@ class RecipeUses:
 
     def _step(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> _Table:
         action = step.get("action") if isinstance(step.get("action"), str) else ""
+        if not action:
+            self._note(table.names.values(), f"Step {number} of {node_id.partition(':')[2]} has no action name the app can read; what comes after is found by name only.")
+            table.open = True
+            return table
         flow = step_effects.flow_of(step, tuple(table.names))
         if flow.join:
             return self._join(node_id, scope, number, step, table)
         self._reads(node_id, scope, number, step, table)
+        if action in self.whole_table:
+            for name in table.names:
+                self._use(table.names[name], Use(node_id, number, action, ALL, name))
         written = step_effects.written_names(step)
         if flow.lost:
             where = f"From step {number} ({action}) of {node_id.partition(':')[2]} on, the app cannot follow every column: {flow.lost}. What comes after is found by name only."
@@ -291,6 +313,7 @@ class RecipeUses:
             old = table.names.get(name)
             if old is None:
                 after.names[name] = self._new(name)
+                self._made.append((after.names[name], Use(node_id, number, action, MADE, name)))
             else:
                 after.names[name] = old
                 if name not in written:                                        # a formula writes a column that is there: it is computed again
@@ -448,7 +471,8 @@ class RecipeUses:
         if by_name:
             notes.append(f"The app cannot say from the recipe where the column {name} of this place comes from: every column called {name} is listed.")
         order = {nid: i for i, nid in enumerate(self.graph.nodes())}
-        return ColumnUses(tuple(sorted(uses, key=lambda u: (order.get(u.node, len(order)), u.step or 0))), tuple(notes), by_name)
+        made = tuple(dict.fromkeys(use for ident, use in self._made if self._find(ident) in wanted))
+        return ColumnUses(tuple(sorted(uses, key=lambda u: (order.get(u.node, len(order)), u.step or 0))), tuple(notes), by_name, made)
 
     def place(self, node_id: str) -> Tuple[PlaceReader, ...]:
         """The places that read the place `node_id` directly (a source file: what reads its tier 1)."""

@@ -15,9 +15,16 @@ import pytest
 
 from utils import recipe_tiers
 from utils.recipe_loader import load_recipe
-from utils.recipe_uses import ALL, FIGURE, FORMULA, KEY, NAME, RecipeUses, WRITTEN, formula_refs
+from utils.recipe_uses import ALL, FIGURE, FORMULA, KEY, NAME, MADE, RecipeUses, WRITTEN, formula_refs
 
 ROOT = Path(__file__).resolve().parents[3]
+
+# the whole-table summaries come from the action registry in the app (tested there); here two of them stand for the kind
+WHOLE = ("polars_sum", "polars_max")
+
+
+def _uses(raw):
+    return RecipeUses(raw, WHOLE)
 
 
 def _recipe(t1, *, other=None, joins=None, plots=None):
@@ -39,7 +46,7 @@ def _at(uses, node, name):
 
 def test_a_column_read_inside_a_formula_is_listed_and_marked():
     raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"ok": "pl.col('identity') >= 90"}}])
-    found = _at(RecipeUses(raw), "DS:main", "identity")
+    found = _at(_uses(raw), "DS:main", "identity")
     assert [(u.node, u.step, u.how, u.makes) for u in found.uses] == [("T1:main", 1, FORMULA, ("ok",))]
     assert not found.cannot_follow
 
@@ -53,41 +60,41 @@ def test_formula_refs_tells_values_from_columns():
 def test_a_column_is_followed_through_a_rename_into_a_figure():
     raw = _recipe([{"action": "polars_rename", "mapping": {"gene": "locus"}}],
                   plots={"p": {"ui_label": "P", "from": "main", "mapping": {"x": "locus"}, "layers": [{"name": "plotnine_geom_bar"}]}})
-    found = _at(RecipeUses(raw), "DS:main", "gene")
+    found = _at(_uses(raw), "DS:main", "gene")
     assert [(u.node, u.how, u.name) for u in found.uses] == [("T1:main", NAME, "gene"), ("P:p", FIGURE, "locus")]
 
 
 def test_a_same_named_column_of_another_table_is_another_column_until_a_join_key_ties_them():
     other = [{"action": "polars_sort", "by": ["gene"]}]
     mine = [{"action": "polars_sort", "by": ["sample"]}]
-    assert not _at(RecipeUses(_recipe(mine, other=other)), "DS:main", "gene").uses
+    assert not _at(_uses(_recipe(mine, other=other)), "DS:main", "gene").uses
     joins = {"j": {"from": ["main", "ref"], "tier1": {"steps": [
         {"action": "polars_join", "right_ingredient": "ref", "left_on": ["gene"], "right_on": ["name"], "how": "left"}]}}}
-    found = _at(RecipeUses(_recipe([], other=[{"action": "polars_sort", "by": ["name"]}], joins=joins)), "DS:main", "gene")
+    found = _at(_uses(_recipe([], other=[{"action": "polars_sort", "by": ["name"]}], joins=joins)), "DS:main", "gene")
     assert {(u.node, u.how, u.name) for u in found.uses} == {("T1:ref", NAME, "name"), ("T1:j", KEY, "gene"), ("T1:j", KEY, "name")}
 
 
 def test_a_step_that_reads_and_writes_a_column_is_one_line_and_an_overwrite_is_listed():
     raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"gene": "pl.col('gene').str.strip_chars()"}},
                    {"action": "polars_with_columns", "named_exprs": {"identity": "pl.lit('x')"}}])
-    uses = RecipeUses(raw)
+    uses = _uses(raw)
     assert [(u.step, u.how) for u in _at(uses, "DS:main", "gene").uses] == [(1, FORMULA)]
     assert [(u.step, u.how) for u in _at(uses, "DS:main", "identity").uses] == [(2, WRITTEN)]
 
 
 def test_a_step_that_takes_every_column_lists_every_column():
     raw = _recipe([{"action": "polars_unique", "keep": "first", "maintain_order": True}])
-    assert [u.how for u in _at(RecipeUses(raw), "DS:main", "gene").uses] == [ALL]
+    assert [u.how for u in _at(_uses(raw), "DS:main", "gene").uses] == [ALL]
 
 
 def test_what_cannot_be_followed_is_said():
     raw = _recipe([{"action": "polars_pivot", "on": "gene", "values": "identity", "index": ["sample"], "aggregate_function": "first"}])
-    found = _at(RecipeUses(raw), "DS:main", "sample")
+    found = _at(_uses(raw), "DS:main", "sample")
     assert found.cannot_follow and "pivot" in found.cannot_follow[0]
 
 
 def test_a_recipe_that_cannot_be_read_as_places_lists_nothing_and_says_so():
-    uses = RecipeUses({"data_schemas": {"a": {"tier2": {"x": {"from": "nowhere", "steps": []}}}}})
+    uses = _uses({"data_schemas": {"a": {"tier2": {"x": {"from": "nowhere", "steps": []}}}}})
     assert uses.problem and uses.column("DS:a", "x").cannot_follow == (uses.problem,)
 
 
@@ -139,7 +146,7 @@ def test_every_use_counted_by_text_is_in_the_list(path):
     raw, _ = load_recipe(path, include_root=ROOT)
     if raw is None or not raw.get("data_schemas"):
         pytest.skip("not a recipe")
-    uses = RecipeUses(raw)
+    uses = _uses(raw)
     assert not uses.problem, uses.problem
     names = {str(n) for body in recipe_tiers.schema_bodies(raw).values() for n in (body.get("input_fields") or {})}
     names |= {c for node in uses.graph.nodes() for c in uses.columns_at(node)}
@@ -158,3 +165,32 @@ def test_every_use_counted_by_text_is_in_the_list(path):
                 if (node_id, number, name) not in listed and name not in unsure:
                     missing.append((node_id, number, step.get("action"), name))
     assert not missing, missing
+
+
+@pytest.mark.parametrize("formula", ["pl.col(pl.Float64).round(1)", "pl.col(pl.String, pl.Boolean)", "pl.first()", "pl.last()", "pl.nth(2)", "pl.col(dtype)"])
+def test_a_formula_that_takes_columns_without_naming_them_lists_every_column(formula):
+    assert formula_refs(formula)[2] is True
+
+
+@pytest.mark.parametrize("formula", ["pl.col('gene')", "pl.first('gene')", "pl.col(['gene', 'sample'])", "pl.col(name='gene')", "pl.lit(3)"])
+def test_a_formula_that_names_its_columns_does_not_take_every_column(formula):
+    assert formula_refs(formula)[2] is False
+
+
+def test_a_summary_of_the_whole_table_takes_every_column():
+    for action in WHOLE:
+        uses = _uses(_recipe([{"action": action}]))
+        for name in ("gene", "sample"):
+            assert [(u.how, u.action) for u in _at(uses, "DS:main", name).uses] == [(ALL, action)], (action, name)
+
+
+def test_the_step_that_makes_a_column_is_said_apart_and_not_counted_as_a_use():
+    uses = _uses(_recipe([{"action": "polars_with_columns", "named_exprs": {"made": "pl.col('gene')"}}, {"action": "polars_sort", "by": ["made"]}]))
+    found = _at(uses, "DS:main", "made")
+    assert [(u.how, u.step) for u in found.made] == [(MADE, 1)]
+    assert [u.step for u in found.uses] == [2]
+
+
+def test_an_action_that_is_not_one_name_gives_no_crash_and_is_said():
+    uses = _uses(_recipe([{"action": ["polars_sort"], "by": ["gene"]}]))
+    assert any("no action name" in note for note in _at(uses, "DS:main", "gene").cannot_follow)

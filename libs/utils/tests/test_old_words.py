@@ -9,6 +9,8 @@
 """
 import copy
 
+import pytest
+
 from utils.old_words import old_words, recipe_mark
 
 
@@ -83,3 +85,39 @@ def test_the_key_of_a_finding_changes_with_its_sentence_only():
 
 def test_the_mark_of_a_recipe_changes_with_the_recipe():
     assert recipe_mark(_recipe(90)) == recipe_mark(_recipe(90)) != recipe_mark(_recipe(91))
+
+
+def _limits(first, second, *, in_one_formula=False):
+    steps = ([{"action": "modif_filter", "column": "identity", "op": "ge", "value": first, "comment": f"Keeps identity {first}."},
+              {"action": "modif_filter", "column": "coverage", "op": "ge", "value": second}] if not in_one_formula else
+             [{"action": "polars_remove", "predicates": f"(pl.col('identity') < {first}) | (pl.col('coverage') < {second})", "comment": "Limits 90 and 80."}])
+    return {"info": {"ui_label": "R", "description": "At 90 identity and 80 coverage."}, "data_schemas": {"hits": {"input_fields": {"identity": {"type": "Float64"}}, "tier1": {"steps": steps}}}}
+
+
+def test_a_later_change_of_another_place_does_not_make_the_list_of_an_earlier_one_go_away():
+    def recipe(first, second):
+        made = _limits(first, 1)
+        made["data_schemas"]["other"] = _limits(second, 1)["data_schemas"]["hits"]
+        made["info"]["description"] = "At 90 in one and 80 in the other."
+        return made
+    found = old_words([recipe(90, 80), recipe(95, 80)], recipe(95, 90))
+    assert {f.word for f in found} == {"90", "80"}
+    assert ("info", "description", "90") in [(f.node, f.field, f.word) for f in found]
+
+
+@pytest.mark.parametrize("in_one_formula", [False, True])
+def test_two_limits_that_were_swapped_are_both_listed(in_one_formula):
+    found = old_words([_limits(90, 80, in_one_formula=in_one_formula)], _limits(80, 90, in_one_formula=in_one_formula))
+    assert {f.word for f in found} == {"90", "80"}
+
+
+def test_a_step_added_in_front_does_not_make_the_numbers_look_moved():
+    before = _limits(90, 80)
+    after = copy.deepcopy(before)
+    after["data_schemas"]["hits"]["tier1"]["steps"].insert(0, {"action": "modif_filter", "column": "depth", "op": "ge", "value": 30})
+    assert old_words([before], after) == ()
+
+
+def test_a_guide_sentence_says_its_line_in_the_file():
+    found = old_words([_recipe(90)], _recipe(95), "# Limits\n\nText.\nA hit stays above 90 identity.\n")
+    assert [f.line for f in found if f.node == "guide"] == [4]
