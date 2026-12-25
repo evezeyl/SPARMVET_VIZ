@@ -1495,6 +1495,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **580 (2026-12-25) What an audit step is meant for, and filters after the recipe has chosen.** Her answer: A now, the app explains at the moment of adding the step that it acts on the result of the recipe. Her statement of the intended use: the audit steps serve mostly to remove bad samples early in the lineage, and to adapt a figure in the last table before it (for example leaving out groups with too few observations, to be stated in an article). Changing thresholds by audit steps is generally not wanted, because the criteria rest on science; other uses stay allowed but are not encouraged, at the own risk of the user, since a recipe that is not understood can give wrong results; what is done must be reported. READING, flagged: thresholds that are adjustable in the audit are not planned.
 
+**581 (2026-12-25) The right panel when it opens (coordinator 86, part 2).** Her answer: A, everything folded, the headings give the numbers and keep the warnings.
+
 
 
 
