@@ -57,7 +57,7 @@ def define_server(
         except Exception:
             return default
 
-    @output
+    @output(suspend_when_hidden=False)      # the form of a tool is a click in the menu away, kept by the page: drawn in advance, so it is there while a recipe opens
     @render.ui
     def tl_dummy_ui():
         import secrets
@@ -300,7 +300,7 @@ def define_server(
 
     # ── Anonymisation (TL-UI-ANON-1) ─────────────────────────────────────
 
-    @output
+    @output(suspend_when_hidden=False)      # the form of a tool is a click in the menu away, kept by the page: drawn in advance, so it is there while a recipe opens
     @render.ui
     def tl_anon_ui():
         return ui.div(
