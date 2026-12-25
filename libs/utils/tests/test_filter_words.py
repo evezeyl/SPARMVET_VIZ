@@ -26,3 +26,8 @@ def test_no_value_words_name_the_column_and_the_fate():
 def test_an_unknown_choice_is_refused_never_guessed():
     with pytest.raises(ValueError, match=r"na must be one of \('keep', 'remove'\), not 'maybe'"):
         no_value_words("maybe", "year")
+
+
+def test_no_value_words_name_several_columns_or_all():
+    assert no_value_words("remove", among="the columns a, b") == "rows with no record in at least one of the columns a, b are removed"
+    assert no_value_words("remove") == "rows with no record in at least one column are removed"

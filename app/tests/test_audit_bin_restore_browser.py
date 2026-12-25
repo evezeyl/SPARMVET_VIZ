@@ -1,7 +1,7 @@
 """Restore of a session with one-plot steps, in the browser (FROM-ONEPLOT-TRIAL, review of the bin).
 
 - the band of a restored session counts the steps that are applied (2 steps: "2 audit steps are applied");
-- the card of a step for one plot is one card, not also a line of the recipe's own steps ("polars_drop: polars_drop" under "The recipe writes no steps of its own here");
+- the card of a step for one plot is one card, not also a line of the recipe's own steps (a line of the step under "The recipe writes no steps of its own here");
 - a session saved with a step at a place the recipe does not have (made before the bin checked, or imported) opens: the step has a card with its bin and the sentence that says why it is not applied,
   the other places are as they are, and removing it gets the user out (D-0102: the audited tables wait for it to go).
 
@@ -72,7 +72,7 @@ def test_a_restored_session_counts_its_steps_and_a_step_for_one_plot_is_one_card
     expect(page.locator(".spv-shown-band")).to_contain_text("2 audit steps are applied", timeout=30_000)
     show_place(page, MADE, keep_chosen=False)
     panel = page.locator("#audit_nodes_tier3").inner_text()
-    assert "polars_drop: polars_drop" not in panel, panel
+    assert page.locator("#audit_nodes_tier3 .audit-node-tier2").count() == 0, panel      # the place was made by the step: the recipe has no line of its own there
     assert page.locator("#audit_nodes_tier3 [id^='t3_delete_']").count() == 2
 
 
