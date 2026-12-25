@@ -1543,6 +1543,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **604 (2026-12-25) The header from the data file (question 318, follow-up). Question 318 is complete.** Her answer: A, pointing at a column also shows the header as the file writes it, when it differs from the column's name.
 
+**605 (2026-12-25) A joined table as the ingredient of another join (question 325).** Her answer: A, the rule stays: a joined table reads source tables only, and the join step is written again in each table that needs it.
+
 
 
 
