@@ -31,6 +31,9 @@ class FakeBootloader:
     def __init__(self, rejected=None):
         self.rejected_data_analysis_recipes = rejected or {}
 
+    def is_enabled(self, flag):
+        return True
+
 
 def _write(tmp_path, kind):
     path = tmp_path / "broken.yaml"
@@ -77,7 +80,7 @@ def test_a_recipe_that_reads_and_passes_is_not_refused():
 
 
 def test_the_text_names_what_to_do():
-    assert "fix it, and save" in unavailable_export_text("x", ValueError("boom"), None)
+    assert "has to be corrected and saved" in unavailable_export_text("x", ValueError("boom"), None, sessions_offered=True)
 
 
 def test_the_export_download_asks_before_it_uses_the_keys():

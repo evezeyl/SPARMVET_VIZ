@@ -1387,6 +1387,172 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **526 (2026-12-24) Before the next release.** Her order: a thorough security check is done before a new release is made, so that the app can be as closed off from the network as possible. READING, flagged: "airgap" means that the app, as far as it can, opens no connection out and accepts none from elsewhere than the user's own computer; what stays connected (for example the Claude helper, when switched on) is listed for her.
 
+**527 (2026-12-25) Recipe contact, and the cgMLST example data.** No issue form for recipe problems is made: the shipped recipes are only examples, and recipes are written independently of the app. New invented example data is made for the cgMLST recipe: one dataset of 50 samples.
+
+**528 (2026-12-25) Demo recipe, the base of the plasmid and multidrug figures (coordinator 81).** Her answer: A, these tables start from the table with one line per tested sample, so that n does not fall when hits are removed. This is explained, also in the recipe guide. READING, flagged: the explanation covers where to remove hits (removing them at a later, joined table still lowers n), that the list of samples is taken as the samples tested for plasmids and resistance, and what "no plasmid hit" can mean. A warning in the app is not decided.
+
+**529 (2026-12-25) The old before-and-after comparison (coordinator 58), and a limit to state.** Her answer: A, applied to cgMLST as well: the comparison ends for the recipes whose data change and stays for the others. She adds that it is a limit to make clear: a person who modifies a recipe must understand it for it to give correct results; the percentage in item 528 is a good example. READING, flagged: this goes into the known limits and into the advice for recipe makers.
+
+**530 (2026-12-25) The new demo opens more slowly (coordinator 76).** Her answer: A, accepted as it is. Drawing figures in the background is not ordered; it stays on the list of things to consider later.
+
+**531 (2026-12-25) Rounding in figure labels (coordinator 77).** Her answer: one decimal (12.5 %), and the rounding is decided in the recipe, otherwise it is a hidden choice. Then A: the recipe writes both the number of decimals and the rule for an exact half (away from zero). READING, flagged: the confidence interval numbers of the same labels also get one decimal; a sentence in the advice for recipe makers says to write both.
+
+**532 (2026-12-25) The grey column of the two heatmaps (coordinator 80).** Her answer: A, no frames in that column.
+
+**533 (2026-12-25) Figure captions and remarks outside the picture (her idea).** Her decision: the figure stays clean, ready for publication. The remarks are shown with the figure in the app, visibly, and written under the same figure in the exported report. Each exported figure also gets a small text file with them beside it. A user who copies a picture alone, for example into an e-mail, is responsible for copying the text; the app is responsible for keeping it close to the figure and visible. READING, flagged: "clean" removes the explanatory remarks from the picture, not its title, axis names and legend; "visible" means shown without unfolding; it applies to every recipe; it is built as a task of its own after the demo merge.
+
+**534 (2026-12-25) The Claude helper in BLUEPRINT and rows of data (coordinator 83).** Her answer: B, she goes back to the earlier decision: rows may be sent when the user is asked and says yes; the responsibility is then the user's. A warning in red is added under the question, in the sense of "do not send confidential data". This changes the point of item 498 that Claude sees no data values: it sees none without the user's yes. READING, flagged: the button stays, the exact rows are shown before the yes (as built), and the screen and the documentation no longer promise that rows are never sent.
+
+**535 (2026-12-25) The Claude helper, a sheet line and the recipe that no longer agree (coordinator 84, point 1).** Her answer: neither of the two proposals (send it marked, or hold it back). The note and the recipe belong to one chain of consequences: when one changes, the other has to change. Claude must keep them consistent: it asks what to do, or it makes the changes that belong to the chain. Marking a line as out of date is not enough. READING, flagged: Claude's changes are shown as a proposal and nothing changes without Apply, the sheet lines included; it holds in both directions; after a change made by hand in the forms, Claude raises it at the next question.
+
+**536 (2026-12-25) Chains of consequences in a recipe.** Her order: a short design is made. It is as automatic as possible and has a way to add what was missed before. She expects Claude, with its reasoning, to find associations and chains of consequences itself. The starting points discussed: values written once in the recipe and reused (also in the texts under figures), links computed by the app, links declared by a person, checks that the two agree; Claude proposes the changes and nothing changes without Apply.
+
+**537 (2026-12-25) The Claude helper and the recipe guide (coordinator 84, point 2).** Her answer: B, the guide is sent with a question when the user ticks a box; after a change of the recipe the app reminds the user that the guide may need checking.
+
+**538 (2026-12-25) The Claude helper and the length of the conversation (coordinator 84, point 3).** Her answer: C, the last exchanges are sent, and before an exchange drops out Claude proposes a sheet line for any choice in it that is not there yet. She compares it with the compaction of context in Claude Code. READING, flagged: the number of exchanges starts at 6 and is changed after the first measurements; the full conversation stays saved in the session.
+
+**539 (2026-12-25) The Claude helper, the test after Apply (coordinator 84, point 4).** Her answer: A, the test starts by itself in the background, with a Stop button.
+
+**540 (2026-12-25) The Claude helper and the full error message (coordinator 84, point 5).** Her answer: B, the app sends a short sentence, and a button "send this message" shows the full text first, with the red warning, and sends it only after a yes.
+
+**541 (2026-12-25) The Claude helper and the names it sends (coordinator 84, point 6).** Her answer: C, the list of names is shown at the first question of a session and again when there are new names; the screen for a new recipe says that the table name comes from the file name. READING, flagged: C includes the addition proposed with it: every name not shown before is shown, also a column created by a step of the recipe, not only a table added from a file.
+
+**542 (2026-12-25) The Claude helper, when the model choice is added (coordinator 84, point 7).** Her answer: B, the choice of the model in the app is built now with the rest of the helper. It states plainly that larger models cost more.
+
+**543 (2026-12-25) Figure remarks, where the recipe writer puts them (coordinator 88, choice 1).** Her answer: A, a new key `remarks` on the figure, a list of short sentences.
+
+**544 (2026-12-25) Figure remarks, texts that explain colours (coordinator 88, choice 2).** Her answer: A, the colours get a legend inside the picture. She sees the figures afterwards.
+
+**545 (2026-12-25) Figure remarks, numbers in them (coordinator 88, choice 3).** Her answer: C. For now a remark holds only sentences that stay true, the app adds the lines about audit steps and warnings, and counts stay calculated on the figure; numbers filled in by the app are taken into the design of values written once (item 536). An advice in BLUEPRINT for a number in a remark is not decided.
+
+**546 (2026-12-25) Figure remarks, a caption field as well (coordinator 88, choice 4).** Her answer: besides `remarks`, a figure also has a caption field in the recipe, so that a caption is ready and is exported with the figure, and can be reused by users as a template. Both are allowed, and BLUEPRINT advises. READING, flagged: the caption is the text for a publication, the remarks say how to read the figure; both stand outside the picture, under it in HOME and in the report and in the file beside the exported picture. Whether the old in-picture caption setting stays allowed with an advice is to be confirmed.
+
+**547 (2026-12-25) Figure captions, the in-picture caption of the plot library (coordinator 88, choice 4, confirmed).** Her answer: A. The new caption field is `figure_caption` and stands outside the picture; the plot library's own `caption` setting, which draws inside the picture, stays allowed and BLUEPRINT advises to use `figure_caption`. The name of the remarks key is being settled.
+
+**548 (2026-12-25) Figure remarks, the name of the key.** Her answer: `figure_remarks`, beside `figure_caption` (changes the name `remarks` of item 543).
+
+**549 (2026-12-25) Figure remarks, the text file beside an exported picture (coordinator 88, choice 5).** Her answer: A, the file holds each audit step that changes the figure with its reason and what it removed. The app is responsible for providing the information; the user is responsible for what is sent on.
+
+**550 (2026-12-25) Figure remarks, the sentence about rows that are not drawn (coordinator 88, choice 6).** Her answer: the app adds the sentence itself with the other remarks, with the current number, without any change of the recipe; in the Gallery it stands under the picture and its number is kept in the record the preview script already writes (no new file). Changes item 262 point 4 for the Gallery (sentence inside the picture).
+
+**551 (2026-12-25) The growing number of files.** A clean-up of the large base of files is needed and is part of the hygiene tasks.
+
+**552 (2026-12-25) Chains of consequences, a limit written once (coordinator 91, choice 1).** Her answer: not now; the values written once in a recipe (named values, per recipe) are a later task, and the coordinator finds the best moment for it.
+
+**553 (2026-12-25) Chains of consequences, column names inside formulas (coordinator 91, choice 2).** Her answer: A, the "used in" list of BLUEPRINT also reads the names inside formulas and marks them. HOME stays as decided in item 284.7.
+
+**554 (2026-12-25) Chains of consequences, a connection the app missed (coordinator 91, choice 3).** Her answer: A, it is written on the sheet, not in the recipe. The app checks, when a recipe is made, whether connections are possible within it, without anything having to be written in the recipe.
+
+**555 (2026-12-25) Accepting a proposal with linked changes (coordinator 91, choice 4).** Her answer: B, the recipe steps are accepted together with one tick, and each text and each sheet line with its own. READING, flagged: with the addition proposed with it, that the app says what no longer agrees when a linked item is unticked.
+
+**556 (2026-12-25) The Claude model preselected in the helper (coordinator 91, choice 5).** Her answer: B, the middle model (Sonnet). She judges from experience that it has been good enough for building recipes step by step, and that this experience can be used.
+
+**557 (2026-12-25) Legend names given as a plain list (coordinator 65, choice 1).** Her answer: A, refused; the recipe says which name belongs to which value. A figure must not show something wrong.
+
+**558 (2026-12-25) Values that silently become empty (coordinator 65, choice 2).** Her answer: C, a recipe may not ask a type change to go on past a bad value; messy files are then not loaded, as the data are expected to come clean from pipelines. BLUEPRINT tells the person who makes the recipe. READING, flagged: the recipe can still handle known values by saying so (values declared as empty, or a step that rewrites them before the change of type); the same applies to any other step that would empty values without saying.
+
+**559 (2026-12-25) A colour that is asked for and does not appear, for example number codes on bars (coordinator 65, choice 3).** Her answer: C, refused, but it has to be verified that the app can detect it reliably; she expects that it will likely fall back to A, where BLUEPRINT only advises.
+
+**560 (2026-12-25) Error bar of a group with one value (coordinator 65, choice 4).** Her answer: A, drawn as today with a line under the figure that says so; and for such figures it is recommended to show n. READING, flagged: the recommendation is an advice to the recipe maker (BLUEPRINT and the good practice notes) to show the number of values per group, and the line of the app names the group.
+
+**561 (2026-12-25) The contact of a recipe and the Claude helper (coordinator 65, choice 5).** Her answer: B, the contact is not sent; it is filled in by hand through the other parts of BLUEPRINT. READING, flagged: a proposal of Claude keeps the contact as it is, and the screen says that it is not sent.
+
+**562 (2026-12-25) The limits of a recipe.** Her remark on these questions: when a recipe is made, the limits of what it can be used for have to be thought about, and they are stated in the guide of the recipe. READING, flagged: this is part of the advice to recipe makers, and the shipped recipe guides follow it.
+
+**563 (2026-12-25) Stacked bars on a square root axis (coordinator 66, choice 1).** Her answer: A, refused, as for the logarithm.
+
+**564 (2026-12-25) Good practice when a recipe template is built.** Her remark: not every possible problem can be blocked by the app, so these kinds of problems have to be thought about when recipe templates are built; it is part of good data science practice.
+
+**565 (2026-12-25) The band of a trend line past fixed limits (coordinator 66, choice 2).** Her answer: A, refused, with what to do.
+
+**566 (2026-12-25) A trend over only part of the data.** Her answer: A, a later task, not for this release: a trend drawn over a range chosen in the recipe, all points kept. Her point: a recipe must be able to do what is correct; how it is used is up to the recipe maker. READING, flagged: the range is shown with the figure, so that it is not a hidden choice.
+
+**567 (2026-12-25) A category left out by limits (coordinator 66, choice 3).** Her answer: A, refused, naming the missing category, together with a rule of good practice: the list of categories is not fixed unless it is needed, so that tables and figures adapt to data that are not in the examples. Her point: such good practices are followed when recipes are built, and the Claude helper takes them into account too.
+
+**568 (2026-12-25) Sums past a limit by rounding only (coordinator 66, choice 4).** Her answer: B, a difference of the size of computer rounding counts as on the limit and the figure is drawn. READING, flagged: a real excess (for example 100.1) stays refused, and the size treated as rounding is written in the documentation.
+
+**569 (2026-12-25) Error bars past fixed limits (coordinator 66, choice 5).** Her point: the plot recipe has to allow for error bars that can go past 100 %, so the change belongs in the recipe. READING, flagged: this is choice A, error bars count as cut shapes and the figure is refused.
+
+**570 (2026-12-25) Largest data file (coordinator 94, part 1).** Her answer: A, 200 MB per file, as a setting that can be changed in the configuration, like the limits that already exist there. READING, flagged: it sits in the deployment file, next to the limits of the session import.
+
+**571 (2026-12-25) A step that makes far too many rows (coordinator 94, part 2).** Her answer: A, refused above 10 million rows, naming the two tables and the key; adjustable in the configuration.
+
+**572 (2026-12-25) A curved trend line on very many points (coordinator 94, part 3).** Her answer: A, refused above 10 000 points in one group, saying what works instead; adjustable in the configuration.
+
+**573 (2026-12-25) A zoom that shows the wrong part of an axis (coordinator 69, part 1).** Her answer: A, refused, saying what works instead. She asked that the limits be verified and added to the known limits.
+
+**574 (2026-12-25) A reversed axis with one free end (coordinator 69, part 2).** Her answer: A for now: the app keeps the normal meaning. She sees it as a pitfall of plotnine that belongs to recipe building in BLUEPRINT. READING, flagged: BLUEPRINT and the good-practice page tell the recipe maker about it.
+
+**575 (2026-12-25) Weights that a part of a figure ignores (coordinator 82).** Her answer: what the libraries cannot do in a scientifically correct way is either done correctly or not allowed. READING, flagged: this is choice A for now, a weight is refused for the summary point, the cumulative curve, the Q-Q comparison and the ellipse, with a message that says what works.
+
+**576 (2026-12-25) Search for settings that are silently ignored.** Her answer: A, one systematic check of every part of a figure, each case then done correctly or refused. No release is planned yet: the app is to be fixed as much as possible before the next release is planned.
+
+**577 (2026-12-25) The audit log cannot be written (coordinator 85).** Her answer: C, no line in the log, no step. The app says it is waiting for the log and offers to try again or cancel; the step is added only when its line is written. This changes the built rule that the audit log never stops a step. READING, flagged: one user waiting does not stop the app for the others.
+
+**578 (2026-12-25) Where her own steps stand in the foldable right panel (coordinator 86, part 1).** Her answer: one section per tier, and inside it two parts that can be folded, the recipe steps and the audit steps. She found the drawn version of the one-section-per-tier choice untidy.
+
+**579 (2026-12-25) What the recipe steps say in the right panel (coordinator 86).** After a trial and the views of a user and a data scientist, her answer: A. Steps are grouped under headings and short sentences written by the recipe maker, with the rows before and after counted by the app; the formula is behind a fold. READINGS, flagged (put to her with the choice): a step without a sentence shows an automatic line; the Claude helper drafts the texts and tells when a step changed; names and notes such as "provisional" are not shown.
+
+**580 (2026-12-25) What an audit step is meant for, and filters after the recipe has chosen.** Her answer: A now, the app explains at the moment of adding the step that it acts on the result of the recipe. Her statement of the intended use: the audit steps serve mostly to remove bad samples early in the lineage, and to adapt a figure in the last table before it (for example leaving out groups with too few observations, to be stated in an article). Changing thresholds by audit steps is generally not wanted, because the criteria rest on science; other uses stay allowed but are not encouraged, at the own risk of the user, since a recipe that is not understood can give wrong results; what is done must be reported. READING, flagged: thresholds that are adjustable in the audit are not planned.
+
+**581 (2026-12-25) The right panel when it opens (coordinator 86, part 2).** Her answer: A, everything folded, the headings give the numbers and keep the warnings.
+
+**582 (2026-12-25) What comes first after a step is added (coordinator 86, part 3).** Her answer: B, the new step first, then the note on the removed samples.
+
+**583 (2026-12-25) How long the folds of the right panel are remembered (coordinator 86, part 4).** Her answer: A, until the page is closed, not saved in the session.
+
+**584 (2026-12-25) The heading of the samples section (coordinator 86, part 5).** Her answer: A, both numbers: in how many figures the removed samples still are, and in how many of them they may still be counted.
+
+**585 (2026-12-25) The guard of the coordinator, and saving quota (coordinator 78).** Her answer: B, the holes are closed and no new permission for notes is added (this changes her answer to question 43 on that point). Her point: the aim of the guard is not to block the coordinator but to avoid wasting quota. She also agreed to a usage check that the coordinator and she can read, and to being told when a good moment has come to stop and start a new coordinator session.
+
+**586 (2026-12-25) The archive of old wording, `.claude/outdated/` (coordinator 92, part 1).** Her answer: A, delete it, as decided before; git history is the only archive from now on. The deletion is a commit of its own that says what it removes, so that she knows where to search when an old decision is needed. [Reading of the questions session, flagged: the few files a test reads are kept, or the test is changed in the same commit, as the option said; this replaces D-0769 also for rule files.]
+
+**587 (2026-12-25) The old reports of the automatic checks (coordinator 92, part 2).** Her answer: keep the principle, remove the reports. The checks were part of the hygiene of the work: finding where the work has moved away from the rules, and where code and documents no longer agree. What each check wanted to detect is noted in the hygiene workflow, and then all the old reports are deleted, since much has changed since 17 November. [Reading of the questions session, flagged: the check scripts stay; the note is written before or in the same change as the deletion; the deletion is a commit of its own, as in item 586; the line of the task list that names two reports is updated with it.]
+
+**588 (2026-12-25) The saved reference results (coordinator 92, part 3).** Her answer: B, study them now, since the recipes have changed much. Preferably two different models do it, so that no needed check is removed. A commit is made before anything is removed, so that what is missing can be found again. The study needs a good method, so that nothing still needed is removed. The coordinator chooses the time: as soon as possible, when it cannot disturb the work going on. [Reading of the questions session, flagged, proposed method: the two study separately; a file or check is removed only when both say so and it is shown that another test still fails when the behaviour it guards is broken on purpose; when in doubt it stays; the removal is a commit of its own whose message names what went and the last commit that still holds it.]
+
+**589 (2026-12-25) Rules so the files do not pile up again (coordinator 92, part 4). Question 92 is complete.** Her answer: A. What a study was used for is brought into the design: choices were made on it, so what stays must be checked to be complete and correct, and only then is the study removed. An agent report stays in the scratch folder; a stored report or reference file has an owner and an end, and a check keeps only one report. [Reading of the questions session, flagged: the removal commit names what went; this replaces D-0419 and D-0421 where they keep a study because a decision rests on it; 'one report' means on her computer, none in git, as in item 587; she accepted this reading the same day.]
+
+**590 (2026-12-25) The building blocks that build a release on GitHub (coordinator 79, part 1).** Her answer: A, each is named by its exact content (commit number) instead of a version label, and rights a workflow file does not need are removed. To be done before the next release.
+
+**591 (2026-12-25) Which `main` holds what (coordinator 79, part 2).** Her answer: her fork's `main` follows `dev`, so that the GitHub checks read current code without stopping development; releases are on the `main` of the institute's repository: when a release is ready on her `main`, it is pushed there. Commit messages are kept correct, so that the commit of each release can be found and its code taken again if deploying from the institute's repository gives a problem. [Reading of the questions session, flagged, proposed with the question: before `dev` first goes into her `main`, the README links point to the institute's documentation site, her fork stops publishing documentation on each push, and the README says where releases are; each release also gets a git tag, so that it is found without reading messages; library updates proposed against her `main` are taken into `dev` first; the release build on the institute's repository is tested before the first release.]
+
+**592 (2026-12-25) Code that nothing uses (coordinator 79, part 3). Question 79 is complete.** Her answer: remove it once, after the current fixes are done and before preparing a release. [Reading of the questions session, flagged: each removal is checked, since some names only look unused; the removal is a commit of its own.]
+
+**593 (2026-12-25) Import bundle where there is no Session panel (coordinator 89, part 1).** Her answer: A, the import is switched off in the simple exploration setup (`pipeline-exploration-simple`), as in the demo setups. [Reading of the questions session, flagged: the session zip import of that setup is switched off too, its control being on the missing panel; the tables that list the flags are updated.]
+
+**594 (2026-12-25) The button that starts a new session where data cannot be uploaded (coordinator 89, part 2). Question 89 is complete.** Her answer: C, the button stays where the recipe has example data and is hidden where there are none, with words that fit. A user who may upload metadata must be able to do it, also in a new session. Her point to check: when the example data are updated, a new session then starts from them. [Checked by the questions session in the design, not run: yes, a session keeps its own copy of the files, and a new session takes the example files as they are then.]
+
+**595 (2026-12-25) A session made on older example data.** Her answer: A, the session list marks it, as it already marks a session made on an older version of the recipe.
+
+**596 (2026-12-25) Half isolates on a count axis of the cgMLST figure (coordinator 90).** Her answer: A, whole numbers on that axis, written in the recipe. [Reading of the questions session, flagged, proposed with the question: it must work for any number of isolates, and the guidance for recipe makers and for the Claude helper says that count axes use whole numbers.]
+
+**597 (2026-12-25) What the Claude helper sends when a message names a step (coordinator 87, part 1).** Her answer: A, the full description of that step from the app is sent too, at most 8 of them, besides the list of all steps and plot parts.
+
+**598 (2026-12-25) Folder paths in what is sent to the Claude helper (coordinator 87, part 2). Question 87 is complete.** Her answer: C, a full path that the user wrote is sent as written, and when the text to be sent holds one, the app warns and names it before sending.
+
+**599 (2026-12-25) A sample with no gene, in the step that completes the combinations (coordinator 61, part 1).** Her answer: A, an empty value is not a gene: the sample gets a line for every real gene and there is no empty column. The difference from the R function is expected, since the engine is Polars.
+
+**600 (2026-12-25) A very large result of the step that completes the combinations (coordinator 61, part 2).** Her answer: C, refused above a limit. [Reading of the questions session, flagged, proposed with the question: the same limit and setting as item 571 (10 million rows, adjustable in the configuration), with a message naming the columns combined and the number of lines.]
+
+**601 (2026-12-25) An explanation for a column that comes from a data file (question 318, part 1).** Her answer: A, an optional explanation on the field, shown when pointing at the column; never required. [Reading of the questions session, flagged: it is a new optional `description` line on a source field, reachable by keyboard too.]
+
+**602 (2026-12-25) A column that the recipe creates (question 318, part 2).** Her answer: B, pointing at it says where it was made, worked out from the steps, and an optional written explanation of what it means. [Reading of the questions session, flagged: nothing is required; the recipe guidance says to check the written explanation whenever the step changes.]
+
+**603 (2026-12-25) A shorter display name for a column (question 318, part 3).** Her answer: B, no display names: the two unused keys (`ui_label` on a source field, `labels` of a joined table) are removed and the documentation corrected. Short column names are good practice in recipes. Her concern: how columns with unusual names are shown. [Checked by the questions session in the code, not run: a source field has its own short name and `original_name`, the exact header of the file, so an unusual header is read under the short name. Flagged: columns whose names come from data values, as after a pivot, keep those names.]
+
+**604 (2026-12-25) The header from the data file (question 318, follow-up). Question 318 is complete.** Her answer: A, pointing at a column also shows the header as the file writes it, when it differs from the column's name.
+
+**605 (2026-12-25) A joined table as the ingredient of another join (question 325).** Her answer: A, the rule stays: a joined table reads source tables only, and the join step is written again in each table that needs it.
+
+**606 (2026-12-25) The BLUEPRINT map when a recipe chains joins (question 325, follow-up). Question 325 is complete.** Her answer: A, the whole map is shown and the table is marked with "!". This is to be fixed.
+
+**607 (2026-12-25) A trial where agents load fewer rules (coordinator 71).** Her answer: yes to the trial; what is done afterwards is decided from its results. She needs the full picture, not only the saving per agent: the cost of the whole task at the end, with the review, the time and the coordinator's cost, which may go up. [Reading of the questions session, flagged, proposed with the question: real tasks from the list; a short core file read by all, and a fixed table that says which rule files each type of task reads; she sees the exact lines and the table before anything is switched on; the setting covers the whole project, so it is on only while the trial tasks run.]
+
+**608 (2026-12-25) Tests before and after a merge (question 71, last part). Question 71 is complete.** Her answer: A, what is done and intended: before a merge, all tests without a browser, the basic browser set and the browser files the change adds or edits; after the merge, the whole browser list, when the coordinator chooses; nothing is pushed or released until that list is green. The two rule lines that still said otherwise are corrected. Her question: whether these instructions need two places.
+
+**609 (2026-12-25) Removing lines after the step that completes the combinations (coordinator 61, part 3). A study, part 3 stays open.** Her answer: study it. Her view: what is removed should be removed completely, without leaving gaps, and applying the steps again gives the same result. [Reading of the questions session, flagged: two demands, that a removal leaves no spot in a figure that can be read as something else, and that removing and applying the audit steps again is reproducible. For the study: a spot filled again after a removal must not say "not found" for something the user removed. Figures are never wrong (item 575).]
+
 
 
 
@@ -1410,3 +1576,43 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 2026-12-15, latest, with 229: open questions 2 (196, waits for Eve; 229, asked 2026-12-15, the Windows release long paths). Before that:
 2026-12-15, latest: open questions 1 (196, asked 2026-12-12; the names study is done and the question now holds five numbered points with recommendations; it waits for Eve). Earlier on 2026-12-15: open questions 1 (196, rewritten with the first test results). Answered and recorded on 2026-12-15: 225 to 228 (ledger D-1338 to D-1342). Earlier state:
 2026-12-14, earlier: open questions 5 (196; 225; 226; 227; 228, asked 2026-12-14, the import switches). Earlier state, 2026-12-14: open questions 4 (196; 225; 226; 227, asked 2026-12-14, the name of the import control). Earlier state, 2026-12-14, later: open questions 3 (196; 225; 226, asked 2026-12-14, a duplicate session at save). Earlier on 2026-12-14, in the evening: open questions 2 (196, asked 2026-12-12, waits for the hyphen test of channel M761; 225, asked 2026-12-14, the samples removed after a metadata update). Earlier on 2026-12-14, after the answers: open questions 1 (196, asked 2026-12-12; it waits for the hyphen test of channel M761). Answered on 2026-12-14: 220 to 224 (ledger D-1332 to D-1337). Earlier, 2026-12-13, open questions were 6 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import; 224, asked 2026-12-14, saving the session at a Reshuffle). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+
+**610 (2026-12-25) Question 67, warnings about names in a legend.** Her answer: B. HOME warns only for a near-miss (for example a difference of capital letter or an extra space); the full comparison of the names goes to the recipe maker in BLUEPRINT. Her aim: fewer false warnings in HOME, because they scare users (READING, flagged: she wrote "share", read as "scare").
+
+**611 (2026-12-25) Question 93, one small group in a figure of many.** Her answer: A, as built (the figure is refused). The app does not make the choice for the recipe maker: if a recipe needs a minimum or a maximum number of observations to work, that must be stated, which is what the recipe guide is for. She also has in mind the figure remarks and caption decided before (items 543 to 550) for saying it. Follow-up, where the limit is written: A, as text only for now; a checked setting in the recipe (B) possibly later. READING, flagged: text only means the recipe guide and, where useful, `figure_remarks`.
+
+**612 (2026-12-25) Question 93, what a refused figure shows.** Her answer: A. When a figure is refused, the message is shown together with the figure's remarks.
+
+**613 (2026-12-25) Question 75, the heading when the source file is shown.** Her answer: A. The heading is "As received (source file)", and the older word "Source" still used in other places on the screen is replaced by "As received", as item D-1282 of the ledger says. READING, flagged: this includes the "Source table:" list, the view label and the choice in "Table to view"; the user guide follows.
+
+**614 (2026-12-25) The list of shortened decisions (item 284.9.10).** Her answer: B. The list is checked again against the decisions made since it was written, so that it is current, and she then reviews it in short batches. Nothing is shortened before her yes.
+
+**615 (2026-12-25) Question 81, a warning when a removal also lowers n.** Her answer: B. When a step is tried, the app says which samples will no longer be counted in which figures; it blocks nothing. The warnings are also registered in the log. She confirmed: the log meant is the audit log of the session.
+
+**616 (2026-12-25) Question K5, three features of the old dummy data tool.** Her answer: A, closed: changing saved settings, the 10-row preview and tidying column names are not built.
+
+**617 (2026-12-25) Shortened decisions, batch 1 (D-0004, D-0358, D-0253, D-0034, D-0327).** Her answer: yes to all five, in the texts as checked again on 2026-12-25 (D-0004, D-0358 and D-0253 with the newer changes). Her remark on random layers: a test that compares results fixes the seed, there is no other way to compare.
+
+**618 (2026-12-25) One way to add an audit step (D-0663, shortened decisions batch 2, line 5).** Her answer: no shortcuts. A removal, also from the button beside the rows a figure does not draw, is first tried, then given a reason, and the user completes it, so that a reason is always recorded. READING, flagged: such a button only opens a Try with those rows filled in; nothing is added without the reason and Add. The shortened line says: there is one single way to add an audit step (Try, the reason, Add), and every button that removes something starts there.
+
+**619 (2026-12-25) Shortened decisions, batch 2 (D-0573, D-0602, D-0501).** Her answer: yes to these three, in the texts as checked again on 2026-12-25 (D-0501 with item 615). D-0663 is item 618. D-0574 is not yet approved: when the confirmation is asked is being clarified.
+
+**620 (2026-12-25) Added lines, when "I have read this" is asked (D-0574).** Her answer: A, once per data batch. Her addition: good practice is that the user is encouraged to fix the files. READING, flagged: the message about added lines says what to correct in the source files; the shortened D-0574 line says once per data batch, and that the button still does not block.
+
+**621 (2026-12-25) Shortened decisions, batch 3 (D-0088, D-0315, D-0437).** Her answer: yes to these three, in the texts as checked again on 2026-12-25. D-0744 stays whole. D-0701 (going back) is being made clearer.
+
+**622 (2026-12-25) Shortened decisions, D-0701 (going back).** Her answer: yes. The line reads "To return to earlier data and its results, choose the earlier session, of any recipe", which is clear enough. Her remark: each question needs its context.
+
+**623 (2026-12-25) Shortened decisions, batch 4 (D-0064, D-1225, D-1156, D-1119, D-1157).** Her answer: yes to all five, in the texts as checked again on 2026-12-25.
+
+**624 (2026-12-25) Shortened decisions, batch 5 (D-0997, D-0943, D-1133, D-1352, D-0903).** Her answer: yes to all. On D-1133 she adds: at the end of building a recipe, the test that it works in HOME must use HOME's rules, so most likely HOME's code. READING, flagged: the same code, not a copy; BLUEPRINT still only reports while the recipe is being built; "works in HOME" includes drawing its figures as HOME does when it opens a recipe. D-0997: TEST_LAB and BLUEPRINT sessions count toward the 10 GB.
+
+**625 (2026-12-25) Heavy tasks on her computer (D-0935).** Her answer: yes, but the limits are rules of thumb. The coordinator is responsible for making the best use of the computer and judges from its load whether more can run or not. She says when she needs the computer. READING, flagged: the numbers (load, one heavy run at a time) are guidance for the coordinator; the test runner's memory protection and its one-heavy-run lock stay as they are unless she asks for a change.
+
+**626 (2026-12-25) Shortened decisions, batch 6 (D-1260, D-0934).** Her answer: D-1260 yes. D-0934: the rule about looking up replaced decisions belonged to a clean-up step, and the rule that Gallery pictures change one at a time belonged to one rework task; both can be dropped. CLAUDE.md pointing to the page about HOME stays. The UML diagrams need updating (already ordered on 2026-12-02 and in the task list). D-0935 is item 625. D-0036 stays whole. All six batches have now been put to her.
+
+**627 (2026-12-25) The order of the clean-up.** Her answer: the proposed order looks fine: finish the current merges; the decision ledger; the rules in one change with the removal of the archive; the design pages, then the old studies; the full hygiene; the trial with fewer rules; the study of the reference results; before a release, unused code, the UML and a last check.
+
+**628 (2026-12-25) Figures that can say something false after a removal (study 609).** Her answer: the science cannot be wrong. The recipes must be fixed so that they cannot say something false, and solutions must be found. The cases where it goes wrong are to be used as a lesson: concrete examples for recipe makers, on how to think and on what the recipe guide must tell users.
+
+**629 (2026-12-25) Question 97, when the new demo is merged.** Her answer: B. The new demo waits until the fault is fixed. No demo release is planned now; it just needs to be fixed. (Corrected the same day: a first record said A, a misreading of her message.)

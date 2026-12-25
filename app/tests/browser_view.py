@@ -48,6 +48,13 @@ def open_plot(page: Page, plot_id: str, timeout: int = 60_000) -> None:
     expect(tab).to_be_visible(timeout=timeout)
     tab.click()
     wait_shiny(page, timeout)
+    # Idle is not enough: the server may still be drawing what was asked before the click, and the page is then idle for a moment with "Table to view" and the table of the plot BEFORE.
+    # The column chooser of the data table carries the key of what it was drawn for, the open plot among it (`_chooser_key`), and it is sent with the new "Table to view".
+    page.wait_for_function(
+        """(plot) => { if (!document.querySelector('#data_strip_ui .theater-header-strip')) return true;      // no choice of the table on this page: nothing of the old plot to click
+                       const key = document.querySelector('#preview_col_selector_key'); return !!key && key.value.split('|')[1] === plot; }""",
+        arg=plot_id, timeout=timeout)
+    wait_shiny(page, timeout)
 
 
 def set_mode(page: Page, mode: str, wait_timeout: int = 10_000) -> None:

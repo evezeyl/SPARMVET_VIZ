@@ -34,6 +34,7 @@ from types import SimpleNamespace
 import pytest
 from shiny import reactive
 
+from app.modules.import_switch import Uploads
 from app.modules import session_data
 from app.modules import session_register as sr
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -137,6 +138,7 @@ def test_a_table_of_the_mapping_is_read_from_its_copy_and_the_others_from_their_
 def test_a_copy_deleted_by_hand_is_told_plainly_and_the_recipes_own_file_is_never_read_in_its_place(tmp_path):
     files = data_files(tmp_path / "data")
     view = TinyView(files, tmp_path)
+    view.uploads = Uploads(data=True, metadata=True)      # a setup with data upload
     copy, _ = put(tmp_path / "store", _file(tmp_path / "up", "amr_v2.tsv", "sample_id\tgene\nS1\tmecA\n"), "amr_v2.tsv", ".tsv")
     view.set_session_files("tiny", {"amr": copy})
     copy.path.unlink()
@@ -478,7 +480,7 @@ def test_the_words_after_a_delete_are_true_where_the_view_asks_which_data_to_use
     none = deleted_copies_words(["tiny"], View(True, False))
     assert again.endswith("it reads the template's own data again.")
     assert asks.endswith("it holds no data now and asks which data to use.") and "own data again" not in asks
-    assert none.endswith("it holds no data now: load data in Data Import.") and "own data again" not in none and "asks" not in none
+    assert none.endswith("it holds no data now.") and "own data again" not in none and "asks" not in none
 
 
 def test_delete_of_a_session_with_no_copy_of_data_names_only_its_copy_of_the_template(tmp_path, monkeypatch):

@@ -2909,6 +2909,18 @@
        "params": {}
       },
       {
+       "name": "modif_scale_y_continuous",
+       "params": {
+        "breaks_integer": true,
+        "expand": [
+         0,
+         0,
+         0.05,
+         0
+        ]
+       }
+      },
+      {
        "name": "plotnine_labs",
        "params": {
         "caption": "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.\nRead the axis range before reading a difference.",

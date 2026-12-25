@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
 from shiny import reactive, render, ui
@@ -869,8 +870,11 @@ def define_export_server(input, output, session, *,
                         accept=[".zip"], multiple=False,
                     ),
                     ui.tags.small(
-                        "Only a reproducibility bundle can be imported here; a session zip is imported in the Session panel (Import session). "
-                        "The session of the bundle is stored in the Session panel (it is not opened: press Restore there).",
+                        "Only a reproducibility bundle can be imported here"
+                        + ("; a session zip is imported in the Session panel (Import session). "
+                           if bootloader.is_enabled("session_management_enabled") and import_allowed(bootloader.is_enabled, "session_zip") else ". ")
+                        + ("The session of the bundle is stored in the Session panel (it is not opened: press Restore there)."
+                           if bootloader.is_enabled("session_management_enabled") else f"The session of the bundle is stored but cannot be restored here. {NO_SESSION_PANEL}"),
                         class_="text-muted d-block mb-1",
                         style="font-size:0.7em;",
                     ),
@@ -2246,7 +2250,7 @@ def define_export_server(input, output, session, *,
                 "The session (session/<session id>/)",
                 "  This folder is the session as the app kept it: the original recipe, unchanged, the data files, and the audit steps, each save with its checksum.",
                 "  The app builds the audited tables and plots from the original recipe and the audit steps; there is no separate audited recipe file.",
-                "  To work on this analysis again, import this zip in the Session panel and press Restore.",
+                "  To work on this analysis again, give this zip to Import bundle (Reproducibility bundle panel) in an app that has a Session panel, and press Restore there.",
                 "  Do not edit any file of this folder by hand: the app refuses a changed file at import and at Restore.",
                 "",
                 "IMPORTANT — keep the folder structure intact.",
