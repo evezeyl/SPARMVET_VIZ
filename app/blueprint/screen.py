@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional
 import polars as pl
 from shiny import module, reactive, render, ui
 
+from app.shared.build import close_figure
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
@@ -46,6 +47,15 @@ from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
 MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
+
+
+def drawn_and_closed(model: ScreenModel, plot_id: str):
+    """The plot drawn once, its figure taken out of matplotlib's list of open figures (`draw`: the caller closes it). The figure
+    object can still be saved, which is what the page does with it."""
+    drawn = model.draw(plot_id)
+    if isinstance(drawn, Drawn):
+        close_figure(drawn.figure)
+    return drawn
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -972,18 +982,20 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.extend(lines)
         return ui.div(*out)
 
-    @render.plot
-    def plot_figure():
+    @reactive.calc
+    def drawn_plot():
+        """The chosen plot drawn ONCE, for the figure and for its warnings; None when no plot is chosen."""
         rev.get()
         m = model.get()
-        sel = shown_sel()
-        pid = _plot_id(sel)
+        pid = _plot_id(shown_sel())
         if m is None or pid is None:
             return None
-        drawn = m.draw(pid)
-        if isinstance(drawn, Drawn):
-            return drawn.figure
-        return None
+        return drawn_and_closed(m, pid)
+
+    @render.plot
+    def plot_figure():
+        drawn = drawn_plot()
+        return drawn.figure if isinstance(drawn, Drawn) else None
 
     def _plot_id(sel: Optional[Selection]) -> Optional[str]:
         if sel is None:
@@ -996,13 +1008,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def plot_note():
         rev.get()
         m = model.get()
-        sel = shown_sel()
-        pid = _plot_id(sel)
         if m is None:
             return ui.div()
-        if pid is None:
+        drawn = drawn_plot()
+        if drawn is None:
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
-        drawn = m.draw(pid)
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
         return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))

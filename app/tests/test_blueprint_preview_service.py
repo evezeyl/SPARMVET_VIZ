@@ -431,6 +431,23 @@ def test_steps_rows_and_prefixes_agree_and_the_draw_is_homes(tmp_path):
     plt.close(drawn.figure)
 
 
+def test_the_screen_draws_a_plot_once_and_leaves_no_figure_open(tmp_path):
+    """The figure and its warnings are one drawing (`plot_figure` and `plot_note` of the screen read it), and it is closed."""
+    import matplotlib.pyplot as plt
+
+    from app.blueprint.screen import drawn_and_closed
+
+    service = PreviewService(session_of(tmp_path, CLEAN))
+    open_before = plt.get_fignums()
+    drawn = quiet(drawn_and_closed, service, "p")
+    assert isinstance(drawn, Drawn) and plt.get_fignums() == open_before
+    picture = io.BytesIO()
+    drawn.figure.savefig(picture, format="png")                  # a closed figure is still the picture the page shows
+    assert picture.getvalue().startswith(b"\x89PNG")
+    screen = (ROOT / "app" / "blueprint" / "screen.py").read_text(encoding="utf-8")
+    assert [line.strip() for line in screen.splitlines() if ".draw(" in line] == ["drawn = model.draw(plot_id)"]
+
+
 # -- 6. no second executor ---------------------------------------------------------------------------------------------------------------------------------
 
 def test_the_preview_calls_the_shared_parts_and_defines_none_of_them():
