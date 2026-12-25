@@ -1475,6 +1475,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **570 (2026-12-25) Largest data file (coordinator 94, part 1).** Her answer: A, 200 MB per file, as a setting that can be changed in the configuration, like the limits that already exist there. READING, flagged: it sits in the deployment file, next to the limits of the session import.
 
+**571 (2026-12-25) A step that makes far too many rows (coordinator 94, part 2).** Her answer: A, refused above 10 million rows, naming the two tables and the key; adjustable in the configuration.
+
 
 
 
