@@ -1505,6 +1505,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **585 (2026-12-25) The guard of the coordinator, and saving quota (coordinator 78).** Her answer: B, the holes are closed and no new permission for notes is added (this changes her answer to question 43 on that point). Her point: the aim of the guard is not to block the coordinator but to avoid wasting quota. She also agreed to a usage check that the coordinator and she can read, and to being told when a good moment has come to stop and start a new coordinator session.
 
+**586 (2026-12-25) The archive of old wording, `.claude/outdated/` (coordinator 92, part 1).** Her answer: A, delete it, as decided before; git history is the only archive from now on. The deletion is a commit of its own that says what it removes, so that she knows where to search when an old decision is needed. [Reading of the questions session, flagged: the few files a test reads are kept, or the test is changed in the same commit, as the option said; this replaces D-0769 also for rule files.]
+
 
 
 
