@@ -49,10 +49,13 @@ _NO_RANGE = ("plotnine's colour map scale cannot use a part of the map", "give t
 _NO_BAR_SIZE = ("plotnine's colour bar guide has no bar size", "write legend_key_width or legend_key_height in a step_theme_custom layer")
 _NO_LABEL_POSITION = ("plotnine's legend guide has no label position", "write legend_text_position in a step_theme_custom layer")
 _NO_AXIS_GUIDE = ("a position scale has no legend", "to hide the text of an axis, write a modif_element_blank layer with target: axis_text_x or axis_text_y")
+_NO_PATH_EFFECTS = ("it takes drawing objects of Python, which a recipe cannot write",
+                    "to make a text stand out from what lies behind it, use plotnine_geom_label, which puts it in a box")
 _POSITION_SCALES = tuple(f"plotnine_scale_{axis}_{kind}" for axis in ("x", "y") for kind in
                          ("continuous", "date", "datetime", "discrete", "log10", "reverse", "sqrt", "symlog", "timedelta")
                          ) + ("modif_scale_x_continuous", "modif_scale_y_continuous")
 REFUSED_PARAMETERS: Dict[str, Dict[str, Tuple[str, str]]] = {
+    **{f"plotnine_geom_{kind}": {"path_effects": _NO_PATH_EFFECTS} for kind in ("text", "label")},
     "plotnine_theme_matplotlib": {"rc": _NO_RC, "fname": _NO_FNAME},
     "modif_theme_matplotlib": {"base_size": _NO_BASE_SIZE, "base_family": _NO_BASE_FAMILY},
     "modif_theme_seaborn": {"base_size": _NO_BASE_SIZE, "base_family": _NO_BASE_FAMILY},

@@ -122,6 +122,12 @@ def _default_of(name: str, key: str):
         return None
 
 
+# matplotlib refuses dashes on a line of width 0, which is what the legend key of a shape without an outline has
+_NO_OUTLINE = "At least one value in the dash list must be positive"
+_NO_OUTLINE_WORDS = ("linetype asks for dashes, and a shape without an outline has no line to draw them on",
+                     "write color in the params of that layer (for example color: black), or tie color to a column, or take linetype out")
+
+
 def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], params: Optional[dict] = None) -> tuple:
     """(what, fix) for an exception of plotnine in layer `name`; `culprit` is (parameter, value) when one was found."""
     text = str(exc)
@@ -243,6 +249,10 @@ class PlotContext:
         other.on_error = on_error
         return other
 
+    def asks_for_dashes(self) -> bool:
+        """A mapping or a layer of this plot names linetype."""
+        return "linetype" in self.mapping or any("linetype" in str(step.params) for step in self.steps)
+
     def build(self, count: int, skip: Optional[tuple] = None):
         """The plot with the first `count` steps, as a guarded ggplot (it is drawn to find a failure, and must not fill the memory either); `skip` = (step index, parameter) leaves one parameter out."""
         p = GuardedPlot(self.df, aes(**self.mapping))
@@ -293,6 +303,8 @@ class PlotContext:
             return self._refused(exc)
         if isinstance(exc, VisualizationError):
             return exc
+        if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
+            return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         try:
             found = self.locate()
         except TooBig as refused:
@@ -332,7 +344,10 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
-            return super().draw(show=show)
+            figure = super().draw(show=show)
+            if context is not None and context.asks_for_dashes():
+                figure.canvas.draw()   # matplotlib finds dashes it cannot draw only when it renders, after this method would have returned
+            return figure
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")
             if context is not None and context.in_place:
