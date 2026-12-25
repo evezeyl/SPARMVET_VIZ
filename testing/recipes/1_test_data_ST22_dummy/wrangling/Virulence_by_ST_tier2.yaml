@@ -41,7 +41,7 @@ steps:
 
   - action: polars_with_columns
     named_exprs:
-      share_of_samples_pct: (pl.col('samples_with_gene') * 100 / pl.col('samples_in_sequence_type')).round(1)
+      share_of_samples_pct: (pl.col('samples_with_gene') * 100 / pl.col('samples_in_sequence_type')).round(1, mode='half_away_from_zero')
 
   - action: polars_with_columns
     named_exprs:
