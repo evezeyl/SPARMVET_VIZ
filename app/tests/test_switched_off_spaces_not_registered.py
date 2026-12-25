@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import app.src.server as server_module
+from app.modules.session_manager import SessionImportLimits
 
 # flag -> the registrations it switches: (module, the name `server()` calls)
 REGISTRATIONS = {
@@ -33,6 +34,7 @@ def _registered(monkeypatch, on):
     bootloader = MagicMock()
     bootloader.is_enabled.side_effect = lambda flag: flag in on
     bootloader.deployment_config = {}
+    bootloader.get_session_import_limits.return_value = SessionImportLimits.default()      # server() compares its number with BLUEPRINT's limit
     for name, value in [("bootloader", bootloader), ("_define_recipe_gate_server", MagicMock()), ("AppFeaturesValidator", MagicMock()), ("SidebarValidator", MagicMock()),
                         ("exit_if_errors", MagicMock()), ("DataOrchestrator", MagicMock()), ("SessionManager", MagicMock(**{"return_value.start_warning.return_value": None})),
                         ("CopyOpener", MagicMock()), ("PlotEngines", MagicMock()), ("TestLabStudio", MagicMock())]:
