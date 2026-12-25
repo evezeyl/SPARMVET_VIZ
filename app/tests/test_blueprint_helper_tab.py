@@ -88,7 +88,7 @@ def test_values_of_the_recipe_and_of_the_conversation_are_sent_and_the_sentence_
     request = build_request(session, "go on", conversation=(Turn("helper", "the group ZZVALUE77 is small"),))
     assert "ZZPAT001" in request.user_text and "ZZVALUE77" in request.user_text            # both leave the computer, with no Yes
     sentence = before_sending_sentence(session, BACKEND_API, 0)
-    assert "The contact of your recipe is not sent; other text in the recipe or repeated in this conversation is sent as written and may hold names." in sentence
+    assert "The contact of your recipe is not sent; other text of the recipe, your message and this conversation are sent as written and may hold names." in sentence
     assert "No data values" not in sentence and "no data is sent" not in sentence.lower()      # the promise that was not true
 
 

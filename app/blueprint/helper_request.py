@@ -50,7 +50,6 @@ from typing import Any, Optional, Sequence, Tuple
 from app.blueprint.check_service import CheckService
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.helper_contact import redact
-from app.blueprint.helper_contact import redact
 from app.blueprint.helper_proposal import DataRequest
 from app.shared.build import read_plain, schemas_of
 from app.shared.catalogues import checker_catalogs
@@ -244,15 +243,13 @@ def recipe_files_text(session: Any) -> str:
         if file in safe.withheld:
             parts.append(f"### {name}\n(this file is not sent: it does not read as YAML, so the app cannot leave out the contact)")
             continue
-        body = safe.texts.get(file)
+        body = safe.texts.get(file)                       # None: a file that `info` and the contact do not reach, sent as it is
         if body is None:
             try:
-                file.read_text(encoding="utf-8")
-                why = "it changed while it was read"
+                body = file.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError) as error:
-                why = getattr(error, "strerror", None) or error
-            parts.append(f"### {name}\n(this file cannot be read: {why})")
-            continue
+                parts.append(f"### {name}\n(this file cannot be read: {getattr(error, 'strerror', None) or error})")
+                continue
         parts.append(f"### {name}\n```yaml\n{body.rstrip(chr(10))}\n```")
     return "\n\n".join(parts)
 
@@ -267,7 +264,10 @@ def _problems_text(session: Any) -> str:
         return NOT_SENT_WORDS if holds_a_path(masked) else masked
 
     if safe.withheld:                                     # a message may quote the file that is not sent
-        lines = [f"- {f.severity} [{f.code}] (the message is not sent)" for f in report.findings]
+        lines = []
+        for f in report.findings:                         # the kind of the problem and its lines only
+            at = ", ".join(dict.fromkeys(re.findall(r"\bline \d+", f.message)))
+            lines.append(f"- {f.severity} [{f.code}] (the message is not sent{'; ' + at if at else ''})")
         return "\n".join(lines) if lines else "none"
     lines = [f"- {f.severity} [{f.code}] {sent(f.path)}: {sent(f.message)}" + (f" (fix: {sent(f.fix)})" if f.fix else "") for f in report.findings]
     return "\n".join(lines) if lines else "none"
@@ -298,6 +298,5 @@ def build_request(session: Any, message: str, *, place: Optional[Tuple[str, str,
     if details:
         rest += ["## Full entries of what the message names", details]
     rest += ["## The person's message", str(message)]
-    contact = redact(session.recipe_file)
-    sections += [contact.clean(mask(part)) for part in rest]
+    sections += [mask(part) for part in rest]
     return HelperRequest(system, "\n\n".join(sections) + "\n")

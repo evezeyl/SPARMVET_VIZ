@@ -35,6 +35,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Optional, Tuple, Union
 
+from app.blueprint.helper_contact import NOT_SENT
 from utils.recipe_edit import (AddKey, Change, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, SetValue, SharedFragment, SplitInclude)
 
 OPERATIONS = ("set_value", "add_key", "remove_key", "insert_item", "remove_item", "move_item")
@@ -238,6 +239,7 @@ def parse_proposal(data: Any) -> Proposal:
 # -- from a proposal to a change of the draft: the one edit path ------------------------------------------------------------------------------------------
 
 CONTACT_KEPT = "The contact was kept as it is."
+BLOCK_KEPT = "The contact was kept as it is, so the removal or replacement of the info block was left out."
 
 
 @dataclass(frozen=True)
@@ -248,7 +250,7 @@ class Reviewed:
     proposal: Proposal
     change: Change
     own_copies: Tuple[Tuple[str, str], ...] = ()
-    contact_kept: bool = False
+    contact_kept: str = ""                   # the sentence for the person when an edit of the contact was left out
 
 
 @dataclass(frozen=True)
@@ -257,7 +259,7 @@ class NotApplicable:
     proposal: Proposal
     reason: str
     shared: bool = False
-    contact_kept: bool = False
+    contact_kept: str = ""
 
 
 def _with_contact(info: Any, current: dict) -> Any:
@@ -268,33 +270,44 @@ def _with_contact(info: Any, current: dict) -> Any:
     return {**kept, **current}
 
 
-def _keep_contact(proposal: Proposal, recipe: Any) -> Tuple[Proposal, bool]:
+def _keep_contact(proposal: Proposal, recipe: Any) -> Tuple[Proposal, str]:
     """A proposal never changes the contact of the recipe (question 561: it is not sent, so the helper cannot know it; the person fills it in by hand).
-    Edits of the contact are left out; a new `info` or a new recipe gets the contact the recipe has. Returns the proposal and whether one was changed."""
+    Edits of the contact are left out; a new `info` or a new recipe gets the contact the recipe has. Returns the proposal and the sentence for the person (empty when nothing was left out)."""
     info = recipe.get("info") if isinstance(recipe, dict) else None
     current = {"contact": info["contact"]} if isinstance(info, dict) and "contact" in info else {}
-    edits, kept = [], False
+    top = {"contact": recipe["contact"]} if isinstance(recipe, dict) and "contact" in recipe else {}
+    edits, kept = [], ""
     for item in proposal.edits:
         edit = item.edit
         path = tuple(edit.path)
         added = path + (edit.key,) if isinstance(edit, AddKey) else path
         if added[:2] == ("info", "contact") or added[:1] == ("contact",):
-            kept = True
+            kept = kept or CONTACT_KEPT
             continue
         if current and added == ("info",) and (isinstance(edit, RemoveKey) or (isinstance(edit, SetValue) and not isinstance(edit.value, dict))):
-            kept = True
+            kept = BLOCK_KEPT
             continue
         if isinstance(edit, (SetValue, AddKey)) and added in ((), ("info",)):
             value = edit.value
             if added == ("info",):
                 value = _with_contact(value, current)
-            elif isinstance(value, dict) and ("info" in value or current):
-                value = {**value, "info": _with_contact(value.get("info", {}), current)}
+            elif isinstance(value, dict):
+                if "info" in value or current:
+                    value = {**value, "info": _with_contact(value.get("info", {}), current)}
+                value = _with_contact(value, top)
             if value != edit.value:
-                kept = True
+                kept = kept or CONTACT_KEPT
                 item = ProposedEdit(replace(edit, value=value), item.why)
         edits.append(item)
     return replace(proposal, edits=tuple(edits)), kept
+
+
+def _holds_marker(value: Any) -> bool:
+    if isinstance(value, str):
+        return NOT_SENT.lower() in value.lower()
+    if isinstance(value, dict):
+        return any(_holds_marker(part) for pair in value.items() for part in pair)
+    return isinstance(value, (list, tuple)) and any(_holds_marker(part) for part in value)
 
 
 def _what(proposal: Proposal) -> str:
@@ -333,6 +346,9 @@ def review(session: Any, proposal: Proposal) -> Union[Reviewed, NotApplicable]:
     proposal, kept = _keep_contact(proposal, session.recipe()[0])
     if not proposal.edits:
         return NotApplicable(proposal, "its only changes were to the contact", contact_kept=kept)
+    # the contact's own place is out of the edits by now: the marker anywhere else would be written into the recipe as text
+    if any(_holds_marker((getattr(item.edit, "value", None), getattr(item.edit, "key", None))) for item in proposal.edits):
+        return NotApplicable(proposal, f'it would write "{NOT_SENT}", the words that stand for the contact of your recipe, into another place', contact_kept=kept)
     what = _what(proposal)
     whys = tuple(item.why for item in proposal.edits)
     splits: list = []

@@ -50,7 +50,7 @@ class FakeAdapter:
             return parse_proposal({"explanation": "Nothing needs to change in the recipe.", "edits": []})
         if "contact" in message:
             return parse_proposal({"explanation": "Add a contact and keep five rows.", "edits": [
-                {"op": "add_key", "path": ["info"], "key": "contact", "value_json": json.dumps("not sent"), "why": "who to ask"}, HEAD]})
+                {"op": "add_key", "path": ["info"], "key": "contact", "value_json": json.dumps("(contact not sent)"), "why": "who to ask"}, HEAD]})
         if "bad" in message:
             return parse_proposal({"explanation": "Add a note key.", "edits": [BAD]})
         if "missing" in message:

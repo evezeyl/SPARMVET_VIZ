@@ -20,7 +20,7 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
@@ -43,7 +43,8 @@ from app.blueprint.check_service import BuildReport, CheckService
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
                                          key_holder, load_preferences, make_adapter, save_preferences, status)
 from app.blueprint.helper_adapters import AskFailed
-from app.blueprint.helper_proposal import CONTACT_KEPT, NotApplicable, Proposal, apply_reviewed, review
+from app.blueprint.helper_contact import redact
+from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
 from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
 from app.blueprint.settings import ScreenHooks
 from utils.recipe_edit import Change, EditRefused
@@ -80,7 +81,17 @@ def before_sending_sentence(session: Any, backend: Optional[str], problems: int)
             f"the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), the {problems} problem{'' if problems == 1 else 's'} of the check, "
             "this conversation and your message, with the folders the app knows replaced. "
             "No rows of your files are sent unless you say yes to the rows shown. "
-            "The contact of your recipe is not sent; other text in the recipe or repeated in this conversation is sent as written and may hold names.")
+            "The contact of your recipe is not sent; other text of the recipe, your message and this conversation are sent as written and may hold names.")
+
+
+def unread_sentence(session: Any) -> str:
+    """The words when a recipe file is not sent because it does not read as YAML and may hold the contact; empty otherwise (PROVISIONAL words)."""
+    folder = Path(session.recipe_folder)
+    names = sorted(file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name for file in redact(session.recipe_file).withheld)
+    if not names:
+        return ""
+    return (f"{', '.join(names)} cannot be read as YAML, so Claude does not get it: correct the line named in the problems of the check, "
+            "then ask again.")
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -310,7 +321,9 @@ class HelperPanel:
             if m is None:
                 return ui.div()
             sentence = before_sending_sentence(m.session, state().backend, len(m.report().findings))
+            unread = unread_sentence(m.session)
             return ui.div(ui.div(sentence, class_="spv-bp-note", id=hooks_id("helper_before")),
+                          ui.div(unread, class_="spv-bp-warn", id=hooks_id("helper_unread")) if unread else None,
                           ui.input_text_area("helper_message", "What do you want Claude to help with?", rows=3, width="100%",
                                              placeholder="for example: keep only the rows with score at least 90"),
                           ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"))
@@ -390,7 +403,7 @@ class HelperPanel:
             result = review(m.session, answer)
             if isinstance(result, NotApplicable):
                 if result.contact_kept and not result.proposal.edits:
-                    note(f"{CONTACT_KEPT} Claude's proposal changed only the contact, so nothing was changed. You can fill it in under Info card.")
+                    note(f"{result.contact_kept} The proposal held nothing else to apply, so nothing was changed. You can change the contact under Info card.")
                     return
                 note(f"Claude's proposal cannot be applied: {result.reason}. Nothing was changed.")
                 return
@@ -401,7 +414,7 @@ class HelperPanel:
                 note(f"The check of the proposal could not run ({error.strerror}). Nothing was changed.")
                 return
             if result.contact_kept:
-                note(CONTACT_KEPT)
+                note(result.contact_kept)
             pending.set({"proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
                          "diff": diff_of(result.change, Path(m.session.recipe_folder))})
 

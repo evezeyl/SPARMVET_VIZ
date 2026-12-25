@@ -7,9 +7,10 @@ contact in an included file, an alias (the anchored text is replaced). A file th
 
 Free text (a description, a comment) may name a person too; it is sent as written and the panel says so. No search for names is made.
 
-PROVISIONAL (the builder's): the words, the withholding of a file that does not read, and that the contact is taken out of the problems, the
-conversation and the message by its exact words, its e-mail
-addresses and the words between them and the punctuation (3 characters or more).
+The person's message and the conversation are sent as written: the helper never saw the contact, so only the person can have typed it. In the
+texts the app makes from the recipe (the problems), a whole value of the contact and a mail or web address in it are replaced, never single words.
+
+PROVISIONAL (the builder's): the marker, the withholding of a file that does not read, and the 3 characters a value needs to be replaced.
 
 # @deps
 # provides: function:redact, class:Redacted, constant:NOT_SENT
@@ -27,19 +28,19 @@ from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 import yaml
 
-NOT_SENT = "not sent"
+NOT_SENT = "(contact not sent)"          # words nobody writes by accident, so a proposal that holds them can be told
 _EMPTY = ("", "~", "null", "Null", "NULL")
-_ADDRESS = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")
+_ADDRESS = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+|(?:https?://|www\.)[^\s<>()\[\],;\"']*[^\s<>()\[\],;\"'.:]")
 
 
 @dataclass(frozen=True)
 class Redacted:
     texts: Dict[Path, str]          # the files of the recipe read here, without the contact
     withheld: FrozenSet[Path]       # files that do not read as YAML and may hold it: none of their text is sent
-    values: Tuple[str, ...]         # the words of the contact, to take out of every other part of a request
+    values: Tuple[str, ...]         # the whole values of the contact and the addresses in them, to take out of the texts the app makes from the recipe
 
     def clean(self, text: str) -> str:
-        """`text` with the words of the contact replaced (whatever the capitals or the line breaks)."""
+        """`text` with a whole contact value, or a mail or web address of it, replaced (whatever the capitals or the line breaks)."""
         for value in self.values:
             words = r"(?:\s|\\n)+".join(re.escape(word) for word in value.split())
             text = re.sub(rf"(?<!\w){words}(?!\w)", NOT_SENT, text, flags=re.I)
@@ -85,10 +86,8 @@ def redact(recipe_file: Path) -> Redacted:
         if isinstance(node, yaml.ScalarNode):
             if node.value in _EMPTY:
                 return
-            # the whole value, its lines, its e-mail addresses and what is between them and the punctuation
-            addresses = _ADDRESS.findall(node.value)
-            rest = [piece for line in node.value.splitlines() for piece in re.split(r"[<>(),;|]+", _ADDRESS.sub("|", line))]
-            for part in (node.value, *node.value.splitlines(), *addresses, *rest):
+            # the whole value and the addresses in it, never single words: a word of a contact can be an ordinary word
+            for part in (node.value, *_ADDRESS.findall(node.value)):
                 if len(part.strip()) >= 3:
                     values.add(" ".join(part.split()))
         elif isinstance(node, yaml.MappingNode):

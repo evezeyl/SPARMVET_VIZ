@@ -37,12 +37,16 @@ from types import SimpleNamespace
 import pytest
 
 import app.blueprint.helper_request as helper_request
+from app.blueprint.helper_contact import Redacted
 from app.blueprint.helper_adapters import CLI_FLAGS, ApiAdapter, AskFailed, CliAdapter
 from app.blueprint.helper_proposal import (PROPOSAL_SCHEMA, DataRequest, NotApplicable, Proposal, ProposalRefused, Reviewed, apply_reviewed,
                                            parse_proposal, review)
 from app.blueprint.helper_request import (APP_INSTRUCTIONS_FILE, DataConsent, DataNotSent, DataOffer, HelperUnavailable, Turn, app_instructions_text,
                                           build_request, offer_data, recipe_files_text)
+from app.blueprint.helper_tab import unread_sentence
 from app.shared.catalogues import checker_catalogs
+from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes
+from app.tests.test_every_recipe_follows_the_spec import GALLERY, GALLERY_RECIPE, recipe_folders
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, quiet, write_source
 from blueprint_arch.draft_session import DraftStore
 from blueprint_arch.recipe_agent import ADDITIONS_HEADING, assemble
@@ -527,33 +531,62 @@ def _write_contact(session, way) -> str:
 @pytest.mark.parametrize("way", sorted(CONTACT_WAYS))
 def test_the_contact_is_in_no_request_and_the_lines_stay(session, fake, way):
     written = _write_contact(session, way)
-    turns = (Turn("person", f"ask {PERSON} at {MAIL}"), Turn("helper", "I was refused: the answer had unknown fields."))
-    for conversation, consents in (((), ()), (turns, ())):
-        request = build_request(session, f"is {PERSON} {MAIL} right? {PERSON}\n{MAIL}", conversation=conversation, consents=consents)
-        CliAdapter(MODEL, env=fake.env()).ask(request)
-        client = FakeClient()
-        ApiAdapter(MODEL, key=lambda: "k", client_factory=client.factory).ask(request)
-        sent = [request.shown(), fake.calls()[-1]["stdin"], fake.calls()[-1]["instructions"], json.dumps(client.bodies[-1])]
-        for text in (sent if way != "does_not_read" else []):       # a file that does not read: the words of the contact are not known
-            assert MAIL not in text and PERSON not in text, way
-        files_part = request.user_text.split("## Problems")[0]
-        assert PERSON not in files_part and MAIL not in files_part
-        assert MAIL not in request.user_text.split("## Problems")[1].split("## ")[0]
-        if way != "does_not_read":
-            body = files_part.split(f"### {Path(session.recipe_file).name}\n```yaml\n")[1].split("\n```")[0]
-            assert body.split("\n").index("x_after: 1") == written.split("\n").index("x_after: 1")
-            assert "not sent" in files_part
-        else:
-            assert "this file is not sent" in files_part
+    request = build_request(session, "is the recipe right?", conversation=(Turn("person", "hello"), Turn("helper", "I was refused.")))
+    CliAdapter(MODEL, env=fake.env()).ask(request)
+    client = FakeClient()
+    ApiAdapter(MODEL, key=lambda: "k", client_factory=client.factory).ask(request)
+    for text in (request.shown(), fake.calls()[-1]["stdin"], fake.calls()[-1]["instructions"], json.dumps(client.bodies[-1])):
+        assert MAIL not in text and PERSON not in text, way
+    files_part = request.user_text.split("## Problems")[0]
+    if way == "does_not_read":
+        assert "this file is not sent" in files_part
+        assert re.search(r"\[T01\] \(the message is not sent; line \d+", request.user_text), request.user_text
+        assert "correct the line named" in unread_sentence(session)
+    else:
+        assert unread_sentence(session) == ""
+        body = files_part.split(f"### {Path(session.recipe_file).name}\n```yaml\n")[1].split("\n```")[0]
+        assert body.split("\n").index("x_after: 1") == written.split("\n").index("x_after: 1")
+        assert "(contact not sent)" in files_part
 
 
-def test_a_contact_in_the_message_is_taken_out_and_an_empty_one_is_left(session):
+def test_what_the_person_types_is_sent_as_written_and_an_empty_contact_is_left(session):
     _write_contact(session, "one_line")
-    request = build_request(session, f"write to {PERSON.upper()}  {MAIL} please")
-    assert "write to not sent please" in request.user_text
+    message = f"write to {PERSON}, {MAIL}"
+    request = build_request(session, message, conversation=(Turn("person", message),))
+    assert request.user_text.count(message) == 2
     main = Path(session.recipe_file)
     main.write_text(main.read_text(encoding="utf-8").replace(f"contact: {PERSON} {MAIL}", "contact:"), encoding="utf-8")
     assert "  contact:\n" in recipe_files_text(session)
+
+
+@pytest.mark.parametrize("contact,problem,sent", [
+    ("Food lab", "the plot title is Food lab, by food", "the plot title is (contact not sent), by food"),
+    ("Food lab", "results by food in the lab", "results by food in the lab"),
+    (f"{PERSON} <{MAIL}>", f"{PERSON} wrote to {MAIL.upper()}", f"{PERSON} wrote to (contact not sent)"),
+    (f"{PERSON} <{MAIL}>", f"contact {PERSON}\\n<{MAIL}> here", "contact (contact not sent) here"),
+    ("see https://example.org/people/kari.", "open https://example.org/people/kari now", "open (contact not sent) now"),
+    ("NO", "NO rows", "NO rows"),
+])
+def test_the_problems_lose_the_whole_contact_and_its_addresses_only(session, monkeypatch, contact, problem, sent):
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8").rstrip("\n") + f"\ninfo:\n  contact: {json.dumps(contact)}\n", encoding="utf-8")
+    finding = SimpleNamespace(severity="E", code="X01", path=problem, message=problem, fix=problem)
+    monkeypatch.setattr(helper_request.CheckService, "build_check", lambda self, file: SimpleNamespace(findings=[finding]))
+    assert f"- E [X01] {sent}: {sent} (fix: {sent})" in build_request(session, "x").user_text
+
+
+@pytest.mark.parametrize("edit", [
+    {"op": "add_key", "path": ["info"], "key": "ui_label", "value_json": '"(contact not sent) results"'},
+    {"op": "set_value", "path": ["info", "version"], "value_json": '"Contact: (Contact Not Sent)"'},
+    {"op": "add_key", "path": ["info"], "key": "comment", "value_json": '["a", {"b": "(contact not sent)"}]'},
+    {"op": "add_key", "path": ["info"], "key": "(contact not sent)", "value_json": "1"},
+])
+def test_a_proposal_that_writes_the_marker_elsewhere_is_refused(session, edit):
+    _write_contact(session, "one_line")
+    before = _files(session)
+    result = review(session, _proposal(edit))
+    assert isinstance(result, NotApplicable) and "into another place" in result.reason
+    assert _files(session) == before
 
 
 def _proposal(*edits):
@@ -561,18 +594,19 @@ def _proposal(*edits):
 
 
 @pytest.mark.parametrize("edit", [
-    {"op": "set_value", "path": ["info", "contact"], "value_json": '"not sent"'},
+    {"op": "set_value", "path": ["info", "contact"], "value_json": '"(contact not sent)"'},
     {"op": "set_value", "path": ["info", "contact"], "value_json": '"someone else"'},
     {"op": "remove_key", "path": ["info", "contact"]},
     {"op": "remove_key", "path": ["info"]},
-    {"op": "set_value", "path": ["info"], "value_json": '{"contact": "not sent", "version": "1"}'},
+    {"op": "set_value", "path": ["info"], "value_json": '{"contact": "(contact not sent)", "version": "1"}'},
     {"op": "set_value", "path": ["info"], "value_json": '{"version": "1"}'},
 ])
 def test_a_proposal_never_changes_the_contact(session, edit):
     _write_contact(session, "one_line")
     title = {"op": "add_key", "path": ["info"], "key": "subtitle", "value_json": '"new"'}
     result = review(session, _proposal(edit, title) if edit["path"] != ["info"] else _proposal(edit))
-    assert result.contact_kept
+    assert "contact was kept" in result.contact_kept
+    assert ("info block was left out" in result.contact_kept) == (edit["op"] == "remove_key" and edit["path"] == ["info"])
     if isinstance(result, Reviewed):
         apply_reviewed(session, result)
     assert session.recipe()[0]["info"]["contact"] == f"{PERSON} {MAIL}"
@@ -590,3 +624,29 @@ def test_a_proposal_of_only_the_contact_changes_nothing_and_one_without_it_says_
 
 def test_the_info_card_has_a_field_for_the_contact():
     assert "contact" in [f.key for f in form_of("info", {}).fields]
+
+
+# -- every shipped recipe: taking the contact out changes nothing else of what is sent ------------------------------------------------------------------------
+
+SHIPPED = [path for folder in recipe_folders() for path in find_data_analysis_recipes(folder)] + sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
+
+
+@pytest.mark.parametrize("recipe", SHIPPED, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_every_file_of_a_shipped_recipe_is_sent_with_the_same_lines(recipe, monkeypatch):
+    recipe = Path(recipe)
+    opened = SimpleNamespace(recipe_file=recipe, recipe_folder=recipe.parent)
+    with_change = recipe_files_text(opened)
+    monkeypatch.setattr(helper_request, "redact", lambda file: Redacted({}, frozenset(), ()))
+    plain = recipe_files_text(opened)                            # as before the contact was taken out
+    before, after = plain.split("\n"), with_change.split("\n")
+    assert len(before) == len(after)
+    changed = [(old, new) for old, new in zip(before, after) if old != new]
+    assert all("contact" in old and new.endswith("(contact not sent)") for old, new in changed), changed
+    assert "this file is not sent" not in with_change and ("cannot be read" in with_change) == ("cannot be read" in plain)
+
+
+def test_the_shipped_recipes_hold_many_included_files_and_contacts():
+    """The test above proves something only if the recipes it walks have both."""
+    texts = [recipe_files_text(SimpleNamespace(recipe_file=Path(p), recipe_folder=Path(p).parent)) for p in SHIPPED]
+    assert max(text.count("\n```yaml\n") for text in texts) > 50
+    assert sum("(contact not sent)" in text for text in texts) >= 3
