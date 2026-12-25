@@ -164,10 +164,12 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     argument is not changed. `plans`: the engine's plan book of the open recipe (`app/modules/plan_composer.py`); without it the rule reads only the names the recipe declares and
     a drop it cannot follow is refused too, with the sentence "The app cannot YET follow ..." (D-0460, `utils.key_drop`); a key that a join reads behind a step it cannot read is named as a key only when the plan is there.
     """
-    gate = key_drop.DropGate(recipe_raw, plans) if isinstance(recipe_raw, dict) and recipe_raw else None      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
+    judged = isinstance(recipe_raw, dict) and bool(recipe_raw)      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
+    # a step may be written at a place the audit made for one plot, which the recipe on disk does not have: the steps are judged, and their places named, on the recipe WITH those places
+    with_places = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if judged else recipe_raw
+    gate = key_drop.DropGate(with_places, plans) if judged else None
     kept: list[dict] = []
     refused: list[dict] = []
-    named_from = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if gate is not None else recipe_raw      # names a made place too
     for node in steps or []:
         column = (node.get("params") or {}).get("column") if isinstance(node, dict) else None
         place = (node.get("place") or "") if isinstance(node, dict) else ""
@@ -179,9 +181,9 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
         else:
             problem = gate.problem(place, [column]) if is_drop else None
             if is_drop and not problem:
-                problem = _copy_refusal(node, recipe_raw, plans)
+                problem = _copy_refusal(node, with_places, plans)
         if problem:
-            refused.append({"place": place, "place_words": place_name(named_from, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
+            refused.append({"place": place, "place_words": place_name(with_places, place), "id": node.get("id", ""), "column": column, "reason": node.get("reason", ""), "problem": problem, "for_plot": node.get("for_plot") or "", "dependents": []})
         else:
             kept.append(node)
     for item in refused:
