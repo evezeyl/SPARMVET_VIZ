@@ -39,11 +39,13 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import posixpath
 import re
 import secrets
 import shutil
+import tempfile
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -226,6 +228,7 @@ class DraftSession:
             raise SessionRefused(f"The session '{self.name}' cannot be opened. {error.reason}")
         self._cache = RecipeReadCache()
         self._read: Optional[Tuple[Optional[dict], list]] = None
+        self._earlier: Tuple[tuple, List[dict]] = ((), [])          # (the changes in force, the recipe before each), see `earlier_recipes`
 
     @property
     def id(self) -> str:
@@ -336,6 +339,33 @@ class DraftSession:
 
     def can_redo(self) -> bool:
         return self.journal.can_redo()
+
+    def earlier_recipes(self) -> List[dict]:
+        """The recipe as it read before each change in force, oldest first, rebuilt from the texts the journal kept (in a folder of its own inside the session, removed at once).
+        A state that does not read as a recipe is left out. The list "these texts still say ..." compares them with the recipe as it is now. A damaged journal raises `EditRefused`."""
+        changes = self.journal.changes()
+        key = tuple((c["n"], json.dumps(c["files"], sort_keys=True)) for c in changes)
+        if not changes:
+            return []
+        if key != self._earlier[0]:
+            found: List[dict] = []
+            with tempfile.TemporaryDirectory(dir=self.folder, prefix="earlier-") as made:
+                copy = Path(made) / "recipe"
+                shutil.copytree(self.recipe_folder, copy, ignore=lambda folder, names: [DATA_DIR] if Path(folder) == self.recipe_folder else [])
+                main = copy / self.recipe_file.relative_to(self.recipe_folder)
+                for change in reversed(changes):
+                    for rel, (before, _) in change["files"].items():
+                        target = copy / rel
+                        if before is None:
+                            target.unlink(missing_ok=True)
+                        else:
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            target.write_bytes(self.journal.kept_text(before))
+                    recipe, _ = load_recipe(main, include_root=copy)
+                    if isinstance(recipe, dict):
+                        found.append(recipe)
+            self._earlier = (key, found[::-1])
+        return list(self._earlier[1])
 
     def changes(self) -> List[dict]:
         return self.journal.changes()
