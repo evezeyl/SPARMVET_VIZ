@@ -21,7 +21,8 @@ of a problem of the check in which a path is still seen after that (a full one, 
 see) is not sent. The screen keeps showing the person the full texts. A full path of
 another place that a person wrote in the recipe or the message is sent as written: it is their text.
 
-DATA VALUES ARE SENT ONLY AFTER A YES (D-1143). The only way a data value enters a request is a `DataConsent`, and the only way to make one is
+ROWS OF THE DATA FILES ARE SENT ONLY AFTER A YES (D-1143). (Values written in the recipe or repeated in the conversation are sent as written.) The only way
+a row of a file enters a request is a `DataConsent`, and the only way to make one is
 `DataOffer.answer(True)`: `offer_data` reads the rows locally (reading is not sending) and makes the question the person sees, with exactly the text that
 would be sent; No gives no consent and nothing is sent. `build_request` refuses anything in `consents` that is not a consent made that way. Rows already
 sent stay in the conversation's later requests (they were sent with the person's Yes; the question of a later request says so).
@@ -79,7 +80,7 @@ def app_instructions_text(file: Path = APP_INSTRUCTIONS_FILE) -> str:
     return text
 
 
-# -- the one door of data values -----------------------------------------------------------------------------------------------------------------------------
+# -- the one door of rows of files -----------------------------------------------------------------------------------------------------------------------------
 
 _GRANTED = object()   # only DataOffer.answer(True) holds it
 
@@ -137,7 +138,7 @@ def offer_data(session: Any, request: DataRequest, *, sent: Sequence[DataConsent
     body = head.write_csv(separator="\t")
     title = f"First {head.height} rows of table {request.table} ({len(columns)} columns: {', '.join(columns)})"
     text = f"### {title}\n```tsv\n{body.rstrip(chr(10))}\n```"
-    before = ("Nothing of the data has been sent so far." if not sent else
+    before = ("No rows of your files have been sent so far." if not sent else
               "Already sent in this conversation: " + "; ".join(c.text.splitlines()[0].removeprefix("### ") for c in sent) + ".")
     question = (f"Send the first {head.height} rows of table {request.table} ({len(columns)} columns) to Claude? {before}\n"
                 f"Claude asks because: {request.reason}")

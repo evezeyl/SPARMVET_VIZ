@@ -116,7 +116,7 @@ def test_the_helper_is_off_until_the_person_switches_it_on(helper: Page):
     page.select_option("#bp-helper_backend", "claude_api")
     _wait(page)
     expect(page.locator("#bp-helper_before")).to_contain_text("will receive")
-    expect(page.locator("#bp-helper_before")).to_contain_text("No data values are sent unless you say yes to the rows shown")
+    expect(page.locator("#bp-helper_before")).to_contain_text("No rows of your files are sent unless you say yes to the rows shown")
     expect(page.locator("#bp-helper_key_state")).to_contain_text("No API key yet")
     assert (page.folder / "helper_preferences.json").exists()
 
@@ -201,7 +201,7 @@ def test_data_is_sent_only_after_a_yes(helper: Page):
     before = len(_requests(page.folder))
     assert page.locator("#bp-helper_warning").count() == 0                       # no question, no warning
     _ask(page, "look at the data")
-    expect(page.locator("#bp-helper_offer")).to_contain_text("Nothing of the data has been sent so far", timeout=20000)
+    expect(page.locator("#bp-helper_offer")).to_contain_text("No rows of your files have been sent so far", timeout=20000)
     warning = page.locator("#bp-helper_warning")
     expect(warning).to_have_text("Do not send confidential data. You decide, and you are responsible for what is sent.")
     expect(warning).to_have_css("color", "rgb(214, 40, 40)")
@@ -212,7 +212,7 @@ def test_data_is_sent_only_after_a_yes(helper: Page):
     assert len(asked) == before + 1 and all("2024-01-" not in r["user_text"] for r in asked)
     page.click("#bp-helper_data_no")
     _wait(page)
-    expect(page.locator("#bp-helper_note")).to_contain_text("Nothing of the data was sent")
+    expect(page.locator("#bp-helper_note")).to_contain_text("No rows of your files were sent")
     assert warning.count() == 0                                                     # the question is answered: the warning is gone
     assert len(_requests(page.folder)) == before + 1
     _ask(page, "look at the data again")

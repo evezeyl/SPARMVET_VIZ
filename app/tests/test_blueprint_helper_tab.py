@@ -51,7 +51,7 @@ def test_the_words_count_what_the_request_sends(session):
     assert files == text.count("\n### ") + text.startswith("### ") and files >= 1 and lines > 5
     api = before_sending_sentence(session, BACKEND_API, 1)
     assert f"{files} file" in api and f"{lines} lines" in api and "the 1 problem of the check" in api and "through the API" in api
-    assert "No data values are sent unless you say yes to the rows shown" in api
+    assert "No rows of your files are sent unless you say yes to the rows shown" in api
     assert "the 2 problems" in before_sending_sentence(session, BACKEND_CLI, 2) and "Claude login" in before_sending_sentence(session, BACKEND_CLI, 2)
     assert proposal_sentence(1, "1 error, 3 warnings", "2 errors, 3 warnings") == (
         "Claude proposes 1 change (shown below). After them: 1 error, 3 warnings (now: 2 errors, 3 warnings). Nothing changes until you click Apply.")
@@ -76,10 +76,20 @@ def test_every_part_of_a_request_has_its_words_in_the_sentence_before_sending(se
     parts = re.findall(r"^## (.+)$", request.user_text, flags=re.M)
     assert sorted(parts) == sorted(PART_WORDS), "a part of the request has no words here, or a part was not built"
     sentence = before_sending_sentence(session, BACKEND_API, 1)
-    assert len(re.findall(r"\. |\.$", sentence)) <= 2                                        # short: two sentences at most
+    assert len(re.findall(r"\. |\.$", sentence)) <= 3                                        # short: three sentences at most
     for part in parts:
         assert PART_WORDS[part] in sentence, part
-    assert "instructions" in sentence and "list of steps and plot parts" in sentence and "folders of this computer replaced" in sentence
+    assert "instructions" in sentence and "list of steps and plot parts" in sentence and "the folders the app knows replaced" in sentence
+
+
+def test_values_of_the_recipe_and_of_the_conversation_are_sent_and_the_sentence_says_so(session):
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8") + "\n# a filter value: ZZPAT001\n", encoding="utf-8")
+    request = build_request(session, "go on", conversation=(Turn("helper", "the group ZZVALUE77 is small"),))
+    assert "ZZPAT001" in request.user_text and "ZZVALUE77" in request.user_text            # both leave the computer, with no Yes
+    sentence = before_sending_sentence(session, BACKEND_API, 0)
+    assert "Values written in your recipe or repeated in this conversation are sent as written." in sentence
+    assert "No data values" not in sentence and "no data is sent" not in sentence.lower()      # the promise that was not true
 
 
 def test_the_diff_shows_what_goes_and_what_comes(session, tmp_path):

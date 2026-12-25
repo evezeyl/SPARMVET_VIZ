@@ -5,7 +5,7 @@ person's own), the choice of backend when the deployment allows both, the key fi
 the DIFF of each file of the draft and the check before and after (section 7.2): "Claude proposes 2 changes (shown below). After them: 1 error, 3 warnings (now: 2 errors).
 Nothing changes until you click Apply." Apply makes ONE change of the draft (origin `claude`); the screen's Undo takes it back. Discard changes nothing. Claude never writes.
 
-What it does not do: it does not choose for the person (a backend is chosen by the person when both are allowed, data is sent only after a Yes, a proposal is applied only on
+What it does not do: it does not choose for the person (a backend is chosen by the person when both are allowed, rows of the files are sent only after a Yes, a proposal is applied only on
 a click, an unusable proposal is shown as not applicable with its reason and nothing is changed). Building never depends on it: with the helper off at either level nothing here
 is made (ADR-071): no adapter, no `anthropic`, no `claude` command.
 
@@ -72,13 +72,15 @@ def files_summary(session: Any) -> Tuple[int, int]:
 
 def before_sending_sentence(session: Any, backend: Optional[str], problems: int) -> str:
     """Design 8.2, "Claude, before sending": a word for every kind of part a request can hold (`app/tests/test_blueprint_helper_tab.py` fails when a part has
-    none). No row of the data files goes without a Yes to the rows shown (D-1143, D-1391); names and values written in the recipe are part of its text."""
+    none). No row of the data files goes without a Yes to the rows shown (D-1143, D-1391); names and values written in the recipe or repeated in the conversation
+    go with that text, and the sentence says so."""
     files, lines = files_summary(session)
     way = _BACKEND_WORDS.get(backend or "", "Claude")
     return (f"Claude (through {way}) will receive the app's instructions with its list of steps and plot parts, the descriptions of steps your message names, "
             f"the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), the {problems} problem{'' if problems == 1 else 's'} of the check, "
-            "this conversation and your message, with folders of this computer replaced. "
-            "No data values are sent unless you say yes to the rows shown.")
+            "this conversation and your message, with the folders the app knows replaced. "
+            "No rows of your files are sent unless you say yes to the rows shown. "
+            "Values written in your recipe or repeated in this conversation are sent as written.")
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -417,7 +419,7 @@ class HelperPanel:
             if offer.get() is None:
                 return
             offer.set(None)
-            note("Nothing of the data was sent. You can answer Claude in your own words or ask differently.")
+            note("No rows of your files were sent. You can answer Claude in your own words or ask differently.")
 
         # -- Apply, Discard ---------------------------------------------------------------------------------------------------------------------------------------
         @reactive.effect
