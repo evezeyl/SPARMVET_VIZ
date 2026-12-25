@@ -7,10 +7,13 @@ keeps the conversation and sends it each turn.
 
 THE COMMAND LINE (`CliAdapter`). Every flag below is in `claude --help` of `claude` 2.1.291 (checked; `available()` reads the help of the installed
 command and refuses when one is missing):
-    claude --print --output-format json --json-schema <Proposal schema> --system-prompt <instructions> --tools "" --setting-sources ""
+    claude --print --output-format json --json-schema <Proposal schema> --system-prompt-file instructions.md --tools "" --setting-sources ""
            --strict-mcp-config --disable-slash-commands --no-session-persistence --model <model>
-with the message on standard input, run in a new empty folder. `--setting-sources ""` (D-1150): the person's own CLAUDE.md files, settings and hooks do not
-load and the login is kept; `--system-prompt` replaces the command's own system text; `--tools ""` disables every tool (the command can read, write and run
+with the message on standard input, run in a new folder that holds only `instructions.md`: the instructions go in a file, never as an argument (an argument
+has a length limit, on Windows 32,767 characters for the whole command). The help text of the program names the flag only as `--system-prompt[-file]`; a
+program whose help has neither spelling is too old and is refused. On Windows a command that is a `.cmd` or `.bat` file is refused: its arguments pass
+through cmd.exe, which cuts a long text (8,191 characters) and reads quotes its own way. `--setting-sources ""` (D-1150): the person's own CLAUDE.md files, settings and hooks do not
+load and the login is kept; `--system-prompt-file` replaces the command's own system text; `--tools ""` disables every tool (the command can read, write and run
 nothing) and `--strict-mcp-config` with no config loads no tool server. The old adapter passed `--system`, which `claude` refuses, and had no tool limit
 (F10); it stays until slice S21 and nothing here calls it. The command is the one the person installed; the app ships none. Every variable that can give a
 sign-in or a key or send the request elsewhere is taken out of the command's environment (`_removed_from_the_command`), so the command line uses the person's
@@ -26,13 +29,12 @@ adapter, and never put in an error text. It is sent only to `API_ADDRESS`, never
 
 Consumed by: the Claude panel (slice S20) through `app/blueprint/helper_access.py` (the switch and the key, S16b). If deleted: BLUEPRINT has no Claude helper; building recipes is unaffected.
 
-PROVISIONAL (the builder's; the owner has not seen them): `--system-prompt` rather than the design's `--system-prompt-file` (that flag is in the program but not
-in `claude --help`); the time limit (300 s); the empty folder made new for each call; which variables are taken out of the command's environment (so a person's own gateway or cloud sign-in by variable does not work);
+PROVISIONAL (the builder's; the owner has not seen them): the time limit (300 s); the folder made new for each call; which variables are taken out of the command's environment (so a person's own gateway or cloud sign-in by variable does not work);
 `max_tokens` 16000; reading the command's answer from `structured_output`, else from `result` as JSON text (not checked against a real run: the canary probe
 checks it); no server-side fallback to another model (a refusal is told, nothing goes to a model the person did not choose); every sentence.
 
 # @deps
-# provides: class:CliAdapter, class:ApiAdapter, class:Availability, class:AskFailed, constant:CLI_FLAGS, function:read_answer
+# provides: constant:INSTRUCTIONS_FILE_NAME, class:CliAdapter, class:ApiAdapter, class:Availability, class:AskFailed, constant:CLI_FLAGS, function:read_answer
 # consumes: app/blueprint/helper_proposal.py (PROPOSAL_SCHEMA, parse_proposal, Proposal, ProposalRefused), app/blueprint/helper_request.py (HelperRequest)
 # consumed_by: app/blueprint/helper_access.py (make_adapter, imported inside it only), app/blueprint/helper_tab.py (AskFailed), app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_access.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1146, D-1857)
@@ -45,6 +47,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -54,8 +57,12 @@ from app.blueprint.helper_proposal import PROPOSAL_SCHEMA, Proposal, ProposalRef
 from app.blueprint.helper_request import HelperRequest
 
 # Every flag the command line needs; `available()` checks each in `claude --help`.
-CLI_FLAGS = ("--print", "--output-format", "--json-schema", "--system-prompt", "--tools", "--setting-sources", "--strict-mcp-config",
+CLI_FLAGS = ("--print", "--output-format", "--json-schema", "--tools", "--setting-sources", "--strict-mcp-config",
              "--disable-slash-commands", "--no-session-persistence", "--model")
+# `--system-prompt-file` has no line of its own in `claude --help` (2.1.291): the help writes `--system-prompt[-file]`; either spelling is accepted.
+_FILE_FLAG = re.compile(r"--system-prompt-file(?![\w-])|--system-prompt\[-file\]")
+INSTRUCTIONS_FILE_NAME = "instructions.md"
+_SHELL_FILES = (".cmd", ".bat")
 # The command gets only the person's own stored sign-in (items 504, 505): every variable named CLAUDE* or ANTHROPIC* is taken out of its environment, except the two
 # it needs (the person's own folder, and the shell it uses on Windows). Whole families rather than single names, so that a name of a later program version is
 # covered too; the rest of the environment (path, home, language, proxy, temporary folder, certificates) stays, so that the program runs as it does for the
@@ -70,8 +77,6 @@ API_ADDRESS = "https://api.anthropic.com"
 def _removed_from_the_command(name: str) -> bool:
     upper = name.upper()                                  # Windows does not tell the cases of a variable name apart
     return upper in _REMOVED_NAMES or (upper.startswith(_REMOVED_PREFIXES) and upper not in _KEPT_NAMES)
-# One argument of a program may hold at most 128 KiB on Linux (MAX_ARG_STRLEN); the instructions go in one argument.
-_MAX_ARGUMENT_BYTES = 120_000
 _SCHEMA_TEXT = json.dumps(PROPOSAL_SCHEMA, sort_keys=True, separators=(",", ":"))
 
 
@@ -109,7 +114,7 @@ class CliAdapter:
     """The `claude` command with a clean context and no tools. `command` is found on the PATH of `env` (default: this process's environment)."""
 
     def __init__(self, model: str, *, command: str = "claude", env: Optional[Mapping[str, str]] = None, timeout: float = 300.0,
-                 run_folder: Optional[Path] = None) -> None:
+                 run_folder: Optional[Path] = None, platform: Optional[str] = None) -> None:
         if not str(model or "").strip():
             raise ValueError("the command line needs the model to use (the deployment names it)")
         self.model = str(model)
@@ -118,9 +123,18 @@ class CliAdapter:
         self.timeout = timeout
         # For the canary probe only: run in this folder instead of a new empty one (the probe plants its canaries there).
         self.run_folder = run_folder
+        self.platform = sys.platform if platform is None else platform
 
     def _executable(self) -> Optional[str]:
         return shutil.which(self.command, path=self.env.get("PATH"))
+
+    def _shell_file_refusal(self, exe: str) -> str:
+        """Why a Windows `.cmd` or `.bat` command is not used, or "" (also "" on every other system)."""
+        ending = Path(exe).suffix.lower()
+        if not (self.platform.startswith("win") and ending in _SHELL_FILES):
+            return ""
+        return (f"On Windows the {self.command} command found here is a {ending} file, which cuts a long text (limit 8,191 characters). "
+                "Install the native claude program (claude.exe), or use the API; the Claude helper (command line) is off.")
 
     def _child_env(self) -> dict:
         return {k: v for k, v in self.env.items() if not _removed_from_the_command(k)}
@@ -129,6 +143,9 @@ class CliAdapter:
         exe = self._executable()
         if exe is None:
             return Availability(False, f"The {self.command} command is not installed on this computer; the Claude helper (command line) is off.")
+        refusal = self._shell_file_refusal(exe)
+        if refusal:
+            return Availability(False, refusal)
         try:
             out = subprocess.run([exe, "--help"], capture_output=True, text=True, encoding="utf-8", timeout=60, env=self._child_env())
         except (OSError, subprocess.TimeoutExpired) as error:
@@ -137,11 +154,14 @@ class CliAdapter:
         missing = [flag for flag in CLI_FLAGS if not re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", helptext)]
         if missing:
             return Availability(False, f"The installed {self.command} command does not support {', '.join(missing)}; the Claude helper (command line) is off.")
+        if not _FILE_FLAG.search(helptext):
+            return Availability(False, f"The installed {self.command} command is too old: it cannot read its instructions from a file "
+                                       "(--system-prompt-file). Update it, or use the API; the Claude helper (command line) is off.")
         return Availability(True)
 
-    def argv(self, exe: str, request: HelperRequest) -> list:
-        """The exact argument list of one call (the message goes on standard input)."""
-        return [exe, "--print", "--output-format", "json", "--json-schema", _SCHEMA_TEXT, "--system-prompt", request.system,
+    def argv(self, exe: str, instructions: str) -> list:
+        """The exact argument list of one call: `instructions` is the file with the instructions; the message goes on standard input."""
+        return [exe, "--print", "--output-format", "json", "--json-schema", _SCHEMA_TEXT, "--system-prompt-file", instructions,
                 "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
                 "--model", self.model]
 
@@ -149,8 +169,9 @@ class CliAdapter:
         exe = self._executable()
         if exe is None:
             return AskFailed(f"The {self.command} command is not installed on this computer. Nothing was sent.")
-        if len(request.system.encode("utf-8")) > _MAX_ARGUMENT_BYTES:
-            return AskFailed("The instructions are too long to give to the claude command in one argument. Nothing was sent.")
+        refusal = self._shell_file_refusal(exe)
+        if refusal:
+            return AskFailed(f"{refusal} Nothing was sent.")
         try:
             if self.run_folder is not None:
                 out = self._run(exe, request, Path(self.run_folder))
@@ -183,8 +204,13 @@ class CliAdapter:
         return read_answer(data)
 
     def _run(self, exe: str, request: HelperRequest, folder: Path) -> subprocess.CompletedProcess:
-        return subprocess.run(self.argv(exe, request), input=request.user_text, capture_output=True, text=True, encoding="utf-8", timeout=self.timeout,
-                              cwd=folder, env=self._child_env())
+        instructions = folder / INSTRUCTIONS_FILE_NAME
+        instructions.write_text(request.system, encoding="utf-8")
+        try:
+            return subprocess.run(self.argv(exe, INSTRUCTIONS_FILE_NAME), input=request.user_text, capture_output=True, text=True, encoding="utf-8",
+                                  timeout=self.timeout, cwd=folder, env=self._child_env())
+        finally:
+            instructions.unlink(missing_ok=True)
 
 
 # -- the API -------------------------------------------------------------------------------------------------------------------------------------------------

@@ -3,8 +3,8 @@ BLUEPRINT round 2, sections 7, 7.1, 7.2; D-1143, D-1150, D-1153, F10).
 
 What each test holds, and what the design expects (agent principle 12):
 1. The command line (a fake `claude` on the PATH records its arguments, its input, its folder and its environment): the exact argument list, with
-   `--setting-sources ""`, `--tools ""`, `--strict-mcp-config`, `--system-prompt` holding the instructions shown, and no `--system` (F10); the input is the
-   message shown; it runs in a new empty folder; no API key variable reaches it. `available()` refuses a command whose help lacks a flag.
+   `--setting-sources ""`, `--tools ""`, `--strict-mcp-config`, `--system-prompt-file` naming a file that holds the instructions shown, and no `--system` (F10); the input is the
+   message shown; it runs in a new folder with only that file; on Windows a `.cmd` or `.bat` command is refused; no API key variable reaches it. `available()` refuses a command whose help lacks a flag.
 2. The API (a fake client, no network): the body is the shown texts in the Proposal form; the key is read at each call and never appears in an error;
    no key means off.
 3. No data value in any request before a Yes: a draft whose example data holds a distinctive value; every request (first turn, after a request for data
@@ -50,7 +50,9 @@ from utils.recipe_edit import SetValue
 CANARY = "ZQX_DATA_7731"          # in a data cell of the example data, nowhere in the recipe
 T_DATA = f"sample_id\tgroup\tscore\ns1\tA\t1.5\ns2\t{CANARY}\t2.0\ns3\tB\t3.5\n"
 MODEL = "a-model"
-HELP = "Usage: claude [options]\n" + "\n".join(f"  {flag} <x>   something" for flag in CLI_FLAGS) + "\n  --system-prompt-snapshot <on|off>\n"
+# As the help of claude 2.1.291 writes it: the file flag has no line of its own, only the spelling `--system-prompt[-file]`.
+HELP = ("Usage: claude [options]\n" + "\n".join(f"  {flag} <x>   something" for flag in CLI_FLAGS) + "\n  --system-prompt <prompt>   something"
+        + "\n  --bare   Explicitly provide context via: --system-prompt[-file], --add-dir\n  --system-prompt-snapshot <on|off>\n")
 ANSWER = {"explanation": "Rename the plot label.", "edits": [
     {"op": "set_value", "path": ["analysis_groups", "g", "plots", "p", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name; no data change"}]}
 
@@ -73,7 +75,9 @@ log = {log!r}
 if sys.argv[1:] == ["--help"]:
     sys.stdout.write(open({help_file!r}).read())
     sys.exit(0)
-record = {{"argv": sys.argv[1:], "stdin": sys.stdin.read(), "cwd": os.getcwd(), "cwd_listing": os.listdir("."),
+args = sys.argv[1:]
+given = open(args[args.index("--system-prompt-file") + 1], encoding="utf-8").read()
+record = {{"argv": args, "instructions": given, "stdin": sys.stdin.read(), "cwd": os.getcwd(), "cwd_listing": os.listdir("."),
           "env_keys": sorted(os.environ)}}
 with open(log, "a") as handle:
     handle.write(json.dumps(record) + "\\n")
@@ -144,12 +148,14 @@ def test_the_command_line_gets_the_exact_arguments_and_input(session, fake):
     (call,) = fake.calls()
     argv = call["argv"]
     assert argv == ["--print", "--output-format", "json", "--json-schema", json.dumps(PROPOSAL_SCHEMA, sort_keys=True, separators=(",", ":")),
-                    "--system-prompt", request.system, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+                    "--system-prompt-file", "instructions.md", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                     "--no-session-persistence", "--model", MODEL]
-    assert "--system" not in argv and "--system-prompt-file" not in argv          # F10: `claude` refuses --system
+    assert "--system" not in argv                                                  # F10: `claude` refuses --system
+    assert request.system not in argv and call["instructions"] == request.system     # the instructions are in the file, never one argument
+    assert max(len(part) for part in argv) < 8191                                     # nor is any other argument as long as that
     assert argv[argv.index("--setting-sources") + 1] == "" and argv[argv.index("--tools") + 1] == ""
     assert call["stdin"] == request.user_text                                       # the input is the message shown
-    assert call["cwd_listing"] == [] and Path(call["cwd"]) != Path.cwd()             # a new empty folder
+    assert call["cwd_listing"] == ["instructions.md"] and Path(call["cwd"]) != Path.cwd()  # a new folder with only the instructions
     assert not Path(call["cwd"]).exists()                                           # and it is gone after the call
     assert not [name for name in call["env_keys"] if name.startswith("ANTHROPIC")]     # no API key reaches the command line
     assert request.system in request.shown() and request.user_text in request.shown()
@@ -183,11 +189,38 @@ def test_available_reads_the_help_of_the_installed_command(fake, tmp_path):
     fake.help_file.write_text(HELP.replace("  --tools <x>   something\n", ""))
     verdict = CliAdapter(MODEL, env=fake.env()).available()
     assert not verdict.ok and "--tools" in verdict.reason and "--setting-sources" not in verdict.reason
-    fake.help_file.write_text(HELP.replace("  --system-prompt <x>   something\n", ""))   # --system-prompt-snapshot alone is not --system-prompt
-    assert "--system-prompt" in CliAdapter(MODEL, env=fake.env()).available().reason
+    fake.help_file.write_text(HELP.replace("--system-prompt[-file], ", ""))      # --system-prompt and -snapshot alone: too old for a file
+    verdict = CliAdapter(MODEL, env=fake.env()).available()
+    assert not verdict.ok and "too old" in verdict.reason and "--system-prompt-file" in verdict.reason
+    fake.help_file.write_text(HELP.replace("--system-prompt[-file], ", "--system-prompt-file, "))     # a help that names the flag in full
+    assert CliAdapter(MODEL, env=fake.env()).available().ok
     gone = CliAdapter(MODEL, env={**os.environ, "PATH": str(tmp_path / "nothing")})
     assert not gone.available().ok and "not installed" in gone.available().reason
     assert isinstance(gone.ask(helper_request.HelperRequest("s", "u")), AskFailed)
+
+
+def test_the_instructions_file_of_a_given_run_folder_is_removed(session, fake, tmp_path):
+    run = tmp_path / "run"
+    run.mkdir()
+    answer = CliAdapter(MODEL, env=fake.env(), run_folder=run).ask(build_request(session, "x"))
+    assert isinstance(answer, Proposal), answer
+    assert fake.calls()[0]["cwd_listing"] == ["instructions.md"] and list(run.iterdir()) == []
+
+
+@pytest.mark.parametrize("ending", [".cmd", ".CMD", ".bat"])
+def test_on_windows_a_cmd_or_bat_command_is_refused_with_what_to_install(session, fake, ending):
+    (fake.bin / "claude").rename(fake.bin / f"claude{ending}")          # the stand-in program under a Windows batch name
+    adapter = CliAdapter(MODEL, command=f"claude{ending}", env=fake.env(), platform="win32")
+    verdict, answer = adapter.available(), adapter.ask(build_request(session, "x"))
+    for words in (verdict.reason, answer.message):
+        assert "claude.exe" in words and "8,191" in words and ending.lower() in words
+    assert not verdict.ok and isinstance(answer, AskFailed) and "Nothing was sent" in answer.message and fake.calls() == []
+    elsewhere = CliAdapter(MODEL, command=f"claude{ending}", env=fake.env(), platform="linux")     # not Windows: the name means nothing
+    assert elsewhere.available().ok and isinstance(elsewhere.ask(build_request(session, "x")), Proposal)
+
+
+def test_on_windows_a_program_that_is_not_a_batch_file_is_used(fake):
+    assert CliAdapter(MODEL, env=fake.env(), platform="win32").available().ok
 
 
 def test_the_model_is_never_chosen_by_the_adapter():
@@ -427,3 +460,24 @@ def test_data_offer_is_a_frozen_record():
     offer = DataOffer(DataRequest("T", 1, None, "r"), "q", "t")
     with pytest.raises(dataclasses.FrozenInstanceError):
         offer.text = "other"
+
+
+# -- a recipe file that is not UTF-8 text ------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("which", ["the recipe file", "an included file"])
+def test_a_file_that_is_not_utf8_gives_a_named_problem_and_a_request(session, which):
+    from app.blueprint.check_service import CheckService
+    main = Path(session.recipe_file)
+    bad = main
+    if which == "an included file":
+        bad = main.parent / "part.yaml"
+        bad.write_text("a: 1\n", encoding="utf-8")
+        main.write_text(main.read_text(encoding="utf-8") + "\nnote_part: !include part.yaml\n", encoding="utf-8")
+    bad.write_bytes("# café\n".encode("latin-1") + bad.read_bytes())
+    report = CheckService(name_check=None, data_folders=session.data_folders).build_check(main)
+    assert any(bad.name in f.message and "not UTF-8" in f.message for f in report.findings), [f.message for f in report.findings]
+    request = build_request(session, "x")
+    text = request.user_text
+    assert bad.name in text and "not UTF-8" in text, text[-1500:]
+    if which == "the recipe file":
+        assert "this file cannot be read" in text
