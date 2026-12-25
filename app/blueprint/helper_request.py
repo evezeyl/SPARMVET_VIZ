@@ -8,10 +8,17 @@ A request is two texts, and the panel shows exactly these two ("Show exactly wha
   `config/ui/agents/recipe_agent.md` read from its FIXED place in the app, then the generated structure, index and detail of the place) comes first and is
   the same whatever the additions; an addition (a deployment's, a person's) is placed after it under the heading that says it does not change the rules
   above (D-1150). No argument of `build_request` takes a system text, a path of an instructions file or a key of a deployment: the person cannot erase or
-  replace the app's part. The person's own words go into `user_text`.
+  replace the app's part. The person's own words go into `user_text`. The app's part holds the list of the allowed actions and plot components,
+  made from the registries (D-1913); without a place it is the same for every message.
 - `user_text`, sent without asking (D-1143, D-1153): the files of the draft recipe (the recipe file and the fragments it includes; the column names and
   types are in its `input_fields`), the problems of the build check of the draft (it reads the recipe only, no data), the conversation the app keeps, and the
-  person's message. NOT sent: the example-data file of the draft (`<id>.data.yaml`, the places of the data files on this machine) and the data files.
+  person's message, with the full entry of the actions and components that message names. NOT sent: the example-data file of the draft
+  (`<id>.data.yaml`, the places of the data files on this machine) and the data files.
+
+NO FOLDER OF THIS COMPUTER IS SENT. In `user_text` (the rows a person agreed to send stay as they are) a path inside the recipe folder is written
+relative to it, and another folder the app knows (the session, the project, the home folder, the data folders) is written as `OTHER_FOLDER`. A field
+of a problem of the check that still holds a full path after that is not sent. The screen keeps showing the person the full texts. A full path of
+another place that a person wrote in the recipe or the message is sent as written: it is their text.
 
 DATA VALUES ARE SENT ONLY AFTER A YES (D-1143). The only way a data value enters a request is a `DataConsent`, and the only way to make one is
 `DataOffer.answer(True)`: `offer_data` reads the rows locally (reading is not sending) and makes the question the person sees, with exactly the text that
@@ -25,14 +32,15 @@ gives the rows of the table as read from its file (the Source view: declared typ
 as text inside one message (each turn of a backend is one call, the app keeps the conversation, design section 7).
 
 # @deps
-# provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, constant:APP_INSTRUCTIONS_FILE
-# consumes: libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble), app/shared/catalogues.py (checker_catalogs), app/shared/build.py (read_plain, schemas_of), app/blueprint/check_service.py (CheckService.build_check), app/blueprint/draft_reader.py (DraftTableReader), app/blueprint/helper_proposal.py (DataRequest), libs/utils/src/utils/recipe_edit.py (include_places, EditRefused)
-# consumed_by: app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py
+# provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, function:mask_folders, function:holds_a_path, constant:OTHER_FOLDER, constant:APP_INSTRUCTIONS_FILE
+# consumes: libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble, named_details), libs/utils/src/utils/config_loader.py (project_root_of), app/shared/catalogues.py (checker_catalogs), app/shared/build.py (read_plain, schemas_of), app/blueprint/check_service.py (CheckService.build_check), app/blueprint/draft_reader.py (DraftTableReader), app/blueprint/helper_proposal.py (DataRequest), libs/utils/src/utils/recipe_edit.py (include_places, EditRefused)
+# consumed_by: app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_list.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.1, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1153)
 # @end_deps
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Sequence, Tuple
@@ -42,7 +50,8 @@ from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.helper_proposal import DataRequest
 from app.shared.build import read_plain, schemas_of
 from app.shared.catalogues import checker_catalogs
-from blueprint_arch.recipe_agent import CURATED_FILE, assemble
+from blueprint_arch.recipe_agent import CURATED_FILE, assemble, named_details
+from utils.config_loader import project_root_of
 from utils.errors import IngestionError
 from utils.recipe_edit import EditRefused, include_places
 
@@ -134,6 +143,58 @@ def offer_data(session: Any, request: DataRequest, *, sent: Sequence[DataConsent
     return DataOffer(request, question, text)
 
 
+# -- no folder of this computer in what is sent ----------------------------------------------------------------------------------------------------------------
+
+OTHER_FOLDER = "(a folder of this computer)"
+RECIPE_FOLDER_WORDS = "the recipe folder"
+NOT_SENT_WORDS = "(not sent: it names a folder of this computer; the person sees it on the screen)"
+
+# A full path, whatever folder it is in: `/a/b`, `~/a`, `C:\a`, `\\server\share`, `file:/a`. One sign before the slash (a letter, a bracket) means a division or
+# a relative path, not a full one.
+_FULL_PATH = re.compile(r"(?<![\w.\-/\\:)\]])/[^\s/'\"]+/|(?<![\w.])~[\\/]|(?<![A-Za-z0-9])[A-Za-z]:[\\/]|\\{2,}[\w.$\-]+\\+[\w.$\-]|\bfile:/", re.I)
+
+
+def holds_a_path(text: str) -> bool:
+    """True when the text writes a full path (Linux, macOS or Windows form)."""
+    return bool(_FULL_PATH.search(str(text)))
+
+
+def mask_folders(text: str, recipe_folders: Sequence[str], other_folders: Sequence[str]) -> str:
+    """The text with no folder of this computer: a path inside one of `recipe_folders` (the recipe folder as written and as resolved) is written
+    relative to it, with `/`; one of `other_folders` is written as `OTHER_FOLDER`. Capitals, the kind of slash and doubled backslashes make no
+    difference. A longer folder is taken before a shorter one that holds it. The root of a disk is not a folder that can be taken out."""
+    folders = [(str(f), True) for f in recipe_folders] + [(str(f), False) for f in other_folders]
+    for folder, is_recipe in sorted(dict(reversed(folders)).items(), key=lambda item: -len(item[0])):
+        parts = re.split(r"[\\/]+", folder.rstrip("\\/"))
+        if len([p for p in parts if p and not p.endswith(":")]) == 0:
+            continue
+        found = r"(?<![\w.\-])" + r"[\\/]+".join(re.escape(p) for p in parts) + r"(?![\w\-]|\.\w)"
+        if is_recipe:
+            found += r"((?:[\\/]+[^\\/\s'\"():]+)*)[\\/]*"
+
+            def relative(match: "re.Match[str]") -> str:
+                return re.sub(r"[\\/]+", "/", match.group(1)).strip("/") or RECIPE_FOLDER_WORDS
+            text = re.sub(found, relative, text, flags=re.I)
+        else:
+            text = re.sub(found, lambda _: OTHER_FOLDER, text, flags=re.I)
+    return text
+
+
+def _masker(session: Any) -> Any:
+    """`mask_folders` with the folders of this session and this computer."""
+    def both(folder: Any) -> list:
+        return [str(Path(folder).absolute()), str(Path(folder).resolve())]
+
+    others = [session.folder, project_root_of(session.recipe_file), *session.data_folders]
+    try:
+        others.append(Path.home())
+    except RuntimeError:
+        pass                                              # no home folder is known: there is none to name
+    recipe_folders = both(session.recipe_folder)
+    other_folders = [form for folder in others for form in both(folder)]
+    return lambda text: mask_folders(text, recipe_folders, other_folders)
+
+
 # -- the request ---------------------------------------------------------------------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -180,7 +241,13 @@ def recipe_files_text(session: Any) -> str:
 
 def _problems_text(session: Any) -> str:
     report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
-    lines = [f"- {f.severity} [{f.code}] {f.path}: {f.message}" + (f" (fix: {f.fix})" if f.fix else "") for f in report.findings]
+    mask = _masker(session)
+
+    def sent(text: str) -> str:
+        masked = mask(text)
+        return NOT_SENT_WORDS if holds_a_path(masked) else masked
+
+    lines = [f"- {f.severity} [{f.code}] {sent(f.path)}: {sent(f.message)}" + (f" (fix: {sent(f.fix)})" if f.fix else "") for f in report.findings]
     return "\n".join(lines) if lines else "none"
 
 
@@ -198,9 +265,16 @@ def build_request(session: Any, message: str, *, place: Optional[Tuple[str, str,
                       place=place if raw is not None else None, message=message, additions=additions)
     sections = ["## The draft recipe (sent without asking; the data files are not sent)", recipe_files_text(session),
                 "## Problems the check of the draft reports now", _problems_text(session)]
+    mask = _masker(session)
+    sections = [mask(part) for part in sections]
     if consents:
-        sections += ["## Data the person agreed to send"] + [c.text for c in consents]
+        sections += ["## Data the person agreed to send"] + [c.text for c in consents]     # the person agreed to this exact text
+    rest = []
     if conversation:
-        sections += ["## The conversation so far"] + [f"{'Person' if t.role == 'person' else 'Helper'}: {t.text}" for t in conversation]
-    sections += ["## The person's message", str(message)]
+        rest += ["## The conversation so far"] + [f"{'Person' if t.role == 'person' else 'Helper'}: {t.text}" for t in conversation]
+    details = named_details(checker_catalogs(), str(message)) if place is None or raw is None else ""
+    if details:
+        rest += ["## Full entries of what the message names", details]
+    rest += ["## The person's message", str(message)]
+    sections += [mask(part) for part in rest]
     return HelperRequest(system, "\n\n".join(sections) + "\n")
