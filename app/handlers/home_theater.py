@@ -3676,7 +3676,7 @@ def define_server(input, output, session, *,
     _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
 
     # ── UX-NOTIF-1: Persistent Alert Log ──────────────────────────────────────
-    @output
+    @output(suspend_when_hidden=False)      # part of the left panel of every user space, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
     @render.ui
     def notification_log_panel_ui():
         """Render the last-20 notifications as a collapsible accordion in the left sidebar,

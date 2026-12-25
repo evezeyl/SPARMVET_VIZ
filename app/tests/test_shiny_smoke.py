@@ -598,8 +598,7 @@ class TestPhase25Panels:
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
         page.wait_for_selector(".spv-bp-screen", timeout=20_000)
-        # the default recipe may still be opening: with shiny 1.10 the server fills this panel only when the opening has ended (with 1.6 it was filled before)
-        expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible(timeout=OPENING_WAIT_MS)
+        expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible()
         assert page.locator("#audit_sidebar #notification_log_panel_ui").count() == 0, \
             "Alerts must not also render in the right sidebar (no duplicate DOM id, REG-10)"
 
