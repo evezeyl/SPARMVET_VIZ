@@ -182,7 +182,7 @@ A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_di
 
 ## Weights
 
-A column tied to `weight` counts in counts, histograms, densities, violins, boxplots and trend lines (see the limits of trend lines and quantile lines in the message of the app). A mean with error bars, an ECDF, a Q-Q plot, an ellipse, density contours, sina points and points coloured by density are calculated without a weight, so the app refuses the plot. It also refuses a weight that no layer uses, for example on points or columns alone. To show weighted numbers there, calculate them in a step of the table (for example the sum of value times weight and the sum of weight for each group) and plot the result without `weight`.
+A column tied to `weight` counts in counts, histograms, densities, violins, boxplots and trend lines of the methods `lm` and `loess`. Quantile lines and the other methods of a trend line take no weight. A mean with error bars, an ECDF, a Q-Q plot, an ellipse, density contours, sina points and points coloured by density are calculated without a weight, so the app refuses the plot. It also refuses a weight that no layer uses, for example on points or columns alone. To show weighted numbers there, calculate them in a step of the table (for example the sum of value times weight and the sum of weight for each group) and plot the result without `weight`.
 
 ## Write each setting once
 
