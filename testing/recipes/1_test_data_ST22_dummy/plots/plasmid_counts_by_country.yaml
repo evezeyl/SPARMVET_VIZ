@@ -16,9 +16,12 @@ layers:
     size: 7
 - name: step_theme_custom
   params:
+    # The title and the caption start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    plot_title_position: plot
+    plot_caption_position: plot
     plot_caption:
       name: element_text
-      params: {linespacing: 1.7}
+      params: {linespacing: 1.7, ha: left}
 # The axis runs over the whole scale of a percentage, so that it always reaches the highest bar.
 - name: plotnine_scale_y_continuous
   params:

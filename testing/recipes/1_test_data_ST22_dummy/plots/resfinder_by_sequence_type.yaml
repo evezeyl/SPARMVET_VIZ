@@ -42,15 +42,17 @@ layers:
     target: panel_grid
 - name: step_theme_custom
   params:
+    # The title and the subtitle start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    plot_title_position: plot
     plot_subtitle:
       name: element_text
-      params: {linespacing: 1.7}
+      params: {linespacing: 1.3}
     strip_text_x:
       name: element_text
       params: {angle: 90, size: 7}
 - name: plotnine_labs
   params:
     title: Antimicrobial resistance genes reported by ResFinder, by sequence type
-    subtitle: "Colour: share of the samples of the ST with the gene reported. Number: how many samples. n = samples of the ST.\nEmpty cell: no reported result in that ST. A gene with two categories is shown in both."
+    subtitle: "Colour: share of the samples of the ST with the gene reported. Number: how many samples.\nn = samples of the ST. Empty cell: no reported result in that ST.\nA gene with two categories is shown in both."
     x: Gene
     y: Sequence type

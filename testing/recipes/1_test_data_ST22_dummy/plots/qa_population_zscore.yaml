@@ -11,6 +11,6 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: N50 z-score per sample (depends on all samples)"
-    subtitle: "Without an audit step, expect z-scores over 42 samples (mean 0, sd 1 over all 42); a removal before the step shifts all of them"
+    subtitle: "Without an audit step, expect z-scores over 42 samples\n(mean 0, sd 1 over all 42);\na removal before the step shifts all of them"
     x: Country
     y: N50 z-score

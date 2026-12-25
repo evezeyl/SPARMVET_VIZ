@@ -24,6 +24,7 @@ layers:
 - name: modif_scale_y_continuous
   params:
     breaks_integer: true
+    expand: [0, 0, 0.05, 0]
 - name: step_theme_custom
   params:
     plot_subtitle:

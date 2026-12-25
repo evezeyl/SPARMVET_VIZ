@@ -362,12 +362,15 @@ def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no
     assert raw_hits > shown["n_samples"].sum()
 
 
-# The text under the two figures and the names, as decided (Eve, 2026-12-24, item 518): word for word.
+# The text under the two figures and the names, as decided (Eve, 2026-12-24, item 518): word for word. The lines are broken so that none is cut at the export
+# size; the last sentence is the one of item 628 (the n of a figure is the samples in its table).
 CAPTION = ("Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n"
            "(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\n"
-           "Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.\n"
+           "Sulfonamides + trimethoprim = one category, counted only with genes against both.\n"
+           "Streptomycin and spectinomycin count.\n"
            "Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\n"
-           "n: the samples in the table behind the figure. A sample with no reported gene counts as No. Groups are not ranked.")
+           "n: the samples in the table behind the figure. A sample with no reported gene counts as No.\n"
+           "Groups are not ranked.")
 
 
 def test_the_plots_say_what_they_count():

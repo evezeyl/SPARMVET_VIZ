@@ -9,19 +9,23 @@ layers:
 # linespacing (plotnine's element_text) gives them room.
 - name: step_theme_custom
   params:
+    # The title and the caption start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    plot_title_position: plot
+    plot_caption_position: plot
     plot_caption:
       name: element_text
-      params: {linespacing: 1.7}
+      params: {linespacing: 1.2, ha: left}
     axis_text_x:
       name: element_text
       params: {angle: 0, ha: center, va: top, size: 9, linespacing: 1.7}
 - name: modif_scale_y_continuous
   params:
     breaks_integer: true
+    expand: [0, 0, 0.05, 0]
 - name: plotnine_labs
   params:
     title: Predicted multidrug resistance (from genes) by Country
-    caption: "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\nSulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.\nAcquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\nn: the samples in the table behind the figure. A sample with no reported gene counts as No. Groups are not ranked."
+    caption: "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\nSulfonamides + trimethoprim = one category, counted only with genes against both.\nStreptomycin and spectinomycin count.\nAcquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\nn: the samples in the table behind the figure. A sample with no reported gene counts as No.\nGroups are not ranked."
     x: Country
     y: Number of samples
     fill: Predicted MDR

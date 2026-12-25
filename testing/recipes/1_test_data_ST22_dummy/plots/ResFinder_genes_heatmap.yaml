@@ -36,9 +36,17 @@ layers:
     space: free_x
 - name: step_theme_custom
   params:
+    # The title and the caption start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    plot_title_position: plot
+    plot_caption_position: plot
     plot_caption:
       name: element_text
-      params: {linespacing: 1.7}
+      params: {linespacing: 1.7, ha: left}
+    # Small legend keys, so that the legend of the drugs does not reach the title at the export size.
+    legend_key_size: 11
+    legend_text:
+      name: element_text
+      params: {size: 8}
     strip_text_x:
       name: element_blank
     strip_background:
