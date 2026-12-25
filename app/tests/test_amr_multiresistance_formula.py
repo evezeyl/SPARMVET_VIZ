@@ -1,4 +1,5 @@
-"""Predicted multidrug resistance in the demo recipe (`ResFinder_with_metadata`, steps in `wrangling/ResFinder_Metadata_wrangling.yaml`) and the three plots that count samples.
+"""Predicted multidrug resistance in the demo recipe (the categories of each hit: `ResFinder_with_metadata`, steps in `wrangling/ResFinder_Metadata_wrangling.yaml`; the answer of each
+sample: its named T2 `one_row_per_sample`, `wrangling/one_row_per_sample.yaml`, item 628) and the three plots that count samples.
 
 Rule written in the recipe (Eve, 2026-11-29 and 2026-12-24, item 518): a sample is predicted multidrug-resistant (from genes) when its detected hits predict resistance in
 AT LEAST 3 antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). The category of a drug, and whether it is an antimicrobial
@@ -31,6 +32,7 @@ PIPELINES = ROOT / "testing/recipes"
 DEMO = "1_test_data_ST22_dummy"
 FOLDER = PIPELINES / DEMO
 FRAGMENT = FOLDER / "wrangling/ResFinder_Metadata_wrangling.yaml"
+SAMPLE_FRAGMENT = FOLDER / "wrangling/one_row_per_sample.yaml"
 REFERENCE_FRAGMENT = FOLDER / "wrangling/AMR_phenotype_reference_wrangling.yaml"
 REFERENCE_FILE = ROOT / "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
 RAW = ROOT / "testing/data/1_test_data_ST22_dummy"
@@ -51,12 +53,12 @@ def _quiet(call, *args, **kwargs):
         return call(*args, **kwargs)
 
 
-def _table(hits):
-    """Run the shipped steps on {sample: [phenotype or None, ...]}; a None phenotype is a line of a sample with no hit (status no hit). Returns the table of the join."""
+def _lines(hits):
+    """Run the shipped steps on {sample: [phenotype or None, ...]}; a None phenotype is a line that is not a hit (status "sample line"). Returns the table of the join, one line per hit."""
     rows = []
     for sample, phenotypes in hits.items():
         for i, p in enumerate(phenotypes):
-            rows.append((sample, None if p is None else f"g{i}", p, None if p is None else 95.0, None if p is None else 85.0, False, "no hit" if p is None else "Detected"))
+            rows.append((sample, None if p is None else f"g{i}", p, None if p is None else 95.0, None if p is None else 85.0, False, "sample line" if p is None else "Detected"))
     resfinder = pl.DataFrame(rows, schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "identity": pl.Float64, "overlap": pl.Float64,
                                            "ResFinder_not_in_original_data": pl.Boolean, "status": pl.String}, orient="row")
     meta = pl.DataFrame({"sample_id": list(hits), "source": "Layer", "year": [2024.0] * len(hits), "country": "Norway"})
@@ -69,14 +71,21 @@ def _table(hits):
     return _quiet(assembler.assemble, _steps()).collect()
 
 
+def _samples(hits):
+    """The named T2 of the answer, run on the table of the join: one row per sample."""
+    assembler = DataAssembler({"t": _lines(hits).lazy()}, recipe_id="t", join_id="t")
+    return _quiet(assembler.assemble, _steps(SAMPLE_FRAGMENT)).collect()
+
+
 def _flags(hits):
-    table = _table(hits)
-    return {s: set(g["predicted_mdr"]) for (s,), g in table.group_by("sample_id")}
+    table = _samples(hits)
+    assert table["sample_id"].to_list() == list(hits), "one row per sample, none is lost"
+    return {r["sample_id"]: {r["predicted_mdr"]} for r in table.to_dicts()}
 
 
 def test_the_comment_and_the_formula_say_the_same():
-    text = FRAGMENT.read_text()
-    assert "AT LEAST 3 antimicrobial" in text and "Magiorakos" in text and "NON-DETECTION" in text
+    text = SAMPLE_FRAGMENT.read_text()
+    assert "AT LEAST 3 antimicrobial" in text and "Magiorakos" in text and "NON-DETECTION" in FRAGMENT.read_text()
     assert "pl.col('categories_per_sample') >= 3" in text
     assert "drop_nulls().n_unique().over('sample_id')" in text
 
@@ -101,31 +110,38 @@ def test_an_unknown_value_is_a_non_detection_and_never_counted():
     """Two categories and any number of unknown[...] values are still two: a non-detection is not a drug."""
     flags = _flags({"s": ["Ampicillin", "Tetracycline", "unknown[qacE_1_X68232]", "unknown[sitABCD_1_AY598030]"]})
     assert flags == {"s": {"No"}}
-    table = _table({"s": ["Ampicillin", "Tetracycline", "unknown[qacE_1_X68232]", "unknown[sitABCD_1_AY598030]"]})
-    assert table["hits_without_category"].to_list() == [2] * 4
-    assert sorted(table.filter(pl.col("category_note").is_not_null())["category_note"].to_list()) == ["non-detection", "non-detection"]
+    hits = {"s": ["Ampicillin", "Tetracycline", "unknown[qacE_1_X68232]", "unknown[sitABCD_1_AY598030]"]}
+    assert _samples(hits)["hits_without_category"].to_list() == [2]
+    assert sorted(_lines(hits).filter(pl.col("category_note").is_not_null())["category_note"].to_list()) == ["non-detection", "non-detection"]
 
 
 def test_a_biocide_is_never_counted_even_as_a_predicted_drug():
     """Item 518: two antimicrobial categories and two biocide categories are two categories, not four. The biocide lines keep their category in `amr_category`."""
     hits = {"s": ["Ampicillin", "Tetracycline", "Chlorhexidine", "Hydrogen peroxide"]}
     assert _flags(hits) == {"s": {"No"}}
-    table = _table(hits)
-    assert table["categories_per_sample"].to_list() == [2] * 4
-    assert table.filter(pl.col("drug_kind") == "biocide")["counted_category"].to_list() == [None, None]
-    assert table["hits_without_category"].to_list() == [0] * 4, "a biocide has a category in the table: it is not a hit without one"
+    assert _samples(hits)["categories_per_sample"].to_list() == [2]
+    assert _lines(hits).filter(pl.col("drug_kind") == "biocide")["countable"].to_list() == ["", ""]
+    assert _samples(hits)["hits_without_category"].to_list() == [0], "a biocide has a category in the table: it is not a hit without one"
+
+
+def test_a_drug_with_a_category_and_no_kind_is_counted():
+    """Only a drug that the table calls a biocide is left out: a line of the user's own table with an empty Kind still counts."""
+    lines = _lines({"s": ["Ampicillin"]}).with_columns(pl.lit(None, dtype=pl.String).alias("drug_kind"))
+    steps = [s for s in _steps() if "countable" in s.get("named_exprs", {})]
+    again = lines.drop("countable").with_row_index("_hit").with_columns(countable=eval(steps[0]["named_exprs"]["countable"]))
+    assert again["countable"].to_list() == ["Beta-lactams"]
 
 
 def test_a_drug_that_is_not_in_the_reference_table_is_told_and_counted_as_without_category():
-    table = _table({"s": ["Ampicillin", "Tetracycline", "Amikacin"]})
-    assert set(table["predicted_mdr"]) == {"No"}, "two categories: Amikacin has none in the table"
-    assert table.filter(pl.col("predicted_phenotype") == "Amikacin")["category_note"].to_list() == ["not in the reference table: Amikacin"]
-    assert set(table["hits_without_category"]) == {1}
+    hits = {"s": ["Ampicillin", "Tetracycline", "Amikacin"]}
+    assert _flags(hits) == {"s": {"No"}}, "two categories: Amikacin has none in the table"
+    assert _lines(hits).filter(pl.col("predicted_phenotype") == "Amikacin")["category_note"].to_list() == ["not in the reference table: Amikacin"]
+    assert _samples(hits)["hits_without_category"].to_list() == [1]
 
 
 def test_a_sample_with_no_hit_is_not_multi_resistant_and_has_no_category():
-    table = _table({"none": [None], "ok": ["Ampicillin"]})
-    row = table.filter(pl.col("sample_id") == "none")
+    hits = {"none": [None], "ok": ["Ampicillin"]}
+    row = _samples(hits).filter(pl.col("sample_id") == "none")
     assert row["predicted_mdr"].to_list() == ["No"] and row["categories_per_sample"].to_list() == [0]
     assert row["category_note"].to_list() == [None] and row["hits_without_category"].to_list() == [0]
 
@@ -135,8 +151,17 @@ def test_spelling_blanks_and_capitals_of_the_drug_name_do_not_split_a_category()
     assert _flags({"s": [" tetracycline ", "AMPICILLIN", "gentamicin"]}) == {"s": {"Yes"}}
 
 
-def test_the_flag_is_the_same_on_every_row_of_a_sample():
-    assert _flags({"s": ["Ampicillin", "Tetracycline", "Gentamicin", None]}) == {"s": {"Yes"}}
+def test_the_row_of_a_sample_is_its_first_hit_also_when_the_sample_line_comes_first():
+    table = _samples({"s": [None, "Ampicillin", "Tetracycline", "Gentamicin"]})
+    assert table["predicted_mdr"].to_list() == ["Yes"] and table["predicted_phenotype"].to_list() == ["Ampicillin"]
+
+
+def test_a_hit_removed_before_the_answer_changes_the_answer_and_keeps_the_sample():
+    """Item 628, B2: the answer is worked out from the hits that are left."""
+    lines = _lines({"s": [None, "Ampicillin", "Tetracycline", "Gentamicin"]})
+    left = lines.filter(pl.col("predicted_phenotype").is_null() | (pl.col("predicted_phenotype") != "Gentamicin"))
+    again = _quiet(DataAssembler({"t": left.lazy()}, recipe_id="t", join_id="t").assemble, _steps(SAMPLE_FRAGMENT)).collect()
+    assert again["sample_id"].to_list() == ["s"] and again["categories_per_sample"].to_list() == [2] and again["predicted_mdr"].to_list() == ["No"]
 
 
 def test_the_threshold_decides_the_answer():
@@ -146,53 +171,57 @@ def test_the_threshold_decides_the_answer():
 
 def test_sulfonamides_and_trimethoprim_count_as_one_category_only_together():
     """Items 492 and 499: one of the two alone counts for no category; both together count as ONE, also from two lines of the sample."""
-    table = _table({
+    hits = {
         "sul_only": ["Sulfisoxazole"], "dfr_only": ["Trimethoprim"], "both": ["Sulfisoxazole", "Trimethoprim"],
         "both_and_two": ["Sulfisoxazole", "Ampicillin", "Trimethoprim", "Gentamicin"],
         "sul_and_two": ["Sulfisoxazole", "Ampicillin", "Gentamicin"],
         "dfr_and_two": ["Trimethoprim", "Ampicillin", "Gentamicin"],
         "both_and_one": ["Sulfisoxazole", "Trimethoprim", "Ampicillin"],
-    })
+    }
+    table = _samples(hits)
     got = {r["sample_id"]: (r["categories_per_sample"], r["predicted_mdr"]) for r in table.to_dicts()}
     assert got == {"sul_only": (0, "No"), "dfr_only": (0, "No"), "both": (1, "No"), "both_and_two": (3, "Yes"), "sul_and_two": (2, "No"),
                    "dfr_and_two": (2, "No"), "both_and_one": (2, "No")}
-    lines = table.filter(pl.col("sample_id") == "both")
-    assert set(lines["counted_category"]) == {"Folate pathway inhibitors"} and set(lines["amr_category"]) == {"Sulfonamides", "Trimethoprim (Diaminopyrimidines)"}
+    assert table.filter(pl.col("sample_id") == "both")["counted_category"].to_list() == ["Folate pathway inhibitors"]
+    assert set(_lines(hits).filter(pl.col("sample_id") == "both")["amr_category"]) == {"Sulfonamides", "Trimethoprim (Diaminopyrimidines)"}
     assert table.filter(pl.col("sample_id") == "sul_only")["counted_category"].to_list() == [None]
 
 
 # A ResFinder cell may name several drugs ("drug a, drug b"). The demo files have none; a file of the user often has.
 
 def test_two_drugs_of_two_categories_in_one_cell_count_for_both():
-    table = _table({"s": ["Ampicillin, Tetracycline", "Gentamicin"]})
-    assert table["categories_per_sample"].to_list() == [3, 3] and table["predicted_mdr"].to_list() == ["Yes", "Yes"]
+    hits = {"s": ["Ampicillin, Tetracycline", "Gentamicin"]}
+    table = _lines(hits)
+    assert _samples(hits)["categories_per_sample"].to_list() == [3] and _samples(hits)["predicted_mdr"].to_list() == ["Yes"]
     assert table["amr_category"].to_list() == ["Beta-lactams, Tetracyclines", "Aminoglycosides"] and table["category_note"].to_list() == [None, None]
     assert table["predicted_phenotype"].to_list() == ["Ampicillin, Tetracycline", "Gentamicin"], "one line per hit, the cell as it was written"
+    assert _samples(hits)["counted_category"].to_list() == ["Beta-lactams, Tetracyclines"], "both categories of the first hit"
 
 
 def test_two_drugs_of_one_category_in_one_cell_count_once():
-    table = _table({"s": ["Gentamicin, Kanamycin", "Ampicillin"]})
-    assert table["categories_per_sample"].to_list() == [2, 2] and table["predicted_mdr"].to_list() == ["No", "No"]
-    assert table["amr_category"].to_list() == ["Aminoglycosides", "Beta-lactams"] and table["counted_category"].to_list() == ["Aminoglycosides", "Beta-lactams"]
+    hits = {"s": ["Gentamicin, Kanamycin", "Ampicillin"]}
+    assert _samples(hits)["categories_per_sample"].to_list() == [2] and _samples(hits)["predicted_mdr"].to_list() == ["No"]
+    assert _lines(hits)["amr_category"].to_list() == ["Aminoglycosides", "Beta-lactams"] and _lines(hits)["countable"].to_list() == ["Aminoglycosides", "Beta-lactams"]
 
 
 def test_a_drug_not_in_the_table_beside_one_that_is_is_named():
-    table = _table({"s": ["Ampicillin, Amikacin", "Tetracycline", "Gentamicin"]})
-    assert set(table["categories_per_sample"]) == {3}, "the listed drug of the cell is counted"
-    assert table["category_note"].to_list() == ["not in the reference table: Amikacin", None, None]
-    assert set(table["hits_without_category"]) == {1}, "the hit has a note: one of its drugs is not counted"
+    hits = {"s": ["Ampicillin, Amikacin", "Tetracycline", "Gentamicin"]}
+    assert _samples(hits)["categories_per_sample"].to_list() == [3], "the listed drug of the cell is counted"
+    assert _lines(hits)["category_note"].to_list() == ["not in the reference table: Amikacin", None, None]
+    assert _samples(hits)["hits_without_category"].to_list() == [1], "the hit has a note: one of its drugs is not counted"
 
 
 def test_sulfonamide_and_trimethoprim_in_one_cell_count_as_the_pair():
-    table = _table({"s": ["Sulfisoxazole, Trimethoprim"]})
+    table = _samples({"s": ["Sulfisoxazole, Trimethoprim"]})
     assert table["sulfonamide_in_sample"].to_list() == [True] and table["trimethoprim_in_sample"].to_list() == [True]
     assert table["counted_category"].to_list() == ["Folate pathway inhibitors"] and table["categories_per_sample"].to_list() == [1]
 
 
 def test_an_antimicrobial_and_a_biocide_in_one_cell_count_only_the_antimicrobial():
-    table = _table({"s": ["Ampicillin, Chlorhexidine"]})
-    assert table["drug_kind"].to_list() == ["antimicrobial, biocide"] and table["counted_category"].to_list() == ["Beta-lactams"]
-    assert table["categories_per_sample"].to_list() == [1] and table["category_note"].to_list() == [None]
+    hits = {"s": ["Ampicillin, Chlorhexidine"]}
+    assert _lines(hits)["drug_kind"].to_list() == ["antimicrobial, biocide"] and _lines(hits)["countable"].to_list() == ["Beta-lactams"]
+    table = _samples(hits)
+    assert table["counted_category"].to_list() == ["Beta-lactams"] and table["categories_per_sample"].to_list() == [1] and table["category_note"].to_list() == [None]
 
 
 # -- the shipped data: the engine against plain Polars written here ---------------------------------------------------------
@@ -229,14 +258,15 @@ def engine(tmp_path_factory):
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orchestrator.compute_data_analysis_recipe_keys(DEMO)
         t1 = orchestrator.materialize_tier1(DEMO, "ResFinder_with_metadata", work / "rf.parquet", keys=keys).collect()
+        per_sample = orchestrator.materialize_tier2(DEMO, "one_row_per_sample", work / "rf.parquet", keys=keys).collect()
         plots = {p: orchestrator.materialize_plot_table(DEMO, p, work, keys=keys).collect() for p in
                  ("predicted_mdr_by_country", "predicted_mdr_by_source", "plasmid_by_country")}
-    return {"t1": t1, "plots": plots, "raw": raw}
+    return {"t1": t1, "per_sample": per_sample, "plots": plots, "raw": raw}
 
 
 def test_shipped_data_the_engine_equals_the_plain_count_per_sample(engine):
     plain = _plain_counts()
-    table = engine["t1"].unique(subset=["sample_id"], keep="first", maintain_order=True)
+    table = engine["per_sample"]
     assert table.height == len(plain) == 42
     assert {s: (n, n >= 3) for s, n in zip(table["sample_id"], table["categories_per_sample"])} == plain
     assert {s: flag == "Yes" for s, flag in zip(table["sample_id"], table["predicted_mdr"])} == {s: m for s, (_, m) in plain.items()}
@@ -257,7 +287,8 @@ def test_shipped_data_the_hits_without_a_category_are_the_non_detections_and_are
     note = detected.filter(pl.col("category_note").is_not_null())
     assert note.height == 13 and set(note["category_note"]) == {"non-detection"}
     assert all(p.startswith("unknown[") for p in note["predicted_phenotype"])
-    assert t1.filter(pl.col("status") == "no hit")["category_note"].null_count() == t1.filter(pl.col("status") == "no hit").height
+    assert t1.filter(pl.col("status") == "sample line").height == 42
+    assert t1.filter(pl.col("status") == "sample line")["category_note"].null_count() == 42
 
 
 def test_shipped_data_every_drug_of_the_demo_has_a_category(engine):
@@ -317,13 +348,13 @@ def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no
     assert sum(size.values()) == 42
     plain = plasmid.join(meta, on="sample_id").group_by("Country", "Plasmid").agg(pl.col("sample_id").n_unique().alias("n")).sort("Country", "Plasmid")
     expected = [(f"{c} (n={size[c]})", p, n) for c, p, n in plain.iter_rows()]
-    shown = (table.filter((pl.col("plasmid_name") != "no plasmid hit") & (pl.col("n_samples") > 0))
+    shown = (table.filter((pl.col("plasmid_name") != "no plasmid reported") & (pl.col("n_samples") > 0))
              .select("country_label", "plasmid_name", "n_samples").sort("country_label", "plasmid_name"))
     assert shown.rows() == expected, "the number of samples with each plasmid type, one sample counted once"
     assert table["share_of_samples_pct"].to_list() == [int(k * 1000 / n + 0.5) / 10 for k, n in zip(table["n_samples"], table["country_n"])]
     assert set(table["country_n"]) == set(size.values())
     # a sample with no plasmid hit (the absent one and the ones whose hits are all below the thresholds) stays visible as its own category
-    no_hit = table.filter(pl.col("plasmid_name") == "no plasmid hit")
+    no_hit = table.filter(pl.col("plasmid_name") == "no plasmid reported")
     with_hit = set(plasmid["sample_id"])
     assert no_hit["n_samples"].sum() == 42 - len(with_hit) == 5
     # hits are more than samples: some sample has the same plasmid type twice in the raw file, counted once
@@ -336,7 +367,7 @@ CAPTION = ("Predicted MDR: genes predict resistance in at least 3 antimicrobial 
            "(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\n"
            "Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.\n"
            "Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\n"
-           "All samples counted; no gene hit = No. Groups are not ranked.")
+           "n: the samples in the table behind the figure. A sample with no reported gene counts as No. Groups are not ranked.")
 
 
 def test_the_plots_say_what_they_count():

@@ -48,11 +48,11 @@ layers:
 # The colours are named, so that each keeps its colour when a value is not in the data.
 - name: plotnine_scale_fill_manual
   params:
-    values: {'no hit above the applied thresholds': '#FFFFFF', 'no disinfectant gene': '#BBBBBB', 'gene found': '#0072B2'}
+    values: {'no reported result': '#FFFFFF', 'no disinfectant gene reported': '#BBBBBB', 'gene reported': '#0072B2'}
 - name: plotnine_labs
   params:
     title: Disinfectant / stress-tolerance genes (DisinFinder)
-    caption: "White: no hit above the applied thresholds for this disinfectant gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no disinfectant gene': no such gene passes the limits, or the ResFinder file has no line for the sample.\nAn empty place in that column: the sample has at least one such gene.\nA step of the recipe or of the audit can have removed a hit."
+    caption: "White: no reported result for this gene in this sample.\nGrey column 'no disinfectant gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample."
     fill: Disinfectant gene
 mapping:
   x: gene

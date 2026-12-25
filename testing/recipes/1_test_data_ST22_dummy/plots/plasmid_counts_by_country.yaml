@@ -1,5 +1,5 @@
 ui_label: "Plasmid Prevalence by Country"
-description: "For each country, the percentage of ALL its samples (also those with no plasmid hit; n in the legend) in which each plasmid type was found (the best hit per sample and plasmid; identity above 90 and overlap above 80). The samples are those of the list of samples (every sample that the metadata or a result file names, taken as tested for plasmids). A sample without a plasmid hit (none within the limits, none in the file, or none left after your steps) counts in the category 'no plasmid hit'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed."
+description: "For each country, the percentage of ALL its samples (also those with no reported plasmid; n in the legend) in which each plasmid type is reported (the best hit per sample and plasmid; identity above 90 and overlap above 80). The samples are those of the list of samples (every sample that the metadata or a result file names, taken as tested for plasmids). A sample without a reported plasmid (none within the limits, none in the file, or none left after your steps) counts in the category 'no plasmid reported'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed."
 from: plasmid_share_by_country
 theme: modif_theme_light
 layers:
@@ -30,8 +30,8 @@ layers:
     values: ['#0072B2', '#E69F00', '#333333', '#56B4E9', '#CC79A7', '#999999']
 - name: plotnine_labs
   params:
-    title: Samples with each plasmid type, by Country
-    caption: "Percentage of all samples of the country. A sample can carry several plasmid types,\nso the bars of a country do not add up to 100 %."
+    title: Samples with each reported plasmid type, by Country
+    caption: "Percentage of the samples of the country (n), those with no reported plasmid included. No bar: no reported result.\nA sample can carry several plasmid types, so the bars of a country do not add up to 100 %."
     x: Plasmid type
     y: Samples of the country (%)
     fill: Country

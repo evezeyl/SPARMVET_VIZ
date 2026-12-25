@@ -10,6 +10,7 @@ import contextlib
 import io
 
 import polars as pl
+import yaml
 from polars.testing import assert_frame_equal
 
 from app.tests import test_amr_multiresistance_formula as formula
@@ -34,7 +35,7 @@ def _lines() -> tuple[pl.DataFrame, pl.DataFrame]:
     for sample, cells in CASES.items():
         for i, cell in enumerate(cells):
             rows.append((sample, None if cell is None else f"g{i}", cell, None if cell is None else 95.0, None if cell is None else 85.0, False,
-                         "no hit" if cell is None else "Detected"))
+                         "sample line" if cell is None else "Detected"))
     resfinder = pl.DataFrame(rows, schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "identity": pl.Float64, "overlap": pl.Float64,
                                            "ResFinder_not_in_original_data": pl.Boolean, "status": pl.String}, orient="row")
     meta = pl.DataFrame({"sample_id": list(CASES), "source": "Layer", "year": [2024.0] * len(CASES), "country": "Norway"})
@@ -64,7 +65,12 @@ def test_a_cell_with_several_drugs_is_read_the_same_by_hand():
     resfinder, meta = _lines()
     hand = reference.resfinder_join(_samples(meta), resfinder, meta)
     assert_frame_equal(_engine(resfinder, meta), hand, check_column_order=False)
-    per_sample = {r["sample_id"]: (r["categories_per_sample"], r["predicted_mdr"]) for r in hand.to_dicts()}
+    answers = reference.one_row_per_sample(hand)
+    shipped = yaml.safe_load((formula.FOLDER / "wrangling/one_row_per_sample.yaml").read_text())["steps"]
+    with contextlib.redirect_stdout(io.StringIO()):
+        engine_answers = DataAssembler({"t": _engine(resfinder, meta).lazy()}, recipe_id="t", join_id="t").assemble(shipped).collect()
+    assert_frame_equal(engine_answers, answers, check_column_order=False)
+    per_sample = {r["sample_id"]: (r["categories_per_sample"], r["predicted_mdr"]) for r in answers.to_dicts()}
     assert per_sample == {"two_categories": (3, "Yes"), "one_category": (2, "No"), "one_not_in_the_table": (3, "Yes"),
                           "sulfonamide_and_trimethoprim": (3, "Yes"), "no_space_after_the_comma": (3, "Yes"), "other_separators": (0, "No"), "no_hit": (0, "No")}
     unread = [r["category_note"] for r in hand.to_dicts() if r["sample_id"] == "other_separators"]
@@ -72,7 +78,7 @@ def test_a_cell_with_several_drugs_is_read_the_same_by_hand():
     first = {r["sample_id"]: r for r in reversed(hand.to_dicts())}
     assert first["two_categories"]["amr_category"] == f"{BETA}, Tetracyclines" and first["one_category"]["amr_category"] == "Aminoglycosides"
     assert first["one_not_in_the_table"]["category_note"] == "not in the reference table: Amikacin"
-    assert first["sulfonamide_and_trimethoprim"]["counted_category"] == "Folate pathway inhibitors"
+    assert {r["sample_id"]: r["counted_category"] for r in answers.to_dicts()}["sulfonamide_and_trimethoprim"] == "Folate pathway inhibitors"
     assert hand.height == sum(len(cells) for cells in CASES.values()), "one line per hit, however many drugs its cell names"
 
 
@@ -87,7 +93,7 @@ CELLS = {
 
 def _one_hit_each() -> pl.DataFrame:
     return pl.DataFrame([(sample, f"g_{sample}", predicted, compounds) for sample, (predicted, compounds) in CELLS.items()],
-                        schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "cge_predicted_phenotype": pl.String}, orient="row")
+                        schema={"sample_id": pl.String, "gene": pl.String, "predicted_phenotype": pl.String, "cge_predicted_phenotype": pl.String}, orient="row").with_columns(status=pl.lit("Detected"))
 
 
 def test_the_kind_of_a_gene_reads_every_drug_of_the_cell():

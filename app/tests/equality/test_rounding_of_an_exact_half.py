@@ -55,7 +55,7 @@ def test_the_plasmid_figure_rounds_an_exact_half_away_from_zero():
     recipe = _recipe()["joins"]["PlasmidFinder_with_metadata"]
     counted = _run(lines, recipe["tier2"]["plasmid_counts"]["steps"])
     shares = _run(counted, recipe["tier3"]["plasmid_share_by_country"]["steps"])
-    want = {"IncX": 6.3, "no plasmid hit": 93.8}
+    want = {"IncX": 6.3, "no plasmid reported": 93.8}
     assert dict(shares.select("plasmid_name", "share_of_samples_pct").rows()) == want
     assert dict(reference.plasmid_share(lines).select("plasmid_name", "share_of_samples_pct").rows()) == want
 
@@ -63,7 +63,7 @@ def test_the_plasmid_figure_rounds_an_exact_half_away_from_zero():
 def test_the_two_figures_by_sequence_type_round_an_exact_half_away_from_zero():
     virulence = pl.DataFrame({"sample_id": SAMPLES, "sequence_type": "1", "Selected_Virulence_Genes": ["hlyF"] + [None] * 15})
     shares = _run(virulence, yaml.safe_load((FOLDER / "wrangling/Virulence_by_ST_tier2.yaml").read_text())["steps"])
-    assert dict(shares.select("Selected_Virulence_Genes", "share_of_samples_pct").rows()) == {"hlyF": 6.3, "None of the 11 preselected genes": 93.8}
+    assert dict(shares.select("Selected_Virulence_Genes", "share_of_samples_pct").rows()) == {"hlyF": 6.3, "None of the 11 preselected genes reported": 93.8}
     resistance = pl.DataFrame({"sample_id": SAMPLES, "sequence_type": "1", "gene": ["tet(A)"] + [None] * 15, "amr_category": ["Tetracyclines"] + [None] * 15})
     shares = _run(resistance, yaml.safe_load((FOLDER / "wrangling/ResFinder_by_ST_tier2.yaml").read_text())["steps"])
     assert dict(shares.select("gene", "share_of_samples_pct").rows()) == {"tet(A)": 6.3, "No AMR gene reported": 93.8}

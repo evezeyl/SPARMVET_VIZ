@@ -22,22 +22,22 @@ def test_engine_equals_hand_written(case):
 
 
 def test_emptied_table_is_really_empty():
-    """The scenario is only useful if the filter left no plasmid hit (and nothing else changed): every sample keeps ONE line, "no hit" (D-0776); the sample the file does not know is added, also "no hit"."""
+    """The scenario is only useful if the filter left no plasmid hit (and nothing else changed): every sample keeps ONE line, its sample line (D-0776, item 628); the sample the file does not know is added, also as a sample line."""
     hand = lambda name: scenarios.hand_table("emptied", name)  # noqa: E731
     for name in ("PlasmidFinder", "PlasmidFinder_with_metadata"):
         table = hand(name)
-        assert table.height == 42 and set(table["status"].to_list()) == {"no hit"}
+        assert table.height == 42 and set(table["status"].to_list()) == {"sample line"}
         assert table["plasmid_name"].null_count() == 42 and table["identity"].null_count() == 42  # no hit is left
     assert hand("ResFinder").height > 0 and hand("ResFinder_with_metadata").height > 0
     plot = scenarios.hand_plot_table("emptied", "plasmid_by_country")
-    assert set(plot["plasmid_name"]) == {"no plasmid hit"} and plot["n_samples"].sum() == 42  # every sample is in the one bar of its country
+    assert set(plot["plasmid_name"]) == {"no plasmid reported"} and plot["n_samples"].sum() == 42  # every sample is in the one bar of its country
 
 
 def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     """The dirty data must change the result: filters remove rows, keys have no match, values are missing, the multi-resistance rule meets its cases."""
     clean = lambda name: scenarios.hand_table("clean", name)  # noqa: E731
     dirty = lambda name: scenarios.hand_table("dirty", name)  # noqa: E731
-    assert clean("ResFinder").height == 87 and clean("PlasmidFinder").height == 127  # the best hit rule keeps 71 of 91 and 122 of 148 hits (D-0757), plus one line for each of the 16 and 5 samples with no hit above the thresholds or none in the file (D-0776)
+    assert clean("ResFinder").height == 113 and clean("PlasmidFinder").height == 164  # the best hit rule keeps 71 of 91 and 122 of 148 hits (D-0757), plus one sample line for each of the 42 samples (item 628)
     assert dirty("metadata_schema").null_count().row(0) != (0, 0, 0, 0)  # missing values in the metadata
     assert dirty("metadata_schema").filter(pl.col("sample_id").is_not_null())["sample_id"].is_duplicated().any()
     # the files hold NaN hits, which the computer counts as above every threshold; none of them may reach a table (D-0113), so none can be a best hit or be counted
@@ -54,7 +54,7 @@ def test_the_dirty_data_exercises_what_the_clean_data_does_not():
     # the gene kinds: biocide genes, genes not in the drug table; a sample with only biocide genes stays in both gene tables with an empty line
     assert {"antimicrobial", "biocide", "not in the drug table"} <= set(dirty("ResFinder_genes")["gene_kind"].drop_nulls())
     # the cases of the rule at least 3 antimicrobial categories: a sample with 3 (Yes), unknown[...] values never counted, a drug not in the reference table, a missing phenotype told
-    assert set(joined["predicted_mdr"]) == {"Yes", "No"}
+    assert set(scenarios.reference.one_row_per_sample(joined)["predicted_mdr"]) == {"Yes", "No"}
     assert {"non-detection", "not in the reference table"} <= set(joined["category_note"].drop_nulls())
     assert joined.filter(pl.col("status") == "Detected", pl.col("predicted_phenotype").is_null()).height > 0
     # a sample with no country in the metadata is a group of its own in the figures

@@ -15,7 +15,7 @@ steps:
     named_exprs:
       _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
   - action: polars_with_columns
-    comment: "Keeps every such line, and one line of a sample that has none, so that every sample stays."
+    comment: "Keeps every such line, and one line of a sample without such a line, so that every sample stays."
     named_exprs:
       _keep: pl.col('_shown') | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
   - action: modif_filter
@@ -24,9 +24,9 @@ steps:
     value: true
     na: remove
   - action: polars_with_columns
-    comment: "The kept line of a sample that has none is not a hit: its status says no hit, and the values of the hit are emptied below."
+    comment: "The kept line of a sample without such a line is not a hit: its status says no reported result, and the values of the hit are emptied below."
     named_exprs:
-      status: pl.when(pl.col('_shown')).then(pl.col('status')).otherwise(pl.lit('no hit'))
+      status: pl.when(pl.col('_shown')).then(pl.col('status')).otherwise(pl.lit('no reported result'))
   - action: polars_with_columns
     named_exprs:
       gene: pl.when(pl.col('_shown')).then(pl.col('gene')).otherwise(pl.lit(None, dtype=pl.String))

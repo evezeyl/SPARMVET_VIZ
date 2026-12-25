@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / "testing/data/1_test_data_ST22_dummy"
 DRUG_TABLE = ROOT / "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
 RECIPE = "1_test_data_ST22_dummy"
-NO_GENE_VIRULENCE = "None of the 11 preselected genes"
-NO_GENE_RESISTANCE, NO_CATEGORY = "No AMR gene reported", "No AMR gene"
+NO_GENE_VIRULENCE = "None of the 11 preselected genes reported"
+NO_GENE_RESISTANCE, NO_CATEGORY = "No AMR gene reported", "No AMR gene reported"
 UNKNOWN = "Non Determined"
 PLACES = {"gene_share_by_st": ("Virulence_by_ST", 2), "gene_share_grid": ("Virulence_by_ST", 3),
           "resistance_share_by_st": ("ResFinder_by_ST", 2), "resistance_share_grid": ("ResFinder_by_ST", 3)}

@@ -35,7 +35,7 @@ steps:
       _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
   - action: polars_with_columns
     named_exprs:
-      _keep: pl.col('_shown') | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
+      _keep: pl.col('_shown') | (pl.col('status') == 'sample line').fill_null(False) | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
   - action: modif_filter
     column: _keep
     op: eq

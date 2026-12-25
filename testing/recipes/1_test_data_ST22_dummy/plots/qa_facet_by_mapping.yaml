@@ -15,6 +15,6 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: facet_by written in mapping"
-    subtitle: "Expect 3 panels: France, Germany, Norway"
+    subtitle: "Without an audit step, expect 3 panels: France, Germany, Norway"
     x: Year
     y: Samples

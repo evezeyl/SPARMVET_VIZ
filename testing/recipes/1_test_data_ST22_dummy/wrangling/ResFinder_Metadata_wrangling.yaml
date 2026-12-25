@@ -20,9 +20,9 @@ steps:
     how: left
     maintain_order: left_right
   - action: polars_fill_null
-    comment: "A sample with no line left has no hit (none within the limits, none in the file, or none left after your steps)."
+    comment: "A sample with no line left has no reported result (none within the limits, none in the file, or none left after your steps)."
     columns: [status]
-    value: no hit
+    value: sample line
   - action: polars_join
     comment: "The sample's source, year and country (left join: every line stays)."
     right_ingredient: metadata_schema
@@ -30,10 +30,7 @@ steps:
     how: left
     maintain_order: left_right
 
-  # Predicted multidrug resistance (from genes; Eve, 2026-11-29 and 2026-12-24): a sample is predicted multidrug-resistant when its detected hits predict
-  # resistance in AT LEAST 3 antimicrobial categories (adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on
-  # measured resistance; it replaces "more than one distinct phenotype"). The category of a drug, and whether it is an antimicrobial or a biocide,
-  # are those of the reference table (config/references/amr_phenotypes/README.md); a biocide is never counted. A gene predicts resistance, it does not prove it.
+  # The category of each predicted drug of each hit; the answer per sample (predicted multidrug resistance) is worked out from these in one_row_per_sample.yaml.
   # One cell of `predicted_phenotype` can name several drugs, separated by a comma with or without spaces ("drug a, drug b"): every drug is looked up on a line of its own, and the lines of a hit are put
   # together again below, so the table keeps one line per hit (the same split as in ResFinder_gene_kinds).
   - action: polars_with_row_index
@@ -51,7 +48,7 @@ steps:
     named_exprs:
       _drug_key: pl.col('_drug').str.strip_chars().str.to_lowercase()
   - action: polars_join
-    comment: "The category of each predicted drug (left join: a drug that is not in the table stays, with no category; a no-hit line has no drug)."
+    comment: "The category of each predicted drug (left join: a drug that is not in the table stays, with no category; a sample line has no drug)."
     right_ingredient: AMR_phenotype_reference
     left_on: [_drug_key]
     right_on: [phenotype_key]
@@ -71,24 +68,10 @@ steps:
     comment: "The name of a drug that is not in the reference table, to name it in the note."
     named_exprs:
       _unlisted: pl.when(pl.col('category_note') == 'not in the reference table').then(pl.col('_drug').str.strip_chars()).otherwise(pl.lit(None, dtype=pl.String))
-  # Sulfonamides and trimethoprim are ONE category (folate pathway inhibitors): the standard names the combination of the two drugs. It counts for a sample only
-  # when the genes of the sample predict resistance to BOTH; one of the two alone counts for no category. The genes can be different lines of the sample.
   - action: polars_with_columns
-    comment: "Yes on every line of a sample that has a gene predicting resistance to a sulfonamide (the category Sulfonamides of the reference table)."
+    comment: "The antimicrobial categories of the hit (a biocide is not an antimicrobial), for the count per sample in tier 2."
     named_exprs:
-      sulfonamide_in_sample: (pl.col('amr_category') == 'Sulfonamides').fill_null(False).any().over('sample_id')
-  - action: polars_with_columns
-    comment: "Yes on every line of a sample that has a gene predicting resistance to trimethoprim."
-    named_exprs:
-      trimethoprim_in_sample: (pl.col('amr_category') == 'Trimethoprim (Diaminopyrimidines)').fill_null(False).any().over('sample_id')
-  - action: polars_with_columns
-    comment: "The category that is counted for the line. A biocide is not an antimicrobial: it counts for nothing. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category."
-    named_exprs:
-      counted_category: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('amr_category'))
-  - action: polars_with_columns
-    comment: "The number of distinct categories counted in the sample (only detected hits have a category). Every line of a sample carries the same number."
-    named_exprs:
-      categories_per_sample: pl.col('counted_category').drop_nulls().n_unique().over('sample_id')
+      countable: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('amr_category')).drop_nulls().unique(maintain_order=True).str.join('|').over('_hit')
   # The lines of a hit are put together again: one line per hit, with every category of its drugs written once.
   - action: polars_with_columns
     comment: "The note of the hit: every drug that is not in the table is named (also a text with another separator than a comma, which is not split); a hit with no category and only unknown[...] values stays a non-detection."
@@ -102,10 +85,6 @@ steps:
     comment: "The kind of all the drugs of the hit (antimicrobial, biocide, or both)."
     named_exprs:
       drug_kind: pl.when(pl.col('drug_kind').is_not_null().any().over('_hit')).then(pl.col('drug_kind').drop_nulls().unique(maintain_order=True).str.join(', ').over('_hit')).otherwise(pl.lit(None, dtype=pl.String))
-  - action: polars_with_columns
-    comment: "The categories that are counted for the hit."
-    named_exprs:
-      counted_category: pl.when(pl.col('counted_category').is_not_null().any().over('_hit')).then(pl.col('counted_category').drop_nulls().unique(maintain_order=True).str.join(', ').over('_hit')).otherwise(pl.lit(None, dtype=pl.String))
   - action: polars_unique
     comment: "One line per hit again. Every column that could differ between the drugs of a hit was put together above."
     subset: [_hit]
@@ -113,12 +92,3 @@ steps:
     maintain_order: true
   - action: polars_drop
     columns: [_hit, _drug, _unlisted]
-  - action: polars_with_columns
-    comment: "The number of detected hits of the sample with a note: no category for the hit, or for one of its drugs (non-detections and drugs that are not in the reference table; shown with the figure, not hidden)."
-    named_exprs:
-      hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
-  - action: polars_with_columns
-    comment: "Yes for a sample with at least 3 categories (adapted from Magiorakos 2012). A sample with no hit has 0 categories and is No."
-    named_exprs:
-      predicted_mdr: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
-# tier2: not needed — one row per hit with the sample's metadata and its predicted MDR flag; the plots count the samples in their own tier 3

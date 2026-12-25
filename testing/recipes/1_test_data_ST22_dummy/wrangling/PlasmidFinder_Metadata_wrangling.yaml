@@ -20,9 +20,9 @@ steps:
     how: left
     maintain_order: left_right
   - action: polars_fill_null
-    comment: "A sample with no line left has no hit (none within the limits, none in the file, or none left after your steps)."
+    comment: "A sample with no line left has no reported result (none within the limits, none in the file, or none left after your steps)."
     columns: [status]
-    value: no hit
+    value: sample line
   - action: polars_join
     comment: "The sample's source, year and country (left join: every line stays)."
     right_ingredient: metadata_schema

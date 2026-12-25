@@ -15,6 +15,6 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: samples per sequence type"
-    subtitle: "Expect 42 samples: 2 without a sequence type (shown as nan)"
+    subtitle: "Without an audit step, expect 42 samples: 2 without a sequence type (shown as nan)"
     x: Sequence type
     y: Samples

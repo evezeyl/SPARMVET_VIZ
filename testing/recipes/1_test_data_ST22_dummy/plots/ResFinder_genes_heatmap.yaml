@@ -43,8 +43,8 @@ layers:
       name: element_blank
     strip_background:
       name: element_blank
-# The colours follow the order of the table's categories: "no hit above the applied thresholds" (white), "no AMR gene" (grey), then the drugs from Z to A;
-# the legend is shown in reverse, so it reads the drugs from A to Z, then "no AMR gene", then "no hit above the applied thresholds".
+# The colours follow the order of the table's categories: "no reported result" (white), "no AMR gene reported" (grey), then the drugs from Z to A;
+# the legend is shown in reverse, so it reads the drugs from A to Z, then "no AMR gene reported", then "no reported result".
 # Data with more than 14 drugs needs more colours here (plotnine refuses the figure otherwise).
 - name: modif_guide_legend
   params:
@@ -57,7 +57,7 @@ layers:
   params:
     title: Antimicrobial resistance genes in each sample, coloured by predicted drug
     fill: Predicted drug
-    caption: "White: no hit above the applied thresholds for this antimicrobial resistance gene in this sample\n(the limits: identity above 90, overlap above 80).\nGrey column 'no AMR gene': no such gene passes the limits, or the ResFinder file has no line for the sample.\nAn empty place in that column: the sample has at least one such gene.\nA step of the recipe or of the audit can have removed a hit."
+    caption: "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample."
 mapping:
   x: gene
   y: sample_id

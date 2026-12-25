@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.18'
+  version: '1.19'
 
 # ── Data Schemas ──────────────────────────────────────────────────────────────
 # Fragment files: 1_test_data_ST22_dummy/{input_fields,wrangling,assembly,plots}/
@@ -95,27 +95,27 @@ data_schemas:
 
   ResFinder:
     ui_label: "ResFinder"
-    description: "AMR gene detection (Gene detection). The best hit of each gene in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. ResFinder never writes NaN: a sample added without a result is 'no hit'; a line that names a gene without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie."
+    description: "AMR gene detection (Gene detection). The best hit of each gene in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. ResFinder never writes NaN: a sample added without a result has no reported result; a line that names a gene without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie."
     source:
       type: local_tsv
     null_values: []
     strip: true
     completion:
       marker: ResFinder_not_in_original_data
-      meaning: "The tool ran and found no resistance gene for this entity: no hit, counted as 0."
+      meaning: "The ResFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no gene. It is a sample with no reported result, counted as 0."
     input_fields: !include '1_test_data_ST22_dummy/input_fields/ResFinder_input_fields.yaml'
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml'
 
   PlasmidFinder:
     ui_label: "PlasmidFinder"
-    description: "Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result is 'no hit'; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie."
+    description: "Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result has no reported result; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie."
     source:
       type: local_tsv
     null_values: []
     strip: true
     completion:
       marker: PlasmidFinder_not_in_original_data
-      meaning: "no plasmid hit"
+      meaning: "The PlasmidFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no plasmid. It is a sample with no reported result, counted as 0."
     input_fields: !include '1_test_data_ST22_dummy/input_fields/PlasmidFinder_input_fields.yaml'
     tier1: !include '1_test_data_ST22_dummy/wrangling/PlasmidFinder_wrangling_tier1.yaml'
 
@@ -141,7 +141,7 @@ data_schemas:
     strip: true
     completion:
       marker: VirulenceFinder_not_in_original_data
-      meaning: "The sample has no line in the VirulenceFinder file: it is counted as a sample with none of the listed virulence genes."
+      meaning: "The sample has no line in the VirulenceFinder file: it is counted as a sample with no reported result for the listed virulence genes."
     input_fields: !include '1_test_data_ST22_dummy/input_fields/VirulenceFinder_input_fields.yaml'
     tier1: !include '1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml'
 
@@ -190,7 +190,7 @@ additional_datasets_schemas:
     tier1:
       steps:
         # A column that says "this gene is on the list": a left join with this table gives it the value true for a gene on the list and empty for a gene that is not,
-        # which is how Virulence_by_ST keeps every sample (ST22_Anchor and AR1 mark the genes the same way and keep a sample that has none).
+        # which is how Virulence_by_ST keeps every sample (ST22_Anchor and AR1 mark the genes the same way and keep a sample without a listed gene).
         - action: polars_with_columns
           named_exprs:
             on_the_list: pl.lit(True)
@@ -256,18 +256,18 @@ joins:
         steps:
         # a sample with no antimicrobial resistance gene (no ResFinder line, all hits below the thresholds, or only disinfectant genes) has no gene: its tile
         # sits under the category "no AMR gene" on the gene axis, not under an empty gene.
-        # Only this plot's table changes: the tables it is read from (and their status "no hit") stay as they are.
+        # Only this plot's table changes: the tables it is read from (and their status) stay as they are.
         - action: polars_fill_null
           columns: [gene]
-          value: no AMR gene
+          value: no AMR gene reported
         - action: polars_with_columns
-          comment: "The tile of the no AMR gene column has its own colour, so that it is told apart from an empty cell."
+          comment: "The tile of the 'no AMR gene reported' column has its own colour, so that it is told apart from an empty cell."
           named_exprs:
-            predicted_phenotype: pl.when(pl.col('gene') == 'no AMR gene').then(pl.lit('no AMR gene')).otherwise(pl.col('predicted_phenotype'))
+            predicted_phenotype: pl.when(pl.col('gene') == 'no AMR gene reported').then(pl.lit('no AMR gene reported')).otherwise(pl.col('predicted_phenotype'))
         - action: polars_fill_null
-          comment: "A gene that was found but has no predicted phenotype is said so, so that it is not read as a gene that was not found (words PROVISIONAL)."
+          comment: "A reported gene with no predicted phenotype is said so, so that it is not read as a gene with no reported result (words PROVISIONAL)."
           columns: [predicted_phenotype]
-          value: gene found, no phenotype given
+          value: gene reported, no phenotype given
         - action: polars_with_columns
           comment: "A gene whose drugs are not in the drug table is said so (words PROVISIONAL)."
           named_exprs:
@@ -286,22 +286,22 @@ joins:
             metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
             total_gene_count: pl.when(pl.col('_added')).then(pl.col('total_gene_count').drop_nulls().first().over('sample_id')).otherwise(pl.col('total_gene_count'))
         - action: polars_remove
-          comment: "The grey column gets no cell for a sample that has such a gene: the place stays empty and without a frame, so that it does not look like 'no hit' of one more gene."
+          comment: "The grey column gets no cell for a sample that has such a gene: the place stays empty and without a frame, so that it does not look like a missing result of one more gene."
           predicates:
           - "pl.col('_added')"
-          - "pl.col('gene') == 'no AMR gene'"
+          - "pl.col('gene') == 'no AMR gene reported'"
         - action: polars_drop
           comment: "The mark of the added lines was only for the fill."
           columns: [_added]
         - action: polars_fill_null
           comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [predicted_phenotype]
-          value: no hit above the applied thresholds
+          value: no reported result
         - action: polars_with_columns
-          comment: "The column of the samples with no AMR gene is a panel of its own; the order of the legend: the two that are not drugs first here."
+          comment: "The column of the samples with no reported AMR gene is a panel of its own; the order of the legend: the two that are not drugs first here."
           named_exprs:
-            no_hit_column: (pl.col('gene') == 'no AMR gene').cast(pl.Int8)
-            _legend_rank: pl.when(pl.col('predicted_phenotype') == 'no hit above the applied thresholds').then(0).when(pl.col('predicted_phenotype') == 'no AMR gene').then(1).otherwise(2)
+            no_hit_column: (pl.col('gene') == 'no AMR gene reported').cast(pl.Int8)
+            _legend_rank: pl.when(pl.col('predicted_phenotype') == 'no reported result').then(0).when(pl.col('predicted_phenotype') == 'no AMR gene reported').then(1).otherwise(2)
         - action: polars_sort
           by: [_legend_rank, predicted_phenotype, sample_id, gene]
           descending: [false, true, false, false]
@@ -317,12 +317,12 @@ joins:
         from: disinfectant_hits
         steps:
         - action: polars_fill_null
-          comment: "A sample with none of these genes has its tile under the category 'no disinfectant gene' (words PROVISIONAL)."
+          comment: "A sample with none of these genes reported has its tile under the category 'no disinfectant gene reported' (words PROVISIONAL)."
           columns: [gene]
-          value: no disinfectant gene
+          value: no disinfectant gene reported
         - action: polars_with_columns
           named_exprs:
-            gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene').then(pl.lit('no disinfectant gene')).otherwise(pl.lit('gene found'))
+            gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene reported').then(pl.lit('no disinfectant gene reported')).otherwise(pl.lit('gene reported'))
         - action: step_complete
           comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
           columns: [sample_id, gene]
@@ -336,22 +336,22 @@ joins:
             ResFinder_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('ResFinder_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('ResFinder_not_in_original_data'))
             metadata_schema_not_in_original_data: pl.when(pl.col('_added')).then(pl.col('metadata_schema_not_in_original_data').drop_nulls().first().over('sample_id')).otherwise(pl.col('metadata_schema_not_in_original_data'))
         - action: polars_remove
-          comment: "The grey column gets no cell for a sample that has such a gene: the place stays empty and without a frame, so that it does not look like 'no hit' of one more gene."
+          comment: "The grey column gets no cell for a sample that has such a gene: the place stays empty and without a frame, so that it does not look like a missing result of one more gene."
           predicates:
           - "pl.col('_added')"
-          - "pl.col('gene') == 'no disinfectant gene'"
+          - "pl.col('gene') == 'no disinfectant gene reported'"
         - action: polars_drop
           comment: "The mark of the added lines was only for the fill."
           columns: [_added]
         - action: polars_fill_null
           comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [gene_finding]
-          value: no hit above the applied thresholds
+          value: no reported result
         - action: polars_with_columns
-          comment: "The column of the samples with none of these genes is a panel of its own; the order of the legend."
+          comment: "The column of the samples with none of these genes reported is a panel of its own; the order of the legend."
           named_exprs:
-            no_hit_column: (pl.col('gene') == 'no disinfectant gene').cast(pl.Int8)
-            _legend_rank: pl.when(pl.col('gene_finding') == 'no hit above the applied thresholds').then(0).when(pl.col('gene_finding') == 'no disinfectant gene').then(1).otherwise(2)
+            no_hit_column: (pl.col('gene') == 'no disinfectant gene reported').cast(pl.Int8)
+            _legend_rank: pl.when(pl.col('gene_finding') == 'no reported result').then(0).when(pl.col('gene_finding') == 'no disinfectant gene reported').then(1).otherwise(2)
         - action: polars_sort
           by: [_legend_rank, gene_finding, sample_id, gene]
           descending: [false, true, false, false]
@@ -366,19 +366,12 @@ joins:
 
   ResFinder_with_metadata:
     ui_label: "ResFinder with metadata"
-    description: "One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no hit (none within the limits, none in the file, or none left after your steps) keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it."
+    description: "One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no reported result (none within the limits, none in the file, or none left after your steps) keeps one line with the status 'sample line'. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and the table one row per sample (T2) has for each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it."
     from: [MLST, ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml'
+    labels: {"countable": "Categories of the hit that can be counted (biocides left out)"}
     tier2:
-      one_row_per_sample:
-        ui_label: "Samples, one row per sample, with predicted MDR (gene columns show the first hit only)"
-        from: ResFinder_with_metadata
-        steps:
-        - action: polars_unique
-          comment: "One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the list are counted."
-          subset: [sample_id]
-          keep: first
-          maintain_order: true
+      one_row_per_sample: !include '1_test_data_ST22_dummy/wrangling/one_row_per_sample.yaml'
     tier3:
       predicted_mdr_per_country:
         ui_label: "Samples per country and predicted MDR, with 95% interval"
@@ -461,7 +454,7 @@ joins:
 
   PlasmidFinder_with_metadata:
     ui_label: "PlasmidFinder with metadata"
-    description: "One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no plasmid hit (none within the limits, none in the file, or none left after your steps) keeps one line with the status no hit."
+    description: "One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no reported plasmid (none within the limits, none in the file, or none left after your steps) keeps one line with the status 'sample line'."
     from: [MLST, PlasmidFinder, metadata_schema]
     tier1: !include '1_test_data_ST22_dummy/wrangling/PlasmidFinder_Metadata_wrangling.yaml'
     tier2:
@@ -469,24 +462,40 @@ joins:
         ui_label: "Samples with each plasmid type, one row per country and plasmid type"
         from: PlasmidFinder_with_metadata
         steps:
+        - action: polars_remove
+          comment: "The line of the sample is only needed where no reported hit is left."
+          predicates:
+          - "pl.col('plasmid_name').is_null()"
+          - "pl.col('plasmid_name').is_not_null().any().over('sample_id')"
         - action: polars_fill_null
-          comment: "A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible."
+          comment: "A sample with no reported plasmid has no plasmid name: it is told as its own bar, so it stays visible."
           columns: [plasmid_name]
-          value: no plasmid hit
+          value: no plasmid reported
         - action: polars_fill_null
           comment: "A sample with no country in the metadata is not hidden: it is its own panel, told as no country (the metadata file is not changed)."
           columns: [country]
           value: no country
         - action: polars_with_columns
-          comment: "n: the samples of the country (every sample has at least one line, a no-hit line included)."
+          comment: "n: the samples of the country (every sample has at least one line, a sample line included)."
           named_exprs:
             country_n: pl.col('sample_id').n_unique().over('country')
         - action: polars_group_by
-          comment: "The number of samples of each country in which the plasmid type is found."
+          comment: "The number of samples of each country in which the plasmid type is reported."
           by: [country, country_n, plasmid_name]
           maintain_order: true
           named_aggs:
             n_samples: pl.col('sample_id').n_unique()
+        - action: step_complete
+          comment: "One line for every country and every plasmid type: a type that is not reported in a country gets a new line."
+          columns: [country, plasmid_name]
+        - action: polars_with_columns
+          comment: "The new lines are empty; the number of samples of the country is filled in from its other lines."
+          named_exprs:
+            country_n: pl.col('country_n').drop_nulls().first().over('country')
+        - action: polars_fill_null
+          comment: "The added lines: the type is reported in no sample of the country. The zero is written before a step can remove a number at this place."
+          columns: [n_samples]
+          value: 0
         - action: polars_with_columns
           comment: "The panel title: the country and its number of samples."
           named_exprs:
@@ -497,27 +506,15 @@ joins:
           maintain_order: true
     tier3:
       plasmid_share_by_country:
-        ui_label: "Percentage of the samples of each country that carry each plasmid type"
+        ui_label: "Percentage of the samples of each country with each reported plasmid type"
         from: plasmid_counts
         steps:
         - action: polars_with_columns
           comment: "The legend text: the country and the number of its samples."
           named_exprs:
             country_label: pl.format('{} (n={})', pl.col('country'), pl.col('country_n'))
-        - action: step_complete
-          comment: "One line for every country and every plasmid type: a type a country does not carry gets a new line, so that every country keeps its place beside the others. Every column stays."
-          columns: [country_label, plasmid_name]
         - action: polars_with_columns
-          comment: "The new lines are empty; the country and its number of samples are filled in from its other lines."
-          named_exprs:
-            country: pl.col('country').drop_nulls().first().over('country_label')
-            country_n: pl.col('country_n').drop_nulls().first().over('country_label')
-        - action: polars_fill_null
-          comment: "The added lines: no sample of the country carries the type."
-          columns: [n_samples]
-          value: 0
-        - action: polars_with_columns
-          comment: "The denominator is ALL samples of the country, also those with no plasmid hit."
+          comment: "The denominator is ALL samples of the country, also those with no reported plasmid."
           named_exprs:
             share_of_samples_pct: (pl.col('n_samples') * 100 / pl.col('country_n')).round(1, mode='half_away_from_zero')
         - action: polars_sort
@@ -580,14 +577,14 @@ joins:
 
   Virulence_by_ST:
     ui_label: "Samples, their sequence type and virulence genes"
-    description: "One row per sample and selected virulence gene, starting from the MLST table so that every sample stays (also one with no listed virulence gene); the second stage counts, for each sequence type, the different samples that carry each gene against all the samples of that type."
+    description: "One row per sample and selected virulence gene, starting from the MLST table so that every sample stays (also one with no listed virulence gene); the second stage counts, for each sequence type, the different samples that have each gene reported against all the samples of that type."
     from: [MLST, VirulenceFinder, APEC_STEC_virulence_genes]
     tier1: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier1.yaml'
     tier2:
       gene_share_by_st: !include '1_test_data_ST22_dummy/wrangling/Virulence_by_ST_tier2.yaml'
     tier3:
       gene_share_grid:
-        ui_label: "Every sequence type with every gene, an empty cell where the gene was not found (for the heatmap)"
+        ui_label: "Every sequence type with every gene, an empty cell where there is no reported result (for the heatmap)"
         from: gene_share_by_st
         steps:
         - action: step_complete
@@ -609,11 +606,11 @@ joins:
           comment: "The text of the gene axis: the name of the column with no listed gene is written on three lines, so that it leaves room for the rows. The gene column keeps the name on one line. The name holds the length of the gene list: change it together with the step that writes it."
           named_exprs:
             gene_axis_text: pl.col('Selected_Virulence_Genes').str.replace('None of the 11 preselected genes', 'None of the 11\npreselected\ngenes', literal=True)
-    labels: {"gene_axis_text": "Gene (as written on the axis)", "sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene)"}
+    labels: {"gene_axis_text": "Gene (as written on the axis)", "sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene reported)"}
 
   ResFinder_by_ST:
     ui_label: "Samples, their sequence type and ResFinder genes"
-    description: "One row per sample, resistance gene hit and antimicrobial category, starting from the MLST table so that every sample stays (also one with no hit). The category is that of the predicted drug; for a gene whose predicted phenotype is unknown[...] it is taken from the drugs of the second phenotype column (used for this figure only: the count of predicted multidrug resistance does not change). The second stage counts, for each sequence type, the different samples that carry each gene against all the samples of that type."
+    description: "One row per sample, resistance gene hit and antimicrobial category, starting from the MLST table so that every sample stays (also one with no reported result). The category is that of the predicted drug; for a gene whose predicted phenotype is unknown[...] it is taken from the drugs of the second phenotype column (used for this figure only: the count of predicted multidrug resistance does not change). The second stage counts, for each sequence type, the different samples that have each gene reported against all the samples of that type."
     from: [MLST, ResFinder, AMR_phenotype_reference]
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_by_ST_tier1.yaml'
     tier2:
@@ -686,7 +683,7 @@ analysis_groups:
 
   Plasmid_Insight:
     ui_label: "Plasmid Dynamics"
-    description: "In how many samples each plasmid type is found, by country."
+    description: "In how many samples each plasmid type is reported, by country."
     plots:
       plasmid_by_country: !include 1_test_data_ST22_dummy/plots/plasmid_counts_by_country.yaml
 

@@ -1,5 +1,5 @@
 ui_label: "Virulence genes by sequence type"
-description: "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. An empty cell = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result."
+description: "For each sequence type (ST), the share of its samples with each virulence gene reported: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. An empty cell = no reported result for the gene in that ST. \"None of the 11 preselected genes reported\" is not a gene: the sample has no reported result for a listed gene."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
 from: gene_share_grid
 mapping:
@@ -55,6 +55,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type
-    subtitle: "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nEmpty cell: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result."
+    subtitle: "Colour: share of the samples of the ST with the gene reported.\nNumber: how many samples. n = samples of the ST.\nEmpty cell: no reported result for the gene in that ST.\n\"None of the 11 preselected genes reported\" is not a gene:\nthe sample has no reported result for a listed gene."
     x: Virulence gene
     y: Sequence type

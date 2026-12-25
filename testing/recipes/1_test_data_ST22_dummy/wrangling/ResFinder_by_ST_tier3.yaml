@@ -1,4 +1,4 @@
-ui_label: "Every sequence type with every gene of each panel, an empty cell where the gene was not found (for the heatmap)"
+ui_label: "Every sequence type with every gene of each panel, an empty cell where there is no reported result (for the heatmap)"
 from: resistance_share_by_st
 steps:
   - action: polars_with_columns

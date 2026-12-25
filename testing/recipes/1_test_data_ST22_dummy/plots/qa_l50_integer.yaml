@@ -16,6 +16,6 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: samples per L50 (integer column)"
-    subtitle: "Expect values 4 to 14, 42 samples; L50 >= 8.5 keeps 9, not 8"
+    subtitle: "Without an audit step, expect values 4 to 14, 42 samples; L50 >= 8.5 keeps 9, not 8"
     x: L50 (number of contigs holding half of the assembly)
     y: Samples

@@ -1,7 +1,12 @@
-ui_label: "Share of the samples of each sequence type that carry each ResFinder gene, per category"
+ui_label: "Share of the samples of each sequence type with each reported ResFinder gene, per category"
 why: "Counts DIFFERENT samples (never rows), against ALL the samples of the sequence type, the samples with no antimicrobial resistance gene included. A gene with two categories has one row in each."
 from: ResFinder_by_ST
 steps:
+  - action: polars_remove
+    comment: "The line of the sample is only needed where no reported hit is left."
+    predicates:
+    - "pl.col('gene').is_null()"
+    - "pl.col('gene').is_not_null().any().over('sample_id')"
   - action: polars_with_columns
     comment: "All the different samples of the sequence type (the denominator)."
     named_exprs:
@@ -15,7 +20,7 @@ steps:
     value: "No AMR gene reported"
   - action: polars_fill_null
     columns: [amr_category]
-    value: "No AMR gene"
+    value: "No AMR gene reported"
   - action: polars_group_by
     by: [sequence_type, samples_in_sequence_type, after_the_genes, amr_category, gene]
     maintain_order: true

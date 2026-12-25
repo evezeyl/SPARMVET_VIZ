@@ -1,4 +1,4 @@
-ui_label: "Share of the samples of each sequence type that carry each virulence gene"
+ui_label: "Share of the samples of each sequence type with each reported virulence gene"
 why: "Counts DIFFERENT samples (never rows: a sample can have several rows), against ALL the samples of the sequence type; the first step counts them before any row is removed."
 from: Virulence_by_ST
 steps:
@@ -31,7 +31,7 @@ steps:
   - action: polars_fill_null
     comment: "A sample with no listed virulence gene keeps its place in its sequence type: it is counted under this name, not dropped. The name is not a gene. Its number is the length of the APEC/STEC list (11 genes), and the figure's subtitle and description repeat it: change them together."
     columns: [Selected_Virulence_Genes]
-    value: "None of the 11 preselected genes"
+    value: "None of the 11 preselected genes reported"
 
   - action: polars_group_by
     by: [sequence_type, sequence_type_label, samples_in_sequence_type, Selected_Virulence_Genes, after_the_genes]
