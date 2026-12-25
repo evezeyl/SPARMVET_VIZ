@@ -1401,6 +1401,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **533 (2026-12-25) Figure captions and remarks outside the picture (her idea).** Her decision: the figure stays clean, ready for publication. The remarks are shown with the figure in the app, visibly, and written under the same figure in the exported report. Each exported figure also gets a small text file with them beside it. A user who copies a picture alone, for example into an e-mail, is responsible for copying the text; the app is responsible for keeping it close to the figure and visible. READING, flagged: "clean" removes the explanatory remarks from the picture, not its title, axis names and legend; "visible" means shown without unfolding; it applies to every recipe; it is built as a task of its own after the demo merge.
 
+**534 (2026-12-25) The Claude helper in BLUEPRINT and rows of data (coordinator 83).** Her answer: B, she goes back to the earlier decision: rows may be sent when the user is asked and says yes; the responsibility is then the user's. A warning in red is added under the question, in the sense of "do not send confidential data". This changes the point of item 498 that Claude sees no data values: it sees none without the user's yes. READING, flagged: the button stays, the exact rows are shown before the yes (as built), and the screen and the documentation no longer promise that rows are never sent.
+
 
 
 
