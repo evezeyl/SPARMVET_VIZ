@@ -1,19 +1,22 @@
 """The recipe check warns about two settings of one thing and about a setting that does nothing, and refuses neither.
 
 # @deps
-# consumes: libs/utils/src/utils/plot_settings.py, libs/utils/src/utils/recipe_check.py, app/shared/catalogues.py
+# consumes: libs/utils/src/utils/plot_settings.py, libs/utils/src/utils/recipe_check.py, app/shared/catalogues.py, libs/viz_factory/src/viz_factory/viz_factory.py
 # @end_deps
 """
+import io
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 from app.shared.catalogues import checker_catalogs
 from app.tests.test_checker_names_what_a_component_is import _recipe
 from app.tests.test_every_recipe_follows_the_spec import GALLERY, GALLERY_RECIPE, recipe_folders, rel
-from utils.plot_settings import setting_advices
+from utils.plot_settings import _PARTNERS, setting_advices
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import load_recipe
+from viz_factory.viz_factory import VizFactory, draw_checked
 from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes
 
 CATALOGS = checker_catalogs()
@@ -192,3 +195,118 @@ def test_the_shipped_recipes_have_no_advice_about_settings_but_the_known_ones():
     matched = [[hit for hit in found if hit[:2] == (file, code) and words in hit[2]] for file, code, words, _ in KNOWN_IN_SHIPPED]
     assert all(len(hits) == 1 for hits in matched), ("a known exception is gone: take its line out", KNOWN_IN_SHIPPED, matched)
     assert [hit for hit in found if not any(hit in hits for hits in matched)] == []
+
+
+# -- a setting that holds several parts is named by the part that is lost -----------------------------------------------
+@pytest.mark.parametrize("layers, lost, kept", [
+    ((L("plotnine_lims", x=[0, 9], y=[0, 9]), L("plotnine_scale_x_continuous")), "x of plotnine_lims", "y of"),
+    ((L("plotnine_coord_cartesian", xlim=[0, 9], ylim=[0, 9]), L("plotnine_coord_cartesian", ylim=[0, 9])), "xlim of plotnine_coord_cartesian", "ylim of"),
+    ((L("plotnine_guides", fill="legend", color="legend"), L("plotnine_guides", fill=False)), "fill of plotnine_guides", "color of"),
+    ((L("plotnine_labs", title="A", x="B"), L("plotnine_labs", title="C")), "title of plotnine_labs", "x of"),
+])
+def test_only_the_lost_part_is_named(layers, lost, kept):
+    mapping = {**BASE, "x": "n"} if layers[1]["name"] == "plotnine_scale_x_continuous" else None
+    _, _, what, suggestion = one(advices(*layers, mapping=mapping), "PS11")
+    assert lost in what and kept not in what and kept not in suggestion
+
+
+def test_a_guide_for_a_column_not_shown_names_that_one_only():
+    _, _, what, _ = one(advices(L("plotnine_guides", fill="legend", size="legend")), "PS13")
+    assert what.startswith("size of plotnine_guides") and "fill of" not in what
+
+
+# -- one theme property written twice ----------------------------------------------------------------------------------
+@pytest.mark.parametrize("layers, said", [
+    ((L("modif_element_text", target="text", size=8), L("modif_element_text", target="text", size=20)), "size of text"),
+    ((L("plotnine_theme", legend_position="none"), L("plotnine_theme", legend_position="bottom")), "legend_position"),
+    ((L("plotnine_theme", legend_position="top"), L("plotnine_theme_legend_position", position="bottom")), "legend_position"),
+    ((L("modif_element_text", target="axis_text_x", size=8), L("modif_element_blank", target="axis_text_x")), "axis_text_x"),
+    ((L("modif_element_blank", target="axis_text_x"), L("modif_element_text", target="axis_text_x", size=8)), "axis_text_x"),
+])
+def test_a_theme_property_written_twice_is_named(layers, said):
+    _, _, what, suggestion = one(advices(*layers), "PS11")
+    assert said in what and "layer 2" in what and "layer 3" in what and said in suggestion
+
+
+@pytest.mark.parametrize("layers, defaults", [
+    ((L("modif_element_text", target="text", size=8), L("modif_element_text", target="text", color="red")), None),
+    ((L("modif_element_text", target="text", size=8), L("modif_element_text", target="text", size=8)), None),
+    ((L("modif_element_text", target="text", size=8), L("modif_element_text", target="title", size=20)), None),
+    ((L("modif_element_text", target="text", size=20),), {"layers": [L("modif_element_text", target="text", size=8)]}),
+])
+def test_theme_settings_that_are_both_kept_are_not_reported(layers, defaults):
+    assert advices(*layers, defaults=defaults) == []
+
+
+def test_facet_by_of_the_plot_against_another_one_of_the_mapping():
+    _, path, what, _ = one(advices(facet_by="g", mapping={**BASE, "facet_by": "h"}), "PS11")
+    assert path == "p.mapping.facet_by" and "not split by h" in what
+    assert advices(facet_by="g", mapping={**BASE, "facet_by": "g"}) == []
+
+
+def test_the_kind_of_guide_of_a_scale_against_the_one_of_guides():
+    _, _, what, _ = one(advices(L("plotnine_scale_color_continuous", guide="legend"), L("plotnine_guides", color="colorbar"),
+                                mapping={"x": "g", "y": "v", "color": "n"}), "PS11")
+    assert "a colour bar, not a legend" in what
+    assert advices(L("plotnine_scale_color_continuous", guide="colorbar"), L("plotnine_guides", color="colorbar"),
+                   mapping={"x": "g", "y": "v", "color": "n"}) == []
+
+
+def test_two_kinds_of_guide_are_said_without_a_doubled_word():
+    _, _, what, _ = one(advices(L("plotnine_guides", fill="colorbar"), L("plotnine_guides", fill="legend")), "PS11")
+    assert "both choose the kind of guide of fill" in what and "guide of the guide" not in what
+
+
+# -- settings that do nothing: each row of the table is proven by two equal pictures --------------------------------------
+_XY = {"x": "n", "y": "v"}
+_MAPPINGS = {
+    "geom_bar": {"x": "g"}, "stat_count": {"x": "g"}, "geom_col": {"x": "g", "y": "v"}, "geom_histogram": {"x": "n"}, "stat_bin": {"x": "n"},
+    "geom_density": {"x": "n"}, "stat_density": {"x": "n"}, "geom_tile": {"x": "g", "y": "h"}, "geom_bin_2d": _XY, "stat_bin_2d": _XY,
+    "geom_rect": {"xmin": "n", "xmax": "hi", "ymin": "v", "ymax": "top"}, "geom_area": _XY, "geom_polygon": _XY,
+    "geom_ribbon": {"x": "n", "ymin": "v", "ymax": "top"}, "geom_boxplot": {"x": "g", "y": "v"}, "stat_boxplot": {"x": "g", "y": "v"},
+    "geom_sina": {"x": "g", "y": "v"}, "stat_sina": {"x": "g", "y": "v"}, "geom_raster": {"x": "n", "y": "k", "fill": "v"},
+    "geom_dotplot": {"x": "n"}, "stat_bindot": _XY, "geom_quantile": _XY, "stat_quantile": _XY,
+}
+_VALUES = {"notchwidth": 0.9, "filterrad": 2.0, "bins": 3, "binwidth": 30, "linetype": "dashed", "size": 7, "shape": "s", "y": 20,
+           "cut": 0, "gridsize": 5, "origin": 2.5, "right": False, "width": 0.15, "linejoin": "bevel", "show_legend": False, "use_defaults": False}
+_BASE_PARAMS = {"geom_sina": {"random_state": 1}, "stat_sina": {"random_state": 1}, "geom_dotplot": {"binwidth": 2}, "stat_bindot": {"binwidth": 2},
+                "geom_hline": {"yintercept": 40}, "geom_vline": {"xintercept": 20}}
+_AFTER_A_POINT = ("geom_abline", "geom_hline", "geom_vline", "geom_blank", "theme_matplotlib")
+_ROWS = [(row[0], component) for row in _PARTNERS for component in row[1].split()]
+
+
+def _picture(mapping, layers) -> bytes:
+    rows = 60
+    n = [(i * 7) % rows + (i % 3) * 0.5 for i in range(rows)]
+    v = [float((i * 13) % 41) for i in range(rows - 2)] + [400.0, -300.0]      # two far points, so that a box plot has outliers
+    frame = pl.DataFrame({"n": n, "v": v, "g": [["a", "b", "c"][i % 3] for i in range(rows)], "h": [["u", "w"][(i // 3) % 2] for i in range(rows)],
+                          "k": [float(i % 5) for i in range(rows)], "hi": [value + 3 for value in n], "top": [value + 9 for value in v]})
+    figure = draw_checked(VizFactory().render(frame, {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}, "p"))
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=60)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("parameter, component", _ROWS)
+def test_a_row_of_the_table_is_a_setting_that_changes_nothing(parameter, component):
+    mapping = _MAPPINGS.get(component, _XY)
+    before = [L("plotnine_geom_point")] if component in _AFTER_A_POINT else []
+    params = dict(_BASE_PARAMS.get(component, {}))
+    without = L(f"plotnine_{component}", **params)
+    with_it = L(f"plotnine_{component}", **params, **{parameter: _VALUES[parameter]})
+    found = setting_advices({"mapping": mapping, "layers": [*before, with_it]}, None, CATALOGS, "p")
+    assert [f[1].rsplit(".", 1)[-1] for f in found if f[0] == "PS13"] == [parameter], found
+    assert _picture(mapping, [*before, with_it]) == _picture(mapping, [*before, without])
+
+
+@pytest.mark.parametrize("component, mapping, partner, setting", [
+    ("plotnine_geom_col", {"x": "g", "y": "v"}, {"color": "red"}, {"linetype": "dashed"}),
+    ("plotnine_geom_bar", {"x": "g", "color": "g"}, {}, {"size": 4}),
+    ("plotnine_geom_boxplot", {"x": "g", "y": "v"}, {}, {"outlier_shape": "s"}),
+    ("plotnine_geom_density", {"x": "n"}, {"bounds": [0, 500]}, {"cut": 0}),
+    ("plotnine_geom_dotplot", {"x": "n"}, {"method": "histodot", "binwidth": 2}, {"origin": 2.5}),
+])
+def test_with_its_partner_the_setting_acts_and_nothing_is_said(component, mapping, partner, setting):
+    with_it = L(component, **partner, **setting)
+    assert setting_advices({"mapping": mapping, "layers": [with_it]}, None, CATALOGS, "p") == []
+    assert _picture(mapping, [with_it]) != _picture(mapping, [L(component, **partner)])

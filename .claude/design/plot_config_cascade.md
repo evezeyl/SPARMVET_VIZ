@@ -281,7 +281,7 @@ Nothing is open on this page (2026-12-12). The five points that stood here were 
 
 | # | Point | What |
 |---|---|---|
-| 1 | Timing of the rename (V1-B-RENAME) | Done: the rename is built together with the `from:` change, in one migration (D-1517; the condition "before BLUEPRINT writes recipes" is dropped, D-1518). Still unanswered inside the list: Q7, `guide_label` (registered as `step_guide_label`, `guides/core.py:267`) |
+| 1 | Timing of the rename (V1-B-RENAME) | Done: the rename is built together with the `from:` change, in one migration (D-1517; the condition "before BLUEPRINT writes recipes" is dropped, D-1518). Q7 is answered: `step_guide_label` is removed and refused (D-1875) |
 
 ### Parked
 
