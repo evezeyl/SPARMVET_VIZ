@@ -272,10 +272,16 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
         button = page.locator("button[id^='place_add_']").first
         expect(button).to_be_enabled(timeout=15_000)
         clicked_id = button.get_attribute("id")
+        # the line of an earlier click goes first, so that the line read below is the line of THIS click
+        page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")
         button.click()
         written += 1
+        # The line stays 8 s (trial_handlers.py, `duration=8`) and the page can compute longer than that after an add: the line is read BEFORE waiting for the quiet page.
+        notice = page.locator("#shiny-notification-panel")
+        expect(notice).to_contain_text(ADD_NOTICE, timeout=60_000)
+        if written == expected_places:
+            expect(notice).to_contain_text(f"Written at {expected_places} of {expected_places} {'place' if expected_places == 1 else 'places'}", timeout=30_000)
         wait_shiny(page, 60_000)
-        expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
         # the notice is sent before the panel is drawn again: the button just pressed can still be on the page, and counting the buttons then takes it
         # for a pending place (a second click, "written at 2 places" for a one-place step; the app ignores that second click, so the fault is the helper's).
         # Wait until THAT button (its id holds the number of the Try and the place) is gone; what remains are the places still pending.
@@ -284,8 +290,6 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
             break
     if expected_places is not None:
         assert written == expected_places, f"the step was written at {written} places, expected {expected_places}"
-        word = "place" if expected_places == 1 else "places"
-        expect(page.locator("#shiny-notification-panel")).to_contain_text(f"Written at {expected_places} of {expected_places} {word}", timeout=30_000)
     expect(panel).to_have_count(0, timeout=15_000)
 
 

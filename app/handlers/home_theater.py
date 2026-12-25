@@ -2041,7 +2041,7 @@ def define_server(input, output, session, *,
             return _audit_area_frame(plot_area_title(name), ui.output_ui(f"plot_cell_{_bid(shown.shown_plot)}"), extra=ui.output_ui("trial_plot_label_ui", inline=True))
         if shown.tier == "Source":
             # a source file opened to be seen (D-0842): the figure area says so and nothing else
-            return _audit_area_frame("Source file shown", ui.p(BAND_LINE, class_="spv-view-note m-0"))
+            return _audit_area_frame("As received file shown", ui.p(BAND_LINE, class_="spv-view-note m-0"))
         above = plot_kept_above(_open_graph(), shown.place, held_plot.get())
         if above:
             # D-1423: the plot stays above, the table is shown below (the data preview), and one line says which is which

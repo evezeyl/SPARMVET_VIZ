@@ -5,12 +5,12 @@
 # consumed_by: .claude/rules/rules_verification_testing.md (section 8), .claude/rules/rules_toolchain.md, .claude/workflows/agent_dispatch_howto.md, app/tests/test_select_browser_tests.py
 # doc: .claude/rules/rules_verification_testing.md#8
 # @end_deps
-"""select_browser_tests.py - which browser test files a change can affect (ledger D-0798: before a merge, the browser tests a script selects plus a fixed smoke set).
+"""select_browser_tests.py - which browser test files a change can affect (ledger D-0798; what runs before a merge: `.claude/rules/rules_verification_testing.md` section 8).
 
   ./.venv/bin/python assets/scripts/select_browser_tests.py --affected-by dev..HEAD            # the files to run, one per line (stdout); the reasons go to stderr
   PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest $(./.venv/bin/python assets/scripts/select_browser_tests.py --affected-by dev..HEAD 2>/dev/null) -q
 
-Run it in the checkout that holds HEAD of the range (the branch's worktree before a merge; `dev` after it). `--affected-by BASE` alone compares BASE with the working tree
+Run it in the checkout that holds HEAD of the range (a branch's worktree, or `dev`). `--affected-by BASE` alone compares BASE with the working tree
 (uncommitted changes and new files count too).
 
 THE METHOD. A coverage MAP is made by the nightly run on `dev` (`build_browser_map.py`): for every browser test file, the lines of each source file that the test process and

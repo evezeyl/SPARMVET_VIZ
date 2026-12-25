@@ -1,15 +1,5 @@
 ---
 title: "Project FAQ: Engineering Strategy & Architecture"
-format:
-  html:
-    css:
-      - |
-        code {
-          background: #3a2a4d !important;
-          color: #e0cffc !important;
-          padding: 0.2rem 0.4rem;
-          border-radius: 4px;
-        }
 ---
 
 # Frequently Asked Questions

@@ -114,8 +114,8 @@ In Audit mode, below the strip at the top of HOME, the panel **Path of the data*
 The map and the list show the same items. Each meaning is said once, in the legend above the list (the wording on screen may change):
 
 - **The grey tag after a joined table** (for example `= FastP + meta + ResFinder + ... + APEC (full)`) lists the tables it is made of, in the order the recipe joins them. A kind in brackets, such as `(full)`, marks a join the app does not follow (anti, right, full, cross, as-of, a join on conditions, or a self-join): the app does not follow this join. Left, inner and semi joins have no mark (a key that appears more than once on the right can still add rows, and the app does not count that). Hover or choose the table to read the numbered steps, with the kind and the keys of each join. If the app cannot read the join steps of a table, it shows only the set of tables and says that the order and the kinds are not shown.
-- **Square**: a table (a source file, a T1, a named T2 or a named T3). **Circle**: a figure (the picture of a plot).
-- **Grey**: can be viewed, cannot be edited (a source file, a figure).
+- **Square**: a table (an "As received" file, a T1, a named T2 or a named T3). **Circle**: a figure (the picture of a plot).
+- **Grey**: can be viewed, cannot be edited (an "As received" file, a figure).
 - **Teal**: an editable place. You can choose it, and the lineage can be followed from it.
 - **Red**: the lineage cannot be followed yet, because the table has a join kind the app does not follow yet. You can still write a row condition there. A drop of a column that the join may need is refused.
 - **Black**: your current selection.
@@ -130,7 +130,7 @@ Hovering or focusing an item shows what it is and what is built from it. Hoverin
 
 #### What cannot be chosen, and why
 
-- A **source file** is read-only: it is shown with "Show", but no step is written at it.
+- An **"As received"** file (the file as the pipeline delivered it) is read-only: it is shown with "Show", but no step is written at it.
 - A **figure** is a picture: it is not a place. Choose the place the plot reads instead.
 - A **table or named place that no plot reads** is a place like any other: it is shown and a step can be written there.
 - The **metadata table** is not a place for an audit step (the recipe maker can tidy it in the recipe itself).

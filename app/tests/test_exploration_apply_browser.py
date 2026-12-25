@@ -11,6 +11,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_exploration_apply_
 """
 from __future__ import annotations
 
+import re
 import socket
 import subprocess
 import time
@@ -169,6 +170,10 @@ def test_the_app_goes_idle_after_apply_and_after_export(page: Page, app_url: str
         raise
     page.locator("#export_user_name").fill("autotest")
     stored = {f: f.stat().st_mtime_ns for f in (user_dir / "tables").rglob("*") if f.is_file()}
+    # ready means: not grey AND the link has its address (D-0270); a press before that downloads nothing, or the page instead of the bundle
+    button = page.locator("#export_bundle_download")
+    expect(button).to_have_attribute("href", re.compile(r"download/export_bundle_download"), timeout=120_000)
+    expect(button).not_to_have_class(re.compile("export-not-ready"), timeout=120_000)
     started = time.time()
     with page.expect_download(timeout=240_000) as info:
         page.locator("#export_bundle_download").click()

@@ -1,13 +1,5 @@
 ---
 title: "Knowledge Capture: ST22 Relational Audit & Performance"
-format:
-  html:
-    css:
-      - |
-        code {
-          background: #3a2a4d !important;
-          color: #e0cffc !important;
-        }
 ---
 
 # ST22 Relational & Performance Audit (2026-04-17)
