@@ -29,7 +29,7 @@ _AXE = "https://cdn.skypack.dev/pin/axe-core@v4.10.3-aVOFXWsJaCpVrtv89pCa/mode=i
 _AXE_FILE = re.compile(r"\bclass QuartoAxeChecker\b|\bQuartoAxeChecker = class\b")      # as Quarto ships it, and as it embeds it in one file
 _CHECKER_IMPORT = "the import of Quarto's checker"
 _AXE_SWITCH = "quarto-axe-checker-options"
-_LOADING_LINKS = {"stylesheet", "icon", "preload", "modulepreload", "prefetch", "preconnect", "dns-prefetch", "manifest", "apple-touch-icon", "mask-icon"}
+_LOADING_LINKS = {"stylesheet", "icon", "preload", "modulepreload", "prefetch", "preconnect", "dns-prefetch", "manifest", "apple-touch-icon", "mask-icon"}      # "manifest" is the rel value of HTML; audit:allow-old-word
 _SOURCE_ATTRIBUTES = {
     "script": ("src", "href", "xlink:href"), "feimage": ("href", "xlink:href"), "img": ("src", "srcset"), "iframe": ("src",), "frame": ("src",), "source": ("src", "srcset"),
     "video": ("src", "poster"), "audio": ("src",), "track": ("src",), "embed": ("src",), "object": ("data",),
