@@ -40,7 +40,7 @@ from PIL import Image
 from playwright.sync_api import Page, expect
 
 from app.tests.conftest import own_run_folder
-from app.tests.browser_view import set_mode, set_view, show_place, show_plot, wait_preview_rows
+from app.tests.browser_view import open_export_panel, set_mode, set_view, show_place, show_plot, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.fresh_user_data import ONE_USER
@@ -230,9 +230,7 @@ def _alerts(page: Page) -> list:
 
 
 def _export_bundle(page: Page) -> zipfile.ZipFile:
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button:has-text('Reproducibility bundle')").first.click()
-        _wait_shiny(page)
+    open_export_panel(page)
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("input[name=export_plot_format][value=png]").check(force=True)   # the picture is compared as a PNG
     page.locator("#export_user_name").fill("autotest")

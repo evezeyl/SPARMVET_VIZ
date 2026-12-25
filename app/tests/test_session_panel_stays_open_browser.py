@@ -20,7 +20,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, set_mode, show_place, show_plot, wait_shiny
+from app.tests.browser_view import open_left_panel, open_plot, set_mode, show_place, show_plot, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 
 from app.tests.test_lineage_view_browser import _open_panel
@@ -54,8 +54,7 @@ def _group_is_open(page: Page) -> bool:
 
 
 def _open_group(page: Page) -> None:
-    page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
-    _wait_shiny(page)
+    open_left_panel(page, "Session")
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
     # The panel is drawn again once, when HOME has found or made the session of the open recipe (`home_state["session_id"]` goes from "" to its id): the
     # button "Export session" appears with it. That is a change of what the panel shows, not a state write that must keep the group open, and a

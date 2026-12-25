@@ -10,6 +10,7 @@ import shutil
 from playwright.sync_api import Page
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_left_panel
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
 import pytest
 
@@ -44,10 +45,11 @@ def test_the_several_sessions_notice_has_its_own_words_and_a_restore_replaces_it
         ids = page.evaluate("() => [...document.querySelectorAll('.shiny-notification')].filter(e => e.textContent.includes('Several sessions')).map(e => e.id)")
         assert ids == ["shiny-notification-" + result_id("session")], ids
         _wait_shiny(page, 60_000)
-        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
+        open_left_panel(page, "Session")
         page.wait_for_selector(f"#session_restore_{b}", timeout=20_000)
-        if not page.locator(f"#session_restore_{b}").is_visible():
-            page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_restore_{b}")).first.locator(".accordion-button").click()
+        group = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_restore_{b}")).first.locator(".accordion-button")
+        if group.get_attribute("aria-expanded") != "true":
+            group.click()
         page.locator(f"#session_restore_{b}").click()
         page.wait_for_function("() => [...document.querySelectorAll('.shiny-notification-content-text')].some(e => e.textContent.includes('restored'))", timeout=60_000)
         left = [t for t in page.evaluate(_TEXTS) if "Several sessions" in t]

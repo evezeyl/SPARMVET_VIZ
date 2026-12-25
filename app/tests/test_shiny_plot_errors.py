@@ -39,7 +39,7 @@ from PIL import Image
 from playwright.sync_api import Page, expect
 
 from app.tests.conftest import own_run_folder
-from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot, show_the_plots_table
+from app.tests.browser_view import in_audit_mode, open_export_panel, set_compare, set_mode, set_view, show_plot, show_the_plots_table
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.test_shiny_step_order import _confirm_and_apply, _press
@@ -232,9 +232,7 @@ def test_the_original_pane_of_compare_still_draws_and_the_alert_stays_one(page: 
 def test_the_export_panel_opens_and_the_bundle_says_the_plot_was_not_drawn(page: Page, staged_app):
     _open_home(page, staged_app)
     _break_the_bad_plot(page)
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button:has-text('Reproducibility bundle')").first.click()
-        _wait_shiny(page)
+    open_export_panel(page)
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("#export_user_name").fill("autotest")
     page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button

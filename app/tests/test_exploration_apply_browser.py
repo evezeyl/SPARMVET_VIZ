@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import open_plot, set_view
+from app.tests.browser_view import open_export_panel, open_plot, set_view
 from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_filters_cleared_on_recipe_change import _count_settled, _count_settled_below, _row_count, _stage_sample_filter
@@ -160,9 +160,7 @@ def test_the_app_goes_idle_after_apply_and_after_export(page: Page, app_url: str
     _stage_sample_filter(page)
     page.locator("#filter_apply").click()
     _assert_idle(page, user_dir, "Apply")
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
-        _wait_shiny(page)
+    open_export_panel(page)
     try:
         expect(page.locator("#export_user_name")).to_be_visible(timeout=10_000)
     except AssertionError:

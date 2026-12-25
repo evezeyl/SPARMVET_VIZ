@@ -20,7 +20,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import set_mode, set_view
+from app.tests.browser_view import open_export_panel, set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.listed_data import copy_recipes
 from app.tests.test_shiny_smoke import (
@@ -124,12 +124,6 @@ def _app_tables(places: list[str]):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _open_export_panel(page: Page) -> None:
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
-        _wait_shiny(page)
-
-
 def _data_copy_folder(user_data) -> Path:
     """Where the test's copy of the example data lies: in the user data folder of the deployment, a folder it names in `locations` (D-1596)."""
     return Path(user_data) / "test_data_copy" / DATA_DIR.name
@@ -185,7 +179,7 @@ def _app_has_its_own_recipes_folder(tmp_path_factory):
 @pytest.fixture(scope="module")
 def loaded(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     return page
 
 
@@ -387,7 +381,7 @@ def test_exploration_filters_are_never_exported(loaded):
             set_mode(loaded, "audit")
         else:
             set_view(loaded, view)
-        _open_export_panel(loaded)
+        open_export_panel(loaded)
         after = _download(loaded)
         names = after.namelist()
         assert not any(n.endswith("FILTERS.txt") for n in names), "exploration filters were written to the bundle"
@@ -462,7 +456,7 @@ def test_the_export_records_the_seed_the_recipe_writes(loaded):
 
     pid = "phenotype_genome_length_fragmentation"
     _navigate_to_phenotype_plot(loaded)
-    _open_export_panel(loaded)
+    open_export_panel(loaded)
     try:
         z = _download(loaded)
     finally:

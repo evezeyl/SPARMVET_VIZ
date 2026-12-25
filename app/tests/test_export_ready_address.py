@@ -7,7 +7,7 @@ so a press that started at "ready" landed on grey and was swallowed without a wo
 The server's messages are held by the test where the order matters (`Gate`), so no test depends on a moment of a few milliseconds.
 
 # @deps
-# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_READY_TEXTS), app/tests/test_export_ready_button.py (_open_export_panel)
+# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_READY_TEXTS), app/tests/test_export_ready_button.py (open_export_panel)
 # @end_deps
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_export_ready_address.py -v
@@ -23,9 +23,10 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from shiny.run import ShinyAppProc
 
 from app.handlers.export_handlers import EXPORT_READY_TEXTS
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.example_data_page import auto_continue
-from app.tests.test_export_ready_button import BTN, _open_export_panel
+from app.tests.test_export_ready_button import BTN
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _wait_shiny
 
 WAITING = EXPORT_READY_TEXTS["waiting"]
@@ -82,7 +83,7 @@ def _page(browser, url: str, gate: Gate) -> Page:
     page.add_init_script(f"({_RECORD})()")
     page.route_web_socket("**/websocket/", gate.route)
     _load_data_analysis_recipe(page, url)
-    _open_export_panel(page)
+    open_export_panel(page)
     return page
 
 
@@ -173,7 +174,7 @@ def test_a_button_drawn_again_after_a_user_space_switch_is_grey_before_it_is_rea
     page.evaluate("() => { window.__states = []; }")
     page.get_by_text("Home", exact=True).first.click()
     _wait_shiny(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     _expect_ready(page)
     page.wait_for_timeout(500)
     states = page.evaluate("() => window.__states")

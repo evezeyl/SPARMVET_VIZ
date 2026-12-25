@@ -18,6 +18,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from utils.table_keys import load_data_analysis_recipe
+from app.tests.browser_view import open_export_panel
 from app.src.bootloader import bootloader
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
@@ -27,12 +28,6 @@ B = "3_test_no_joins"   # one plot; it was `2_test_data_ST22_dummy` (3 plots) un
 BTN = "#export_bundle_download"
 DEFAULTS = {"label": "", "preset": "web", "plot_format": "svg", "report_format": "html",
             "width": "8", "height": "5"}
-
-
-def _open_export_panel(page: Page) -> None:
-    if not page.locator(BTN).is_visible():
-        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
-        _wait_shiny(page)
 
 
 def _fields(page: Page) -> dict:
@@ -106,7 +101,7 @@ def on_a(page: Page, shiny_app: ShinyAppProc):
     _choose_recipe(page, A)
     page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
     _wait_shiny(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     return page
 
 
@@ -139,14 +134,14 @@ def test_the_fields_follow_the_session_and_the_label_is_never_remembered(on_a):
     _wait_shiny(page)
     page.get_by_text("Home", exact=True).first.click()
     _wait_shiny(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     _expect_fields(page, {**chosen_b, "label": ""}, "Home -> Blueprint -> Home: the fields are kept, the label is empty")
 
     # the export of A holds A's values and ALL plots of A
     _choose_recipe(page, A)
     expect(page.locator("#data_analysis_recipe_id")).to_have_value(A, timeout=30_000)
     _wait_shiny(page, 30_000)
-    _open_export_panel(page)   # the switch can leave the panel closed or drawing again
+    open_export_panel(page)   # the switch can leave the panel closed or drawing again
     expect(page.locator(BTN)).to_be_visible(timeout=15_000)
     expect(page.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=30_000)
     _expect_fields(page, {**chosen_a, "label": ""}, "A again before the export")
@@ -170,7 +165,7 @@ def test_the_fields_follow_the_session_and_the_label_is_never_remembered(on_a):
 def test_two_exports_in_a_row_hold_every_plot(on_a):
     page = on_a
     _choose_recipe(page, B)
-    _open_export_panel(page)
+    open_export_panel(page)
     _set(page, label="plain")
     plain = _pictures(_download(page))
     _set(page, label="second")
@@ -197,7 +192,7 @@ def test_a_value_set_by_the_server_greys_the_button_until_the_server_holds_it(on
     button is ready again, the bundle holds the SHOWN values (B's defaults), not the values of the recipe left."""
     page = on_a
     _choose_recipe(page, A)
-    _open_export_panel(page)
+    open_export_panel(page)
     _set(page, label="", plot_format="png")
     downloads = []
     page.on("download", lambda d: downloads.append(d))

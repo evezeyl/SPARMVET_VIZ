@@ -19,6 +19,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import (
     _load_data_analysis_recipe, _navigate_to_mlst_plot, _navigate_to_phenotype_plot, _open_filters_panel, _wait_shiny,
@@ -26,12 +27,6 @@ from app.tests.test_shiny_smoke import (
 
 PHENOTYPE_PLOT = "phenotype_genome_length_fragmentation"
 MLST_PLOT = "mlst_bar"
-
-
-def _open_export_panel(page: Page) -> None:
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
-        _wait_shiny(page)
 
 
 def _download(page: Page) -> zipfile.ZipFile:
@@ -85,16 +80,16 @@ def _set_defaults(page: Page) -> None:
 @pytest.fixture(scope="module")
 def loaded(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     return page
 
 
 @pytest.fixture()
 def clean_panel(loaded):
-    _open_export_panel(loaded)
+    open_export_panel(loaded)
     _set_defaults(loaded)
     yield loaded
-    _open_export_panel(loaded)
+    open_export_panel(loaded)
     _set_defaults(loaded)
 
 
@@ -102,7 +97,7 @@ def test_every_field_of_the_panel_survives_a_plot_tab_change(clean_panel):
     """Set every field, change to another plot tab (another group), wait for any late update, read every field back."""
     page = clean_panel
     _navigate_to_mlst_plot(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     _wait_plot_tab_open(page)
     page.locator("#export_user_name").fill("keepme")
     page.locator("input[name=export_preset][value=publication]").check(force=True)
@@ -126,7 +121,7 @@ def test_the_fields_survive_a_filter_applied_to_the_data(clean_panel):
     """An exploration filter changes the data the panels read; the Export panel keeps its fields."""
     page = clean_panel
     _navigate_to_mlst_plot(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     _wait_plot_tab_open(page)
     page.locator("#export_user_name").fill("afterfilter")
     page.locator("input[name=export_plot_format][value=png]").check(force=True)
@@ -141,7 +136,7 @@ def test_the_fields_survive_a_filter_applied_to_the_data(clean_panel):
     page.locator("#filter_add_row").click(); _wait_shiny(page)
     try:
         page.locator("#filter_apply").click(); page.wait_for_timeout(2_000); _wait_shiny(page)
-        _open_export_panel(page)
+        open_export_panel(page)
         got = _fields(page)
         assert (got["label"], got["plot_format"]) == ("afterfilter", "png"), got
     finally:
@@ -156,7 +151,7 @@ def test_a_bundle_after_a_tab_change_holds_the_session_part_and_the_bundle_says_
     README records the choices as the server read them."""
     page = clean_panel
     _navigate_to_mlst_plot(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     _wait_plot_tab_open(page)
     page.locator("#export_user_name").fill("recorded")
     _wait_shiny(page)
