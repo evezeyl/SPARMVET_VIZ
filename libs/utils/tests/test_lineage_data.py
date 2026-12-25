@@ -154,8 +154,8 @@ def test_every_path_with_its_steps_is_listed_for_a_diamond():
     paths = reach.paths["P:p"]
     assert [p.nodes for p in paths] == [("T1:J1", "T1:J3", "P:p"), ("T1:J2", "T1:J3", "P:p")]
     assert [[s.text for s in p.steps] for p in paths] == [
-        ["Adds columns of B, matched on id (left join: every row is kept)", "Adds columns of J2, matched on id (left join: every row is kept)"],
-        ["Adds columns of B, matched on id (inner join: only rows with a match in both are kept)", "Adds columns of J2, matched on id (left join: every row is kept)"]]
+        ["Adds the other columns of B, matched on id (left join: every row is kept)", "Adds the other columns of J2, matched on id (left join: every row is kept)"],
+        ["Adds the other columns of B, matched on id (inner join: only rows with a match in both are kept)", "Adds the other columns of J2, matched on id (left join: every row is kept)"]]
     assert [s.node for s in paths[0].steps] == ["T1:J1", "T1:J3"] and [s.number for s in paths[0].steps] == [1, 1]
     # the place itself is not on its own path; a place below the fork has one path only
     assert [p.nodes for p in lin.reach["T1:J3"].paths["P:p"]] == [("P:p",)] and lin.reach["T1:J3"].paths["P:p"][0].steps == ()
@@ -168,7 +168,7 @@ def test_a_plot_is_a_figure_the_result_of_its_place_and_holds_no_step():
     assert not fig.choosable and "never a place for a step" in fig.not_choosable_reason and "P:p" not in lin.reach      # a figure is viewed, never a place (D-1456)
     reach = lin.reach["T3:p_t3"]
     assert reach.built_from == ("P:p",) and reach.results == ("P:p",) and reach.paths["P:p"][0].steps == ()
-    assert [s.text for s in lin.reach["T1:A"].paths["P:p"][0].steps] == ["Keeps rows where a equals x; rows with no value are removed"]
+    assert [s.text for s in lin.reach["T1:A"].paths["P:p"][0].steps] == ["Keeps rows where a equals x; rows with no a records are removed"]
 
 
 def test_a_place_reaches_all_results_below_it_and_only_those():

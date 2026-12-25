@@ -9,17 +9,19 @@ Pure: a step dictionary and the column names before it in, a text out. No file, 
 
 # @deps
 # provides: function:step_words, class:Known, constant:WORDED_ACTIONS
-# consumes: libs/utils/src/utils/join_keys.py (key_columns), libs/utils/src/utils/plan_book.py (is_pattern)
+# consumes: libs/utils/src/utils/join_keys.py (key_columns), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/filter_words.py (no_value_words)
 # consumed_by: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/transformer/tests/test_step_words.py
 # doc: .claude/knowledge/decision_ledger.md (item 579, item 635), tmpAI/reports/step_texts_design_579.md
 # @end_deps
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from utils import join_keys
+from utils.filter_words import no_value_words
 from utils.plan_book import is_pattern
 
 _LONGEST_VALUE, _LONGEST_LIST = 60, 4
@@ -28,9 +30,11 @@ UNREADABLE = "a step the app cannot read (no action)"
 
 @dataclass(frozen=True)
 class Known:
-    """The column names the recipe tells before a step. `complete`: there is no other column (else a name not listed may still be there)."""
+    """The column names the recipe tells before a step. `complete`: there is no other column (else a name not listed may still be there).
+    `joined`: the same for the table a join step brings in, when it is a table of the recipe's data."""
     names: Tuple[str, ...]
     complete: bool
+    joined: Optional["Known"] = None
 
 
 class _Words:
@@ -80,6 +84,36 @@ class _Words:
         return "makes" if self.known is not None and self.known.complete else "makes or changes"
 
 
+_UNITS = {"ns": "nanosecond", "us": "microsecond", "ms": "millisecond", "s": "second", "m": "minute", "h": "hour", "d": "day", "w": "week",
+          "mo": "month", "q": "quarter", "y": "year", "i": "unit"}
+_PART = re.compile(r"(\d+)(ns|us|ms|mo|[smhdwqyi])")
+
+
+def _duration(value: Any, w: "_Words") -> str:
+    """A length as the recipe writes it ("1mo", "2i", "1h30m") in words; a text of another form stays as written. `i` counts units of the column itself."""
+    text = str(value)
+    body = text[1:] if text.startswith("-") else text
+    parts = _PART.findall(body)
+    if not parts or "".join(n + unit for n, unit in parts) != body:
+        return w.value(value)
+    words = " ".join(f"{n} {_UNITS[unit]}{'' if n == '1' else 's'}" for n, unit in parts)
+    return f"minus {words}" if body != text else words
+
+
+_TYPES = {"String": "text", "Utf8": "text", "Int64": "whole numbers", "Float64": "decimal numbers", "Boolean": "true or false", "Date": "date",
+          "Datetime": "date and time", "Time": "time of day", "Categorical": "categories"}
+
+
+def _type(dtype: Any, w: "_Words") -> str:
+    """A type in words; a smaller number type keeps its name too, because its range differs."""
+    name = str(dtype)
+    if name in _TYPES:
+        return _TYPES[name]
+    if re.fullmatch(r"U?Int\d+", name):
+        return f"whole numbers ({name})"
+    return f"decimal numbers ({name})" if re.fullmatch(r"Float\d+", name) else w.value(dtype)
+
+
 def _as_list(value: Any) -> list:
     if value is None:
         return []
@@ -118,7 +152,7 @@ def _filter(step: Mapping, w: _Words) -> str:
     else:
         test = f"{_COMPARE[op]} {w.value(value)}"
     na = step.get("na")
-    empty = {"remove": "; rows with no value are removed", "keep": "; rows with no value are kept"}.get(na, "")
+    empty = f"; {no_value_words(na, column)}" if na in ("keep", "remove") else ""
     return f"Keeps rows where {column} {test}{empty}"
 
 
@@ -128,8 +162,13 @@ def _remove(step: Mapping, w: _Words) -> str:
 
 
 def _drop_nulls(step: Mapping, w: _Words) -> str:
-    subset = step.get("subset")
-    return "Removes rows with no value in any column" if subset is None else f"Removes rows with no value in {w.listed([w.column(c) for c in _as_list(subset)], ' or ')}"
+    subset = None if step.get("subset") is None else [str(c) for c in _as_list(step.get("subset"))]
+    if subset is None or subset == ["*"]:
+        return _first_up(no_value_words("remove"))
+    if len(subset) == 1 and not is_pattern(subset[0]):
+        return _first_up(no_value_words("remove", w.column(subset[0])))
+    plain = not any(is_pattern(c) for c in subset)
+    return _first_up(no_value_words("remove", among=f"{'the columns ' if plain else 'the '}{w.listed([w.column(c) for c in subset])}"))
 
 
 def _drop_nans(step: Mapping, w: _Words) -> str:
@@ -249,11 +288,11 @@ def _with_columns(step: Mapping, w: _Words) -> str:
 
 
 def _cast(step: Mapping, w: _Words) -> str:
-    dtype = w.value(step.get("dtype", "?"))
+    dtype = _type(step.get("dtype", "?"), w)
     lost = "; values that cannot be converted become empty" if step.get("strict") is False else ""
     target = step.get("target_column")
     if target:
-        return f"{_first_up(w.verb(target))} {w.value(target)}: {w.columns(step.get('columns'))} changed to type {dtype}{lost}"
+        return f"{_first_up(w.verb(target))} {w.value(target)}: {w.columns(step.get('columns'))} changed to {dtype}{lost}"
     return f"Changes the type of {w.columns(step.get('columns'))} to {dtype}{lost}"
 
 
@@ -336,7 +375,8 @@ def _explode(step: Mapping, w: _Words) -> str:
     if step.get("empty_as_null") is False:
         removed += "; rows with an empty list are removed"
     if step.get("keep_nulls") is False:
-        removed += "; rows with no list are removed"
+        columns = [w.column(c) for c in _as_list(step.get("columns"))]
+        removed += "; " + (no_value_words("remove", columns[0]) if len(columns) == 1 else no_value_words("remove", among=f"the columns {w.listed(columns)}"))
     return f"One row for each item of {w.columns(step.get('columns'))}{removed}"
 
 
@@ -355,13 +395,18 @@ def _one_row(what: str) -> Callable[[Mapping, _Words], str]:
 def _spread(what: str) -> Callable[[Mapping, _Words], str]:
     def line(step: Mapping, w: _Words) -> str:
         ddof = step.get("ddof")
-        note = "" if ddof in (None, 1) else f" (ddof {ddof})"
+        note = "" if ddof in (None, 1) else " (divided by the number of values" + ("" if ddof == 0 else f" minus {ddof}") + ", not by that number minus 1)"
         return f"Replaces the table by one row: the {what} of each column{note}"
     return line
 
 
 def _quantile(step: Mapping, w: _Words) -> str:
-    return f"Replaces the table by one row: the {w.value(step.get('quantile', '?'))} quantile of each column"
+    share = step.get("quantile", "?")
+    if not isinstance(share, (int, float)):
+        return f"Replaces the table by one row: the {w.value(share)} quantile of each column"
+    percent = round(share * 100, 10)
+    ordinal = _nth(int(percent)) if percent == int(percent) else f"{percent}th"
+    return f"Replaces the table by one row: the {ordinal} percentile of each column"
 
 
 def _computes(aggs: Any, w: _Words) -> str:
@@ -378,16 +423,17 @@ def _group_by(step: Mapping, w: _Words) -> str:
 
 def _dynamic(step: Mapping, w: _Words) -> str:
     every, period = step.get("every", "?"), step.get("period")
-    window = f"window of {every}" if period in (None, every) else f"window of length {period}, one starting every {every},"
+    step_length = _duration(every, w)
+    window = f"window of {step_length}" if period in (None, every) else f"window of length {_duration(period, w)}, one starting every {step_length},"
     within = f" for each {w.columns(step['group_by'])}" if step.get("group_by") else ""
     return f"One row per {window} on {w.columns(step.get('index_column'))}{within}{_computes(step.get('named_aggs'), w)}"
 
 
 def _rolling(step: Mapping, w: _Words) -> str:
-    period, index = step.get("period", "?"), w.columns(step.get("index_column"))
+    period, index = _duration(step.get("period", "?"), w), w.columns(step.get("index_column"))
     closed = step.get("closed")
     if step.get("offset") is not None:
-        window = f"a window of {period} on {index} that starts at {step['offset']} from the row's own"
+        window = f"a window of {period} on {index} that starts at {_duration(step['offset'], w)} from the row's own"
     else:
         window = {"right": f"the last {period} of {index}, the row's own included",
                   "left": f"the {period} of {index} before the row's own, which is not counted",
@@ -457,7 +503,23 @@ def _join(step: Mapping, w: _Words) -> str:
     if how == "anti":
         return f"Keeps only rows with no match in {other} on {keys}"
     kind = _JOIN_ADDS.get(how, "the kind of join is not written").format(other=other)
-    return f"Adds columns of {other}, matched on {keys} ({kind})"
+    return f"Adds {_added(step, w, how)} of {other}, matched on {keys} ({kind})"
+
+
+def _added(step: Mapping, w: _Words, how: Any) -> str:
+    """"no column" only where it is certain: every column of the joined table is a key that Polars merges into the key already there."""
+    right = None if w.known is None else w.known.joined
+    if right is None or not right.complete or step.get("coalesce") is False:
+        return "the other columns"
+    left_keys, right_keys = join_keys.key_columns(step)
+    same = {b for a, b in zip(left_keys, right_keys) if a == b}
+    if how in ("left", "inner"):
+        merged = set(right_keys)                      # the joined table's key is dropped, whatever its name
+    elif how in ("right", "asof") or (how == "full" and step.get("coalesce") is True):
+        merged = same                                 # a key of another name stays as a column of its own
+    else:
+        return "the other columns"
+    return "no column" if set(right.names) <= merged else "the other columns"
 
 
 def _asof(step: Mapping, w: _Words) -> str:
@@ -472,7 +534,7 @@ def _asof(step: Mapping, w: _Words) -> str:
     same = [w.value(a) if a == b else f"{w.value(a)} = {w.value(b)}" for a, b in zip(by_left, by_right)]
     within = f", within the same {w.listed(same)}" if same else ""
     apart = f", at most {w.value(step['tolerance'])} apart" if step.get("tolerance") is not None else ""
-    return f"Adds columns of {other}, matched on {match}{within}{apart}"
+    return f"Adds {_added(step, w, 'asof')} of {other}, matched on {match}{within}{apart}"
 
 
 def _join_where(step: Mapping, w: _Words) -> str:
@@ -514,7 +576,7 @@ _LINES: Dict[str, Callable[[Mapping, _Words], str]] = {
     "polars_drop": _drop,
     "polars_drop_nans": _drop_nans,
     "polars_drop_nulls": _drop_nulls,
-    "polars_dt_truncate": _on_columns(lambda s, w: f"date cut down to the start of its period ({w.value(s.get('every', '?'))})"),
+    "polars_dt_truncate": _on_columns(lambda s, w: f"date cut down to the start of its period of {_duration(s.get('every', '?'), w)}"),
     "polars_explode": _explode,
     "polars_fill_nan": _on_columns(lambda s, w: f"replaces NaN (not a number) by {w.value(s.get('value'))}"),
     "polars_fill_null": _on_columns(_fill_null),

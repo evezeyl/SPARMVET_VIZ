@@ -49,7 +49,7 @@ def test_a_named_place_is_named_by_its_ui_label_and_a_tier_1_by_its_tier(graph, 
 
 
 def test_the_recipes_own_steps_of_a_place_are_listed_and_a_place_with_none_lists_nothing(raw):
-    assert len(recipe_lines(raw, "T2:t2a")) == 1 and recipe_lines(raw, "T2:t2a") == ["Keeps rows where group equals A; rows with no value are removed"]
+    assert len(recipe_lines(raw, "T2:t2a")) == 1 and recipe_lines(raw, "T2:t2a") == ["Keeps rows where group equals A; rows with no group records are removed"]
     assert recipe_lines(raw, "T1:T") == [] and recipe_lines(raw, "T3:gone") == []
 
 

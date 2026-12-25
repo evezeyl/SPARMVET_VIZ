@@ -260,12 +260,18 @@ class RecipeUses:
         scope = node.table or node.name
         facts = self._facts.setdefault(node_id, [])
         for number, step in enumerate(node.steps, start=1):
-            facts.append(Known(tuple(table.names), not table.open))
+            facts.append(Known(tuple(table.names), not table.open, self._joined(step)))
             if isinstance(step, Mapping):
                 table = self._step(node_id, scope, number, step, table)
         if node.kind == "T1":
             self._labels(node_id, scope, table, recipe_tiers.collection_body(self.raw, node.name))
         self._end[node_id] = table
+
+    def _joined(self, step: Any) -> Optional[Known]:
+        """The columns of the table a join brings in, for a table of the data only: the names of a joined table may miss the key copy a full join keeps."""
+        other = step.get("right_ingredient") if isinstance(step, Mapping) else None
+        right = self._end.get(f"T1:{other}") if isinstance(other, str) and other in recipe_tiers.schema_bodies(self.raw) else None
+        return None if right is None else Known(tuple(right.names), not right.open)
 
     def _source(self, table_id: str) -> _Table:
         body = recipe_tiers.schema_bodies(self.raw).get(table_id) or {}

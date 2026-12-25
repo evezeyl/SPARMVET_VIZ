@@ -68,13 +68,13 @@ def A(action, data_col="n", **more):
 
 
 N = {"n": [3, 1, None, 1, 4]}
-_EMPTY_R = "; rows with no value are removed"
+_EMPTY_R = "; rows with no n records are removed"
 
 # (name, data, step, the line, what to read from the result, what it must be)
 CASES = [
     # the filter
     ("eq", N, F("eq", 1), "Keeps rows where n equals 1" + _EMPTY_R, col("n"), [1, 1]),
-    ("ne keep", N, F("ne", 1, "keep"), "Keeps rows where n is not 1; rows with no value are kept", col("n"), [3, None, 4]),
+    ("ne keep", N, F("ne", 1, "keep"), "Keeps rows where n is not 1; rows with no n records are kept", col("n"), [3, None, 4]),
     ("gt", N, F("gt", 3), "Keeps rows where n is above 3" + _EMPTY_R, col("n"), [4]),
     ("ge", N, F("ge", 3), "Keeps rows where n is at least 3" + _EMPTY_R, col("n"), [3, 4]),
     ("lt", N, F("lt", 3), "Keeps rows where n is below 3" + _EMPTY_R, col("n"), [1, 1]),
@@ -88,9 +88,9 @@ CASES = [
     # rows
     ("remove one", N, S("polars_remove", predicates=["pl.col('n') > 2"]), "Removes the rows that meet the condition", col("n"), [1, None, 1]),
     ("remove two", T, S("polars_remove", predicates=["pl.col('n') > 0", "pl.col('g') == 'b'"]), "Removes the rows that meet all 2 conditions", col("id"), ["s1", "s3"]),
-    ("drop_nulls one", T, S("polars_drop_nulls", subset=["n"]), "Removes rows with no value in n", col("id"), ["s1", "s2", "s4"]),
-    ("drop_nulls all", NUM, S("polars_drop_nulls"), "Removes rows with no value in any column", col("a"), [1]),
-    ("drop_nulls two", {"a": [1, None, 1], "b": [1, 1, None]}, S("polars_drop_nulls", subset=["a", "b"]), "Removes rows with no value in a or b", rows, [(1, 1)]),
+    ("drop_nulls one", T, S("polars_drop_nulls", subset=["n"]), "Rows with no n records are removed", col("id"), ["s1", "s2", "s4"]),
+    ("drop_nulls all", NUM, S("polars_drop_nulls"), "Rows with no record in at least one column are removed", col("a"), [1]),
+    ("drop_nulls two", {"a": [1, None, 1], "b": [1, 1, None]}, S("polars_drop_nulls", subset=["a", "b"]), "Rows with no record in at least one of the columns a, b are removed", rows, [(1, 1)]),
     ("drop_nans", {"a": [1.0, NAN, None]}, S("polars_drop_nans", subset=["a"]), "Removes rows with NaN (not a number) in a", col("a"), [1.0, None]),
     ("drop_nans all", {"a": [1.0, NAN], "s": ["x", "y"]}, S("polars_drop_nans"), "Removes rows with NaN (not a number) in any column of decimal numbers", col("s"), ["x"]),
     ("unique first", T, U("first", subset=["g"]), "Keeps one row per g (the first)", col("id"), ["s1", "s2"]),
@@ -135,9 +135,9 @@ CASES = [
     ("drop if there", T, S("polars_drop", columns=["n", "zz"], strict=False), "Removes columns n, zz (a column that is not there is passed over)", cols, ["id", "g"]),
     ("rename", T, S("polars_rename", mapping={"id": "sample", "g": "group"}), "Renames id to sample, g to group", cols, ["sample", "n", "group"]),
     ("rename if there", T, S("polars_rename", mapping={"id": "sample", "zz": "y"}, strict=False), "Renames id to sample, zz to y (a column that is not there is passed over)", cols, ["sample", "n", "g"]),
-    ("cast", N, A("polars_cast", dtype="String"), "Changes the type of n to String", col("n"), ["3", "1", None, "1", "4"]),
-    ("cast lenient", {"s": ["1", "x"]}, A("polars_cast", "s", dtype="Int64", strict=False), "Changes the type of s to Int64; values that cannot be converted become empty", col("s"), [1, None]),
-    ("cast target", N, A("polars_cast", dtype="String", target_column="t"), "Makes t: n changed to type String", col("t"), ["3", "1", None, "1", "4"]),
+    ("cast", N, A("polars_cast", dtype="String"), "Changes the type of n to text", col("n"), ["3", "1", None, "1", "4"]),
+    ("cast lenient", {"s": ["1", "x"]}, A("polars_cast", "s", dtype="Int64", strict=False), "Changes the type of s to whole numbers; values that cannot be converted become empty", col("s"), [1, None]),
+    ("cast target", N, A("polars_cast", dtype="String", target_column="t"), "Makes t: n changed to text", col("t"), ["3", "1", None, "1", "4"]),
     ("fill_null value", {"s": ["a", None]}, A("polars_fill_null", "s", value="Unknown"), "Changes s: fills empty values with Unknown", col("s"), ["a", "Unknown"]),
     ("fill_null formula text", {"s": [None], "b": ["q"]}, A("polars_fill_null", "s", value="pl.col('b')"), "Changes s: fills empty values with pl.col('b')", col("s"), ["pl.col('b')"]),
     ("fill_null forward", {"n": [1, None, None]}, A("polars_fill_null", strategy="forward", limit=1), "Changes n: fills empty values with the value above (at most 1 in a row)", col("n"), [1, 1, None]),
@@ -172,7 +172,7 @@ CASES = [
     ("strip characters", {"t": ["..a."]}, A("polars_str_strip_chars", "t", characters="."), "Changes t: removes the characters of '.' at both ends", col("t"), ["a"]),
     ("list_join", LISTS, A("polars_list_join", "l", separator=";"), "Changes l: list written as one text, joined by ';'", col("l"), ["a;b;c", "", None]),
     ("list_slice", LISTS, A("polars_list_slice", "l", offset=1, length=1), "Changes l: keeps a part of each list", col("l"), [["b"], [], None]),
-    ("dt_truncate", DATES, A("polars_dt_truncate", "d", every="1mo"), "Changes d: date cut down to the start of its period (1mo)", col("d"), [dt.date(2024, 1, 1), dt.date(2024, 1, 1), dt.date(2024, 3, 1)]),
+    ("dt_truncate", DATES, A("polars_dt_truncate", "d", every="1mo"), "Changes d: date cut down to the start of its period of 1 month", col("d"), [dt.date(2024, 1, 1), dt.date(2024, 1, 1), dt.date(2024, 3, 1)]),
     # across columns
     ("coalesce", NUM, S("polars_coalesce", exprs=["a", "b"], target_column="c"), "Makes c: first filled value of a, b", col("c"), [1, 7]),
     ("sum_h", NUM, S("polars_sum_horizontal", exprs=["a", "b"], target_column="t"), "Makes t: sum of a, b", col("t"), [6, 7]),
@@ -191,28 +191,28 @@ CASES = [
     ("mean", NUM, S("polars_mean"), "Replaces the table by one row: the mean of each column", rows, [(1.0, 6.0)]),
     ("median", NUM, S("polars_median"), "Replaces the table by one row: the median of each column", rows, [(1.0, 6.0)]),
     ("std", NUM, S("polars_std"), "Replaces the table by one row: the standard deviation of each column", lambda o: (o.height, round(o["b"][0], 3)), (1, 1.414)),
-    ("std ddof", NUM, S("polars_std", ddof=0), "Replaces the table by one row: the standard deviation of each column (ddof 0)", lambda o: o["b"][0], 1.0),
+    ("std ddof", NUM, S("polars_std", ddof=0), "Replaces the table by one row: the standard deviation of each column (divided by the number of values, not by that number minus 1)", lambda o: o["b"][0], 1.0),
     ("var", NUM, S("polars_var"), "Replaces the table by one row: the variance of each column", lambda o: (o.height, o["b"][0]), (1, 2.0)),
-    ("quantile", NUM, S("polars_quantile", quantile=0.5, interpolation="linear"), "Replaces the table by one row: the 0.5 quantile of each column", rows, [(1.0, 6.0)]),
+    ("quantile", NUM, S("polars_quantile", quantile=0.5, interpolation="linear"), "Replaces the table by one row: the 50th percentile of each column", rows, [(1.0, 6.0)]),
     ("count", NUM, S("polars_count"), "Replaces the table by one row: the number of filled values of each column", rows, [(1, 2)]),
     ("null_count", NUM, S("polars_null_count"), "Replaces the table by one row: the number of empty values of each column", rows, [(1, 0)]),
     ("describe", NUM, S("polars_describe"), "Replaces the table by a summary of each column", cols, ["statistic", "a", "b"]),
     ("group_by", T, S("polars_group_by", by=["g"], maintain_order=True, named_aggs={"c": "pl.len()"}), "One row per g; computes c", rows, [("a", 2), ("b", 2)]),
     ("group_by whole", T, S("polars_group_by", by=[], maintain_order=True, named_aggs={"c": "pl.len()"}), "Replaces the table by one row; computes c", rows, [(4,)]),
     ("dynamic", DATES, S("polars_group_by_dynamic", index_column="d", every="1mo", closed="left", group_by=["g"], named_aggs={"c": "pl.len()"}),
-     "One row per window of 1mo on d for each g; computes c", col("c"), [2, 1]),
+     "One row per window of 1 month on d for each g; computes c", col("c"), [2, 1]),
     ("dynamic period", DAYS, S("polars_group_by_dynamic", index_column="d", every="1i", period="2i", closed="left", named_aggs={"c": "pl.len()"}),
-     "One row per window of length 2i, one starting every 1i, on d; computes c", lambda o: (o.columns, o["c"].to_list()), (["d", "c"], [2, 2, 1])),
+     "One row per window of length 2 units, one starting every 1 unit, on d; computes c", lambda o: (o.columns, o["c"].to_list()), (["d", "c"], [2, 2, 1])),
     ("rolling right", DAYS, S("polars_rolling", index_column="d", period="2i", closed="right", named_aggs={"c": "pl.len()"}),
-     "For each row, computes c over the last 2i of d, the row's own included; keeps only d, c", rows, [(1, 1), (2, 2), (3, 2)]),
+     "For each row, computes c over the last 2 units of d, the row's own included; keeps only d, c", rows, [(1, 1), (2, 2), (3, 2)]),
     ("rolling left", DAYS, S("polars_rolling", index_column="d", period="2i", closed="left", named_aggs={"c": "pl.len()"}),
-     "For each row, computes c over the 2i of d before the row's own, which is not counted; keeps only d, c", rows, [(1, 0), (2, 1), (3, 2)]),
+     "For each row, computes c over the 2 units of d before the row's own, which is not counted; keeps only d, c", rows, [(1, 0), (2, 1), (3, 2)]),
     ("rolling both", DAYS, S("polars_rolling", index_column="d", period="1i", closed="both", named_aggs={"c": "pl.len()"}),
-     "For each row, computes c over the last 1i of d, both ends included; keeps only d, c", rows, [(1, 1), (2, 2), (3, 2)]),
+     "For each row, computes c over the last 1 unit of d, both ends included; keeps only d, c", rows, [(1, 1), (2, 2), (3, 2)]),
     ("rolling none", DAYS, S("polars_rolling", index_column="d", period="2i", closed="none", named_aggs={"c": "pl.len()"}),
-     "For each row, computes c over the last 2i of d, neither end included; keeps only d, c", rows, [(1, 0), (2, 1), (3, 1)]),
+     "For each row, computes c over the last 2 units of d, neither end included; keeps only d, c", rows, [(1, 0), (2, 1), (3, 1)]),
     ("rolling offset", DAYS, S("polars_rolling", index_column="d", period="2i", offset="0i", closed="right", named_aggs={"c": "pl.len()"}),
-     "For each row, computes c over a window of 2i on d that starts at 0i from the row's own; keeps only d, c", rows, [(1, 2), (2, 1), (3, 0)]),
+     "For each row, computes c over a window of 2 units on d that starts at 0 units from the row's own; keeps only d, c", rows, [(1, 2), (2, 1), (3, 0)]),
     ("pivot", LONG, S("polars_pivot", on=["k"], index=["i"], values=["v"]), "One row per i; turns the values of k into new columns, filled from v; removes the columns w", cols, ["i", "p", "q"]),
     ("pivot combined", LONG, S("polars_pivot", on=["k"], index=["i"], values=["v"], aggregate_function="sum"),
      "One row per i; turns the values of k into new columns, filled from v; several values for one place are combined (sum); removes the columns w", col("i"), [1, 2]),
@@ -225,18 +225,18 @@ CASES = [
     ("unpivot no on", WIDE, S("polars_unpivot", index=["i"], variable_name="kind", value_name="v"), "Stacks every column except i into kind and v", lambda o: o["kind"].to_list(), ["p", "q", "z"]),
     ("explode", LISTS, S("polars_explode", columns=["l"]), "One row for each item of l", col("k"), [1, 1, 1, 2, 3]),
     ("explode empty", LISTS, S("polars_explode", columns=["l"], empty_as_null=False), "One row for each item of l; rows with an empty list are removed", col("k"), [1, 1, 1, 3]),
-    ("explode null", LISTS, S("polars_explode", columns=["l"], keep_nulls=False), "One row for each item of l; rows with no list are removed", col("k"), [1, 1, 1, 2]),
+    ("explode null", LISTS, S("polars_explode", columns=["l"], keep_nulls=False), "One row for each item of l; rows with no l records are removed", col("k"), [1, 1, 1, 2]),
     ("unnest", {"s": [{"x": 1, "y": 2}], "k": [0]}, S("polars_unnest", columns=["s"]), "Spreads the fields of s into columns of their own", cols, ["x", "y", "k"]),
     # joins (the second table is `meta`)
-    ("join left", T, J("left"), "Adds columns of meta, matched on id (left join: every row is kept)", rows, [("s1", 3, "a", 10), ("s2", 1, "b", None), ("s3", None, "a", 30), ("s4", 1, "b", None)]),
-    ("join inner", T, J("inner"), "Adds columns of meta, matched on id (inner join: only rows with a match in both are kept)", col("id"), ["s1", "s3"]),
-    ("join right", T, J("right"), "Adds columns of meta, matched on id (right join: every row of meta is kept, rows with no match in meta are removed)", lambda o: sorted(o["id"].to_list()), ["s1", "s3", "s9"]),
-    ("join full", T, J("full"), "Adds columns of meta, matched on id (full join: every row of both is kept)", lambda o: o.height, 5),
+    ("join left", T, J("left"), "Adds the other columns of meta, matched on id (left join: every row is kept)", rows, [("s1", 3, "a", 10), ("s2", 1, "b", None), ("s3", None, "a", 30), ("s4", 1, "b", None)]),
+    ("join inner", T, J("inner"), "Adds the other columns of meta, matched on id (inner join: only rows with a match in both are kept)", col("id"), ["s1", "s3"]),
+    ("join right", T, J("right"), "Adds the other columns of meta, matched on id (right join: every row of meta is kept, rows with no match in meta are removed)", lambda o: sorted(o["id"].to_list()), ["s1", "s3", "s9"]),
+    ("join full", T, J("full"), "Adds the other columns of meta, matched on id (full join: every row of both is kept)", lambda o: o.height, 5),
     ("join semi", T, J("semi"), "Keeps only rows that have a match in meta on id", lambda o: (o["id"].to_list(), o.columns), (["s1", "s3"], ["id", "n", "g"])),
     ("join anti", T, J("anti"), "Keeps only rows with no match in meta on id", lambda o: (o["id"].to_list(), o.columns), (["s2", "s4"], ["id", "n", "g"])),
-    ("asof backward", {"d": [5, 10]}, S("polars_join_asof", right_ingredient="meta", on="d", strategy="backward"), "Adds columns of meta, matched on the last d at or before d", col("v"), [1, 2]),
-    ("asof forward strict", {"d": [5, 10]}, S("polars_join_asof", right_ingredient="meta", on="d", strategy="forward", allow_exact_matches=False), "Adds columns of meta, matched on the first d after d", col("v"), [2, None]),
-    ("asof nearest tolerance", {"d": [5, 7]}, S("polars_join_asof", right_ingredient="meta", on="d", strategy="nearest", tolerance=1), "Adds columns of meta, matched on the nearest d to d, at most 1 apart", col("v"), [1, None]),
+    ("asof backward", {"d": [5, 10]}, S("polars_join_asof", right_ingredient="meta", on="d", strategy="backward"), "Adds the other columns of meta, matched on the last d at or before d", col("v"), [1, 2]),
+    ("asof forward strict", {"d": [5, 10]}, S("polars_join_asof", right_ingredient="meta", on="d", strategy="forward", allow_exact_matches=False), "Adds the other columns of meta, matched on the first d after d", col("v"), [2, None]),
+    ("asof nearest tolerance", {"d": [5, 7]}, S("polars_join_asof", right_ingredient="meta", on="d", strategy="nearest", tolerance=1), "Adds the other columns of meta, matched on the nearest d to d, at most 1 apart", col("v"), [1, None]),
     ("join_where", {"y": [2, 8]}, S("modif_join_where", right_ingredient="meta", predicates=["pl.col('y') >= pl.col('start')", "pl.col('y') <= pl.col('end')"]),
      "Keeps each pair of a row and a row of meta that meets all 2 conditions; a row with no such partner is left out", rows, [(2, 1, 3)]),
     # composite
@@ -302,6 +302,52 @@ def test_long_values_are_shortened_in_a_line_and_whole_on_the_page():
 
 
 def test_nan_stays_above_every_number_as_the_filter_says():
-    """A known limit, told in the report: the line says "above", and a failed calculation (NaN) is kept by it."""
+    """The line says "above" only: a failed calculation (NaN) is kept by it, and the counts of the rows are to say how many (D-0042)."""
     out = run({"n": [1.0, NAN]}, F("gt", 5))
     assert len(out) == 1 and math.isnan(out["n"][0])
+
+
+@pytest.mark.parametrize("how, more, adds", [("left", {}, "no column"), ("inner", {}, "no column"), ("right", {}, "no column"), ("full", {"coalesce": True}, "no column"),
+                                             ("full", {}, "the other columns"), ("left", {"coalesce": False}, "the other columns")])
+def test_a_join_to_a_table_of_keys_only_adds_no_column_only_where_it_is_so(how, more, adds):
+    step = J(how, **more)
+    keys_only = {"id": R["id"]}
+    added = [c for c in run(T, step, keys_only).columns if c not in T]
+    assert (not added) == (adds == "no column"), added
+    line = step_words(step, Known(tuple(T), True, Known(("id",), True)))
+    assert line.startswith(f"Adds {adds} of meta, matched on id ("), line
+
+
+def test_a_right_key_of_another_name_is_a_column_of_its_own_only_in_some_joins():
+    for how, adds in (("left", "no column"), ("right", "the other columns")):
+        step = S("polars_join", right_ingredient="meta", left_on=["id"], right_on=["k"], how=how, maintain_order="left_right")
+        out = run(T, step, {"k": R["id"]})
+        assert ([c for c in out.columns if c not in T] == []) == (adds == "no column"), out.columns
+        assert step_words(step, Known(tuple(T), True, Known(("k",), True))).startswith(f"Adds {adds} of meta")
+
+
+def test_an_asof_join_to_a_table_of_the_key_only_adds_no_column():
+    step = S("polars_join_asof", right_ingredient="meta", on="d", strategy="backward")
+    assert run({"d": [5]}, step, {"d": [4]}).columns == ["d"]
+    assert step_words(step, Known(("d",), True, Known(("d",), True))).startswith("Adds no column of meta, matched on ")
+
+
+def test_a_join_says_the_other_columns_when_the_joined_table_is_not_known():
+    for known in (None, Known(("id",), True), Known(("id",), True, Known(("id",), False)), Known(("id",), True, Known(("id", "x"), True))):
+        assert step_words(J("left"), known).startswith("Adds the other columns of meta")
+
+
+def test_lengths_types_and_percentiles_in_words():
+    def cut(every):
+        return step_words(S("polars_dt_truncate", columns=["d"], every=every))
+    assert cut("1h30m").endswith("its period of 1 hour 30 minutes") and cut("2w").endswith("2 weeks") and cut("1q").endswith("1 quarter")
+    assert cut("fortnight").endswith("of fortnight"), "a text of another form stays as written"
+    assert step_words(A("polars_cast", dtype="Int8")).endswith("to whole numbers (Int8)")
+    assert step_words(S("polars_quantile", quantile=0.025, interpolation="linear")).endswith("the 2.5th percentile of each column")
+    assert step_words(S("polars_std", ddof=2)).endswith("(divided by the number of values minus 2, not by that number minus 1)")
+
+
+def test_rows_with_no_value_in_several_columns():
+    step = S("polars_drop_nulls", subset=["n", "g"])
+    assert run(T, step)["id"].to_list() == ["s1", "s2", "s4"]
+    assert step_words(step) == "Rows with no record in at least one of the columns n, g are removed"
