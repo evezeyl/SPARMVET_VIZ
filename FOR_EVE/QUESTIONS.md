@@ -1628,3 +1628,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **634 (2026-12-25) Question 96, the recipe guide in BLUEPRINT.** Her answer: A, a read-only tab that shows the guide at the sentence. She was unsure how recipe and guide are associated (answered: by the file name, with the headings and version line already decided).
 
 **635 (2026-12-25) Question 100, texts of the recipe steps (579).** Her answers: 100.1 A, the heading and its sentence are written on the first step of each group; 100.2 B, rows and samples are counted beside each group; 100.3 B, changing only a heading or a sentence causes no rebuild, but a rebuild is needed before exporting.
+
+**636 (2026-12-25) A guide updated after a session was made (follows 634).** Her answer: B. An older session keeps its own guide and shows a notice that the recipe has a newer guide, with a way to read it.
