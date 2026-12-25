@@ -10,6 +10,7 @@ from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.axis_zoom import zoom_refusals
 from utils.list_params import text_for_list
 from utils.scale_labels import label_list_refusal
 from utils.polars_types import times_finer_than_microseconds
@@ -416,6 +417,10 @@ class VizFactory:
 
         # 7. Apply resolved layers sequentially. The element_text layers (axis-text overrides, L3 and above) go last.
         deferred: list = []
+        for place, _key, what, fix in zoom_refusals(resolved["layers"])[:1]:
+            layer_spec = resolved["layers"][place]
+            raise plot_failure(plot_id, f"{layer_spec['name']}: {what}", fix[:1].upper() + fix[1:],
+                               layer=layer_label(layer_spec.get("_tier"), layer_spec.get("_layer_no"), str(layer_spec["name"])), evidence=layer_spec.get("params"))
         for layer_spec in resolved["layers"]:
             layer_name = layer_spec.get("name")
             tier, number = layer_spec.get("_tier"), layer_spec.get("_layer_no")
