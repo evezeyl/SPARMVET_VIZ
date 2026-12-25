@@ -1517,6 +1517,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **591 (2026-12-25) Which `main` holds what (coordinator 79, part 2).** Her answer: her fork's `main` follows `dev`, so that the GitHub checks read current code without stopping development; releases are on the `main` of the institute's repository: when a release is ready on her `main`, it is pushed there. Commit messages are kept correct, so that the commit of each release can be found and its code taken again if deploying from the institute's repository gives a problem. [Reading of the questions session, flagged, proposed with the question: before `dev` first goes into her `main`, the README links point to the institute's documentation site, her fork stops publishing documentation on each push, and the README says where releases are; each release also gets a git tag, so that it is found without reading messages; library updates proposed against her `main` are taken into `dev` first; the release build on the institute's repository is tested before the first release.]
 
+**592 (2026-12-25) Code that nothing uses (coordinator 79, part 3). Question 79 is complete.** Her answer: remove it once, after the current fixes are done and before preparing a release. [Reading of the questions session, flagged: each removal is checked, since some names only look unused; the removal is a commit of its own.]
+
 
 
 
