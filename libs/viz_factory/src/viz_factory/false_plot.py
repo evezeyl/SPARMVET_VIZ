@@ -36,6 +36,7 @@ transformation of its scale; a bar that was whole and has no edge after the limi
 from __future__ import annotations
 
 import datetime
+import importlib
 import warnings
 from typing import Iterator, Optional
 
@@ -217,6 +218,24 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_nam
             said.append(f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {groups} groups. Groups with no colour of "
                         f"their own: {groups - have}. They {drawn}.")
     return said
+
+
+def install_weight_copies() -> None:
+    """Densities and violins with a weight that is not a whole number: plotnine hands statsmodels a read-only view of the column, and statsmodels
+    divides it in place ("output array is read-only"). The library gets an array of its own; the numbers are not changed otherwise."""
+    # the modules: `plotnine.stats` holds the classes of the same names
+    stat_density = importlib.import_module("plotnine.stats.stat_density")
+    stat_ydensity = importlib.import_module("plotnine.stats.stat_ydensity")
+    original = stat_density.compute_density
+    if getattr(original, "_copies_weight", False):
+        return
+
+    def compute_density(x, weight, range, params):   # noqa: A002 - plotnine's own parameter names
+        return original(x, None if weight is None else np.array(weight, dtype=float), range, params)
+
+    compute_density._copies_weight = True
+    stat_density.compute_density = compute_density
+    stat_ydensity.compute_density = compute_density
 
 
 def weigh_the_trend_line(lay) -> None:

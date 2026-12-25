@@ -6,7 +6,9 @@
 """
 import io
 
+import copy
 import matplotlib
+import numpy as np
 import polars as pl
 import pytest
 
@@ -90,3 +92,21 @@ def test_every_geom_has_the_statistic_that_plotnine_gives_it():
 def test_the_two_lists_of_statistics_are_apart():
     assert not set(READS_WEIGHT) & set(CALCULATES_WITHOUT_WEIGHT)
     assert all(hasattr(plotnine, f"stat_{statistic}") for statistic in READS_WEIGHT + CALCULATES_WITHOUT_WEIGHT)
+
+
+@pytest.mark.parametrize("name,mapping", [("plotnine_geom_density", {"x": "v"}), ("plotnine_geom_violin", {"x": "g", "y": "v"})])
+def test_a_weight_with_decimals_on_a_density_or_a_violin_gives_the_numbers_of_repeated_rows(name, mapping):
+    """Weights 0.5 and 1.5 are 1 and 3 copies of a row. The bandwidth is written: the library takes it from the rows, not from the weights."""
+    table = pl.DataFrame({"g": ["a"] * 6, "v": [1.0, 2.0, 3.0, 4.0, 5.0, 7.0], "w": [0.5, 1.5, 0.5, 1.5, 0.5, 1.5]})
+    repeated = table.select(pl.all().repeat_by((pl.col("w") * 2).cast(pl.Int64)).explode())
+
+    def density(df, weight):
+        layer = {"name": name, "params": {"bw": 0.6}}
+        plot = VizFactory().render(df, {"plots": {"p": {"mapping": {**mapping, **weight}, "layers": [layer]}}}, "p")
+        draw_checked(plot, "p")
+        built = copy.deepcopy(plot)
+        built._build()
+        return built.layers[0].data["density"].to_numpy()
+
+    assert np.allclose(density(table, {"weight": "w"}), density(repeated, {}))
+    assert not np.allclose(density(table, {"weight": "w"}), density(table, {}))

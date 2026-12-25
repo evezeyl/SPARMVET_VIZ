@@ -19,7 +19,7 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight
+from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
 from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
 from utils.errors import VisualizationError
@@ -39,6 +39,7 @@ import difflib
 
 # The order of the groups of a plot (the stack of a bar, the missing values last) is the same in every process (D-1299; group_order.py).
 install_deterministic_groups()
+install_weight_copies()   # a density or a violin takes a weight with decimals (false_plot.py)
 install_owned_defaults()   # no layer shares the dict or list default of its plotnine class (own_defaults.py)
 
 # Default seed of every random plot component (jitter). With a fixed default the same data and the
