@@ -1419,6 +1419,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **542 (2026-12-25) The Claude helper, when the model choice is added (coordinator 84, point 7).** Her answer: B, the choice of the model in the app is built now with the rest of the helper. It states plainly that larger models cost more.
 
+**543 (2026-12-25) Figure remarks, where the recipe writer puts them (coordinator 88, choice 1).** Her answer: A, a new key `remarks` on the figure, a list of short sentences.
+
 
 
 
