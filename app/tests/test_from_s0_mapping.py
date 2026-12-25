@@ -13,7 +13,6 @@ import contextlib
 import copy
 import io
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -94,8 +93,8 @@ def _tracked_recipes() -> dict[str, str]:
 
 
 def _gate():
-    """The gate script `assets/scripts/golden_vs_s0.py`: it names once the deliberate changes of a recipe made after S0 was recorded (plots removed or added, named T2
-    added) and the recipes left out of the comparison. The S0 mapping is a frozen record of the old form: it is not edited for them; what they add is taken from the recipe, what they remove is left out of the comparison."""
+    """The gate script `assets/scripts/golden_vs_s0.py`: it names once the recipes left out of the comparison. The S0 mapping is a frozen record of the old form and
+    is not edited for them."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("golden_vs_s0_gate", ROOT / "assets" / "scripts" / "golden_vs_s0.py")
     module = importlib.util.module_from_spec(spec)
@@ -104,7 +103,6 @@ def _gate():
 
 
 _GATE = _gate()          # read once at import: a test may point ROOT elsewhere
-CHANGED_AFTER_S0 = _GATE.CHANGED_AFTER_S0
 LEFT_OUT = _GATE.LEFT_OUT          # not compared any more (item 529), each with its reason
 
 
@@ -125,13 +123,11 @@ def problems(mapping: dict) -> list[str]:
         graph = _graph(path)
         entry = entries[key]
         places, plots = entry["places"], entry["plots"]
-        changed = CHANGED_AFTER_S0.get(key.replace("::", " "), {})
-        left_out = set(changed.get("removed_plots", ())) | set(changed.get("new_plots", ()))
-        if set(plots) - left_out != set(graph.plots()) - left_out:
+        if set(plots) != set(graph.plots()):
             out.append(f"{key}: plots differ: mapping {sorted(plots)} recipe {sorted(graph.plots())}")
         wanted = sorted((v["kind"], _merged(mapping, key, v["table"])) for v in places.values())
         have = sorted(({"T2": "named_t2", "T3": "named_t3"}[graph.node(n).kind], graph.node(n).table) for n in graph.nodes()
-                      if graph.node(n).kind in ("T2", "T3") and n.split(":", 1)[1] not in changed.get("new_t2", ()))
+                      if graph.node(n).kind in ("T2", "T3"))
         if wanted != have:
             out.append(f"{key}: named places differ: mapping {wanted}, recipe {have}")
         for plot_id, row in plots.items():
@@ -159,24 +155,7 @@ def problems(mapping: dict) -> list[str]:
                     out.append(f"{key}: {plot_id} has no steps and must read a {want} place, it reads {read}")
             if graph.node(read).table != table:
                 out.append(f"{key}: {plot_id} reads {read}, which is on {graph.node(read).table}, the mapping says {table}")
-        # the move of D-1469: both multi-resistance plots read a named T3, written on the one shared named T2 of their table
-        multi_here = [p for p in MULTI if p in graph.plots()]
-        if len(multi_here) == 2:
-            parents = {graph.parents(graph.plot_from(p))[0] for p in multi_here}
-            if len(parents) != 1 or not next(iter(parents)).startswith("T2:"):
-                out.append(f"{key}: the two multi-resistance plots must read named T3 on ONE shared named T2 (D-1469), they read {sorted(parents)}")
-            else:
-                shared = graph.node(next(iter(parents)))
-                if shared.table != "ResFinder_with_metadata" or shared.steps[0].get("action") != "polars_unique":
-                    out.append(f"{key}: the shared named T2 must be the polars_unique step of ResFinder_with_metadata (D-1469)")
     return out
-
-
-def _plot_entry(raw: dict, plot_id: str) -> dict:
-    for group in (raw.get("analysis_groups") or {}).values():
-        if plot_id in (group.get("plots") or {}):
-            return group["plots"][plot_id]
-    raise KeyError(plot_id)
 
 
 @pytest.fixture(scope="module")
@@ -240,9 +219,9 @@ def _mutated(mapping, change):
     return problems(other)
 
 
-def test_a_missing_named_place_in_a_copy_is_seen(mapping):
+def test_a_missing_named_place_is_seen(mapping):
     def change(m):
-        del m["recipes"]["app/tests/equality/recipes::1_test_data_ST22_dummy_dirty"]["places"]["ResFinder_prepared"]
+        del m["recipes"]["testing/recipes/retest::retest_tier2"]["places"]["Result_prepared"]
     assert any("named places differ" in line for line in _mutated(mapping, change))
 
 
@@ -260,31 +239,15 @@ def test_a_missing_plot_is_seen(mapping):
 
 def test_a_plot_on_the_wrong_table_is_seen(mapping):
     def change(m):
-        m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["plots"]["miaou"]["table"] = "ResFinder"
-    assert any("miaou" in line for line in _mutated(mapping, change))
+        m["recipes"]["testing/recipes/retest::retest_tier2"]["plots"]["samples_per_year"]["table"] = "Result"
+    assert any("samples_per_year" in line for line in _mutated(mapping, change))
 
 
 def test_a_plot_that_reads_a_table_in_the_mapping_but_a_place_in_the_recipe_is_seen(mapping):
     def change(m):
-        row = m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["plots"]["multi_resistance_by_source"]
-        row["kind"], row["from"] = "none", row["table"]
-    assert any("multi_resistance_by_source" in line for line in _mutated(mapping, change))
-
-
-def test_a_recipe_whose_plots_do_not_share_the_named_t2_is_seen(tmp_path, monkeypatch, mapping):
-    """The move of D-1469 is checked on the recipe: break the shared named T2 of a copy and the check says so."""
-    import shutil
-    key = "app/tests/equality/recipes::1_test_data_ST22_dummy_emptied"
-    source = ROOT / "app/tests/equality/recipes/1_test_data_ST22_dummy_emptied.yaml"
-    text = source.read_text(encoding="utf-8")
-    assert "one_row_per_sample" in text
-    copy_path = tmp_path / source.name
-    shutil.copy(source, copy_path)
-    copy_path.write_text(text.replace("action: polars_unique", "action: polars_head"), encoding="utf-8")
-    monkeypatch.setattr(sys.modules[__name__], "_tracked_recipes", lambda: {key: str(copy_path)})
-    monkeypatch.setattr(sys.modules[__name__], "ROOT", Path("/"))
-    only = {"recipes": {key: mapping["recipes"][key]}, "join_merges": []}
-    assert any("shared named T2" in line for line in problems(only))
+        row = m["recipes"]["testing/recipes/retest::retest_tier2"]["plots"]["value_by_group"]
+        row["from"] = row["table"]
+    assert any("value_by_group" in line for line in _mutated(mapping, change))
 
 
 def test_a_repeated_plot_key_does_not_load(tmp_path):
