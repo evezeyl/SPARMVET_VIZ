@@ -1551,6 +1551,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **608 (2026-12-25) Tests before and after a merge (question 71, last part). Question 71 is complete.** Her answer: A, what is done and intended: before a merge, all tests without a browser, the basic browser set and the browser files the change adds or edits; after the merge, the whole browser list, when the coordinator chooses; nothing is pushed or released until that list is green. The two rule lines that still said otherwise are corrected. Her question: whether these instructions need two places.
 
+**609 (2026-12-25) Removing lines after the step that completes the combinations (coordinator 61, part 3). A study, part 3 stays open.** Her answer: study it. Her view: what is removed should be removed completely, without leaving gaps, and applying the steps again gives the same result. [Reading of the questions session, flagged: two demands, that a removal leaves no spot in a figure that can be read as something else, and that removing and applying the audit steps again is reproducible. For the study: a spot filled again after a removal must not say "not found" for something the user removed. Figures are never wrong (item 575).]
+
 
 
 
