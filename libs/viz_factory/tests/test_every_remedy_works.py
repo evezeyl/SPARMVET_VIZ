@@ -140,12 +140,38 @@ def added_up(case):
     return case.changed(table=pd.DataFrame(case.table).groupby(keys, as_index=False).sum().to_dict("list"))
 
 
+def larger_groups(case, found):
+    """The colour that splits the groups is taken out, and more rows are shown (each row again, between its x and the next one)."""
+    more = case.changed(table={name: column + [value + 0.5 if name == "x" else value for value in column] for name, column in case.table.items()})
+    more = more.changed(table={name: column + [value + 0.25 if name == "x" else value for value in column] for name, column in more.table.items()})
+    merged = [(case.changed(mapping={key: column for key, column in case.mapping.items() if key != "color"}), DRAWN)] if found[1] else []
+    return [(more, DRAWN), *merged]
+
+
 def in_a_colour(case):
     """Several rows of one colour in one place are added up first, as the sentence says."""
     return added_up(case) if case.hint == "several rows" else case
 
 
+def without_weight(case):
+    return case.changed(mapping={key: column for key, column in case.mapping.items() if key != "weight"})
+
+
 WAYS = [
+    (r"write method: lm \(a straight line\) or method: loess \(a smooth curve\) in this layer:", lambda case, found: [(case.first(method=method), DRAWN) for method in ("lm", "loess")]),
+    (r"(?:Or t|t)ake weight out of the mapping of the plot", lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"the line then uses this weight\.", lambda case, found: []),
+    (r"A layer cannot have a mapping of its own: a weight that another layer needs weights the line too, if the method uses it\. For a line without a weight, "
+     r"draw it in a second plot without a weight", lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"A layer cannot have a mapping of its own: if another layer needs the weight, draw the quantile lines in a second plot without a weight",
+     lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"map a column of numbers as weight", lambda case, found: [(case.changed(mapping={**case.mapping, "weight": "y"}), DRAWN)]),
+    (r"write method: lm \(a straight line\)", lambda case, found: [(case.first(method="lm"), DRAWN)]),
+    (r"write se: false in this layer: the line is then drawn without a band(?:, and no group of the layer has one)?", lambda case, found: [(case.first(se=False), DRAWN)]),
+    (r"write method: lm \(a straight line, and take method_args out of this layer\)",
+     lambda case, found: [(case.changed(layers=[{**case.layers[0], "params": {"method": "lm"}}, *case.layers[1:]]), DRAWN)]),
+    (r"make the groups larger \((take the colour, facet or group that splits them out of the plot, or )?show more rows\)", larger_groups),
+    (r"give more rows a weight", lambda case, found: [(case.changed(table={**case.table, "w": [2.0] * len(case.table["w"])}), DRAWN)]),
     (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
     (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
     (r"or write limits that hold every bar(?: \(`(\[.*?\])`: that end follows the data\))?", limits_as_written),
@@ -186,8 +212,8 @@ def drawn(case):
     plot = case.plot()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
+        built = copy.deepcopy(plot)   # before the draw: plotnine keeps the formula of quantile lines in the drawn figure, which then cannot be copied
         figure = draw_checked(plot)
-        built = copy.deepcopy(plot)
         built._build()
     plt.close(figure)
     return figure, built
@@ -449,6 +475,41 @@ def test_values_that_an_axis_has_no_place_for(case, words):
     assert words in follow_every_way(case)
 
 
+def weights(*first):
+    return {"x": [float(v) for v in range(1, 13)], "y": [2.0 * v + v % 3 for v in range(1, 13)], "w": [*first, *[2.0] * (12 - len(first))]}
+
+
+WEIGHTED = {"x": "x", "y": "y", "weight": "w"}
+WEIGHTS = [
+    (Case(weights(), WEIGHTED, layer("geom_smooth", method="glm")), "method: loess"),
+    (Case(weights(-1.0), WEIGHTED, layer("geom_smooth", method="lm"), keep=lambda row: row["w"] >= 0), "write a step before the plot"),
+    (Case({**weights(*[0.0] * 6), "g": list("aaaaaabbbbbb")}, {**WEIGHTED, "color": "g"}, layer("geom_smooth", method="lm"), keep=lambda row: row["w"] > 0), "write a step before the plot"),
+    (Case(weights(0.0), WEIGHTED, layer("geom_smooth", method="loess"), keep=lambda row: row["w"] > 0), "write method: lm (a straight line)"),
+    (Case({**weights(), "w": ["a"] * 12}, WEIGHTED, layer("geom_smooth", method="lm")), "map a column of numbers as weight"),
+    (Case(weights(*[2.0, 2.0], *[0.0] * 10), WEIGHTED, layer("geom_smooth", method="lm")), "write se: false"),
+    (Case(weights(), WEIGHTED, layer("geom_quantile")), "draw the quantile lines in a second plot"),
+    (Case(weights(*[2.0] * 4, *[None] * 8), WEIGHTED, layer("geom_smooth", method="loess")), "give more rows a weight"),
+]
+
+FEW_ROWS = [
+    (Case(weights(), {"x": "x", "y": "y"}, layer("geom_smooth", method="loess", span=0.4)), "make the groups larger"),
+    (Case({"x": [8.6, 9.4, 23.7, 43.3, 58.2, 80.1], "y": [-23.3, 14.2, 30.1, 153.1, 120.9, 153.2]}, {"x": "x", "y": "y"}, layer("geom_smooth")),
+     "write se: false"),
+    (Case({**weights(), "g": list("aaaaaaabbbbb")}, {"x": "x", "y": "y", "color": "g"}, layer("geom_smooth", method_args={"degree": 2}, se=False, span=0.5)),
+     "take method_args out"),
+]
+
+
+@pytest.mark.parametrize("case, words", FEW_ROWS, ids=repr)
+def test_a_loess_line_of_too_few_rows(case, words):
+    assert words in follow_every_way(case)
+
+
+@pytest.mark.parametrize("case, words", WEIGHTS, ids=repr)
+def test_a_weight_that_a_trend_line_cannot_use(case, words):
+    assert words in follow_every_way(case)
+
+
 def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
     """A new refusal in false_plot.py without a case above fails here: nobody would have followed what it says."""
     written = [(node.lineno, node.end_lineno) for node in ast.walk(ast.parse(Path(false_plot.__file__).read_text(encoding="utf-8")))
@@ -461,7 +522,7 @@ def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
             super().__init__(*args, **named)
 
     monkeypatch.setattr(false_plot, "FalsePlot", Seen)
-    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE)]:
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS)]:
         refusal(case.plot())
     without = [first for first, last in written if not reached & set(range(first, last + 1))]
     assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

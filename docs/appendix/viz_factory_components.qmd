@@ -196,6 +196,16 @@ Adds an automatic trendline with an optional confidence ribbon.
     linetype: "dashed"
 ```
 
+A `weight` in the plot's mapping is used by `lm`, `ols`, `wls` and `loess`. It says how precise a row is. For a row that is a mean of n samples, write n
+as its weight: this is right when samples scatter about equally everywhere and the means differ from the line only by sampling noise. The band still
+counts one row per mean, not n samples. Quantile lines (`geom_quantile`) take no weight and are refused with one. With `lm`, `ols` and `wls` a row with
+a weight of 0 or an empty weight does not shape the line or its band; `loess` leaves rows with an empty weight out; with a weight of 0 it draws only without a band (`se: false`).
+The other methods, and `auto` (also when no method is written), would ignore it, so the app refuses the plot and says what to write.
+With `lm`, `ols` or `wls` and no `formula`, plotnine itself would ignore the weight; the app uses it.
+
+A `loess` curve (also `auto` below 1,000 rows per group) needs rows in every group that gets a line: with the default `span`, 8 rows with a band and
+6 without (`se: false`). With fewer, the app refuses the plot and says what to write, because the calculation could run without end.
+
 ### `plotnine_geom_text` (Labels)
 Draws text directly onto the plot coordinates. Make sure `label` is defined in the main `mapping`.
 ```yaml

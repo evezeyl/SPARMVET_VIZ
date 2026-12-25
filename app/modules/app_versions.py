@@ -1,6 +1,6 @@
 # @deps
-# provides: function:is_release, release_field, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
-# consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess)
+# provides: function:is_release, release_field, function:git_describe, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess), app/modules/program_run.py
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/session_import.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
 # @end_deps
@@ -22,7 +22,11 @@ from importlib import metadata
 from pathlib import Path
 from typing import Dict, Mapping, Optional
 
+from app.modules.program_run import run_group
+
 UNKNOWN = "unknown"
+# PROVISIONAL: how long `git describe` is waited for; an export records that it could not be read, and never waits without an end.
+GIT_DESCRIBE_SECONDS = 30
 COMPARED = ("app", "polars", "plotnine")       # the keys whose difference refuses a session (D-0961); `git_commit` is recorded, never compared
 KEYS = COMPARED + ("git_commit",)
 RELEASE_FILE = "VERSION.txt"      # written by the release build at the root of the app
@@ -86,6 +90,13 @@ def git_commit() -> str:
         return out or UNKNOWN
     except Exception:       # noqa: BLE001
         return UNKNOWN
+
+
+def git_describe(app_folder: Path) -> str:
+    """The release name git gives the checkout `app_folder` (its tag, else the commit), for the export. Raises when git cannot say it in time."""
+    done = run_group(["git", "describe", "--tags", "--always"], cwd=str(app_folder), encoding="utf-8", timeout=GIT_DESCRIBE_SECONDS)
+    done.check_returncode()
+    return done.stdout.strip()
 
 
 def current_versions() -> Dict[str, str]:

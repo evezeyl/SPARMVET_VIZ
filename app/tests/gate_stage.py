@@ -186,17 +186,19 @@ def _free_port() -> int:
 
 
 @contextlib.contextmanager
-def running_app(tmp_path, features: str = "qa", recipe: str | None = None, blueprint: bool = False, deployment_extra: dict | None = None):
+def running_app(tmp_path, features: str = "qa", recipe: str | None = None, blueprint: bool = False, deployment_extra: dict | None = None,
+                command=app_command, env_extra: dict | None = None):
     """The app on the staged recipe (named by SPARMVET_DATA_ANALYSIS_RECIPE); yields (url, log path). Always removes its work folder.
-    `deployment_extra` adds keys to the deployment file (for example `{"branding": {"show_recipe_name": False}}`)."""
+    `deployment_extra` adds keys to the deployment file (for example `{"branding": {"show_recipe_name": False}}`). `command(port)` is what starts the app
+    (default: `shiny run`) and `env_extra` adds environment variables of that process."""
     deployment = stage(blueprint, deployment_extra)
     recipe = recipe or STAGE
     log = tmp_path / "server.log"
     port = _free_port()
-    env = app_env(SPARMVET_APP_FEATURES=features, SPARMVET_DATA_ANALYSIS_RECIPE=recipe, SPARMVET_DEPLOYMENT=str(deployment))
+    env = app_env(SPARMVET_APP_FEATURES=features, SPARMVET_DATA_ANALYSIS_RECIPE=recipe, SPARMVET_DEPLOYMENT=str(deployment), **(env_extra or {}))
     try:
         with open(log, "w") as out:
-            proc = subprocess.Popen(app_command(port),
+            proc = subprocess.Popen(command(port),
                                     cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
             try:
                 url = f"http://127.0.0.1:{port}/"

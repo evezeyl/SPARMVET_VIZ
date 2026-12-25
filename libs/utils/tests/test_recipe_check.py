@@ -1104,6 +1104,48 @@ def test_a_wrong_seed_in_plot_defaults_is_told_once_not_for_each_layer(written):
     assert [p.code for p in found] == ["PD01"]
 
 
+# -- PS10: a trend line never ignores a weight in silence (FOR_EVE item 428) ----------------------------------------------------
+def _weighted(layer_params, *, mapped=True, defaults=None, name="plotnine_geom_smooth"):
+    def put(r):
+        plot = r["analysis_groups"]["g"]["plots"]["p"]
+        if mapped:
+            plot["mapping"]["weight"] = "w"
+        if layer_params is not None:
+            plot["layers"].append({"name": name, "params": layer_params})
+        if defaults is not None:
+            r["plot_defaults"] = {"layers": [{"name": name, "params": defaults}]}
+    return [(p.severity, p.path, p.message, p.fix) for p in check_recipe(mutated(put)).problems if p.code == "PS10"]
+
+
+@pytest.mark.parametrize("params", [{}, {"method": "auto"}, {"method": "glm"}, {"method": "rlm", "formula": "y ~ x"}, {"method": "lowess"}])
+def test_a_weight_that_a_trend_line_would_ignore_is_refused(params):
+    [(severity, path, message, fix)] = _weighted(params)
+    assert severity == "E" and path.endswith(".layers[2].params.method")
+    assert message.startswith("plotnine_geom_smooth: ") and "ignore the weight 'w'" in message and params.get("method", "auto") in message
+    assert ("depends on the number of rows" in message) == (params.get("method", "auto") == "auto")
+    assert "method: lm" in fix and "method: loess" in fix and "weight out of the mapping" in fix
+
+
+@pytest.mark.parametrize("params", [{"method": "lm"}, {"method": "ols"}, {"method": "wls"}, {"method": "loess"}, {"method": "glm", "inherit_aes": False}])
+def test_a_trend_line_that_uses_the_weight_is_not_refused(params):
+    assert _weighted(params) == []
+
+
+def test_no_weight_no_refusal():
+    assert _weighted({"method": "glm"}, mapped=False) == []
+
+
+def test_a_geom_with_the_smooth_statistic_is_refused_and_a_smooth_geom_with_another_statistic_is_not():
+    assert len(_weighted({"stat": "smooth", "method": "glm"}, name="plotnine_geom_point")) == 1
+    assert _weighted({"stat": "identity"}) == []
+
+
+def test_a_trend_line_of_plot_defaults_is_refused_for_the_plot_that_maps_a_weight():
+    [(_, path, message, _)] = _weighted(None, defaults={"method": "glm"})
+    assert path == "plot_defaults.layers[1].params.method" and "analysis_groups.g.plots.p" in message
+    assert _weighted(None, defaults={"method": "glm"}, mapped=False) == []
+
+
 # -- PS07: numbers that fix an axis (FOR_EVE item 446) -------------------------------------------------------------------------
 def _fixed_axis_advices(name, params):
     def put(r):

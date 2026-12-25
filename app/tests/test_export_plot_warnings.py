@@ -145,3 +145,11 @@ def test_when_the_warnings_are_readable_nothing_is_said_about_unreadable_ones(tm
     _z, run, readme = _export(tmp_path, monkeypatch, {})
     assert "could not be read" not in readme
     assert run["plot_warnings_unreadable"] == []
+
+
+def test_a_warning_stands_under_its_figure_in_the_report(tmp_path, monkeypatch):
+    """The figure leaves the app with the report: its warning goes with it, and only with it."""
+    z, _run_record, _readme = _export(tmp_path, monkeypatch, {"q": [_warning("rows left out of the line")]}, two_plots=True)
+    report = z.read(next(n for n in z.namelist() if n.endswith("/report.qmd"))).decode()
+    said = [block for block in report.split("\n### ") if "**Warning for this plot.**" in block]
+    assert len(said) == 1 and "rows left out of the line" in said[0] and "q.png" in said[0]

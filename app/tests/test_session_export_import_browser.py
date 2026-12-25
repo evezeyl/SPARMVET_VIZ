@@ -18,6 +18,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_left_panel
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _load_data_analysis_recipe, _open_app, _wait_shiny
@@ -31,9 +32,7 @@ pytestmark = pytest.mark.usefixtures("no_stored_sessions")
 
 
 def _open_session_panel(page: Page) -> None:
-    if not page.locator("#session_groups_accordion").count():
-        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
-    _wait_shiny(page)
+    open_left_panel(page, "Session")
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
 
 

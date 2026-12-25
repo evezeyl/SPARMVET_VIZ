@@ -17,13 +17,14 @@ import re
 from pathlib import Path
 
 import pytest
+from app.tests.browser_view import open_export_panel
 from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
 from app.tests.slow_switch_app import SLOW_SECONDS
 from app.tests.test_shiny_export_fields_per_session import (
-    BTN, _download, _expect_fields, _open_export_panel, _set,
+    BTN, _download, _expect_fields, _set,
 )
 from app.tests.test_shiny_export_race import (
     P, P_SET, Q, Q_SET, _LOST, _assert_bundle_is_one_sessions, _ready, _shown,
@@ -80,10 +81,10 @@ def two_sessions(slow_page: Page):
     """P and Q each set to their own values; the page ends on P with the Export panel open and the button ready."""
     page = slow_page
     _choose_recipe(page, Q)
-    _open_export_panel(page)
+    open_export_panel(page)
     _set(page, **Q_SET)
     _choose_recipe(page, P)
-    _open_export_panel(page)
+    open_export_panel(page)
     _set(page, **P_SET)
     _expect_fields(page, _shown(P_SET), "P as set")
     downloads: list = []

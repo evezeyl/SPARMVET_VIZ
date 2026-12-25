@@ -239,6 +239,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         settings.helper.mount(input, output, session, ScreenHooks(current, rev, changed, say, settings.folder))
 
     # ------------------------------------------------------------------ top bar and messages
+    # The FRAME of the screen (title bar, the start view's sessions) is drawn in advance (`suspend_when_hidden=False`): Shiny draws an output in a closed user space only
+    # when it is shown, and that waits for the server, which is busy while a recipe opens (HOME). The outputs that read the recipe or its data are not drawn in advance.
+    @output(suspend_when_hidden=False)
     @render.ui
     def top_bar():
         rev.get()
@@ -363,10 +366,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div()
         return ui.div(words.METADATA_JOIN_LINE, class_="spv-bp-note", id=ns("next_step_text"))
 
+    def current_stage() -> str:
+        return stage.get() if (stage.get() != "work" or model.get() is not None) else "start"
+
     @output(suspend_when_hidden=False)
     @render.text
     def stage_name():
-        return stage.get() if (stage.get() != "work" or model.get() is not None) else "start"
+        return current_stage()
 
     # ------------------------------------------------------------------ start: sessions and import
     @render.ui
@@ -378,8 +384,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                       ui.input_action_button("import_copy", "Copy them into the draft", class_="spv-bp-btn"),
                       ui.input_action_button("import_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-note")
 
+    @output(suspend_when_hidden=False)      # part of the frame, see `top_bar`
     @render.ui
     def sessions_list():
+        if current_stage() != "start":      # drawn in advance also while hidden: listing checks every session's journal, so not at each edit of an open one
+            return ui.div()
         rev.get()
         entries = store.list()
         rows = []

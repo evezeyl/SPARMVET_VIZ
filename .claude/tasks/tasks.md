@@ -117,8 +117,9 @@ From her answers:
 Faults and leftovers (read in code or in a test report; not all reproduced):
 
 - [ ] **SESSION-EXCLUSION-ROW-NO-CONTROL** `[sonnet/low]`: a session that holds an `exclusion_row` step is applied (`app/modules/session_manager.py:59`, `app/modules/renamed_keys.py:256`), but no control of the app writes that kind. Decide: refuse it or keep it.
-- [ ] **PLOT-SMOOTH-IGNORES-WEIGHT** `[sonnet/medium]`: `geom_smooth` with `lm` and no formula ignores a mapped weight without a word; a reviewer confirms, then the question goes to Eve (refuse, or always write the formula).
+- [x] **PLOT-SMOOTH-IGNORES-WEIGHT** `[sonnet/medium]`: `geom_smooth` with `lm` and no formula ignores a mapped weight without a word; a reviewer confirms, then the question goes to Eve (refuse, or always write the formula).
   - **2026-12-24 (records pass c):** DECIDED (428, D-1842): `lm` uses the weight; wherever a weight would still be ignored the recipe is refused; a test says when the next plotnine release changes this. Brief `tmpAI/briefs/trend_weight_428.md`. Not built.
+  - **BUILT 2026-12-25** (branch `task/trend-weight`, not reviewed, not merged): PS10 in the recipe check and the same refusal at the draw (`utils/smooth_weight.py`); `lm`, `ols`, `wls` without a formula use the weight. At the next plotnine release look again: `libs/viz_factory/tests/test_smooth_weight.py` fails when plotnine changes this (D-1842).
 - [ ] **FIRST-OPENING-HOLDS-THE-APP** `[sonnet/medium]`: the first opening of a recipe holds the whole app, other user spaces too (about 35 s on a loaded machine; `tmpAI/reports/blueprint_undo_failure.md`). Nothing is lost. See PLOT-SWITCH-BUSY-MEASURE.
   - **Study 2026-12-24:** `tmpAI/reports/first_opening_study.md` (times, options, a proposed question). Nothing built. Changing when the proof plots are drawn or checked reopens D-0335 and D-0326 and is Eve's.
 - [ ] **FLAKY-MAP-ZOOM-UNDER-LOAD** `[sonnet/low]`: `test_the_map_can_be_zoomed_and_moved...` of `app/tests/test_lineage_view_browser.py` failed once in a full-file run and passed alone (`tmpAI/reports/review_home_dblclick.md`); FLAKY-LINEAGE-ZOOM of 2026-12-18 was the same test.

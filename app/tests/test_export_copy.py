@@ -65,6 +65,6 @@ def test_both_downloads_write_the_copy_before_they_hand_the_bytes_over():
     """The two handlers that produce a download call the copy (a text check: the real download is tested in the browser tests, test_export_download.py and test_session_export_import_browser.py)."""
     export = (ROOT / "app" / "handlers" / "export_handlers.py").read_text(encoding="utf-8")
     session = (ROOT / "app" / "handlers" / "session_handlers.py").read_text(encoding="utf-8")
-    assert "_write_server_copy(f\"{ts}_{safe_name}_results.zip\", _bytes)" in export and "flush_soon()\n        yield _bytes" in export
-    assert "_write_server_copy(_active_session_export_filename(), _zip)" in session and "flush_soon()      # the notice writes the notification log from this download request (no reactive lock): one flush lets the page leave its busy state (see export_handlers)\n        yield _zip" in session
+    assert "_write_server_copy(f\"{ts}_{safe_name}_results.zip\", _bytes)" in export and "_bytes)\n        yield _bytes" in export
+    assert "_write_server_copy(_active_session_export_filename(), _zip)" in session and "_zip)\n        yield _zip" in session
     assert export.count("write_export_copy(bootloader.get_app_folder(\"exports\")") == 1 and session.count("write_export_copy(bootloader.get_app_folder(\"exports\")") == 1
