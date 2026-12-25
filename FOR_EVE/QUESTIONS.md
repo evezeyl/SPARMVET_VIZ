@@ -1529,6 +1529,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **597 (2026-12-25) What the Claude helper sends when a message names a step (coordinator 87, part 1).** Her answer: A, the full description of that step from the app is sent too, at most 8 of them, besides the list of all steps and plot parts.
 
+**598 (2026-12-25) Folder paths in what is sent to the Claude helper (coordinator 87, part 2). Question 87 is complete.** Her answer: C, a full path that the user wrote is sent as written, and when the text to be sent holds one, the app warns and names it before sending.
+
 
 
 
