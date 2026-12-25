@@ -1533,6 +1533,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **599 (2026-12-25) A sample with no gene, in the step that completes the combinations (coordinator 61, part 1).** Her answer: A, an empty value is not a gene: the sample gets a line for every real gene and there is no empty column. The difference from the R function is expected, since the engine is Polars.
 
+**600 (2026-12-25) A very large result of the step that completes the combinations (coordinator 61, part 2).** Her answer: C, refused above a limit. [Reading of the questions session, flagged, proposed with the question: the same limit and setting as item 571 (10 million rows, adjustable in the configuration), with a message naming the columns combined and the number of lines.]
+
 
 
 
