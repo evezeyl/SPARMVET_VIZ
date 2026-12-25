@@ -1493,6 +1493,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **579 (2026-12-25) What the recipe steps say in the right panel (coordinator 86).** After a trial and the views of a user and a data scientist, her answer: A. Steps are grouped under headings and short sentences written by the recipe maker, with the rows before and after counted by the app; the formula is behind a fold. READINGS, flagged (put to her with the choice): a step without a sentence shows an automatic line; the Claude helper drafts the texts and tells when a step changed; names and notes such as "provisional" are not shown.
 
+**580 (2026-12-25) What an audit step is meant for, and filters after the recipe has chosen.** Her answer: A now, the app explains at the moment of adding the step that it acts on the result of the recipe. Her statement of the intended use: the audit steps serve mostly to remove bad samples early in the lineage, and to adapt a figure in the last table before it (for example leaving out groups with too few observations, to be stated in an article). Changing thresholds by audit steps is generally not wanted, because the criteria rest on science; other uses stay allowed but are not encouraged, at the own risk of the user, since a recipe that is not understood can give wrong results; what is done must be reported. READING, flagged: thresholds that are adjustable in the audit are not planned.
+
 
 
 
