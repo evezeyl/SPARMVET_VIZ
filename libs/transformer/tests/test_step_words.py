@@ -253,7 +253,8 @@ RIGHT = {"join left": R, "join inner": R, "join right": R, "join full": R, "join
 
 def _known(data):
     """What the recipe would tell of a small table: its names, and which of them cannot hold NaN."""
-    return Known(tuple(data), True, no_nan=frozenset(n for n, kind in pl.DataFrame(data).schema.items() if not kind.is_float()))
+    schema = pl.DataFrame(data).schema
+    return Known(tuple(data), True, no_nan=frozenset(n for n, kind in schema.items() if not kind.is_float()), decimal=frozenset(n for n, kind in schema.items() if kind.is_float()))
 
 
 @pytest.mark.parametrize("name, data, step, line, read, expected", CASES, ids=[c[0] for c in CASES])
@@ -311,8 +312,11 @@ def test_long_values_are_shortened_in_a_line_and_whole_on_the_page():
 def test_a_filter_says_nan_is_kept_exactly_where_the_step_keeps_it(op, value, na):
     step = S("modif_filter", column="f", op=op, value=value, na=na)
     kept = any(v is not None and math.isnan(v) for v in run({"f": [2.0, NAN, None]}, step)["f"])
-    for known in (None, Known(("f",), True)):
-        assert ("values that are not a number (NaN) are kept too" in step_words(step, known)) == kept, step_words(step, known)
+    for known, words in ((None, "; if the column holds decimal numbers, values that are not a number (NaN) are kept too"),
+                         (Known(("f",), True), "; if the column holds decimal numbers, values that are not a number (NaN) are kept too"),
+                         (Known(("f",), True, decimal=frozenset({"f"})), "; values that are not a number (NaN) are kept too")):
+        line = step_words(step, known)
+        assert (words in line) == kept and ("NaN" in line) == kept, line
     assert "NaN" not in step_words(step, Known(("f",), True, no_nan=frozenset({"f"})))
 
 
@@ -384,3 +388,7 @@ def test_an_unpivot_with_unknown_names_says_what_stays(index):
 def test_an_index_written_as_a_pattern_is_not_listed_as_removed():
     line = step_words(S("polars_unpivot", on=["p"], index=["^i$"]), Known(("i", "p", "q"), True))
     assert "removes" not in line, line
+
+
+def test_a_pattern_in_an_unpivot_is_not_called_columns_twice():
+    assert step_words(S("polars_unpivot", on=["^p$"], index=["i"]), _known(WIDE)).startswith("Stacks columns matching ^p$ into ")

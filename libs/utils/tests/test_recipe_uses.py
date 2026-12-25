@@ -201,3 +201,26 @@ def test_a_join_step_knows_the_columns_of_the_table_of_data_it_brings_in():
     raw = F.recipe({"A": F.schema(["id", "a"]), "B": F.schema(["id"])}, {"J": F.join(["A", "B"], [F.join_step("B")])})
     known = RecipeUses(raw, ()).step_facts("T1:J")[0]
     assert known.joined is not None and known.joined.names == ("id",) and known.joined.complete
+
+
+def _labelled(made_by):
+    fields = {n: {"original_name": n, "type": "Int64"} for n in ("id", "a")}
+    return {"data_schemas": {"A": {"input_fields": fields}},
+            "joins": {"J": {"from": ["A"], "labels": {"new": "New"}, "tier2": {"p": {"ui_label": "p", "from": "J", "steps": [made_by]}}}}}
+
+
+@pytest.mark.parametrize("step", [{"action": "polars_with_columns", "named_exprs": {"new": "pl.col('a')"}}, {"action": "polars_rename", "mapping": {"a": "new"}}])
+def test_a_column_only_labels_name_is_not_there_until_a_step_makes_it(step):
+    uses = RecipeUses(_labelled(step), ())
+    assert "new" not in uses.step_facts("T2:p")[0].names and "new" not in uses.columns_at("T1:J")
+    assert any(u.how == "label" or u.node == "T1:J" for u in uses.column("T2:p", "new").uses)          # its label is still a use of it
+
+
+def test_after_an_unpivot_the_list_says_where_the_values_of_a_column_went():
+    fields = {n: {"original_name": n, "type": "Int64"} for n in ("id", "a", "b")}
+    steps = [{"action": "polars_unpivot", "on": ["a"], "index": ["id"]}, {"action": "polars_reverse"}]
+    uses = RecipeUses({"data_schemas": {"A": {"input_fields": fields, "tier1": {"steps": steps}}}}, ())
+    note = "At step 1 of A its values go into the column value: see the uses of value."
+    assert note in uses.column("DS:A", "a").cannot_follow
+    for other in ("id", "b"):                                                                          # kept, and left out: neither is stacked
+        assert note not in uses.column("DS:A", other).cannot_follow

@@ -36,6 +36,7 @@ class Known:
     complete: bool
     joined: Optional["Known"] = None
     no_nan: frozenset = frozenset()                  # the names that cannot hold NaN (their type is told and is not a decimal number)
+    decimal: frozenset = frozenset()                 # the names told to hold decimal numbers
 
 
 class _Words:
@@ -156,7 +157,8 @@ def _filter(step: Mapping, w: _Words) -> str:
     empty = f"; {no_value_words(na, column)}" if na in ("keep", "remove") else ""
     # Polars orders NaN above every number and unequal to every value, so these keep it
     nan = op in ("gt", "ge", "ne", "not_in") and not (w.known is not None and step.get("column") in w.known.no_nan)
-    kept = "; values that are not a number (NaN) are kept too" if nan else ""
+    told = w.known is not None and step.get("column") in w.known.decimal
+    kept = "" if not nan else ("; " if told else "; if the column holds decimal numbers, ") + "values that are not a number (NaN) are kept too"
     return f"Keeps rows where {column} {test}{empty}{kept}"
 
 
@@ -476,11 +478,12 @@ def _unpivot(step: Mapping, w: _Words) -> str:
     into = f"into {w.value(step.get('variable_name') or 'variable')} and {w.value(step.get('value_name') or 'value')}"
     if on is None:
         return f"Stacks every column except {w.columns(index)} {into}" if index is not None else f"Stacks every column {into}"
+    stacked = f"Stacks {'' if any(is_pattern(str(c)) for c in _as_list(on)) else 'columns '}{w.columns(on)}"
     stay = [str(c) for c in _as_list(on) + _as_list(index)]
     certain = w.known is not None and w.known.complete and not any(is_pattern(c) or c == "*" for c in stay)
     if index is not None and _as_list(index) and not certain:
-        return f"Stacks columns {w.columns(on)} {into}; keeps {w.columns(index)} beside them"
-    return f"Stacks columns {w.columns(on)} {into}{_others(w, stay)}"
+        return f"{stacked} {into}; keeps {w.columns(index)} beside them"
+    return f"{stacked} {into}{_others(w, stay)}"
 
 
 def _describe(step: Mapping, w: _Words) -> str:
