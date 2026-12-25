@@ -78,7 +78,7 @@ sparmvet/
   recipes/                       # YOUR recipes: the app offers the ones named in the settings
     1_test_data_ST22_dummy.yaml
     1_test_data_ST22_dummy.data.yaml
-    1_test_data_ST22_dummy_readme.md   # the guide of the recipe: the app shows it with the button "?Recipe"
+    1_test_data_ST22_dummy_readme.md   # the guide of the recipe: the app shows it with the button "?Recipe guide"
     1_test_data_ST22_dummy/      # the files that recipe includes (same name as the recipe)
     figshare_integration.yaml
     figshare_integration.data.yaml

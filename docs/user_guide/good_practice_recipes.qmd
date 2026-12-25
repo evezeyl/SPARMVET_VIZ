@@ -209,7 +209,7 @@ For the usual standard error, compute it in a step of the recipe (the standard d
 
 ## Write a guide for the reader
 
-The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe**. A recipe without a guide works; HOME then says that you wrote none.
+The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe guide** (the button **?Recipe** beside it shows the recipe itself). A recipe without a guide works; HOME then says that you wrote none.
 
 <!-- example: not a recipe -->
 ```markdown

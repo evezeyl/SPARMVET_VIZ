@@ -38,6 +38,7 @@ from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Sh
 from app.blueprint import used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_text import LIST_HELP, Control
+from app.shared.recipe_text_view import recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
@@ -258,6 +259,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                    ui.input_action_button("export_home_open", "Export for HOME", class_="spv-bp-btn"),
                    ui.input_action_button("export_session_open", "Export session", class_="spv-bp-btn"),
                    class_="spv-bp-row"),
+            # items 638, 639: the line of the recipe in use. "?Recipe" opens the tab "Recipe text"; the guide of a draft has no view yet (item 634: its tab brings "?Recipe guide" here)
+            ui.div(ui.input_action_button("show_recipe", "?Recipe", class_="spv-bp-btn", title="Read the recipe of this draft (the tab Recipe text)"), class_="spv-bp-row"),
             ui.div(ui.span(m.check_sentence(), class_="spv-bp-check", id=ns("check_line")),
                    ui.input_action_button("see_why", "See why", class_="spv-bp-btn"), class_="spv-bp-row"),
             class_="spv-bp-bar")
@@ -1007,6 +1010,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
         return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))
 
+    @reactive.effect
+    @reactive.event(input.show_recipe)
+    def _show_recipe():
+        ui.update_navs("centre_tab", selected="Recipe text")
+
     @render.ui
     def text_files():
         rev.get()
@@ -1028,7 +1036,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if settings.edit_text_enabled and not name.endswith(".data.yaml"):
             return ui.div(ui.input_text_area("text_edit", None, value=text, rows=22, width="100%", spellcheck="false"),
                           ui.input_action_button("text_apply", "Apply this text", class_="spv-bp-btn spv-bp-primary"))
-        return ui.div(ui.tags.pre(text, class_="spv-bp-pre", id=ns("recipe_text")),
+        return ui.div(recipe_text_ui(text, id=ns("recipe_text"), class_="spv-bp-pre"),
                       ui.div("The recipe text is read-only here." if not settings.edit_text_enabled else "This file is changed by uploading a data file.", class_="spv-bp-nodenote"))
 
     @reactive.effect
