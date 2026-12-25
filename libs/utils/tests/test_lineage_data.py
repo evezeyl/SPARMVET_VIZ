@@ -23,7 +23,7 @@ import pytest
 
 from utils import recipe_tiers
 from utils.audit_copy import AuditCopyError, add_step, integrity_errors, start_audit
-from utils.lineage_data import lineage_of, step_line
+from utils.lineage_data import lineage_of
 from utils.plan_book import Plan, PlanBook, PlanFailure
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
@@ -154,8 +154,8 @@ def test_every_path_with_its_steps_is_listed_for_a_diamond():
     paths = reach.paths["P:p"]
     assert [p.nodes for p in paths] == [("T1:J1", "T1:J3", "P:p"), ("T1:J2", "T1:J3", "P:p")]
     assert [[s.text for s in p.steps] for p in paths] == [
-        ["polars_join: left with B on id", "polars_join: left with J2 on id"],
-        ["polars_join: inner with B on id", "polars_join: left with J2 on id"]]
+        ["Adds columns of B, matched on id (left join: every row is kept)", "Adds columns of J2, matched on id (left join: every row is kept)"],
+        ["Adds columns of B, matched on id (inner join: only rows with a match in both are kept)", "Adds columns of J2, matched on id (left join: every row is kept)"]]
     assert [s.node for s in paths[0].steps] == ["T1:J1", "T1:J3"] and [s.number for s in paths[0].steps] == [1, 1]
     # the place itself is not on its own path; a place below the fork has one path only
     assert [p.nodes for p in lin.reach["T1:J3"].paths["P:p"]] == [("P:p",)] and lin.reach["T1:J3"].paths["P:p"][0].steps == ()
@@ -168,7 +168,7 @@ def test_a_plot_is_a_figure_the_result_of_its_place_and_holds_no_step():
     assert not fig.choosable and "never a place for a step" in fig.not_choosable_reason and "P:p" not in lin.reach      # a figure is viewed, never a place (D-1456)
     reach = lin.reach["T3:p_t3"]
     assert reach.built_from == ("P:p",) and reach.results == ("P:p",) and reach.paths["P:p"][0].steps == ()
-    assert [s.text for s in lin.reach["T1:A"].paths["P:p"][0].steps] == ["modif_filter: a eq x"]
+    assert [s.text for s in lin.reach["T1:A"].paths["P:p"][0].steps] == ["Keeps rows where a equals x; rows with no value are removed"]
 
 
 def test_a_place_reaches_all_results_below_it_and_only_those():
@@ -227,13 +227,11 @@ def test_a_recipe_with_no_join_and_no_plot_is_tables_only():
     assert ids(lin) == ["T1:A", "T1:B"] and ids(lin, "result") == ["T1:A", "T1:B"] and lin.edges == () and len(lin.components) == 2
 
 
-def test_step_lines_are_short_and_say_when_a_step_cannot_be_read():
-    assert step_line({"action": "polars_join", "right_ingredient": "R", "left_on": ["a"], "right_on": ["b"], "how": "inner"}) == "polars_join: inner with R on a = b"
-    assert step_line({"action": "polars_select", "exprs": list("abcdef")}) == "polars_select: keeps a, b, c, d, ..."
-    assert step_line({"action": "polars_drop", "columns": ["x"]}) == "polars_drop: removes x"
-    assert step_line({"action": "polars_head"}) == "polars_head"
-    assert "cannot read" in step_line("not a step") and "cannot read" in step_line({"column": "a"})
-    assert len(step_line({"action": "polars_sort", "by": "x" * 200})) < 90
+def test_a_path_holds_the_line_in_words_of_each_step_with_what_the_recipe_knows():
+    """The words are `utils.step_words`, with the columns the recipe tells before each step: a new column is "Makes", a column that is there "Changes"."""
+    steps = [{"action": "polars_with_columns", "named_exprs": {"a": "pl.col('a') + 1"}}, {"action": "polars_with_columns", "named_exprs": {"b": "pl.col('a')"}}, "not a step"]
+    lin = lineage_of(recipe({"A": schema()}, {"J": join(["A"], steps)}, {"p": plot("J")}))
+    assert [s.text for s in lin.reach["T1:A"].paths["P:p"][0].steps] == ["Changes a", "Makes b", "a step the app cannot read (no action)"]
 
 
 # ---------------------------------------------------------------- D-0632: the metadata is not a place ---------

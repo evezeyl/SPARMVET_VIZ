@@ -173,7 +173,7 @@ def test_the_outline_holds_every_place_with_the_recipes_own_words_and_the_whole_
     assert list(found)[:3] == ["T1:a", "T1:b", "T1:ab"] and "P:p" in found and not any(i.startswith("DS:") for i in found)
     a = found["T1:a"]
     assert a.title == "a (T1)" and a.why == "Why a." and a.reads == ("the data file of a",)
-    assert a.steps[0] == ("modif_filter: a gt 90", "Weak hits go.")
+    assert a.steps[0] == ("Keeps rows where a is above 90; rows with no value are kept", "Weak hits go.")
     assert f"kept = {long}" in a.steps[1][0] and a.steps[1][1] == "", "the threshold is not cut, and no reason is invented"
     assert found["T1:b"].steps == () and found["T1:b"].why == ""
     assert found[f"T2:{F.t2_id('ab')}"].steps == (), "a place with no step is listed too"
