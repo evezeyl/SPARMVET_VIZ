@@ -120,6 +120,7 @@ from app.handlers.recipe_guide_handlers import define_recipe_guide_server
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
+from app.modules.audit_sections import INVENTORY, AuditFolds, section, warning
 from app.handlers.lineage_handlers import define_server as define_lineage_server
 from app.handlers.step_bar_handlers import define_step_bar_server
 from app.handlers.trial_handlers import define_trial_server
@@ -205,7 +206,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None):
+                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None, audit_folds=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -252,6 +253,7 @@ def define_server(input, output, session, *,
     shown_recipe : reactive.Value | None
         The recipe HOME shows in this session; the opening writes the recipe it opens, so the gate follower can name it when it is refused on the first screen.
     """
+    audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # the boxes of the right panel of Audit mode that are open
 
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
@@ -3217,6 +3219,8 @@ def define_server(input, output, session, *,
     # browser first gives it the LAST value the render sent (its cache), which may be older than what the user did since (the render reads the user's choice isolated, R4). The renders
     # that mount such controls read this counter, so that they are drawn again with the choice as it is now when HOME returns, and never otherwise (HOME-RETURN-STATE, Eve 2026-12-02).
     _home_visits = reactive.Value(0)
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
 
     @reactive.Effect
     def _sync_active_space():
@@ -3518,14 +3522,15 @@ def define_server(input, output, session, *,
                         style="background:#fffde7;"
                     ),
                     ui.div(
-                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         ui.output_ui("audit_nodes_header_ui"),
+                        ui.output_ui("recipe_guide_link_ui"),     # "Read the recipe guide", above the recipe steps (item 638)
+                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         # PROP-2: effective filter summary (sidebar + T3 nodes)
                         ui.output_ui("filter_inventory_ui"),
                         ui.output_ui("audit_nodes_tier3"),
                         class_="p-2 spv-scroll-flex",
                     ),
-                    class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto",
+                    class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto spv-audit-card",
                 ),
             )
 
@@ -3610,6 +3615,7 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def filter_inventory_ui():
+        _home_visits.get()     # drawn again when HOME returns from another user space, with the box as it is now (HOME-RETURN-STATE)
         t3_nodes: list[dict] = []
         if home_state is not None:
             active_sub = home_state.get().get("active_plot_subtab", "")
@@ -3642,11 +3648,7 @@ def define_server(input, output, session, *,
             "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
         )
 
-        rows: list = [ui.div(
-            "Audit steps: row conditions",
-            class_="spv-text-xs text-muted fw-bold",
-            style="padding:2px 4px 1px;",
-        )]
+        rows: list = []
         for n in t3_nodes:
             nt  = n.get("node_type", "")
             p   = n.get("params", {})
@@ -3667,10 +3669,8 @@ def define_server(input, output, session, *,
                 placement="left",
             ))
 
-        return ui.div(
-            *rows,
-            style="padding:2px 0 4px;border-bottom:1px solid #e9ecef;",
-        )
+        key_warning = [warning("A condition acts on the primary key")] if any(n.get("primary_key_warning") for n in t3_nodes) else []
+        return section(audit_folds, INVENTORY, "Audit steps: row conditions", *rows, count=len(rows), warnings=key_warning)
 
     _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
 
@@ -3777,6 +3777,7 @@ def define_server(input, output, session, *,
         recipe_run_version=recipe_run_version,
         home_visits=_home_visits.get,
         drop_steps_set_aside=lambda ids: [_steps_set_aside.pop(i, None) for i in ids],
+        steps_restored=audit_folds.restored,
     )
 
     # S7: the result of the last metadata update of the session (the check of the file, then the steps applied again), shared by Data Import and the effect of the update
@@ -3862,6 +3863,8 @@ def define_server(input, output, session, *,
         user_data=lambda: bootloader.get_location("user_data"),
         initials_state=audit_initials,
         restore_gate=_restore_gate,
+        audit_folds=audit_folds,
+        home_visits=_home_visits.get,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──

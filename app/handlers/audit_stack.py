@@ -7,7 +7,7 @@ Entry point:
                   home_state, session_manager=None, notification_log=None,
                   bootloader=None, session_processing_issues=None)
 
-Concern: the recipe's own tier 2 steps (violet), the audit steps that were ADDED to the audit pipeline (the cards of "My Adjustments": the place line, "User verified", the
+Concern: the boxes of the tiers (the recipe's own steps, violet; the audit steps) and of the samples, folded until the user or an event opens them (items 495, 578 to 584); the audit steps that were ADDED to the audit pipeline (the cards of "My Adjustments": the place line, "User verified", the
 reason, the bin) and the processing issues. FLOW-3 (2026-11-27): the panel has no staged ("pending") card, no reason box, no Apply button and no Pending badge; a step is created
 in ONE way (Try, then "Confirm and add", `trial_handlers.py`), always with its reason, and the right panel only lists and removes the steps that were added (D-0662, D-0672).
 
@@ -18,8 +18,8 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete
-# consumes: app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Confirm and add), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py), libs/utils/src/utils/place_names.py (place_name: HOME's name of a place, D-1766)
+# provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete, effect:_remember_fold, effect:_follow_audit_changes
+# consumes: app/modules/audit_sections.py (the boxes and which are open), app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Confirm and add), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py), libs/utils/src/utils/place_names.py (place_name: HOME's name of a place, D-1766)
 # consumed_by: app/src/server.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
@@ -38,7 +38,8 @@ from app.modules.audit_log_use import record_removed
 from app.modules.place_samples import samples_line, samples_title
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
-from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
+from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, recipe_part, section, warning
+from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_counts, tier_value, tiers_of
 from utils.step_for_one_plot import with_places_for_plots
 from utils.place_names import place_name as shown_place
 from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
@@ -169,55 +170,71 @@ def _reaches_no_plot(node: dict, reach_of: dict, place: str = "") -> bool:
     return bool(place) and place in reach_of and not reach_of[place]
 
 
-def _place_banner(place: str, reach_of: dict, raw: dict, graph=None):
+def _place_banner(place: str, reach_of: dict, raw: dict, graph=None, folds: AuditFolds | None = None, key: str = ""):
     """The line of every step card that says at which table or plot, and tier, the step was written (the owner did not see it for a step on a plot, 2026-11-26; she meant the way the
     recipe's own steps are listed under their tier). Always shown, for a pending and a committed step: "Written at T1: ResFinder" (HOME's name of a place, `utils.place_names`, D-1766), and
-    under it, for a table, how many plots are built from there (or that no figure changes). PROVISIONAL words."""
+    under it, for a table, how many plots are built from there, their names behind a fold `key` (or that no figure changes). PROVISIONAL words."""
     if not place:
         return ui.div(ui.div("Written at: no place is recorded in this step.", class_="spv-audit-place spv-audit-place-missing"))
     head = ui.div("Written at ", ui.tags.b(shown_place(raw, place, graph)), class_="spv-audit-place")
-    if reach_of.get(place):
-        n = len(reach_of[place])
-        more = f"{n} plot{'s are' if n != 1 else ' is'} built from there: {', '.join(reach_of[place])}."
-    else:
-        more = "No plot is built from there, so no figure changes. The table changes, and its audited file is in the export (made in Audit mode)."
-    return ui.div(head, ui.div(more, class_="spv-text-xxs text-muted"))
+    if not reach_of.get(place):
+        return ui.div(head, ui.div("No plot is built from there, so no figure changes. The table changes, and its audited file is in the export (made in Audit mode).", class_="spv-text-xxs text-muted"))
+    n = len(reach_of[place])
+    return ui.div(head, ui.tags.details(
+        ui.tags.summary(f"{n} plot{'s are' if n != 1 else ' is'} built from there", class_="spv-sec-head spv-reach-head"),
+        ui.div(f"{', '.join(reach_of[place])}.", class_="spv-text-xxs text-muted"),
+        class_="spv-reach", open="" if folds is not None and folds.is_open(key) else None, **{"data-fold": key}))
 
 
-def _tier_accordion(raw: dict, graph, places, cards_by_place: dict, open_tiers=None, file_raw: dict | None = None):
-    """The right panel of Audit mode per place (D-0779; HOME-PLACE-ACCORDION-1): one accordion panel for each place of the item shown (`audit_tiers.tiers_of`: the tier 1 of its table, the named T2 and
-    named T3 on its path), holding the recipe's own steps of that place (violet) and, after them, the audit steps written at that place (the yellow cards, each with its place and its bin). A step
-    written at a place that is not on the path (a table a join reads) gets a panel of its own after them. With no item shown the cards are listed as they were. A place is open when it is new in
-    this draw; one the user folded stays folded (`open_tiers(shown)`: the panels to draw open, `audit_tiers.tiers_open`; None = all open). `file_raw`: the recipe file as it was opened, where the audit steps
-    the FILE holds are read (the shape of Audit mode `raw` holds the session's audit steps too, and they are the cards, not the file's)."""
+def _place_warnings(nodes: list, partial: dict) -> list:
+    """What the titles of one box of audit steps must still say while folded (`nodes`: the steps of its cards; `partial`: decision id to True when it is written at some places only)."""
+    out = []
+    if any(n.get("primary_key_warning") for n in nodes):
+        out.append(warning("An audit step acts on the primary key"))
+    aside = sum(1 for n in nodes if n.get(SET_ASIDE))
+    if aside:
+        out.append(warning(f"{aside} audit step{'s' if aside != 1 else ''} set aside: not applied", "red"))
+    some = sum(1 for n in nodes if partial.get(str(n.get("id"))))
+    if some:
+        out.append(warning(f"{some} audit step{'s' if some != 1 else ''} written at some places only", "teal"))
+    return out
+
+
+def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dict, warns_by_place: dict, file_raw: dict | None = None):
+    """The boxes of the right panel of Audit mode, one for each place of the item shown (`audit_tiers.tiers_of`: the tier 1 of its table, the named T2 and named T3 on its path), each with the
+    two parts "Recipe steps" (the recipe's own, violet) and "Audit steps" (the cards, each with its place and its bin) (D-0779; items 578, 637). A step written at a place that is not on the path
+    (a table a join reads) gets a box of its own after them. `file_raw`: the recipe file as it was opened, where the audit steps the FILE holds are read (the shape of Audit mode `raw` holds the
+    session's audit steps too, and they are the cards, not the file's)."""
     shown = tuple(places) + tuple(p for p in cards_by_place if p not in places and cards_by_place[p] and graph.has_node(p))
     if not shown:
         return ui.span()
-    panels = []
+    boxes = []
     for place in shown:
-        name = place_name(graph, raw, place)
+        key = tier_value(place)
         lines = recipe_lines(raw, place)
         cards = cards_by_place.get(place, [])
         in_file = file_audit_lines(raw if file_raw is None else file_raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
-        body = [ui.div(f"[{name}] {line}", class_="audit-node-tier2") for line in lines]
-        if not lines:
-            body.append(ui.div("The recipe writes no steps of its own here.", class_="text-muted spv-text-sm"))
-        body.extend(ui.div(f"[{name}] {line}", class_="audit-node-tier3") for line in in_file)
-        body.extend(cards)
-        panels.append(ui.accordion_panel(tier_title(name, len(lines), len(cards) + len(in_file)), *body, value=tier_value(place)))
-    opened = open_tiers(shown) if open_tiers is not None else [tier_value(t) for t in shown]
-    return ui.accordion(*panels, id="audit_tier_accordion", open=opened, multiple=True, class_="spv-audit-tiers")
+        recipe_body = ui.tags.ol(*[ui.tags.li(line, class_="audit-node-tier2") for line in lines], class_="spv-sec-recipe") if lines \
+            else ui.div("The recipe writes no steps of its own here.", class_="text-muted spv-text-sm")
+        audit_body = [ui.div(line, class_="audit-node-tier3") for line in in_file] + list(cards) or [ui.div("No audit step here yet.", class_="text-muted spv-text-sm")]
+        warns = warns_by_place.get(place, [])
+        boxes.append(section(folds, key, place_name(graph, raw, place),
+                             section(folds, recipe_part(key), "Recipe steps", recipe_body, level=2, count=len(lines)),
+                             section(folds, audit_part(key), "Audit steps", *audit_body, level=2, count=len(cards) + len(in_file), warnings=warns),
+                             sub=tier_counts(len(lines), len(cards) + len(in_file)), warnings=warns))
+    return ui.div(*boxes, id="audit_tier_boxes", class_="spv-audit-tiers")
 
 
 def define_server(input, output, session, *,
                   active_cfg, active_collection_id, home_mode,
                   home_state, session_manager=None,
                   notification_log=None, bootloader=None,
-                  session_processing_issues=None, audit_initials=None, open_recipe=None):
+                  session_processing_issues=None, audit_initials=None, open_recipe=None, audit_folds=None):
     """Register all Pipeline Audit reactive handlers. `open_recipe`: the handle HOME publishes (`{"graph": function, "raw": function}`), the graph and the recipe of the places of the open mode: in
     Audit mode they hold the places the audit made for steps for one plot (D-1514, D-1612), so that the card of such a step is listed at its place.
     `open_recipe["check"](steps)`: HOME's check of a list of audit steps, the copy built and every audited table read (D-0817); it returns the error that stops it, else None. The bin asks it BEFORE a
-    step is removed."""
+    step is removed. `audit_folds`: which boxes of the panel are open (`audit_sections`), the page's own."""
+    folds = audit_folds if audit_folds is not None else AuditFolds()
     check_audit_steps = lambda steps: open_recipe["check"](steps)      # noqa: E731 (read when asked: HOME fills the handle after this function ran)
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
@@ -228,7 +245,6 @@ def define_server(input, output, session, *,
     )
 
     _graph_memo: dict = {}
-    _tiers_drawn: dict = {"existing": None}     # the tier panels of the last draw (plain memory of the render, nothing reads it reactively)
 
     _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe
 
@@ -238,23 +254,21 @@ def define_server(input, output, session, *,
         told = input.audit_incomplete_open()
         (_open_place_lists.add if told.get("open") else _open_place_lists.discard)(told.get("key"))
 
-    def _user_open_tiers():
-        """The tier panels the page says are open, or None when it has not said yet. Read isolated: the answer is only kept, so a click on a tier must not draw the panel again (R4). An empty
-        selection is an answer (the user folded every tier)."""
-        with reactive.isolate():
-            try:
-                value = input.audit_tier_accordion()
-            except SilentException:
-                return None
-        if value is None:
-            return []
-        return [value] if isinstance(value, str) else list(value)
+    @reactive.effect
+    @reactive.event(input.audit_fold)
+    def _remember_fold():
+        """The user's fold or unfold of a box (a real click or key press, `audit_folds.js`); only kept, nothing is drawn again (R4)."""
+        told = input.audit_fold()
+        if isinstance(told, dict) and told.get("key"):
+            folds.set(str(told["key"]), bool(told.get("open")))
 
-    def _open_tiers(shown):
-        """The tier panels to draw open now: what the user did to a tier stays (D-0502, as for the left panel); a new tier opens."""
-        opened = tiers_open(tuple(shown), _tiers_drawn["existing"], _user_open_tiers())
-        _tiers_drawn["existing"] = [tier_value(t) for t in shown]
-        return opened
+    @reactive.effect(priority=10)      # before the outputs: they draw the boxes as this leaves them
+    def _follow_audit_changes():
+        """A box opens on the event that changed it (a step added, set aside, removed, restored), and another recipe or main data starts folded. Never a redraw, never a change of the table shown."""
+        state = home_state.get()
+        session_id = str(state.get("session_id") or "")
+        recipe = "" if session_id else str((active_cfg().raw_config or {}).get("id") or "")
+        folds.follow((session_id, recipe), state.get("audit_pipeline") or [])
 
     def _graph_of_open_recipe():
         """The recipe graph of the open recipe, kept while the recipe is the same object; None when it cannot be drawn (the card then says nothing of the place's reach)."""
@@ -312,9 +326,9 @@ def define_server(input, output, session, *,
             return ui.div()      # no usable recipe on data: the line would say "None" and a collection that is not there (walk 2026-12-05, finding 5)
         collection_id = _active_target_ds()
         return ui.div(
-            ui.div(f"Data analysis recipe: {cfg.raw_config.get('id')}", class_="audit-node-tier2"),
-            ui.div(f"Collection: {collection_id}", class_="audit-node-tier2"),
-            class_="mb-1",
+            ui.div(f"Data analysis recipe: {cfg.raw_config.get('id')}"),
+            ui.div(f"Collection: {collection_id}"),
+            class_="spv-audit-context mb-1",
         )
 
     # ------------------------------------------------------------------
@@ -324,6 +338,9 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def audit_nodes_tier3():
+        home_visits = (open_recipe or {}).get("home_visits")
+        if home_visits:
+            home_visits()      # drawn again when HOME returns from another user space, with the boxes as they are now (HOME-RETURN-STATE)
         if not active_cfg().raw_config:
             return ui.div()      # no usable recipe on data (the session was deleted, or a file is missing): the plot kept in the state is not open, so no steps are listed for it
         # The cards are drawn again each time the panel comes back (the mode returns to Audit, the user space returns to HOME). These two reads are the only reason for the dependency.
@@ -368,36 +385,34 @@ def define_server(input, output, session, *,
         committed_here = list(committed_here) + [n for n in orphans if n not in committed_here]
         all_nodes = sorted(committed_here, key=lambda n: sort_key(n.get("created_at", "")))
 
-        def _samples_div():
-            """The line "samples: 42 before, 40 after" for the table shown (D-1650): informs, blocks nothing; nothing when no table is shown, the place has no entity id column, or the tables cannot be read
-            (the fault is told, never a made-up number)."""
+        def _samples():
+            """The counts of samples before and after for the table shown (D-1650), or None: no table shown, no entity id column, or the tables cannot be read (the fault is told, never a made-up number)."""
             if not table_place or not open_recipe or not open_recipe.get("samples"):
-                return ui.span()
+                return None
             try:
-                counts = open_recipe["samples"](table_place)
+                return open_recipe["samples"](table_place)
             except Exception as exc:
                 _reader_fault(exc, "audit_stack.samples", "the count of samples at the table shown is not given", TOLD_BY_THE_TABLE)
-                return ui.span()
-            return ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
+                return None
 
         def _figure(figure):
             """The name of a figure as a button: a click shows that figure, the same request as "Show" on its line in "Path of the data"."""
             return ui.tags.button(figure.name, type="button", class_="spv-audit-figure", title=f"Show {figure.name}", **{"data-place": f"P:{figure.plot}",
                                   "onclick": "Shiny.setInputValue('lineage_show', {place: this.dataset.place, t: Date.now()}, {priority: 'event'})"})
 
-        def _incomplete_div(here: bool):
-            """The note "incomplete removal" under the counts line (questions 322, 367, 368 and 412, D-1650): for each committed row condition, the figures that still hold rows it removes and where to
+        def _incomplete(here: bool):
+            """(the note on removed samples, its element), ("", None) when there is none. The note "incomplete removal" under the counts line (questions 322, 367, 368 and 412, D-1650): for each committed row condition, the figures that still hold rows it removes and where to
             act, or that no checked figure does; ids that look like a removed one remain. The note informs and blocks nothing. The full list is a native `details` element (keyboard reachable); whether the user has it
             open is told by the page (`audit_incomplete_open`) and read isolated, so it stays as the user left it when the panel is drawn again. The fault of a reader is told and no sentence is made up."""
             if not open_recipe or not open_recipe.get("incomplete"):      # also while a figure is shown: a click on a figure named in the note must not remove the note
-                return ui.span()
+                return None, None
             try:
                 note = open_recipe["incomplete"](table_place, here)
             except Exception as exc:
                 _reader_fault(exc, "audit_stack.incomplete", "the check for an incomplete removal is not given", TOLD_BY_THE_TABLE)
-                return ui.span()
+                return None, None
             if not note:
-                return ui.span()
+                return None, None
             line = lambda text: ui.div(text, class_="spv-text-sm spv-audit-incomplete", role="status")
             full = ui.span()
             if note.listed:
@@ -420,8 +435,19 @@ def define_server(input, output, session, *,
                         class_="spv-audit-incomplete-part"))
                 return ui.div(*parts, class_="spv-text-sm spv-audit-incomplete", role="status")
 
-            return ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
-                          class_="spv-audit-incomplete-block")
+            return note, ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
+                                class_="spv-audit-incomplete-block")
+
+        def _samples_box(here: bool):
+            """The last box: the counts and the note on removed samples; its title gives the counts and, while folded, what the note warns of (item 584). Nothing when there is neither."""
+            counts = _samples()
+            note, note_div = _incomplete(here)
+            folds.draw_samples("\n".join([line for b in note.blocks for line in b.text()] + [note.lookalikes]) if note else "")
+            if counts is None and note is None:
+                return ui.span()
+            count_line = ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
+            return section(folds, SAMPLES, "Samples", count_line, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
+                           warnings=[warning(w) for w in note.warnings] if note else [], tooltip=samples_title(counts) if counts is not None else None)
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
@@ -434,15 +460,6 @@ def define_server(input, output, session, *,
             no_steps_text = f"No T3 adjustments for {plot_name} yet."
         raw_now = _raw_of_open_recipe()
         shown_places = tiers_of(graph, table_place, open_plot)[1] if graph is not None else ()
-        if not all_nodes:
-            return ui.div(
-                ui.h6(f"My Adjustments — {plot_name}"),
-                ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;"),
-                _samples_div(),
-                _incomplete_div(False),      # also where no step reaches the table shown: the note does not vanish with the view (412)
-                _tier_accordion(raw_now, graph, shown_places, {}, _open_tiers, active_cfg().raw_config),
-                class_="spv-audit-mine",
-            )
 
         adj_header = ui.div(
             ui.h6(f"My Adjustments — {plot_name}", class_="m-0 spv-flex-1"),
@@ -451,6 +468,8 @@ def define_server(input, output, session, *,
 
         cards_by_place: dict[str, list] = {}
         orphan_cards: list = []
+        nodes_by_place: dict[str, list] = {}
+        partial: dict[str, bool] = {}
         seen_keys: set[tuple] = set()  # one card for each (decision, place): a decision written at several places has one card at each, and each has its own bin (D-0780, D-0782 point 6)
         coverage = {d["id"]: d for d in decisions(steps)}
         for node in reversed(all_nodes):  # newest first
@@ -478,7 +497,7 @@ def define_server(input, output, session, *,
             if id(node) in orphan_ids:
                 place_banner = ui.div(ui.div(ORPHAN_LINE.format(place=place or "none"), class_="spv-audit-place spv-audit-place-missing", role="status"))
             else:
-                place_banner = _place_banner(place, reach_of, _raw_of_open_recipe(), graph)
+                place_banner = _place_banner(place, reach_of, _raw_of_open_recipe(), graph, folds, f"reach:{nid}:{place}")
             # a step added with "Confirm and add" says whether its place was user verified (PROVISIONAL words)
             verified_text = verified_card_line(node)
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
@@ -499,9 +518,16 @@ def define_server(input, output, session, *,
 
             several = several_places_line(decision["written"], lambda p: shown_place(_raw_of_open_recipe(), p, graph)) if decision else None
             several_div = ui.div(several, class_="spv-audit-partial", role="status") if several else ui.span()
+            is_orphan = id(node) in orphan_ids
+            partial[str(nid)] = bool(decision and decision["partial"])
+            if is_orphan:
+                folds.draw_card(node, ORPHANS)
+            else:
+                folds.draw_card(node, tier_value(place), audit_part(tier_value(place)))
+                nodes_by_place.setdefault(place, []).append(node)
             bin_title = (several or "Remove this audit step at this place only (the other places of the decision keep it until you remove it there)")
 
-            (orphan_cards if id(node) in orphan_ids else cards_by_place.setdefault(place, [])).append(
+            (orphan_cards if is_orphan else cards_by_place.setdefault(place, [])).append(
                 ui.div(
                     ui.div(
                         ui.span(f"{icon} {label}", class_="fw-bold spv-text-sm"),
@@ -535,8 +561,16 @@ def define_server(input, output, session, *,
                 )
             )
 
-        orphan_block = ui.div(ui.h6("Steps that cannot be placed"), *orphan_cards, class_="spv-audit-orphans") if orphan_cards else ui.span()
-        return ui.div(adj_header, _samples_div(), _incomplete_div(True), orphan_block, _tier_accordion(raw_now, graph, shown_places, cards_by_place, _open_tiers, active_cfg().raw_config), class_="spv-audit-mine")
+        orphan_block = ui.span()
+        if orphan_cards:
+            n = len(orphan_cards)
+            orphan_block = ui.div(section(folds, ORPHANS, "Steps that cannot be placed", *orphan_cards, count=n,
+                                          warnings=[warning(f"{n} audit step{'s' if n != 1 else ''} not applied: the audited tables cannot be built", "red")]), class_="spv-audit-orphans")
+        warns_by_place = {p: _place_warnings(found, partial) for p, found in nodes_by_place.items()}
+        return ui.div(adj_header, ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;") if not all_nodes else ui.span(), orphan_block,
+                      _tier_boxes(folds, raw_now, graph, shown_places, cards_by_place, warns_by_place, active_cfg().raw_config),
+                      _samples_box(bool(all_nodes)),      # also where no step reaches the table shown: the note does not vanish with the view (412)
+                      class_="spv-audit-mine")
 
     # ------------------------------------------------------------------
     # Delete-step handler: removal of an added step at one place (D-0780)

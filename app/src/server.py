@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -220,6 +220,8 @@ def server(input, output, session):
 
     # Home Theater: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui, right_sidebar, plots/tables
     from app.handlers.home_theater import define_server as _define_home_theater_server
+    from app.modules.audit_sections import AuditFolds
+    audit_folds = AuditFolds()      # which boxes of the right panel of Audit mode are open: this page's, never saved in the session (item 583)
     open_recipe = {}          # the graph and the recipe of the places of the open mode: HOME fills it, the audit panel reads it (D-1514, D-1612)
     _define_home_theater_server(
         input, output, session,
@@ -248,7 +250,7 @@ def server(input, output, session):
         shown_recipe=shown_recipe,
         audit_initials=audit_initials,
         recipe_run_version=recipe_run_version,
-        open_recipe=open_recipe,
+        open_recipe=open_recipe, audit_folds=audit_folds,
     )
 
     # Pipeline Audit: the recipe's tier 2 steps and the audit steps that were added (requires t3_sandbox_enabled)
@@ -266,6 +268,7 @@ def server(input, output, session):
             session_processing_issues=session_processing_issues,
             audit_initials=audit_initials,
             open_recipe=open_recipe,
+            audit_folds=audit_folds,
         )
 
     from app.shared.notices import make_source_alert

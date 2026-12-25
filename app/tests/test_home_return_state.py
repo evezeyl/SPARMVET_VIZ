@@ -3,7 +3,7 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_home_return_state.py -q
 
 # @deps
-# consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/src/ui.py, app/src/www/return_state.js
+# consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/src/ui.py, app/src/www/return_state.js
 # doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules
 # @end_deps
 
@@ -20,7 +20,7 @@ from app.modules import home_return
 from app.modules.orchestrator_helpers import accordion_open, accordion_values
 
 ROOT = Path(__file__).resolve().parents[2]
-HANDLERS = ["home_theater.py", "step_bar_handlers.py", "lineage_handlers.py", "session_handlers.py", "filter_and_audit_handlers.py", "recipe_guide_handlers.py"]
+HANDLERS = ["home_theater.py", "step_bar_handlers.py", "lineage_handlers.py", "session_handlers.py", "filter_and_audit_handlers.py", "recipe_guide_handlers.py", "audit_stack.py", "trial_handlers.py"]
 
 
 def _sources() -> str:

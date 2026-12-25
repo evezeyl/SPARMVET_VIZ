@@ -71,6 +71,7 @@ from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from utils.timestamps import now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary
 from app.modules.audit_log_use import entity_id_columns, record_added
+from app.modules.audit_sections import STEP, AuditFolds, section, warning
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
 from app.shared.catalogues import action_schemas
@@ -87,7 +88,7 @@ def define_trial_server(input, output, session, *,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
                         get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None,
-                        restore_gate=None):
+                        restore_gate=None, audit_folds=None, home_visits=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -112,6 +113,7 @@ def define_trial_server(input, output, session, *,
       user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
     """
+    audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # which boxes of the right panel are open (this page's)
     _notify = make_notifier(notification_log, "audit")
     _reader_fault = reader_fault_for(session, notification_log)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _counter = [0]                                      # the number of the last Try: the ids of the reason, the initials and the buttons of a trial carry it
@@ -244,6 +246,7 @@ def define_trial_server(input, output, session, *,
             _notify(refusal, type="warning", duration=10)
             return
         run = _try_drop if kind == KIND_DROP else _try
+        audit_folds.set(STEP, True)      # an event opens "Step being added" (item 495); a recompute after an add leaves it as the user left it
         # A new Try replaces the trial that exists. When that trial is a decision written at some places and not at others, the new Try would drop the pending places without a word: ask once
         # (D-0782 point 4), the same question as Discard. PROVISIONAL.
         with reactive.isolate():
@@ -737,6 +740,8 @@ def define_trial_server(input, output, session, *,
         """The entry of the step in the right panel: the counter (written at N of M places, the pending ones named), the ONE reason of the decision (locked as text once a place is written), the
         initials and the list of the pending places (`trial_places_ui`). Reads the trial and the committed list (isolated: a removal ends the trial anyway); the reason box is mounted here and never read
         here, the buttons' state is its own output (R4)."""
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space, with the box as it is now (HOME-RETURN-STATE)
         if not in_audit():
             return ui.div()
         safe_input(input, "sidebar_nav", HOME_SPACE)
@@ -750,8 +755,7 @@ def define_trial_server(input, output, session, *,
             initials = initials_text.get()
         intended = tuple(record.intended or record.places)
         title = "; ".join(record.condition) if record.condition else "audit step"
-        body = [ui.tags.h6("Add the step to the audit pipeline", class_="spv-trial-entry-title"),
-                ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
+        body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
         if locked:
             body.append(ui.div(ui.tags.b("Reason (written at the first place, the same at every place): "), locked, class_="spv-trial-reason-locked"))
         else:
@@ -760,7 +764,9 @@ def define_trial_server(input, output, session, *,
         body.append(ui.output_ui("trial_places_ui"))
         if written:
             body.append(ui.div("Written already: " + ", ".join(place_name(p) for p in written) + ". Remove one with the bin of its card below.", class_="spv-trial-note"))
-        return ui.div(*body, class_="spv-trial-entry")
+        pending_words = (f"Written at {len(written)} of {len(intended)} places; the others are not added" if written
+                         else f"Not added yet: {len(pending)} place{'s' if len(pending) != 1 else ''} pending")      # PROVISIONAL words
+        return section(audit_folds, STEP, "Step being added", ui.div(*body, class_="spv-trial-entry"), warnings=[warning(pending_words, "teal")])
 
     @output
     @render.ui

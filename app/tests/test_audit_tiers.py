@@ -11,7 +11,7 @@ import copy
 
 import pytest
 
-from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
+from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_counts, tier_value, tiers_of
 from app.tests.from_s5_recipes import raw as make_raw
 from utils.recipe_graph import build_graph
 
@@ -60,12 +60,6 @@ def test_an_audit_step_the_file_holds_is_an_audit_line_and_never_the_recipes_own
     assert len(file_audit_lines(raw, "T2:t2a")) == 1 and "why" in file_audit_lines(raw, "T2:t2a")[0]
 
 
-def test_the_title_counts_steps_and_the_panel_value_has_no_colon():
-    assert tier_title("Tier 1", 3, 1) == "Tier 1 (3 recipe steps, 1 audit step)"
+def test_the_counts_of_a_box_and_its_value_has_no_colon():
+    assert tier_counts(20, 1) == "20 recipe \u00b7 1 audit"
     assert ":" not in tier_value("T2:t2a") and tier_value("T2:t2a") != tier_value("T3:t2a")
-
-
-def test_a_new_place_opens_and_a_place_the_user_folded_stays_folded():
-    shown = ("T1:T", "T2:t2a")
-    assert set(tiers_open(shown, None, None)) == {tier_value(p) for p in shown}
-    assert tiers_open(shown, [tier_value("T1:T")], [tier_value("T2:t2a")]) == [tier_value("T2:t2a")]

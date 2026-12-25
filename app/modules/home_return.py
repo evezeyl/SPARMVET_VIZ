@@ -7,7 +7,7 @@ doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules, 
 @end_deps
 
 The outputs of HOME that mount a control and draw it from a choice the app reads isolated (ui_implementation_contract.md section 14, R4): the data choice, the tabs, the Compare switch, the
-column chooser, the step bar, the lineage panel, the session groups. Pure logic, no Shiny (HOME-RETURN-STATE, Eve 2026-12-02).
+column chooser, the step bar, the lineage panel, the session groups, the boxes of the right panel of Audit mode. Pure logic, no Shiny (HOME-RETURN-STATE, Eve 2026-12-02).
 
 WHY THIS LIST EXISTS. When the user goes to another user space HOME's page is taken away, and when she returns it is put up again. The browser keeps the last value of every output and gives it
 back to an output that is mounted again. For an output like these the last value is the last DRAW, which can be older than what the user did since (the draw reads the choice isolated, so a
@@ -37,6 +37,9 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "filter_form_ui",
     "filter_op_ui",
     "filter_value_ui",
+    "audit_nodes_tier3",
+    "trial_entry_ui",
+    "filter_inventory_ui",
 )
 
 
