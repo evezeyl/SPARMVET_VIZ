@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.blueprint import used_lists
+from app.blueprint import used_lists, words
 from app.blueprint.screen_model import ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.shared.catalogues import action_schemas
@@ -162,3 +162,9 @@ def test_many_guide_sentences_of_one_word_are_closed_under_one_line_and_none_is_
     shown, grouped = used_lists.guide_groups(texts)
     assert [t.key for t in shown] == ["h", "i"]
     assert [(word, len(held)) for word, held in grouped] == [("gene", used_lists.GROUPED_FROM)]
+
+
+def test_a_table_or_step_says_in_how_many_places_it_is_used_and_no_second_count():
+    assert used_lists.place_count(12) == "Used in 12 places."
+    assert used_lists.place_count(1) == "Used in 1 place."
+    assert used_lists.place_count(0) == words.PLACE_NOT_READ

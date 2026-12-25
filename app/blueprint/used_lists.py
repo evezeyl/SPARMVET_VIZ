@@ -5,7 +5,7 @@ The reading is `utils.recipe_uses` and `utils.old_words`; this module turns a se
 said of a text ("this is right") and that she checked the guide are kept in a file of the session, outside the recipe.
 
 # @deps
-# provides: class:Line, class:OldText, class:OldTexts, function:place_lines, function:column_choices, function:column_uses_view, function:made_lines, function:counted, function:column_count, function:old_texts, function:guide_groups, function:this_is_right, function:guide_checked
+# provides: class:Line, class:OldText, class:OldTexts, function:place_lines, function:column_choices, function:column_uses_view, function:made_lines, function:counted, function:place_count, function:column_count, function:old_texts, function:guide_groups, function:this_is_right, function:guide_checked
 # consumes: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/old_words.py, libs/utils/src/utils/recipe_guide.py, libs/utils/src/utils/place_names.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/durable_io.py, app/blueprint/screen_model.py (ScreenModel), app/blueprint/words.py, app/shared/catalogues.py
 # consumed_by: app/blueprint/used_panel.py, app/tests/test_blueprint_used_lists.py
 # doc: .claude/design/spaces/BLUEPRINT.md
@@ -140,9 +140,14 @@ def column_choices(model, sel) -> Tuple[str, ...]:
 
 
 def counted(uses: int, places: int, at_least: bool = False) -> str:
-    """"7 uses in 4 places": the one form of both counts of the panel."""
+    """"7 uses in 4 places": the form of a column's count (one place may use it several times)."""
     text = words.COUNT.format(uses=uses, u="use" if uses == 1 else "uses", places=places, p="place" if places == 1 else "places")
     return words.AT_LEAST.format(count=text) if at_least else text
+
+
+def place_count(n: int) -> str:
+    """The head of a table or step: each place that reads it, or figure built from it, counts once, so one number says it."""
+    return words.PLACE_USED_IN.format(n=n, places="place" if n == 1 else "places") if n else words.PLACE_NOT_READ
 
 
 def column_count(model, sel, name: str) -> Tuple[int, int, bool]:

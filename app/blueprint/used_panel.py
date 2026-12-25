@@ -82,8 +82,7 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
         if problem:
             out.append(ui.div(problem, class_="spv-bp-note"))
         elif sel.kind != "fields":
-            found = len(readers) + len(figures)
-            out.append(ui.div(used_lists.counted(found, found) if found else words.PLACE_NOT_READ, class_="spv-bp-note"))
+            out.append(ui.div(used_lists.place_count(len(readers) + len(figures)), class_="spv-bp-note"))
             if readers:
                 out.append(ui.div(words.PLACE_READ_BY, class_="spv-bp-nodenote"))
                 out += [_link(ns, line) for line in readers]
