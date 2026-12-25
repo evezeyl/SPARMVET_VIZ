@@ -72,9 +72,15 @@ class Gate:
         ws.on_message(lambda m: server.send(m))
         server.on_message(_from_server)
 
-def _give_address(page: Page, url: str) -> None:
-    """Shiny's own code for a download output whose value arrives: the link gets the address and `aria-disabled` is removed."""
-    page.evaluate("async (url) => { await window.jQuery('#export_bundle_download').data('shiny-output-binding').onValueChange(url); }", url)
+def _give_address(page: Page, url: str) -> dict:
+    """Shiny's own code for a download output whose value arrives: the link gets the address and `aria-disabled` is removed. Returns the button as a user could first press it after that: read in the
+    next task, after the page's own observers. (Read later, a change anywhere else on the page would have greyed it again, and a button enabled for a moment would not be seen.)"""
+    return page.evaluate("""async (url) => {
+        await window.jQuery('#export_bundle_download').data('shiny-output-binding').onValueChange(url);
+        await new Promise(r => setTimeout(r, 0));
+        const b = document.getElementById('export_bundle_download');
+        return { disabled: b.getAttribute('aria-disabled') === 'true', href: b.getAttribute('href') };
+    }""", url)
 
 
 def _page(browser, url: str, gate: Gate) -> Page:
@@ -157,8 +163,7 @@ def test_an_address_that_arrives_during_the_wait_does_not_enable_the_grey_button
     page.locator("#export_user_name").fill("late")
     _expect_grey(page)
     later = gate.address + "&again=1"
-    _give_address(page, later)
-    expect(page.locator(BTN)).to_have_attribute("href", later)
+    assert _give_address(page, later) == {"disabled": True, "href": later}, "the address opened the grey button"
     _expect_grey(page)
     with pytest.raises(PlaywrightTimeout):
         with page.expect_download(timeout=1500):
