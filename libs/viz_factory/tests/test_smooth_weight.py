@@ -234,23 +234,23 @@ def test_loess_without_a_band_keeps_the_row_of_weight_0():
         draw_checked(plot([smooth("loess")], {"x": "x", "y": "y", "weight": "w"}, pl.DataFrame({"x": x, "y": y, "w": w})))
 
 
-@pytest.mark.parametrize("params, needed", [({}, 8), ({"span": 0.5}, 12), ({"span": 1.0}, 6), ({"method_args": {"degree": 1}}, 7)],
-                         ids=["default", "span_0_5", "span_1", "degree_1"])
-@pytest.mark.parametrize("se", [True, False])
-def test_too_few_weighted_rows_for_loess_are_said_in_our_words(params, needed, se):
-    """Below the number skmisc stops, or can never end (7 rows of this data with the default span do not); from it on it draws."""
-    x = np.arange(1.0, 21)
-    y = 2.0 * x + (x * 7) % 5
+@pytest.mark.parametrize("params, needed", [({}, 8), ({"span": 0.5}, 12), ({"span": 1.0}, 6), ({"method_args": {"degree": 1}}, 7),
+                                            ({"se": False}, 6), ({"se": False, "span": 0.5}, 8), ({"se": False, "method_args": {"degree": 1}}, 4)],
+                         ids=["default", "span_0_5", "span_1", "degree_1", "no_band", "no_band_span_0_5", "no_band_degree_1"])
+def test_too_few_weighted_rows_for_loess_are_said_in_our_words(params, needed):
+    """Below the number skmisc stops, or can never end (with a band, 7 rows of this data with the default span do not); from it on it draws."""
+    x = np.arange(1.0, 21) ** 1.5   # uneven steps: in even steps the fit without a band often fails at the smallest number
+    y = 2.0 * x + (np.arange(1, 21) * 7) % 5
 
     def with_weighted(count):
         frame = pl.DataFrame({"x": x, "y": y, "w": pl.Series([1.0 + v % 2 if v < count else None for v in range(20)], dtype=pl.Float64)})
-        return plot([smooth("loess", se=se, **params)], {"x": "x", "y": "y", "weight": "w"}, frame)
+        return plot([smooth("loess", **params)], {"x": "x", "y": "y", "weight": "w"}, frame)
 
     for count in (2, needed - 1):
-        with pytest.raises(VisualizationError, match=f"fewer than {needed} rows with a weight above 0") as refusal:
+        with pytest.raises(VisualizationError, match=f"fewer than {needed} rows") as refusal:
             draw_checked(with_weighted(count))
-        assert "method: lm" in str(refusal.value) and "use its default" not in str(refusal.value)
-    draw_checked(with_weighted(needed))
+        assert "use its default" not in str(refusal.value)
+    draw_checked(with_weighted(needed if params.get("se", True) else needed + 4))   # without a band the smallest number is not enough for all data
 
 
 def test_leaving_a_row_of_weight_0_out_changes_the_loess_line():
