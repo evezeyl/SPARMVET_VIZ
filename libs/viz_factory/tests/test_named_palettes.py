@@ -72,6 +72,12 @@ def test_a_na_value_none_is_said_as_not_visible():
     assert "They are not visible" in draw(table(2), bars(layers=layers))[1][0]
 
 
+def test_a_scale_setting_that_cannot_be_used_is_still_refused_in_one_form_when_the_plot_is_drawn():
+    layers = [{"name": "plotnine_geom_bar"}, {"name": "modif_scale_fill_hue", "params": {"h": "[0, 360]"}}]
+    with pytest.raises(VisualizationError, match="modif_scale_fill_hue"):
+        draw(table(3), bars(layers=layers))
+
+
 @pytest.mark.parametrize("name,registry", [("Set1", None), ("Blues", None), ("mine", {"mine": ["#111111"]})])
 def test_a_palette_of_groups_on_numbers_is_refused_and_the_remedies_draw(name, registry):
     mapping = {"x": "g", "y": "y", "fill": "y"}

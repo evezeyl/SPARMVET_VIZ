@@ -199,7 +199,10 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_nam
                 groups = values.nunique()
             with warnings.catch_warnings():   # plotnine's own warning goes to the console only; ours says it to the user
                 warnings.simplefilter("ignore")
-                colours = scale.palette(groups)
+                try:
+                    colours = scale.palette(groups)
+                except Exception:   # noqa: BLE001 - a setting plotnine cannot use: it is refused when the plot is drawn, which names it
+                    continue
             if isinstance(colours, dict):
                 continue
             have = sum(colour is not None for colour in list(colours)[:groups])
