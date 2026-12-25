@@ -38,7 +38,7 @@ All numbers of the monitor are PROVISIONAL in the sense that Eve may change them
 
 - Light: `scout`, `scribe`, a `panel-*` agent, a reviewer that only reads a diff.
 - Medium: a builder that runs its own tests and the linter.
-- Heavy: the full headless suite; the browser list or a big part of it (also the selected browser files of a merge and the map run); a running app (`shiny run`); a Quarto render; a picture recording.
+- Heavy: the full headless suite; the browser list or a big part of it (also the browser run before a merge and the map run); a running app (`shiny run`); a Quarto render; a picture recording.
 
 ## 4. The facts of the machine
 

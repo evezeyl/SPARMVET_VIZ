@@ -102,7 +102,7 @@ The `qa` preset, `_wait_shiny`, the selectors and the other pitfalls of the brow
 | Test scope | Command |
 |---|---|
 | Fast regression only | `pytest app/tests/test_filter_operators.py libs/connector/tests/ libs/viz_factory/tests/test_deco2_components.py -q` |
-| Before a merge | the headless suite and the selected browser files: `rules_verification_testing.md` section 8 |
+| Before a merge | `rules_verification_testing.md` section 8 |
 | Home Theater change (Phase 24+) | Both above + the app import of the commands above |
 
 ---
