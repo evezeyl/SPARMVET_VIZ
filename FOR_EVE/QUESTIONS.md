@@ -1473,6 +1473,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **569 (2026-12-25) Error bars past fixed limits (coordinator 66, choice 5).** Her point: the plot recipe has to allow for error bars that can go past 100 %, so the change belongs in the recipe. READING, flagged: this is choice A, error bars count as cut shapes and the figure is refused.
 
+**570 (2026-12-25) Largest data file (coordinator 94, part 1).** Her answer: A, 200 MB per file, as a setting that can be changed in the configuration, like the limits that already exist there. READING, flagged: it sits in the deployment file, next to the limits of the session import.
+
 
 
 
