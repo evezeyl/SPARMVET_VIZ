@@ -1483,6 +1483,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **574 (2026-12-25) A reversed axis with one free end (coordinator 69, part 2).** Her answer: A for now: the app keeps the normal meaning. She sees it as a pitfall of plotnine that belongs to recipe building in BLUEPRINT. READING, flagged: BLUEPRINT and the good-practice page tell the recipe maker about it.
 
+**575 (2026-12-25) Weights that a part of a figure ignores (coordinator 82).** Her answer: what the libraries cannot do in a scientifically correct way is either done correctly or not allowed. READING, flagged: this is choice A for now, a weight is refused for the summary point, the cumulative curve, the Q-Q comparison and the ellipse, with a message that says what works.
+
 
 
 
