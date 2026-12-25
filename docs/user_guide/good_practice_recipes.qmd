@@ -184,17 +184,6 @@ A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_di
 
 A column tied to `weight` counts in counts, histograms, densities, violins, boxplots and trend lines of the methods `lm` and `loess`. Quantile lines and the other methods of a trend line take no weight. A mean with error bars, an ECDF, a Q-Q plot, an ellipse, density contours, sina points and points coloured by density are calculated without a weight, so the app refuses the plot. It also refuses a weight that no layer uses, for example on points or columns alone. To show weighted numbers there, calculate them in a step of the table (for example the sum of value times weight and the sum of weight for each group) and plot the result without `weight`.
 
-## Write each setting once
-
-The app refuses a plot where a later setting would silently cancel an earlier one, and the message names both:
-
-- two scales of the same axis or legend (put all settings in one scale layer; the limits of `plotnine_lims` are the `limits` of a scale);
-- two ways of splitting into panels (`facet_by` and a facet layer of another column, or two facet layers: for rows and columns write one `modif_facet_grid`);
-- two coordinate systems (a zoom with `xlim` or `ylim` goes into the one coordinate, also `plotnine_coord_flip`);
-- both `color` and `colour`.
-
-A colour written in a layer beside a column tied to colour is fine: that layer has one colour. A plot may override what `plot_defaults` writes.
-
 ## Keep the lineage simple
 
 A simple lineage is easier to audit. The fewer steps and joins a column passes through, the easier it is to see where a removal reaches and what it changes.

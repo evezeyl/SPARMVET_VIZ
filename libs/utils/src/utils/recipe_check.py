@@ -42,7 +42,6 @@ import yaml
 
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
-from utils.double_settings import doubled_layers, doubled_spellings, lost_facet_by_of
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
@@ -1906,11 +1905,6 @@ class _Check:
                 self.add("PS08", f"{path}.layers[{index}]", message, suggestion, "A")
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
-        self.doubled(layers, f"{path}.layers")
-        for index, message, suggestion in lost_facet_by_of(plot):
-            self.add("PS11", f"{path}.layers[{index}]", message, suggestion)
-        for key in ("mapping", "labels", "guides"):
-            self.spellings(plot.get(key), f"{path}.{key}")
         mapping = plot.get("mapping")
         if isinstance(mapping, dict) and mapping.get("weight") is not None:
             self.smooth_weight(mapping["weight"], layers, path)
@@ -1945,18 +1939,6 @@ class _Check:
             where, name, _ = read[found]
             what = f"{name}: {what}"
             self.add("PS12", where, what if where.startswith(path) else f"in {path}, {what}", fix)
-
-    def doubled(self, layers: Any, path: str) -> None:
-        """PS11: a later setting of one list cancels an earlier one without a word (`utils.double_settings`; PROVISIONAL words)."""
-        if not isinstance(layers, list):
-            return
-        for index, message, suggestion in doubled_layers(layers):
-            self.add("PS11", f"{path}[{index}]", message, suggestion)
-        self.spellings(layers, path)
-
-    def spellings(self, value: Any, path: str) -> None:
-        for where, message, suggestion in doubled_spellings(value, path):
-            self.add("PS11", where, message, suggestion)
 
     def smooth_weight(self, column: Any, layers: Any, path: str) -> None:
         """PS10: the weight of the plot's mapping reaches a trend line that ignores it (FOR_EVE item 428; PROVISIONAL words): a smooth layer by its method, quantile lines always. The layers of
@@ -2094,7 +2076,6 @@ class _Check:
         if "layers" in defaults:
             if isinstance(defaults["layers"], list):
                 self.layers(defaults["layers"], "plot_defaults.layers", needs_geom=False, plot_engine=self.raw.get("plot_engine"))
-                self.doubled(defaults["layers"], "plot_defaults.layers")
             else:
                 self.add("PS03", "plot_defaults.layers", "layers is a list", "write layers: [{name: modif_theme_bw}]")
 

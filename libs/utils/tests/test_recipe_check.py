@@ -1270,26 +1270,6 @@ def test_other_plots_get_no_advice_about_lengths(layers, mapping):
 
 
 
-# -- PS11: a later setting that cancels an earlier one (item 576) -----------------------------------------------------------------
-def test_ps11_names_the_later_setting_of_one_list_and_leaves_an_override_of_plot_defaults():
-    def put(r):
-        plot = next(iter(next(iter(r["analysis_groups"].values()))["plots"].values()))
-        plot["mapping"] = {**plot["mapping"], "color": "a", "colour": "b", "facet_by": "g"}
-        plot["layers"] = [{"name": "plotnine_geom_point"}, {"name": "plotnine_coord_flip"}, {"name": "plotnine_coord_fixed"},
-                          {"name": "plotnine_facet_wrap", "params": {"facets": "h"}}]
-        r["plot_defaults"] = {"layers": [{"name": "plotnine_scale_x_log10"}, {"name": "plotnine_scale_x_sqrt"}]}
-
-    found = sorted(p.path for p in check_recipe(mutated(put)).problems if p.code == "PS11")
-    assert [path.split(".")[-1] for path in found] == ["layers[3]", "layers[4]", "mapping", "layers[2]"] and found[-1] == "plot_defaults.layers[2]", found
-
-    def override(r):
-        plot = next(iter(next(iter(r["analysis_groups"].values()))["plots"].values()))
-        plot["layers"] = [{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_x_log10"}]
-        r["plot_defaults"] = {"layers": [{"name": "plotnine_scale_x_sqrt"}]}
-
-    assert not [p for p in check_recipe(mutated(override)).problems if p.code == "PS11"]
-
-
 def test_ps12_refuses_a_weight_that_a_layer_would_leave_out():
     def put(layers):
         def change(r):
