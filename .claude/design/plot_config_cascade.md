@@ -48,6 +48,8 @@ Each entry carries the field `plotnine`: `exact` (the plotnine object, nothing c
 
 Built, by a run of the registry on 2026-12-20: 263 components, 263 schemas; `plotnine` field: exact 196, modified 46, own 21; every one has the engine `python-plotnine`.
 
+A name that a component does not take is refused, never dropped: by the checker (PS04) and by the draw, with "did you mean". This includes the components of this library that read their parameters themselves (`step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller`, `step_theme_legend_position`, `modif_stat_identity`; their schema says `allow_extra_params: False`, `arguments.closed_own_arguments`); the four facet settings also take `value` for their one setting. Test: `libs/viz_factory/tests/test_own_component_names.py`.
+
 ### 2.3 Names
 
 DECIDED and BUILT with the `from:` change (D-1517, one migration of every recipe):
@@ -150,10 +152,10 @@ Palette names come from `_BUILTIN_PALETTES` (`viz_factory.py:167`: `sparmvet_bra
 |---|---|
 | a deployment or built-in palette (the registry) | plotnine's `scale_fill_manual` / `scale_color_manual` with its list |
 | `viridis`, `plasma`, `magma`, `inferno`, `cividis` | plotnine's `scale_*_cmap_d` for a discrete column or `scale_*_cmap` for a numeric one, chosen from the dtype of the mapped column (plotnine has no `scale_*_viridis_*`: `viz_factory.py:499-513`) |
-| any other name | plotnine's `scale_*_brewer` (plotnine wraps ColorBrewer) |
+| a ColorBrewer name (sequential, qualitative or diverging) | plotnine's `scale_*_brewer` with the kind of the name (`false_plot.brewer_type`): without it plotnine looks every name up as sequential |
 | a name unknown to all three | a warning that lists the valid deployment palette names |
 
-Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a fill or colour scale layer (family `scale`, `scale_aesthetic`) is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; a continuous brewer (`distiller`) is only a fallback idea in the code comment, not a rule.
+Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a fill or colour scale layer (family `scale`, `scale_aesthetic`) is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; A registry palette or a ColorBrewer name on a column of numbers, and any named palette on dates, times or durations, cannot colour it: a palette written in the plot is refused with what works, a palette of `plot_defaults` is left off that column with a warning (viridis, or a `plotnine_scale_*_distiller` layer, for numbers). A colour scale with a fixed number of colours (ColorBrewer, the registry, `scale_*_manual` with a list) and a column with more groups: the plot draws, the groups without a colour are in the colour of a missing value, and a warning says how many (`false_plot.groups_without_a_colour`). Test: `test_named_palettes.py`.
 
 ## 6. Themes, axis text, titles
 
@@ -206,6 +208,8 @@ Before the draw, the factory checks the mapping: an aesthetic (`x`, `y`, `fill`,
 
 
 A plot is drawn by `draw_checked` (`checked_plot.py:326`): the factory builds a `CheckedPlot` (`:298`) whose build is tried part by part (`PlotContext`, `Step`), so that a failure names the plot, the part and what to do, in the same words in HOME and in the export (one error form, `errors.plot_failure`; ADR-106 V7, D-0050). A warning of the draw (a missing font, points left out of a curve) is collected (`plot_warnings`, `:341`) and shown to the user; the export collects the warnings of the pictures it draws into its record, shown in HOME or not (D-0269). A figure that cannot be drawn shows its error in its own place and never another picture.
+
+Two things plotnine or matplotlib can only stop with an unreadable error are told in words: dashes (`linetype`, tied or written) on a shape that draws no outline, where the legend has no line to draw them on (bar, column, histogram, rectangle, tile, polygon and counts in cells; the plot is rendered once more inside the checked draw when its recipe names `linetype`, because matplotlib finds it only then), and `path_effects` of `plotnine_geom_text` and `plotnine_geom_label`, which takes drawing objects that a recipe cannot write (`REFUSED_PARAMETERS`, also refused by the checker). Test: `test_plain_words_for_technical_errors.py`.
 
 A component that cannot act fails with `CannotAct(what, fix)` and the factory adds the plot and the layer: an element without `target`, a guide without `mapping` (and `step_guide_nrow`, `step_guide_ncol`, `step_guide_title` without their value), a position with no layer before it, `plotnine_annotate` without `geom`, and a plot entry key that is not part of the format (`theem: modif_theme_bw`). The error names the plot, the layer by its place in the author's `layers:` list (a default layer by where it came from, for example `built-in layer (plotnine_coord_cartesian)`), and how to fix it; the record (`pipeline_error`: who fixes it, where it is shown) and the fix alone (`tip`) travel with it. plotnine builds lazily, so a wrong value is found at the draw: `VizFactory.render` returns a `CheckedPlot`, and when drawing fails it draws again layer by layer to find the layer and the parameter; a plot that draws is drawn once.
 

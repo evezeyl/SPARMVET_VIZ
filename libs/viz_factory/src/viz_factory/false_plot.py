@@ -2,8 +2,8 @@
 """A plot that would show something the data does not say is refused and named.
 
 # @deps
-# provides: class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
+# provides: function:brewer_type, function:groups_without_a_colour, class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, libs/utils/src/utils/weight_use.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
 # @end_deps
@@ -36,12 +36,15 @@ transformation of its scale; a bar that was whole and has no edge after the limi
 from __future__ import annotations
 
 import datetime
+import importlib
+import warnings
 from typing import Iterator, Optional
 
 import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.weight_use import ignored_weights
 from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
 
 from viz_factory.axis_limits import OneEnd, in_words, without_a_place
@@ -162,6 +165,77 @@ def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> list:
         said.append(f"{int(empty.sum()):,} of {len(df):,} rows have no weight in '{column}': the loess line is fitted without them and is drawn only over "
                     "the x values of the other rows. The other layers of the plot still show these rows.")
     return said
+
+
+def brewer_type(name) -> Optional[str]:
+    """The kind of a ColorBrewer palette ('seq', 'qual' or 'div'), None for a name that is none: plotnine finds a name only with its kind."""
+    from mizani.palettes import brewer_pal
+    for kind in ("seq", "qual", "div"):
+        try:
+            brewer_pal(kind, name)
+        except (AttributeError, KeyError, ValueError):   # mizani says AttributeError for a name of another kind
+            continue
+        return kind
+    return None
+
+
+def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_name) -> list:
+    """What to tell when a colour scale with a fixed number of colours (a ColorBrewer palette, a list of colours) has fewer than the column has
+    groups: plotnine gives the groups after the last colour one grey, without a word to the user. PROVISIONAL words. A list that names its values
+    (`{a: red}`) is not judged here."""
+    from plotnine.scales.scale_discrete import scale_discrete
+    said = []
+    for scale in scales:
+        if not isinstance(scale, scale_discrete) or "identity" in type(scale).__name__:
+            continue
+        for ae in ("fill", "color", "colour"):
+            column = mapping.get(ae)
+            if ae.replace("colour", "color") not in scale.aesthetics or column not in df.columns:
+                continue
+            values = df[column]
+            if isinstance(scale.limits, (list, tuple)):
+                groups = sum(value is not None for value in scale.limits)
+            elif not scale.drop and isinstance(values.dtype, pd.CategoricalDtype):
+                groups = len(values.cat.categories)
+            else:
+                groups = values.nunique()
+            with warnings.catch_warnings():   # plotnine's own warning goes to the console only; ours says it to the user
+                warnings.simplefilter("ignore")
+                try:
+                    colours = scale.palette(groups)
+                except Exception:   # noqa: BLE001 - a setting plotnine cannot use: it is refused when the plot is drawn, which names it
+                    continue
+            if isinstance(colours, dict):
+                continue
+            have = sum(colour is not None for colour in list(colours)[:groups])
+            if have >= groups:
+                continue
+            what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {ae} scale"
+            without = scale.na_value
+            drawn = "are not visible" if without is None or str(without).lower() == "none" else (
+                "are drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without))
+                + "), so colour does not tell them apart")
+            said.append(f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {groups} groups. Groups with no colour of "
+                        f"their own: {groups - have}. They {drawn}.")
+    return said
+
+
+def install_weight_copies() -> None:
+    """Densities and violins with a weight that is not a whole number: plotnine hands statsmodels a read-only view of the column, and statsmodels
+    divides it in place ("output array is read-only"). The library gets an array of its own; the numbers are not changed otherwise."""
+    # the modules: `plotnine.stats` holds the classes of the same names
+    stat_density = importlib.import_module("plotnine.stats.stat_density")
+    stat_ydensity = importlib.import_module("plotnine.stats.stat_ydensity")
+    original = stat_density.compute_density
+    if getattr(original, "_copies_weight", False):
+        return
+
+    def compute_density(x, weight, range, params):   # noqa: A002 - plotnine's own parameter names
+        return original(x, None if weight is None else np.array(weight, dtype=float), range, params)
+
+    compute_density._copies_weight = True
+    stat_density.compute_density = compute_density
+    stat_ydensity.compute_density = compute_density
 
 
 def weigh_the_trend_line(lay) -> None:
@@ -402,6 +476,10 @@ class Watch:
     @staticmethod
     def ignored_weight(layers) -> None:
         from plotnine import stat_quantile
+        weighted = [(index, lay) for index, lay in enumerate(layers) if lay.mapping.get("weight") is not None]
+        for found, what, fix in ignored_weights([type(lay.stat).__name__.split("_", 1)[1] for _, lay in weighted],
+                                                weighted[0][1].mapping["weight"] if weighted else None):
+            raise FalsePlot(what, fix, layer_index=weighted[found][0])
         for index, lay in enumerate(layers):
             column = lay.mapping.get("weight")
             if isinstance(lay.stat, stat_quantile) and column is not None:
