@@ -1405,6 +1405,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **535 (2026-12-25) The Claude helper, a sheet line and the recipe that no longer agree (coordinator 84, point 1).** Her answer: neither of the two proposals (send it marked, or hold it back). The note and the recipe belong to one chain of consequences: when one changes, the other has to change. Claude must keep them consistent: it asks what to do, or it makes the changes that belong to the chain. Marking a line as out of date is not enough. READING, flagged: Claude's changes are shown as a proposal and nothing changes without Apply, the sheet lines included; it holds in both directions; after a change made by hand in the forms, Claude raises it at the next question.
 
+**536 (2026-12-25) Chains of consequences in a recipe.** Her order: a short design is made. It is as automatic as possible and has a way to add what was missed before. She expects Claude, with its reasoning, to find associations and chains of consequences itself. The starting points discussed: values written once in the recipe and reused (also in the texts under figures), links computed by the app, links declared by a person, checks that the two agree; Claude proposes the changes and nothing changes without Apply.
+
 
 
 
