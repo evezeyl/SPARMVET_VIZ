@@ -105,7 +105,7 @@ class _Figure:
         for _, _, _, name, params in self.layers:
             computed |= set(creates.get(name) or ())
             if isinstance(params.get("stat"), str):
-                computed |= set(creates.get(f"plotnine_stat_{params['stat'].removeprefix('stat_')}") or ())
+                computed |= set(creates.get(f"plotnine_stat_{params['stat'].split('stat_')[-1]}") or ())
         self.shown = {a for a in self.mapping if a in _LEGEND} | computed     # the aesthetics a legend can show
         self.geoms = [entry for entry in self.layers if is_family(entry[3], "geom", "stat")]
 
@@ -199,7 +199,7 @@ def _facets(figure: _Figure) -> None:
     winner = _one_slot(figure, facets, "the split into panels")
     for setting in _FACET_SETTINGS:
         _one_slot(figure, [figure.writing(tier, path, words, (name, params)) for tier, path, words, name, params in figure.layers
-                           if plotnine_name_of(name) == setting], f"the {setting.removeprefix('facet_')} of the panels")
+                           if plotnine_name_of(name) == setting], f"the {setting.split('_', 1)[1]} of the panels")
     column = figure.facet_by
     # a facet layer of the plot replaces facet_by; a default one does not (the panels of facet_by are written over it)
     if isinstance(column, str) and column and winner is not None and winner.tier == _PLOT and column not in _split_by(winner.value[1]):
@@ -223,7 +223,7 @@ def _positions(figure: _Figure) -> None:
             elif plotnine_name_of(name) == "geom_jitter":
                 writings.append(figure.writing(tier, path, f"the jitter of {words}", ("position", "jitter")))
         elif is_family(name, "position") and geom is not None:
-            kind = plotnine_name_of(name).removeprefix("position_")
+            kind = plotnine_name_of(name).split("_", 1)[1]
             if params or not writings or writings[-1].value[1] != kind:
                 writings.append(figure.writing(tier, path, words, (name, params)))
     for geom, found in groups:
@@ -259,7 +259,7 @@ def _guide_events(figure: _Figure) -> Dict[str, List[_Guide]]:
             add(target, tier, path, words, True, {})
         elif plain in ("guide_legend", "guide_colorbar", "guide_colourbar"):
             settings = {k: v for k, v in params.items() if k in _GUIDE_SETTINGS and v is not None}
-            add(target, tier, path, words, False, {"kind": _KINDS[plain.removeprefix("guide_")], **settings})
+            add(target, tier, path, words, False, {"kind": _KINDS[plain.split("_", 1)[1]], **settings})
         elif plain in _SHORTCUT:
             key = _SHORTCUT[plain]
             value = params.get(key, params.get("value", _SHORTCUT_ABSENT.get(key)))

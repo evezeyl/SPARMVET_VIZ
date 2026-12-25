@@ -14,7 +14,7 @@ from app.tests.test_every_recipe_follows_the_spec import GALLERY, GALLERY_RECIPE
 from utils.plot_settings import setting_advices
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import load_recipe
-from utils.table_keys import find_data_analysis_recipes
+from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes
 
 CATALOGS = checker_catalogs()
 BASE = {"x": "g", "y": "v", "fill": "h", "color": "h"}
