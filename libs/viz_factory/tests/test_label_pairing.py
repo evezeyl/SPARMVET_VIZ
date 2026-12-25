@@ -29,7 +29,6 @@ def test_wrong_capital_and_missing_label_are_reported_with_the_pairing():
 
 @pytest.mark.parametrize("scales", [
     [scale({"r": "Resistant", "s": "Susceptible"})],
-    [scale(["Resistant", "Susceptible"])],                                  # a list is paired by place, not by name
     [scale({"r": "Resistant"}, breaks=["r"])],                              # the value without a label is not in the legend
     [scale({"r": "Resistant", "s": "S", "i": "I"}, limits=["r", "i", "s"])],   # a value the limits add to the legend
     [scale({"R": "x"}), scale({"r": "Resistant", "s": "S"})],               # plotnine keeps the last scale of an aesthetic

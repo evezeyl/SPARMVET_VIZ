@@ -9,7 +9,7 @@ from utils.component_names import scale_aesthetic
 SHOWN = 8   # pairs or names written in one message
 
 # @deps
-# provides: function:unpaired_labels
+# provides: function:unpaired_labels, function:scale_values
 # consumes: libs/utils/src/utils/component_names.py
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/tests/test_label_pairing.py
 # @end_deps
@@ -34,6 +34,11 @@ def _values(df, columns: list) -> list:
             return []
         values.extend(v for v in df[column].dropna().unique().tolist() if v not in values)
     return sorted(values, key=str)
+
+
+def scale_values(df, mapping: dict, aesthetic: str) -> list:
+    """The values of the data that the discrete scale of `aesthetic` shows, sorted as plotnine sorts text; empty for numbers and dates."""
+    return _values(df, _columns(aesthetic, mapping, []))
 
 
 def _kind(value) -> str:

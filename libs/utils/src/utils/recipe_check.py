@@ -43,6 +43,7 @@ import yaml
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
 from utils.plot_settings import setting_advices
+from utils.scale_labels import label_list_refusal
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
@@ -2016,6 +2017,9 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
+            listed = label_list_refusal(name, params) if isinstance(params, dict) else None
+            if listed:   # FOR_EVE item 557
+                self.add("PS04", f"{where}.params.labels", listed[0], listed[1])
             if isinstance(params, dict) and params.get("fun_data") == "mean_se":
                 # PS09: the standard error of plotnine is kept as it is, and said (D-0278 point 2; PROVISIONAL words)
                 self.add("PS09", f"{where}.params.fun_data", "mean_se computes the standard deviation dividing by n instead of n minus 1, so its error bar is shorter "

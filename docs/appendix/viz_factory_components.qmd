@@ -308,6 +308,10 @@ Automatically calculates and plots mean, median, or custom summaries without pre
 
 ## 4. Scales (Colors & Axes)
 
+**Names for the values (`labels`).** Write which name belongs to which value: `labels: {R: Resistant, S: Susceptible}`. A plain list of names is refused, because it
+does not say which value each name belongs to: a new value in the data would move the names to other values. A list is read only beside `breaks` of the same length,
+where the two lists pair the values and the names in the recipe itself. This holds for every scale that takes `labels`.
+
 Scales translate your raw data categories into physical attributes like hex colors or axis limits.
 
 ### `plotnine_scale_color_manual` (Custom Target Colors)
