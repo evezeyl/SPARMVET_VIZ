@@ -1431,6 +1431,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **548 (2026-12-25) Figure remarks, the name of the key.** Her answer: `figure_remarks`, beside `figure_caption` (changes the name `remarks` of item 543).
 
+**549 (2026-12-25) Figure remarks, the text file beside an exported picture (coordinator 88, choice 5).** Her answer: A, the file holds each audit step that changes the figure with its reason and what it removed. The app is responsible for providing the information; the user is responsible for what is sent on.
+
 
 
 
