@@ -5,7 +5,8 @@ theme: modif_theme_light
 layers:
 - name: plotnine_geom_col
   params: {}
-# Three lines under each bar: linespacing (plotnine's element_text) gives them room.
+# Four lines under each bar, the share on a line of its own so that a bar's text does not run into the next in a narrow window:
+# linespacing (plotnine's element_text) gives them room.
 - name: step_theme_custom
   params:
     plot_caption:

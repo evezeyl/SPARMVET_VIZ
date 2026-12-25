@@ -46,7 +46,7 @@ def test_the_label_of_the_multidrug_figure_rounds_an_exact_half_away_from_zero()
     steps = _recipe()["joins"]["ResFinder_with_metadata"]["tier3"]["predicted_mdr_per_country"]["steps"]
     made = _run(table, steps)
     label = made.filter(pl.col("predicted_mdr") == "Yes")["group_label"].item()
-    assert label.startswith("Norway\n1 of 16 predicted MDR\n(6.3%, 95% CI "), label
+    assert label.startswith("Norway\n1 of 16 predicted MDR\n6.3%\n(95% CI "), label
     assert label == reference.sample_counts_table("predicted_mdr_by_country", table)["group_label"][-1]
 
 

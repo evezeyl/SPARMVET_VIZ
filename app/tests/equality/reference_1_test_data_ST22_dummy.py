@@ -331,7 +331,7 @@ def sample_counts_table(plot_id: str, table: pl.DataFrame) -> pl.DataFrame:
 
     The predicted MDR plots: a sample with no country (source) is its own group "no country" ("no source"); ONE row per sample (the first line of the sample: the flag is the same on every
     line); the samples counted by group and flag; n = the samples of the group, k = those that are predicted multidrug-resistant; the 95% Wilson interval of k/n (z = 1.96);
-    the text of the bar "<group>\\n<k> of <n> predicted MDR\\n(<share>%, 95% CI <low>-<high>%)", shares with one decimal (an exact half up); sorted by group, then No before Yes.
+    the text of the bar "<group>\\n<k> of <n> predicted MDR\\n<share>%\\n(95% CI <low>-<high>%)", shares with one decimal (an exact half up); sorted by group, then No before Yes.
     The plasmid plot: a missing plasmid name is "no plasmid hit", a missing country "no country"; n = the samples of the country (a missing sample_id counts as one);
     the samples that have each plasmid type, counted once; the title of the panel "<country> (<n> samples)"; sorted by country, then plasmid type.
     """
@@ -359,7 +359,7 @@ def sample_counts_table(plot_id: str, table: pl.DataFrame) -> pl.DataFrame:
             spread = 1.96 * math.sqrt(p * (1 - p) / size + z2 / (4 * size ** 2))
             low = ((p + z2 / (2 * size) - spread) / (1 + z2 / size)) * 100
             high = ((p + z2 / (2 * size) + spread) / (1 + z2 / size)) * 100
-            label = f"{group}\n{k} of {size} predicted MDR\n({_one_decimal(k * 100 / size)}%, 95% CI {_one_decimal(low)}-{_one_decimal(high)}%)"
+            label = f"{group}\n{k} of {size} predicted MDR\n{_one_decimal(k * 100 / size)}%\n(95% CI {_one_decimal(low)}-{_one_decimal(high)}%)"
             out.append((group, flag, n, size, k, low, high, label))
         schema = {column: pl.String, "predicted_mdr": pl.String, "n_samples": pl.UInt32, "group_n": pl.UInt32, "group_k": pl.UInt32,
                   "share_low": pl.Float64, "share_high": pl.Float64, "group_label": pl.String}

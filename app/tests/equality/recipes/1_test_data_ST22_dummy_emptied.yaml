@@ -942,7 +942,7 @@ joins:
         - action: polars_with_columns
           comment: 'The text of the bar: the country, then k of n with the share and its interval (one decimal, an exact half away from zero).'
           named_exprs:
-            group_label: pl.format('{}\n{} of {} predicted MDR\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(1, mode='half_away_from_zero'), pl.col('share_low').round(1, mode='half_away_from_zero'), pl.col('share_high').round(1, mode='half_away_from_zero'))
+            group_label: pl.format('{}\n{} of {} predicted MDR\n{}%\n(95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(1, mode='half_away_from_zero'), pl.col('share_low').round(1, mode='half_away_from_zero'), pl.col('share_high').round(1, mode='half_away_from_zero'))
         - action: polars_sort
           comment: 'The groups are not ranked: alphabetical order of the country, No before Yes.'
           by:
@@ -986,7 +986,7 @@ joins:
         - action: polars_with_columns
           comment: 'The text of the bar: the source, then k of n with the share and its interval (one decimal, an exact half away from zero).'
           named_exprs:
-            group_label: pl.format('{}\n{} of {} predicted MDR\n({}%, 95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(1, mode='half_away_from_zero'), pl.col('share_low').round(1, mode='half_away_from_zero'), pl.col('share_high').round(1, mode='half_away_from_zero'))
+            group_label: pl.format('{}\n{} of {} predicted MDR\n{}%\n(95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(1, mode='half_away_from_zero'), pl.col('share_low').round(1, mode='half_away_from_zero'), pl.col('share_high').round(1, mode='half_away_from_zero'))
         - action: polars_sort
           comment: 'The groups are not ranked: alphabetical order of the source, No before Yes.'
           by:

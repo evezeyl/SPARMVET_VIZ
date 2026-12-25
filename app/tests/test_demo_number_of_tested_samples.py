@@ -10,6 +10,9 @@ import contextlib
 import io
 from pathlib import Path
 
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import polars as pl
 import pytest
 import yaml
@@ -18,6 +21,8 @@ import transformer.actions  # noqa: F401  (loads the registry)
 from app.modules.audit_run import run_audit
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
+from app.shared.build import draw_plot
+from app.shared.engines import PlotEngines
 from transformer.data_assembler import DataAssembler
 from utils import remove_from_all as rfa
 from utils.audit_copy import add_step, start_audit
@@ -148,3 +153,24 @@ def test_a_list_with_two_lines_for_a_sample_gives_one_line_per_hit():
     table = _quiet(lambda: DataAssembler({"MLST": mlst.lazy(), "PlasmidFinder": plasmid.lazy(), "metadata_schema": meta.lazy()}, recipe_id="t", join_id="t")
                    .assemble(steps).collect())
     assert table.select("sample_id", "plasmid_name", "status").rows() == [("a", "IncX", "Detected"), ("b", None, "no hit")]
+
+
+# the export default (8 x 5 inches) and the plot area of HOME in a window about 1100 pixels wide (700 x 440 pixels at 96 per inch)
+SIZES = {"export_8x5": (8.0, 5.0, 100), "home_700px": (700 / 96, 440 / 96, 96)}
+
+
+@pytest.mark.parametrize("plot", ["predicted_mdr_by_country", "predicted_mdr_by_source"])
+@pytest.mark.parametrize("size", SIZES)
+def test_the_text_under_a_multidrug_bar_does_not_run_into_the_next(demo, plot, size):
+    """With one decimal the line "(15.4%, 95% CI 4.3-42.2%)" ran into its neighbour in a narrow window: the share has a line of its own."""
+    width, height, dpi = SIZES[size]
+    figure = _quiet(draw_plot, PlotEngines(), demo.loaded.raw, plot, demo.opened(plot).lazy())
+    figure.set_size_inches(width, height)
+    _quiet(figure.savefig, io.BytesIO(), format="png", dpi=dpi)
+    figure.set_dpi(dpi)
+    renderer = figure.canvas.get_renderer()
+    boxes = sorted((label.get_window_extent(renderer) for axes in figure.axes for label in axes.get_xticklabels() if label.get_text()),
+                   key=lambda box: box.x0)
+    plt.close(figure)
+    assert len(boxes) == 3, "one text under each of the three bars"
+    assert all(left.x1 < right.x0 for left, right in zip(boxes, boxes[1:])), [(round(b.x0), round(b.x1)) for b in boxes]
