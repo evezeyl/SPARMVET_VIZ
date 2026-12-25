@@ -15,19 +15,22 @@ Pure: no Shiny. Consumed by: app/handlers/example_data_handlers.py (the question
 PROVISIONAL (the builder's): every sentence; the reading of "first run" above; "Replace it" holds for the template while it stays chosen in the view.
 
 # @deps
-# provides: class:ExampleTaken, function:take_example_data, function:copy_listed, function:session_on_listing, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION, constant:QUESTION_CONTINUE_ONLY, function:can_replace
-# consumes: app/modules/session_data.py (put, session_files_of_register), app/modules/orchestrator.py (example_data_of, intake_dir, set_session_files), app/modules/session_register.py (SOURCE_EXAMPLE), libs/utils/src/utils/table_keys.py (dataset_file_hashes)
+# provides: class:ExampleTaken, function:take_example_data, function:copy_listed, function:session_on_listing, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION, constant:QUESTION_CONTINUE_ONLY, function:can_replace, function:has_example_data, function:made_on_earlier_example
+# consumes: app/modules/session_data.py (put, session_files_of_register), libs/utils/src/utils/id_completion.py (METADATA_ID), app/modules/orchestrator.py (example_data_of, intake_dir, set_session_files), app/modules/session_register.py (SOURCE_EXAMPLE), libs/utils/src/utils/table_keys.py (dataset_file_hashes)
 # consumed_by: app/handlers/example_data_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/modules/pipeline_data.py, app/tests/test_example_data_session.py
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0966, D-0967)
 # @end_deps
 """
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.modules import session_data
-from app.modules.session_register import SOURCE_EXAMPLE
+from app.modules.session_register import SOURCE_EXAMPLE, current_metadata
+from utils.id_completion import METADATA_ID
+from utils.table_keys import dataset_file_hashes
 
 # PROPOSED words of the design page (`session_workspace.md` section 1), PROVISIONAL
 QUESTION = "This session uses example data from the template. It is not your own data. Replace it or continue."
@@ -52,6 +55,45 @@ class ExampleTaken:
 
 def _example(orchestrator, recipe_id: str):
     return orchestrator.example_data_of(recipe_id)
+
+
+def has_example_data(orchestrator, recipe_id: str) -> bool:
+    """True when the template has example data a session can take: its example-data file lists at least one file that can be used."""
+    return orchestrator.example_data_file(recipe_id).is_file() and bool(_example(orchestrator, recipe_id).usable_entries)
+
+
+@functools.lru_cache(maxsize=256)
+def _hash_of(path: str, size: int, mtime_ns: int, ctime_ns: int, inode: int) -> str:
+    """The content hash of a file, read once while the file is untouched: the other arguments are its stamp and only key the memory."""
+    return dataset_file_hashes({"file": path})["file"]
+
+
+def _content_now(path) -> str:
+    """The content hash of a listed file as it is now, "" when it cannot be read."""
+    try:
+        stat = Path(path).stat()
+        return _hash_of(str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
+    except OSError:
+        return ""
+
+
+def made_on_earlier_example(register: dict, example) -> bool:
+    """True when a file the session copied from the example data differs, by content, from the file the example data (`utils.example_data.ExampleData`, read now) lists for that
+    table: changed, no longer there or no longer listed. The hash of the session's copy is the one its register holds. A file the user uploaded is never compared. An
+    example-data file that cannot be read says nothing, so nothing is marked."""
+    if example.found and example.problems and not example.entries:
+        return False
+    records = dict((register.get("main_data") or {}).get("files") or {})
+    metadata = current_metadata(register)
+    if metadata is not None:
+        records[METADATA_ID] = metadata
+    for table, record in records.items():
+        if record.get("source") != SOURCE_EXAMPLE:
+            continue
+        entry = example.entries.get(table)
+        if entry is None or not entry.usable or _content_now(entry.path) != record.get("sha256"):
+            return True
+    return False
 
 
 def take_example_data(orchestrator, recipe_id: str) -> ExampleTaken:
@@ -102,7 +144,6 @@ def session_on_listing(session_manager, recipe_id: str, example, content_sha256:
         return None
     if not example.found or example.problems or example.unlisted or not example.entries or any(not e.usable for e in example.entries.values()):
         return None
-    from utils.table_keys import dataset_file_hashes
     hashes = dataset_file_hashes({t: e.path for t, e in example.entries.items()})
     register = session_manager.find_session(recipe_id, {t: {"path": str(e.path), "sha256": hashes[t]} for t, e in example.entries.items()}, content_sha256)
     if register is None or not holds_all_copies(register):

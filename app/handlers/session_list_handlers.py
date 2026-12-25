@@ -2,14 +2,14 @@
 
 @deps
 provides: function:define_server, output:session_list_ui, input:session_list_choice
-consumes: app/modules/session_choice.py (pending, row_lines, words), app/modules/orchestrator.py (choose_new_session, forget_chosen, example_offer), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger (reactive value of server.py) is handed in
+consumes: app/modules/session_choice.py (pending, row_lines, new_session_words, intro_words, words), app/modules/example_data_use.py (can_replace, has_example_data), app/modules/orchestrator.py (choose_new_session, forget_chosen, example_offer), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger (reactive value of server.py) is handed in
 consumed_by: app/src/server.py, app/src/ui.py (the output slot); the click "Continue this session" is acted on by app/handlers/session_handlers.py (the Restore of the session panel)
 doc: .claude/knowledge/decision_ledger.md (D-1058), .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md (14)
 @end_deps
 
 When the user chooses a template and sessions of it exist, the theater shows a plain list of them above everything else: for each, "Continue this session" (the Restore of the session panel:
-the session's own data, its own copy of the template, its audit; `session_handlers`) and, once, "Start a new session with data I choose" (the tables wait for the user's upload, or the example
-data question follows for a template that has example data). Nothing is loaded before the user clicks.
+the session's own data, its own copy of the template, its audit; `session_handlers`) and, once, the button for a new session (`session_choice.new_session_words`: the tables wait for the user's
+upload, or the example data question follows for a template that has example data; no button where there is neither). Nothing is loaded before the user clicks.
 
 Reactive rules (ui_implementation_contract.md section 14): the render only reads (R1); it mounts buttons but reads no answer of them (R4); a click is ONE input with the template id, the
 session and a time stamp (`Shiny.setInputValue`, priority event), so a button drawn again neither repeats nor loses a click; the effects write only on a new click (R3). The choice "start a
@@ -21,7 +21,7 @@ import json
 
 from shiny import reactive, render, ui
 
-from app.modules.example_data_use import can_replace
+from app.modules.example_data_use import can_replace, has_example_data
 from app.modules import session_choice as sc
 from app.modules.session_choice import nothing_loaded_words
 from utils.errors import SPARMVET_Error
@@ -40,24 +40,25 @@ def choice_js(recipe_id: str, action: str, session_id: str = "") -> str:
             "{priority: 'event'});")
 
 
-def list_ui(recipe_id: str, rows: list, not_openable: int):
-    """The list (PROVISIONAL words): the title, one sentence, one block per session with its button, the button for a new session."""
+def list_ui(recipe_id: str, rows: list, not_openable: int, new_words: str | None):
+    """The list (PROVISIONAL words): the title, one sentence, one block per session with its button, and the button for a new session in the words given (None: no button)."""
     blocks = []
     for n, row in enumerate(rows):
         lines = sc.row_lines(row)
-        mark = [ui.tags.div(lines[-1], class_="spv-text-sm", style="font-weight: 600;")] if row.older_template else []
-        body = [ui.tags.div(lines[0], style="font-weight: 600;")] + [ui.tags.div(t, class_="spv-text-sm") for t in lines[1:(-1 if row.older_template else None)]] + mark
+        first_mark = len(lines) - row.older_template - row.older_example      # the marks are the last lines of a row
+        body = [ui.tags.div(lines[0], style="font-weight: 600;")] + [ui.tags.div(t, class_="spv-text-sm") for t in lines[1:first_mark]]
+        body += [ui.tags.div(t, class_="spv-text-sm", style="font-weight: 600;") for t in lines[first_mark:]]
         blocks.append(ui.div(
             *body,
             ui.tags.button(sc.CONTINUE_WORDS, type="button", id=f"session_list_continue_{n}", class_="btn btn-primary btn-sm mt-1 spv-session-list-continue",
                            onclick=choice_js(recipe_id, CONTINUE, row.session_id)),
             class_="spv-session-list-row p-2 mb-2", style="border: 1px solid #dee2e6; border-radius: 6px;"))
     extra = [ui.tags.div(sc.NOT_OPENABLE.format(n=not_openable), class_="spv-text-sm mb-2")] if not_openable else []
+    new = [] if new_words is None else [ui.tags.button(new_words, type="button", id="session_list_new", class_="btn btn-outline-secondary btn-sm", onclick=choice_js(recipe_id, NEW))]
     return ui.div(
         ui.tags.div(sc.TITLE, style="font-weight: 700;"),
-        ui.tags.div(sc.INTRO, class_="spv-text-sm mb-2"),
-        *blocks, *extra,
-        ui.tags.button(sc.NEW_WORDS, type="button", id="session_list_new", class_="btn btn-outline-secondary btn-sm", onclick=choice_js(recipe_id, NEW)),
+        ui.tags.div(sc.intro_words(new_words), class_="spv-text-sm mb-2"),
+        *blocks, *extra, *new,
         id="home_session_list", class_="spv-panel m-2 p-2", role="region", **{"aria-label": sc.TITLE}, style="font-size: 0.8rem; background: #ffffff;")
 
 
@@ -90,12 +91,13 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         rows, not_openable = sc.pending(session_manager, orchestrator, recipe_id, _enabled())
         if not rows:
             return ui.div()
-        return list_ui(recipe_id, rows, not_openable)
+        data_upload = orchestrator.uploads.data
+        return list_ui(recipe_id, rows, not_openable, sc.new_session_words(data_upload or has_example_data(orchestrator, recipe_id), data_upload))
 
     @reactive.Effect
     @reactive.event(lambda: safe_input(input, CHOICE_ID, None), ignore_none=True)
     def _choice():
-        """"Start a new session with data I choose": the list goes, the tables wait for the user's files (D-0764). "Continue this session" is acted on by the Restore (`session_handlers`)."""
+        """The button for a new session: the list goes, the tables wait for the user's files or for the answer to the example data question (D-0764). "Continue this session" is acted on by the Restore (`session_handlers`)."""
         answer = safe_input(input, CHOICE_ID, None) or {}
         if not isinstance(answer, dict) or answer.get("action") != NEW or answer.get("at") == _handled["at"]:
             return

@@ -178,7 +178,7 @@ A recipe names no data file (D-0967). `source.type` stays and gives the format (
 
 ### 5.2 Choosing a template loads nothing (D-1057, D-1058)
 
-Choosing a template never opens a session and loads no data. The sessions of the template are listed, each with "Continue this session", and one button "Start a new session with data I choose". HOME never reopens a session by itself (D-0950; D-0735 and D-0723 are overtaken). See section 9. A template with no example-data file (the cgMLST pair template `cgmlst_hamming`) shows its tables waiting for their files until the user uploads or chooses data (D-0764; D-1057).
+Choosing a template never opens a session and loads no data. The sessions of the template are listed, each with "Continue this session", and one button for a new session: "Start a new session with data I choose" where data can be uploaded; "Start a new session" where it cannot and the template has example data; no button where there is neither (items 594, words PROVISIONAL). A session made from example data whose files differ, by content, from the files listed now is marked "Made with earlier example data" (item 595, words PROVISIONAL; `example_data_use.made_on_earlier_example`; an uploaded file is never compared). HOME never reopens a session by itself (D-0950; D-0735 and D-0723 are overtaken). See section 9. A template with no example-data file (the cgMLST pair template `cgmlst_hamming`) shows its tables waiting for their files until the user uploads or chooses data (D-0764; D-1057).
 
 ### 5.3 Uploads (Data Import)
 
