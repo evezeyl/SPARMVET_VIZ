@@ -72,14 +72,14 @@ def expected(tmp_path_factory):
     kept = table.filter(pl.col("identity") < threshold).height
     assert 0 < kept < table.height, "the walk needs a value that removes some rows and keeps others"
     # The step added at T1 of ResFinder (stage 4) is not the same as the condition on the plot's table: the plot's table is built again from what the step leaves, and the recipe
-    # completes it to one line for each sample and gene that are left (step_complete), with one more gene "no AMR gene" when a sample has no antimicrobial gene left. Counted here from
-    # the ResFinder table, without the recipe's own joins and steps.
+    # completes it to one line for each sample and gene that are left (step_complete), plus one line in the column "no AMR gene" for each sample that has no antimicrobial gene left (a
+    # sample that has one has no line there). Counted here from the ResFinder table, without the recipe's own joins and steps.
     resfinder = orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect()
     left = resfinder.filter(pl.col("identity") < threshold)          # a line with no identity is removed, as HOME's default for this operator says
     amr_genes = set(table["gene"]) - {"no AMR gene"}
     samples = set(left["sample_id"])
     with_amr_gene = set(left.filter(pl.col("gene").is_in(list(amr_genes)))["sample_id"])
-    after_table = len(samples) * (len(set(left["gene"]) & amr_genes) + bool(samples - with_amr_gene))
+    after_table = len(samples) * len(set(left["gene"]) & amr_genes) + len(samples - with_amr_gene)
     assert kept < after_table < table.height, "the step at T1 removes rows of the plot's table, and the completed table holds more lines than the hits alone"
     audited = table.filter(pl.col("identity") < threshold)["identity"].drop_nulls()
     threshold2 = float(audited.unique().sort()[len(audited.unique()) // 2])         # the second step (the new way) cuts the audited table again

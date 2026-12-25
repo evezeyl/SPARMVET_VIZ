@@ -47,12 +47,12 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
     lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
     assert lines[:2] == ["Removed samples still in 8 figures", "This can be right, for example for quality control."]
-    assert lines[2] == "The removed samples may still be counted in 3 figures" and len(lines) > 5
+    assert lines[2] == "The removed samples may still be counted in 5 figures" and len(lines) > 5      # the multidrug figures count every tested sample, so a sample left out of ResFinder stays in their n
     assert "To remove them there too, start at T1: FastP; T1: Quast and 4 more" in lines and "Look at 4 figures" in lines and "The app cannot tell if they hold the same samples." in lines
-    assert "1 figure shows totals: the app cannot tell if the removed samples are counted in it." in lines and lines[-1] == "2 figures with totals do not count the removed samples."
+    assert "1 figure shows totals: the app cannot tell if the removed samples are counted in it." in lines and not any("do not count the removed samples" in line for line in lines)
     assert note.first.locator("li").count() == 0
     heads = note.first.locator(".spv-audit-incomplete-head")
-    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "The removed samples may still be counted in 3 figures", "To remove them there too, start at", "Look at 4 figures"]
+    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "The removed samples may still be counted in 5 figures", "To remove them there too, start at", "Look at 4 figures"]
     assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 4
     expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
@@ -66,7 +66,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     assert listed > 9      # figures that hold rows, places and the figures that cannot be checked
     expect(full).to_contain_text("exported as they are")
     expect(full).to_contain_text("the app cannot tell if their sample_id holds the same ids")
-    expect(full.locator("button.spv-audit-figure")).to_have_count(18)      # 8 that hold rows, 3 counted, 4 to look at, 1 not known, 2 clean
+    expect(full.locator("button.spv-audit-figure")).to_have_count(18)      # 8 that hold rows, 5 counted, 4 to look at, 1 not known
     expect(full).to_contain_text("(1 row of 1 sample)")
     show_place(page, "T1:FastP", keep_chosen=False)
     expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view

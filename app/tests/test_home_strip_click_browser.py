@@ -26,6 +26,7 @@ pytestmark = pytest.mark.skipif(os.environ.get("SPARMVET_APP_FEATURES", "develop
 RECIPE, OTHER_RECIPE = "1_test_data_ST22_dummy", "3_test_no_joins"
 PLOT, NEXT_PLOT = "amr_heatmap", "virulence_bar"                                   # one group; their places differ, so the strip is drawn again
 BY_COUNTRY, BY_SOURCE = "predicted_mdr_by_country", "predicted_mdr_by_source"   # one group; both read the same several source tables
+NOT_OFFERED_NEXT = "AMR_phenotype_reference"                                        # a source table of BY_COUNTRY that the plasmid figure does not read
 
 
 class Held:
@@ -148,11 +149,12 @@ def test_a_choice_the_app_changes_still_shows(home):
     expect(page.locator("#source_table option").first).to_be_attached(timeout=30_000)
     open_plot(page, BY_COUNTRY)
     _settle(page)
-    page.locator("#source_table").select_option(page.locator("#source_table option").nth(1).get_attribute("value"))
+    page.locator("#source_table").select_option(NOT_OFFERED_NEXT)
     wait_shiny(page)
     open_plot(page, "plasmid_by_country")           # its source tables do not include the one picked
     _settle(page)
     offered = page.locator("#source_table option").evaluate_all("els => els.map(e => e.value)")
+    assert NOT_OFFERED_NEXT not in offered, "the plot opened offers the picked table: this test needs one it does not offer"
     expect(page.locator("#source_table")).to_have_value(offered[0])
     expect(page.locator("#data_view input:checked")).to_have_value("SRC")
 

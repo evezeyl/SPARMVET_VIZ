@@ -279,6 +279,24 @@ def _inside(inner, outer) -> bool:
     return a is not None and b is not None and a["x"] >= b["x"] - 1 and a["y"] >= b["y"] - 1 and a["x"] + a["width"] <= b["x"] + b["width"] + 1 and a["y"] + a["height"] <= b["y"] + b["height"] + 1
 
 
+def _drag_into_map(page: Page, dot) -> None:
+    """A dot may lie beyond the visible part of the map: the map is dragged until the dot is in its middle, as a user does. A dot in view is left where it is."""
+    pane = page.locator("#lineage_root .spv-lin-map")
+    pane.scroll_into_view_if_needed()
+    if _inside(dot, pane):
+        return
+    p, d = pane.bounding_box(), dot.bounding_box()
+    # the drag starts on the empty part of the map: a pointer pressed on a dot chooses it and does not move the map
+    x, y = next((p["x"] + p["width"] - dx, p["y"] + p["height"] / 2 + dy) for dy in (0, 30, -30, 60, -60) for dx in (15, 40, 70)
+                if page.evaluate("([a, b]) => { const e = document.elementFromPoint(a, b); return !!e && !!e.closest('#lineage_root .spv-lin-map') && !e.closest('.spv-lin-dot, .spv-lin-dotmark'); }",
+                                 [p["x"] + p["width"] - dx, p["y"] + p["height"] / 2 + dy]))
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + (p["x"] + p["width"] / 2) - (d["x"] + d["width"] / 2), y + (p["y"] + p["height"] / 2) - (d["y"] + d["height"] / 2), steps=8)
+    page.mouse.up()
+    assert _inside(dot, pane), "after the drag the dot is in the map: a place a person can click"
+
+
 def _fresh_page(page: Page, url: str) -> None:
     """A new load of the app (the page forgets its state; the browser's local storage stays): the recipe is chosen again and the Filters panel opened."""
     page.goto("about:blank")
@@ -320,11 +338,11 @@ def test_a_choice_in_the_list_is_a_choice_in_the_map_and_the_reverse_and_is_in_v
         assert _inside(dot, map_box), "the chosen dot is in view in the map"
         _line(page, target).click()                                 # a second click chooses nothing
     # the reverse: a click on a dot chooses its line, and the line is in view in the list
-    # The map was dragged and then panned to the last choice, so the dot of MLST may lie outside the map (measured in a full run of this file: 23 px left of the map's edge; it is not a place a person
-    # can click). A person takes the map back with the button "Reset view" and then clicks; so does the test, and it checks that the dot is in the map first.
+    # The map was dragged and then panned to the last choice, so the dot of MLST may lie outside the map. A person takes the map back with the button "Reset view" and, where the dot is still beyond the
+    # visible part (the map of the demo recipe is larger than the panel), drags the map; so does the test, which checks that the dot is in the map before it clicks.
     page.locator("#lineage_root .spv-lin-zoom", has_text="Reset view").click()
     _wait_shiny(page)
-    assert _inside(_dot(page, "T1:MLST"), map_box), "after Reset view the dot of MLST is in the map: a place a person can click"
+    _drag_into_map(page, _dot(page, "T1:MLST"))
     _dot(page, "T1:MLST").click()
     expect(_line(page, "T1:MLST")).to_have_class(__import__("re").compile(r"chosen"))
     assert _inside(_line(page, "T1:MLST"), page.locator("#lineage_root .spv-lin-list")), "the chosen line is in view in the list"
@@ -410,17 +428,11 @@ def test_every_place_uses_the_same_plain_name(ready: Page):
     assert "QA L50 integer (table)" in listed and "QA L50 Integer (plot)" in listed, "a table and a plot with the same name are told apart by their kind, not by an id that repeats the name"
     assert "table after its tier" not in page.locator("#lineage_root .spv-lin-list").inner_text()
     assert _dot(page, "T1:Summary_phenotype_length_fragmentation").get_attribute("aria-label").startswith(long)
-    # the figure is only seen and cannot be chosen: the place the heatmap reads can. Its dot may lie beyond the visible part of the map, so the map is dragged until the dot is in the middle, as a user does
+    # the figure is only seen and cannot be chosen: the place the heatmap reads can. Its dot may lie beyond the visible part of the map, so the map is dragged until the dot is in view, as a user does
     dot = _dot(page, "T3:hits_no_hit_labelled")
-    pane = page.locator("#lineage_root .spv-lin-map")
-    pane.scroll_into_view_if_needed()
-    p, d = pane.bounding_box(), dot.bounding_box()
-    x, y = p["x"] + p["width"] - 15, p["y"] + p["height"] / 2
-    page.mouse.move(x, y)
-    page.mouse.down()
-    page.mouse.move(x, y + (y - (d["y"] + d["height"] / 2)), steps=8)
-    page.mouse.up()
+    _drag_into_map(page, dot)
     dot.click()
+    page.mouse.move(0, 0)      # the choice adds a line above the map, which moves down: another dot can come under the pointer, and the text area shows the hovered place before the chosen one
     assert page.locator("#lineage_root .spv-lin-text-head").inner_text() == "T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap) (of ResFinder_genes)"
     assert 'Chosen: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap).' in page.locator("#lineage_root .spv-lin-bar").inner_text()
     _clear_choice(page)
@@ -621,6 +633,7 @@ def test_none_of_this_draws_the_panel_again(ready: Page):
     _clear_choice(page)
     page.evaluate("() => { document.querySelector('#lineage_root').__same = 1; window.__spvPanelDraws = 0; }")
     _line(page, "T1:ResFinder").click()
+    _drag_into_map(page, _dot(page, "T1:MLST"))                     # the choice of the line moved the map to ResFinder
     _dot(page, "T1:MLST").click()
     page.locator("#lineage_root .spv-lin-zoom[title^='Zoom in']").click()
     page.locator("#lineage_root .spv-lin-switch", has_text="Around my selection").click()

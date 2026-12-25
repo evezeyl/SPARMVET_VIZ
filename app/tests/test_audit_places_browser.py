@@ -57,15 +57,15 @@ def expected(tmp_path_factory):
     qa_after = audit.plot_lazy("1_test_data_ST22_dummy", "qa_amr_genes_per_sample", [node]).collect().height
     # The heatmap's table after a step upstream is built again from what the step leaves, and the recipe completes it to one line for each sample and gene that are left
     # (step_complete), so it is not the old table with rows taken out. Counted here from the ResFinder table, without the recipe's own joins and steps:
-    # at tier 1 a sample keeps its place when any of its lines is left (one more gene "no AMR gene" when it has no antimicrobial gene left); at the named tier 2 only the
-    # lines of antimicrobial genes have an identity, so only the samples that keep such a line are left.
+    # at tier 1 a sample keeps its place when any of its lines is left (and has one line in the column "no AMR gene" when it has no antimicrobial gene left; a sample that has one
+    # has no line there); at the named tier 2 only the lines of antimicrobial genes have an identity, so only the samples that keep such a line are left.
     resfinder = orch.materialize_tier1("1_test_data_ST22_dummy", "ResFinder", folder / "ResFinder.parquet").collect()
     left = resfinder.filter(pl.col("identity") < 99)          # a line with no identity is removed, as HOME's default for this operator says
     amr_genes = set(amr["gene"]) - {"no AMR gene"}
     hits = left.filter(pl.col("gene").is_in(list(amr_genes)))
     samples, genes, with_hit = set(left["sample_id"]), set(hits["gene"]), set(hits["sample_id"])
     marked = amr.filter(pl.col(marker))
-    return {"amr_before": amr.height, "amr_after": len(samples) * (len(genes) + bool(samples - with_hit)), "amr_after_t2": len(with_hit) * len(genes),
+    return {"amr_before": amr.height, "amr_after": len(samples) * len(genes) + len(samples - with_hit), "amr_after_t2": len(with_hit) * len(genes),
             "hits_after_t2": hits.height,   # the named tier 2 itself (one line per hit): the lines of an antimicrobial gene that pass
             "resfinder_before": resfinder.height, "resfinder_after": left.height,   # the ResFinder table itself (one line per hit), what its T1 view shows
             "samples_after": len(samples), "mlst": mlst.height, "amr_no_added": amr.filter(~pl.col(marker)).height, "qa_before": qa.height, "qa_no_added": qa_after,
