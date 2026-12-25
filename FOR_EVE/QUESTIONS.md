@@ -1429,6 +1429,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **547 (2026-12-25) Figure captions, the in-picture caption of the plot library (coordinator 88, choice 4, confirmed).** Her answer: A. The new caption field is `figure_caption` and stands outside the picture; the plot library's own `caption` setting, which draws inside the picture, stays allowed and BLUEPRINT advises to use `figure_caption`. The name of the remarks key is being settled.
 
+**548 (2026-12-25) Figure remarks, the name of the key.** Her answer: `figure_remarks`, beside `figure_caption` (changes the name `remarks` of item 543).
+
 
 
 
