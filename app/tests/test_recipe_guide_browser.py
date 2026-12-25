@@ -95,7 +95,7 @@ def test_the_guide_in_both_modes_the_pop_up_and_nothing_of_it_runs(browser: Brow
             assert not [a for a in asked if "example.org" in a or "secret" in a or a.endswith("/x")], "nothing of the guide was loaded"
 
             page.select_option("#data_analysis_recipe_id", g.OTHER)
-            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide.", timeout=120_000)
+            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide: its author wrote no overall explanation of it.", timeout=120_000)
             button.click()
             expect(card).to_contain_text("wrote no guide", timeout=240_000)      # the second recipe is being opened: the app answers when it is done
             expect(card.locator(".spv-guide-place", has_text="ResFinder (T1)").first).to_be_visible()      # the steps are open when nobody wrote a text
@@ -149,7 +149,7 @@ def test_a_change_of_recipe_while_the_guide_is_open_never_leaves_the_guide_of_th
             page.locator("#btn_recipe_guide").click()
             _guide_stays_open(page)
             page.select_option("#data_analysis_recipe_id", g.OTHER)
-            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide.", timeout=120_000)
+            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide: its author wrote no overall explanation of it.", timeout=120_000)
             g.wait_shiny(page, 240_000)
             card = page.locator(CARD)
             expect(card).to_contain_text("wrote no guide", timeout=240_000)
@@ -210,10 +210,47 @@ def test_the_guide_accordion_folds_and_keeps_its_state_over_the_mode_and_another
             header.click()
             expect(text).to_be_visible(timeout=10_000)
             _go(page, "Gallery")
+            expect(page.locator(CARD)).to_have_count(0)      # without this the card of before the visit can be read
             _go(page, "Home")
             expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
             assert "collapsed" not in (header.get_attribute("class") or ""), "the guide comes back unfolded"
             expect(text).to_contain_text("Which samples carry the gene?")
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def _count_the_draws(page: Page) -> None:
+    """From here on, count each time a card of the guide or the recipe is put into the page."""
+    page.evaluate("""() => { window.__draws = 0; window.__moved = Date.now();
+        new MutationObserver(changes => { window.__moved = Date.now(); changes.forEach(c => c.addedNodes.forEach(n => {
+            if (n.nodeType === 1 && (n.matches('.spv-guide-card') || n.querySelector('.spv-guide-card'))) window.__draws += 1; })); })
+        .observe(document.body, {childList: true, subtree: true}); }""")
+
+
+def _page_has_settled(page: Page) -> None:
+    """Nothing was put into or taken out of the page for 5 s and the app is not busy: every draw that follows from the return has happened."""
+    page.wait_for_function("() => Date.now() - window.__moved > 5000 && !document.documentElement.classList.contains('shiny-busy')", timeout=120_000)
+
+
+@pytest.mark.parametrize("button", ["#btn_recipe_guide", "#btn_recipe_text"])
+def test_the_card_is_drawn_once_when_home_comes_back(browser: Browser, tmp_path, with_guide, button):
+    """A second draw, made before the user's click and arriving after it, put the card back as it was before the click: the guide and the recipe page are drawn once."""
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            header = page.locator(f"{CARD} .accordion-button")
+            page.locator(button).click()
+            expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
+            _go(page, "Gallery")
+            expect(page.locator(CARD)).to_have_count(0)
+            _count_the_draws(page)
+            _go(page, "Home")
+            expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
+            header.click()      # at once, as a fast user does
+            _page_has_settled(page)
+            assert page.evaluate("() => window.__draws") == 1
+            assert "collapsed" in (header.get_attribute("class") or ""), "the fold made right after the return is kept"
             assert not g.server_errors(log)
         finally:
             page.close()

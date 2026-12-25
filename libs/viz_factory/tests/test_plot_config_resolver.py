@@ -86,12 +86,11 @@ class TestLayerDedupKey:
     def test_element_text_per_target(self):
         x = {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 45}}
         y = {"name": "modif_element_text", "params": {"target": "axis_text_y", "size": 8}}
-        assert _layer_dedup_key(x) == ("element_text", "axis_text_x")
-        assert _layer_dedup_key(y) == ("element_text", "axis_text_y")
+        assert _layer_dedup_key(x) is None and _layer_dedup_key(y) is None     # plotnine merges element settings
 
     def test_element_text_no_target(self):
         layer = {"name": "modif_element_text", "params": {}}
-        assert _layer_dedup_key(layer) == ("element_text", "")
+        assert _layer_dedup_key(layer) is None
 
 
 # ---------------------------------------------------------------------------
@@ -155,13 +154,13 @@ class TestDedupeLayers:
         ]
         assert _dedupe_layers(layers) == layers
 
-    def test_element_text_of_a_higher_tier_replaces_the_same_target_only(self):
+    def test_element_texts_of_two_tiers_all_stay_for_plotnine_to_merge(self):
         layers = [
             {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 45}, "_tier": "L2"},
             {"name": "modif_element_text", "params": {"target": "axis_text_y", "size": 8}, "_tier": "L2"},
             {"name": "modif_element_text", "params": {"target": "axis_text_x", "size": 10}, "_tier": "L4"},
         ]
-        assert _dedupe_layers(layers) == layers[1:]
+        assert _dedupe_layers(layers) == layers
 
     def test_empty_list(self):
         assert _dedupe_layers([]) == []

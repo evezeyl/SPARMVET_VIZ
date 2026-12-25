@@ -29,7 +29,10 @@ from typing import Any, Dict, List, Optional
 
 import polars as pl
 from shiny import module, reactive, render, ui
+from shiny.module import ResolvedId
+from shiny.types import SilentException
 
+from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
@@ -37,6 +40,7 @@ from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Sh
 from app.blueprint import used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_text import LIST_HELP, Control
+from app.shared.recipe_text_view import recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
@@ -257,6 +261,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                    ui.input_action_button("export_home_open", "Export for HOME", class_="spv-bp-btn"),
                    ui.input_action_button("export_session_open", "Export session", class_="spv-bp-btn"),
                    class_="spv-bp-row"),
+            # items 638, 639: the line of the recipe in use. "?Recipe" opens the tab "Recipe text"; the guide of a draft has no view yet (item 634: its tab brings "?Recipe guide" here)
+            ui.div(ui.input_action_button("show_recipe", "?Recipe", class_="spv-bp-btn", title="Read the recipe of this draft (the tab Recipe text)"), class_="spv-bp-row"),
             ui.div(ui.span(m.check_sentence(), class_="spv-bp-check", id=ns("check_line")),
                    ui.input_action_button("see_why", "See why", class_="spv-bp-btn"), class_="spv-bp-row"),
             class_="spv-bp-bar")
@@ -724,6 +730,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if up is None or not files:
             return
         f = files[0]
+        too_large = size_refusal(f["datapath"], f["name"])
+        if too_large:
+            say(too_large)
+            return
         before = list(up.names)
         try:
             with open(f["datapath"], "rb") as handle:
@@ -967,18 +977,32 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.extend(lines)
         return ui.div(*out)
 
-    @render.plot
-    def plot_figure():
+    def follow_screen_size() -> None:
+        """Draw again when `render.plot` will: it gives the figure the size and the dpi of the screen and takes the dpi it finds on a figure as the one the author wanted, so a figure handed
+        to it twice grows at every resize on a screen with a scale factor. These are the values it reads; one that is not sent yet is waited for, not asked for."""
+        inputs = session.root_scope().input
+        output = session.ns("plot_figure")
+        for name in (".clientdata_pixelratio", f".clientdata_output_{output}_width", f".clientdata_output_{output}_height"):
+            try:
+                inputs[ResolvedId(name)]()
+            except SilentException:
+                pass
+
+    @reactive.calc
+    def drawn_plot():
+        """The chosen plot drawn ONCE per drawing of the screen, for the figure and for its warnings; None when no plot is chosen."""
         rev.get()
         m = model.get()
-        sel = shown_sel()
-        pid = _plot_id(sel)
+        pid = _plot_id(shown_sel())
         if m is None or pid is None:
             return None
-        drawn = m.draw(pid)
-        if isinstance(drawn, Drawn):
-            return drawn.figure
-        return None
+        follow_screen_size()
+        return m.draw(pid)
+
+    @render.plot
+    def plot_figure():
+        drawn = drawn_plot()
+        return drawn.figure if isinstance(drawn, Drawn) else None
 
     def _plot_id(sel: Optional[Selection]) -> Optional[str]:
         if sel is None:
@@ -991,16 +1015,19 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def plot_note():
         rev.get()
         m = model.get()
-        sel = shown_sel()
-        pid = _plot_id(sel)
         if m is None:
             return ui.div()
-        if pid is None:
+        drawn = drawn_plot()
+        if drawn is None:
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
-        drawn = m.draw(pid)
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
-        return ui.div()
+        return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))
+
+    @reactive.effect
+    @reactive.event(input.show_recipe)
+    def _show_recipe():
+        ui.update_navs("centre_tab", selected="Recipe text")
 
     @render.ui
     def text_files():
@@ -1023,7 +1050,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if settings.edit_text_enabled and not name.endswith(".data.yaml"):
             return ui.div(ui.input_text_area("text_edit", None, value=text, rows=22, width="100%", spellcheck="false"),
                           ui.input_action_button("text_apply", "Apply this text", class_="spv-bp-btn spv-bp-primary"))
-        return ui.div(ui.tags.pre(text, class_="spv-bp-pre", id=ns("recipe_text")),
+        return ui.div(recipe_text_ui(text, id=ns("recipe_text"), class_="spv-bp-pre"),
                       ui.div("The recipe text is read-only here." if not settings.edit_text_enabled else "This file is changed by uploading a data file.", class_="spv-bp-nodenote"))
 
     @reactive.effect
@@ -1536,6 +1563,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None or sel is None or not files:
             return
         f = files[0]
+        too_large = size_refusal(f["datapath"], f["name"])
+        if too_large:
+            say(too_large)
+            return
         with open(f["datapath"], "rb") as handle:
             data = handle.read()
         finish(m.add_data_file(sel.ident, f["name"], data))

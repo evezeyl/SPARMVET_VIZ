@@ -189,12 +189,7 @@ AFFECTED = (["modif_element_text", "modif_element_line", "modif_element_rect", "
             + NEEDS_MAPPING_ONLY + list(NEEDS_MAPPING_AND_VALUE) + HAS_DEFAULT + POSITIONS)
 
 
-# guide_label passes `labels` to plotnine's guide_legend, which has no such argument: it fails whatever the recipe says
-# (found while testing V6; the parameter reading is rewritten in branch task/viz-params, so it is left here).
-GUIDE_LABEL_BROKEN = pytest.mark.xfail(strict=True, reason="guide_label calls guide_legend(labels=...), which plotnine refuses")
-
-
-@pytest.mark.parametrize("name", [pytest.param(n, marks=GUIDE_LABEL_BROKEN) if n == "step_guide_label" else n for n in AFFECTED])
+@pytest.mark.parametrize("name", AFFECTED)
 def test_the_yaml_example_of_the_component_renders_and_draws(name):
     layers = _example_layers(name)
     has_geom = any(is_family(layer["name"], "geom") for layer in layers)
@@ -232,14 +227,3 @@ def test_a_label_component_with_its_key_sets_the_text(name, params, shown):
     texts = [t.get_text() for t in figure.findobj(matplotlib.text.Text)]
     assert shown in texts
 
-
-# -- guide_label cannot work: it says so, whatever the recipe says -----------------------------------------------
-
-@pytest.mark.parametrize("params", [{}, {"mapping": "fill"}, {"mapping": "fill", "labels": ["A", "B"]}])
-def test_guide_label_says_it_cannot_work_and_names_the_plotnine_way(params):
-    error = refused([POINT, {"name": "step_guide_label", "params": params}])
-    assert_form(error, 2, "step_guide_label")
-    text = str(error)
-    assert "cannot work" in text and "no such argument" in text
-    assert "write labels" not in text, "the old message told the author to write the key that fails"
-    assert "legend_text_legend" in text and "plotnine_scale_fill_manual" in text

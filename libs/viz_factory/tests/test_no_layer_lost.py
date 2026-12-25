@@ -1,8 +1,8 @@
 """Every layer a recipe writes is in the figure (D-0050), read from the drawn figure: its texts, tick labels, colours and lines.
 
 Inside one list of layers only a complete theme, a coord, a facet and a scale of one aesthetic replace an earlier one; every other
-layer is applied in the written order. Between the tiers of the cascade (plot_defaults, the computed axis text, the plot) a later
-tier still replaces the lower one. The app's own axis text never beats what the recipe writes.
+layer is applied in the written order. The same holds across the tiers of the cascade (plot_defaults, the computed axis text,
+the plot). The app's own axis text never beats what the recipe writes.
 
 # @deps
 # consumes: libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/viz_factory.py
@@ -169,11 +169,11 @@ def test_the_later_theme_coord_facet_and_scale_replace_the_earlier_one(first, se
     assert check(built(COL, first, second))
 
 
-# ---- between the tiers: the plot still replaces plot_defaults ----
+# ---- between the tiers: the plot and plot_defaults combine as plotnine combines them ----
 
-def test_a_plot_layer_replaces_the_default_layer_of_the_same_name():
-    found = texts(figure_of(COL, layer("plotnine_labs", y="RY"), defaults=[layer("plotnine_labs", x="QX")]))
-    assert "RY" in found and "QX" not in found
+def test_a_plot_labs_keeps_what_the_default_labs_writes_for_another_key():
+    found = texts(figure_of(COL, layer("plotnine_labs", y="RY"), defaults=[layer("plotnine_labs", x="QX", y="DY")]))
+    assert {"RY", "QX"} <= found and "DY" not in found
 
 
 def test_a_plot_blank_removes_a_default_text_of_the_same_target():

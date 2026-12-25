@@ -26,8 +26,8 @@ that a tier 2 with steps that no plot reads is drawn and not choosable; that a p
 Consumed by: app/tests/test_lineage_data.py, libs/utils/tests/test_lineage_data.py (the view G is the next task). If deleted: no view of the lineage can be drawn from data.
 
 # @deps
-# provides: function:lineage_of, function:step_line, class:Lineage, class:LineageNode, class:StepLine, class:LinePath, class:PlaceReach, class:Component
-# consumes: libs/utils/src/utils/display_names.py (shown_names: the name of each node), libs/utils/src/utils/recipe_graph.py (build_graph, RecipeGraph), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA, collection_body, plot_entry), libs/utils/src/utils/plan_book.py (PlanBook, Plan, PlanFailure), libs/utils/src/utils/join_keys.py (JOIN_ACTIONS, key_columns), libs/utils/src/utils/action_names.py
+# provides: function:lineage_of, class:Lineage, class:LineageNode, class:StepLine, class:LinePath, class:PlaceReach, class:Component
+# consumes: libs/utils/src/utils/display_names.py (shown_names: the name of each node), libs/utils/src/utils/recipe_graph.py (build_graph, RecipeGraph), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA, collection_body, plot_entry), libs/utils/src/utils/plan_book.py (PlanBook, Plan, PlanFailure), libs/utils/src/utils/join_keys.py (JOIN_ACTIONS, key_columns), libs/utils/src/utils/action_names.py, libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts)
 # consumed_by: libs/utils/tests/test_lineage_data.py
 # doc: .claude/knowledge/decision_ledger.md (D-0627, D-0629 to D-0634), .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
@@ -41,9 +41,10 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 from utils import action_names, display_names, join_keys, recipe_tiers, step_effects
 from utils.plan_book import Plan, PlanBook, PlanBookIncomplete, PlanFailure
 from utils.recipe_graph import RecipeGraph, build_graph
+from utils.recipe_uses import RecipeUses
+from utils.step_words import step_words
 
 METADATA = recipe_tiers.METADATA_SCHEMA
-_SHORT = 48
 
 
 @dataclass(frozen=True)
@@ -141,38 +142,6 @@ class Lineage:
 
     def to_dict(self) -> Dict[str, Any]:
         return dataclasses.asdict(self)
-
-
-def _short(value: Any) -> str:
-    text = value if isinstance(value, str) else repr(value)
-    return text if len(text) <= _SHORT else text[: _SHORT - 3] + "..."
-
-
-def _names(value: Any) -> str:
-    if isinstance(value, (list, tuple)):
-        return ", ".join(_short(v) for v in value[:4]) + (", ..." if len(value) > 4 else "")
-    return _short(value)
-
-
-def step_line(step: Any) -> str:
-    """A short readable line for one step: the action and the essential of its parameters (a join: the kind, the other table and the keys; a filter: the column, the operator and the value;
-    a select or a drop: the columns; any other: up to two plain parameters). A step that is not a mapping with an action is said so, never hidden."""
-    if not isinstance(step, dict) or not isinstance(step.get("action"), str):
-        return "a step the app cannot read (no action)"
-    action = step["action"]
-    if action in join_keys.JOIN_ACTIONS:
-        left, right = join_keys.key_columns(step)
-        keys = ", ".join(left) if left == right else f"{', '.join(left)} = {', '.join(right)}"
-        how = step.get("how")
-        return f"{action}: {how + ' ' if how else ''}with {step.get('right_ingredient', '?')}" + (f" on {keys}" if left else "")
-    if action == action_names.FILTER:
-        return f"{action}: {step.get('column', '?')} {step.get('op', '?')} {_names(step.get('value'))}"
-    if action == action_names.SELECT:
-        return f"{action}: keeps {_names(step.get('exprs'))}"
-    if action == action_names.DROP:
-        return f"{action}: removes {_names(step.get('columns'))}"
-    shown = [f"{k}={_names(v)}" for k, v in step.items() if k not in ("action", "comment", "id") and isinstance(v, (str, int, float, bool, list))][:2]
-    return f"{action}" + (f": {', '.join(shown)}" if shown else "")
 
 
 def _count(n: int, one: str, many: str) -> str:
@@ -343,6 +312,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         walk(place, [])
         return found
 
+    uses = RecipeUses(raw, ())
     reach: Dict[str, PlaceReach] = {}
     for nid in ids:
         if not by_id[nid].choosable:
@@ -353,7 +323,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         for result in results:
             lines = []
             for trail in paths_to(nid, result):
-                steps = tuple(StepLine(n, k, step_line(s)) for n in trail for k, s in enumerate(graph.node(n).steps, start=1))
+                steps = tuple(StepLine(n, k, step_words(s, known)) for n in trail for k, (s, known) in enumerate(zip(graph.node(n).steps, uses.step_facts(n)), start=1))
                 lines.append(LinePath(tuple(trail), steps))
             found[result] = tuple(lines)
         reach[nid] = PlaceReach(nid, tuple(built), results, found)

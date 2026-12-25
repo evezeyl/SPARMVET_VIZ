@@ -7,8 +7,10 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_program_run.py -q
 """
 import os
+import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -77,18 +79,36 @@ def test_plain_subprocess_run_leaves_the_child_which_is_the_fault(tmp_path):
         os.kill(child, 9)
 
 
+class Cancelled(BaseException):
+    """Stands for what ends a wait from outside (the cancel of an export, Ctrl-C): no `Exception`, the same path as a timeout."""
+
+
 def test_an_error_while_waiting_ends_the_children_too(tmp_path):
     pidfile = tmp_path / "child.pid"
-    # an exception raised in the middle of the wait (the cancel of an export) is the same path as a timeout: BaseException
-    import threading
-    import _thread
-    timer = threading.Timer(1.5, _thread.interrupt_main)
-    timer.start()
+
+    def cancel(signum, frame):
+        raise Cancelled
+
+    def send_when_started():
+        # a real signal wakes the wait; `_thread.interrupt_main` does not, the exception then came only at the time limit
+        while not (pidfile.exists() and pidfile.read_text()) and not done.wait(0.05):
+            pass
+        if not done.wait(0.5):
+            signal.pthread_kill(threading.main_thread().ident, signal.SIGUSR1)
+
+    done = threading.Event()
+    before = signal.signal(signal.SIGUSR1, cancel)
+    sender = threading.Thread(target=send_when_started)
+    sender.start()
+    began = time.monotonic()
     try:
-        with pytest.raises(KeyboardInterrupt):
-            run_group([sys.executable, "-c", PARENT, str(pidfile), "60", "0"], timeout=30)
+        with pytest.raises(Cancelled):
+            run_group([sys.executable, "-c", PARENT, str(pidfile), "300", "0"], timeout=120)
+        assert time.monotonic() - began < 90, "the wait was not interrupted, it ran to its time limit"
     finally:
-        timer.cancel()
+        done.set()
+        sender.join()
+        signal.signal(signal.SIGUSR1, before)
     assert gone(int(pidfile.read_text())), "the child is still running after the interruption"
 
 

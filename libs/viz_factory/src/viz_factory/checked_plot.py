@@ -122,6 +122,22 @@ def _default_of(name: str, key: str):
         return None
 
 
+# matplotlib refuses dashes on a line of width 0, which is what the legend key of a shape without an outline has
+_NO_OUTLINE = "At least one value in the dash list must be positive"
+_NO_OUTLINE_WORDS = ("linetype asks for dashes, and a shape without an outline has no line to draw them on",
+                     "write color in the params of that layer (for example color: black), or tie color to a column, or take linetype out")
+
+
+def _has_dashes_without_width(figure) -> bool:
+    """A line or a shape of the figure asks for dashes of length 0 (dashes on a line of width 0): matplotlib stops on it when it renders.
+    Read from what is drawn, so that the figure is not rendered a second time."""
+    for artist in figure.findobj(lambda a: getattr(a, "_dash_pattern", None) is not None):
+        dashes = artist._dash_pattern[1]
+        if artist.get_visible() and dashes is not None and len(dashes) and not any(dashes):
+            return True
+    return False
+
+
 def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], params: Optional[dict] = None) -> tuple:
     """(what, fix) for an exception of plotnine in layer `name`; `culprit` is (parameter, value) when one was found."""
     text = str(exc)
@@ -293,6 +309,8 @@ class PlotContext:
             return self._refused(exc)
         if isinstance(exc, VisualizationError):
             return exc
+        if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
+            return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         try:
             found = self.locate()
         except TooBig as refused:
@@ -332,7 +350,10 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
-            return super().draw(show=show)
+            figure = super().draw(show=show)
+            if context is not None and _has_dashes_without_width(figure):
+                raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned
+            return figure
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")
             if context is not None and context.in_place:

@@ -273,6 +273,7 @@ class DataAssembler:
                     raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
 
                 step["__right_df__"] = self.ingredients[right_id]
+                step["__left_id__"] = next(iter(self.ingredients))      # the table the steps start from, named when a join is refused (`step_rows`)
 
             # Initialize base if this is the first effective step
             if consolidated_lf is None:

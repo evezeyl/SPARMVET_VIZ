@@ -1,8 +1,9 @@
+# engine: python-plotnine (reads from plotnine which legends the statistic of a component makes by itself)
 """
 Which arguments a plot component accepts: its schema's parameters plus what the wrapped plotnine function accepts.
 
 # @deps
-# provides: function:allowed_arguments, function:unknown_arguments, function:argument_catalog, function:list_only_arguments, function:list_only_catalog
+# provides: function:closed_own_arguments, function:allowed_arguments, function:unknown_arguments, function:argument_catalog, function:list_only_arguments, function:list_only_catalog, function:computed_legend_catalog
 # consumes: libs/viz_factory/src/viz_factory/registry.py (COMPONENT_SCHEMAS), libs/viz_factory/src/viz_factory/parameters.py (accepted_names), plotnine
 # consumed_by: app/modules/data_analysis_recipe_validator.py (the recipe checker's catalogs), libs/viz_factory/tests/test_component_arguments.py
 # doc: .claude/design/recipe_format_spec.md (section 8, RG5; check PS04), libs/viz_factory/README.md (allow_extra_params)
@@ -43,9 +44,25 @@ def _wrapped_object(name: str):
     return obj
 
 
+def closed_own_arguments(name: str) -> Optional[frozenset]:
+    """The names of a component of this library that reads its parameters itself and takes no others: plotnine never sees them, so an unknown name
+    would be dropped without a word (`step_theme_legend_position`, the facet settings, `modif_stat_identity`). None for every other component.
+    The facet settings also read `value` as their one setting."""
+    schema = COMPONENT_SCHEMAS[name]
+    if schema.get("allow_extra_params") is not False or not (schema.get("plotnine") == "own" or not schema.get("wraps")):
+        return None
+    if _wrapped_object(name) is not None and accepted_names(name, schema) is not None:
+        return None   # plotnine's own list judges it (step_facet_rows, the guides)
+    aliases = {"value"} if name.startswith("step_facet_") else set()
+    return frozenset(schema.get("params") or {}) | aliases
+
+
 def allowed_arguments(name: str) -> Optional[frozenset]:
     """The argument names a component accepts, or None when they cannot be listed (free-form). KeyError if unknown."""
     schema = COMPONENT_SCHEMAS[name]
+    closed = closed_own_arguments(name)
+    if closed is not None:
+        return closed
     wrapped = _wrapped_object(name)
     if wrapped is None:
         return None
@@ -90,3 +107,27 @@ def list_only_arguments(name: str) -> frozenset:
 def list_only_catalog() -> dict:
     """{component: sorted argument names that take a list and no text} for the components that have any: plain data for the recipe checker."""
     return {name: sorted(found) for name in sorted(COMPONENT_SCHEMAS) if (found := list_only_arguments(name))}
+
+
+_LEGEND_AESTHETICS = ("color", "fill", "shape", "size", "alpha", "linetype", "stroke")
+
+
+def computed_legend_catalog() -> dict:
+    """{component: the aesthetics with a legend that its statistic makes by itself} (the counts of a 2D histogram are its fill): plain
+    data for the recipe check, read from plotnine's own `DEFAULT_AES`."""
+    import plotnine
+
+    catalog = {}
+    for name in sorted(COMPONENT_SCHEMAS):
+        wrapped = _wrapped_object(name)
+        if wrapped is None or not is_layer(wrapped):
+            continue
+        stat = wrapped
+        if is_geom(wrapped):
+            default = wrapped.DEFAULT_PARAMS.get("stat")
+            stat = getattr(plotnine, f"stat_{default}", None) if isinstance(default, str) else default
+        made = sorted(aesthetic for aesthetic, value in getattr(stat, "DEFAULT_AES", {}).items()
+                      if aesthetic in _LEGEND_AESTHETICS and getattr(value, "after_stat", None) is not None)
+        if made:
+            catalog[name] = made
+    return catalog

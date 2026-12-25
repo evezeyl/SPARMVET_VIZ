@@ -1,7 +1,7 @@
 """The settings written for the guide of one aesthetic are all in the legend (D-0050), read from the drawn figure.
 
 plotnine keeps one guide per aesthetic and a new one replaces it, so a second setting used to drop the first. The settings are
-merged, whatever their order; a setting the guide cannot carry is refused.
+merged, whatever their order; a setting the kind of guide does not have is left out with a warning.
 
 # @deps
 # consumes: libs/viz_factory/src/viz_factory/guides/core.py
@@ -14,8 +14,10 @@ matplotlib.use("Agg")
 
 from matplotlib.offsetbox import AnchoredOffsetbox
 from matplotlib.text import Text
+from matplotlib import pyplot as plt
 from test_no_layer_lost import COL, TABLE, built, figure_of, layer, texts
 from utils.errors import VisualizationError
+from viz_factory.checked_plot import plot_warnings
 from viz_factory.viz_factory import draw_checked
 
 FOUR = TABLE  # columns g (3 values), h (u, v), v (number)
@@ -132,12 +134,13 @@ def test_a_colour_bar_keeps_its_kind_and_takes_the_setting(layers):
 
 
 @pytest.mark.parametrize("layers", [(colorbar(), columns()), (columns(), colorbar()), (rows(), layer("modif_guides", fill="colorbar"))])
-def test_rows_or_columns_on_a_colour_bar_are_refused(layers):
-    with pytest.raises(VisualizationError) as error:
-        draw_checked(built(COL, *layers, mapping=NUMBER))
-    said = str(error.value)
-    assert "ncol" in said or "nrow" in said
-    assert "colour bar" in said
+def test_rows_or_columns_on_a_colour_bar_are_left_out_with_a_warning(layers):
+    plot = built(COL, *layers, mapping=NUMBER)
+    figure = draw_checked(plot)
+    plt.close(figure)
+    said = [w.problem for w in plot_warnings(plot)]
+    assert len(said) == 1 and ("ncol" in said[0] or "nrow" in said[0]) and "colour bar" in said[0]
+
 
 
 @pytest.mark.parametrize("value", ["colorbarr", "guide_colourbarr", True])

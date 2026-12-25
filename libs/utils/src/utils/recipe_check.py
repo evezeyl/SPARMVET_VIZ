@@ -42,9 +42,11 @@ import yaml
 
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
+from utils.plot_settings import setting_advices
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
+from utils.weight_use import ignored_weights, statistic_of
 from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_words, quantile_weight_words
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -1907,6 +1909,7 @@ class _Check:
         mapping = plot.get("mapping")
         if isinstance(mapping, dict) and mapping.get("weight") is not None:
             self.smooth_weight(mapping["weight"], layers, path)
+            self.weight_use(mapping["weight"], layers, path)
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
             self.add("PS06", f"{path}.mapping.facet_by", f"the facet variable {shown} is not a plain column name",
@@ -1918,9 +1921,32 @@ class _Check:
                      "write one of " + ", ".join(sorted(themes)))
         for what, suggestion in guides_block_problems(plot.get("guides")):
             self.add("PS06", f"{path}.guides", what, suggestion)
+        self.lost_settings(plot, path)
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
+
+    def lost_settings(self, plot: Optional[dict], path: str) -> None:
+        """PS11 and PS13 (`utils.plot_settings`): a setting that is lost, or does nothing. Advices only: the figure is drawn."""
+        if self.catalogs is not None:
+            for code, where, what, fix in setting_advices(plot, self.raw.get("plot_defaults"), self.catalogs, path):
+                self.add(code, where, what, fix, "A")
+
+    def weight_use(self, column: Any, layers: Any, path: str) -> None:
+        """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""
+        defaults = self.raw.get("plot_defaults")
+        read = []
+        for where, found in (("plot_defaults.layers", defaults.get("layers") if isinstance(defaults, dict) else None), (f"{path}.layers", layers)):
+            for index, layer in enumerate(found if isinstance(found, list) else [], start=1):
+                if not (isinstance(layer, dict) and isinstance(layer.get("name"), str)):
+                    continue
+                params = layer["params"] if isinstance(layer.get("params"), dict) else {}
+                if params.get("inherit_aes") is not False:
+                    read.append((f"{where}[{index}]", layer["name"], statistic_of(layer["name"], params)))
+        for found, what, fix in ignored_weights([statistic for _, _, statistic in read], column):
+            where, name, _ = read[found]
+            what = f"{name}: {what}"
+            self.add("PS12", where, what if where.startswith(path) else f"in {path}, {what}", fix)
 
     def smooth_weight(self, column: Any, layers: Any, path: str) -> None:
         """PS10: the weight of the plot's mapping reaches a trend line that ignores it (FOR_EVE item 428; PROVISIONAL words): a smooth layer by its method, quantile lines always. The layers of
@@ -1979,6 +2005,10 @@ class _Check:
                 continue
             if name not in components:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
+                removed = (self.catalogs or {}).get("removed_components", {}).get(name)
+                if removed:
+                    self.add("PS04", f"{where}.name", *removed)
+                    continue
                 renamed = (self.catalogs or {}).get("old_components", {}).get(name)
                 if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
                     self.add("PS04", f"{where}.name", old_name_sentence(name, renamed), f"write {renamed}")
@@ -2038,6 +2068,7 @@ class _Check:
         if not isinstance(defaults, dict):
             self.add("PD01", "plot_defaults", "plot_defaults is a mapping", "write plot_defaults: {palette: ...}")
             return
+        self.lost_settings(None, "")
         dead = self.spec["removed"]["plot_defaults"]
         self.unknown_keys("plot_defaults", defaults, "plot_defaults", "PD01", skip=dead)
         for key, why in dead.items():

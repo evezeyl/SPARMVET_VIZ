@@ -1268,3 +1268,17 @@ def test_the_advice_names_only_what_this_layer_can_be(layers, mapping, message, 
 def test_other_plots_get_no_advice_about_lengths(layers, mapping):
     assert _length_advices(layers, **mapping) == []
 
+
+
+def test_ps12_refuses_a_weight_that_a_layer_would_leave_out():
+    def put(layers):
+        def change(r):
+            plot = next(iter(next(iter(r["analysis_groups"].values()))["plots"].values()))
+            plot["mapping"] = {**plot["mapping"], "weight": "w"}
+            plot["layers"] = layers
+        return [(p.path.split(".")[-1], p.message) for p in check_recipe(mutated(change)).problems if p.code == "PS12"]
+
+    assert [path for path, _ in put([{"name": "plotnine_geom_point"}])] == ["layers[1]"]
+    assert [path for path, _ in put([{"name": "plotnine_geom_bar"}, {"name": "plotnine_stat_summary"}])] == ["layers[2]"]
+    assert not put([{"name": "plotnine_geom_bar"}, {"name": "plotnine_geom_text", "params": {"stat": "count"}}, {"name": "plotnine_geom_point"}])
+    assert not put([{"name": "plotnine_geom_point"}, {"name": "plotnine_geom_smooth", "params": {"method": "lm"}}])

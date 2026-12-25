@@ -1,4 +1,5 @@
 # engine: python-plotnine (the registry of plot components and their plotnine field, with names of plotnine objects)
+import difflib
 import functools
 import logging
 from typing import Callable, Dict, Any, Optional, Tuple, Union
@@ -48,10 +49,13 @@ _NO_RANGE = ("plotnine's colour map scale cannot use a part of the map", "give t
 _NO_BAR_SIZE = ("plotnine's colour bar guide has no bar size", "write legend_key_width or legend_key_height in a step_theme_custom layer")
 _NO_LABEL_POSITION = ("plotnine's legend guide has no label position", "write legend_text_position in a step_theme_custom layer")
 _NO_AXIS_GUIDE = ("a position scale has no legend", "to hide the text of an axis, write a modif_element_blank layer with target: axis_text_x or axis_text_y")
+_NO_PATH_EFFECTS = ("it takes drawing objects of Python, which a recipe cannot write",
+                    "to make a text stand out from what lies behind it, use plotnine_geom_label, which puts it in a box")
 _POSITION_SCALES = tuple(f"plotnine_scale_{axis}_{kind}" for axis in ("x", "y") for kind in
                          ("continuous", "date", "datetime", "discrete", "log10", "reverse", "sqrt", "symlog", "timedelta")
                          ) + ("modif_scale_x_continuous", "modif_scale_y_continuous")
 REFUSED_PARAMETERS: Dict[str, Dict[str, Tuple[str, str]]] = {
+    **{f"plotnine_geom_{kind}": {"path_effects": _NO_PATH_EFFECTS} for kind in ("text", "label")},
     "plotnine_theme_matplotlib": {"rc": _NO_RC, "fname": _NO_FNAME},
     "modif_theme_matplotlib": {"base_size": _NO_BASE_SIZE, "base_family": _NO_BASE_FAMILY},
     "modif_theme_seaborn": {"base_size": _NO_BASE_SIZE, "base_family": _NO_BASE_FAMILY},
@@ -64,11 +68,17 @@ REFUSED_PARAMETERS: Dict[str, Dict[str, Tuple[str, str]]] = {
     **{name: {"guide": _NO_AXIS_GUIDE} for name in _POSITION_SCALES},
 }
 def _refuse_arguments(name: str, spec: Any) -> None:
-    """Refuse what plotnine would take and a recipe may not write (D-0280)."""
+    """Refuse what plotnine would take and a recipe may not write (D-0280), and a name that a component of this library would drop."""
+    from viz_factory.arguments import closed_own_arguments
     from viz_factory.errors import CannotAct
 
     if not isinstance(spec, dict):
         return
+    known = closed_own_arguments(name) if name in COMPONENT_SCHEMAS else None
+    for parameter in spec if known is not None else ():
+        if parameter not in known:
+            close = difflib.get_close_matches(str(parameter), sorted(known), n=1, cutoff=0.6)
+            raise CannotAct(f"{parameter!r} is not an argument of {name}", f"write {close[0]}" if close else f"remove {parameter!r}")
     for parameter, (why, instead) in REFUSED_PARAMETERS.get(name, {}).items():
         if parameter in spec:
             raise CannotAct(f"'{parameter}' cannot be written for {name}: {why}", f"remove {parameter}; {instead}")

@@ -174,6 +174,16 @@ layers:
 - Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.
 - An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
 
+## Colours
+
+`palette` takes a palette of your deployment, a ColorBrewer name (for example `Set1`, `Dark2`, `Blues`, `RdBu`) or a viridis name. Count your groups: `Set1` has 9 colours, `Set2`, `Dark2` and `Accent` have 8, `Paired` and `Set3` have 12. When the column has more groups than the palette has colours, the app draws the figure and warns you: the groups left over are all grey, like a missing value, and colour does not tell them apart.
+
+A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_distiller` (or `plotnine_scale_color_distiller`) with a `palette`. A column of dates or times takes no named palette.
+
+## Weights
+
+A column tied to `weight` counts in counts, histograms, densities, violins, boxplots and trend lines of the methods `lm` and `loess`. Quantile lines and the other methods of a trend line take no weight. A mean with error bars, an ECDF, a Q-Q plot, an ellipse, density contours, sina points and points coloured by density are calculated without a weight, so the app refuses the plot. It also refuses a weight that no layer uses, for example on points or columns alone. To show weighted numbers there, calculate them in a step of the table (for example the sum of value times weight and the sum of weight for each group) and plot the result without `weight`.
+
 ## Keep the lineage simple
 
 A simple lineage is easier to audit. The fewer steps and joins a column passes through, the easier it is to see where a removal reaches and what it changes.
@@ -199,7 +209,7 @@ For the usual standard error, compute it in a step of the recipe (the standard d
 
 ## Write a guide for the reader
 
-The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe**. A recipe without a guide works; HOME then says that you wrote none.
+The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe guide** (the button **?Recipe** beside it shows the recipe itself). A recipe without a guide works; HOME then says that you wrote none.
 
 <!-- example: not a recipe -->
 ```markdown

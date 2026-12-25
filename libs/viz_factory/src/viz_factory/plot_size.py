@@ -16,7 +16,7 @@ is refused with one line. No value is dropped and no width is chosen for the use
 
 Where it looks (plotnine's own code runs in between and is not copied; a count that plotnine alone knows is an upper bound):
 
-- before the statistics are computed (`_GuardedLayers`): bins in one and in two directions, and the rows of one group of a density;
+- before the statistics are computed (`_GuardedLayers`): bins in one and in two directions, and the rows of one group of a density or of a curved trend line;
 - when the breaks of a date axis or legend are asked for (`_CountedDates`);
 - after the build and before the draw: the grid of a raster.
 
@@ -38,6 +38,7 @@ from mizani.breaks import breaks_date_width
 from plotnine import ggplot
 from plotnine.layer import Layers
 from utils.component_names import scale_aesthetic
+from utils.size_limits import DEFAULT_TREND_LINE_ROWS
 
 from viz_factory.axis_limits import let_free_ends_follow
 from viz_factory.errors import Refused
@@ -56,23 +57,28 @@ class Kind:
 
 # PROVISIONAL limits, written here only. Measured 2026-12-24 for one plot of 150 rows, on a busy machine; the app before the draw holds 0.2 GB. The reason
 # is the memory where it grows, and the time where the memory does not: a draw above the limit takes more than a few minutes, and nobody can use the app meanwhile.
+# Every limit is a key of `plot_limits` in the deployment file (`setting`). One plot AT its limit, measured 2026-12-25 (peak of the whole process): at most 1.7 GB
+# (axis breaks); the slowest is bins in all, 9 minutes.
 KINDS = {
     # 4 million cells 0.5 GB, 10 million 0.9 GB, 20 million 1.5 GB, 50 million more than 3 GB; a picture of 8 by 5 inches at 300 dpi has 3.6 million points.
-    "raster cells": Kind(10_000_000, added_up=True),
+    "raster cells": Kind(10_000_000, added_up=True, setting="raster_cells"),
     # The bins of one group along one axis, a bar or a point of the line for each: 1,000 bins 3 s, 10,000 bins 18 to 34 s, 29,500 bins 0.55 GB in 115 s,
     # 59,000 bins 0.84 GB in 265 s, a thousand million killed at 2 GB. A picture is at most 2,400 points wide (8 inches at 300 dpi).
-    "bins": Kind(50_000, added_up=False),
+    "bins": Kind(50_000, added_up=False, setting="bins"),
     # The same over all groups, panels and layers. Many small groups are quicker: 1,000 groups of 30 bins 26 s.
-    "bins in all": Kind(200_000, added_up=True),
+    "bins in all": Kind(200_000, added_up=True, setting="bins_in_all"),
     # Bins that only sort the rows, nothing is drawn for an empty one: 10 million 0.6 GB in 1 s, 1,000 million killed at 2 GB.
-    "sorting bins": Kind(20_000_000, added_up=False),
+    "sorting bins": Kind(20_000_000, added_up=False, setting="sorting_bins"),
     # Cells of bins in two directions, worked through one by one: 90,000 cells 7 s, a million more than 60 s.
-    "grid cells": Kind(2_000_000, added_up=True),
+    "grid cells": Kind(2_000_000, added_up=True, setting="grid_cells"),
     # Breaks of a date axis or legend, a line and a label for each: 370 breaks 7 s, 1,800 breaks 23 s, 3,650 breaks (one a day for ten years) 0.6 GB in 49 s.
-    "axis breaks": Kind(10_000, added_up=False),
+    "axis breaks": Kind(10_000, added_up=False, setting="axis_breaks"),
     # Rows of one group of a density or violin: statsmodels holds every row times every point of the curve (1,024), and gives it back before the next group.
     # 40,000 rows 1.2 GB, 50,000 rows 1.5 GB (10 groups of them 1.6 GB; with `n: 2048` 2.7 GB), 100,000 rows killed at 2 GB. Eve's number (item 429).
     "density rows": Kind(50_000, added_up=False, setting="density_rows"),
+    # Rows of one group of a curved trend line (loess, lowess): the curve is fitted again at every row, so the time grows with the square of the rows.
+    # loess 10,000 rows 15 s, 30,000 more than 45 s; lowess 10,000 rows 16 s, 50,000 more than 45 s. Eve's number (item 572).
+    "trend rows": Kind(DEFAULT_TREND_LINE_ROWS, added_up=False, setting="trend_line_rows"),
 }
 
 
@@ -259,6 +265,19 @@ def _sina(panel: _Panel) -> Iterator[Need]:
         yield from _density(panel, "y")
 
 
+def _trend_line(panel: _Panel) -> Iterator[Need]:
+    method = panel.stat.params["method"]   # `auto` is replaced by plotnine here already
+    if method not in ("loess", "lowess"):
+        return
+    rows = panel.data.dropna(subset=[ae for ae in ("x", "y") if ae in panel.data]).groupby("group", observed=True).size()
+    if not len(rows):
+        return
+    yield Need("trend rows", int(rows.max()), "rows for a curved trend line",   # PROVISIONAL words
+               lambda: f"a {method} line is fitted again at every row, so the time grows with the square of the rows and nobody can use the app meanwhile",
+               "draw a straight line (`method: lm` in this layer), which reads each row once, or make one row for many in the recipe before the plot (for example one mean for each day)",
+               subject=lambda: f"{_group_in_words(panel, rows.idxmax())} has")
+
+
 def _summary_bins(panel: _Panel) -> Iterator[Need]:
     yield from _bins(panel, kind="sorting bins")
 
@@ -266,7 +285,7 @@ def _summary_bins(panel: _Panel) -> Iterator[Need]:
 def _counters() -> list:
     import plotnine as p9
     return [(p9.stat_bin, _bins), (p9.stat_bindot, _dot_bins), (p9.stat_sina, _sina), (p9.stat_summary_bin, _summary_bins), (p9.stat_bin_2d, _cells_of_bins),
-            (p9.stat_ydensity, _violin), (p9.stat_density, _density)]   # a violin is a density of plotnine's too: it comes first
+            (p9.stat_ydensity, _violin), (p9.stat_density, _density), (p9.stat_smooth, _trend_line)]   # a violin is a density of plotnine's too: it comes first
 
 
 def _statistic_needs(lay, layout) -> Iterator[Need]:

@@ -48,6 +48,8 @@ Each entry carries the field `plotnine`: `exact` (the plotnine object, nothing c
 
 Built, by a run of the registry on 2026-12-20: 263 components, 263 schemas; `plotnine` field: exact 196, modified 46, own 21; every one has the engine `python-plotnine`.
 
+A name that a component does not take is refused, never dropped: by the checker (PS04) and by the draw, with "did you mean". This includes the components of this library that read their parameters themselves (`step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller`, `step_theme_legend_position`, `modif_stat_identity`; their schema says `allow_extra_params: False`, `arguments.closed_own_arguments`); the four facet settings also take `value` for their one setting. Test: `libs/viz_factory/tests/test_own_component_names.py`.
+
 ### 2.3 Names
 
 DECIDED and BUILT with the `from:` change (D-1517, one migration of every recipe):
@@ -84,24 +86,23 @@ Resolution rule: a higher tier wins per key (winner takes all, no merging of val
 
 ### 3.2 The `layers:` list: what accumulates and what replaces
 
-Layers of all tiers are appended in the order L1, L2, L3, L4, L5; `_dedupe_layers` (`plot_config_resolver.py`, key `_layer_dedup_key`) then decides what stays, and every layer that stays is applied in that order. Between tiers, the highest tier that writes a key wins over the lower ones. Inside ONE tier (one list of a recipe) a later layer replaces an earlier one only for a complete theme, a coord, a facet and a scale of one aesthetic (`_replaces_within_a_tier`; plotnine keeps one of each); every other layer accumulates in the written order and plotnine combines it, so nothing written is dropped:
+The rule follows plotnine, so that a recipe keeps the logic of the library it is written for. Layers of all tiers are appended in the order L1, L2, L3, L4, L5; `_dedupe_layers` (`plot_config_resolver.py`, key `_layer_dedup_key`) then decides what stays, and every layer that stays is applied in that order. Only the things plotnine holds one of are replaced, whatever the tier: the later one stays. Every other layer is kept, between the tiers too, and plotnine combines it: a plot that writes `plotnine_labs(x=)` keeps the title of a default `plotnine_labs`.
 
-| Layer | Key | Between tiers | Inside one list |
-|---|---|---|---|
-| family `geom`, `stat` | none | all stay | all stay |
-| partial theme (a setting such as `step_theme_legend_position`) | none | all stay | all stay |
-| complete theme (`modif_theme_bw`, `plotnine_theme_void`, ...) | ("theme") | higher tier wins (D-0244) | the later one |
-| family `coord` | ("coord") | higher tier wins | the later one |
-| family `facet` | ("facet"); the settings `step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller` have their own key | higher tier wins | the later one (a setting: all stay) |
-| family `scale` | one per aesthetic | higher tier wins | the later one |
-| `modif_element_text`, `modif_element_blank` | per target, shared by the two | higher tier wins | all stay: a later blank removes an earlier text of the target, a later text comes back after a blank |
-| anything else (`labs`, `annotate`, guides, positions, ...) | its exact name | higher tier wins | all stay |
+| Layer | Key | What stays |
+|---|---|---|
+| complete theme (`modif_theme_bw`, `plotnine_theme_void`, ...) | ("theme") | the later one (D-0244) |
+| family `coord` | ("coord") | the later one |
+| family `facet` | ("facet") | the later one; the settings `step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller` change the facet before them and are all applied (they do not cancel `facet_by`) |
+| family `scale` | one per aesthetic | the later one |
+| everything else (`geom`, `stat`, partial themes, element settings, `labs`, `annotate`, guides, positions, ...) | none | all, in the written order |
 
-plotnine keeps one guide per aesthetic, so the guide components keep what was written: a setting of one layer (`title`, `reverse`, `ncol`, ...) is added to the guide of the earlier layers, whatever their order; a later value of the same setting wins, and a setting the resulting guide does not have (`nrow` on a colour bar) is refused (`guides/core.py`, `_set_guide`). The kinds a `plotnine_guides` layer names (legend, colorbar) are applied as a `modif_guides` layer at the same place, so the settings written before stay; its `none` and `false` entries hide as plotnine does. On a scale, `guide: none` hides the legend of that scale and a `direction` written as text is read as the number (`registry._scale_values`, one place for every scale); a position scale (x, y) has no legend, so its `guide` is neither offered nor accepted.
+Two settings of one thing, and a setting for something the figure does not show, are never refused: the recipe check gives an advice (BLUEPRINT shows it) that names both and says which one acts (PS11), or names the setting that does nothing (PS13) (`libs/utils/src/utils/plot_settings.py`). A plot that writes over `plot_defaults` is not reported: that is how the two work together.
+
+plotnine keeps one guide per aesthetic, so the guide components keep what was written: a setting of one layer (`title`, `reverse`, `ncol`, ...) is added to the guide of the earlier layers, whatever their order; a later value of the same setting wins. A guide shortcut (`step_guide_nrow`, ...) does not choose the kind of guide: it stays what plotnine would draw, so a colour bar stays a colour bar, and a setting that kind does not have (`nrow`, `ncol` on a colour bar) is left out with a warning under the plot (`guides/core.py`, `_set_guide`). The kinds a `plotnine_guides` layer names (legend, colorbar) are applied as a `modif_guides` layer at the same place, so the settings written before stay; its `none` and `false` entries hide as plotnine does. On a scale, `guide: none` hides the legend of that scale and a `direction` written as text is read as the number (`registry._scale_values`, one place for every scale); a position scale (x, y) has no legend, so its `guide` is neither offered nor accepted.
 
 A complete theme is moved before the first partial one, so a partial setting is never lost. Rule A (D-0244): a plot that writes its own complete theme loses the font and legend settings of a default theme; the docs and BLUEPRINT tell the author, the checker gives a one-line note when a complete plot theme replaces a default that has settings (not silent), and a copy-and-edit custom theme template is part of the design (D-0244, D-0256; the template page is not verified as built).
 
-Built differs: none found for these rules; `libs/viz_factory/tests/test_plot_config_resolver.py` pins them (the truth table: a tier and its winner for each theme, axis-text, palette and dedup case).
+Tests: `libs/viz_factory/tests/test_plot_config_resolver.py` (the truth table), `test_shortcuts_follow_plotnine.py`, `app/tests/test_plot_setting_advices.py`.
 
 ### 3.3 The canonical plot model
 
@@ -150,10 +151,10 @@ Palette names come from `_BUILTIN_PALETTES` (`viz_factory.py:167`: `sparmvet_bra
 |---|---|
 | a deployment or built-in palette (the registry) | plotnine's `scale_fill_manual` / `scale_color_manual` with its list |
 | `viridis`, `plasma`, `magma`, `inferno`, `cividis` | plotnine's `scale_*_cmap_d` for a discrete column or `scale_*_cmap` for a numeric one, chosen from the dtype of the mapped column (plotnine has no `scale_*_viridis_*`: `viz_factory.py:499-513`) |
-| any other name | plotnine's `scale_*_brewer` (plotnine wraps ColorBrewer) |
+| a ColorBrewer name (sequential, qualitative or diverging) | plotnine's `scale_*_brewer` with the kind of the name (`false_plot.brewer_type`): without it plotnine looks every name up as sequential |
 | a name unknown to all three | a warning that lists the valid deployment palette names |
 
-Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a fill or colour scale layer (family `scale`, `scale_aesthetic`) is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; a continuous brewer (`distiller`) is only a fallback idea in the code comment, not a rule.
+Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a fill or colour scale layer (family `scale`, `scale_aesthetic`) is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; A registry palette or a ColorBrewer name on a column of numbers, and any named palette on dates, times or durations, cannot colour it: a palette written in the plot is refused with what works, a palette of `plot_defaults` is left off that column with a warning (viridis, or a `plotnine_scale_*_distiller` layer, for numbers). A colour scale with a fixed number of colours (ColorBrewer, the registry, `scale_*_manual` with a list) and a column with more groups: the plot draws, the groups without a colour are in the colour of a missing value, and a warning says how many (`false_plot.groups_without_a_colour`). Test: `test_named_palettes.py`.
 
 ## 6. Themes, axis text, titles
 
@@ -207,6 +208,8 @@ Before the draw, the factory checks the mapping: an aesthetic (`x`, `y`, `fill`,
 
 A plot is drawn by `draw_checked` (`checked_plot.py:326`): the factory builds a `CheckedPlot` (`:298`) whose build is tried part by part (`PlotContext`, `Step`), so that a failure names the plot, the part and what to do, in the same words in HOME and in the export (one error form, `errors.plot_failure`; ADR-106 V7, D-0050). A warning of the draw (a missing font, points left out of a curve) is collected (`plot_warnings`, `:341`) and shown to the user; the export collects the warnings of the pictures it draws into its record, shown in HOME or not (D-0269). A figure that cannot be drawn shows its error in its own place and never another picture.
 
+Two things plotnine or matplotlib can only stop with an unreadable error are told in words: dashes (`linetype`, tied or written) on a shape that draws no outline, where the legend has no line to draw them on (bar, column, histogram, rectangle, tile, polygon and counts in cells; the plot is rendered once more inside the checked draw when its recipe names `linetype`, because matplotlib finds it only then), and `path_effects` of `plotnine_geom_text` and `plotnine_geom_label`, which takes drawing objects that a recipe cannot write (`REFUSED_PARAMETERS`, also refused by the checker). Test: `test_plain_words_for_technical_errors.py`.
+
 A component that cannot act fails with `CannotAct(what, fix)` and the factory adds the plot and the layer: an element without `target`, a guide without `mapping` (and `step_guide_nrow`, `step_guide_ncol`, `step_guide_title` without their value), a position with no layer before it, `plotnine_annotate` without `geom`, and a plot entry key that is not part of the format (`theem: modif_theme_bw`). The error names the plot, the layer by its place in the author's `layers:` list (a default layer by where it came from, for example `built-in layer (plotnine_coord_cartesian)`), and how to fix it; the record (`pipeline_error`: who fixes it, where it is shown) and the fix alone (`tip`) travel with it. plotnine builds lazily, so a wrong value is found at the draw: `VizFactory.render` returns a `CheckedPlot`, and when drawing fails it draws again layer by layer to find the layer and the parameter; a plot that draws is drawn once.
 
 How an error or a warning reaches the user. A file or an export calls `draw_checked(plot)` and gets the error raised. A screen calls `show_draw_errors(plot, on_error=..., on_warning=...)` (`checked_plot.py:376`): a failing plot draws the message in the place of the plot and calls `on_error` instead of raising; a warning (the plot still draws: a palette that exists nowhere, a `plot_defaults` problem) is kept on the plot and `plot_warnings(plot)` returns it, and `on_warning` is called once for each. In HOME both callbacks go to `make_issue_reporter` (`app/modules/plot_issue_reporter.py`): the render only queues the report, and after the flush it is written once to the Processing issues panel and to the Alerts panel (an error in the error colour, a warning in the warning colour). A file that is exported never uses `show_draw_errors`. Tests: `test_one_error_form.py`, `test_no_silent_error.py`, `test_warnings_reach_the_user.py`.
@@ -226,7 +229,7 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 | The factory, `render`, seeds, palettes, pushdown | `libs/viz_factory/src/viz_factory/viz_factory.py` |
 | The cascade, dedup, canonical model, default titles, L3 | `libs/viz_factory/src/viz_factory/plot_config_resolver.py` |
 | The registry and the text check | `libs/viz_factory/src/viz_factory/registry.py` |
-| The checked draw and the one error form | `checked_plot.py`, `errors.py`; the size of a plot, counted before its numbers are made: `plot_size.py` (`KINDS`: the limits; one of them is a setting of the deployment, `app/modules/plot_limits.py`); a plot that would show something false: `false_plot.py` |
+| The checked draw and the one error form | `checked_plot.py`, `errors.py`; the size of a plot, counted before its numbers are made: `plot_size.py` (`KINDS`: the limits; each is a setting of the deployment, `plot_limits`, `app/modules/plot_limits.py`); a plot that would show something false: `false_plot.py` |
 | The components | `geoms/`, `scales/`, `themes/`, `coords/`, `facets/`, `positions/`, `guides/`, `summaries.py` |
 | The parameters read from plotnine, the arguments | `parameters.py`, `arguments.py` |
 | The engine entry | `engine_python_plotnine.py`; the app-side registry `app/shared/engines.py` |
@@ -278,7 +281,7 @@ Nothing is open on this page (2026-12-12). The five points that stood here were 
 
 | # | Point | What |
 |---|---|---|
-| 1 | Timing of the rename (V1-B-RENAME) | Done: the rename is built together with the `from:` change, in one migration (D-1517; the condition "before BLUEPRINT writes recipes" is dropped, D-1518). Still unanswered inside the list: Q7, `guide_label` (registered as `step_guide_label`, `guides/core.py:267`) |
+| 1 | Timing of the rename (V1-B-RENAME) | Done: the rename is built together with the `from:` change, in one migration (D-1517; the condition "before BLUEPRINT writes recipes" is dropped, D-1518). Q7 is answered: `step_guide_label` is removed and refused (D-1875) |
 
 ### Parked
 

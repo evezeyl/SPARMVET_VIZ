@@ -12,6 +12,8 @@ from unittest.mock import MagicMock
 import pytest
 
 import app.src.server as server_module
+from app.modules.session_manager import SessionImportLimits
+from utils import size_limits
 
 # flag -> the registrations it switches: (module, the name `server()` calls)
 REGISTRATIONS = {
@@ -33,6 +35,8 @@ def _registered(monkeypatch, on):
     bootloader = MagicMock()
     bootloader.is_enabled.side_effect = lambda flag: flag in on
     bootloader.deployment_config = {}
+    bootloader.get_session_import_limits.return_value = SessionImportLimits.default()      # server() compares its number with BLUEPRINT's limit
+    bootloader.get_size_limits.return_value = size_limits.SizeLimits(max_step_rows=7)
     for name, value in [("bootloader", bootloader), ("_define_recipe_gate_server", MagicMock()), ("AppFeaturesValidator", MagicMock()), ("SidebarValidator", MagicMock()),
                         ("exit_if_errors", MagicMock()), ("DataOrchestrator", MagicMock()), ("SessionManager", MagicMock(**{"return_value.start_warning.return_value": None})),
                         ("CopyOpener", MagicMock()), ("PlotEngines", MagicMock()), ("TestLabStudio", MagicMock())]:
@@ -43,6 +47,7 @@ def _registered(monkeypatch, on):
     monkeypatch.setattr(importlib.import_module("app.modules.testlab_work"), "settings_values", lambda *a: {})
     server_module.server(MagicMock(), MagicMock(), MagicMock())
     assert set(ALWAYS) <= set(called)                     # the server ran to its end
+    assert size_limits.current() == size_limits.SizeLimits(max_step_rows=7)      # the deployment's numbers are handed to the libraries
     return set(called) - set(ALWAYS)
 
 

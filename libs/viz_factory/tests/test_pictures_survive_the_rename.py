@@ -4,7 +4,8 @@
 its `yaml_example` as it was and the sha256 of the pixels it drew BEFORE the rename (each drawn twice with the same result when the
 file was made). This test turns each recipe into the new names (`old_component_names.json`: old name -> new name; `target_dataset`
 is `from`), draws it with the registry as it is now and compares the pixels. Two components were not drawn then and are not now:
-`geom_smooth` (needs scikit-misc) and `guide_label` (cannot work, a known defect).
+`geom_smooth` (needs scikit-misc). `guide_label`, which never worked, is
+removed and is in neither record.
 
 # @deps
 # consumes: libs/viz_factory/tests/test_data/component_pictures_before_rename.json, libs/viz_factory/tests/test_data/old_component_names.json,
@@ -32,7 +33,7 @@ from viz_factory.viz_factory import VizFactory, draw_checked
 DATA = Path(__file__).parent / "test_data"
 BEFORE = json.loads((DATA / "component_pictures_before_rename.json").read_text())
 OLD_TO_NEW = json.loads((DATA / "old_component_names.json").read_text())
-NOT_DRAWN = {"geom_smooth", "guide_label"}
+NOT_DRAWN = {"geom_smooth"}
 # Pictures that differ from the record ON PURPOSE (old name -> hash of the picture as drawn now). The record stays as it was.
 # theme_void: the app's computed axis text drew y tick labels over a written theme_void; what the recipe writes wins
 # (plot_config_cascade.md 6.1; `test_no_layer_lost.py` reads the figure).
@@ -62,7 +63,7 @@ def pixels(recipe):
 def test_the_record_holds_every_component_once():
     # `step_coord_lims` was never drawn under that name before the rename (it is an alias removed in D-0211, answer 277.1): it is refused with the
     # new name like `coord_lims`, whose picture is compared with that of `plotnine_coord_cartesian`
-    assert len(BEFORE) == 191 and set(BEFORE) | {"step_coord_lims"} == set(OLD_TO_NEW) == set(OLD_COMPONENT_NAMES)
+    assert len(BEFORE) == 190 and set(BEFORE) | {"step_coord_lims"} == set(OLD_TO_NEW) == set(OLD_COMPONENT_NAMES)
     assert OLD_TO_NEW["coord_lims"] == OLD_TO_NEW["step_coord_lims"] == "plotnine_coord_cartesian"
     assert {name for name, entry in BEFORE.items() if entry["sha256"] is None} == NOT_DRAWN
 

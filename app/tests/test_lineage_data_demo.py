@@ -100,7 +100,7 @@ def test_a_place_reaches_each_result_by_its_paths_with_the_steps_on_them(world):
     assert [p.nodes for p in heat] == [("T2:hits_by_gene_count", "T3:hits_no_hit_labelled", "P:amr_heatmap")] and [s.node for s in heat[0].steps][:2] == ["T2:hits_by_gene_count", "T2:hits_by_gene_count"] and heat[0].steps[-1].node == "T3:hits_no_hit_labelled"
     via_join = reach.paths["P:virulence_bar"]
     assert via_join[0].nodes == ("T1:ST22_Anchor", "T2:hits_by_virulence_count", "T3:virulence_genes_per_sample", "P:virulence_bar")
-    assert "polars_join: left with ResFinder on sample_id" in [s.text for s in via_join[0].steps]
+    assert "Adds the other columns of ResFinder, matched on sample_id (left join: every row is kept)" in [s.text for s in via_join[0].steps]
     # the step lines carry the join kind and the other table
     assert all(s.text for p in via_join for s in p.steps)
 
