@@ -104,6 +104,17 @@ def _formula_texts(step: dict, schema: dict) -> List[Tuple[str, List[str]]]:
     return found
 
 
+# The statistics that calculate from several rows of a shape and keep a number column as colour only where the rows agree (measured on every geom, 2026-12-25).
+STATISTICS_THAT_DROP_A_NUMBER_COLOUR = frozenset({"count", "bin", "bin_2d", "bindot", "boxplot", "ydensity", "density", "density_2d", "smooth", "quantile", "qq", "qq_line"})
+
+
+def _holds_numbers(dtype: Any) -> bool:
+    """A column type as the check follows it (a Polars type, or its name written in a cast step) holds numbers."""
+    if isinstance(dtype, str):
+        dtype = getattr(pl, dtype, None)
+    return dtype is not None and hasattr(dtype, "is_numeric") and dtype.is_numeric()
+
+
 def _declared_dtype(field: Any) -> Optional[Any]:
     """The Polars dtype a field declares (type and its parameters), None when it cannot be read (the field checks report it)."""
     if not isinstance(field, dict) or not isinstance(field.get("type"), str):
@@ -337,6 +348,7 @@ class _Check:
         self.bundle_dir = bundle_dir
         self.result = Result(coverage={"structure"})
         self.refused_zooms: set = set()   # the places of the zooms refused (`zoom`)
+        self.place_types: Dict[str, dict] = {}   # "T1:<table or join>", "T2:<place>" -> {column: type} where the steps say it (PS14)
         self.spec = spec()
         self.schema_ids: Set[str] = set()
         self.join_ids: Set[str] = set()
@@ -1057,9 +1069,10 @@ class _Check:
         said: set = set()
         for chain, _first in tiers.chains():
             types, known = dict(types_at_start), list(columns_at_start)
-            for _place, steps_path, steps in chain:
+            for place, steps_path, steps in chain:
                 if not self._text_date_segment(steps, steps_path, types, known, actions, said):
                     break
+                self.place_types[place] = dict(types)
 
     def _text_date_segment(self, steps: list, steps_path: str, types: Dict[str, Any], known: list, actions: dict, said: Optional[set]) -> bool:
         """One place of a chain; False when the columns after a step are not known. `types` and `known` are changed as the steps change them; `said` None: nothing is reported."""
@@ -1118,6 +1131,32 @@ class _Check:
             if not self._follow_columns(step, types, known):
                 return False
         return True
+
+    def number_colour(self, plot: dict, layers: list, path: str) -> None:
+        """PS14 (advice): the colour or fill of a plot is a column KNOWN to hold numbers and a layer calculates from several rows (FOR_EVE item 559; PROVISIONAL
+        words). plotnine then keeps the number as a colour only where all rows of one shape hold the same number; elsewhere the colour is left out, without a word.
+        Where the type of the column is not known, nothing is said."""
+        mapping, source = plot.get("mapping"), plot.get("from")
+        if not isinstance(mapping, dict) or not isinstance(source, str):
+            return
+        types = next((self.place_types[key] for key in (f"T1:{source}", f"T2:{source}", f"T3:{source}") if key in self.place_types), {})
+        columns = [(role, mapping[role]) for role in ("fill", "color", "colour") if isinstance(mapping.get(role), str) and _holds_numbers(types.get(mapping[role]))]
+        if not columns:
+            return
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        for layer in [*(everywhere if isinstance(everywhere, list) else []), *layers]:
+            if not (isinstance(layer, dict) and isinstance(layer.get("name"), str)):
+                continue
+            params = layer["params"] if isinstance(layer.get("params"), dict) else {}
+            if params.get("inherit_aes") is False or statistic_of(layer["name"], params) not in STATISTICS_THAT_DROP_A_NUMBER_COLOUR:
+                continue
+            for role, column in columns:
+                self.add("PS14", f"{path}.mapping.{role}", f"the column {column!r} holds numbers and is the {role} of the plot: {layer['name']} calculates from "
+                         "several rows, and keeps a number as a colour only where all rows of one shape hold the same number. Elsewhere the colour is left out "
+                         "of the figure, without a word",
+                         f"Suggestion: if the number is a category (a code, a year), make it text with a polars_cast step to String.", "A")
+            return
 
     @staticmethod
     def _follow_columns(step: dict, types: Dict[str, Any], known: list) -> bool:
@@ -1905,6 +1944,7 @@ class _Check:
             for index, message, suggestion in _bars_on_an_uneven_axis(layers, plot.get("mapping")):
                 self.add("PS08", f"{path}.layers[{index}]", message, suggestion, "A")
             self.zoom(layers, path)
+            self.number_colour(plot, layers, path)
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")
