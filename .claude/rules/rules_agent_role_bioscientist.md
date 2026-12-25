@@ -190,7 +190,7 @@ analysis_groups:
   AMR_Insight:
     ui_label: "AMR Profiling Insight"
     plots:
-      multi_resistance_by_country: !include 1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml   # the file holds the whole plot entry
+      predicted_mdr_by_country: !include 1_test_data_ST22_dummy/plots/predicted_mdr_by_country.yaml   # the file holds the whole plot entry
 ```
 
 - `plot_id`: snake_case only, no spaces, no emoji. `group_id`: free text, except characters no file name can hold (D-1305; `rules_data_analysis_recipe_structure.md` section 8).
