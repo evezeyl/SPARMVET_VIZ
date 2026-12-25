@@ -1387,6 +1387,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **526 (2026-12-24) Before the next release.** Her order: a thorough security check is done before a new release is made, so that the app can be as closed off from the network as possible. READING, flagged: "airgap" means that the app, as far as it can, opens no connection out and accepts none from elsewhere than the user's own computer; what stays connected (for example the Claude helper, when switched on) is listed for her.
 
+**527 (2026-12-25) Recipe contact, and the cgMLST example data.** No issue form for recipe problems is made: the shipped recipes are only examples, and recipes are written independently of the app. New invented example data is made for the cgMLST recipe: one dataset of 50 samples.
+
 
 
 
