@@ -104,6 +104,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_T + "anchor.py", _P, ENGINE_LIBRARY, "the stored tier tables, written and read as Parquet through Polars"),
     (_T + "data_assembler.py", _P, ENGINE_LIBRARY, "runs the join steps of a collection on Polars LazyFrames"),
     (_T + "data_wrangler.py", _P, ENGINE_LIBRARY, "runs the steps of a tier on a Polars LazyFrame"),
+    (_T + "step_rows.py", _P, ENGINE_LIBRARY, "counts with Polars the lines a step would make before it makes them"),
     (_T + "join_diagnosis.py", _P, ENGINE_LIBRARY, "plain words for a join that Polars refuses"),
     (_T + "registry.py", _P, ENGINE_LIBRARY, "the bridge to the action registry; it imports Polars but does not use it"),
     (_V + "checked_plot.py", _G, ENGINE_LIBRARY, "the checked call that draws a plotnine plot and explains its failure; uses matplotlib figures"),
