@@ -3,7 +3,7 @@
 
 # @deps
 # provides: function:brewer_type, function:groups_without_a_colour, class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, libs/utils/src/utils/weight_use.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
 # @end_deps
@@ -43,6 +43,7 @@ import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.weight_use import ignored_weights
 from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
 
 from viz_factory.axis_limits import OneEnd, in_words, without_a_place
@@ -456,6 +457,10 @@ class Watch:
     @staticmethod
     def ignored_weight(layers) -> None:
         from plotnine import stat_quantile
+        weighted = [(index, lay) for index, lay in enumerate(layers) if lay.mapping.get("weight") is not None]
+        for found, what, fix in ignored_weights([type(lay.stat).__name__.removeprefix("stat_") for _, lay in weighted],
+                                                weighted[0][1].mapping["weight"] if weighted else None):
+            raise FalsePlot(what, fix, layer_index=weighted[found][0])
         for index, lay in enumerate(layers):
             column = lay.mapping.get("weight")
             if isinstance(lay.stat, stat_quantile) and column is not None:

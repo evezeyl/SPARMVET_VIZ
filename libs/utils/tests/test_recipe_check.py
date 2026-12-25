@@ -1288,3 +1288,17 @@ def test_ps11_names_the_later_setting_of_one_list_and_leaves_an_override_of_plot
         r["plot_defaults"] = {"layers": [{"name": "plotnine_scale_x_sqrt"}]}
 
     assert not [p for p in check_recipe(mutated(override)).problems if p.code == "PS11"]
+
+
+def test_ps12_refuses_a_weight_that_a_layer_would_leave_out():
+    def put(layers):
+        def change(r):
+            plot = next(iter(next(iter(r["analysis_groups"].values()))["plots"].values()))
+            plot["mapping"] = {**plot["mapping"], "weight": "w"}
+            plot["layers"] = layers
+        return [(p.path.split(".")[-1], p.message) for p in check_recipe(mutated(change)).problems if p.code == "PS12"]
+
+    assert [path for path, _ in put([{"name": "plotnine_geom_point"}])] == ["layers[1]"]
+    assert [path for path, _ in put([{"name": "plotnine_geom_bar"}, {"name": "plotnine_stat_summary"}])] == ["layers[2]"]
+    assert not put([{"name": "plotnine_geom_bar"}, {"name": "plotnine_geom_text", "params": {"stat": "count"}}, {"name": "plotnine_geom_point"}])
+    assert not put([{"name": "plotnine_geom_point"}, {"name": "plotnine_geom_smooth", "params": {"method": "lm"}}])

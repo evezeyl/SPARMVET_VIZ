@@ -46,6 +46,7 @@ from utils.double_settings import doubled_layers, doubled_spellings, lost_facet_
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
+from utils.weight_use import ignored_weights, statistic_of
 from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_words, quantile_weight_words
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -1913,6 +1914,7 @@ class _Check:
         mapping = plot.get("mapping")
         if isinstance(mapping, dict) and mapping.get("weight") is not None:
             self.smooth_weight(mapping["weight"], layers, path)
+            self.weight_use(mapping["weight"], layers, path)
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
             self.add("PS06", f"{path}.mapping.facet_by", f"the facet variable {shown} is not a plain column name",
@@ -1927,6 +1929,22 @@ class _Check:
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
+
+    def weight_use(self, column: Any, layers: Any, path: str) -> None:
+        """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""
+        defaults = self.raw.get("plot_defaults")
+        read = []
+        for where, found in (("plot_defaults.layers", defaults.get("layers") if isinstance(defaults, dict) else None), (f"{path}.layers", layers)):
+            for index, layer in enumerate(found if isinstance(found, list) else [], start=1):
+                if not (isinstance(layer, dict) and isinstance(layer.get("name"), str)):
+                    continue
+                params = layer["params"] if isinstance(layer.get("params"), dict) else {}
+                if params.get("inherit_aes") is not False:
+                    read.append((f"{where}[{index}]", layer["name"], statistic_of(layer["name"], params)))
+        for found, what, fix in ignored_weights([statistic for _, _, statistic in read], column):
+            where, name, _ = read[found]
+            what = f"{name}: {what}"
+            self.add("PS12", where, what if where.startswith(path) else f"in {path}, {what}", fix)
 
     def doubled(self, layers: Any, path: str) -> None:
         """PS11: a later setting of one list cancels an earlier one without a word (`utils.double_settings`; PROVISIONAL words)."""
