@@ -219,7 +219,7 @@ PLACES_WITH = {"predicted_phenotype": [p for p in PLACES["R"] if p != "T1:ResFin
 ONE_TABLE = "Remove a sample of bad quality at one table only"
 LIMIT = 'Add a condition and leave the box "Keep the rows with no value in this column" unticked'
 ONE_ROW = "Put a condition on a column of the first hit"
-SAMPLE_VALUE = "Keep only some values of `status` or `countable`"
+STATUS = "Keep only some values of `status`"
 REMOVE_EMPTY = "identity 95 or more, empty values removed"
 KNOWN_FALSE = {
     ("a sample", "T1:ResFinder", "predicted_mdr_by_country"): ONE_TABLE,
@@ -258,13 +258,13 @@ for _box in ("ticked", "unticked"):
     _drug, _category, _count = (f"keep only {what} (equals), box {_box}" for what in ("a drug", "a category", "a category to count"))
     for _name in (_drug, _category, _count):
         KNOWN_FALSE.update({(_name, "T2:one_row_per_sample", f): ONE_ROW for f in MDR})
-    # `countable` holds an empty text on a sample line, which is a value: the box does not keep the line
-    KNOWN_FALSE.update({(_count, "T1:ResFinder_with_metadata", f): SAMPLE_VALUE for f in MDR})
 for _place, _figures in {"T1:ResFinder": HEATMAPS, "T1:ResFinder_genes": HEATMAPS, "T1:ResFinder_with_metadata": MDR}.items():
     KNOWN_FALSE.update({("keep only a drug (equals), box unticked", _place, f): LIMIT for f in _figures})
-    KNOWN_FALSE.update({("keep only the hits (status equals Detected)", _place, f): SAMPLE_VALUE for f in _figures})
+    KNOWN_FALSE.update({("keep only the hits (status equals Detected)", _place, f): STATUS for f in _figures})
 for _place, _figures in {"T1:ResFinder_with_metadata": MDR, "T1:ResFinder_by_ST": ["resfinder_by_sequence_type"]}.items():
     KNOWN_FALSE.update({("keep only a category (equals), box unticked", _place, f): LIMIT for f in _figures})
+# `countable` has no value on a sample line, so the box keeps the line: true when ticked
+KNOWN_FALSE.update({("keep only a category to count (equals), box unticked", "T1:ResFinder_with_metadata", f): LIMIT for f in MDR})
 
 
 # -- what a figure says, against the truth ----------------------------------------------------------------------------------
@@ -407,7 +407,7 @@ def test_a_sample_removed_at_every_table_leaves_every_figure(app, tool, figures)
 
 def _columns_empty_on_the_sample_lines(app: App) -> tuple[set, set, set]:
     """Read from the built tables: the columns that are empty on every line that stands for a sample and filled on a line of a hit
-    (all tables; those of the table of one row per sample; those where the empty value is an empty text, which the box does not keep)."""
+    (all tables; those of the table of one row per sample; those that hold an empty text there, which is a value that the box does not keep)."""
     app.figures([], sorted({f for places in PLACES.values() for figures in places.values() for f in figures}))
     found, one_row, as_text = set(), set(), set()
     for path in sorted((app.work / f"plain_{app.number}").rglob(f"{DEMO}@*.parquet")):
@@ -432,15 +432,16 @@ def _columns_empty_on_the_sample_lines(app: App) -> tuple[set, set, set]:
 
 def test_the_guide_names_every_column_that_is_empty_on_the_sample_lines(app):
     found, one_row, as_text = _columns_empty_on_the_sample_lines(app)
-    assert {"gene", "predicted_phenotype", "amr_category", "plasmid_name", "Selected_Virulence_Genes"} <= found and one_row and as_text
+    assert {"gene", "predicted_phenotype", "amr_category", "countable", "plasmid_name", "Selected_Virulence_Genes"} <= found and one_row
+    assert not as_text, "a sample line holds no value in these columns, so that the box can keep it"
     lines = GUIDE.read_text(encoding="utf-8").splitlines()
 
     def warning(start: str) -> str:
         [line] = [x for x in lines if x.startswith(start)]
         return line
 
-    for start, columns in (("**Where to remove hits so that n stays.**", found), (f"| {LIMIT}", found - as_text), (f"| {ONE_ROW}", one_row),
-                           (f"| {SAMPLE_VALUE}", as_text)):
+    for start, columns in (("**Where to remove hits so that n stays.**", found), (f"| {LIMIT}", found), (f"| {ONE_ROW}", one_row),
+                           (f"| {STATUS}", {"status"})):
         missing = sorted(c for c in columns if f"`{c}`" not in warning(start))
         assert not missing, (start, missing)
     # the words of the operators are those of the screen

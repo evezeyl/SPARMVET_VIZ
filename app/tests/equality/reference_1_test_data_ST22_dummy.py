@@ -258,8 +258,9 @@ def resfinder_join(mlst: pl.DataFrame, resfinder: pl.DataFrame, metadata: pl.Dat
             notes.append("non-detection" if cell[0] is not None and cell[0].startswith("unknown[") else "not in the reference table")
     t = t.with_columns(pl.Series("amr_category", [once(c for c, _ in looked_up) for looked_up in found], dtype=pl.String),
                        pl.Series("drug_kind", [once(k for _, k in looked_up) for looked_up in found], dtype=pl.String))
-    # The categories of the hit that can be counted: a biocide is not an antimicrobial (Eve's item 518); each written once, joined by "|"; a hit with none holds "".
-    countable = ["|".join(dict.fromkeys(c for c, kind in looked_up if c is not None and kind != "biocide")) for looked_up in found]
+    # The categories of the hit that can be counted: a biocide is not an antimicrobial (Eve's item 518); each written once, joined by "|"; a hit with none holds "", a sample line no value.
+    countable = ["|".join(dict.fromkeys(c for c, kind in looked_up if c is not None and kind != "biocide")) if r["status"] == "Detected" else None
+                 for r, looked_up in zip(rows, found)]
     return t.with_columns(pl.Series("category_note", notes, dtype=pl.String), pl.Series("countable", countable, dtype=pl.String))
 
 
@@ -378,7 +379,7 @@ def one_row_per_sample(table: pl.DataFrame) -> pl.DataFrame:
     without: dict = {}
     with_hit: set = set()
     for r in rows:
-        categories.setdefault(r["sample_id"], set()).update(c for c in r["countable"].split("|") if c)
+        categories.setdefault(r["sample_id"], set()).update(c for c in (r["countable"] or "").split("|") if c)
         without[r["sample_id"]] = without.get(r["sample_id"], 0) + (r["category_note"] is not None)
         if r["gene"] is not None:
             with_hit.add(r["sample_id"])
@@ -386,7 +387,7 @@ def one_row_per_sample(table: pl.DataFrame) -> pl.DataFrame:
 
     def counted(r) -> list[str]:
         out = []
-        for c in r["countable"].split("|"):
+        for c in (r["countable"] or "").split("|"):
             if c in pair:
                 c = "Folate pathway inhibitors" if both[r["sample_id"]] else ""
             if c:

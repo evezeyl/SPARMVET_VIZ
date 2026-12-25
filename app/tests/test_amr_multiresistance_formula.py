@@ -124,6 +124,14 @@ def test_a_biocide_is_never_counted_even_as_a_predicted_drug():
     assert _samples(hits)["hits_without_category"].to_list() == [0], "a biocide has a category in the table: it is not a hit without one"
 
 
+def test_a_line_that_stands_for_a_sample_has_no_countable_value_and_a_hit_with_nothing_to_count_keeps_an_empty_text():
+    """The box "Keep the rows with no value in this column" keeps a sample line only when it has no value; a hit that is a biocide or a non-detection is a hit."""
+    hits = {"s": ["Ampicillin", "Chlorhexidine", "unknown[qacE_1_X68232]", None], "no_hit": [None]}
+    assert _lines(hits)["countable"].to_list() == ["Beta-lactams", "", "", None, None]
+    assert _samples(hits)["categories_per_sample"].to_list() == [1, 0]
+    assert _samples(hits)["predicted_mdr"].to_list() == ["No", "No"]
+
+
 def test_a_drug_with_a_category_and_no_kind_is_counted():
     """Only a drug that the table calls a biocide is left out: a line of the user's own table with an empty Kind still counts."""
     lines = _lines({"s": ["Ampicillin"]}).with_columns(pl.lit(None, dtype=pl.String).alias("drug_kind"))
@@ -289,6 +297,8 @@ def test_shipped_data_the_hits_without_a_category_are_the_non_detections_and_are
     assert all(p.startswith("unknown[") for p in note["predicted_phenotype"])
     assert t1.filter(pl.col("status") == "sample line").height == 42
     assert t1.filter(pl.col("status") == "sample line")["category_note"].null_count() == 42
+    assert t1.filter(pl.col("status") == "sample line")["countable"].null_count() == 42
+    assert detected.filter(pl.col("countable") == "").height == 13, "the non-detections: hits, with nothing to count"
 
 
 def test_shipped_data_every_drug_of_the_demo_has_a_category(engine):

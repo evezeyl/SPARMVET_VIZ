@@ -92,3 +92,7 @@ steps:
     maintain_order: true
   - action: polars_drop
     columns: [_hit, _drug, _unlisted]
+  - action: polars_with_columns
+    comment: "A line that stands for a sample is not a hit, so it has no value here, and the box for rows with no value keeps it in a filter. A hit with nothing to count (a biocide, a non-detection) keeps an empty text."
+    named_exprs:
+      countable: pl.when(pl.col('status') != 'sample line').then(pl.col('countable')).otherwise(pl.lit(None, dtype=pl.String))
