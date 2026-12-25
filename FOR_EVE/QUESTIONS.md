@@ -1399,6 +1399,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **532 (2026-12-25) The grey column of the two heatmaps (coordinator 80).** Her answer: A, no frames in that column.
 
+**533 (2026-12-25) Figure captions and remarks outside the picture (her idea).** Her decision: the figure stays clean, ready for publication. The remarks are shown with the figure in the app, visibly, and written under the same figure in the exported report. Each exported figure also gets a small text file with them beside it. A user who copies a picture alone, for example into an e-mail, is responsible for copying the text; the app is responsible for keeping it close to the figure and visible. READING, flagged: "clean" removes the explanatory remarks from the picture, not its title, axis names and legend; "visible" means shown without unfolding; it applies to every recipe; it is built as a task of its own after the demo merge.
+
 
 
 
