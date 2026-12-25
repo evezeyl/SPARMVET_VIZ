@@ -2,7 +2,7 @@
 """A plot that would show something the data does not say is refused and named.
 
 # @deps
-# provides: class:FalsePlot, class:Watch, function:weigh_the_straight_line, function:rows_without_weight
+# provides: class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight
 # consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
@@ -19,7 +19,9 @@ plotnine draws these plots without an error, and the picture is false:
 - pieces stacked on an axis that does not keep lengths (a logarithm): two pieces of the same value are not drawn with the same length;
 - a trend line that ignores a mapped weight: the figure looks as if large weights count more, and they do not (`utils.smooth_weight`, the rule
   that the recipe check shares). The straight line, which plotnine draws without its weight when no formula is written, is given its formula
-  (`weigh_the_straight_line`): it then uses the weight.
+  (`weigh_the_trend_line`): it then uses the weight. A row with a weight of 0 is left out of its fit, as a row with an empty weight is (counted in,
+  it would make the band too narrow). loess leaves rows with an empty weight out; a weight of 0 is refused there, because leaving such a row out
+  changes the line and keeping it loses the band. A weight that holds no numbers, and a band that too few weighted rows cannot give, are refused.
 
 `Watch` compares what plotnine holds before and after each of its own steps, so none of its rules is copied: a value that was there and has no place after the
 transformation of its scale; a bar that was whole and has no edge after the limits. What is no such case:
@@ -39,7 +41,7 @@ import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
-from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, draws_smooth, ignored_weight_words
+from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
 
 from viz_factory.axis_limits import OneEnd, in_words, without_a_place
 from viz_factory.errors import Refused
@@ -142,20 +144,63 @@ def _lines_without_weight(data: pd.DataFrame, weights: np.ndarray) -> int:
     return sum(found["x"].nunique() >= 2 and found.loc[found["used"], "x"].nunique() < 2 for _, found in rows.groupby(["PANEL", "group"]))
 
 
-def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> Optional[str]:
-    """What to tell when a straight trend line is fitted without the rows whose weight is empty (the other layers may still draw them)."""
+def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> list:
+    """What to tell when a trend line is fitted without the rows whose weight is empty (or 0, for a straight line): one sentence for each kind of line."""
     column = mapping.get("weight")
-    if column not in df or not any(draws_smooth(step.name, step.params) and step.params.get("method") in STRAIGHT_LINE for step in steps):
-        return None
-    empty = int(df[column].isna().sum())
-    return (f"{empty:,} of {len(df):,} rows have no weight in '{column}': the straight trend line is fitted without them." if empty else None)
+    if column not in df:
+        return []
+    methods = {step.params.get("method") for step in steps if draws_smooth(step.name, step.params)}
+    said = []
+    empty = df[column].isna()
+    unused = int((empty | (df[column] == 0)).sum())
+    if methods & set(STRAIGHT_LINE) and unused:
+        said.append(f"{unused:,} of {len(df):,} rows have no weight, or a weight of 0, in '{column}': the straight trend line is fitted without them. The "
+                    "other layers of the plot still show these rows. The line is drawn over the whole x range of the rows, also where only rows without a "
+                    "weight are.")
+    if "loess" in methods and empty.any():
+        said.append(f"{int(empty.sum()):,} of {len(df):,} rows have no weight in '{column}': the loess line is fitted without them and is drawn only over "
+                    "the x values of the other rows. The other layers of the plot still show these rows.")
+    return said
 
 
-def weigh_the_straight_line(lay) -> None:
-    """plotnine 0.15.4 looks for a column `weights` in a straight line without a formula, and ignores the weight. With the formula of that same line
-    it uses it. Only this layer of this plot is changed, and only when a weight is mapped; the library is not."""
-    if _weighted_smooth(lay) and lay.stat.params["method"] in STRAIGHT_LINE and not lay.stat.params["formula"]:
-        lay.stat.params = {**lay.stat.params, "formula": STRAIGHT_LINE_FORMULA}
+def weigh_the_trend_line(lay) -> None:
+    """Makes one smooth layer of one plot use its mapped weight as it is told to the user; the library is not changed.
+
+    plotnine 0.15.4 looks for a column `weights` in a straight line without a formula, and ignores the weight: with the formula of that same line it uses
+    it. A weight of 0 becomes empty there, so that the row counts neither in the fit nor in the band. loess stops at an empty weight: such rows are taken out."""
+    if not _weighted_smooth(lay):
+        return
+    method = lay.stat.params["method"]
+    if method in STRAIGHT_LINE:
+        if not lay.stat.params["formula"]:
+            lay.stat.params = {**lay.stat.params, "formula": STRAIGHT_LINE_FORMULA}
+        if (lay.data["weight"] == 0).any():
+            lay.data = lay.data.assign(weight=lay.data["weight"].astype(float).mask(lay.data["weight"] == 0))
+    elif method == "loess" and lay.data["weight"].isna().any():
+        lay.data = lay.data[lay.data["weight"].notna()]
+
+
+def _kind_of(column: pd.Series) -> str:
+    if isinstance(column.dtype, pd.CategoricalDtype):
+        return "categories"
+    return "dates or times" if column.dtype.kind in "mM" else "text"
+
+
+def _groups_without_a_band(lay, weights: np.ndarray) -> int:
+    """How many groups (of each panel) have no more rows with a weight above 0 than the straight line (or the written formula) has numbers to fit."""
+    from patsy import dmatrices
+    data = lay.data
+    if not {"x", "y", "PANEL", "group"} <= set(data):
+        return 0
+    formula = lay.stat.params["formula"] or STRAIGHT_LINE_FORMULA
+    count = 0
+    for _, rows in data[(weights > 0) & _finite(data["x"]) & _finite(data["y"])].groupby(["PANEL", "group"]):
+        try:
+            _, design = dmatrices(formula, rows, eval_env=lay.stat.environment.to_patsy_env())
+        except Exception:   # noqa: BLE001 - a formula that cannot be read is refused by plotnine, in the next step
+            return 0
+        count += len(design) <= np.linalg.matrix_rank(np.asarray(design))
+    return count
 
 
 class _NoPlace:
@@ -278,23 +323,41 @@ class Watch:
     # --- a weight that a trend line would ignore, or cannot be fitted with
     @staticmethod
     def ignored_weight(layers) -> None:
+        from plotnine import stat_quantile
         for index, lay in enumerate(layers):
+            column = lay.mapping.get("weight")
+            if isinstance(lay.stat, stat_quantile) and column is not None:
+                raise FalsePlot(*quantile_weight_words(column), layer_index=index)
             if not _weighted_smooth(lay):
                 continue
-            method, column = lay.stat.params["method"], lay.mapping.get("weight", "weight")
+            method, column = lay.stat.params["method"], column or "weight"
+            if not pd.api.types.is_numeric_dtype(lay.data["weight"]):
+                raise FalsePlot(f"the weight '{column}' holds {_kind_of(lay.data['weight'])}, not numbers: a weight is one number for each row",
+                                "map a column of numbers as weight, or take weight out of the mapping of the plot", layer_index=index)
             words = ignored_weight_words(method, column)
             if words:
                 raise FalsePlot(*words, layer_index=index)
-            if method in STRAIGHT_LINE:
-                weights = _numbers(lay.data["weight"])
-                bad = (weights < 0) | np.isinf(weights)
-                if bad.any():   # plotnine stops too, and names the formula as the fault
-                    raise FalsePlot(f"{bad.sum():,} of {len(weights):,} rows hold a weight in '{column}' that is below 0 or infinite: a trend line cannot be fitted with it",
-                                    _STEP, layer_index=index)
-                unfitted = _lines_without_weight(lay.data, weights)
-                if unfitted:   # plotnine stops with an unreadable error when all are empty, and draws a line at 0 when all are 0
-                    raise FalsePlot(f"{unfitted:,} of the groups of the trend line have fewer than 2 values of x with a weight above 0 in '{column}' (the others are 0 "
-                                    "or empty): no line can be fitted there, and plotnine would draw a wrong one or stop", _STEP, layer_index=index)
+            if method not in USES_WEIGHT:
+                continue   # a method that plotnine does not know: it refuses it
+            weights = _numbers(lay.data["weight"])
+            bad = (weights < 0) | np.isinf(weights)
+            if bad.any():   # plotnine stops too, and names the formula or the method as the fault
+                raise FalsePlot(f"{bad.sum():,} of {len(weights):,} rows hold a weight in '{column}' that is below 0 or infinite: a trend line cannot be fitted with it",
+                                _STEP, layer_index=index)
+            zero = int((weights == 0).sum())
+            if method == "loess" and zero:
+                raise FalsePlot(f"{zero:,} of {len(weights):,} rows hold a weight of 0 in '{column}': the loess line loses its band with it, and leaving these "
+                                "rows out would give another line", f"write method: lm (a straight line), or {_STEP}", layer_index=index)
+            unfitted = _lines_without_weight(lay.data, weights)
+            if unfitted:   # plotnine stops with an unreadable error when all are empty
+                raise FalsePlot(f"{unfitted:,} of the groups of the trend line have fewer than 2 values of x with a weight above 0 in '{column}' (the others are 0 "
+                                "or empty): no line can be fitted there, and plotnine would draw a wrong one or stop", _STEP, layer_index=index)
+            if method in STRAIGHT_LINE and lay.stat.params["se"]:
+                bare = _groups_without_a_band(lay, weights)
+                if bare:
+                    raise FalsePlot(f"{bare:,} of the groups of the trend line have no more rows with a weight above 0 in '{column}' than the line has numbers "
+                                    "to fit (2 for a straight line): no band can be calculated", "write se: false in this layer: the line is then drawn "
+                                    "without a band", layer_index=index)
 
     # --- values that a scale has no place for
     @staticmethod

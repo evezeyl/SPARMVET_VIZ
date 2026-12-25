@@ -468,9 +468,8 @@ class VizFactory:
                 "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas),
                 label=f"the palette '{palette_name}'"))
 
-        # 9a. A weight that is empty: the straight trend line leaves the row out (item 428), and that is said.
-        no_weight = rows_without_weight(df_pandas, mapping_spec, context.steps)
-        if no_weight:
+        # 9a. A weight that is empty or 0: a trend line leaves the row out (item 428), and that is said.
+        for no_weight in rows_without_weight(df_pandas, mapping_spec, context.steps):
             warn(PipelineError(
                 component="VizFactory",
                 problem=no_weight,

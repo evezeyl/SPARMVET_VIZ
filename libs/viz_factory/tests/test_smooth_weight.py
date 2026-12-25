@@ -10,10 +10,11 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
-from plotnine import aes, geom_smooth, ggplot
+from plotnine import aes, geom_quantile, geom_smooth, ggplot
 from plotnine.stats import smoothers
 from plotnine.stats.stat_smooth import stat_smooth
 from scipy import stats
+from skmisc.loess import loess
 from utils.errors import VisualizationError
 from utils.recipe_check import check_recipe
 from utils.smooth_weight import IGNORES_WEIGHT, STRAIGHT_LINE, USES_WEIGHT, draws_smooth, ignored_weight_words
@@ -49,9 +50,8 @@ def built(figure, layer=0):
 
 def weighted_line(x, y, w, at, level):
     """Weighted least squares by the matrix formula: the line at `at` and the half width of the confidence band of the mean there (residual
-    variance with n - 2 degrees of freedom, t quantile). A row with an empty weight is not used; a weight of 0 is a row that counts in n and
-    adds nothing."""
-    keep = ~np.isnan(w)
+    variance with n - 2 degrees of freedom, t quantile). A row with an empty weight or a weight of 0 is not used and does not count in n."""
+    keep = ~np.isnan(w) & (w > 0)
     x, y, w = x[keep], y[keep], w[keep]
     design = np.column_stack([np.ones_like(x), x])
     weights = np.diag(w)
@@ -85,6 +85,30 @@ def test_the_line_and_its_band_are_the_weighted_fit(method, name, level, w):
         np.testing.assert_allclose(found["y"], line, rtol=1e-9)
         np.testing.assert_allclose(found["ymin"], line - half, rtol=1e-9)
         np.testing.assert_allclose(found["ymax"], line + half, rtol=1e-9)
+
+
+@pytest.mark.parametrize("rows, weighted", [(20, 10), (20, 3), (100, 3)], ids=["10_of_20", "17_of_20_zero", "3_of_100"])
+def test_rows_of_weight_0_do_not_narrow_the_band(rows, weighted):
+    """The cases of the statistical review: counted in n, rows of weight 0 made the band too narrow, down to a small part of the right width."""
+    x = np.arange(1.0, rows + 1)
+    y = 2.0 * x + (x * 7) % 5 + (x % 3) * 4
+    w = np.zeros(rows)
+    w[:weighted] = 1.0 + np.arange(weighted) % 2
+    data = built(plot([smooth()], {"x": "x", "y": "y", "weight": "w"}, pl.DataFrame({"x": x, "y": y, "w": w})))
+    line, half = weighted_line(x, y, w, data["x"].to_numpy(), 0.95)
+    np.testing.assert_allclose(data["ymax"] - data["ymin"], 2 * half, rtol=1e-9)
+    np.testing.assert_allclose(data["y"], line, rtol=1e-9)
+    assert data["x"].min() == 1 and data["x"].max() == rows   # the line spans all rows, as with an empty weight
+
+
+@pytest.mark.parametrize("formula", [{}, {"formula": "y ~ x + I(x**2)"}], ids=["straight", "written"])
+def test_too_few_weighted_rows_for_a_band_are_refused_and_the_line_without_a_band_is_drawn(formula):
+    few = 2 if not formula else 3
+    w = [1.0] * few + [0.0] * (10 - few) + W[10:]
+    with pytest.raises(VisualizationError, match="1 of the groups .* no band can be calculated"):
+        draw_checked(plot([smooth(**formula)], df=table(w)))
+    draw_checked(plot([smooth(se=False, **formula)], df=table(w)))
+    draw_checked(plot([smooth(**formula)], df=table([1.0] * (few + 1) + [0.0] * (9 - few) + W[10:])))
 
 
 def test_the_weighted_line_differs_from_the_line_without_a_weight():
@@ -137,7 +161,8 @@ def test_a_method_that_would_ignore_the_weight_is_refused_with_the_reason_and_th
     with pytest.raises(VisualizationError) as refusal:
         draw_checked(plot([smooth(method)]))
     text = str(refusal.value)
-    assert "plotnine_geom_smooth" in text and "would ignore the weight 'w'" in text and "method: lm" in text and "method: loess" in text
+    assert "plotnine_geom_smooth" in text and "ignore the weight 'w'" in text and "method: lm" in text and "method: loess" in text
+    assert ("depends on the number of rows" in text) == (method in ("auto", None))
     assert (method or "auto") in text
 
 
@@ -151,6 +176,73 @@ def test_every_way_to_draw_a_smooth_is_refused(layer):
 def test_loess_and_a_formula_draw_with_the_weight():
     for layer in (smooth("loess"), smooth("lm", formula="y ~ x + I(x**2)")):
         draw_checked(plot([layer]))
+
+
+def test_loess_leaves_out_the_rows_with_an_empty_weight():
+    """The oracle is skmisc's loess on the used rows alone, not plotnine."""
+    x = np.arange(1.0, 31)
+    y = 2.0 * x + (x * 7) % 11
+    w = np.array([np.nan if v % 7 == 0 else 1.0 + v % 3 for v in range(30)])
+    keep = ~np.isnan(w)
+    frame = pl.DataFrame({"x": x, "y": y, "w": pl.Series([None if np.isnan(v) else v for v in w], dtype=pl.Float64)})
+    figure = plot([smooth("loess")], {"x": "x", "y": "y", "weight": "w"}, frame)
+    data = built(figure)
+    model = loess(x[keep], y[keep], w[keep], span=0.75)
+    model.fit()
+    expected = model.predict(data["x"].to_numpy(), stderror=True)
+    np.testing.assert_allclose(data["y"], expected.values, rtol=1e-9)
+    np.testing.assert_allclose(data["ymax"], expected.confidence(alpha=0.05).upper, rtol=1e-9)
+    assert data["x"].min() == x[keep].min() and data["x"].max() == x[keep].max()
+    [said] = [warning.problem for warning in plot_warnings(figure)]
+    assert "5 of 30 rows have no weight in 'w': the loess line" in said and "only over the x values of the other rows" in said
+
+
+@pytest.mark.parametrize("w, words", [(with_weight(0, 0.0), "1 of 20 rows hold a weight of 0 in 'w'"), (with_weight(0, -1.0), "below 0 or infinite"),
+                                      (with_weight(0, float("inf")), "below 0 or infinite"), ([None] * 10 + W[10:], "fewer than 2 values of x")],
+                         ids=["zero", "negative", "infinite", "all_empty_group"])
+def test_loess_refuses_what_it_cannot_draw_and_never_points_to_auto(w, words):
+    with pytest.raises(VisualizationError, match=words) as refusal:
+        draw_checked(plot([smooth("loess")], df=table(w)))
+    assert "use its default" not in str(refusal.value)
+
+
+def test_leaving_a_row_of_weight_0_out_changes_the_loess_line():
+    """Why a weight of 0 is refused for loess and not left out (FOR_EVE: to be chosen)."""
+    x = np.arange(1.0, 21)
+    y = 2.0 * x + (x * 7) % 5
+    w = np.ones(20)
+    w[0:2] = 0.0, 1.0
+    at = np.linspace(2, 20, 40)
+    lines = []
+    for keep in (w >= 0, w > 0):
+        model = loess(x[keep], y[keep], w[keep], span=0.75, surface="direct")
+        model.fit()
+        lines.append(model.predict(at, stderror=False).values)
+    assert np.max(np.abs(lines[0] - lines[1])) > 0.01
+
+
+@pytest.mark.parametrize("values, kind", [(["low", "high"] * 10, "text"), (pl.Series(["low", "high"] * 10, dtype=pl.Categorical), "categories")])
+@pytest.mark.parametrize("method", ["lm", "loess", "glm"])
+def test_a_weight_that_holds_no_numbers_is_named_with_its_type(values, kind, method):
+    with pytest.raises(VisualizationError, match=f"the weight 'w' holds {kind}, not numbers"):
+        draw_checked(plot([smooth(method)], df=table().with_columns(pl.Series("w", values))))
+
+
+@pytest.mark.parametrize("layer", [{"name": "plotnine_geom_quantile"}, {"name": "plotnine_stat_quantile"},
+                                   {"name": "plotnine_geom_line", "params": {"stat": "quantile"}}])
+def test_quantile_lines_with_a_weight_are_refused(layer):
+    with pytest.raises(VisualizationError, match="the quantile lines would ignore the weight 'w'"):
+        draw_checked(plot([layer]))
+    draw_checked(plot([layer], {"x": "x", "y": "y"}))
+    recipe = {"analysis_groups": {"g": {"plots": {"p": {"mapping": MAPPING, "layers": [layer]}}}}}
+    [found] = [p for p in check_recipe(recipe).problems if p.code == "PS10"]
+    assert "quantile lines would ignore the weight 'w'" in found.message
+
+
+def test_plotnine_still_ignores_the_weight_of_quantile_lines():
+    frame = table().to_pandas().iloc[:10]
+    lines = [built(ggplot(frame, mapping) + geom_quantile())["y"].to_numpy() for mapping in (aes("x", "y", weight="w"), aes("x", "y"))]
+    np.testing.assert_allclose(*lines, err_msg=LOOK_AGAIN)
 
 
 def test_without_a_weight_every_method_draws():
@@ -172,9 +264,11 @@ def test_a_group_with_no_two_weighted_values_of_x_is_refused(w):
         draw_checked(plot([smooth()], df=table(w)))
 
 
-def test_an_empty_weight_is_told():
-    said = [warning.problem for warning in plot_warnings(plot([smooth()], df=table(with_weight(3, None))))]
-    assert [sentence.removeprefix("Plot 'p': ") for sentence in said] == ["1 of 20 rows have no weight in 'w': the straight trend line is fitted without them."]
+@pytest.mark.parametrize("value", [None, 0.0])
+def test_a_row_the_line_is_fitted_without_is_told(value):
+    [said] = [warning.problem for warning in plot_warnings(plot([smooth()], df=table(with_weight(3, value))))]
+    assert said.removeprefix("Plot 'p': ").startswith("1 of 20 rows have no weight, or a weight of 0, in 'w': the straight trend line is fitted without them.")
+    assert "other layers of the plot still show these rows" in said and "whole x range" in said
     assert not plot_warnings(plot([smooth()]))
 
 

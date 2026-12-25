@@ -41,7 +41,7 @@ from utils.component_names import scale_aesthetic
 
 from viz_factory.axis_limits import let_free_ends_follow
 from viz_factory.errors import Refused
-from viz_factory.false_plot import Watch, weigh_the_straight_line
+from viz_factory.false_plot import Watch, weigh_the_trend_line
 
 
 @dataclass(frozen=True)
@@ -299,7 +299,7 @@ class _GuardedLayers(Layers):
     def compute_statistic(self, layout):
         refuse_too_big([(index, need) for index, lay in enumerate(self) for need in _statistic_needs(lay, layout)], limits=self.limits)
         for lay in self:
-            weigh_the_straight_line(lay)
+            weigh_the_trend_line(lay)
         super().compute_statistic(layout)
 
 

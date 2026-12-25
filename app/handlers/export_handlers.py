@@ -566,6 +566,14 @@ def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext
             f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *below, ""]
 
 
+def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
+    """The warnings of one plot under its figure in `report.qmd` (D-0269): the figure leaves the app there. PROVISIONAL words."""
+    said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
+    if unreadable:
+        said.append("> **The warnings of this plot could not be read.**")
+    return [line for one in said for line in (one, "")]
+
+
 def _embed_png_provenance(
     png_bytes: bytes, prov: dict, plot_id: str, dataset_key: str = "", on_problem=None
 ) -> bytes:
@@ -1900,7 +1908,8 @@ def define_export_server(input, output, session, *,
                     fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
-                                                   _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
+                                                   report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
+                                                   + _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
                                                    _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
 
             _i_data_start = len(qmd_lines)

@@ -1121,7 +1121,8 @@ def _weighted(layer_params, *, mapped=True, defaults=None, name="plotnine_geom_s
 def test_a_weight_that_a_trend_line_would_ignore_is_refused(params):
     [(severity, path, message, fix)] = _weighted(params)
     assert severity == "E" and path.endswith(".layers[2].params.method")
-    assert message.startswith("plotnine_geom_smooth: the trend line would ignore the weight 'w'") and params.get("method", "auto") in message
+    assert message.startswith("plotnine_geom_smooth: ") and "ignore the weight 'w'" in message and params.get("method", "auto") in message
+    assert ("depends on the number of rows" in message) == (params.get("method", "auto") == "auto")
     assert "method: lm" in fix and "method: loess" in fix and "weight out of the mapping" in fix
 
 

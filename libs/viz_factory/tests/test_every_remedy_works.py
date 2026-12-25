@@ -150,10 +150,16 @@ def without_weight(case):
 
 
 WAYS = [
-    (r"write method: lm \(a straight line\) or method: loess \(a smooth curve\) in this layer", lambda case, found: [(case.first(method=method), DRAWN) for method in ("lm", "loess")]),
-    (r"take weight out of the mapping of the plot", lambda case, found: [(without_weight(case), DRAWN)]),
-    (r"A layer cannot have a mapping of its own: if another layer needs the weight, draw the trend line in a second plot without a weight",
+    (r"write method: lm \(a straight line\) or method: loess \(a smooth curve\) in this layer:", lambda case, found: [(case.first(method=method), DRAWN) for method in ("lm", "loess")]),
+    (r"(?:Or t|t)ake weight out of the mapping of the plot", lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"the line then uses this weight\.", lambda case, found: []),
+    (r"A layer cannot have a mapping of its own: a weight that another layer needs weights the line too, if the method uses it\. For a line without a weight, "
+     r"draw it in a second plot without a weight", lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"A layer cannot have a mapping of its own: if another layer needs the weight, draw the quantile lines in a second plot without a weight",
      lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"map a column of numbers as weight", lambda case, found: [(case.changed(mapping={**case.mapping, "weight": "y"}), DRAWN)]),
+    (r"write method: lm \(a straight line\)", lambda case, found: [(case.first(method="lm"), DRAWN)]),
+    (r"write se: false in this layer: the line is then drawn without a band", lambda case, found: [(case.first(se=False), DRAWN)]),
     (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
     (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
     (r"or write limits that hold every bar(?: \(`(\[.*?\])`: that end follows the data\))?", limits_as_written),
@@ -194,8 +200,8 @@ def drawn(case):
     plot = case.plot()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
+        built = copy.deepcopy(plot)   # before the draw: plotnine keeps the formula of quantile lines in the drawn figure, which then cannot be copied
         figure = draw_checked(plot)
-        built = copy.deepcopy(plot)
         built._build()
     plt.close(figure)
     return figure, built
@@ -466,6 +472,10 @@ WEIGHTS = [
     (Case(weights(), WEIGHTED, layer("geom_smooth", method="glm")), "method: loess"),
     (Case(weights(-1.0), WEIGHTED, layer("geom_smooth", method="lm"), keep=lambda row: row["w"] >= 0), "write a step before the plot"),
     (Case({**weights(*[0.0] * 6), "g": list("aaaaaabbbbbb")}, {**WEIGHTED, "color": "g"}, layer("geom_smooth", method="lm"), keep=lambda row: row["w"] > 0), "write a step before the plot"),
+    (Case(weights(0.0), WEIGHTED, layer("geom_smooth", method="loess"), keep=lambda row: row["w"] > 0), "write method: lm (a straight line)"),
+    (Case({**weights(), "w": ["a"] * 12}, WEIGHTED, layer("geom_smooth", method="lm")), "map a column of numbers as weight"),
+    (Case(weights(*[2.0, 2.0], *[0.0] * 10), WEIGHTED, layer("geom_smooth", method="lm")), "write se: false"),
+    (Case(weights(), WEIGHTED, layer("geom_quantile")), "draw the quantile lines in a second plot"),
 ]
 
 

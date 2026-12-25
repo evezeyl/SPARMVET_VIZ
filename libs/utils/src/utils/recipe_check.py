@@ -45,7 +45,7 @@ from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
-from utils.smooth_weight import draws_smooth, ignored_weight_words
+from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_words, quantile_weight_words
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
@@ -1923,7 +1923,7 @@ class _Check:
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
 
     def smooth_weight(self, column: Any, layers: Any, path: str) -> None:
-        """PS10: the weight of the plot's mapping reaches a smooth layer whose method ignores it (FOR_EVE item 428; PROVISIONAL words). The layers of
+        """PS10: the weight of the plot's mapping reaches a trend line that ignores it (FOR_EVE item 428; PROVISIONAL words): a smooth layer by its method, quantile lines always. The layers of
         `plot_defaults` are drawn in every plot, so they are read with the mapping of each plot."""
         defaults = self.raw.get("plot_defaults")
         everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
@@ -1932,12 +1932,18 @@ class _Check:
                 if not (isinstance(layer, dict) and isinstance(layer.get("name"), str)):
                     continue
                 params = layer["params"] if isinstance(layer.get("params"), dict) else {}
-                if params.get("inherit_aes") is False or not draws_smooth(layer["name"], params):
+                if params.get("inherit_aes") is False:
                     continue
-                words = ignored_weight_words(params.get("method"), column)
+                key = "params.method"
+                if draws_smooth(layer["name"], params):
+                    words = ignored_weight_words(params.get("method"), column)
+                elif draws_quantile(layer["name"], params):
+                    words, key = quantile_weight_words(column), "name"
+                else:
+                    continue
                 if words:
                     what = words[0] if where != "plot_defaults.layers" else f"in {path}, {words[0]}"
-                    self.add("PS10", f"{where}[{index}].params.method", f"{layer['name']}: {what}", words[1])
+                    self.add("PS10", f"{where}[{index}].{key}", f"{layer['name']}: {what}", words[1])
 
     def layers(self, layers: list, path: str, *, needs_geom: bool = True, plot_engine: Any = None) -> None:
         components = (self.catalogs or {}).get("components")
