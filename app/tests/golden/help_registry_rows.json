@@ -113,10 +113,10 @@
  },
  {
   "Category": "typing",
-  "Description": "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).",
+  "Description": "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.",
   "Name": "`polars_cast`",
   "Type": "action",
-  "YAML Example": "- action: polars_cast\n  columns: [year]\n  dtype: Int64\n  strict: true"
+  "YAML Example": "- action: polars_cast\n  columns: [year]\n  dtype: Int64"
  },
  {
   "Category": "cleaning",

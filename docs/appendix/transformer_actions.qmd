@@ -247,7 +247,7 @@ Kind: exact.
 
 #### `polars_cast`
 
-Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).
+Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.
 
 Kind: wrapper.
 
@@ -255,8 +255,11 @@ Kind: wrapper.
 - action: polars_cast
   columns: [year]
   dtype: Int64
-  strict: true
 ```
+
+A value that cannot be converted stops the step and is named; nothing is turned into an empty value without saying. So `strict: false`, and `strict=False` inside a formula
+(`cast`, `str.to_date`, `str.to_datetime`, `str.to_time`, `str.strptime`, `str.to_integer`, `str.decode`), are refused. A word that means an empty value, such as `n/a`, is written in
+`null_values` of its column in `input_fields`. Another known value is rewritten in a step before the change of type.
 
 ### 1.6 String
 

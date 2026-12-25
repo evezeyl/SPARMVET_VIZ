@@ -51,7 +51,7 @@ from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_wor
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import cast_problems, exponent_columns, formula_problems, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -1332,10 +1332,9 @@ class _Check:
             if name == action_names.CAST and step.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(step.get("columns"))
                 self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
-            if name == action_names.CAST and step.get("strict") is False:
-                # ST20: what `strict: false` empties is counted nowhere (PROVISIONAL words)
-                self.add("ST20", f"{where}.strict", "With strict: false a value that cannot be converted becomes empty, and nothing counts it or names it.",
-                         "Suggestion: leave strict out, so that the step stops and names the values that cannot be converted. Suggestion: correct or clean those values first.", "A")
+            if name == action_names.CAST and "strict" in step and step["strict"] is not True:
+                # ST20: what `strict: false` empties is named nowhere (FOR_EVE item 558; PROVISIONAL words)
+                self.add("ST20", f"{where}.strict", f"With strict not true, {LOOSE_CHANGE_WHAT}.", f"Suggestion: {LOOSE_CHANGE_FIX}.")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:

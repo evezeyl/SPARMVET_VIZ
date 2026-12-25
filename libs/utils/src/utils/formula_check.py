@@ -36,7 +36,7 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, class:FormulaError
+# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError
 # consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
@@ -102,6 +102,15 @@ _PLOT_FUNCTION_ARGUMENTS = {("math", "log"): (1, 2)}
 
 # Namespaces of an expression that a formula may use, by their name on `Expr`.
 _NAMESPACES = ("str", "dt", "list", "arr", "cat", "struct", "name", "bin")
+
+
+# A change of type may not go on past a value it cannot read (FOR_EVE item 558, Eve 2026-12-25): `strict=False` turns that value into an empty one and nothing
+# names it. One wording for the step (`polars_cast`, `strict: false`: the recipe check and the engine) and for a formula. PROVISIONAL words.
+LOOSE_CHANGE_WHAT = "a value that cannot be converted would become empty, and nothing would say so"
+LOOSE_CHANGE_FIX = ("leave strict out. A word that means an empty value (such as n/a) is written in null_values of its column in input_fields; "
+                    "another known value is rewritten in a step before the change of type")
+# The methods of a formula that change the type of a value and take `strict`.
+_TYPE_CHANGES = ("cast", "strptime", "to_date", "to_datetime", "to_time", "to_integer", "decode")
 
 
 class FormulaError(ValueError):
@@ -490,6 +499,9 @@ class _Checker:
             elif keyword.arg.startswith("_"):
                 self.refuse(f"the argument name {keyword.arg!r} starts with an underscore")
             self.visit(keyword.value)
+            if keyword.arg == "strict" and isinstance(node.func, ast.Attribute) and node.func.attr in _TYPE_CHANGES \
+                    and not (isinstance(keyword.value, ast.Constant) and keyword.value.value is True):
+                self.refuse(f"strict in {node.func.attr} is not True: {LOOSE_CHANGE_WHAT}", LOOSE_CHANGE_FIX)
         self._check_inner_value_call(kind, node)
         self._check_random_rank(kind, node)
         if kind == "dtype":
