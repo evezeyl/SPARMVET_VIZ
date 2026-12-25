@@ -1455,6 +1455,10 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **560 (2026-12-25) Error bar of a group with one value (coordinator 65, choice 4).** Her answer: A, drawn as today with a line under the figure that says so; and for such figures it is recommended to show n. READING, flagged: the recommendation is an advice to the recipe maker (BLUEPRINT and the good practice notes) to show the number of values per group, and the line of the app names the group.
 
+**561 (2026-12-25) The contact of a recipe and the Claude helper (coordinator 65, choice 5).** Her answer: B, the contact is not sent; it is filled in by hand through the other parts of BLUEPRINT. READING, flagged: a proposal of Claude keeps the contact as it is, and the screen says that it is not sent.
+
+**562 (2026-12-25) The limits of a recipe.** Her remark on these questions: when a recipe is made, the limits of what it can be used for have to be thought about, and they are stated in the guide of the recipe. READING, flagged: this is part of the advice to recipe makers, and the shipped recipe guides follow it.
+
 
 
 
