@@ -93,6 +93,8 @@ truth, and a repository a person can read.
 
 When a decision overwrites a rule, write the **new rule where the old one was** and delete the old text. Git history
 is the only archive; there is no archive folder.
+The old folder of old wording, `.claude/outdated/`, was deleted in commit `407199bec`; read a file of it with
+`git show 1582817ac:.claude/outdated/<path>`.
 
 - **Rule, knowledge, design and documentation files:** write the new text in place. No `> HISTORICAL` banner and no
   copy of the old wording is left. A commit that removes a whole file or section names what it removes and what
