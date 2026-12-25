@@ -1501,6 +1501,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **583 (2026-12-25) How long the folds of the right panel are remembered (coordinator 86, part 4).** Her answer: A, until the page is closed, not saved in the session.
 
+**584 (2026-12-25) The heading of the samples section (coordinator 86, part 5).** Her answer: A, both numbers: in how many figures the removed samples still are, and in how many of them they may still be counted.
+
 
 
 
