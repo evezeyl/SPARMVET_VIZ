@@ -11,7 +11,7 @@ Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engi
 
 # @deps
 # provides: method:RecipeUses.step_facts, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
-# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
+# consumes: libs/utils/src/utils/action_names.py (JOIN_ASOF), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
 # consumed_by: app/blueprint/used_lists.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
@@ -23,7 +23,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
-from utils import join_keys, recipe_tiers, step_effects
+from utils import action_names, join_keys, recipe_tiers, step_effects
 from utils.component_names import is_family
 from utils.plan_book import is_pattern
 from utils.plot_text_check import FACET_PARAMETERS, facet_variables
@@ -175,6 +175,23 @@ class _Table:
 
     def copy(self) -> "_Table":
         return _Table(self.names, self.open, self.suffixed)
+
+
+def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys: Sequence[str]) -> Tuple[Set[str], Set[str]]:
+    """The key names a join takes away: (from the table, from the joined table). Which side loses its keys depends on the kind of join and on
+    `coalesce`; the rules are what Polars does with the app's join actions, held by a test that runs the real joins (test_recipe_uses_join.py)."""
+    merge = step.get("coalesce")
+    if step.get("action") == action_names.JOIN_ASOF:
+        by = step.get("by", step.get("by_right"))                                        # the `by` columns of the joined table are always dropped
+        n_by = 0 if by is None else 1 if isinstance(by, str) else len(by)
+        on = len(right_keys) - n_by
+        same = set() if merge is False else {b for a, b in zip(left_keys[:on], right_keys[:on]) if a == b}
+        return set(), same | set(right_keys[on:])
+    if merge is False or (how == "full" and merge is not True):
+        return set(), set()
+    if how == "right":
+        return set(left_keys), set()
+    return set(), set(right_keys)
 
 
 class RecipeUses:
@@ -401,9 +418,11 @@ class RecipeUses:
         if how in ("semi", "anti"):
             return after
         suffix = join_keys.suffix_of(step)
-        merged = set(right_keys) if step.get("coalesce") is not False else set()
+        gone_left, gone_right = _keys_dropped(step, how, left_keys, right_keys)
+        for name in gone_left:
+            after.names.pop(name, None)
         for name, ident in right.names.items():
-            if name in merged:
+            if name in gone_right:
                 continue
             target = name + suffix if name in after.names else name
             after.names[target] = ident
