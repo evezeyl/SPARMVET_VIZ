@@ -1,4 +1,4 @@
-Written for recipe version: 1.17
+Written for recipe version: 1.18
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -60,7 +60,7 @@ A **place** is a table of the map "Path of the data" where you can look at the d
 3. **ResFinder with metadata (T1).** It starts from the list of samples (MLST); each sample gets its hits from ResFinder (T1), so a sample with no hit keeps one line with the status `no hit`. Each line gets the source, year and country of its sample, and the category of the drug of its hit. A predicted phenotype `unknown[...]` is not a drug and is never counted, and a biocide is never counted.
 4. `categories_per_sample` is the number of different antimicrobial categories counted in the sample, and `predicted_mdr` (**Predicted MDR**) is Yes from **3 categories** (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x). The whole rule is in "When is a sample predicted multidrug-resistant?" below.
 5. **Samples, one row per sample, with predicted MDR (gene columns show the first hit only) (T2).** One row for each sample. Do not filter on a gene here: only the first hit of each sample is left.
-6. **Samples per country and predicted MDR, with 95% interval (T3)** and **Samples per source and predicted MDR, with 95% interval (T3)**. The samples are counted, and each share gets a 95% interval (Wilson method; Wilson 1927, z = 1.96). *Reason for this interval: no justification given.* A sample with no country, or no source, is shown as its own group, `no country` or `no source`. There is no `sample_id` any more, so a sample cannot be removed here.
+6. **Samples per country and predicted MDR, with 95% interval (T3)** and **Samples per source and predicted MDR, with 95% interval (T3)**. The samples are counted, and each share gets a 95% interval (Wilson method; Wilson 1927, z = 1.96). *Reason for this interval: no justification given.* Every percentage this recipe computes is rounded to one decimal, an exact half away from zero (6.25 gives 6.3). A sample with no country, or no source, is shown as its own group, `no country` or `no source`. There is no `sample_id` any more, so a sample cannot be removed here.
 
 ### When is a sample predicted multidrug-resistant?
 
