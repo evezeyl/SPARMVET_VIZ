@@ -1441,6 +1441,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **553 (2026-12-25) Chains of consequences, column names inside formulas (coordinator 91, choice 2).** Her answer: A, the "used in" list of BLUEPRINT also reads the names inside formulas and marks them. HOME stays as decided in item 284.7.
 
+**554 (2026-12-25) Chains of consequences, a connection the app missed (coordinator 91, choice 3).** Her answer: A, it is written on the sheet, not in the recipe. The app checks, when a recipe is made, whether connections are possible within it, without anything having to be written in the recipe.
+
 
 
 
