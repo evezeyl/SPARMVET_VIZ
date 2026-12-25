@@ -161,6 +161,9 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
             problems.append(_problem("T02", f"!include {name}", f"the include target {name!r} was not found",
                                      f"create {target} or correct the path"))
             return {}
+        except UnicodeDecodeError:
+            problems.append(_problem("T01", f"!include {name}", f"{name} is not UTF-8 text and cannot be read", f"save {name} as UTF-8"))
+            return {}
         try:
             content = yaml.load(text, Loader=Loader)
         except ShortcutError as error:
@@ -179,6 +182,8 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         return None, [_problem("T01", str(path), f"the recipe file cannot be read ({error.strerror})", "check the path")]
+    except UnicodeDecodeError:
+        return None, [_problem("T01", str(path.name), f"{path.name} is not UTF-8 text and cannot be read", f"save {path.name} as UTF-8")]
     try:
         raw = yaml.load(text, Loader=Loader)
     except ShortcutError as error:

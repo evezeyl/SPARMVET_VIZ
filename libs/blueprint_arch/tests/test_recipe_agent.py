@@ -13,8 +13,8 @@ import copy
 
 import pytest
 
-from blueprint_arch.recipe_agent import (ADDITIONS_HEADING, action_index, assemble, component_index, generated_text, place_detail, plain_text,
-                                         structure_part)
+from blueprint_arch.recipe_agent import (ADDITIONS_HEADING, MAX_NAMED_DETAILS, action_index, assemble, component_index, generated_text, named_details,
+                                         place_detail, plain_text, structure_part)
 from utils.recipe_check import actions_at, spec
 
 DATA, PLOT = spec()["engines"]["data_engine"][0], spec()["engines"]["plot_engine"][0]
@@ -99,7 +99,7 @@ def test_the_index_of_a_place_is_the_checkers_list():
 def test_the_file_of_every_place_marks_what_is_not_everywhere():
     text = action_index(catalogs())
     assert "- polars_join: Add the columns of a second table. [only in tier1]" in text
-    assert "- act_any: Do a thing to a column.\n" in text
+    assert "- act_any: Do a thing to a column. (col*, kind)\n" in text
 
 
 def test_an_entry_without_a_summary_is_refused():
@@ -254,9 +254,26 @@ def test_the_parts_come_in_order_and_the_component_index_only_at_a_plot():
     assert plot.index("## Recipe structure") < plot.index("## Plot components") < plot.index("## This place")
 
 
-def test_no_place_gives_the_curated_text_and_the_structure_only():
+def test_no_place_gives_the_whole_list_and_the_same_text_for_every_message():
     text = assemble(CURATED, catalogs(), recipe=recipe(), place=None)
-    assert "## Recipe structure" in text and "## Actions" not in text and "## This place" not in text
+    assert "## Recipe structure" in text and "## Actions" in text and "## Plot components" in text and "## This place" not in text
+    assert "### " + "act_any" not in _lines_of_entries(text)
+    assert assemble(CURATED, catalogs(), recipe={}, place=None, message="use polars_join") == text
+
+
+def _lines_of_entries(text):
+    return [line for line in text.splitlines() if line.startswith("### ")]
+
+
+def test_the_named_details_are_in_the_order_of_the_message_and_limited():
+    cat = catalogs()
+    text = named_details(cat, "plotnine_labs after polars_join")
+    assert _lines_of_entries(text) == ["### plotnine_labs", "### polars_join"]
+    assert named_details(cat, "nothing here, not even act_any_more") == ""
+    for i in range(MAX_NAMED_DETAILS + 2):
+        cat["actions"][f"act_{i:02d}"] = cat["actions"]["act_other"]
+    many = named_details(cat, " ".join(f"act_{i:02d}" for i in range(MAX_NAMED_DETAILS + 2)))
+    assert len(_lines_of_entries(many)) == MAX_NAMED_DETAILS and f"Not given: act_{MAX_NAMED_DETAILS:02d}, act_{MAX_NAMED_DETAILS + 1:02d}." in many
 
 
 def test_an_empty_curated_text_is_refused():

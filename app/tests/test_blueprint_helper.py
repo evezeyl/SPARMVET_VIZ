@@ -3,8 +3,8 @@ BLUEPRINT round 2, sections 7, 7.1, 7.2; D-1143, D-1150, D-1153, F10).
 
 What each test holds, and what the design expects (agent principle 12):
 1. The command line (a fake `claude` on the PATH records its arguments, its input, its folder and its environment): the exact argument list, with
-   `--setting-sources ""`, `--tools ""`, `--strict-mcp-config`, `--system-prompt` holding the instructions shown, and no `--system` (F10); the input is the
-   message shown; it runs in a new empty folder; no API key variable reaches it. `available()` refuses a command whose help lacks a flag.
+   `--setting-sources ""`, `--tools ""`, `--strict-mcp-config`, `--system-prompt-file` naming a file that holds the instructions shown, and no `--system` (F10); the input is the
+   message shown; it runs in a new folder with only that file; on Windows a `.cmd` or `.bat` command is refused; no API key variable reaches it. `available()` refuses a command whose help lacks a flag.
 2. The API (a fake client, no network): the body is the shown texts in the Proposal form; the key is read at each call and never appears in an error;
    no key means off.
 3. No data value in any request before a Yes: a draft whose example data holds a distinctive value; every request (first turn, after a request for data
@@ -28,6 +28,7 @@ import dataclasses
 import inspect
 import json
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -36,21 +37,28 @@ from types import SimpleNamespace
 import pytest
 
 import app.blueprint.helper_request as helper_request
+from app.blueprint.helper_contact import Redacted
 from app.blueprint.helper_adapters import CLI_FLAGS, ApiAdapter, AskFailed, CliAdapter
 from app.blueprint.helper_proposal import (PROPOSAL_SCHEMA, DataRequest, NotApplicable, Proposal, ProposalRefused, Reviewed, apply_reviewed,
                                            parse_proposal, review)
 from app.blueprint.helper_request import (APP_INSTRUCTIONS_FILE, DataConsent, DataNotSent, DataOffer, HelperUnavailable, Turn, app_instructions_text,
-                                          build_request, offer_data)
+                                          build_request, offer_data, recipe_files_text)
+from app.blueprint.helper_tab import unread_sentence
 from app.shared.catalogues import checker_catalogs
+from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes
+from app.tests.test_every_recipe_follows_the_spec import GALLERY, GALLERY_RECIPE, recipe_folders
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, quiet, write_source
 from blueprint_arch.draft_session import DraftStore
 from blueprint_arch.recipe_agent import ADDITIONS_HEADING, assemble
 from utils.recipe_edit import SetValue
+from utils.recipe_forms import form_of
 
 CANARY = "ZQX_DATA_7731"          # in a data cell of the example data, nowhere in the recipe
 T_DATA = f"sample_id\tgroup\tscore\ns1\tA\t1.5\ns2\t{CANARY}\t2.0\ns3\tB\t3.5\n"
 MODEL = "a-model"
-HELP = "Usage: claude [options]\n" + "\n".join(f"  {flag} <x>   something" for flag in CLI_FLAGS) + "\n  --system-prompt-snapshot <on|off>\n"
+# As the help of claude 2.1.291 writes it: the file flag has no line of its own, only the spelling `--system-prompt[-file]`.
+HELP = ("Usage: claude [options]\n" + "\n".join(f"  {flag} <x>   something" for flag in CLI_FLAGS) + "\n  --system-prompt <prompt>   something"
+        + "\n  --bare   Explicitly provide context via: --system-prompt[-file], --add-dir\n  --system-prompt-snapshot <on|off>\n")
 ANSWER = {"explanation": "Rename the plot label.", "edits": [
     {"op": "set_value", "path": ["analysis_groups", "g", "plots", "p", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name; no data change"}]}
 
@@ -68,16 +76,19 @@ def _files(session) -> dict:
 # -- the fake claude ---------------------------------------------------------------------------------------------------------------------------------------
 
 FAKE = """#!{python}
-import json, os, sys
+import json, os, sys, time
 log = {log!r}
 if sys.argv[1:] == ["--help"]:
     sys.stdout.write(open({help_file!r}).read())
     sys.exit(0)
-record = {{"argv": sys.argv[1:], "stdin": sys.stdin.read(), "cwd": os.getcwd(), "cwd_listing": os.listdir("."),
+args = sys.argv[1:]
+given = open(args[args.index("--system-prompt-file") + 1], encoding="utf-8").read()
+record = {{"argv": args, "instructions": given, "stdin": sys.stdin.read(), "cwd": os.getcwd(), "cwd_listing": os.listdir("."),
           "env_keys": sorted(os.environ)}}
 with open(log, "a") as handle:
     handle.write(json.dumps(record) + "\\n")
 reply = json.load(open({reply_file!r}))
+time.sleep(reply.get("sleep", 0))
 sys.stdout.write(reply["stdout"])
 sys.stderr.write(reply.get("stderr", ""))
 sys.exit(reply.get("code", 0))
@@ -97,8 +108,8 @@ class FakeClaude:
         script.chmod(script.stat().st_mode | stat.S_IXUSR)
         self.reply(stdout=json.dumps({"type": "result", "is_error": False, "result": "", "structured_output": ANSWER}))
 
-    def reply(self, stdout: str, code: int = 0, stderr: str = ""):
-        self.reply_file.write_text(json.dumps({"stdout": stdout, "code": code, "stderr": stderr}))
+    def reply(self, stdout: str, code: int = 0, stderr: str = "", sleep: float = 0):
+        self.reply_file.write_text(json.dumps({"stdout": stdout, "code": code, "stderr": stderr, "sleep": sleep}))
 
     def env(self) -> dict:
         return {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}", "ANTHROPIC_API_KEY": "sk-should-not-pass",
@@ -144,12 +155,14 @@ def test_the_command_line_gets_the_exact_arguments_and_input(session, fake):
     (call,) = fake.calls()
     argv = call["argv"]
     assert argv == ["--print", "--output-format", "json", "--json-schema", json.dumps(PROPOSAL_SCHEMA, sort_keys=True, separators=(",", ":")),
-                    "--system-prompt", request.system, "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+                    "--system-prompt-file", "instructions.md", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                     "--no-session-persistence", "--model", MODEL]
-    assert "--system" not in argv and "--system-prompt-file" not in argv          # F10: `claude` refuses --system
+    assert "--system" not in argv                                                  # F10: `claude` refuses --system
+    assert request.system not in argv and call["instructions"] == request.system     # the instructions are in the file, never one argument
+    assert max(len(part) for part in argv) < 8191                                     # nor is any other argument as long as that
     assert argv[argv.index("--setting-sources") + 1] == "" and argv[argv.index("--tools") + 1] == ""
     assert call["stdin"] == request.user_text                                       # the input is the message shown
-    assert call["cwd_listing"] == [] and Path(call["cwd"]) != Path.cwd()             # a new empty folder
+    assert call["cwd_listing"] == ["instructions.md"] and Path(call["cwd"]) != Path.cwd()  # a new folder with only the instructions
     assert not Path(call["cwd"]).exists()                                           # and it is gone after the call
     assert not [name for name in call["env_keys"] if name.startswith("ANTHROPIC")]     # no API key reaches the command line
     assert request.system in request.shown() and request.user_text in request.shown()
@@ -183,11 +196,46 @@ def test_available_reads_the_help_of_the_installed_command(fake, tmp_path):
     fake.help_file.write_text(HELP.replace("  --tools <x>   something\n", ""))
     verdict = CliAdapter(MODEL, env=fake.env()).available()
     assert not verdict.ok and "--tools" in verdict.reason and "--setting-sources" not in verdict.reason
-    fake.help_file.write_text(HELP.replace("  --system-prompt <x>   something\n", ""))   # --system-prompt-snapshot alone is not --system-prompt
-    assert "--system-prompt" in CliAdapter(MODEL, env=fake.env()).available().reason
+    fake.help_file.write_text(HELP.replace("--system-prompt[-file], ", ""))      # --system-prompt and -snapshot alone: too old for a file
+    verdict = CliAdapter(MODEL, env=fake.env()).available()
+    assert not verdict.ok and "too old" in verdict.reason and "--system-prompt-file" in verdict.reason
+    fake.help_file.write_text(HELP.replace("--system-prompt[-file], ", "--system-prompt-file, "))     # a help that names the flag in full
+    assert CliAdapter(MODEL, env=fake.env()).available().ok
     gone = CliAdapter(MODEL, env={**os.environ, "PATH": str(tmp_path / "nothing")})
     assert not gone.available().ok and "not installed" in gone.available().reason
     assert isinstance(gone.ask(helper_request.HelperRequest("s", "u")), AskFailed)
+
+
+@pytest.mark.parametrize("how", ["success", "failure", "timeout"])
+def test_the_instructions_file_is_removed_after_every_way_a_call_ends(session, fake, tmp_path, how):
+    """In a given run folder (no temporary folder removes it): the file is gone after an answer, after an error of the command and after its time limit."""
+    run = tmp_path / "run"
+    run.mkdir()
+    if how == "failure":
+        fake.reply(stdout="", code=3, stderr="broken")
+    if how == "timeout":
+        fake.reply(stdout="", sleep=30)
+    answer = CliAdapter(MODEL, env=fake.env(), run_folder=run, timeout=2 if how == "timeout" else 60).ask(build_request(session, "x"))
+    assert isinstance(answer, Proposal if how == "success" else AskFailed), answer
+    if how != "success":
+        assert ("2 seconds" if how == "timeout" else "stopped with an error") in answer.message
+    assert fake.calls()[0]["cwd_listing"] == ["instructions.md"] and list(run.iterdir()) == []      # it was there, and it is gone
+
+
+@pytest.mark.parametrize("ending", [".cmd", ".CMD", ".bat"])
+def test_on_windows_a_cmd_or_bat_command_is_refused_with_what_to_install(session, fake, ending):
+    (fake.bin / "claude").rename(fake.bin / f"claude{ending}")          # the stand-in program under a Windows batch name
+    adapter = CliAdapter(MODEL, command=f"claude{ending}", env=fake.env(), platform="win32")
+    verdict, answer = adapter.available(), adapter.ask(build_request(session, "x"))
+    for words in (verdict.reason, answer.message):
+        assert "claude.exe" in words and "8,191" in words and ending.lower() in words
+    assert not verdict.ok and isinstance(answer, AskFailed) and "Nothing was sent" in answer.message and fake.calls() == []
+    elsewhere = CliAdapter(MODEL, command=f"claude{ending}", env=fake.env(), platform="linux")     # not Windows: the name means nothing
+    assert elsewhere.available().ok and isinstance(elsewhere.ask(build_request(session, "x")), Proposal)
+
+
+def test_on_windows_a_program_that_is_not_a_batch_file_is_used(fake):
+    assert CliAdapter(MODEL, env=fake.env(), platform="win32").available().ok
 
 
 def test_the_model_is_never_chosen_by_the_adapter():
@@ -261,7 +309,7 @@ def test_no_data_value_in_any_request_before_a_yes(session, fake):
     request = DataRequest("T", 20, None, "to see the group names")
     offer = offer_data(session, request)
     assert CANARY in offer.text and CANARY not in offer.question                     # read locally to be shown; not sent
-    assert "Nothing of the data has been sent so far." in offer.question
+    assert "No rows of your files have been sent so far." in offer.question
     no = offer.answer(False)
     assert no is None
     conversation = (Turn("person", "Which groups are there?"), Turn("helper", "I need the first rows of T."), Turn("person", "No."))
@@ -427,3 +475,192 @@ def test_data_offer_is_a_frozen_record():
     offer = DataOffer(DataRequest("T", 1, None, "r"), "q", "t")
     with pytest.raises(dataclasses.FrozenInstanceError):
         offer.text = "other"
+
+
+# -- a recipe file that is not UTF-8 text ------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("which", ["the recipe file", "an included file"])
+def test_a_file_that_is_not_utf8_gives_a_named_problem_and_a_request(session, which):
+    from app.blueprint.check_service import CheckService
+    main = Path(session.recipe_file)
+    bad = main
+    if which == "an included file":
+        bad = main.parent / "part.yaml"
+        bad.write_text("a: 1\n", encoding="utf-8")
+        main.write_text(main.read_text(encoding="utf-8") + "\nnote_part: !include part.yaml\n", encoding="utf-8")
+    bad.write_bytes("# café\n".encode("latin-1") + bad.read_bytes())
+    report = CheckService(name_check=None, data_folders=session.data_folders).build_check(main)
+    assert any(bad.name in f.message and "not UTF-8" in f.message for f in report.findings), [f.message for f in report.findings]
+    request = build_request(session, "x")
+    text = request.user_text
+    assert bad.name in text and "not UTF-8" in text, text[-1500:]
+    if which == "the recipe file":
+        assert "this file cannot be read" in text
+
+
+# -- the contact of a recipe is not sent (question 561) --------------------------------------------------------------------------------------------------------
+
+PERSON = "Kari Nordmann"
+MAIL = "kari.n@example.org"
+CONTACT_WAYS = {
+    "one_line": (f"info:\n  contact: {PERSON} {MAIL}\n", {}),
+    "quoted": (f'info: {{contact: "{PERSON} <{MAIL}>", version: "1"}}\n', {}),
+    "block": (f"info:\n  contact: |\n    {PERSON}\n\n    {MAIL}\n  version: '1'\n", {}),
+    "folded_plain": (f"info:\n  contact: {PERSON}\n    {MAIL}\n", {}),
+    "list_below": (f"info:\n  contact:\n    name: {PERSON}\n    mail: {MAIL}\n", {}),
+    "info_in_a_file": ("info: !include parts/info.yaml\n", {"parts/info.yaml": f"contact: {PERSON} {MAIL}\nversion: '1'\n"}),
+    "contact_in_a_file": ("info:\n  contact: !include parts/who.yaml\n", {"parts/who.yaml": f"{PERSON} {MAIL}\n"}),
+    "alias": (f"x_note: &who {PERSON} {MAIL}\ninfo:\n  contact: *who\n", {}),
+    "merge_key": (f"x_note: &who\n  contact: {PERSON} {MAIL}\ninfo:\n  <<: *who\n", {}),
+    "does_not_read": (f"info:\n  contact: {PERSON} {MAIL}\n  broken: [\n", {}),
+}
+
+
+def _write_contact(session, way) -> str:
+    """Put the contact into the draft in one way of writing it; returns the text of the recipe file."""
+    text, files = CONTACT_WAYS[way]
+    main = Path(session.recipe_file)
+    kept = re.sub(r"(?ms)^info:.*?(?=^\S|\Z)", "", main.read_text(encoding="utf-8"))
+    for name, body in files.items():
+        (main.parent / name).parent.mkdir(parents=True, exist_ok=True)
+        (main.parent / name).write_text(body, encoding="utf-8")
+    main.write_text(kept.rstrip("\n") + "\n" + text + "x_after: 1\n", encoding="utf-8")
+    return main.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("way", sorted(CONTACT_WAYS))
+def test_the_contact_is_in_no_request_and_the_lines_stay(session, fake, way):
+    written = _write_contact(session, way)
+    request = build_request(session, "is the recipe right?", conversation=(Turn("person", "hello"), Turn("helper", "I was refused.")))
+    CliAdapter(MODEL, env=fake.env()).ask(request)
+    client = FakeClient()
+    ApiAdapter(MODEL, key=lambda: "k", client_factory=client.factory).ask(request)
+    for text in (request.shown(), fake.calls()[-1]["stdin"], fake.calls()[-1]["instructions"], json.dumps(client.bodies[-1])):
+        assert MAIL not in text and PERSON not in text, way
+    files_part = request.user_text.split("## Problems")[0]
+    if way == "does_not_read":
+        assert "this file is not sent" in files_part
+        assert re.search(r"\[T01\] \(the message is not sent; line \d+", request.user_text), request.user_text
+        assert "correct the line named" in unread_sentence(session)
+    else:
+        assert unread_sentence(session) == ""
+        body = files_part.split(f"### {Path(session.recipe_file).name}\n```yaml\n")[1].split("\n```")[0]
+        assert body.split("\n").index("x_after: 1") == written.split("\n").index("x_after: 1")
+        assert "(contact not sent)" in files_part
+
+
+def test_what_the_person_types_is_sent_as_written_and_an_empty_contact_is_left(session):
+    _write_contact(session, "one_line")
+    message = f"write to {PERSON}, {MAIL}"
+    request = build_request(session, message, conversation=(Turn("person", message),))
+    assert request.user_text.count(message) == 2
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8").replace(f"contact: {PERSON} {MAIL}", "contact:"), encoding="utf-8")
+    assert "  contact:\n" in recipe_files_text(session)
+
+
+@pytest.mark.parametrize("contact,problem,sent", [
+    ("Food lab", "the plot title is Food lab, by food", "the plot title is (contact not sent), by food"),
+    ("Food lab", "results by food in the lab", "results by food in the lab"),
+    (f"{PERSON} <{MAIL}>", f"{PERSON} wrote to {MAIL.upper()}", f"{PERSON} wrote to (contact not sent)"),
+    (f"{PERSON} <{MAIL}>", f"contact {PERSON}\\n<{MAIL}> here", "contact (contact not sent) here"),
+    ("see https://example.org/people/kari.", "open https://example.org/people/kari now", "open (contact not sent) now"),
+    ("NO", "NO rows", "NO rows"),
+])
+def test_the_problems_lose_the_whole_contact_and_its_addresses_only(session, monkeypatch, contact, problem, sent):
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8").rstrip("\n") + f"\ninfo:\n  contact: {json.dumps(contact)}\n", encoding="utf-8")
+    finding = SimpleNamespace(severity="E", code="X01", path=problem, message=problem, fix=problem)
+    monkeypatch.setattr(helper_request.CheckService, "build_check", lambda self, file: SimpleNamespace(findings=[finding]))
+    assert f"- E [X01] {sent}: {sent} (fix: {sent})" in build_request(session, "x").user_text
+
+
+@pytest.mark.parametrize("edit", [
+    {"op": "add_key", "path": ["info"], "key": "ui_label", "value_json": '"(contact not sent) results"'},
+    {"op": "set_value", "path": ["info", "version"], "value_json": '"Contact: (Contact Not Sent)"'},
+    {"op": "add_key", "path": ["info"], "key": "comment", "value_json": '["a", {"b": "(contact not sent)"}]'},
+    {"op": "add_key", "path": ["info"], "key": "(contact not sent)", "value_json": "1"},
+])
+def test_a_proposal_that_writes_the_marker_elsewhere_is_refused(session, edit):
+    _write_contact(session, "one_line")
+    before = _files(session)
+    result = review(session, _proposal(edit))
+    assert isinstance(result, NotApplicable) and "into another place" in result.reason
+    assert _files(session) == before
+
+
+def _proposal(*edits):
+    return parse_proposal({"explanation": "x", "edits": [{"why": "y", **edit} for edit in edits]})
+
+
+@pytest.mark.parametrize("edit", [
+    {"op": "set_value", "path": ["info", "contact"], "value_json": '"(contact not sent)"'},
+    {"op": "set_value", "path": ["info", "contact"], "value_json": '"someone else"'},
+    {"op": "remove_key", "path": ["info", "contact"]},
+    {"op": "remove_key", "path": ["info"]},
+    {"op": "set_value", "path": ["info"], "value_json": '{"contact": "(contact not sent)", "version": "1"}'},
+    {"op": "set_value", "path": ["info"], "value_json": '{"version": "1"}'},
+])
+def test_a_proposal_never_changes_the_contact(session, edit):
+    _write_contact(session, "one_line")
+    title = {"op": "add_key", "path": ["info"], "key": "subtitle", "value_json": '"new"'}
+    result = review(session, _proposal(edit, title) if edit["path"] != ["info"] else _proposal(edit))
+    assert "contact was kept" in result.contact_kept
+    assert ("info block was left out" in result.contact_kept) == (edit["op"] == "remove_key" and edit["path"] == ["info"])
+    if isinstance(result, Reviewed):
+        apply_reviewed(session, result)
+    assert session.recipe()[0]["info"]["contact"] == f"{PERSON} {MAIL}"
+
+
+def test_a_proposal_of_only_the_contact_changes_nothing_and_one_without_it_says_nothing(session):
+    _write_contact(session, "one_line")
+    before = _files(session)
+    only = review(session, _proposal({"op": "set_value", "path": ["info", "contact"], "value_json": '"z"'}))
+    assert isinstance(only, NotApplicable) and only.contact_kept and not only.proposal.edits
+    assert _files(session) == before
+    other = review(session, _proposal({"op": "add_key", "path": ["info"], "key": "subtitle", "value_json": '"new"'}))
+    assert isinstance(other, Reviewed) and not other.contact_kept
+
+
+def test_the_info_card_has_a_field_for_the_contact():
+    assert "contact" in [f.key for f in form_of("info", {}).fields]
+
+
+# -- every shipped recipe: taking the contact out changes nothing else of what is sent ------------------------------------------------------------------------
+
+SHIPPED = [path for folder in recipe_folders() for path in find_data_analysis_recipes(folder)] + sorted(GALLERY.glob(f"*/{GALLERY_RECIPE}"))
+
+
+def _on_disk(recipe: Path) -> dict:
+    """The recipe file and every file its `!include` lines lead to, by name relative to the recipe folder: found with text only, without the app's readers."""
+    found, queue = {}, [recipe]
+    while queue:
+        file = queue.pop()
+        name = os.path.relpath(file, recipe.parent).replace(os.sep, "/")
+        if name in found:
+            continue
+        found[name] = file.read_text(encoding="utf-8")
+        for line in found[name].splitlines():
+            queue += [Path(os.path.normpath(recipe.parent / target)) for target in re.findall(r"!include\s+['\"]?([^\s'\",}\]#]+)", line.split("#")[0])]
+    return found
+
+
+@pytest.mark.parametrize("recipe", SHIPPED, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_every_file_of_a_shipped_recipe_is_sent_with_the_same_lines(recipe):
+    recipe = Path(recipe)
+    text = recipe_files_text(SimpleNamespace(recipe_file=recipe, recipe_folder=recipe.parent))
+    sent = dict(re.findall(r"^### ([^\n]+)\n```yaml\n(.*?)\n```$", text, flags=re.M | re.S))
+    disk = _on_disk(recipe)
+    assert sorted(sent) == sorted(disk) and len(sent) == len(re.findall(r"^### ", text, flags=re.M))
+    for name, source in disk.items():
+        before, after = source.rstrip("\n").split("\n"), sent[name].split("\n")
+        assert len(before) == len(after), name
+        changed = [(old, new) for old, new in zip(before, after) if old != new]
+        assert all("contact" in old and new.endswith("(contact not sent)") for old, new in changed), (name, changed)
+
+
+def test_the_shipped_recipes_hold_many_included_files_and_contacts():
+    """The test above proves something only if the recipes it walks have both."""
+    texts = [recipe_files_text(SimpleNamespace(recipe_file=Path(p), recipe_folder=Path(p).parent)) for p in SHIPPED]
+    assert max(text.count("\n```yaml\n") for text in texts) > 50
+    assert sum("(contact not sent)" in text for text in texts) >= 3

@@ -5,7 +5,7 @@ the words of the message and writes every request it gets to the file `SPARMVET_
 The folder of the sessions is `SPARMVET_TEST_BLUEPRINT_FOLDER`.
 
 Words that the fake answers to: `head` a valid step (polars_head, 5 rows) in tier 1 of the table; `bad` an edit that the check dislikes; `empty` an explanation and no edit;
-`missing` an edit at a path that does not exist; `fail` the backend fails; `data` a request for the first 3 rows of the table (a valid `head` proposal after the person's Yes).
+`missing` an edit at a path that does not exist; `fail` the backend fails; `contact` the same step and an edit of the contact; `data` a request for the first 3 rows of the table (a valid `head` proposal after the person's Yes).
 
 Run by `app/tests/test_blueprint_helper_browser.py`.
 
@@ -48,6 +48,9 @@ class FakeAdapter:
             return AskFailed("Claude could not be reached (the fake backend was told to fail). Nothing was changed.")
         if "empty" in message:
             return parse_proposal({"explanation": "Nothing needs to change in the recipe.", "edits": []})
+        if "contact" in message:
+            return parse_proposal({"explanation": "Add a contact and keep five rows.", "edits": [
+                {"op": "add_key", "path": ["info"], "key": "contact", "value_json": json.dumps("(contact not sent)"), "why": "who to ask"}, HEAD]})
         if "bad" in message:
             return parse_proposal({"explanation": "Add a note key.", "edits": [BAD]})
         if "missing" in message:

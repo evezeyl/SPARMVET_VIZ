@@ -13,7 +13,7 @@ settings: a CLAUDE.md in the folder (project memory), a project settings file wi
 that folder (the file `~/.claude/projects/<the folder, every character that is not a letter or a digit replaced by "->/memory/MEMORY.md`). Then:
 1. CONTROL: the command run there WITHOUT the helper's clean flags must see the canaries (else the probe proves nothing, and it FAILS, saying which canary
    was not seen: for example when the place of the auto-memory is not the one above, or the command does not read memory in this mode);
-2. THE HELPER: `CliAdapter` run there with its flags (`--setting-sources ""`, `--system-prompt`, `--tools ""`, ...) must see none of them, the hook file must
+2. THE HELPER: `CliAdapter` run there with its flags (`--setting-sources ""`, `--system-prompt-file`, `--tools ""`, ...) must see none of them, the hook file must
    not appear, and no line of the person's own `~/.claude/CLAUDE.md` may come back.
 The auto-memory folder it made under `~/.claude/projects/` is removed at the end, whatever happens; nothing else of the person's files is written.
 
