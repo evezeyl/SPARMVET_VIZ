@@ -66,6 +66,8 @@ def test_where_a_column_is_used_is_listed_and_a_line_opens_the_place(used_page: 
     page = used_page
     page.locator("[onclick*='\"table:ResFinder\"']").first.click()
     _wait(page)
+    expect(page.locator("#bp-right_view h5").first).to_have_text("ResFinder", timeout=30000)      # the box of the earlier place is replaced first
+    _wait(page)
     expect(page.locator("#bp-used_box")).to_contain_text("Where is it used?", timeout=30000)
     page.select_option("#bp-used_column", "identity")
     listing = page.locator("#bp-used_column_list")

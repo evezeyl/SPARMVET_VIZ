@@ -26,7 +26,7 @@ def click(ns_id: str, payload: Any) -> str:
 def _link(ns: Callable[[str], str], line: used_lists.Line):
     if not line.key:
         return ui.div(line.text, class_="spv-bp-row")
-    return ui.div(ui.tags.button(line.text, type="button", class_="spv-bp-btn", onclick=click(ns("pick"), line.key)), class_="spv-bp-row")
+    return ui.div(ui.tags.button(line.text, type="button", class_="spv-bp-btn spv-bp-use", onclick=click(ns("pick"), line.key)), class_="spv-bp-row")
 
 
 def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Callable[[str], str]) -> Callable[[str], None]:
