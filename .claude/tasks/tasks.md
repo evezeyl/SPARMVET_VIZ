@@ -26,19 +26,54 @@ To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date val
 
 ## Added 2026-12-25 (answers 527 to 639, ledger D-1942 to D-2054; and findings)
 
-Words on screen are PROVISIONAL.
+Words on screen are PROVISIONAL. Briefs are in `tmpAI/briefs/`. An item of 527 to 639 without a line here is answered with nothing to build (530, 605, 616) or has its line elsewhere in this list (566 below, 585 at GUARD-HOLES-490, 606 at GRAPH-REFUSES-JOIN-OF-JOINS, 626 at UML-AFTER-FROM-REDRAW).
+
+Built, on dev:
+
+- [x] **CGMLST-EXAMPLE-50-527** `[sonnet/medium]` (527, 596): 4ebf2075f, e75b7ce5b (merge 09248fe3e), whole numbers on the count axis 37f5af021; merge 10. The advice on count axes is in RECIPE-MAKER-ADVICE.
+- [x] **USED-IN-LISTS-553** `[sonnet/high]` (553; also the computed links of 536 and 554): 5307b010f, 6dbfbe6ea; merge 10.
+- [x] **HELPER-SENDS-561-597** `[sonnet/medium]` (561, 597): the contact is not sent (d6d35fb20, 221c44951); the full entries of the steps a message names go with it (991be7fe4); merge 10.
+- [x] **ROWS-AFTER-YES-534** `[sonnet/low]` (534): the red warning above the yes for rows, 78d4e7152; merge 10.
+- [x] **SETUP-CONTROLS-593-595** `[sonnet/medium]` (593, 594, 595): cad60e4e3; merge 10.
+- [x] **AS-RECEIVED-613** `[sonnet/low]` (613): 9e146e105; merge 8.
+- [x] **MERGE-TEST-RULE-608** `[haiku/low]` (608): the rule lines say what is done; see BROWSER-LIST-AFTER-MERGE-523 (merge 8).
 
 Built, waits for its merge (on task/merge-11):
 
-- [ ] **IGNORED-SETTINGS-576** `[sonnet/high]` (576, D-1991): the systematic check of the parts of a figure, each case done correctly or refused. Built, waits for its merge (e14724121 and 0ba1d60c4 are on task/merge-11).
-- [ ] **SIZE-LIMITS-570** `[sonnet/medium]` (570, 571, 572; D-1985 to D-1987): the limits on file size, rows made by a step and points of a curve, adjustable in the configuration. Built, waits for its merge.
+- [ ] **IGNORED-SETTINGS-576** `[sonnet/high]` (576, D-1991): the systematic check of the parts of a figure, each case done correctly or refused; with the weight a layer would leave out (2595150df). Built, waits for its merge.
+- [ ] **SIZE-LIMITS-570** `[sonnet/medium]` (570, 571, 572; D-1985 to D-1987; brief `size_limits_94.md`): the limits on file size, rows made by a step and points of a curve. Built, waits for its merge.
+- [ ] **PLOT-SETTINGS-449-454**: items 449 to 451 built, wait for their merge; see its line below for the rest.
+- [ ] **TWO-GUIDE-BUTTONS-639** `[sonnet/low]` (639, D-2054): "?Recipe" and "?Recipe guide" (7216665bf, 031c77ea2, bd8517d84). Built, waits for its merge.
+- [ ] **STEPS-IN-WORDS-579** `[sonnet/medium]` (579, 635; D-1994; brief `step_texts_build_579.md`): slice 1 built (ae62ce159, 9e22d5531), waits for its merge. Open: S2 `[sonnet/high]` (headings and sentences of the recipe maker, counts beside each group) and S3 `[sonnet/medium]`.
 
 Being built:
 
-- [ ] **RECIPES-CANNOT-SAY-FALSE-628** `[sonnet/high]` (628, D-2043): the recipes of the demo cannot say something false; the cases become examples for recipe makers. On task/demo-data.
-- [ ] **PLOT-SETTINGS-449-454**: see its line below; being built on task/plot-settings.
-- [ ] **TWO-GUIDE-BUTTONS-639** `[sonnet/low]` (639, D-2054): a link to the recipe and a link to the recipe guide, side by side, from everywhere. On task/guide-button.
-- [ ] **STEPS-IN-WORDS-579-S1** `[sonnet/medium]` (579, D-1994): the recipe steps of the right panel in words. First slice on task/step-texts.
+- [ ] **RIGHT-PANEL-578-584**: on task/right-panel, with RIGHT-PANEL-SECTIONS-495 `[sonnet/high]` (578, 581, 582, 583, 584, 637, 638): one box per tier with two folds, all folded at opening, the new step first, folds kept until the page closes, both numbers in the samples heading, the link to the guide.
+- [ ] **PLOT-REFUSALS-557-575** `[sonnet/high]` (557 to 560, 563, 565, 567 to 569, 573, 575): refused or said under the figure as each answer says; limits added to the known limits (573). On task/silent-faults-b.
+- [ ] **DEMO-ANSWERS-528-532** `[sonnet/high]` (528, 529, 531, 532, 629; brief `demo_answers_528_532.md`): with DEMO-FIGURES-483-518; merged only after the fault of 628 is fixed and Eve's yes. On task/demo-data.
+- [ ] **RECIPES-CANNOT-SAY-FALSE-628** `[opus/high for part 1, then sonnet]` (628, D-2043; brief `removal_safe_recipes_628.md`): the recipes cannot say something false after a removal; the cases become examples for recipe makers. On task/demo-data.
+
+To build:
+
+- [ ] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure.
+- [ ] **AUDIT-LOG-FIRST-577** `[sonnet/high]` (577, D-1992; brief `audit_log_first_577.md`): no line in the audit log, no step; try again or cancel.
+- [ ] **REMOVAL-WARNINGS-628** `[sonnet/high]` (630, 631, 632; brief `removal_warnings_app_628.md`): what the app says after a removal; the importance of a recipe guide is made stronger.
+- [ ] **LOST-SAMPLES-615** `[sonnet/medium after a one-page design]` (615, 618; brief `lost_samples_615.md`): a tried step says which samples no longer count and where, also in the audit log; one way to add a step.
+- [ ] **AUDIT-STEP-MEANING-580** `[sonnet/low]` (580): at the moment of adding a step the app says that it acts on the result of the recipe.
+- [ ] **LEGEND-NAMES-610** `[sonnet/medium]` (610; brief `legend_names_610.md`): HOME warns only for a near-miss of a name; the full comparison is in BLUEPRINT.
+- [ ] **COLUMN-EXPLANATIONS-318** `[sonnet/high]` (601 to 604; `tmpAI/reports/column_explanations_318.md`): an optional explanation of a column, where a created column was made, the header of the file; the two unused display-name keys are removed.
+- [ ] **NEW-SESSION-AND-GUIDE-TAB-633** `[sonnet/medium]` (633, 634, 636; brief `new_session_633_guide_tab_634.md`): the user chooses a new or an earlier session; a read-only Guide tab in BLUEPRINT; an older session says that the recipe has a newer guide.
+- [ ] **STEP-COMPLETE-599-600** `[sonnet/medium]` (599, 600): empty values are already left out of the combinations (`composite.py`, read); check that no empty column remains; refuse a result above 10 million rows with the setting of 571 (no such limit found in the step).
+- [ ] **RECIPE-MAKER-ADVICE-562** `[sonnet/low]` (529, 531, 562, 564, 567, 574, 596): what recipe makers are told: limits in the guide, good practice for categories and axes, the reversed axis, rounding, what a changed recipe needs.
+- [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]` (535, 537 to 541, 555; with HELPER-WAY-B-498; brief `helper_build_498.md`): what the answers ask of the helper. Model choice and the preselected model (542, 556): HELPER-MODEL-AND-FAULTS-442.
+- [ ] **HELPER-PATH-WARNING-598** `[sonnet/medium]` (598; brief `helper_path_warning_598.md`): a full path in the text for Claude is named before sending.
+- [ ] **CHAINS-OF-CONSEQUENCES-536** `[opus/high plan]` (535, 536, 554; `tmpAI/reports/chains_design_536.md`): what of the design is not built yet; the "used in" lists are built.
+- [ ] **FILE-CLEAN-UP-586** `[sonnet/medium]` (551, 586, 587, 589, 627; brief `cleanup_586_589.md`): the archive folder, the old check reports and the finished studies are removed, in the order of 627.
+- [ ] **REFERENCE-FILES-STUDY-588** `[opus/high and sonnet/high, separate]` (588; brief `golden_study_588.md`): which stored reference files are still needed.
+- [ ] **MAIN-AND-WORKFLOWS-590** `[sonnet/medium]` (590, 591; brief `main_and_workflows_590_591.md`): workflow blocks named by commit, which `main` holds what. Before the next release.
+- [ ] **UNUSED-CODE-592** `[sonnet/medium]` (592): remove code that nothing uses, once, after the current fixes and before a release.
+- [ ] **RULES-TRIAL-607** `[sonnet/high]` (607; brief `rules_trial_607.md`): prepare the trial "agents load fewer rules"; nothing is switched on without Eve's yes.
+- [ ] **SHORTENED-DECISIONS-617** `[sonnet/medium]` (614, 617 to 626; with TASK-LIST-CLEAN-516): apply the approved shortened texts to the ledger (`tmpAI/reports/decisions_shortened_final.md` and `decisions_shortened_recheck.md`).
 
 Open:
 
@@ -234,8 +269,9 @@ Order (Eve): TEST_LAB first, then BLUEPRINT 350, then the rest; nothing of TEST_
 - [x] **JOIN-COALESCE-READING** `[sonnet/low]` (follow-up of VIRULENCE-HEATMAP, `tmpAI/reports/virulence_heatmap.md`, Findings): `step_effects` has no reading of the `polars_join` option `coalesce: false`, so the lineage disagrees with the engine plan. Done when: the reading exists and a test that can fail covers it. DONE 2026-12-22, merge 8266b9f77: utils/step_effects.py reads coalesce (absent/true merge the keys, false keeps the right key); full joins stay unread; 43 tests in libs/utils/tests/test_join_coalesce_reading.py checked against Polars 1.40.1. Later, when a recipe uses coalesce false: Eve decides whether an audit step may drop the kept right key.
 - [x] **VIRULENCE-HEATMAP** `[sonnet/medium]` (BUILT, merged f9942cc60, 2026-12-22; demo recipe now version 1.9; issue #67 stays open for ST22_Anchor, see ST22-ANCHOR-PURPOSE-67) (299, D-1691): replace the demo figure "Virulence Variants" by the frequency heatmap (rows STs with n in the label, columns the virulence genes, colour the share of ALL samples of the ST, the count in each tile, no colour for a gene not found, no resistance status). Count different samples, never rows (#67); check that the join keeps every sample of the ST in the denominator and tell Eve if samples are missing. IN BUILD on task/virulence-heatmap, not merged. After the merge: close GitHub issue #67, update the guide text of the demo recipe, the tests and `demo_deliberate_oddities.md` if it names the figure.
 - [ ] **RECIPE-GUIDE-WINDOW** `[sonnet/high]` (302, D-1693): the guide as an accordion panel in HOME's right panel is built and merged (f9942cc60, 2026-12-22; part 1). The "Open larger" pop-up (today `ui.modal`, `recipe_guide_handlers.py:111`) becomes a movable, non-blocking window. WAITS for her answer on how it is made (own script or a vendored library, ADR-071); a question is posted to her. Not built.
-- [ ] **LABELS-DISPLAY-301** `[sonnet/medium]` (301, D-1692): WAITS for her choice A, B or C on whether and where the app shows the display names of a joined table (A all tiers: preview, chooser, filter builder; B data preview only; C no code, docs say "reserved"). Under every choice: build the check X7 (a label that names a column the table does not have is refused), and correct four doc places that say labels show as plot titles or in the audit dialog (D-0253): `docs/foundations/data_contracts_adr.qmd:170`, `docs/appendix/Standards_yaml.qmd:17` and `:258`, `docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd:265`. Two shipped recipes write labels with no effect today (`1_test_data_ST22_dummy.yaml:429, 436`; `cgmlst_hamming.yaml:117`). Spec 7.6 is already corrected (99e9d3018). 2026-12-23 (item 318, D-1724): a study of column names and explanations comes first; the build waits for it.
+- [x] **LABELS-DISPLAY-301** `[sonnet/medium]` (301, D-1692): WAITS for her choice A, B or C on whether and where the app shows the display names of a joined table (A all tiers: preview, chooser, filter builder; B data preview only; C no code, docs say "reserved"). Under every choice: build the check X7 (a label that names a column the table does not have is refused), and correct four doc places that say labels show as plot titles or in the audit dialog (D-0253): `docs/foundations/data_contracts_adr.qmd:170`, `docs/appendix/Standards_yaml.qmd:17` and `:258`, `docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd:265`. Two shipped recipes write labels with no effect today (`1_test_data_ST22_dummy.yaml:429, 436`; `cgmlst_hamming.yaml:117`). Spec 7.6 is already corrected (99e9d3018). 2026-12-23 (item 318, D-1724): a study of column names and explanations comes first; the build waits for it.
   - **Traced 2026-12-23 (questions round 1223, reading of the questions session, PROVISIONAL):** can wait: D-1692 and D-1724 (study first; the A, B, C choice above is replaced). Technical now: correct the doc places that say labels show as plot titles (D-0253). Do not build check X7 before the study.
+  - **2026-12-25: answered and replaced** by 601 to 604 (D-2018 and its neighbours): no display names; "WAITS" above is history. Work: COLUMN-EXPLANATIONS-318.
 - [x] **RESTORE-DROP-SHIM-300** `[sonnet/medium]` (300): the Restore rule for a column dropped and used later is unreachable (checked: no path reaches it). WAITS for her choice A (remove the later-use part only: `_copy_refusal`, the plot branch and the `whole` argument of `split_key_drops`, and `test_restore_later_use_drop.py`) or B (remove the whole key-drop split at Restore, its notice at `session_handlers.py:1164-1175` and their tests; recommended by the agent; changes the Restore sentence of D-0297 and D-0358). Report: `tmpAI/reports/restore_later_use_drop.md`. CLOSED, not built, by decision D-1747 (item 353): the Restore check stays and is judged at the refactor; see AUDIT-RESTORABLE-353.
 
 ## Added 2026-12-20 (Eve's answers 284.1 to 285; ledger D-1626 to D-1654; D-1655 to D-1675 from her answers 286 to 288)
