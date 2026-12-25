@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from utils import recipe_tiers
 from utils.audit_copy import AuditCopyError, add_step, integrity_errors, start_audit
-from utils.lineage_data import lineage_of, step_line
+from utils.lineage_data import lineage_of
 from utils.plan_book import Plan, PlanBook, PlanFailure
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
