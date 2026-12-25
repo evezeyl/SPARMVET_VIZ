@@ -38,7 +38,7 @@ import yaml
 from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
-from app.modules.import_switch import NO_SESSION_PANEL
+from app.modules.import_switch import NO_SESSION_PANEL, WHERE_NO_SESSION_PANEL
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure, is_write_cause
 from app.modules.session_part import SESSION_PART_DIR
@@ -268,7 +268,7 @@ def imported_line(manager: SessionManager, session_id: str, *, sessions_offered:
 
 KIND_REFUSALS = {
     # D-1342 (PROVISIONAL words): what is said when a button gets the other kind of zip; keyed by the kind that was expected
-    "bundle": "this is a session zip, not a reproducibility bundle. Import it in the Session panel with Import session.",
+    "bundle": f"this is a session zip, not a reproducibility bundle. Import it in the Session panel with Import session {WHERE_NO_SESSION_PANEL}.",
     "session": "this is a reproducibility bundle, not a session zip. Import it in the Reproducibility bundle panel with Import bundle.",
 }
 
@@ -370,7 +370,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             if member not in members:
                 raise SessionImportRefused(
                     f"{_REFUSED}: it does not hold {copy['name']}, which the session holds in its folder. A session zip made by the app holds every file of the session folder; "
-                    "make the zip again from the Session panel.")
+                    "make the zip again with the app that made it.")
             if hashlib.sha256(zf.read(member)).hexdigest() != copy["sha256"]:
                 raise SessionImportRefused(f"{_REFUSED}: its copy of {copy['name']} is not the file the session recorded (its content changed after the zip was made).")
             if copy["what"] == "recipe":

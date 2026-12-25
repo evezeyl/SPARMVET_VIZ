@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping
 
-from app.modules.import_switch import DATA_UPLOAD_OFF, NO_SESSION_PANEL
+from app.modules.import_switch import DATA_UPLOAD_OFF, NO_SESSION_PANEL, SOME_UPLOADABLE, Uploads, upload_way
 
 TITLE = "Sessions of this template"
 INTRO = "Nothing is loaded yet. Continue a session (it runs on its own data and its own copy of the template), or start a new one with data you choose."
@@ -27,11 +27,12 @@ OLDER_WORDS = "made on an older version of this template: continuing runs its ow
 NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session panel."
 
 
-def nothing_loaded_words(import_offered: bool) -> str:
+def nothing_loaded_words(tables, uploads: Uploads) -> str:
     """After "Start a new session with data I choose" (PROVISIONAL words): how the tables get their files, or that no one can give them here."""
-    if import_offered:
-        return "Nothing is loaded. Upload a file for each table in the Data Import panel; each table waits for its file."
-    return f"Nothing is loaded; each table waits for its file. {DATA_UPLOAD_OFF}"
+    return upload_way(tables, uploads,
+                      every="Nothing is loaded. Upload a file for each table in the Data Import panel; each table waits for its file.",
+                      none=f"Nothing is loaded; each table waits for its file. {DATA_UPLOAD_OFF}",
+                      some="Nothing is loaded; each table waits for its file. " + SOME_UPLOADABLE)
 
 
 def reopened_words(sessions_offered: bool) -> str:

@@ -24,6 +24,7 @@ from shiny import reactive, render, ui
 from app.modules.example_data_use import can_replace
 from app.modules import session_choice as sc
 from app.modules.session_choice import nothing_loaded_words
+from utils.errors import SPARMVET_Error
 from app.shared.notices import make_notifier
 from app.modules.recipe_start import recipe_choice
 
@@ -110,7 +111,11 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
                 own = ", or replace it with your own files" if can_replace(bootloader.is_enabled) else ""
                 _notify(f"Nothing is loaded. Answer the question about the example data{own}.", type="message", duration=10)
             else:
-                if orchestrator.import_offered:
+                try:
+                    tables = list(orchestrator.dataset_schemas(recipe_id))
+                except SPARMVET_Error:      # the template's own problem is told by HOME; the data switch decides here
+                    tables = []
+                if any(orchestrator.uploads.of(t) for t in tables) or (not tables and orchestrator.uploads.data):
                     ui.update_accordion_panel("nav_accordion", DATA_IMPORT_PANEL, show=True)
-                _notify(nothing_loaded_words(orchestrator.import_offered), type="message", duration=10)
+                _notify(nothing_loaded_words(tables, orchestrator.uploads), type="message", duration=10)
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)

@@ -13,8 +13,8 @@ from app.modules.data_analysis_recipe_validator import (NO_SESSION_FILE_WORDS, D
                                                         rejected_recipe_text)
 from app.modules.export_refusal import unavailable_export_text
 from app.modules.held_files_view import WAITING_LINE
-from app.modules.import_switch import DATA_UPLOAD_OFF
-from app.modules.orchestrator import NoSessionFile, StoredFileMissing
+from app.modules.import_switch import DATA_UPLOAD_OFF, Uploads
+from app.modules.orchestrator import DataOrchestrator, NoSessionFile, StoredFileMissing
 from app.modules.recipe_copy import CopyError
 from app.modules.session_choice import left_out_remedy, nothing_loaded_words, reopened_words
 from app.modules.session_data import SessionFile, stored_data_problem
@@ -40,7 +40,7 @@ def _flags(setup: str) -> dict:
 
 def test_the_eight_setups_are_read_and_both_kinds_are_among_them():
     assert len(SETUPS) == 8, SETUPS
-    for flag in ("data_ingestion_enabled", "session_management_enabled"):
+    for flag in ("data_ingestion_enabled", "metadata_ingestion_enabled", "session_management_enabled"):
         assert {bool(_flags(s)[flag]) for s in SETUPS} == {True, False}, flag
 
 
@@ -60,12 +60,12 @@ def _upload_sentences(upload: bool, tmp_path, monkeypatch) -> list[str]:
     return [
         _whole(NoSessionFile("t", import_offered=upload)),
         _whole(StoredFileMissing("t", stored, import_offered=upload)),
-        data_status_text("r", missing, has_example_data=True, import_offered=upload),
-        data_status_text("r", missing, has_example_data=False, import_offered=upload),
-        data_status_text("r", elsewhere, import_offered=upload),
-        nothing_loaded_words(upload),
-        session_data_refusal(register, other, import_offered=upload),
-        stored_data_problem(register, tmp_path / "empty", import_offered=upload),
+        data_status_text("r", missing, has_example_data=True, uploads=Uploads(upload, upload)),
+        data_status_text("r", missing, has_example_data=False, uploads=Uploads(upload, upload)),
+        data_status_text("r", elsewhere, uploads=Uploads(upload, upload)),
+        nothing_loaded_words(["t"], Uploads(upload, upload)),
+        session_data_refusal(register, other, uploads=Uploads(upload, upload)),
+        stored_data_problem(register, tmp_path / "empty", uploads=Uploads(upload, upload)),
         WAITING_LINE,
     ]
 
@@ -108,6 +108,43 @@ def test_no_session_panel_is_named_where_the_setup_has_none(setup, tmp_path):
             assert "Session panel" not in text or "no Session panel" in text, text
     if sessions:
         assert "press Restore" in _session_sentences(True, tmp_path)[0]
+
+
+def _metadata_sentences(uploads: Uploads, tables: tuple, tmp_path, monkeypatch) -> list[str]:
+    """What is said when the files of `tables` are missing."""
+    missing = DataStatus(missing=tuple(f"The table '{t}' {NO_SESSION_FILE_WORDS}." for t in tables), missing_tables=tables)
+    register = sr.new_register("tiny", "a" * 64, register_seed.data_files(tmp_path / "first"), session_id="tiny_0000")
+    stored = SessionFile(rel="data/x.tsv", path=tmp_path / "gone.tsv", sha256="a" * 64, origin="uploaded", original_name="x.tsv")
+    monkeypatch.setattr(session_data, "session_files_of_register", lambda *a, **k: {t: stored for t in tables})
+    return [
+        data_status_text("r", missing, has_example_data=True, uploads=uploads),
+        data_status_text("r", missing, has_example_data=False, uploads=uploads),
+        nothing_loaded_words(tables, uploads),
+        stored_data_problem(register, tmp_path / "empty", uploads=uploads),
+    ]
+
+
+@pytest.mark.parametrize("setup", SETUPS)
+def test_the_metadata_follows_its_own_switch(setup, tmp_path, monkeypatch):
+    flags = _flags(setup)
+    uploads = Uploads.of_setup(lambda f: bool(flags[f]))
+    metadata, data = bool(flags["metadata_ingestion_enabled"]), bool(flags["data_ingestion_enabled"])
+    for text in _metadata_sentences(uploads, ("metadata_schema",), tmp_path / "m", monkeypatch):
+        assert ("Data Import" in text) == metadata, text
+        assert (DATA_UPLOAD_OFF in text or "to allow the upload" in text) == (not metadata), text
+    for text in _metadata_sentences(uploads, ("amr", "metadata_schema"), tmp_path / "b", monkeypatch):
+        if data:
+            assert DATA_UPLOAD_OFF not in text and "to allow the upload" not in text, text
+        elif metadata:      # one of the two can be uploaded here: each table gets its own word
+            assert "Data Import" in text and "'metadata_schema'" in text and "'amr'" in text, text
+            assert DATA_UPLOAD_OFF in text or "to allow the upload" in text, text
+        else:
+            assert "Data Import" not in text, text
+    orchestrator = DataOrchestrator(tmp_path, uploads=uploads)
+    orchestrator.session_only.add("r")
+    with pytest.raises(NoSessionFile) as told:
+        orchestrator.locator("r")("metadata_schema", {})
+    assert ("Data Import" in _whole(told.value)) == metadata
 
 
 def test_a_recipe_that_fails_its_checks_names_a_way_that_exists_without_blueprint():

@@ -30,7 +30,7 @@ from utils.step_migration import old_action_hint
 from utils.config_loader import ConfigManager, include_refusal, project_root_of
 from utils.fix_text import with_fix
 from utils.table_keys import load_error_text
-from app.modules.import_switch import DATA_UPLOAD_OFF
+from app.modules.import_switch import DATA_UPLOAD_OFF, SOME_UPLOADABLE, Uploads, upload_way
 
 from app.shared.catalogues import checker_catalogs
 from app.shared.gate import DataAnalysisRecipeProblem, DataCheck, graph_of
@@ -286,6 +286,7 @@ class DataStatus:
     other: tuple = ()
     warnings: tuple = ()
     faults: tuple = ()      # D-1687: a table that could not be read because of the machine or of the app, never because of its file (told as such, with a suggestion)
+    missing_tables: tuple = ()      # the table of each line of `missing`: the words about uploading follow the switch of that table
 
     @property
     def usable(self) -> bool:
@@ -324,20 +325,21 @@ def machine_fault_text(problem: "DataAnalysisRecipeProblem") -> str:
 
 def data_status_of(check: "DataCheck") -> DataStatus:
     """Sort the problems of a data check into missing files, wrong files and the rest; the warnings come along."""
-    missing, wrong, other, faults = [], [], [], []
+    missing, wrong, other, faults, missing_tables = [], [], [], [], []
     for problem in check.problems:
         if problem.kind == "missing_file":
             missing.append(missing_file_text(problem))
+            missing_tables.append(problem.table)
         elif problem.kind == "wrong_file":
             wrong.append(wrong_file_text(problem))
         elif problem.kind in ("machine_fault", "app_fault"):
             faults.append(machine_fault_text(problem))
         else:
             other.append(str(problem))
-    return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings), tuple(faults))
+    return DataStatus(tuple(missing), tuple(wrong), tuple(other), tuple(check.warnings), tuple(faults), tuple(missing_tables))
 
 
-def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None, has_example_data: bool = True, *, import_offered: bool) -> str:
+def data_status_text(name: str, status: DataStatus, contact: Optional[str] = None, has_example_data: bool = True, *, uploads: Uploads) -> str:
     """What HOME says for a chosen recipe whose data is not usable: which files are missing and which are refused and why (PROVISIONAL words).
 
     It never says the recipe is refused or not available: the recipe is fine, the data is what is missing or wrong (D-0760, D-0763)."""
@@ -346,16 +348,17 @@ def data_status_text(name: str, status: DataStatus, contact: Optional[str] = Non
         return f"The data analysis recipe '{name}' is chosen, but " + " ".join(status.other)
     parts = []
     if status.missing:
+        tables = status.missing_tables
         if all(NO_SESSION_FILE_WORDS in text for text in status.missing):
             # W4b (PROVISIONAL words): a template with example data names no place to put a file: the data of the session is only what it holds (D-0966, D-0968)
             if has_example_data:
-                way = "Upload a file for each in the Data Import panel; or" if import_offered else f"{DATA_UPLOAD_OFF} Or"
+                way = upload_way(tables, uploads, every="Upload a file for each in the Data Import panel; or", none=f"{DATA_UPLOAD_OFF} Or", some=SOME_UPLOADABLE + " Or")
                 parts.append("Missing: " + " ".join(status.missing) + f" {way} choose the empty choice, then this template again, and continue on its example data.")
             else:      # a template with no example-data file has nothing to continue on (the release ships the cgMLST recipe without data)
-                way = "upload a file for each table in the Data Import panel." if import_offered else f"it cannot be used here. {DATA_UPLOAD_OFF}"
+                way = upload_way(tables, uploads, every="upload a file for each table in the Data Import panel.", none=f"it cannot be used here. {DATA_UPLOAD_OFF}", some=SOME_UPLOADABLE)
                 parts.append("Missing: " + " ".join(status.missing) + f" This template has no example data: {way}")
         else:
-            way = "Upload it in Data Import, then choose the recipe again." if import_offered else DATA_UPLOAD_OFF
+            way = upload_way(tables, uploads, every="Upload it in Data Import, then choose the recipe again.", none=DATA_UPLOAD_OFF, some=SOME_UPLOADABLE)
             parts.append("Missing: " + " ".join(status.missing) + f" {way}")
     if status.wrong:
         parts.append("Refused: " + " ".join(status.wrong))

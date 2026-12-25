@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from app.modules import app_versions as av
-from app.modules.import_switch import ASK_FOR_UPLOAD
+from app.modules.import_switch import ASK_FOR_UPLOAD, WHERE_NO_SESSION_PANEL, Uploads, upload_way
 from app.modules import session_data
 from app.modules.recipe_copy import copy_check_refusal
 from utils import timestamps, zip_check
@@ -304,7 +304,7 @@ def _cannot_be_removed(folder: Path, logs: list[Path]) -> Path | None:
     return None
 
 
-def session_data_refusal(register: dict, current_files: dict | None, *, import_offered: bool) -> str | None:
+def session_data_refusal(register: dict, current_files: dict | None, *, uploads: Uploads) -> str | None:
     """The plain line that refuses a Restore of a session made on other main data (G1; Eve 2026-11-28: audit steps never mix across data), or None.
 
     `register` is the session's register; `current_files` is `{table: {"path", "sha256"}}` for the data files now on disk, as HOME keeps them. The register keeps ONE main dataset (M727):
@@ -344,7 +344,8 @@ def session_data_refusal(register: dict, current_files: dict | None, *, import_o
         f"Session {name} was made on other data, so it was not restored: no audit step and nothing else of it was put into this view. "
         f"Data this session needs (session made {when}, data key {str((register.get('main_data') or {}).get('data_hash') or '')[:8]}): {_line(recorded)}. "
         f"Data now loaded (data key {sr.main_data_hash_of(current_files)[:8]}): {_line(now_main)}",
-        ["upload the same data files again (the files must be identical to the ones of the session), then restore the session" if import_offered else ASK_FOR_UPLOAD,
+        [upload_way(problem["tables"], uploads, every="upload the same data files again (the files must be identical to the ones of the session), then restore the session",
+                    none=ASK_FOR_UPLOAD, some="upload the same files again in the Data Import panel for {offered}, and for {others} " + ASK_FOR_UPLOAD + ", then restore the session"),
          "or start a new session on the data now loaded"])
 
 
@@ -391,7 +392,7 @@ def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> 
         "restored": ("no audit step of it was put into this view",
                      "do not edit the files of a session by hand; delete this save file (or the whole session), or restore from a copy of the session folder"),
         "imported": ("nothing was written: the session is not in this app",
-                     "do not edit the files of a session by hand; make the zip again from the Session panel"),
+                     "do not edit the files of a session by hand; make the zip again with the app that made it"),
     }[action]
     return notice(f"The save of {when} of session {name} {what}, so it was not {action}: {consequence}", remedy)
 
@@ -408,9 +409,9 @@ def session_version_refusal(register: dict, save: dict | None = None, action: st
     if not recorded:
         # PROVISIONAL words; the same three consequences as the refusal of another version
         consequence, remedy = {
-            "restored": ("nothing of it was put into this view", "delete the session in the session panel and start a new one (sessions are not converted)"),
+            "restored": ("nothing of it was put into this view", f"delete the session in the session panel {WHERE_NO_SESSION_PANEL} and start a new one (sessions are not converted)"),
             "imported": ("nothing was written: the session is not in this app", "export the session again from this version, or start a new session here (sessions are not converted)"),
-            "opened": ("HOME runs nothing for it", "delete the session in the session panel and start a new one (sessions are not converted)"),
+            "opened": ("HOME runs nothing for it", f"delete the session in the session panel {WHERE_NO_SESSION_PANEL} and start a new one (sessions are not converted)"),
         }[action]
         return notice(f"Session {name} was not {action}: it was made before the app recorded the software versions, so it cannot be checked against this app, and a recipe and its steps are only "
                       f"reproduced with the same software, so {consequence}. This app: {av.versions_words(av.current_versions())}", remedy)
@@ -421,9 +422,9 @@ def session_version_refusal(register: dict, save: dict | None = None, action: st
     what = "; ".join(f"{'app' if key == 'app' else key} version {old} (session) against {new} (this app)" for key, (old, new) in differing.items())
     # W8 (D-0961, D-0962): the same refusal at a Restore, at the import of a session zip and when the view opens a stored session; only the consequence and the remedy differ (PROVISIONAL words)
     consequence, remedy = {
-        "restored": ("nothing of it was put into this view", "delete the session in the session panel and start a new one (sessions of another version are not converted)"),
+        "restored": ("nothing of it was put into this view", f"delete the session in the session panel {WHERE_NO_SESSION_PANEL} and start a new one (sessions of another version are not converted)"),
         "imported": ("nothing was written: the session is not in this app", "export the session again from an app of the same version, or start a new session here (sessions of another version are not converted)"),
-        "opened": ("HOME runs nothing for it", "delete the session in the session panel and start a new one (sessions of another version are not converted)"),
+        "opened": ("HOME runs nothing for it", f"delete the session in the session panel {WHERE_NO_SESSION_PANEL} and start a new one (sessions of another version are not converted)"),
     }[action]
     return notice(f"Session {name} was not {action}: it was made with other software ({what}), and a recipe and its steps are only reproduced with the same software, so {consequence}. "
                   f"Made with: {av.versions_words(recorded)}. This app: {av.versions_words(now)}", remedy)
@@ -1236,7 +1237,7 @@ class SessionSameRegister(SessionImportRefused):
         self.stored_session_id = stored.get("session_id")
         self.text = (f"The zip was refused and nothing was written: you already have a session for this template on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
-                     "Use that session, or delete it in the Session panel and import the zip again.")
+                     f"Use that session, or delete it in the Session panel {WHERE_NO_SESSION_PANEL} and import the zip again.")
         super().__init__(self.text)
 
 
