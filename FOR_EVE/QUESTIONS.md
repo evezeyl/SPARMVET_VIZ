@@ -1537,6 +1537,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **601 (2026-12-25) An explanation for a column that comes from a data file (question 318, part 1).** Her answer: A, an optional explanation on the field, shown when pointing at the column; never required. [Reading of the questions session, flagged: it is a new optional `description` line on a source field, reachable by keyboard too.]
 
+**602 (2026-12-25) A column that the recipe creates (question 318, part 2).** Her answer: B, pointing at it says where it was made, worked out from the steps, and an optional written explanation of what it means. [Reading of the questions session, flagged: nothing is required; the recipe guidance says to check the written explanation whenever the step changes.]
+
 
 
 
