@@ -267,7 +267,7 @@ def handle_histogram(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "size": {"widget": "number", "label": "Line width"},
         "linetype": {"widget": "enum", "label": "Line type", "options": ["solid", "dashed", "dotted", "dotdash", "longdash", "twodash"]},
     },
-    "description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model.",
+    "description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model. A mapped weight says how precise a row is. For a row that is a mean of n samples, write n as its weight: this is right when samples scatter about equally everywhere and the means differ from the line only by sampling noise. The band still counts one row per mean, not n samples. lm, ols, wls and loess use the weight (lm, ols and wls also without a formula, where plotnine itself would ignore it); a method that would ignore it, and auto, are refused.",
     "yaml_example": "layers:\n  - name: plotnine_geom_smooth\n    params:\n      method: loess",
 })
 def handle_smooth(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -944,7 +944,7 @@ def handle_qq_line(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "quantiles": {"widget": "string", "label": "Quantile(s) to fit (e.g. [0.25,0.5,0.75])"},
         **_GEOM_LINE_OVERLAY,
     },
-    "description": "Fit and draw quantile regression lines; use to show how different quantiles of y change with x, especially for heteroscedastic data.",
+    "description": "Fit and draw quantile regression lines; use to show how different quantiles of y change with x, especially for heteroscedastic data. plotnine fits the quantile lines without a weight: a mapped weight is refused.",
     "yaml_example": "layers:\n  - name: plotnine_geom_quantile\n    params:\n      quantiles: [0.25, 0.5, 0.75]",
 })
 def handle_quantile(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -1242,7 +1242,7 @@ def handle_stat_ydensity(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "plotnine": "exact",
     "allow_extra_params": True,
     "overlay": {**_STAT_SMOOTH_OVERLAY},
-    "description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth \u2014 specify directly to change the method without the smooth geometry.",
+    "description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth \u2014 specify directly to change the method without the smooth geometry. A mapped weight says how precise a row is. For a row that is a mean of n samples, write n as its weight: this is right when samples scatter about equally everywhere and the means differ from the line only by sampling noise. The band still counts one row per mean, not n samples. lm, ols, wls and loess use the weight (lm, ols and wls also without a formula, where plotnine itself would ignore it); a method that would ignore it, and auto, are refused.",
     "yaml_example": "layers:\n  - name: plotnine_stat_smooth\n    params:\n      method: lm",
 })
 def handle_stat_smooth(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -1492,7 +1492,7 @@ def handle_stat_qq_line(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "quantiles": {"widget": "string", "label": "Quantile(s) to fit (e.g. [0.25,0.5,0.75])"},
         "na_rm": {"widget": "bool", "label": "Silently remove NA rows"},
     },
-    "description": "Fit quantile regression; the default stat for geom_quantile \u2014 use to change which quantiles are fitted.",
+    "description": "Fit quantile regression; the default stat for geom_quantile \u2014 use to change which quantiles are fitted. plotnine fits the quantile lines without a weight: a mapped weight is refused.",
     "yaml_example": "layers:\n  - name: plotnine_stat_quantile\n    params:\n      quantiles: [0.1, 0.5, 0.9]",
 })
 def handle_stat_quantile(p: ggplot, spec: Dict[str, Any]) -> ggplot:
