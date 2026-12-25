@@ -1527,6 +1527,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **596 (2026-12-25) Half isolates on a count axis of the cgMLST figure (coordinator 90).** Her answer: A, whole numbers on that axis, written in the recipe. [Reading of the questions session, flagged, proposed with the question: it must work for any number of isolates, and the guidance for recipe makers and for the Claude helper says that count axes use whole numbers.]
 
+**597 (2026-12-25) What the Claude helper sends when a message names a step (coordinator 87, part 1).** Her answer: A, the full description of that step from the app is sent too, at most 8 of them, besides the list of all steps and plot parts.
+
 
 
 
