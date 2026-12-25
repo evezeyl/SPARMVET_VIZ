@@ -22,6 +22,7 @@ from app.tests.test_audit_steps_table import _export, _written
 ROOT = Path(__file__).resolve().parents[2]
 NEEDS_QUARTO = pytest.mark.skipif(not shutil.which("quarto"), reason="NOT CHECKED: Quarto is not installed, so no page was rendered and searched")
 AWAY = "https://elsewhere.example/x"
+AXE = "https://cdn.skypack.dev/pin/axe-core@v4.10.3-aVOFXWsJaCpVrtv89pCa/mode=imports,min/optimized/axe-core.js"
 SHEET = base64.b64encode(f"@import url('{AWAY}');".encode()).decode()
 
 
@@ -40,6 +41,13 @@ SHEET = base64.b64encode(f"@import url('{AWAY}');".encode()).decode()
     f"<link rel='stylesheet' href='data:text/css,%40import%20url%28%27{AWAY}%27%29%3B'>",
     f"<link rel='stylesheet' href='data:text/css;base64,{SHEET}'>",
     f"<script type='module'>import x from '{AWAY}';</script>",
+    f"<script type='module'>import x from\"{AWAY}\";</script>",
+    f"<script type='module'>import\"{AWAY}\";</script>",
+    f"<style>div {{ background: image-set(\"{AWAY}\" 1x) }}</style>",
+    f"<link rel='preload' as='image' imagesrcset='local.png 1x, {AWAY} 2x'>",
+    f"<svg><filter><feImage href='{AWAY}'/></filter></svg>",
+    f"<svg><script href='{AWAY}'></script></svg>",
+    f"<meta http-equiv='refresh' content=\"0; url='{AWAY}'\">",
 ])
 def test_the_finder_sees_an_address_the_browser_loads_by_itself(page):
     assert in_html(page), page
@@ -56,10 +64,23 @@ def test_the_finder_leaves_a_link_a_person_clicks_and_local_files(page):
     assert in_html(page) == []
 
 
-def test_the_checker_of_quarto_counts_only_when_the_page_switches_it_on():
-    script = "<script type='module'>await import('https://cdn.skypack.dev/pin/axe-core@v4/axe-core.js');</script>"
+@pytest.mark.parametrize("declared", ["class QuartoAxeChecker {}", "var QuartoAxeChecker = class {};"])
+def test_the_checker_of_quarto_counts_only_when_the_page_switches_it_on(declared):
+    checker = f"{declared} document.querySelector('#quarto-axe-checker-options'); await import('{AXE}');"
+    script = f"<script type='module'>{checker}</script>"
     assert in_html(script) == []
-    assert in_html("<script id='quarto-axe-checker-options' type='text/plain'>e30=</script>" + script)
+    assert in_html("<script id='quarto-axe-checker-options' type='text/plain'>e30=</script>" + script) == [AXE]
+
+
+@pytest.mark.parametrize("page", [
+    f"<script src='{AXE}'></script>",
+    f"<link rel='stylesheet' href='{AXE}'>",
+    f"<img src='{AXE}'>",
+    f"<script type='module'>await import('{AXE}');</script>",
+    f"<script type='module'>class QuartoAxeChecker {{}} '#quarto-axe-checker-options'; import('{AXE}.other.js');</script>",
+])
+def test_the_address_of_the_checker_is_reported_anywhere_else(page):
+    assert in_html(page), page
 
 
 def test_the_finder_reads_a_style_sheet():

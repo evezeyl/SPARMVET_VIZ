@@ -277,7 +277,10 @@ def open_documentation(page, url: str, site: Path) -> int:
     pages = sorted(path.relative_to(site).as_posix() for path in site.rglob("*.html"))
     for name in pages:
         reader = page.context.new_page()
-        reader.goto(f"{url.rstrip('/')}/docs/{name}", wait_until="load", timeout=60_000)
+        address = f"{url.rstrip('/')}/docs/{name}"
+        answer = reader.goto(address, wait_until="load", timeout=60_000)
+        if answer is None or not answer.ok:
+            raise SmokeError(f"The documentation page {address} did not open: the app answered {answer.status if answer else 'nothing'}.")
         reader.close()
     return len(pages)
 

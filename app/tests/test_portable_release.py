@@ -35,6 +35,7 @@ def _load(name: str, path: Path):
 
 build = _load("build_portable_release", ROOT / "assets" / "scripts" / "build_portable_release.py")
 launch = _load("release_launch", ROOT / "release" / "launch.py")
+smoke = _load("smoke_portable_release", ROOT / "assets" / "scripts" / "smoke_portable_release.py")
 
 
 @pytest.fixture(autouse=True)
@@ -501,3 +502,22 @@ def test_the_trace_of_an_editable_install_on_the_build_machine_is_not_shipped(pr
     build.stage_files(only_libs, "source", stage, root=fake_root)
     assert not list(stage.rglob("*.egg-info")) and not list(stage.rglob("*.dist-info"))
     assert (stage / "libs" / "utils" / "src" / "utils" / "__init__.py").is_file()
+
+
+@pytest.mark.parametrize("status", [200, 404])
+def test_a_documentation_page_the_app_does_not_serve_fails_the_smoke_test(tmp_path, status):
+    (tmp_path / "index.html").write_text("x", encoding="utf-8")
+
+    class Reader:
+        def goto(self, address, **kwargs):
+            return type("Answer", (), {"status": status, "ok": status < 400})()
+
+        def close(self):
+            pass
+
+    page = type("Page", (), {"context": type("Context", (), {"new_page": lambda self: Reader()})()})()
+    if status == 200:
+        assert smoke.open_documentation(page, "http://127.0.0.1:1", tmp_path) == 1
+    else:
+        with pytest.raises(smoke.SmokeError, match="404"):
+            smoke.open_documentation(page, "http://127.0.0.1:1", tmp_path)
