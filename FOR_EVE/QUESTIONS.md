@@ -1539,6 +1539,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **602 (2026-12-25) A column that the recipe creates (question 318, part 2).** Her answer: B, pointing at it says where it was made, worked out from the steps, and an optional written explanation of what it means. [Reading of the questions session, flagged: nothing is required; the recipe guidance says to check the written explanation whenever the step changes.]
 
+**603 (2026-12-25) A shorter display name for a column (question 318, part 3).** Her answer: B, no display names: the two unused keys (`ui_label` on a source field, `labels` of a joined table) are removed and the documentation corrected. Short column names are good practice in recipes. Her concern: how columns with unusual names are shown. [Checked by the questions session in the code, not run: a source field has its own short name and `original_name`, the exact header of the file, so an unusual header is read under the short name. Flagged: columns whose names come from data values, as after a pivot, keep those names.]
+
 
 
 
