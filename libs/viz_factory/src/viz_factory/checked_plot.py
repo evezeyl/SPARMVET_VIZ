@@ -128,6 +128,16 @@ _NO_OUTLINE_WORDS = ("linetype asks for dashes, and a shape without an outline h
                      "write color in the params of that layer (for example color: black), or tie color to a column, or take linetype out")
 
 
+def _has_dashes_without_width(figure) -> bool:
+    """A line or a shape of the figure asks for dashes of length 0 (dashes on a line of width 0): matplotlib stops on it when it renders.
+    Read from what is drawn, so that the figure is not rendered a second time."""
+    for artist in figure.findobj(lambda a: getattr(a, "_dash_pattern", None) is not None):
+        dashes = artist._dash_pattern[1]
+        if artist.get_visible() and dashes is not None and len(dashes) and not any(dashes):
+            return True
+    return False
+
+
 def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], params: Optional[dict] = None) -> tuple:
     """(what, fix) for an exception of plotnine in layer `name`; `culprit` is (parameter, value) when one was found."""
     text = str(exc)
@@ -249,10 +259,6 @@ class PlotContext:
         other.on_error = on_error
         return other
 
-    def asks_for_dashes(self) -> bool:
-        """A mapping or a layer of this plot names linetype."""
-        return "linetype" in self.mapping or any("linetype" in str(step.params) for step in self.steps)
-
     def build(self, count: int, skip: Optional[tuple] = None):
         """The plot with the first `count` steps, as a guarded ggplot (it is drawn to find a failure, and must not fill the memory either); `skip` = (step index, parameter) leaves one parameter out."""
         p = GuardedPlot(self.df, aes(**self.mapping))
@@ -344,19 +350,9 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
-            spare = copy.deepcopy(self) if context is not None and context.asks_for_dashes() else None   # before the draw, which changes the plot
             figure = super().draw(show=show)
-            if spare is not None:
-                # matplotlib finds dashes it cannot draw only when it renders, after this method would have returned. A second figure
-                # is rendered and thrown away: a render changes the layout of the figure, and the picture handed back must not change
-                from matplotlib import pyplot as plt
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")   # the first draw has said them
-                    probe = super(CheckedPlot, spare).draw()
-                    try:
-                        probe.canvas.draw()
-                    finally:
-                        plt.close(probe)
+            if context is not None and _has_dashes_without_width(figure):
+                raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned
             return figure
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")

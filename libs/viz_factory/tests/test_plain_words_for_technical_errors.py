@@ -14,6 +14,7 @@ matplotlib.use("Agg")
 
 from utils.errors import VisualizationError
 from viz_factory.checked_plot import draw_checked, show_draw_errors
+from viz_factory.plot_size import GuardedPlot
 from viz_factory.viz_factory import VizFactory
 
 DF = pl.DataFrame({"g": ["a", "b", "c", "a", "b", "c"], "x": [1, 1, 1, 2, 2, 2], "v": [1.0, 2, 3, 4, 5, 6],
@@ -57,3 +58,11 @@ def test_a_screen_shows_the_words_in_the_place_of_the_plot():
 def test_path_effects_cannot_be_written(name, value):
     with pytest.raises(VisualizationError, match="'path_effects' cannot be written .* Fix: remove path_effects"):
         draw({"x": "x", "y": "v", "label": "g"}, {"name": name, "params": {"path_effects": value}})
+
+
+def test_a_plot_that_names_linetype_is_drawn_once(monkeypatch):
+    calls = []
+    original = GuardedPlot.draw
+    monkeypatch.setattr(GuardedPlot, "draw", lambda self, *a, **k: calls.append(1) or original(self, *a, **k))
+    draw({"x": "x", "y": "v", "linetype": "g"}, {"name": "plotnine_geom_line"})
+    assert len(calls) == 1
