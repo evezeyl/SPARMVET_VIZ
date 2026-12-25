@@ -1449,6 +1449,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **557 (2026-12-25) Legend names given as a plain list (coordinator 65, choice 1).** Her answer: A, refused; the recipe says which name belongs to which value. A figure must not show something wrong.
 
+**558 (2026-12-25) Values that silently become empty (coordinator 65, choice 2).** Her answer: C, a recipe may not ask a type change to go on past a bad value; messy files are then not loaded, as the data are expected to come clean from pipelines. BLUEPRINT tells the person who makes the recipe. READING, flagged: the recipe can still handle known values by saying so (values declared as empty, or a step that rewrites them before the change of type); the same applies to any other step that would empty values without saying.
+
 
 
 
