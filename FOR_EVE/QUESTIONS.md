@@ -1531,6 +1531,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **598 (2026-12-25) Folder paths in what is sent to the Claude helper (coordinator 87, part 2). Question 87 is complete.** Her answer: C, a full path that the user wrote is sent as written, and when the text to be sent holds one, the app warns and names it before sending.
 
+**599 (2026-12-25) A sample with no gene, in the step that completes the combinations (coordinator 61, part 1).** Her answer: A, an empty value is not a gene: the sample gets a line for every real gene and there is no empty column. The difference from the R function is expected, since the engine is Polars.
+
 
 
 
