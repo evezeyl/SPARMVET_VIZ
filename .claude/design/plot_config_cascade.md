@@ -150,10 +150,10 @@ Palette names come from `_BUILTIN_PALETTES` (`viz_factory.py:167`: `sparmvet_bra
 |---|---|
 | a deployment or built-in palette (the registry) | plotnine's `scale_fill_manual` / `scale_color_manual` with its list |
 | `viridis`, `plasma`, `magma`, `inferno`, `cividis` | plotnine's `scale_*_cmap_d` for a discrete column or `scale_*_cmap` for a numeric one, chosen from the dtype of the mapped column (plotnine has no `scale_*_viridis_*`: `viz_factory.py:499-513`) |
-| any other name | plotnine's `scale_*_brewer` (plotnine wraps ColorBrewer) |
+| a ColorBrewer name (sequential, qualitative or diverging) | plotnine's `scale_*_brewer` with the kind of the name (`false_plot.brewer_type`): without it plotnine looks every name up as sequential |
 | a name unknown to all three | a warning that lists the valid deployment palette names |
 
-Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a fill or colour scale layer (family `scale`, `scale_aesthetic`) is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; a continuous brewer (`distiller`) is only a fallback idea in the code comment, not a rule.
+Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a fill or colour scale layer (family `scale`, `scale_aesthetic`) is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; A registry palette or a ColorBrewer name on a column of numbers, and any named palette on dates, times or durations, is refused with what works (viridis, or a `plotnine_scale_*_distiller` layer, for numbers). A colour scale with a fixed number of colours (ColorBrewer, the registry, `scale_*_manual` with a list) and a column with more groups: the plot draws, the groups without a colour are in the colour of a missing value, and a warning says how many (`false_plot.groups_without_a_colour`). Test: `test_named_palettes.py`.
 
 ## 6. Themes, axis text, titles
 

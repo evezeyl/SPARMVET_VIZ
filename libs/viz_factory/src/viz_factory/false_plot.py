@@ -2,7 +2,7 @@
 """A plot that would show something the data does not say is refused and named.
 
 # @deps
-# provides: class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
+# provides: function:brewer_type, function:groups_without_a_colour, class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
 # consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
@@ -36,6 +36,7 @@ transformation of its scale; a bar that was whole and has no edge after the limi
 from __future__ import annotations
 
 import datetime
+import warnings
 from typing import Iterator, Optional
 
 import numpy as np
@@ -161,6 +162,56 @@ def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> list:
     if "loess" in methods and empty.any():
         said.append(f"{int(empty.sum()):,} of {len(df):,} rows have no weight in '{column}': the loess line is fitted without them and is drawn only over "
                     "the x values of the other rows. The other layers of the plot still show these rows.")
+    return said
+
+
+def brewer_type(name) -> Optional[str]:
+    """The kind of a ColorBrewer palette ('seq', 'qual' or 'div'), None for a name that is none: plotnine finds a name only with its kind."""
+    from mizani.palettes import brewer_pal
+    for kind in ("seq", "qual", "div"):
+        try:
+            brewer_pal(kind, name)
+        except (AttributeError, KeyError, ValueError):   # mizani says AttributeError for a name of another kind
+            continue
+        return kind
+    return None
+
+
+def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_name) -> list:
+    """What to tell when a colour scale with a fixed number of colours (a ColorBrewer palette, a list of colours) has fewer than the column has
+    groups: plotnine gives the groups after the last colour one grey, without a word to the user. PROVISIONAL words. A list that names its values
+    (`{a: red}`) is not judged here."""
+    from plotnine.scales.scale_discrete import scale_discrete
+    said = []
+    for scale in scales:
+        if not isinstance(scale, scale_discrete) or "identity" in type(scale).__name__:
+            continue
+        for ae in ("fill", "color", "colour"):
+            column = mapping.get(ae)
+            if ae.replace("colour", "color") not in scale.aesthetics or column not in df.columns:
+                continue
+            values = df[column]
+            if isinstance(scale.limits, (list, tuple)):
+                groups = sum(value is not None for value in scale.limits)
+            elif not scale.drop and isinstance(values.dtype, pd.CategoricalDtype):
+                groups = len(values.cat.categories)
+            else:
+                groups = values.nunique()
+            with warnings.catch_warnings():   # plotnine's own warning goes to the console only; ours says it to the user
+                warnings.simplefilter("ignore")
+                colours = scale.palette(groups)
+            if isinstance(colours, dict):
+                continue
+            have = sum(colour is not None for colour in list(colours)[:groups])
+            if have >= groups:
+                continue
+            what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {ae} scale"
+            without = scale.na_value
+            drawn = "are not visible" if without is None or str(without).lower() == "none" else (
+                "are drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without))
+                + "), so colour does not tell them apart")
+            said.append(f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {groups} groups. Groups with no colour of "
+                        f"their own: {groups - have}. They {drawn}.")
     return said
 
 

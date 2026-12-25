@@ -174,6 +174,12 @@ layers:
 - Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.
 - An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
 
+## Colours
+
+`palette` takes a palette of your deployment, a ColorBrewer name (for example `Set1`, `Dark2`, `Blues`, `RdBu`) or a viridis name. Count your groups: `Set1` has 9 colours, `Set2`, `Dark2` and `Accent` have 8, `Paired` and `Set3` have 12. When the column has more groups than the palette has colours, the app draws the figure and warns you: the groups left over are all grey, like a missing value, and colour does not tell them apart.
+
+A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_distiller` (or `plotnine_scale_color_distiller`) with a `palette`. A column of dates or times takes no named palette.
+
 ## Keep the lineage simple
 
 A simple lineage is easier to audit. The fewer steps and joins a column passes through, the easier it is to see where a removal reaches and what it changes.
