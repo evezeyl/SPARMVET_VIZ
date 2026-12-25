@@ -7,7 +7,7 @@ delays after a plot is opened, as a user does.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_home_strip_click_browser.py -q
 
 # @deps
-# consumes: app/src/www/keep_click.js, app/handlers/home_theater.py (data_strip_ui, source_table_ui, dynamic_tabs), app/tests/browser_view.py
+# consumes: app/src/www/keep_click.js, app/handlers/home_theater.py (data_strip_ui, source_table_ui, dynamic_tabs), app/tests/browser_view.py, app/tests/server_messages.py
 # @end_deps
 """
 import os
@@ -19,6 +19,7 @@ from shiny.run import ShinyAppProc
 from app.tests.browser_view import open_plot, set_view, wait_shiny
 from app.tests.conftest import browser, shiny_app  # noqa: F401
 from app.tests.example_data_page import auto_continue
+from app.tests.server_messages import drawn
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe
 
 pytestmark = pytest.mark.skipif(os.environ.get("SPARMVET_APP_FEATURES", "developer") not in _INTERACTIVE_APP_FEATURES, reason="needs the data choice")
@@ -72,16 +73,16 @@ def _settle(page) -> None:
     wait_shiny(page, 60_000)
 
 
-def _click_during_a_redraw(page, held, redraw, click, drawn: str) -> None:
+def _click_during_a_redraw(page, held, redraw, click, output_id: str) -> None:
     """`redraw` makes the app draw again; its answer is held; `click` is made on the control still on the page; then the answer arrives."""
     held.holding = True
     redraw()
     for _ in range(120):
-        if any(drawn in str(message) for _, message in held.kept):
+        if drawn([message for _, message in held.kept], output_id):
             break
         page.wait_for_timeout(500)
     else:
-        pytest.fail(f"the app did not draw {drawn!r} again, so the test cannot test the click")
+        pytest.fail(f"the app did not draw {output_id!r} again, so the test cannot test the click")
     click()
     page.wait_for_timeout(3000)
     held.release()
@@ -96,7 +97,7 @@ def test_the_table_to_view_clicked_during_a_redraw_stays(home):
     page, held = home
     open_plot(page, PLOT)
     _settle(page)
-    _click_during_a_redraw(page, held, _tab(page, NEXT_PLOT), lambda: page.locator("#data_view input[value='SRC']").check(), "data_view")
+    _click_during_a_redraw(page, held, _tab(page, NEXT_PLOT), lambda: page.locator("#data_view input[value='SRC']").check(), "data_strip_ui")
     expect(page.locator("#data_view input:checked")).to_have_value("SRC")
     expect(page.locator("#source_table")).to_be_visible()
 
@@ -108,7 +109,7 @@ def test_the_source_table_picked_during_a_redraw_stays(home):
     expect(page.locator("#source_table option").nth(1)).to_be_attached(timeout=30_000)
     _settle(page)
     second = page.locator("#source_table option").nth(1).get_attribute("value")
-    _click_during_a_redraw(page, held, _tab(page, BY_SOURCE), lambda: page.locator("#source_table").select_option(second), "source_table")
+    _click_during_a_redraw(page, held, _tab(page, BY_SOURCE), lambda: page.locator("#source_table").select_option(second), "source_table_ui")
     expect(page.locator("#source_table")).to_have_value(second)
 
 
