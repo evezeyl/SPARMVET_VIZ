@@ -1409,6 +1409,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **537 (2026-12-25) The Claude helper and the recipe guide (coordinator 84, point 2).** Her answer: B, the guide is sent with a question when the user ticks a box; after a change of the recipe the app reminds the user that the guide may need checking.
 
+**538 (2026-12-25) The Claude helper and the length of the conversation (coordinator 84, point 3).** Her answer: C, the last exchanges are sent, and before an exchange drops out Claude proposes a sheet line for any choice in it that is not there yet. She compares it with the compaction of context in Claude Code. READING, flagged: the number of exchanges starts at 6 and is changed after the first measurements; the full conversation stays saved in the session.
+
 
 
 
