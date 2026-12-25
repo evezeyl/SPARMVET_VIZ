@@ -530,7 +530,7 @@ The session itself (what it holds, Restore and its refusals, the zip, growth, de
 
 | Place | What HOME shows |
 |---|---|
-| After a template is chosen | "Sessions of this template": "Continue this session", "Start a new session with data I choose" (D-1058) |
+| After a template is chosen | "Sessions of this template": "Continue this session", and the button for a new session ("with data I choose" where data can be uploaded, "Start a new session" where only example data can be taken, none where neither); a session of earlier example data is marked (D-1058; items 594, 595) |
 | Session panel | Cards grouped by template: the editable label (Enter saves: "Name saved."), the data files with dates and size, the metadata version, the audit ("none yet", or steps and saves), "last used" (D-0724, D-0728) |
 | Above the cards | One quiet line when the stored sessions pass 10 GB or 20 sessions; it deletes and blocks nothing (D-0994, D-0997, D-1015, D-1172) |
 | A card | Restore, Export session (zip), Delete with a confirmation that names the data files, their size and the logs that go with it (D-0378, D-0683, D-0982) |
