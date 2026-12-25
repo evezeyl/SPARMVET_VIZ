@@ -48,6 +48,8 @@ Each entry carries the field `plotnine`: `exact` (the plotnine object, nothing c
 
 Built, by a run of the registry on 2026-12-20: 263 components, 263 schemas; `plotnine` field: exact 196, modified 46, own 21; every one has the engine `python-plotnine`.
 
+A name that a component does not take is refused, never dropped: by the checker (PS04) and by the draw, with "did you mean". This includes the components of this library that read their parameters themselves (`step_facet_scales`, `step_facet_space`, `step_facet_margins`, `step_facet_labeller`, `step_theme_legend_position`, `modif_stat_identity`; their schema says `allow_extra_params: False`, `arguments.closed_own_arguments`); the four facet settings also take `value` for their one setting. Test: `libs/viz_factory/tests/test_own_component_names.py`.
+
 ### 2.3 Names
 
 DECIDED and BUILT with the `from:` change (D-1517, one migration of every recipe):
