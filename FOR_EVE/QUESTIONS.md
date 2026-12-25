@@ -1614,3 +1614,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **627 (2026-12-25) The order of the clean-up.** Her answer: the proposed order looks fine: finish the current merges; the decision ledger; the rules in one change with the removal of the archive; the design pages, then the old studies; the full hygiene; the trial with fewer rules; the study of the reference results; before a release, unused code, the UML and a last check.
 
 **628 (2026-12-25) Figures that can say something false after a removal (study 609).** Her answer: the science cannot be wrong. The recipes must be fixed so that they cannot say something false, and solutions must be found. The cases where it goes wrong are to be used as a lesson: concrete examples for recipe makers, on how to think and on what the recipe guide must tell users.
+
+**629 (2026-12-25) Question 97, when the new demo is merged.** Her answer: A, merge it now, with the fault written as a known limit and fixed as the next work. There is no demo release planned now; it just needs to be fixed.
