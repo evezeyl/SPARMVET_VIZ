@@ -19,6 +19,7 @@ import difflib
 from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional
 
+from utils import action_names
 from utils import recipe_tiers
 
 WIDGETS = (
@@ -282,7 +283,7 @@ def step_problems(action: str, spec: dict, schema: Optional[dict]) -> List[StepP
             problems.append(StepProblem("ST04", name, f"{name} is required by {action}", f"add {name}{_choices(definition)}"))
 
     for name, definition in params.items():
-        if not _present(spec, name):
+        if not _present(spec, name) or (action == action_names.CAST and name == "strict"):   # anything but true has a rule of its own (ST20, item 558)
             continue
         value = spec[name]
         if expected_shape(definition) == "list" and definition.get("widget") in ("column_selector", "enum") \

@@ -23,7 +23,7 @@ def test_a_list_in_a_plot_is_an_error_with_what_to_write():
     raw = valid()
     raw["analysis_groups"]["g"]["plots"]["p"]["layers"].append(layer(labels=["A", "B"]))
     (problem,) = problems(raw)
-    assert problem.severity == "E" and problem.code == "PS04" and "{<value>: 'A'" in problem.fix
+    assert problem.severity == "E" and problem.code == "PS04" and 'labels: {<value 1>: "A", <value 2>: "B"}' in problem.fix
 
 
 def test_a_list_in_plot_defaults_is_an_error_too():

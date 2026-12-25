@@ -57,3 +57,10 @@ def test_the_way_out_that_the_message_names_works():
     out = run({"action": "polars_with_columns", "named_exprs": {"n": "pl.col('n').replace('n/a', None).cast(pl.Int64)"}}, FRAME)
     assert out["n"].to_list() == [1, None]
 
+
+
+@pytest.mark.parametrize("strict", ["false", "no", 0])
+def test_a_strict_that_is_no_boolean_is_not_told_to_write_true_or_false(strict):
+    with pytest.raises(Exception) as refused:
+        run({"action": "polars_cast", "columns": ["n"], "dtype": "Int64", "strict": strict}, FRAME)
+    assert "true or false" not in str(refused.value) and "strict is not true" in str(refused.value)

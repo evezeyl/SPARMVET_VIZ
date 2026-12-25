@@ -122,7 +122,7 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
     for key, value in params.items():
         text = text_for_list(layer_name, key, value, list_only)
         if text:
-            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
+            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1][:1].upper() + text[1][1:], layer=where,
                                evidence={key: value})
 
 

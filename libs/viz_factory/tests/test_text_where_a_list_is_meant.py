@@ -85,7 +85,8 @@ def test_a_text_for_a_list_is_refused_naming_component_parameter_value_and_the_w
     with pytest.raises(VisualizationError) as raised:
         draw(with_layer(name, **{key: "abc"}), mapping={"x": "g", "y": "v", "fill": "h"})
     text = str(raised.value)
-    assert name in text and key in text and "'abc'" in text and f"{key}: [abc]" in text, text
+    way = 'labels: {<value 1>: "name 1"' if key == "labels" else f"{key}: [abc]"   # a list of names is refused too (item 557)
+    assert name in text and key in text and "'abc'" in text and way in text, text
 
 
 def test_a_text_that_needs_quotes_in_a_list_is_shown_quoted():

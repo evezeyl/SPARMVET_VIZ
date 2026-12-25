@@ -18,6 +18,8 @@ from typing import Any, Iterable, Optional, Tuple
 import yaml
 
 from utils.strict_yaml import load_no_shortcuts
+from utils.component_names import scale_aesthetic
+from utils.scale_labels import names_by_value
 
 
 def _list_form(key: str, value: str) -> str:
@@ -44,4 +46,7 @@ def _fix(component: str, key: str, value: str) -> str:
     # plotnine fails on a list of one value in `plotnine_lims`, so `write x: [cb]` would be wrong advice there
     if component == "plotnine_lims":
         return f"write {key}: [first, second], a list of two or more values (plotnine_lims cannot take one)"
+    if key == "labels" and scale_aesthetic(component):   # a list of names is refused too (`utils.scale_labels`)
+        return ("write each name with its value, not as a text in quotes and not as a list, with the value in the place of <value 1>, <value 2>: labels: "
+                + names_by_value(["name 1", "name 2"]))
     return _list_form(key, value)

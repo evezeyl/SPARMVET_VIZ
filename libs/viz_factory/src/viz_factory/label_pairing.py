@@ -5,6 +5,7 @@ that has no label as it is, and says neither. This module reads the scales of a 
 factory can tell the author. It changes nothing in the plot. It looks at the values of the table the plot is drawn from.
 """
 from utils.component_names import scale_aesthetic
+from utils.scale_labels import yaml_written
 
 SHOWN = 8   # pairs or names written in one message
 
@@ -49,7 +50,9 @@ def _written(value) -> str:
     """A value or a name as a recipe writes it: text in quotes, true/false and numbers bare."""
     if isinstance(value, bool):
         return "true" if value else "false"
-    return repr(value) if isinstance(value, str) else str(value)
+    if not isinstance(value, str):
+        return str(value)
+    return repr(value) if value.isprintable() else yaml_written(value)   # a line break is read by YAML in double quotes only
 
 
 def _hint(name, values: list) -> str:

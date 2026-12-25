@@ -2,8 +2,11 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_scale_label_list.py -q
 """
+import re
+
 import polars as pl
 import pytest
+import yaml
 
 from utils.errors import VisualizationError
 from utils.scale_labels import label_list_refusal
@@ -25,7 +28,7 @@ def test_a_plain_list_is_refused_and_the_message_shows_what_to_write(scale, aest
     with pytest.raises(VisualizationError) as refused:
         render(mapping, scale, labels=["Resistant", "Susceptible"], **extra)
     told = str(refused.value)
-    assert "labels: {'R': 'Resistant', 'S': 'Susceptible'}" in told and "check that each name" in told
+    assert 'labels: {<value 1>: "Resistant", <value 2>: "Susceptible"}' in told and 'The values of the data are: "R", "S"' in told
 
 
 def test_a_list_on_a_number_axis_without_breaks_is_refused():
@@ -56,3 +59,43 @@ def test_the_rule_refuses(name, params):
 ])
 def test_the_rule_allows(name, params):
     assert label_list_refusal(name, params) is None
+
+
+NAMES = ["Resistant\nfully", 'a "quoted" \\ name: {1}', "yes", "100", "naïve café \U0001F600", " spaced ", "tab\there", "no\x85break", "#x"]
+
+
+def written_form(told):
+    """The line of YAML that a message suggests, as a person copies it, with the values in the places it leaves."""
+    return re.search(r"labels: (\{.*\})", told, flags=re.S).group(1)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_suggested_line_is_read_back_by_yaml_with_the_same_names(name):
+    what, fix = label_list_refusal("plotnine_scale_x_discrete", {"labels": [name, "other"]}, ["R", "S"])
+    line = written_form(fix.split(". The values")[0]).replace("<value 1>", '"R"').replace("<value 2>", '"S"')
+    assert "\n" not in line and yaml.safe_load(line) == {"R": name, "S": "other"}
+
+
+def test_the_values_listed_are_read_back_too():
+    values = ["a\nb", "S", True, 3]
+    _, fix = label_list_refusal("plotnine_scale_x_discrete", {"labels": ["a"]}, values)
+    assert yaml.safe_load("[" + fix.split("The values of the data are: ")[1] + "]") == values
+
+
+@pytest.mark.parametrize("levels", [["lo", "hi"], ["hi", "lo"]])
+def test_no_name_is_paired_with_a_value_of_an_ordered_column(levels):
+    data = DATA.with_columns(result=pl.Series(["lo", "hi", "lo"], dtype=pl.Enum(levels)))
+    recipe = {"plots": {"p": {"mapping": {"x": "result"}, "layers": [{"name": "plotnine_geom_bar"},
+                                                                  {"name": "plotnine_scale_x_discrete", "params": {"labels": ["N1", "N2"]}}]}}}
+    with pytest.raises(VisualizationError) as refused:
+        VizFactory().render(data, recipe, "p")
+    told = str(refused.value)
+    assert '{<value 1>: "N1", <value 2>: "N2"}' in told and '"lo": ' not in told and '"hi": ' not in told
+
+
+@pytest.mark.parametrize("text", ["[A, B]", "{R: Resistant}"])
+def test_a_text_written_for_labels_is_not_told_to_write_a_list(text):
+    with pytest.raises(VisualizationError) as refused:
+        render({"x": "result"}, "plotnine_scale_x_discrete", labels=text)
+    told = str(refused.value)
+    assert "labels: [" not in told and yaml.safe_load(written_form(told).replace("<value 1>", "R").replace("<value 2>", "S")) == {"R": "name 1", "S": "name 2"}
