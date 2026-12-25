@@ -846,3 +846,81 @@ def test_every_row_by_row_action_is_registered():
 ])
 def test_what_is_read_as_row_by_row(step, answer):
     assert audit_readers.row_by_row(step) is answer
+
+
+def _formula(text):
+    return {"action": "polars_with_columns", "named_exprs": {"a": text}}
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('gene').is_in(pl.col('flagged'))",
+    "pl.col('gene').is_in('flagged')",                      # a single string names a column here
+    "pl.col('gene').replace(pl.col('old'), pl.col('new'))",
+    "pl.col('gene').replace_strict(pl.col('old'), 'x')",
+    "pl.col('gene').str.replace_many(pl.col('old'), 'x')",
+    "pl.col('gene').str.contains_any(pl.col('flagged'))",
+    "pl.col('gene').str.contains_any('flagged')",
+    "pl.col('gene').str.extract_many(pl.col('flagged').implode())",
+    "pl.col('gene').cat.get_categories()",
+    "pl.col('day').str.to_date()",                          # the format is guessed from the whole column
+    "pl.col('a').a_method_nobody_knows(pl.col('b'))",
+    "pl.col('a').str.contains(pl.col('b'))",                # not known to pair the columns row with row
+])
+def test_a_formula_that_reads_a_whole_column_or_is_not_known_is_not_row_by_row(text):
+    assert audit_readers.row_by_row(_formula(text)) is False
+
+
+@pytest.mark.parametrize("text", [
+    "pl.col('gene').is_in(['tet', 'sul1'])",
+    "pl.col('gene').replace({'tet': 'x'})",
+    "pl.col('gene').str.replace_many(['a'], ['b'])",
+    "pl.col('gene').str.contains('sul')",
+    "pl.col('day').str.to_date('%Y-%m-%d')",
+    "pl.col('gene').cast(pl.String).fill_null(pl.col('other'))",
+    "pl.col('a').eq(pl.col('b'))",
+    "pl.when(pl.col('a') > pl.col('b')).then(pl.col('a')).otherwise(pl.lit(0))",
+])
+def test_a_formula_that_pairs_columns_row_with_row_or_takes_written_values_is_row_by_row(text):
+    assert audit_readers.row_by_row(_formula(text)) is True
+
+
+def test_a_flag_against_a_whole_column_is_not_said_to_leave_the_removed_rows_out():
+    flag = {"action": "polars_with_columns", "named_exprs": {"genes_of_sample": "pl.col('gene').is_in(pl.col('sample_id'))"}}
+    got = _told(_flagged(j_steps=[flag]), _no_gene())
+    assert got.totals_clean == () and got.unknown == ("Pn",)
+
+
+def _side_branch(*side_steps):
+    """A branch of E that is not built on J (where the step is written): a value made there, then the recipe's own filter; the plot Pn reads it."""
+    recipe = _flagged(j_steps=[_PLAIN])
+    recipe["data_schemas"]["E"]["tier2"] = {"side": {"ui_label": "side", "from": "E", "steps": [
+        *side_steps, {"action": "modif_filter", "column": "gene", "op": "ne", "value": "sul1", "na": "keep"}]}}
+    recipe["data_schemas"]["E"]["tier3"] = {"side_counts": {"ui_label": "side counts", "from": "side", "steps": [_COUNT]}}
+    recipe["analysis_groups"]["g"]["plots"]["Pn"]["from"] = "side_counts"
+    return recipe
+
+
+def test_a_value_made_before_the_recipes_own_filter_on_another_branch_is_not_said_to_leave_the_removed_rows_out():
+    count = {"action": "polars_with_columns", "named_exprs": {"genes_of_sample": "pl.len().over('sample_id')"}}
+    got = _told(_side_branch(count), _no_gene())
+    assert got.totals_clean == () and got.unknown == ("Pn",)
+
+
+def test_another_branch_with_no_value_made_over_rows_does_not_count_the_removed_rows():
+    got = _told(_side_branch(), _no_gene())
+    assert got.totals_clean == ("Pn",) and got.unknown == ()
+
+
+def test_a_value_made_before_the_recipes_own_filter_on_a_side_that_is_joined_later_is_not_said_to_leave_the_removed_rows_out():
+    """The place nearest to the figure is built on the place of the step, but joins a side that is not: the side counted the rows before the recipe dropped them."""
+    count = {"action": "polars_with_columns", "named_exprs": {"of_sample": "pl.len().over('sample_id')"}}
+    keep = {"action": "modif_filter", "column": "gene", "op": "ne", "value": "sul1", "na": "keep"}
+    recipe = _flagged(j_steps=[_PLAIN])
+    recipe["data_schemas"]["F"] = _schema(["sample_id", "gene"])
+    recipe["data_schemas"]["F"]["tier1"]["steps"] = [count, keep]
+    recipe["joins"]["K"] = {"from": ["J", "F"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "F", "how": "left", "on": ["sample_id", "gene"]}]}}
+    recipe["joins"]["K"]["tier2"] = {"k_one": {"ui_label": "k one", "from": "K", "steps": [_PLAIN]}}
+    recipe["joins"]["K"]["tier3"] = {"k_counts": {"ui_label": "k counts", "from": "k_one", "steps": [_COUNT]}}
+    recipe["analysis_groups"]["g"]["plots"]["Pn"]["from"] = "k_counts"
+    got = _told(recipe, _no_gene())
+    assert got.totals_clean == () and got.unknown == ("Pn",)

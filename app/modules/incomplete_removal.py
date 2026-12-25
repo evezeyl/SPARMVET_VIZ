@@ -414,15 +414,18 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
     applied: Dict[str, str] = dict(written)
     made_before: Dict[str, bool] = {}
 
-    def stale(plot: str) -> bool:
-        """True when the figure is built on a place of the step and a value may have been worked out there, or before, with the rows the step removes."""
-        upstream = set(graph.lineage_back(f"P:{plot}"))
-        for place in applied:
-            if place in upstream:
-                if place not in made_before:
-                    made_before[place] = worked_out_over_rows(graph, place)
-                if made_before[place]:
-                    return True
+    def stale(plot: str, nearest: Sequence[str]) -> bool:
+        """True when a value of the figure may have been worked out with the rows the step removes: at a place of the step or before it, or before the rows are gone on a part the step does
+        not change (the recipe may have dropped them itself there, after working the value out). `nearest` are the places where the rows are seen to be absent: what is worked out after
+        them cannot hold them."""
+        look = set(graph.lineage_back(f"P:{plot}")) & set(applied)
+        for near in nearest:
+            look.update(p for p in [*graph.lineage_back(near), near] if p in of_graph and not set(graph.lineage_back(p)) & set(applied))
+        for place in look:
+            if place not in made_before:
+                made_before[place] = worked_out_over_rows(graph, place)
+            if made_before[place]:
+                return True
         return False
 
     def holds(place: str, column: str) -> Optional[bool]:
@@ -451,7 +454,7 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
     for plot in plots:
         places = _nearest_places(graph, followed, called, plot, place_table, faults, columns_of, on_id, unread)
         states = {holds(place, followed.name(place)) for place in places or ()}
-        if states == {False} and (stale(plot) or not all([carries(p) for p in graph.parents(f"P:{plot}") if p in of_graph])):
+        if states == {False} and (stale(plot, places) or not all([carries(p) for p in graph.parents(f"P:{plot}") if p in of_graph])):
             states = {None}
         (counted if states == {True} else clean if states == {False} else unknown).append(plot)
     return tuple(counted), tuple(clean), tuple(unknown)

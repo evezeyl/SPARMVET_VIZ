@@ -94,14 +94,51 @@ _ROW_ACTIONS = frozenset({action_names.SELECT, action_names.DROP, action_names.W
                           action_names.DROP_NULLS, action_names.DROP_NANS, action_names.FILL_NULL, action_names.UNPIVOT, action_names.UNNEST, action_names.EXPLODE, action_names.STR_STRIP_CHARS,
                           action_names.STR_REPLACE_ALL, action_names.STR_SPLIT, action_names.STR_SPLITN, action_names.STR_EXTRACT, action_names.ROUND, action_names.COALESCE, action_names.JOIN})
 _ROW_JOINS = frozenset({"inner", "left", "cross"})          # a semi, anti, right or full join keeps or adds rows by what the other table holds
-# the functions of `pl` and the methods of an expression that read one row; inside `.str`, `.list`, `.arr`, `.dt` and `.struct` every method does, but `.str.join` and `.str.concat`
+# The functions of `pl` and the methods of an expression that read one row. A column given to a function of `pl` or to a method that PAIRS it row with row (_PAIRS_COLUMNS) is read row by row;
+# any other method reads the values written in the formula only, since a column given to it may be read as a whole (`is_in`, `replace`, `str.replace_many`, `str.contains_any`).
+# Inside `.str`, `.list`, `.arr`, `.dt` and `.struct` a method reads one value of one row, but `.str.join` and `.str.concat`.
 _ROW_FUNCTIONS = frozenset({"col", "lit", "when", "all", "exclude", "format", "concat_str", "concat_list", "coalesce", "struct", "date", "datetime",
                             "all_horizontal", "any_horizontal", "sum_horizontal", "min_horizontal", "max_horizontal", "mean_horizontal"})
 _ROW_METHODS = frozenset({"when", "then", "otherwise", "alias", "cast", "round", "floor", "ceil", "abs", "clip", "log", "log10", "log1p", "exp", "sqrt", "pow", "is_null", "is_not_null",
                           "is_nan", "is_not_nan", "is_finite", "is_in", "is_between", "fill_null", "fill_nan", "replace", "replace_strict", "and_", "or_", "not_", "eq", "ne", "lt", "gt",
                           "le", "ge", "add", "sub", "mul", "truediv", "floordiv", "mod"})
 _WITHIN_A_VALUE = frozenset({"str", "list", "arr", "dt", "struct", "cat", "bin", "name"})
+_PAIRS_COLUMNS = frozenset({"when", "then", "otherwise", "and_", "or_", "eq", "ne", "lt", "gt", "le", "ge", "add", "sub", "mul", "truediv", "floordiv", "mod", "pow", "fill_null",
+                            "fill_nan", "clip", "is_between"})
+_TAKES_A_COLLECTION = frozenset({"is_in", "replace_many", "contains_any", "extract_many", "find_many"})    # a single string given to one of these NAMES a column
+_GUESS_FROM_THE_COLUMN = {"to_date": "format", "to_datetime": "format", "to_time": "format", "strptime": "format", "json_decode": "dtype"}    # guessed from the whole column when not written
 _NOT_FORMULAS = frozenset({"comment", "description", "why"})
+
+
+def _written(node) -> bool:
+    """True when an argument is a value written in the formula: no column is named and nothing is computed (`pl.lit` of a written value and a data type of `pl` are written values)."""
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+        return all(_written(e) for e in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(k is not None and _written(k) for k in node.keys) and all(_written(v) for v in node.values)
+    if isinstance(node, ast.UnaryOp):
+        return _written(node.operand)
+    if isinstance(node, ast.Attribute):
+        return isinstance(node.value, ast.Name) and node.value.id == "pl"
+    if isinstance(node, ast.Call):
+        return (isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and node.func.value.id == "pl" and node.func.attr == "lit"
+                and all(_written(a) for a in node.args))
+    return False
+
+
+def _arguments_stay_in_the_row(method: str, call: ast.Call, within_a_value: bool) -> bool:
+    values = [*call.args, *(k.value for k in call.keywords)]
+    if method in _GUESS_FROM_THE_COLUMN and not call.args and _GUESS_FROM_THE_COLUMN[method] not in {k.arg for k in call.keywords}:
+        return False
+    if method == "get_categories":
+        return False
+    if not within_a_value and method in _PAIRS_COLUMNS:
+        return True
+    if method in _TAKES_A_COLLECTION and any(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in call.args[:1]):
+        return False
+    return all(_written(v) for v in values)
 
 
 def _formula_row_by_row(text: str) -> bool:
@@ -124,11 +161,14 @@ def _formula_row_by_row(text: str) -> bool:
         if part.id == "pl" and len(chain) == 1:
             if chain[0] not in _ROW_FUNCTIONS:
                 return False
-        elif any(name in _WITHIN_A_VALUE for name in chain[1:]):
-            if "str" in chain[1:] and chain[0] in ("join", "concat"):
+        else:
+            within = any(name in _WITHIN_A_VALUE for name in chain[1:])
+            if within and "str" in chain[1:] and chain[0] in ("join", "concat"):
                 return False
-        elif chain[0] not in _ROW_METHODS:
-            return False
+            if not within and chain[0] not in _ROW_METHODS:
+                return False
+            if not _arguments_stay_in_the_row(chain[0], node, within):
+                return False
         if chain[0] == "fill_null" and any(k.arg == "strategy" for k in node.keywords):
             return False
     return True
