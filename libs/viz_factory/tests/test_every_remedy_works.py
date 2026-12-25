@@ -159,7 +159,8 @@ WAYS = [
      lambda case, found: [(without_weight(case), DRAWN)]),
     (r"map a column of numbers as weight", lambda case, found: [(case.changed(mapping={**case.mapping, "weight": "y"}), DRAWN)]),
     (r"write method: lm \(a straight line\)", lambda case, found: [(case.first(method="lm"), DRAWN)]),
-    (r"write se: false in this layer: the line is then drawn without a band", lambda case, found: [(case.first(se=False), DRAWN)]),
+    (r"write se: false in this layer: the line is then drawn without a band(?:, and no group of the layer has one)?", lambda case, found: [(case.first(se=False), DRAWN)]),
+    (r"give more rows a weight", lambda case, found: [(case.changed(table={**case.table, "w": [2.0] * len(case.table["w"])}), DRAWN)]),
     (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
     (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
     (r"or write limits that hold every bar(?: \(`(\[.*?\])`: that end follows the data\))?", limits_as_written),
@@ -476,6 +477,7 @@ WEIGHTS = [
     (Case({**weights(), "w": ["a"] * 12}, WEIGHTED, layer("geom_smooth", method="lm")), "map a column of numbers as weight"),
     (Case(weights(*[2.0, 2.0], *[0.0] * 10), WEIGHTED, layer("geom_smooth", method="lm")), "write se: false"),
     (Case(weights(), WEIGHTED, layer("geom_quantile")), "draw the quantile lines in a second plot"),
+    (Case(weights(*[2.0] * 4, *[None] * 8), WEIGHTED, layer("geom_smooth", method="loess")), "give more rows a weight"),
 ]
 
 

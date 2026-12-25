@@ -111,6 +111,18 @@ def test_too_few_weighted_rows_for_a_band_are_refused_and_the_line_without_a_ban
     draw_checked(plot([smooth(**formula)], df=table([1.0] * (few + 1) + [0.0] * (9 - few) + W[10:])))
 
 
+@pytest.mark.parametrize("mapping", [{"color": "g"}, {}], ids=["colour", "facet"])
+@pytest.mark.parametrize("method", ["lm", "loess"])
+@pytest.mark.parametrize("w", [1.0, 0.0, None], ids=["weighted", "zero", "empty"])
+def test_a_group_of_one_row_gets_no_line_and_refuses_nothing(mapping, method, w):
+    """Without a weight plotnine draws the other group and skips this one; with a weight it must be the same figure."""
+    frame = pl.DataFrame({"x": [*X[:10], 3.0], "y": [*Y[:10], 7.0], "g": [*G[:10], "alone"], "w": pl.Series([*W[:10], w], dtype=pl.Float64)})
+    layers = [smooth(method)] if mapping else [smooth(method), {"name": "plotnine_facet_wrap", "params": {"facets": "g"}}]
+    data = built(plot(layers, {"x": "x", "y": "y", "weight": "w", **mapping}, frame))
+    alone = built(plot(layers, {"x": "x", "y": "y", "weight": "w", **mapping}, frame.head(10)))
+    np.testing.assert_allclose(data[["y", "ymin", "ymax"]], alone[["y", "ymin", "ymax"]], rtol=1e-9)
+
+
 def test_the_weighted_line_differs_from_the_line_without_a_weight():
     unweighted = built(plot([smooth()], {key: value for key, value in MAPPING.items() if key != "weight"}))
     assert np.max(np.abs(built(plot([smooth()]))["y"] - unweighted["y"])) > 0.5
@@ -204,6 +216,41 @@ def test_loess_refuses_what_it_cannot_draw_and_never_points_to_auto(w, words):
     with pytest.raises(VisualizationError, match=words) as refusal:
         draw_checked(plot([smooth("loess")], df=table(w)))
     assert "use its default" not in str(refusal.value)
+
+
+def test_loess_without_a_band_keeps_the_row_of_weight_0():
+    """As skmisc (and R's loess) does: the row stays, at weight 0. The oracle is skmisc with that row."""
+    x = np.arange(1.0, 21)
+    y = 2.0 * x + (x * 7) % 5
+    w = np.ones(20)
+    w[1] = 0.0
+    figure = plot([smooth("loess", se=False)], {"x": "x", "y": "y", "weight": "w"}, pl.DataFrame({"x": x, "y": y, "w": w}))
+    data = built(figure)
+    model = loess(x, y, w, span=0.75)
+    model.fit()
+    np.testing.assert_allclose(data["y"], model.predict(data["x"].to_numpy(), stderror=False).values, rtol=1e-9)
+    assert "ymin" not in data and not plot_warnings(figure)
+    with pytest.raises(VisualizationError, match="write se: false"):
+        draw_checked(plot([smooth("loess")], {"x": "x", "y": "y", "weight": "w"}, pl.DataFrame({"x": x, "y": y, "w": w})))
+
+
+@pytest.mark.parametrize("params, needed", [({}, 8), ({"span": 0.5}, 12), ({"span": 1.0}, 6), ({"method_args": {"degree": 1}}, 7)],
+                         ids=["default", "span_0_5", "span_1", "degree_1"])
+@pytest.mark.parametrize("se", [True, False])
+def test_too_few_weighted_rows_for_loess_are_said_in_our_words(params, needed, se):
+    """Below the number skmisc stops, or can never end (7 rows of this data with the default span do not); from it on it draws."""
+    x = np.arange(1.0, 21)
+    y = 2.0 * x + (x * 7) % 5
+
+    def with_weighted(count):
+        frame = pl.DataFrame({"x": x, "y": y, "w": pl.Series([1.0 + v % 2 if v < count else None for v in range(20)], dtype=pl.Float64)})
+        return plot([smooth("loess", se=se, **params)], {"x": "x", "y": "y", "weight": "w"}, frame)
+
+    for count in (2, needed - 1):
+        with pytest.raises(VisualizationError, match=f"fewer than {needed} rows with a weight above 0") as refusal:
+            draw_checked(with_weighted(count))
+        assert "method: lm" in str(refusal.value) and "use its default" not in str(refusal.value)
+    draw_checked(with_weighted(needed))
 
 
 def test_leaving_a_row_of_weight_0_out_changes_the_loess_line():

@@ -20,8 +20,9 @@ plotnine draws these plots without an error, and the picture is false:
 - a trend line that ignores a mapped weight: the figure looks as if large weights count more, and they do not (`utils.smooth_weight`, the rule
   that the recipe check shares). The straight line, which plotnine draws without its weight when no formula is written, is given its formula
   (`weigh_the_trend_line`): it then uses the weight. A row with a weight of 0 is left out of its fit, as a row with an empty weight is (counted in,
-  it would make the band too narrow). loess leaves rows with an empty weight out; a weight of 0 is refused there, because leaving such a row out
-  changes the line and keeping it loses the band. A weight that holds no numbers, and a band that too few weighted rows cannot give, are refused.
+  it would make the band too narrow). loess leaves rows with an empty weight out; a row of weight 0 is kept at 0 there, which loses the band, so it is
+  refused only when a band is asked (leaving the row out would change the line). A weight that holds no numbers, too few weighted rows for a loess
+  curve, and a band that too few weighted rows cannot give, are refused. Only the groups that get a line are counted.
 
 `Watch` compares what plotnine holds before and after each of its own steps, so none of its rules is copied: a value that was there and has no place after the
 transformation of its scale; a bar that was whole and has no edge after the limits. What is no such case:
@@ -186,15 +187,42 @@ def _kind_of(column: pd.Series) -> str:
     return "dates or times" if column.dtype.kind in "mM" else "text"
 
 
+def _in_a_line(data: pd.DataFrame) -> np.ndarray:
+    """The rows of the groups (of each panel) that plotnine draws a line for: at least 2 values of x. A group with one row gets no line and no band."""
+    if not {"x", "y", "PANEL", "group"} <= set(data):
+        return np.zeros(len(data), dtype=bool)
+    usable = _finite(data["x"]) & _finite(data["y"])
+    values = data["x"].where(usable).groupby([data["PANEL"], data["group"]]).transform("nunique")
+    return usable & (values >= 2).to_numpy()
+
+
+def _too_few_for_loess(lay, weights: np.ndarray) -> Optional[tuple]:
+    """(groups, rows needed) when a group has too few rows with a weight above 0 for a loess curve; None when every group has enough.
+
+    The local curve takes the share `span` of the rows. It is given its degree + 4 of them (the degree is 2 by default: 8 rows with the default span):
+    with fewer, skmisc 0.5.3 stops with a text that sends the user to `auto`, or never ends (RAN 2026-12-25: 7 weighted rows draw with some data
+    and never end with other data)."""
+    arguments = lay.stat.params["method_args"]
+    span, degree = min(float(arguments.get("span", lay.stat.params["span"])), 1.0), int(arguments.get("degree", 2))
+    if span <= 0:
+        return None   # plotnine refuses it
+    needed = int(np.ceil((degree + 4) / span - 1e-9))
+    lines = _in_a_line(lay.data)
+    used = pd.Series(weights > 0, index=lay.data.index)[lines].groupby([lay.data["PANEL"][lines], lay.data["group"][lines]]).sum() if lines.any() else []
+    few = sum(count < needed for count in used)
+    return (few, needed) if few else None
+
+
 def _groups_without_a_band(lay, weights: np.ndarray) -> int:
-    """How many groups (of each panel) have no more rows with a weight above 0 than the straight line (or the written formula) has numbers to fit."""
+    """How many groups (of each panel) that get a line have no more rows with a weight above 0 than the straight line (or the written formula) has
+    numbers to fit."""
     from patsy import dmatrices
     data = lay.data
     if not {"x", "y", "PANEL", "group"} <= set(data):
         return 0
     formula = lay.stat.params["formula"] or STRAIGHT_LINE_FORMULA
     count = 0
-    for _, rows in data[(weights > 0) & _finite(data["x"]) & _finite(data["y"])].groupby(["PANEL", "group"]):
+    for _, rows in data[(weights > 0) & _in_a_line(data)].groupby(["PANEL", "group"]):
         try:
             _, design = dmatrices(formula, rows, eval_env=lay.stat.environment.to_patsy_env())
         except Exception:   # noqa: BLE001 - a formula that cannot be read is refused by plotnine, in the next step
@@ -344,10 +372,11 @@ class Watch:
             if bad.any():   # plotnine stops too, and names the formula or the method as the fault
                 raise FalsePlot(f"{bad.sum():,} of {len(weights):,} rows hold a weight in '{column}' that is below 0 or infinite: a trend line cannot be fitted with it",
                                 _STEP, layer_index=index)
-            zero = int((weights == 0).sum())
-            if method == "loess" and zero:
+            zero = int(((weights == 0) & _in_a_line(lay.data)).sum())
+            if method == "loess" and zero and lay.stat.params["se"]:
                 raise FalsePlot(f"{zero:,} of {len(weights):,} rows hold a weight of 0 in '{column}': the loess line loses its band with it, and leaving these "
-                                "rows out would give another line", f"write method: lm (a straight line), or {_STEP}", layer_index=index)
+                                "rows out would give another line", "write method: lm (a straight line), or write se: false in this layer: the line is then "
+                                f"drawn without a band, and no group of the layer has one, or {_STEP}", layer_index=index)
             unfitted = _lines_without_weight(lay.data, weights)
             if unfitted:   # plotnine stops with an unreadable error when all are empty
                 raise FalsePlot(f"{unfitted:,} of the groups of the trend line have fewer than 2 values of x with a weight above 0 in '{column}' (the others are 0 "
@@ -358,6 +387,10 @@ class Watch:
                     raise FalsePlot(f"{bare:,} of the groups of the trend line have no more rows with a weight above 0 in '{column}' than the line has numbers "
                                     "to fit (2 for a straight line): no band can be calculated", "write se: false in this layer: the line is then drawn "
                                     "without a band", layer_index=index)
+            few = _too_few_for_loess(lay, weights) if method == "loess" else None
+            if few:
+                raise FalsePlot(f"{few[0]:,} of the groups of the trend line have fewer than {few[1]} rows with a weight above 0 in '{column}': too few rows "
+                                "with a weight for a smooth curve", "write method: lm (a straight line), or give more rows a weight", layer_index=index)
 
     # --- values that a scale has no place for
     @staticmethod
