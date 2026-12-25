@@ -67,10 +67,22 @@ def _page(world, text=None):
 
 def test_a_recipe_without_a_guide_says_so_and_still_shows_its_steps(world):
     view = _page(world)
-    assert view.missing and view.notices == (gv.NO_GUIDE,) and gv.status_line(view) == "This recipe has no guide: nothing says why its steps are there."
+    assert view.missing and view.notices == (gv.NO_GUIDE,) and gv.status_line(view) == "This recipe has no guide: its author wrote no overall explanation of it."
     html = str(guide_page_ui(view))
     assert gv.NO_GUIDE in html and re.search(r"<details[^>]* open", html), "nobody wrote a text, so the steps are open"
     assert "ResFinder (T1)" in html and "90" in html
+
+
+def test_a_recipe_with_a_why_and_no_guide_does_not_say_that_nothing_explains_its_steps(world):
+    """The author may give reasons at single places and steps without writing a guide: the words say only that the overall explanation is missing, and the reasons are on the page."""
+    view = _page(world)
+    reasons = [place.why for place in view.outline if place.why]
+    assert view.missing and reasons, "the demo recipe holds `why` and has no guide here"
+    html = str(guide_page_ui(view))
+    assert f"Why: {reasons[0]}"[:40] in html
+    said = gv.status_line(view) + " " + gv.WHY_A_GUIDE
+    assert "nothing says why" not in said and "nothing in the author" not in said
+    assert "no overall explanation" in gv.status_line(view) and "Reasons written at single steps are shown below" in gv.WHY_A_GUIDE
 
 
 def test_a_guide_for_this_version_has_no_notice_and_stands_before_the_steps(world):

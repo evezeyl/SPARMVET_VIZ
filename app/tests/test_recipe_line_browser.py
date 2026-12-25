@@ -5,7 +5,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 
 # @deps
 # provides: test:recipe_line_browser
-# consumes: app/handlers/recipe_guide_handlers.py, app/src/ui.py, config/ui/theme.css (section 48), app/tests/gate_stage.py
+# consumes: app/handlers/recipe_guide_handlers.py, app/src/ui.py, config/ui/theme.css (section 51), app/tests/gate_stage.py
 # consumed_by: CI
 # doc: .claude/design/spaces/HOME.md (the recipe and its guide)
 # @end_deps

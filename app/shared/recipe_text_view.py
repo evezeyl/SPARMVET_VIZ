@@ -5,7 +5,7 @@ that it can be scrolled with the keyboard. It only draws: which text is shown is
 
 # @deps
 # provides: function:recipe_text_ui
-# consumes: config/ui/theme.css (section 48)
+# consumes: config/ui/theme.css (section 51)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/blueprint/screen.py, app/handlers/gallery_handlers.py, app/tests/test_recipe_text_page.py
 # doc: .claude/design/spaces/HOME.md (the recipe and its guide)
 # @end_deps

@@ -91,8 +91,8 @@ def report_guide_lines(view: GuideView, plain: Callable[[Any], str], code: Calla
 
 RECIPE_NOT_OPEN = "The guide cannot be shown while this recipe cannot be opened. The reason is in the middle of the page."
 RECIPE_TEXT_NOT_OPEN = "The recipe cannot be shown while it cannot be opened. The reason is in the middle of the page."
-WHY_A_GUIDE = ("Without a guide, nothing in the author's own words tells you what question this recipe answers, why samples or rows are left out, or where your own filter belongs. "
-               "Read the steps with care, and ask whoever wrote the recipe before you rely on a figure.")      # item 631, PROVISIONAL words
+WHY_A_GUIDE = ("Without a guide, you have no overall explanation by the author: what the recipe is for, what it does not show, or where your own filter belongs. "
+               "Reasons written at single steps are shown below, when there are any. Do not rely on a figure before you know these: ask whoever wrote the recipe.")      # item 631, PROVISIONAL words
 HELD_TEXT_NOTE = "Read only. This is the recipe this session runs: its own copy, taken on {day}. An edit of the recipe file after that day is not in it."
 READ_TEXT_NOTE = "Read only. This is the recipe as the app read it for this view."
 FLAT_TEXT_NOTE = "The files the recipe includes are written in their places, and the comment lines of the files are not kept."
@@ -158,7 +158,7 @@ def recipe_shown(orchestrator, recipe_id: str) -> RecipeShown:
 def status_line(view: GuideView) -> str:
     """The one short line under the button, so that the user knows without opening the page that there is no guide or that there is something to read first; "" when there is nothing to say."""
     if view.missing:
-        return "This recipe has no guide: nothing says why its steps are there."
+        return "This recipe has no guide: its author wrote no overall explanation of it."
     if not view.notices:
         return ""
     return "There is 1 note about this guide." if len(view.notices) == 1 else f"There are {len(view.notices)} notes about this guide."

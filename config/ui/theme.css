@@ -48,6 +48,7 @@
  *  48. TEST_LAB screen: the menu of tools, the open tool and the decisions (TL9a, TL9b)
  *  49. HOME long names, cut after two lines with the full name on hover (D-1700)
  *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
+ *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1661,7 +1662,7 @@ html.spv-tl-checking-on .spv-tl-checking { display: block; }
 /* ── 50. TEST_LAB's right panel in a setup whose HOME has none (D-1888; layout only): no button to open it in the other user spaces. ──── */
 body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab"])) [aria-controls="audit_sidebar"] { display: none !important; }
 
-/* ── 48. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 2, 3a) ──── */
+/* ── 51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 2, 3a) ──── */
 /* the second line of the buttons, at the top of the centre column: only while the left panel is folded */
 .spv-recipe-line-folded { display: none; }
 .bslib-sidebar-layout.sidebar-collapsed:has(> #nav_sidebar) .spv-recipe-line-folded { display: block; }

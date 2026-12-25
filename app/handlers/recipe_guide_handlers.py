@@ -8,7 +8,7 @@ doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/hom
 @end_deps
 
 The line of the two buttons stands above the Info panel of the left panel, and again at the top of the centre column, where the style sheet shows it only while the left panel is folded
-(`theme.css` section 48). The line exists only while a recipe is chosen. The lines and the pages are outputs of their own that only read (contract section 14, R1, R4). They follow the
+(`theme.css` section 51). The line exists only while a recipe is chosen. The lines and the pages are outputs of their own that only read (contract section 14, R1, R4). They follow the
 chosen recipe in both modes. One state says what stands in the right panel: nothing, the guide, or the recipe. In a setup with no right panel a button opens the pop-up (a modal, since there is no panel to read beside).
 The guide is the author's text, the notices of the app about it, and the places and steps read from the recipe itself (D-1637). A guide is text from somebody else: it reaches the page only through `safe_markdown`.
 The recipe is shown as text (`recipe_text_view`). PROVISIONAL: every sentence and the layout.

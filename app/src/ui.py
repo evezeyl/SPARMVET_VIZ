@@ -241,8 +241,8 @@ app_ui = ui.page_fillable(
         # replacing the prior t3_sandbox_enabled flag check (ADR-053 violation, task 25-O).
         (
             ui.div(
-                # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
                 ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
+                # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
                 ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
                 ui.output_ui("id_warning_ui"),
                 ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)

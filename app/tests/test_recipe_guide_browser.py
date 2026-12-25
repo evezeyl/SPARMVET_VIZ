@@ -95,7 +95,7 @@ def test_the_guide_in_both_modes_the_pop_up_and_nothing_of_it_runs(browser: Brow
             assert not [a for a in asked if "example.org" in a or "secret" in a or a.endswith("/x")], "nothing of the guide was loaded"
 
             page.select_option("#data_analysis_recipe_id", g.OTHER)
-            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide: nothing says why its steps are there.", timeout=120_000)
+            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide: its author wrote no overall explanation of it.", timeout=120_000)
             button.click()
             expect(card).to_contain_text("wrote no guide", timeout=240_000)      # the second recipe is being opened: the app answers when it is done
             expect(card.locator(".spv-guide-place", has_text="ResFinder (T1)").first).to_be_visible()      # the steps are open when nobody wrote a text
@@ -149,7 +149,7 @@ def test_a_change_of_recipe_while_the_guide_is_open_never_leaves_the_guide_of_th
             page.locator("#btn_recipe_guide").click()
             _guide_stays_open(page)
             page.select_option("#data_analysis_recipe_id", g.OTHER)
-            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide: nothing says why its steps are there.", timeout=120_000)
+            expect(page.locator("#recipe_guide_status_ui")).to_have_text("This recipe has no guide: its author wrote no overall explanation of it.", timeout=120_000)
             g.wait_shiny(page, 240_000)
             card = page.locator(CARD)
             expect(card).to_contain_text("wrote no guide", timeout=240_000)
