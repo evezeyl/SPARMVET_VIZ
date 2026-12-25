@@ -1,6 +1,7 @@
 """Item 628: after a removal in the audit, no figure of the demo says something false.
 
-One hit, the only hit of a sample, all hits of a sample, a gene, a sample and a limit are removed at every place where the user can write such a condition. Each figure
+One hit, the only hit of a sample, all hits of a sample, a gene, a sample and a limit are removed, and one or two genes are kept alone ("equals", "is one of"), at every
+place where the user can write such a condition, with the box "Keep the rows with no value in this column" ticked and unticked. Each figure
 built from that place is compared with numbers worked out HERE from the hits of the raw files (not by the recipe): a removed single result counts as "the sample does not
 have it" and the sample stays in n; a removed sample leaves n.
 
@@ -148,6 +149,14 @@ def _cases(tool: str) -> list:
     if tool == "R":
         out.append(("gene sul1", [(column, "ne", "sul1", "keep")]))
     out.append(("a common gene", [(column, "ne", common[1 if tool != "V" else 0], "keep")]))
+    # keep only: the box starts unticked for these two operators
+    kept = {"R": ["tet(A)", "sul1"], "Q": ["IncX1", "Col(MG828)"], "V": common[:2]}[tool]
+    assert all(per_gene[g] for g in kept), kept
+    for box, empty in (("ticked", "keep"), ("unticked", "remove")):
+        out.append((f"keep only a gene (equals), box {box}", [(column, "eq", kept[0], empty)]))
+        out.append((f"keep only two genes (is one of), box {box}", [(column, "in", kept, empty)]))
+    if tool == "R":
+        out.append(("gene sul1, box unticked", [(column, "ne", "sul1", "remove")]))
     if tool != "V":
         out.append(("identity 95 or more, empty values kept", [("identity", "ge", 95.0, "keep")]))
         out.append(("identity 95 or more, empty values removed", [("identity", "ge", 95.0, "remove")]))
@@ -159,7 +168,8 @@ def _removed(tool: str, steps: list) -> tuple[list, frozenset]:
     key = {"gene": "gene", "plasmid_name": "gene", "VF_gene": "gene", "sample_id": "sample", "identity": "identity"}
     left, samples = HITS[tool], SAMPLES
     for column, operator, value, _empty in steps:
-        keep = (lambda h: h[key[column]] != value) if operator == "ne" else (lambda h: h[key[column]] >= value)
+        keep = {"ne": lambda h: h[key[column]] != value, "ge": lambda h: h[key[column]] >= value,
+                "eq": lambda h: h[key[column]] == value, "in": lambda h: h[key[column]] in value}[operator]
         left = [h for h in left if keep(h)]
         if column == "sample_id":
             samples = samples - {value}
@@ -171,6 +181,7 @@ PLACES = {
           "T1:ResFinder_genes": ["amr_heatmap", "disinfectant_heatmap"],
           "T1:ResFinder_with_metadata": ["predicted_mdr_by_country", "predicted_mdr_by_source"],
           "T1:ResFinder_by_ST": ["resfinder_by_sequence_type"],
+          "T2:one_row_per_sample": ["predicted_mdr_by_country", "predicted_mdr_by_source"],
           "T2:hits_by_gene_count": ["amr_heatmap"],
           "T3:hits_no_hit_labelled": ["amr_heatmap"],
           "T2:disinfectant_hits": ["disinfectant_heatmap"],
@@ -183,7 +194,8 @@ NO_IDENTITY_COLUMN = "T1:ResFinder_by_ST"
 
 # (case, place, figure): the line of "Do not do" in the guide that names the use. Every other figure is true.
 ONE_TABLE = "Remove a sample of bad quality at one table only"
-LIMIT = "Remove the lines with no value together with a condition on identity or overlap"
+LIMIT = 'Add a condition and leave the box "Keep the rows with no value in this column" unticked'
+ONE_ROW = "Put a condition on a gene, identity or overlap at Samples, one row per sample (T2)"
 REMOVE_EMPTY = "identity 95 or more, empty values removed"
 KNOWN_FALSE = {
     ("a sample", "T1:ResFinder", "predicted_mdr_by_country"): ONE_TABLE,
@@ -200,6 +212,22 @@ KNOWN_FALSE = {
     (REMOVE_EMPTY, "T1:ResFinder_genes", "amr_heatmap"): LIMIT,
     (REMOVE_EMPTY, "T1:ResFinder_genes", "disinfectant_heatmap"): LIMIT,
 }
+# keeping one or two genes alone, or "not equal" with the box unticked by hand, at a table that feeds a figure without adding the samples again
+MDR = ["predicted_mdr_by_country", "predicted_mdr_by_source"]
+HEATMAPS = ["amr_heatmap", "disinfectant_heatmap"]
+KEEP_ONE, KEEP_TWO = "keep only a gene (equals), box ", "keep only two genes (is one of), box "
+for _name in (KEEP_ONE + "unticked", KEEP_TWO + "unticked", "gene sul1, box unticked"):
+    for _place, _figures in {"T1:ResFinder": HEATMAPS, "T1:ResFinder_genes": HEATMAPS, "T1:ResFinder_with_metadata": MDR,
+                             "T1:ResFinder_by_ST": ["resfinder_by_sequence_type"]}.items():
+        KNOWN_FALSE.update({(_name, _place, f): LIMIT for f in _figures})
+for _name in (KEEP_ONE + "unticked", KEEP_TWO + "unticked"):
+    KNOWN_FALSE[(_name, "T1:PlasmidFinder_with_metadata", "plasmid_by_country")] = LIMIT
+    KNOWN_FALSE[(_name, "T1:Virulence_by_ST", "virulence_by_sequence_type")] = LIMIT
+# at the table of one row per sample a condition on the first hit removes whole samples, ticked or not
+for _name in ("one hit of several", "the only hit of a sample", "all hits of a sample", "gene sul1", "a common gene", "gene sul1, box unticked",
+              KEEP_ONE + "ticked", KEEP_TWO + "ticked", KEEP_ONE + "unticked", KEEP_TWO + "unticked",
+              "identity 95 or more, empty values kept", REMOVE_EMPTY):
+    KNOWN_FALSE.update({(_name, "T2:one_row_per_sample", f): ONE_ROW for f in MDR})
 
 
 # -- what a figure says, against the truth ----------------------------------------------------------------------------------
