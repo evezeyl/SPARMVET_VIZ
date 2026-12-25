@@ -2,7 +2,7 @@
 """A plot that would show something the data does not say is refused and named.
 
 # @deps
-# provides: class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight
+# provides: class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
 # consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
@@ -21,7 +21,7 @@ plotnine draws these plots without an error, and the picture is false:
   that the recipe check shares). The straight line, which plotnine draws without its weight when no formula is written, is given its formula
   (`weigh_the_trend_line`): it then uses the weight. A row with a weight of 0 is left out of its fit, as a row with an empty weight is (counted in,
   it would make the band too narrow). loess leaves rows with an empty weight out; a row of weight 0 is kept at 0 there, which loses the band, so it is
-  refused only when a band is asked (leaving the row out would change the line). A weight that holds no numbers, too few weighted rows for a loess
+  refused only when a band is asked (leaving the row out would change the line). A weight that holds no numbers, too few rows for a loess
   curve, and a band that too few weighted rows cannot give, are refused. Only the groups that get a line are counted.
 
 `Watch` compares what plotnine holds before and after each of its own steps, so none of its rules is copied: a value that was there and has no place after the
@@ -196,21 +196,71 @@ def _in_a_line(data: pd.DataFrame) -> np.ndarray:
     return usable & (values >= 2).to_numpy()
 
 
-def _too_few_for_loess(lay, weights: np.ndarray) -> Optional[tuple]:
-    """(groups, rows needed) when a group has too few rows with a weight above 0 for a loess curve; None when every group has enough.
+def _draws_without_a_band(rows, arguments: dict) -> bool:
+    """Whether skmisc fits these rows when no band is asked. Tried, not counted: with x in even steps it often fails at the smallest number.
 
-    The local curve takes the share `span` of the rows. It is given its degree + 4 of them (the degree is 2 by default: 8 rows with the default span):
-    with fewer, skmisc 0.5.3 stops with a text that sends the user to `auto`, or never ends (RAN 2026-12-25: 7 weighted rows draw with some data
-    and never end with other data)."""
-    arguments = lay.stat.params["method_args"]
-    span, degree = min(float(arguments.get("span", lay.stat.params["span"])), 1.0), int(arguments.get("degree", 2))
+    Without a band no run without end was seen (measured 2026-12-25, rows from the smallest number up).
+    """
+    from skmisc.loess import loess
+    x = _numbers(rows["x"])
+    try:
+        model = loess(x, _numbers(rows["y"]), _numbers(rows["weight"]) if "weight" in rows else None, **arguments)
+        model.fit()
+        model.predict(np.linspace(x.min(), x.max(), 80), stderror=False)
+    except ValueError:
+        return False
+    return True
+
+
+def refuse_too_few_for_loess(lay, index: int) -> None:
+    """Refuse a loess curve that skmisc 0.5.3 would never finish, or that would end the whole app, before it is asked to fit (RAN 2026-12-25).
+
+    A group with a line (2 or more values of x) needs, with `span` the share of the rows and `degree` the curve (2 unless written):
+    - with a band (`se: true`), (degree + 4) / span rows: 8 by default. With fewer, the calculation of the band ran without end with some data
+      (and drew with other data, so the number of rows is the only thing that can be judged beforehand);
+    - without a band, (degree + 2) / span rows: 6 by default. With fewer, skmisc stops, and with no row in a neighbourhood it ends the program.
+    Rows are counted after those without x or y are left out; with a weight and a band, those with a weight above 0."""
+    from plotnine import stat_smooth
+    if not isinstance(lay.stat, stat_smooth) or not {"x", "y", "PANEL", "group"} <= set(lay.data):
+        return
+    params = lay.stat.params
+    data = lay.data[_finite(lay.data["x"]) & _finite(lay.data["y"])]
+    if not len(data):
+        return
+    method = params["method"]
+    if method == "auto":   # the choice of stat_smooth.setup_params, made here before it is made there
+        method = "loess" if data["group"].value_counts().max() < 1000 else "glm"
+    if method != "loess":
+        return
+    arguments = params["method_args"]
+    span, degree, band = min(float(arguments.get("span", params["span"])), 1.0), int(arguments.get("degree", 2)), bool(params["se"])
     if span <= 0:
-        return None   # plotnine refuses it
-    needed = int(np.ceil((degree + 4) / span - 1e-9))
-    lines = _in_a_line(lay.data)
-    used = pd.Series(weights > 0, index=lay.data.index)[lines].groupby([lay.data["PANEL"][lines], lay.data["group"][lines]]).sum() if lines.any() else []
-    few = sum(count < needed for count in used)
-    return (few, needed) if few else None
+        return   # skmisc refuses it
+    without_band = int(np.ceil((degree + 2) / span - 1e-9))
+    needed = int(np.ceil((degree + 4) / span - 1e-9)) if band else without_band
+    weighted = band and "weight" in data
+    used = data[[name for name in ("PANEL", "group", "x", "y", "weight") if name in data]].assign(used=_numbers(data["weight"]) > 0 if weighted else True)
+    groups = [rows for _, rows in used.groupby(["PANEL", "group"]) if rows["x"].nunique() >= 2]
+    counts = [int(rows["used"].sum()) for rows in groups]
+    small = [rows for rows in groups if rows["used"].sum() < needed]
+    few = [int(rows["used"].sum()) for rows in small]
+    if not few:
+        return
+    column = lay.mapping.get("weight") or "weight"
+    rows = f"rows with a weight above 0 in '{column}'" if weighted else "rows"
+    what = (f"{len(few):,} of the {len(counts):,} groups of the trend line have fewer than {needed} {rows} (the smallest has {min(few):,}): too few for a "
+            f"smooth curve (loess{', which the method auto chooses below 1,000 rows' if params['method'] == 'auto' else ''})"
+            + (" and its band, and the calculation could run without end" if band else ""))
+    ways = []
+    fit = {**arguments, "span": float(arguments.get("span", params["span"]))}
+    if band and min(few) >= without_band and all(_draws_without_a_band(rows, fit) for rows in small):
+        ways.append("write se: false in this layer: the line is then drawn without a band, and no group of the layer has one")
+    if not (weighted and min(few) <= 2):   # a straight line has no band for 2 weighted rows either
+        ways.append("write method: lm (a straight line" + (", and take method_args out of this layer" if arguments else "") + ")")
+    if weighted:
+        ways.append("give more rows a weight")
+    ways.append("make the groups larger (" + ("take the colour, facet or group that splits them out of the plot, or " if len(counts) > 1 else "") + "show more rows)")
+    raise FalsePlot(what, ", ".join(ways[:-1]) + ", or " * (len(ways) > 1) + ways[-1], layer_index=index)
 
 
 def _groups_without_a_band(lay, weights: np.ndarray) -> int:
@@ -387,10 +437,6 @@ class Watch:
                     raise FalsePlot(f"{bare:,} of the groups of the trend line have no more rows with a weight above 0 in '{column}' than the line has numbers "
                                     "to fit (2 for a straight line): no band can be calculated", "write se: false in this layer: the line is then drawn "
                                     "without a band", layer_index=index)
-            few = _too_few_for_loess(lay, weights) if method == "loess" else None
-            if few:
-                raise FalsePlot(f"{few[0]:,} of the groups of the trend line have fewer than {few[1]} rows with a weight above 0 in '{column}': too few rows "
-                                "with a weight for a smooth curve", "write method: lm (a straight line), or give more rows a weight", layer_index=index)
 
     # --- values that a scale has no place for
     @staticmethod

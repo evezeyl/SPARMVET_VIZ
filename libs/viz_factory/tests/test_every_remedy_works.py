@@ -140,6 +140,14 @@ def added_up(case):
     return case.changed(table=pd.DataFrame(case.table).groupby(keys, as_index=False).sum().to_dict("list"))
 
 
+def larger_groups(case, found):
+    """The colour that splits the groups is taken out, and more rows are shown (each row again, between its x and the next one)."""
+    more = case.changed(table={name: column + [value + 0.5 if name == "x" else value for value in column] for name, column in case.table.items()})
+    more = more.changed(table={name: column + [value + 0.25 if name == "x" else value for value in column] for name, column in more.table.items()})
+    merged = [(case.changed(mapping={key: column for key, column in case.mapping.items() if key != "color"}), DRAWN)] if found[1] else []
+    return [(more, DRAWN), *merged]
+
+
 def in_a_colour(case):
     """Several rows of one colour in one place are added up first, as the sentence says."""
     return added_up(case) if case.hint == "several rows" else case
@@ -160,6 +168,9 @@ WAYS = [
     (r"map a column of numbers as weight", lambda case, found: [(case.changed(mapping={**case.mapping, "weight": "y"}), DRAWN)]),
     (r"write method: lm \(a straight line\)", lambda case, found: [(case.first(method="lm"), DRAWN)]),
     (r"write se: false in this layer: the line is then drawn without a band(?:, and no group of the layer has one)?", lambda case, found: [(case.first(se=False), DRAWN)]),
+    (r"write method: lm \(a straight line, and take method_args out of this layer\)",
+     lambda case, found: [(case.changed(layers=[{**case.layers[0], "params": {"method": "lm"}}, *case.layers[1:]]), DRAWN)]),
+    (r"make the groups larger \((take the colour, facet or group that splits them out of the plot, or )?show more rows\)", larger_groups),
     (r"give more rows a weight", lambda case, found: [(case.changed(table={**case.table, "w": [2.0] * len(case.table["w"])}), DRAWN)]),
     (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
     (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
@@ -480,6 +491,19 @@ WEIGHTS = [
     (Case(weights(*[2.0] * 4, *[None] * 8), WEIGHTED, layer("geom_smooth", method="loess")), "give more rows a weight"),
 ]
 
+FEW_ROWS = [
+    (Case(weights(), {"x": "x", "y": "y"}, layer("geom_smooth", method="loess", span=0.4)), "make the groups larger"),
+    (Case({"x": [8.6, 9.4, 23.7, 43.3, 58.2, 80.1], "y": [-23.3, 14.2, 30.1, 153.1, 120.9, 153.2]}, {"x": "x", "y": "y"}, layer("geom_smooth")),
+     "write se: false"),
+    (Case({**weights(), "g": list("aaaaaaabbbbb")}, {"x": "x", "y": "y", "color": "g"}, layer("geom_smooth", method_args={"degree": 2}, se=False, span=0.5)),
+     "take method_args out"),
+]
+
+
+@pytest.mark.parametrize("case, words", FEW_ROWS, ids=repr)
+def test_a_loess_line_of_too_few_rows(case, words):
+    assert words in follow_every_way(case)
+
 
 @pytest.mark.parametrize("case, words", WEIGHTS, ids=repr)
 def test_a_weight_that_a_trend_line_cannot_use(case, words):
@@ -498,7 +522,7 @@ def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
             super().__init__(*args, **named)
 
     monkeypatch.setattr(false_plot, "FalsePlot", Seen)
-    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS)]:
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS)]:
         refusal(case.plot())
     without = [first for first, last in written if not reached & set(range(first, last + 1))]
     assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

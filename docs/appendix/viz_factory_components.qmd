@@ -203,6 +203,9 @@ a weight of 0 or an empty weight does not shape the line or its band; `loess` le
 The other methods, and `auto` (also when no method is written), would ignore it, so the app refuses the plot and says what to write.
 With `lm`, `ols` or `wls` and no `formula`, plotnine itself would ignore the weight; the app uses it.
 
+A `loess` curve (also `auto` below 1,000 rows per group) needs rows in every group that gets a line: with the default `span`, 8 rows with a band and
+6 without (`se: false`). With fewer, the app refuses the plot and says what to write, because the calculation could run without end.
+
 ### `plotnine_geom_text` (Labels)
 Draws text directly onto the plot coordinates. Make sure `label` is defined in the main `mapping`.
 ```yaml
