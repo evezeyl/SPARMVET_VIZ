@@ -1584,3 +1584,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **612 (2026-12-25) Question 93, what a refused figure shows.** Her answer: A. When a figure is refused, the message is shown together with the figure's remarks.
 
 **613 (2026-12-25) Question 75, the heading when the source file is shown.** Her answer: A. The heading is "As received (source file)", and the older word "Source" still used in other places on the screen is replaced by "As received", as item D-1282 of the ledger says. READING, flagged: this includes the "Source table:" list, the view label and the choice in "Table to view"; the user guide follows.
+
+**614 (2026-12-25) The list of shortened decisions (item 284.9.10).** Her answer: B. The list is checked again against the decisions made since it was written, so that it is current, and she then reviews it in short batches. Nothing is shortened before her yes.
