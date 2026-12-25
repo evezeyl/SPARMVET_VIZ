@@ -5,6 +5,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
+import pytest
 
 import transformer.actions  # noqa: F401  (loads the registry)
 from transformer.data_assembler import DataAssembler
@@ -54,7 +55,26 @@ def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_n
     texts = _draw("amr_heatmap", table)
     assert {"newdrug", NOT_FOUND, NO_GENE} <= set(texts)
     assert [text for text in texts if "White: no hit above the applied thresholds for this antimicrobial resistance gene" in text
-            and "no antimicrobial resistance gene is reported" in text and "can have removed a hit" in text]
+            and "can have removed a hit" in text]
+    assert "Predicted drug" in texts and "predicted phenotype" not in texts, "the legend uses the words of the title"
+
+
+@pytest.mark.parametrize("plot,column", [("amr_heatmap", "no AMR gene"), ("disinfectant_heatmap", "no disinfectant gene")])
+def test_the_text_under_a_heatmap_says_what_the_grey_column_holds(plot, column):
+    """A grey cell is a sample with no such gene OR with no line in the ResFinder file; a white cell in that column is a sample that has a gene. At most five lines."""
+    raw = ConfigManager(RECIPE).raw_config
+    entry = plot_entries(raw)[plot]
+    caption = next(layer for layer in entry["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
+    assert f"Grey column '{column}': no such gene passes the limits, or the ResFinder file has no line for the sample." in caption
+    assert "A white cell in that column: the sample has at least one such gene." in caption
+    assert len(caption.split("\n")) <= 5
+
+
+def test_the_plasmid_axis_reaches_the_highest_bar():
+    """A bar above the last label of the axis cannot be read; the axis is the whole scale of a percentage."""
+    table = pl.DataFrame({"plasmid_name": ["IncA", "IncB"], "share_of_samples_pct": [71.4, 10.0], "country_label": ["Norway (n=28)"] * 2})
+    texts = _draw("plasmid_by_country", table)
+    assert "100" in texts and "0" in texts
 
 
 # what belongs to a sample (not to a hit) in the table of the heatmap: a different value in each sample, so that a mix up shows

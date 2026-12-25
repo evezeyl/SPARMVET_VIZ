@@ -19,6 +19,10 @@ layers:
     plot_caption:
       name: element_text
       params: {linespacing: 1.7}
+# The axis runs over the whole scale of a percentage, so that it always reaches the highest bar.
+- name: plotnine_scale_y_continuous
+  params:
+    limits: [0, 100]
 # Three colours that colour-blind readers can tell apart (blue, orange, dark); more for data with more countries
 # (plotnine refuses the figure when there are more countries than colours).
 - name: plotnine_scale_fill_manual
