@@ -1451,6 +1451,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **558 (2026-12-25) Values that silently become empty (coordinator 65, choice 2).** Her answer: C, a recipe may not ask a type change to go on past a bad value; messy files are then not loaded, as the data are expected to come clean from pipelines. BLUEPRINT tells the person who makes the recipe. READING, flagged: the recipe can still handle known values by saying so (values declared as empty, or a step that rewrites them before the change of type); the same applies to any other step that would empty values without saying.
 
+**559 (2026-12-25) A colour that is asked for and does not appear, for example number codes on bars (coordinator 65, choice 3).** Her answer: C, refused, but it has to be verified that the app can detect it reliably; she expects that it will likely fall back to A, where BLUEPRINT only advises.
+
 
 
 
