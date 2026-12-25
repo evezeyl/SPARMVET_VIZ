@@ -149,6 +149,7 @@ Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unle
 - [x] **DATA-NEEDS-METADATA-466** `[sonnet/low]` (466, D-1880): data upload on with metadata upload off stops the start and names both settings. Built with HELPER-NO-SHARED-KEY-443 (same brief).
   - **Done:** 106997b82; merged into dev with merge 5 (ea6903763).
 - [ ] **HELPER-MODEL-AND-FAULTS-442** `[opus/high plan]` (442, 443; D-1856, D-1857): the model is chosen in the app; dummy data is offered for what is sent; the faults found by the study are fixed (for example no list of actions is sent without a place, `app/blueprint/helper_tab.py`). Goes with the choice of HELPER-WAY-OF-WORKING-434.
+  - **2026-12-25 (542, 556):** the choice of the model is built now with the rest of the helper, saying that larger models cost more; the middle model (Sonnet) is preselected.
 - [x] **HELPER-WAY-OF-WORKING-434** (434, 444; D-1848, D-1858): WAITS for Eve's choice (`tmpAI/reports/helper_options_434_for_eve.md`).
   - **Done:** her choice is made: items 498, 501, 502 (D-1913, D-1916, D-1917); the build is HELPER-WAY-B-498.
 - [x] **PLOT-REFUSALS-445-446** `[opus/high]` (445, 446, 484, 485; D-1859, D-1860, D-1898, D-1899): a plot is refused with values its axis has no place for, with a bar, a calculated shape or a shape with a size that the limits cut or leave rows out of, and with a stack on a log axis. On branch task/plot-refusals, not merged and not reviewed. Brief `tmpAI/briefs/plot_refusals_445_446.md`.
