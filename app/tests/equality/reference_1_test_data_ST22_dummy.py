@@ -143,9 +143,14 @@ def reference_lookup() -> pl.DataFrame:
     return table.with_columns(phenotype_key=pl.col("phenotype_name").str.strip_chars().str.to_lowercase())
 
 
+def drugs_of(cell: str) -> list[str]:
+    """recipe: one cell may name several drugs, separated by a comma with or without spaces; no other separator is split. A cell with no name at all stays one empty name."""
+    return [part.strip() for part in cell.split(",") if part.strip()] or [""]
+
+
 def gene_kinds(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     """recipe: joins.ResFinder_genes (wrangling/ResFinder_gene_kinds.yaml): a left join with the metadata, then the kind of the gene of each line. The drugs of a line are the predicted
-    drug, or for unknown[...] the compounds of the second phenotype column (split at ", "); each is looked up in the drug table (no spaces around it, lower case). No gene: no kind. A gene
+    drug, or for unknown[...] the compounds of the second phenotype column (split by drugs_of); each is looked up in the drug table (no spaces around it, lower case). No gene: no kind. A gene
     with an antimicrobial and a biocide drug is both; with one of them, that kind; with neither (also with no drug at all) "not in the drug table". One line per hit, the order of the table."""
     t = resfinder.join(metadata, on="sample_id", how="left", maintain_order="left_right")
     known: dict = {}
@@ -155,7 +160,7 @@ def gene_kinds(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     for r in t.to_dicts():
         predicted = r["predicted_phenotype"]
         drugs = r["cge_predicted_phenotype"] if predicted is not None and predicted.startswith("unknown[") else predicted
-        found = set().union(*[known.get(d.strip().lower(), set()) for d in drugs.split(", ")]) if drugs is not None else set()
+        found = set().union(*[known.get(d.strip().lower(), set()) for d in drugs_of(drugs)]) if drugs is not None else set()
         if r["gene"] is None:
             kinds.append(None)
         elif {"antimicrobial", "biocide"} <= found:
@@ -205,18 +210,18 @@ def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFr
     """recipe: joins.ResFinder_with_metadata (wrangling/ResFinder_Metadata_wrangling.yaml), tier1 steps in order; the join reads the tier 1 of its ingredients."""
     # Step 1: left join with the metadata on sample_id: every ResFinder line stays; a key with no match (or a missing key) keeps empty metadata; a repeated metadata key repeats the line.
     t = resfinder.join(metadata, on="sample_id", how="left", maintain_order="left_right")
-    # Step 2-3: a cell may name several drugs ("drug a, drug b"): each drug is looked up in the drug table by itself (no spaces around it, lower case); a drug that is not in
+    # Step 2-3: a cell may name several drugs (drugs_of): each drug is looked up in the drug table by itself (no spaces around it, lower case); a drug that is not in
     # the table has no category. The table keeps one line per hit: its columns hold every category and kind of the drugs of the cell, each written once, in the order of the cell.
     known = {r["phenotype_key"]: (r["amr_class"], r["drug_kind"]) for r in reference_lookup().to_dicts()}
     rows = t.to_dicts()
-    drugs = [r["predicted_phenotype"].split(", ") if r["predicted_phenotype"] is not None else [None] for r in rows]
+    drugs = [drugs_of(r["predicted_phenotype"]) if r["predicted_phenotype"] is not None else [None] for r in rows]
     found = [[known.get(d.strip().lower(), (None, None)) if d is not None else (None, None) for d in cell] for cell in drugs]
 
     def once(values) -> str | None:
         kept = list(dict.fromkeys(v for v in values if v is not None))
         return ", ".join(kept) if kept else None
 
-    # Step 5: category_note, only for a detected hit: a drug that is not in the table (and is not unknown[...]) is told, and named when the cell has more than one drug; a hit with no
+    # Step 5: category_note, only for a detected hit: a drug that is not in the table (and is not unknown[...]) is told and named; a hit with no
     # category at all whose values are unknown[...] is a "non-detection"; a hit with no drug at all and no category is "not in the reference table".
     notes = []
     for r, cell, looked_up in zip(rows, drugs, found):
@@ -224,7 +229,7 @@ def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFr
         if r["status"] != "Detected":
             notes.append(None)
         elif unlisted:
-            notes.append("not in the reference table" if len(cell) == 1 else "not in the reference table: " + ", ".join(unlisted))
+            notes.append("not in the reference table: " + ", ".join(unlisted))
         elif any(category is not None for category, _ in looked_up):
             notes.append(None)
         else:

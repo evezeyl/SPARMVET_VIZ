@@ -13,7 +13,7 @@ steps:
   - action: polars_with_columns
     comment: "The drugs of the hit: the predicted drug, or for unknown[...] (ResFinder predicts no antibiotic) the compounds of the second phenotype column. Used only to say the kind of the gene."
     named_exprs:
-      _drug: pl.when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.col('predicted_phenotype')).str.split(', ')
+      _drug: pl.when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.col('predicted_phenotype')).str.replace_all('[ ,]*,[ ,]*', ',').str.strip_chars(' ,').str.split(',')
   - action: polars_explode
     columns: [_drug]
   - action: polars_with_columns

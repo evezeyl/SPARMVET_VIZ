@@ -117,7 +117,7 @@ def test_a_biocide_is_never_counted_even_as_a_predicted_drug():
 def test_a_drug_that_is_not_in_the_reference_table_is_told_and_counted_as_without_category():
     table = _table({"s": ["Ampicillin", "Tetracycline", "Amikacin"]})
     assert set(table["predicted_mdr"]) == {"No"}, "two categories: Amikacin has none in the table"
-    assert table.filter(pl.col("predicted_phenotype") == "Amikacin")["category_note"].to_list() == ["not in the reference table"]
+    assert table.filter(pl.col("predicted_phenotype") == "Amikacin")["category_note"].to_list() == ["not in the reference table: Amikacin"]
     assert set(table["hits_without_category"]) == {1}
 
 
