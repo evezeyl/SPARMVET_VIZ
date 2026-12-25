@@ -92,6 +92,19 @@ def test_values_of_the_recipe_and_of_the_conversation_are_sent_and_the_sentence_
     assert "No data values" not in sentence and "no data is sent" not in sentence.lower()      # the promise that was not true
 
 
+def test_the_help_inside_the_app_promises_rows_only():
+    """The help pages (`app/src/help/`) must not bring back the promise that was not true: values of the recipe and of the conversation are sent with no Yes."""
+    pages = sorted((Path(__file__).resolve().parents[1] / "src" / "help").glob("*.md"))
+    assert pages
+    for page in pages:
+        text = page.read_text(encoding="utf-8").lower()
+        for promise in ("your data is sent only after", "no data values", "no data is sent", "data is sent only after"):
+            assert promise not in text, (page.name, promise)
+    blueprint = (pages[0].parent / "blueprint.md").read_text(encoding="utf-8")
+    assert ("Rows of your files are sent only after you say Yes; values written in your recipe or repeated in the conversation are sent as written."
+            in blueprint)
+
+
 def test_the_diff_shows_what_goes_and_what_comes(session, tmp_path):
     name_of_file, lines = diff_of(_reviewed(session, LABEL).change, session.recipe_folder)[0]
     assert name_of_file.endswith(".yaml")

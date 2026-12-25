@@ -18,7 +18,7 @@ At the top of the centre panel. It draws how the tables flow into joins and plot
 - **Table**: the data at the chosen place. Use **Show the table after step** to see the table after a given step.
 - **Plot**: the picture of the chosen plot.
 - **Recipe text**: the recipe file as text. You can edit it only when the app setup allows it. **Apply this text** checks it first.
-- **Claude**: the last tab, only where your deployment offers the helper. Claude proposes changes as a list. You see the difference and the check before and after. **Apply** makes one change that **Undo** takes back. Your data is sent only after you say Yes.
+- **Claude**: the last tab, only where your deployment offers the helper. Claude proposes changes as a list. You see the difference and the check before and after. **Apply** makes one change that **Undo** takes back. Rows of your files are sent only after you say Yes; values written in your recipe or repeated in the conversation are sent as written.
 
 ### Right: this part
 The form of the chosen part. For a tier: its steps (**Edit**, **Up**, **Down**, **Delete**) and **+ Add a step here**. For a table: its fields, with **Propose the fields from the data file**. For a plot or join: its settings.
