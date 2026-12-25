@@ -96,3 +96,26 @@ def test_a_palette_on_dates_is_refused_and_without_it_the_plot_draws(name):
     with pytest.raises(VisualizationError, match="dates, times or durations"):
         draw(df, {**spec, "palette": name})
     draw(df, spec)
+
+
+@pytest.mark.parametrize("name,registry", [("Set1", None), ("Blues", None), ("mine", {"mine": ["#111111"]})])
+def test_a_palette_of_plot_defaults_is_left_off_a_column_it_cannot_colour_and_that_is_said(name, registry):
+    df = table(3).with_columns(d=pl.Series([dt.date(2020, 1, day) for day in (1, 2, 3)]))
+    for column, what in (("y", "holds numbers"), ("d", "dates, times or durations")):
+        mapping = {"x": "g", "y": "y", "color": column}
+        recipe = {"plot_defaults": {"palette": name}, "plots": {"p": {"mapping": mapping, "layers": [{"name": "plotnine_geom_point"}]}}}
+        plot = VizFactory(palette_registry=registry).render(df, recipe, "p")
+        drawn = draw_checked(plot, "p")
+        plain = draw_checked(VizFactory().render(df, {"plots": {"p": recipe["plots"]["p"]}}, "p"), "p")
+        assert drawn.axes[0].collections[0].get_facecolor().tolist() == plain.axes[0].collections[0].get_facecolor().tolist()
+        said = [warning.problem for warning in plot_warnings(plot)]
+        assert len(said) == 1 and what in said[0] and "plot_defaults is left off" in said[0], said
+
+
+def test_a_palette_of_plot_defaults_still_colours_the_look_it_fits():
+    mapping = {"x": "g", "y": "y", "fill": "g", "color": "y"}
+    recipe = {"plot_defaults": {"palette": "Set1"}, "plots": {"p": {"mapping": mapping, "layers": [{"name": "plotnine_geom_col"}]}}}
+    plot = VizFactory().render(table(3), recipe, "p")
+    bars_drawn = draw_checked(plot, "p").axes[0].collections[0]
+    assert [to_hex(c) for c in bars_drawn.get_facecolor()] == [c.lower() for c in brewer_pal("qual", "Set1")(3)]
+    assert len(plot_warnings(plot)) == 1

@@ -2,7 +2,7 @@
 import pandas as pd
 import polars as pl
 from plotnine import ggplot, aes
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional, Tuple
 # Explicit imports to ensure registration occurs
 from viz_factory.old_names import OLD_COMPONENT_NAMES, old_name_refusal
 from viz_factory.arguments import list_only_arguments
@@ -167,17 +167,17 @@ def _is_continuous(df, column) -> bool:
     return not pd.api.types.is_bool_dtype(df[column]) and pd.api.types.is_numeric_dtype(df[column])
 
 
-def _refuse_palette_for_column(palette_name: str, df, columns: list, *, numbers_too: bool) -> None:
-    """A named palette that cannot colour a column: dates and times take no named palette; numbers take no list of colours and no ColorBrewer palette
-    of plotnine's brewer scale (viridis takes them). PROVISIONAL words."""
-    for column in columns:
-        if df is not None and column in df.columns and df[column].dtype.kind in "mM":
-            raise CannotAct(f"the palette '{palette_name}' cannot colour the column '{column}', which holds dates, times or durations",
-                            "take palette out of the plot, or colour by a column of text or numbers")
-        if numbers_too and _is_continuous(df, column):
-            raise CannotAct(f"the palette '{palette_name}' colours separate groups, and the column '{column}' holds numbers",
-                            "write palette: viridis, or a layer plotnine_scale_fill_distiller (for the colour of lines and points: "
-                            "plotnine_scale_color_distiller) with palette: Blues")
+def _palette_misfit(palette_name: str, df, column: str, *, numbers_too: bool) -> Optional[Tuple[str, str]]:
+    """(what, fix) when a named palette cannot colour `column`: dates and times take no named palette; numbers take no list of colours and no
+    ColorBrewer palette of plotnine's brewer scale (viridis takes them). The fix is for a palette written in the plot itself. PROVISIONAL words."""
+    if df is not None and column in df.columns and df[column].dtype.kind in "mM":
+        return (f"the palette '{palette_name}' cannot colour the column '{column}', which holds dates, times or durations",
+                "take palette out of the plot, or colour by a column of text or numbers")
+    if numbers_too and _is_continuous(df, column):
+        return (f"the palette '{palette_name}' colours separate groups, and the column '{column}' holds numbers",
+                "write palette: viridis, or a layer plotnine_scale_fill_distiller (for the colour of lines and points: "
+                "plotnine_scale_color_distiller) with palette: Blues")
+    return None
 
 
 class VizFactory:
@@ -484,8 +484,9 @@ class VizFactory:
             palette_scope = resolved["palette_scope"]
             has_fill_scale = "fill" not in palette_scope
             has_color_scale = "color" not in palette_scope
+            own = resolved["_provenance"].get("palette") == "L4"   # written in this plot, not in plot_defaults
             p = apply(p, Step(
-                "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas),
+                "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas, own=own),
                 label=f"the palette '{palette_name}'"))
 
         # 9a0. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
@@ -558,6 +559,8 @@ class VizFactory:
         has_color_scale: bool,
         warn,
         df=None,
+        *,
+        own: bool = True,
     ):
         """Inject a named palette as a plotnine fill/colour scale (BP-COLOR-3).
 
@@ -568,6 +571,8 @@ class VizFactory:
             Otherwise → scale_*_brewer (categorical).
         - Only injects for aesthetics present in the mapping.
         - Never overwrites a scale already declared in the data analysis recipe layers.
+        - A column the palette cannot colour: refused when the palette is written in the plot (`own`); a palette of `plot_defaults` is a wish
+          for the plots it fits, so it is left off that column and that is said.
         """
         uses_fill = "fill" in mapping_spec and not has_fill_scale
         uses_color = ("color" in mapping_spec or "colour" in mapping_spec) and not has_color_scale
@@ -575,10 +580,34 @@ class VizFactory:
         if not uses_fill and not uses_color:
             return p
 
-        columns = [mapping_spec[key] for key, used in (("fill", uses_fill), ("color", uses_color), ("colour", uses_color)) if used and key in mapping_spec]
         deployment_colors = self._palette_registry.get(palette_name)
+        viridis = not deployment_colors and palette_name in {"viridis", "plasma", "magma", "inferno", "cividis"}
+        kind = None if deployment_colors or viridis else brewer_type(palette_name)
+        if deployment_colors or viridis or kind:
+            colour_key = "color" if "color" in mapping_spec else "colour"
+            for key, used in (("fill", uses_fill), (colour_key, uses_color)):
+                found = _palette_misfit(palette_name, df, mapping_spec[key], numbers_too=not viridis) if used else None
+                if found is None:
+                    continue
+                what, fix = found
+                if own:
+                    raise CannotAct(what, fix)
+                warn(PipelineError(
+                    component="VizFactory",
+                    problem=f"{what}. The palette of plot_defaults is left off this column, which is drawn in the standard colours.",
+                    location="_apply_palette",
+                    fix="Suggestion: nothing needs to change; to choose the colours of this column, write a colour scale layer for it in the plot.",
+                    who="data_analysis_recipe_author",
+                    category="visualization",
+                    surface="notification",
+                    severity="warning",
+                    evidence={"palette_name": palette_name, "column": mapping_spec[key]},
+                ))
+                if key == "fill":
+                    uses_fill = False
+                else:
+                    uses_color = False
         if deployment_colors:
-            _refuse_palette_for_column(palette_name, df, columns, numbers_too=True)
             # Deployment palette — inject scale_*_manual
             if uses_fill:
                 from plotnine import scale_fill_manual
@@ -590,8 +619,7 @@ class VizFactory:
                 print(f"[VizFactory] Applied deployment palette '{palette_name}' → scale_color_manual")
         else:
             # a ColorBrewer name (sequential, qualitative or diverging), or one of the viridis family
-            if palette_name in {"viridis", "plasma", "magma", "inferno", "cividis"}:
-                _refuse_palette_for_column(palette_name, df, columns, numbers_too=False)
+            if viridis:
                 try:
                     # plotnine has no scale_*_viridis_*; the colour map is applied with scale_*_cmap_d (a discrete
                     # aesthetic) or scale_*_cmap (a numeric one), chosen by the dtype of the mapped column.
@@ -601,7 +629,6 @@ class VizFactory:
                         scale = scale_fill_cmap if _is_continuous(df, mapping_spec.get("fill")) else scale_fill_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     if uses_color:
-                        colour_key = "color" if "color" in mapping_spec else "colour"
                         scale = scale_color_cmap if _is_continuous(df, mapping_spec.get(colour_key)) else scale_color_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     print(f"[VizFactory] Applied viridis palette '{palette_name}'")
@@ -618,10 +645,9 @@ class VizFactory:
                         evidence={"palette_name": palette_name, "error": str(exc)[:200]},
                     )
                     warn(pe)
-            elif kind := brewer_type(palette_name):
+            elif kind:
                 # the kind goes with the name: plotnine takes every name as sequential unless it is told otherwise
                 from plotnine import scale_fill_brewer, scale_color_brewer
-                _refuse_palette_for_column(palette_name, df, columns, numbers_too=True)
                 if uses_fill:
                     p = p + scale_fill_brewer(type=kind, palette=palette_name)
                 if uses_color:
