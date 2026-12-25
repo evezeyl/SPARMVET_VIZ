@@ -1489,6 +1489,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **577 (2026-12-25) The audit log cannot be written (coordinator 85).** Her answer: C, no line in the log, no step. The app says it is waiting for the log and offers to try again or cancel; the step is added only when its line is written. This changes the built rule that the audit log never stops a step. READING, flagged: one user waiting does not stop the app for the others.
 
+**578 (2026-12-25) Where her own steps stand in the foldable right panel (coordinator 86, part 1).** Her answer: one section per tier, and inside it two parts that can be folded, the recipe steps and the audit steps. She found the drawn version of the one-section-per-tier choice untidy.
+
 
 
 
