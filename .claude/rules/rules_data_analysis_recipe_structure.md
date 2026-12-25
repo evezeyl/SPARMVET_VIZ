@@ -22,8 +22,8 @@ To maintain modularity and prevent YAML bloat, **high-complexity data analysis r
 When decomposition is triggered, components must be strictly categorized into subdirectories based on their logical keywords. Specifically:
 
 - `input_fields/`: Defines raw incoming schemas.
-- `wrangling/`: Defines all Transformation (`tier1`, `tier2`) operations for individual data sources, one file per tier; a tier file holds `steps` (and an optional `data_engine`) and is included as `tier1: !include <file>` (D-0250).
-- `join/`: Defines the join steps (the `steps` of a tier, included as `tier1: !include <file>`) for joining multiple ingredients into a collection. One file per join block (e.g., `AMR_Profile_Joint.yaml`). Top-level data analysis recipe key: `joins:`.
+- `wrangling/`: Defines all Transformation (`tier1`, `tier2`) operations for individual data sources, a `tier1` file holds `steps` (and an optional `data_engine`) and is included as `tier1: !include <file>`; a file of tier 2 or 3 holds one whole named place (`ui_label`, `from`, `steps`) and is included as `tier2: {<id>: !include <file>}` (D-0250, D-1452).
+- `assembly/`: Defines the join steps (the `steps` of a tier, included as `tier1: !include <file>`) for joining multiple ingredients into a collection. One file per join block, named `<join id>_assembly.yaml` (e.g., `AMR_Profile_Joint_assembly.yaml`). Top-level data analysis recipe key: `joins:`.
 - `plots/`: Contains the plot entries of `analysis_groups` that are written in their own file. Each file contains the whole plot entry (there is no `spec:` key; D-0237, D-0252).
 
 There is no `output_fields/` folder: `output_fields` and `final_contract` are removed (D-0034; section 5).
@@ -46,7 +46,7 @@ The file `testing/recipes/1_test_data_ST22_dummy.yaml` serves as the official st
 
 ## 6. Biological Typing & Discrete Plotting
 - **The Protocol**: To ensure Plotnine correctly renders discrete scales (e.g., for Year, Sequence Type), columns MUST be cast to appropriate types in the assembly steps.
-- **The Rule**: Numeric values used as categories (integer years) MUST be cast to `int` or `string` in the Tier 2 assembly to prevent continuous-scale stretching in visualizations.
+- **The Rule**: Numeric values used as categories (integer years) MUST be cast to `Int64` or `String` (the Polars names; `int` and `string` are refused) in the Tier 2 assembly to prevent continuous-scale stretching in visualizations.
 
 ---
 
@@ -77,15 +77,18 @@ tier1:
 
 ### ❌ Forbidden shorthand (silently broken)
 
+<!-- example: refused ST01 -->
 ```yaml
 # ALL OF THESE ARE FORBIDDEN:
-- mutate:
-    - col: "expr"        # WRONG — engine never sees 'action' key
-- join:
-    dataset_id: foo      # WRONG — must be 'right_ingredient', not 'dataset_id'
-    on: sample_id        # WRONG — 'on' is YAML boolean True, must be quoted 'on'
-- sort:
-    - Year               # WRONG — shorthand, no 'action' key
+tier1:
+  steps:
+    - mutate:
+        - col: "expr"        # WRONG — engine never sees 'action' key
+    - join:
+        dataset_id: foo      # WRONG — must be 'right_ingredient', not 'dataset_id'
+        on: sample_id        # WRONG — 'on' is YAML boolean True, must be quoted 'on'
+    - sort:
+        - Year               # WRONG — shorthand, no 'action' key
 ```
 
 ### Key-specific rules
@@ -125,13 +128,13 @@ The `analysis_groups` top-level key defines the groups and plots rendered in the
 
 ```yaml
 analysis_groups:
-  <group_id>:                         # free text (PROVISIONAL, see below); letters allowed
+  quality:                            # the group id: free text (PROVISIONAL, see below)
     ui_label: "Human-readable group name"
     plots:
-      <plot_id>:                      # snake_case with letters (the Nordic ones too), hyphen allowed (D-1344); unique within this recipe (D-0771: two recipes may use the same ids)
+      reads_per_country:              # the plot id: snake_case with letters (the Nordic ones too), hyphen allowed (D-1344); unique within this recipe (D-0771)
         ui_label: "Human-readable plot name"
-        # the plot content is written here (target_dataset, mapping, layers, ...), or the WHOLE entry is in a file:
-      <other_plot_id>: !include <basename>/<subdir>/<other_plot_id>.yaml
+        # the plot content is written here (from, mapping, layers, ...), or the WHOLE entry is in a file:
+      other_plot: !include my_recipe/plots/other_plot.yaml
 ```
 
 **Rules:**
@@ -139,7 +142,7 @@ analysis_groups:
 - The same `plot_id` written in two groups of ONE recipe is refused by the recipe check, code P07 (built 2026-11-22; wording PROVISIONAL): one plain line names the id and both groups. `info.audit_of` (the id of the original, written by the app in the audit recipe of an export; value checked by I04; a Gallery example may not carry it, GP07) changes no check of plot ids: the audit recipe keeps the plot ids of its original, which is no clash (D-0771).
 - `group_id` (the dict key) is free text, as the recipe writes it (D-1305, 2026-12-13: it replaces D-1286 for group ids only; table, join, plot and recipe ids stay of the portable set, and every `ui_label` is free text). Spaces, emoji and punctuation are allowed; only a character no file name may hold, a trailing space or dot, a Windows reserved name and a length over the limits are refused (N01), and two group ids that differ only by capitals or the Unicode form (N02). The id of every element of the page is made from it by `utils.portable_names.ascii_token` (`_bid` in `home_theater.py`: ASCII, one to one, the user never sees it); the visible label keeps every character. (Updates ADR-036.)
 - Each plot entry written as `!include` points to a file in `plots/` subdirectory.
-- The included plot file holds the whole plot entry (`ui_label`, `target_dataset`, `mapping`, `layers`, ...) and no wrapper key; there is no `spec:` key (D-0237, D-0252; built: `spec` is refused, P01).
+- The included plot file holds the whole plot entry (`ui_label`, `from`, `mapping`, `layers`, ...) and no wrapper key; there is no `spec:` key (D-0237, D-0252; built: `spec` is refused, P01).
 
 ### Visible labels (icons & emoji are encouraged)
 
@@ -166,33 +169,33 @@ Plot specs use a grammar-of-graphics format (ADR-083): explicit `geom_*` layers 
 
 ```yaml
 ui_label: "Plot name"            # Required — the short name of the tab
-target_dataset: <join_id>        # Must match a joins key
+from: AMR_Profile_Joint          # Required — a table, a joined table or a named place of the recipe
 mapping:
-  x: <column>                    # Aesthetic mapping — column must exist in target_dataset
-  fill: <column>                 # Optional
-  facet_by: <column>             # Optional — triggers facet_wrap(~<column>)
-theme: theme_light               # Optional — must be a registered theme component
+  x: Year                        # Aesthetic mapping — a column of the table named by from:
+  fill: Multiresistant           # Optional
+  facet_by: Country              # Optional — triggers facet_wrap(~<column>)
+theme: modif_theme_light         # Optional — must be a registered theme component
 layers:
-  - name: geom_bar               # Primary geom — always first. See registered components.
+  - name: plotnine_geom_bar      # Primary geom — always first. See registered components.
     params: {}
-  - name: position_dodge         # For side-by-side bars
+  - name: modif_position_dodge   # For side-by-side bars
     params: {}
-  - name: labs
+  - name: plotnine_labs
     params:
       title: "Plot Title"
       fill: "Legend Label"
       x: "X Axis Label"
 ```
 
-Common primary geoms: `geom_bar`, `geom_col` (needs `y`), `geom_point`, `geom_tile`, `geom_boxplot`, `geom_violin`. See `libs/viz_factory/src/viz_factory/geoms/` for the full registered list.
+Common primary geoms: `plotnine_geom_bar`, `plotnine_geom_col` (needs `y`), `plotnine_geom_point`, `plotnine_geom_tile`, `plotnine_geom_boxplot`, `plotnine_geom_violin`. See `libs/viz_factory/src/viz_factory/geoms/` for the full registered list.
 
-**`position`, `labels`, and `color`/`fill` scales as flat keys are NOT supported.** They must appear as named layers. See registered components in `libs/viz_factory/src/viz_factory/`.
+**`position`, `labels`, and `color`/`fill` scales as flat keys are NOT supported.** They are written in `layers:`, as named layers or in the `params` of a geom. A plot only draws: it holds no steps (F06). See registered components in `libs/viz_factory/src/viz_factory/`.
 
 ---
 
 ## 9. Authorized Data Types for `input_fields`
 
-`type` is required on every field and is a Polars dtype that a text file can hold, written with its Polars name (`String`, `Categorical`, `Int64`, `Float64`, `Boolean`, ...); the declared dtype is given to the reader, which fails strictly and names the value (D-0035, D-0057; built, check FD02). `String` and `Categorical` are both valid types (D-0057). The old names `categorical`, `utf8`, `string`, `character`, `numeric`, `integer`, `int`, `i64`, `float` are refused with the replacement named; `categorical` always meant `String` ("this was String").
+`type` is required on every field and is a Polars dtype that a text file can hold, written with its Polars name (`String`, `Categorical`, `Int64`, `Float64`, `Boolean`, ...); the declared dtype is given to the reader, which fails strictly and names the value (D-0035, D-0057; built, check FD02). `String` and `Categorical` are both valid types (D-0057). The old names `categorical`, `utf8`, `string`, `character`, `numeric`, `integer`, `int`, `i64`, `float` are refused with the replacement named. For `categorical` the check gives three suggestions: `String` for a category with no order, `Enum` with `categories:` when the order has a meaning, and `Categorical`, also accepted (the levels then follow the order of the rows in the file).
 
 **Dates and times:** every `Date`, `Datetime` and `Time` field states its `format` (for example `%Y-%m-%d`, `%d/%m/%Y`); nothing is guessed (item 409; check FD07).
 

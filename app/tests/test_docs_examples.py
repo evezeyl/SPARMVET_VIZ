@@ -2,7 +2,8 @@
 
 Why: examples of the user pages were refused by the recipe check when a reader copied them, and nobody noticed
 (`tmpAI/reports/s8_docs_review.md`). This test reads the YAML blocks of the user-facing pages at run time (`docs/**/*.qmd`,
-`README.md`, `libs/*/README.md`, `libs/*/tests/README.md`; a `{{< include file >}}` line is expanded from the real file; the
+`README.md`, `libs/*/README.md`, `libs/*/tests/README.md`, and the rule files
+that agents write recipes from, `.claude/rules/*.md`; a `{{< include file >}}` line is expanded from the real file; the
 `correct:` steps and the `plot_defaults` text of `docs/appendix/data_analysis_recipe_structure.yaml`), not from a fixed list,
 and sorts every block into one of three kinds:
 
@@ -97,6 +98,7 @@ def _pages():
     pages = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.qmd"))
     pages += ["README.md"] + sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("libs/*/README.md"))
     pages += sorted(str(p.relative_to(ROOT)) for p in ROOT.glob("libs/*/tests/README.md"))
+    pages += sorted(str(p.relative_to(ROOT)) for p in ROOT.glob(".claude/rules/*.md"))
     return pages
 
 
@@ -443,7 +445,8 @@ def test_the_blocks_are_found_on_the_pages():
     pages = {b.page for b in BLOCKS}
     assert len(BLOCKS) > 150, f"only {len(BLOCKS)} YAML blocks found: the search of the pages found too little"
     assert {"README.md", STRUCTURE_FILE, "docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd",
-            "docs/appendix/transformer_actions.qmd"} <= pages
+            "docs/appendix/transformer_actions.qmd",
+            ".claude/rules/rules_data_analysis_recipe_structure.md", ".claude/rules/rules_agent_role_bioscientist.md"} <= pages
 
 
 @pytest.mark.parametrize("block", [b for b in BLOCKS if b.page not in NOT_CHECKED_YET], ids=_id)

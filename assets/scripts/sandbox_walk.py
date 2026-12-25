@@ -505,7 +505,7 @@ def check_export(w: Walk, audit: bool = False, report_format: str = "html") -> O
         w.home(DEMO)
         w.continue_on_example_data()
         if not page.locator("#export_bundle_download").is_visible():
-            page.locator("#nav_accordion").get_by_text("Export").first.click()
+            page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
             w.idle()
         page.locator("#export_user_name").fill("sandbox")
         page.locator(f"input[name='export_report_format'][value='{report_format}']").check(force=True)
