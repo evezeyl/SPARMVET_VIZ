@@ -114,8 +114,8 @@ CASES = [
     ("tail", T, S("polars_tail", n=2), "Keeps the last 2 rows", col("id"), ["s3", "s4"]),
     ("first", T, S("polars_first"), "Keeps the first row", col("id"), ["s1"]),
     ("last", T, S("polars_last"), "Keeps the last row", col("id"), ["s4"]),
-    ("slice", T, S("polars_slice", offset=1, length=2), "Keeps 2 rows after the first 1", col("id"), ["s2", "s3"]),
-    ("slice from start", T, S("polars_slice", offset=0, length=2), "Keeps the first 2 rows", col("id"), ["s1", "s2"]),
+    ("slice", T, S("polars_slice", offset=1, length=2), "Keeps up to 2 rows after the first 1", col("id"), ["s2", "s3"]),
+    ("slice from start", T, S("polars_slice", offset=0, length=2), "Keeps up to 2 rows from the start", col("id"), ["s1", "s2"]),
     ("slice to end", T, S("polars_slice", offset=3), "Removes the first 3 rows", col("id"), ["s4"]),
     ("slice all", T, S("polars_slice", offset=0), "Keeps every row", col("id"), ["s1", "s2", "s3", "s4"]),
     ("slice negative", T, S("polars_slice", offset=-2), "Keeps the last 2 rows", col("id"), ["s3", "s4"]),
@@ -168,7 +168,7 @@ CASES = [
     ("split", {"t": ["a,b"]}, A("polars_str_split", "t", by=","), "Changes t: splits the text at ','", col("t"), [["a", "b"]]),
     ("split pattern inclusive", {"t": ["a1b"]}, A("polars_str_split", "t", by=r"\d", literal=False, inclusive=True), "Changes t: splits the text at the pattern '\\\\d'; the separator stays at the end of each part", col("t"), [["a1", "b"]]),
     ("splitn", {"t": ["a/b/c"]}, A("polars_str_splitn", "t", by="/", n=2, target_column="p"), "Makes p from t: splits the text at '/' into at most 2 parts", lambda o: list(o["p"][0].values()), ["a", "b/c"]),
-    ("strip", TEXT, A("polars_str_strip_chars", "t"), "Changes t: removes spaces at both ends", col("t"), ["a_b.c", "x_y"]),
+    ("strip", TEXT, A("polars_str_strip_chars", "t"), "Changes t: removes spaces, tabs and line ends at both ends", col("t"), ["a_b.c", "x_y"]),
     ("strip characters", {"t": ["..a."]}, A("polars_str_strip_chars", "t", characters="."), "Changes t: removes the characters of '.' at both ends", col("t"), ["a"]),
     ("list_join", LISTS, A("polars_list_join", "l", separator=";"), "Changes l: list written as one text, joined by ';'", col("l"), ["a;b;c", "", None]),
     ("list_slice", LISTS, A("polars_list_slice", "l", offset=1, length=1), "Changes l: keeps a part of each list", col("l"), [["b"], [], None]),
@@ -251,11 +251,16 @@ RIGHT = {"join left": R, "join inner": R, "join right": R, "join full": R, "join
          "join_where": {"start": [1], "end": [3]}}
 
 
+def _known(data):
+    """What the recipe would tell of a small table: its names, and which of them cannot hold NaN."""
+    return Known(tuple(data), True, no_nan=frozenset(n for n, kind in pl.DataFrame(data).schema.items() if not kind.is_float()))
+
+
 @pytest.mark.parametrize("name, data, step, line, read, expected", CASES, ids=[c[0] for c in CASES])
 def test_the_line_says_what_the_step_does(name, data, step, line, read, expected):
     out = run(data, step, RIGHT.get(name))
     assert read(out) == expected, out
-    assert step_words(step, Known(tuple(data), True)) == line
+    assert step_words(step, _known(data)) == line
 
 
 def test_every_registered_action_has_a_line_and_a_case():
@@ -301,10 +306,15 @@ def test_long_values_are_shortened_in_a_line_and_whole_on_the_page():
     assert len(step_words(long)) < 130 and "y" * 200 in step_words(long, full=True)
 
 
-def test_nan_stays_above_every_number_as_the_filter_says():
-    """The line says "above" only: a failed calculation (NaN) is kept by it, and the counts of the rows are to say how many (D-0042)."""
-    out = run({"n": [1.0, NAN]}, F("gt", 5))
-    assert len(out) == 1 and math.isnan(out["n"][0])
+@pytest.mark.parametrize("op, value", [("gt", 1.0), ("ge", 1.0), ("ne", 1.0), ("not_in", [1.0]), ("eq", 2.0), ("lt", 3.0), ("le", 3.0), ("in", [2.0]), ("between", [1.0, 3.0])])
+@pytest.mark.parametrize("na", ["keep", "remove"])
+def test_a_filter_says_nan_is_kept_exactly_where_the_step_keeps_it(op, value, na):
+    step = S("modif_filter", column="f", op=op, value=value, na=na)
+    kept = any(v is not None and math.isnan(v) for v in run({"f": [2.0, NAN, None]}, step)["f"])
+    for known in (None, Known(("f",), True)):
+        assert ("values that are not a number (NaN) are kept too" in step_words(step, known)) == kept, step_words(step, known)
+    assert "NaN" not in step_words(step, Known(("f",), True, no_nan=frozenset({"f"})))
+
 
 
 @pytest.mark.parametrize("how, more, adds", [("left", {}, "no column"), ("inner", {}, "no column"), ("right", {}, "no column"), ("full", {"coalesce": True}, "no column"),
@@ -351,3 +361,26 @@ def test_rows_with_no_value_in_several_columns():
     step = S("polars_drop_nulls", subset=["n", "g"])
     assert run(T, step)["id"].to_list() == ["s1", "s2", "s4"]
     assert step_words(step) == "Rows with no record in at least one of the columns n, g are removed"
+
+
+def test_strip_without_characters_takes_tabs_and_line_ends_too():
+    assert run({"t": ["\t a \n"]}, A("polars_str_strip_chars", "t"))["t"].to_list() == ["a"]
+
+
+def test_a_slice_past_the_end_keeps_fewer_rows_than_it_names():
+    step = S("polars_slice", offset=3, length=2)
+    assert run(T, step).height == 1 and step_words(step) == "Keeps up to 2 rows after the first 3"
+
+
+@pytest.mark.parametrize("index", [["i"], ["^i$"]])
+def test_an_unpivot_with_unknown_names_says_what_stays(index):
+    step = S("polars_unpivot", on=["p"], index=index)
+    assert "i" in run(WIDE, step).columns
+    for known in (None, Known(("i",), False)):
+        line = step_words(step, known)
+        assert "removed" not in line and "keeps " in line and line.endswith("beside them"), line
+
+
+def test_an_index_written_as_a_pattern_is_not_listed_as_removed():
+    line = step_words(S("polars_unpivot", on=["p"], index=["^i$"]), Known(("i", "p", "q"), True))
+    assert "removes" not in line, line

@@ -35,6 +35,7 @@ class Known:
     names: Tuple[str, ...]
     complete: bool
     joined: Optional["Known"] = None
+    no_nan: frozenset = frozenset()                  # the names that cannot hold NaN (their type is told and is not a decimal number)
 
 
 class _Words:
@@ -153,7 +154,10 @@ def _filter(step: Mapping, w: _Words) -> str:
         test = f"{_COMPARE[op]} {w.value(value)}"
     na = step.get("na")
     empty = f"; {no_value_words(na, column)}" if na in ("keep", "remove") else ""
-    return f"Keeps rows where {column} {test}{empty}"
+    # Polars orders NaN above every number and unequal to every value, so these keep it
+    nan = op in ("gt", "ge", "ne", "not_in") and not (w.known is not None and step.get("column") in w.known.no_nan)
+    kept = "; values that are not a number (NaN) are kept too" if nan else ""
+    return f"Keeps rows where {column} {test}{empty}{kept}"
 
 
 def _remove(step: Mapping, w: _Words) -> str:
@@ -232,8 +236,8 @@ def _slice(step: Mapping, w: _Words) -> str:
     if length is None:
         return "Keeps every row" if offset == 0 else f"Removes the first {offset} {_rows(offset)}"
     if offset == 0:
-        return f"Keeps the first {length} {_rows(length)}"
-    return f"Keeps {length} {_rows(length)} after the first {offset}"
+        return f"Keeps up to {length} {_rows(length)} from the start"
+    return f"Keeps up to {length} {_rows(length)} after the first {offset}"
 
 
 def _gather(step: Mapping, w: _Words) -> str:
@@ -333,7 +337,7 @@ def _split(step: Mapping, w: _Words) -> str:
 
 def _strip(step: Mapping, w: _Words) -> str:
     characters = step.get("characters")
-    return "removes spaces at both ends" if characters is None else f"removes the characters of {w.quoted(characters)} at both ends"
+    return "removes spaces, tabs and line ends at both ends" if characters is None else f"removes the characters of {w.quoted(characters)} at both ends"
 
 
 def _cum(what: str) -> Callable[[Mapping, _Words], str]:
@@ -448,7 +452,7 @@ def _rolling(step: Mapping, w: _Words) -> str:
 
 def _others(w: _Words, stay: Sequence[str]) -> str:
     """What happens to the columns a reshaping step does not name: they are removed."""
-    if w.known is not None and w.known.complete:
+    if w.known is not None and w.known.complete and not any(is_pattern(n) or n == "*" for n in stay):
         gone = [n for n in w.known.names if n not in stay]
         return f"; removes the columns {w.listed(gone)}" if gone else ""
     return "; other columns are removed"
@@ -472,7 +476,11 @@ def _unpivot(step: Mapping, w: _Words) -> str:
     into = f"into {w.value(step.get('variable_name') or 'variable')} and {w.value(step.get('value_name') or 'value')}"
     if on is None:
         return f"Stacks every column except {w.columns(index)} {into}" if index is not None else f"Stacks every column {into}"
-    return f"Stacks columns {w.columns(on)} {into}{_others(w, [str(c) for c in _as_list(on) + _as_list(index)])}"
+    stay = [str(c) for c in _as_list(on) + _as_list(index)]
+    certain = w.known is not None and w.known.complete and not any(is_pattern(c) or c == "*" for c in stay)
+    if index is not None and _as_list(index) and not certain:
+        return f"Stacks columns {w.columns(on)} {into}; keeps {w.columns(index)} beside them"
+    return f"Stacks columns {w.columns(on)} {into}{_others(w, stay)}"
 
 
 def _describe(step: Mapping, w: _Words) -> str:

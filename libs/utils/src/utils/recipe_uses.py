@@ -95,9 +95,9 @@ def formula_refs(text: str) -> Tuple[Set[str], Set[str], bool, List[str]]:
                 loose.add(node.value)
             return
         if isinstance(node, ast.Attribute):
-            chain = _chain(node)
-            if len(chain) >= 3 and chain[0] == "pl" and chain[1] == "col":
-                certain.add(chain[2])                                            # pl.col.name
+            holder = node.value                                                 # pl.col.name, written so: not a method chained on pl.col("x")
+            if isinstance(holder, ast.Attribute) and holder.attr == "col" and isinstance(holder.value, ast.Name) and holder.value.id == "pl":
+                certain.add(node.attr)
             walk(node.value, value)
             return
         if isinstance(node, ast.Compare):
@@ -168,13 +168,17 @@ class PlaceReader:
 class _Table:
     """The columns at one point: name to column identity. `open`: there may be columns the recipe does not name."""
 
-    def __init__(self, names: Optional[Mapping[str, int]] = None, open_: bool = False, suffixed: Sequence = ()) -> None:
+    def __init__(self, names: Optional[Mapping[str, int]] = None, open_: bool = False, suffixed: Sequence = (), no_nan: Iterable[str] = ()) -> None:
         self.names: Dict[str, int] = dict(names or {})
         self.open = open_
         self.suffixed: List[Tuple[str, "_Table"]] = list(suffixed)          # (suffix, right table) of the joins whose clashes the recipe cannot tell
+        self.no_nan: Set[str] = set(no_nan)                                 # names whose declared type cannot hold NaN and that no step has written
 
     def copy(self) -> "_Table":
-        return _Table(self.names, self.open, self.suffixed)
+        return _Table(self.names, self.open, self.suffixed, self.no_nan)
+
+    def known(self, joined: Optional[Known] = None) -> Known:
+        return Known(tuple(self.names), not self.open, joined, frozenset(self.no_nan))
 
 
 def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys: Sequence[str]) -> Tuple[Set[str], Set[str]]:
@@ -192,6 +196,12 @@ def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys:
     if how == "right":
         return set(left_keys), set()
     return set(), set(right_keys)
+
+
+def _plain_names(value) -> Tuple[str, ...]:
+    """The names a step lists, when each is a name as written; () for a pattern or another form."""
+    names = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    return tuple(names) if all(isinstance(n, str) and n != "*" and not is_pattern(n) for n in names) else ()
 
 
 class RecipeUses:
@@ -277,7 +287,7 @@ class RecipeUses:
         scope = node.table or node.name
         facts = self._facts.setdefault(node_id, [])
         for number, step in enumerate(node.steps, start=1):
-            facts.append(Known(tuple(table.names), not table.open, self._joined(step)))
+            facts.append(table.known(self._joined(step)))
             if isinstance(step, Mapping):
                 table = self._step(node_id, scope, number, step, table)
         if node.kind == "T1":
@@ -288,7 +298,7 @@ class RecipeUses:
         """The columns of the table a join brings in, for a table of the data only: the names of a joined table may miss the key copy a full join keeps."""
         other = step.get("right_ingredient") if isinstance(step, Mapping) else None
         right = self._end.get(f"T1:{other}") if isinstance(other, str) and other in recipe_tiers.schema_bodies(self.raw) else None
-        return None if right is None else Known(tuple(right.names), not right.open)
+        return None if right is None else right.known()
 
     def _source(self, table_id: str) -> _Table:
         body = recipe_tiers.schema_bodies(self.raw).get(table_id) or {}
@@ -296,6 +306,9 @@ class RecipeUses:
         table = _Table(open_=not (isinstance(fields, Mapping) and fields))
         for name in (fields if isinstance(fields, Mapping) else []):
             table.names[str(name)] = self._new(str(name))
+            kind = fields[name].get("type") if isinstance(fields[name], Mapping) else None
+            if isinstance(kind, str) and not kind.startswith("Float"):
+                table.no_nan.add(str(name))
         completion = body.get("completion")
         marker = completion.get("marker") if isinstance(completion, Mapping) else None
         if isinstance(marker, str) and marker not in table.names:
@@ -347,7 +360,33 @@ class RecipeUses:
                     self._use(old, Use(node_id, number, action, WRITTEN, name))
         if flow.lost:
             after.open = True
+        if action in (action_names.UNPIVOT, action_names.PIVOT):
+            self._reshaped(scope, step, action, table, after)
+        if action in join_keys.ROW_STEPS or action in (action_names.DROP, action_names.SELECT, action_names.RENAME, action_names.WITH_COLUMNS):
+            after.no_nan = {new for old, new in flow.renamed if old in table.no_nan} | (after.no_nan - set(flow.made) - {new for _, new in flow.renamed})
+        elif action == action_names.CAST and not written and _plain_names(step.get("columns")):
+            for name in _plain_names(step.get("columns")):
+                after.no_nan.discard(name)
+                if isinstance(step.get("dtype"), str) and not step["dtype"].startswith("Float"):
+                    after.no_nan.add(name)
+        else:
+            after.no_nan = set()                                               # any other step may write decimal numbers where there were none
         return after
+
+    def _reshaped(self, scope: str, step: Mapping, action: str, table: _Table, after: _Table) -> None:
+        """The columns a pivot or an unpivot certainly takes away. An unpivot leaves its index columns and the two it makes, nothing else; a pivot
+        with an index leaves the index columns and columns whose names come from the data."""
+        index = step.get("index")
+        if index is None and action == action_names.PIVOT:
+            return                                                             # every column that is neither `on` nor `values` stays
+        texts = [] if index is None else [index] if isinstance(index, str) else [t for t in index if isinstance(t, str)]
+        stays = [n for t in texts for n in (_taken(t, table.names) if is_pattern(t) else (t,))]
+        made = [str(step.get("variable_name") or "variable"), str(step.get("value_name") or "value")] if action == action_names.UNPIVOT else []
+        kept = {n: self._get(table, scope, n) for n in stays}
+        kept.update({n: after.names[n] if n in after.names else self._new(n) for n in made})
+        after.names = kept
+        if action == action_names.UNPIVOT:
+            after.open = table.open and any(is_pattern(t) for t in texts)
 
     def _reads(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> None:
         """Every column of `table` the step reads, recorded."""
@@ -421,12 +460,16 @@ class RecipeUses:
         gone_left, gone_right = _keys_dropped(step, how, left_keys, right_keys)
         for name in gone_left:
             after.names.pop(name, None)
+            after.no_nan.discard(name)
         for name, ident in right.names.items():
             if name in gone_right:
                 continue
             target = name + suffix if name in after.names else name
             after.names[target] = ident
             self._named.setdefault(target, set()).add(ident)
+            after.no_nan.discard(target)
+            if name in right.no_nan:                                           # a join brings a column with its type
+                after.no_nan.add(target)
         if right.open:
             after.open = True
         if table.open:
