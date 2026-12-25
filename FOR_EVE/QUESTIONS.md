@@ -1387,6 +1387,62 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **526 (2026-12-24) Before the next release.** Her order: a thorough security check is done before a new release is made, so that the app can be as closed off from the network as possible. READING, flagged: "airgap" means that the app, as far as it can, opens no connection out and accepts none from elsewhere than the user's own computer; what stays connected (for example the Claude helper, when switched on) is listed for her.
 
+**527 (2026-12-25) Recipe contact, and the cgMLST example data.** No issue form for recipe problems is made: the shipped recipes are only examples, and recipes are written independently of the app. New invented example data is made for the cgMLST recipe: one dataset of 50 samples.
+
+**528 (2026-12-25) Demo recipe, the base of the plasmid and multidrug figures (coordinator 81).** Her answer: A, these tables start from the table with one line per tested sample, so that n does not fall when hits are removed. This is explained, also in the recipe guide. READING, flagged: the explanation covers where to remove hits (removing them at a later, joined table still lowers n), that the list of samples is taken as the samples tested for plasmids and resistance, and what "no plasmid hit" can mean. A warning in the app is not decided.
+
+**529 (2026-12-25) The old before-and-after comparison (coordinator 58), and a limit to state.** Her answer: A, applied to cgMLST as well: the comparison ends for the recipes whose data change and stays for the others. She adds that it is a limit to make clear: a person who modifies a recipe must understand it for it to give correct results; the percentage in item 528 is a good example. READING, flagged: this goes into the known limits and into the advice for recipe makers.
+
+**530 (2026-12-25) The new demo opens more slowly (coordinator 76).** Her answer: A, accepted as it is. Drawing figures in the background is not ordered; it stays on the list of things to consider later.
+
+**531 (2026-12-25) Rounding in figure labels (coordinator 77).** Her answer: one decimal (12.5 %), and the rounding is decided in the recipe, otherwise it is a hidden choice. Then A: the recipe writes both the number of decimals and the rule for an exact half (away from zero). READING, flagged: the confidence interval numbers of the same labels also get one decimal; a sentence in the advice for recipe makers says to write both.
+
+**532 (2026-12-25) The grey column of the two heatmaps (coordinator 80).** Her answer: A, no frames in that column.
+
+**533 (2026-12-25) Figure captions and remarks outside the picture (her idea).** Her decision: the figure stays clean, ready for publication. The remarks are shown with the figure in the app, visibly, and written under the same figure in the exported report. Each exported figure also gets a small text file with them beside it. A user who copies a picture alone, for example into an e-mail, is responsible for copying the text; the app is responsible for keeping it close to the figure and visible. READING, flagged: "clean" removes the explanatory remarks from the picture, not its title, axis names and legend; "visible" means shown without unfolding; it applies to every recipe; it is built as a task of its own after the demo merge.
+
+**534 (2026-12-25) The Claude helper in BLUEPRINT and rows of data (coordinator 83).** Her answer: B, she goes back to the earlier decision: rows may be sent when the user is asked and says yes; the responsibility is then the user's. A warning in red is added under the question, in the sense of "do not send confidential data". This changes the point of item 498 that Claude sees no data values: it sees none without the user's yes. READING, flagged: the button stays, the exact rows are shown before the yes (as built), and the screen and the documentation no longer promise that rows are never sent.
+
+**535 (2026-12-25) The Claude helper, a sheet line and the recipe that no longer agree (coordinator 84, point 1).** Her answer: neither of the two proposals (send it marked, or hold it back). The note and the recipe belong to one chain of consequences: when one changes, the other has to change. Claude must keep them consistent: it asks what to do, or it makes the changes that belong to the chain. Marking a line as out of date is not enough. READING, flagged: Claude's changes are shown as a proposal and nothing changes without Apply, the sheet lines included; it holds in both directions; after a change made by hand in the forms, Claude raises it at the next question.
+
+**536 (2026-12-25) Chains of consequences in a recipe.** Her order: a short design is made. It is as automatic as possible and has a way to add what was missed before. She expects Claude, with its reasoning, to find associations and chains of consequences itself. The starting points discussed: values written once in the recipe and reused (also in the texts under figures), links computed by the app, links declared by a person, checks that the two agree; Claude proposes the changes and nothing changes without Apply.
+
+**537 (2026-12-25) The Claude helper and the recipe guide (coordinator 84, point 2).** Her answer: B, the guide is sent with a question when the user ticks a box; after a change of the recipe the app reminds the user that the guide may need checking.
+
+**538 (2026-12-25) The Claude helper and the length of the conversation (coordinator 84, point 3).** Her answer: C, the last exchanges are sent, and before an exchange drops out Claude proposes a sheet line for any choice in it that is not there yet. She compares it with the compaction of context in Claude Code. READING, flagged: the number of exchanges starts at 6 and is changed after the first measurements; the full conversation stays saved in the session.
+
+**539 (2026-12-25) The Claude helper, the test after Apply (coordinator 84, point 4).** Her answer: A, the test starts by itself in the background, with a Stop button.
+
+**540 (2026-12-25) The Claude helper and the full error message (coordinator 84, point 5).** Her answer: B, the app sends a short sentence, and a button "send this message" shows the full text first, with the red warning, and sends it only after a yes.
+
+**541 (2026-12-25) The Claude helper and the names it sends (coordinator 84, point 6).** Her answer: C, the list of names is shown at the first question of a session and again when there are new names; the screen for a new recipe says that the table name comes from the file name. READING, flagged: C includes the addition proposed with it: every name not shown before is shown, also a column created by a step of the recipe, not only a table added from a file.
+
+**542 (2026-12-25) The Claude helper, when the model choice is added (coordinator 84, point 7).** Her answer: B, the choice of the model in the app is built now with the rest of the helper. It states plainly that larger models cost more.
+
+**543 (2026-12-25) Figure remarks, where the recipe writer puts them (coordinator 88, choice 1).** Her answer: A, a new key `remarks` on the figure, a list of short sentences.
+
+**544 (2026-12-25) Figure remarks, texts that explain colours (coordinator 88, choice 2).** Her answer: A, the colours get a legend inside the picture. She sees the figures afterwards.
+
+**545 (2026-12-25) Figure remarks, numbers in them (coordinator 88, choice 3).** Her answer: C. For now a remark holds only sentences that stay true, the app adds the lines about audit steps and warnings, and counts stay calculated on the figure; numbers filled in by the app are taken into the design of values written once (item 536). An advice in BLUEPRINT for a number in a remark is not decided.
+
+**546 (2026-12-25) Figure remarks, a caption field as well (coordinator 88, choice 4).** Her answer: besides `remarks`, a figure also has a caption field in the recipe, so that a caption is ready and is exported with the figure, and can be reused by users as a template. Both are allowed, and BLUEPRINT advises. READING, flagged: the caption is the text for a publication, the remarks say how to read the figure; both stand outside the picture, under it in HOME and in the report and in the file beside the exported picture. Whether the old in-picture caption setting stays allowed with an advice is to be confirmed.
+
+**547 (2026-12-25) Figure captions, the in-picture caption of the plot library (coordinator 88, choice 4, confirmed).** Her answer: A. The new caption field is `figure_caption` and stands outside the picture; the plot library's own `caption` setting, which draws inside the picture, stays allowed and BLUEPRINT advises to use `figure_caption`. The name of the remarks key is being settled.
+
+**548 (2026-12-25) Figure remarks, the name of the key.** Her answer: `figure_remarks`, beside `figure_caption` (changes the name `remarks` of item 543).
+
+**549 (2026-12-25) Figure remarks, the text file beside an exported picture (coordinator 88, choice 5).** Her answer: A, the file holds each audit step that changes the figure with its reason and what it removed. The app is responsible for providing the information; the user is responsible for what is sent on.
+
+**550 (2026-12-25) Figure remarks, the sentence about rows that are not drawn (coordinator 88, choice 6).** Her answer: the app adds the sentence itself with the other remarks, with the current number, without any change of the recipe; in the Gallery it stands under the picture and its number is kept in the record the preview script already writes (no new file). Changes item 262 point 4 for the Gallery (sentence inside the picture).
+
+**551 (2026-12-25) The growing number of files.** A clean-up of the large base of files is needed and is part of the hygiene tasks.
+
+**552 (2026-12-25) Chains of consequences, a limit written once (coordinator 91, choice 1).** Her answer: not now; the values written once in a recipe (named values, per recipe) are a later task, and the coordinator finds the best moment for it.
+
+**553 (2026-12-25) Chains of consequences, column names inside formulas (coordinator 91, choice 2).** Her answer: A, the "used in" list of BLUEPRINT also reads the names inside formulas and marks them. HOME stays as decided in item 284.7.
+
+**554 (2026-12-25) Chains of consequences, a connection the app missed (coordinator 91, choice 3).** Her answer: A, it is written on the sheet, not in the recipe. The app checks, when a recipe is made, whether connections are possible within it, without anything having to be written in the recipe.
+
 
 
 
