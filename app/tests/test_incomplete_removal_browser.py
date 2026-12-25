@@ -43,9 +43,9 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     panel = page.locator("#audit_nodes_tier3")
     expect(panel.locator(".spv-audit-samples")).to_contain_text("samples: 42 before, 41 after", timeout=30_000)
     note = panel.locator(".spv-audit-incomplete")
-    expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
+    expect(note.first).to_contain_text("Removed sample still in 8 figures", timeout=30_000)
     lines = [line for line in note.first.inner_text().split("\n") if line]      # three short parts, each with a bold line; the places are a list
-    assert lines[:2] == ["Removed samples still in 8 figures", "This can be right, for example for quality control."]
+    assert lines[:2] == ["Removed sample still in 8 figures", "This can be right, for example for quality control."]
     assert lines[2] == "The removed samples may still be counted in 2 figures" and len(lines) > 5
     assert "To remove them there too, start at T1: FastP; T1: Quast and 4 more" in lines and "Look at 4 figures" in lines and "The app cannot tell if they hold the same samples." in lines
     # ResFinder's own steps work over several rows (a flag per sample, a row number) before the place where the removal is written,
@@ -54,7 +54,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     assert not any("do not count" in line or "does not count" in line for line in lines)
     assert note.first.locator("li").count() == 0
     heads = note.first.locator(".spv-audit-incomplete-head")
-    assert heads.all_inner_texts() == ["Removed samples still in 8 figures", "The removed samples may still be counted in 2 figures", "To remove them there too, start at", "Look at 4 figures"]
+    assert heads.all_inner_texts() == ["Removed sample still in 8 figures", "The removed samples may still be counted in 2 figures", "To remove them there too, start at", "Look at 4 figures"]
     assert heads.evaluate_all("els => els.map(e => getComputedStyle(e).fontWeight)") == ["700"] * 4
     expect(note).to_have_count(1)
     expect(panel.locator(".spv-audit-incomplete", has_text="look like one the audit removed")).to_have_count(0)
@@ -71,7 +71,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     expect(full.locator("button.spv-audit-figure")).to_have_count(17)      # 8 that hold rows, 2 counted, 4 to look at, 3 not known
     expect(full).to_contain_text("(1 row of 1 sample)")
     show_place(page, "T1:FastP", keep_chosen=False)
-    expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
+    expect(note.first).to_contain_text("Removed sample still in 8 figures", timeout=30_000)     # 412: no step on this table, and no words of one: it does not vanish with the view
     expect(full.locator("li")).to_have_count(listed)
     expect(full.locator("li").first).to_be_visible()
     # and stays closed once she closes it
@@ -88,7 +88,7 @@ def test_the_note_shows_the_figures_and_where_to_act_and_stays_when_the_table_ch
     link.click()
     expect(page.locator(f"#lineage_root .spv-lin-line[data-id='{plot}']")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
     expect(page.locator("#audit_nodes_tier3 h6").first).to_contain_text(name.split(" (")[0], timeout=30_000)
-    expect(note.first).to_contain_text("Removed samples still in 8 figures", timeout=30_000)
+    expect(note.first).to_contain_text("Removed sample still in 8 figures", timeout=30_000)
     note.first.locator("button.spv-audit-figure").nth(1).focus()      # the second one opens from the keyboard
     page.keyboard.press("Enter")
     other = note.first.locator("button.spv-audit-figure").nth(1).get_attribute("data-place")

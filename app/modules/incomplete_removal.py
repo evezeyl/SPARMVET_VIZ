@@ -51,7 +51,7 @@ Consumed by: app/handlers/home_theater.py (`_incomplete_at`); app/handlers/audit
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import polars as pl
@@ -100,6 +100,7 @@ class FigureRows:
     rows: int
     samples: Optional[int]
     empty: int = 0
+    first_ids: Tuple[str, ...] = field(default=(), compare=False)      # up to two ids of those samples: tells one sample from several over the figures
 
 
 @dataclass(frozen=True)
@@ -284,6 +285,7 @@ class _Matching:
     rows: int
     samples: Optional[int]
     empty: int
+    first_ids: Tuple[str, ...] = ()
 
 
 class _NotJudged(Exception):
@@ -310,16 +312,17 @@ def _matching(read: Callable[[], Any], params: Dict[str, Any], column: str, id_c
             return _Matching(0, None, 0)
         nothing = pl.col(column).is_null()
         empty = int(before.filter(nothing).select(pl.len()).collect().item()) - int(kept.filter(nothing).select(pl.len()).collect().item())
-        samples = None
+        samples, first_ids = None, ()
         usable = [c for c in id_columns if c in names]
         if usable:                       # the samples the removed rows belong to: the ids whose number of rows goes down
             def per_id(lazy: Any, label: str) -> Any:
                 return lazy.select(pl.col(usable[0]).cast(pl.String).alias("_id")).drop_nulls().group_by("_id").len(label)
             joined = per_id(before, "_before").join(per_id(kept, "_after"), on="_id", how="left")
-            samples = int(joined.filter(pl.col("_after").is_null() | (pl.col("_after") < pl.col("_before"))).select(pl.len()).collect().item())
+            gone = joined.filter(pl.col("_after").is_null() | (pl.col("_after") < pl.col("_before"))).select("_id").collect()
+            samples, first_ids = gone.height, tuple(gone["_id"].head(2).to_list())
     except (FilterValueError, pl.exceptions.PolarsError):
         raise _NotJudged(NOT_FIT) from None
-    return _Matching(rows, samples, empty)
+    return _Matching(rows, samples, empty, first_ids)
 
 
 def _same_name(read: Callable[[], Any], called: Sequence[str], faults: Tuple[type, ...], unread: List[bool]) -> Optional[str]:
@@ -512,7 +515,7 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
                     not_checked.append(NotChecked(plot, told.why))
                 continue
             if found.rows:
-                holds.append(FigureRows(plot, column, found.rows, found.samples, found.empty))
+                holds.append(FigureRows(plot, column, found.rows, found.samples, found.empty, found.first_ids))
             else:
                 clean += 1
         counted, totals_clean, unknown = _totals(graph, followed, called, without, params, place_table, id_columns, faults, condition.written, unread)
@@ -624,10 +627,13 @@ def _not_checked_parts(item: Condition, figure_name: Callable[[str], str]) -> Tu
     return tuple(parts)
 
 
-def _still_head(figures: int, on_id: bool) -> str:
-    """The head of the box: what is still there, then in how many figures. "samples" is the word of the samples line of the panel; a condition on another column removes rows, not samples."""
-    word = "sample" if on_id else "row"
-    return f"Removed {word}{'s' if figures != 1 else ''} still in {_plural(figures, 'figure')}"
+def _still_head(holds: Sequence[FigureRows], on_id: bool) -> str:
+    """The head of the box: what is still there, then in how many figures. "samples" is the word of the samples line of the panel; a condition on another column removes rows, not samples. One or
+    several follows the number of samples (or rows) still there, never the number of figures: several when a figure holds several, or the figures hold different ones."""
+    several = len({i for f in holds for i in f.first_ids}) > 1 if on_id else False
+    several = several or any((f.samples if on_id and f.samples is not None else f.rows) > 1 for f in holds)
+    figures = len({f.plot for f in holds})
+    return f"Removed {'sample' if on_id else 'row'}{'s' if several else ''} still in {_plural(figures, 'figure')}"
 
 
 def _holding_block(item: Condition, title: str, figure_name: Callable[[str], str], place_name: Callable[[str], str]) -> Block:
@@ -636,7 +642,7 @@ def _holding_block(item: Condition, title: str, figure_name: Callable[[str], str
     first = (RIGHT_SENTENCE,) + (() if item.places else no_place)
     parts: List[Part] = []
     if item.holds:
-        parts.append(Part(_still_head(len(item.holds), item.on_id), first))
+        parts.append(Part(_still_head(item.holds, item.on_id), first))
     if item.counted:
         part = _counted_part(item, figure_name)
         parts.append(part if item.holds else replace(part, lines=first))
@@ -684,7 +690,7 @@ def _title_warnings(conditions: Sequence[Condition], lookalikes: str) -> Tuple[s
     on_id = all(c.on_id for c in conditions if c.holds or c.counted)
     out: List[str] = []
     if holds:
-        out.append(_still_head(len(holds), on_id) + (f"; may still be counted in {len(counted)} other{'s' if len(counted) != 1 else ''}" if counted else ""))
+        out.append(_still_head([f for c in conditions for f in c.holds], on_id) + (f"; may still be counted in {len(counted)} other{'s' if len(counted) != 1 else ''}" if counted else ""))
     elif counted:
         out.append(f"Removed {'samples' if on_id else 'rows'} may still be counted in {_plural(len(counted), 'figure')}")
     if any(c.skipped or c.not_checked or c.unknown or not (c.holds or c.counted or c.clean or c.totals_clean) for c in conditions):

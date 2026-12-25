@@ -120,7 +120,7 @@ def _condition(holds=(), counted=(), **more):
 
 def test_the_title_of_the_samples_gives_both_numbers_and_never_counts_a_figure_twice():
     note = removal.note_of([_condition(holds=("P1", "P2"), counted=("P2", "P3"))], None, str, str)
-    assert note.warnings == ("Removed samples still in 2 figures; may still be counted in 1 other",)
+    assert note.warnings == ("Removed sample still in 2 figures; may still be counted in 1 other",)
     assert removal.note_of([_condition(counted=("P3",))], None, str, str).warnings == ("Removed samples may still be counted in 1 figure",)
     assert removal.note_of([_condition(clean=2)], None, str, str).warnings == ()
     assert removal.note_of([_condition(holds=("P1",), not_checked=(removal.NotChecked("P4", removal.NOT_READ),))], None, str, str).warnings == (
