@@ -110,8 +110,8 @@ log or a one-off review, not a check. How to run the checks and handle a report:
 |---|---|---|
 | `audit_deps` | a load-bearing Python file with no `@deps` block | `scripts/audit_deps_verify.py` |
 | `audit_cross_lib` | a domain library that imports another one | `scripts/audit_cross_lib.py` |
-| `audit_recipe_check` (earlier: manifest and recipe structure, coherence) | a shipped recipe that does not assemble, or breaks the recipe format (actions, components, join keys, columns) | `scripts/audit_recipe_check.py` |
-| `audit_templates_weekly` (earlier: templates, persona consistency) | an app features file that lacks a flag or breaks a cascade rule | `scripts/audit_app_features_flags.py` |
+| `audit_recipe_check` | a shipped recipe that does not assemble, or breaks the recipe format (actions, components, join keys, columns) | `scripts/audit_recipe_check.py` |
+| `audit_templates_weekly` | an app features file that lacks a flag or breaks a cascade rule | `scripts/audit_app_features_flags.py` |
 | `audit_css_style` | a colour, font size or corner outside the style rule | `scripts/audit_css_style.py` |
 | `audit_hardcoded_config` | a machine path, a read of a location past the bootloader, a decision on an app features name | `scripts/audit_hardcoded_config.py` |
 | `audit_palette` | a palette registry that cannot be read, or that hides a built-in palette | `scripts/audit_palette_registry.py` |
