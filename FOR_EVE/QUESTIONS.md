@@ -1403,6 +1403,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **534 (2026-12-25) The Claude helper in BLUEPRINT and rows of data (coordinator 83).** Her answer: B, she goes back to the earlier decision: rows may be sent when the user is asked and says yes; the responsibility is then the user's. A warning in red is added under the question, in the sense of "do not send confidential data". This changes the point of item 498 that Claude sees no data values: it sees none without the user's yes. READING, flagged: the button stays, the exact rows are shown before the yes (as built), and the screen and the documentation no longer promise that rows are never sent.
 
+**535 (2026-12-25) The Claude helper, a sheet line and the recipe that no longer agree (coordinator 84, point 1).** Her answer: neither of the two proposals (send it marked, or hold it back). The note and the recipe belong to one chain of consequences: when one changes, the other has to change. Claude must keep them consistent: it asks what to do, or it makes the changes that belong to the chain. Marking a line as out of date is not enough. READING, flagged: Claude's changes are shown as a proposal and nothing changes without Apply, the sheet lines included; it holds in both directions; after a change made by hand in the forms, Claude raises it at the next question.
+
 
 
 
