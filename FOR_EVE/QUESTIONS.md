@@ -1469,6 +1469,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **567 (2026-12-25) A category left out by limits (coordinator 66, choice 3).** Her answer: A, refused, naming the missing category, together with a rule of good practice: the list of categories is not fixed unless it is needed, so that tables and figures adapt to data that are not in the examples. Her point: such good practices are followed when recipes are built, and the Claude helper takes them into account too.
 
+**568 (2026-12-25) Sums past a limit by rounding only (coordinator 66, choice 4).** Her answer: B, a difference of the size of computer rounding counts as on the limit and the figure is drawn. READING, flagged: a real excess (for example 100.1) stays refused, and the size treated as rounding is written in the documentation.
+
 
 
 
