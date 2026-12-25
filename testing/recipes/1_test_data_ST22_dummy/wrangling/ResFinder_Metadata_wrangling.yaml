@@ -32,7 +32,7 @@ steps:
 
   # Predicted multidrug resistance (from genes; Eve, 2026-11-29 and 2026-12-24): a sample is predicted multidrug-resistant when its detected hits predict
   # resistance in AT LEAST 3 antimicrobial categories (adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on
-  # measured resistance; it replaces "more than one distinct phenotype", D-0172). The category of a drug, and whether it is an antimicrobial or a biocide,
+  # measured resistance; it replaces "more than one distinct phenotype"). The category of a drug, and whether it is an antimicrobial or a biocide,
   # are those of the reference table (config/references/amr_phenotypes/README.md); a biocide is never counted. A gene predicts resistance, it does not prove it.
   # One cell of `predicted_phenotype` can name several drugs, separated by a comma with or without spaces ("drug a, drug b"): every drug is looked up on a line of its own, and the lines of a hit are put
   # together again below, so the table keeps one line per hit (the same split as in ResFinder_gene_kinds).

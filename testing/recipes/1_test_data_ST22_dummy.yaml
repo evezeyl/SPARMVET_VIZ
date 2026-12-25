@@ -5,7 +5,7 @@ plot_engine: python-plotnine
 info:
   ui_label: ST22 Dummy Dataset
   contact: "Eve (see the issue tracker of the project)"
-  subtitle: E. coli ST22 — AMR & Virulence Research (demo)   # optional free key: the Info panel shows it; the HOME banner does not (D-0482)
+  subtitle: E. coli ST22 — AMR & Virulence Research (demo)   # optional free key: the Info panel shows it; the HOME banner does not
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
@@ -146,8 +146,8 @@ data_schemas:
     tier1: !include '1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml'
 
   # The two QA canaries below are made from the metadata file alone. A recipe does not start a joined table from the metadata, so they are tables of
-  # their own (data schemas on the same file as the metadata, D-0610): the file is read a second time under another name, and each table has
-  # its own marker. The plots that read them keep their `target_dataset`.
+  # their own (data schemas on the same file as the metadata): the file is read a second time under another name, and each table has
+  # its own marker. The plots that read them name them after `from:`.
   QA_year_types:
     ui_label: "QA year types"
     description: QA canary - year as a number and as a label without ".0". A table of its own on the metadata file (no join).
@@ -255,7 +255,7 @@ joins:
         from: hits_by_gene_count
         steps:
         # a sample with no antimicrobial resistance gene (no ResFinder line, all hits below the thresholds, or only disinfectant genes) has no gene: its tile
-        # sits under the category "no AMR gene" on the gene axis, not under an empty gene (D-0623, D-0788).
+        # sits under the category "no AMR gene" on the gene axis, not under an empty gene.
         # Only this plot's table changes: the tables it is read from (and their status "no hit") stay as they are.
         - action: polars_fill_null
           columns: [gene]

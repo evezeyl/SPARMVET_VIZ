@@ -2,7 +2,7 @@ steps:
   # RELATIONAL ANCHOR: Master Cross-Dataset Integration
   # Purpose: Create a "Wide" Anchor table with metadata + MLST + Virulence. The resistance genes are not in it (their figures read ResFinder).
   # The table starts from an original data table (FastP: one line per sample) and the metadata is brought in by a left join, so every
-  # line of the data stays (the recipe does not start from the metadata, D-0586).
+  # line of the data stays (the recipe does not start from the metadata).
 
   - action: polars_join
     right_ingredient: metadata_schema
