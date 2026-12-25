@@ -1519,6 +1519,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **592 (2026-12-25) Code that nothing uses (coordinator 79, part 3). Question 79 is complete.** Her answer: remove it once, after the current fixes are done and before preparing a release. [Reading of the questions session, flagged: each removal is checked, since some names only look unused; the removal is a commit of its own.]
 
+**593 (2026-12-25) Import bundle where there is no Session panel (coordinator 89, part 1).** Her answer: A, the import is switched off in the simple exploration setup (`pipeline-exploration-simple`), as in the demo setups. [Reading of the questions session, flagged: the session zip import of that setup is switched off too, its control being on the missing panel; the tables that list the flags are updated.]
+
 
 
 
