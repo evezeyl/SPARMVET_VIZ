@@ -91,7 +91,7 @@ def action_step_complete(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame
     columns, marker = clean["columns"], clean.get("new_column")
     names = lf.collect_schema().names()
     _refuse_columns_that_cannot_be_completed(columns, marker, names)
-    step_rows.check_combinations(lf, columns)
+    lf = step_rows.guard_combinations(lf, columns)
     grid = None                                  # every combination of the values present; an empty value is not a value
     for column in columns:
         values = lf.select(column).drop_nulls().unique().sort(column)

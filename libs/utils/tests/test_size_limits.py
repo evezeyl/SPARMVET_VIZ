@@ -94,3 +94,12 @@ def test_a_list_that_tells_a_smaller_size_within_the_limit_is_read_to_the_end(tm
 def test_another_compression_is_refused_not_counted(tmp_path):
     with pytest.raises(zipfile.BadZipFile, match="part0.xml"):
         unpacks_to_more_than(_zip(tmp_path / "a.zip", [10], zipfile.ZIP_BZIP2), 1000)
+
+
+def test_an_error_marked_whole_is_not_cut_by_the_build():
+    from utils.build_failure import short_engine_text
+
+    error = ValueError("x" * 600)
+    assert len(short_engine_text(error)) <= 404
+    error.whole_text = True
+    assert short_engine_text(error) == "x" * 600

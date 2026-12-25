@@ -41,8 +41,10 @@ def engine_text_without_plan(text: str, limit: int = 400) -> str:
 
 
 def short_engine_text(error: BaseException, limit: int = 400) -> str:
-    """The engine's own sentence without its plan, one line, at most `limit` characters."""
-    return engine_text_without_plan(str(error), limit)
+    """The engine's own sentence without its plan, one line, at most `limit` characters; an error marked `whole_text` (a sentence of the app that ends with
+    what to do) is not cut."""
+    text = str(error)
+    return engine_text_without_plan(text, len(text) if getattr(error, "whole_text", False) else limit)
 
 
 def computed_failure(lf: pl.LazyFrame) -> Optional[BaseException]:

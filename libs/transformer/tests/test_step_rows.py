@@ -48,10 +48,10 @@ def test_a_join_is_counted_as_polars_makes_it(how, rows):
 def test_a_cross_join_is_counted_as_every_line_with_every_line():
     """Asked of the check itself: `polars_join` wants `on` or `left_on` today, so a recipe cannot write `how: cross`."""
     with size_limits.using(max_step_rows=30):
-        step_rows.check_join(A.head(5), B, {"how": "cross"}, None, "B")
+        step_rows.guard_join(A.head(5), B, {"how": "cross"}, None, "B").collect()
     with size_limits.using(max_step_rows=29):
-        with pytest.raises(TransformationError, match="every line of the table at this step with the table 'B' would make 30 lines"):
-            step_rows.check_join(A, B, {"how": "cross"}, None, "B")
+        with pytest.raises(TransformationError, match="Joining every line of the table at this step with the table 'B' would make 30 lines"):
+            step_rows.guard_join(A, B, {"how": "cross"}, None, "B").collect()
 
 
 def test_keys_of_two_names_and_missing_values_as_polars_makes_them():
@@ -78,7 +78,7 @@ def test_a_join_of_tables_without_lines():
     with size_limits.using(max_step_rows=1):
         assert join("inner", A.head(0)).height == 0
         assert join("inner", right=B.head(0)).height == 0
-        step_rows.check_join(A, B.head(0), {"how": "cross"}, None, "B")
+        step_rows.guard_join(A, B.head(0), {"how": "cross"}, None, "B").collect()
 
 
 def test_a_join_whose_table_cannot_be_run_fails_with_its_own_words():
@@ -117,7 +117,7 @@ def test_the_combinations_are_counted_from_the_numbers_of_values():
         with pytest.raises(TransformationError) as caught:
             run("step_complete", table, columns=["s", "g"])
     said = str(caught.value)
-    assert "completing the combinations (3 values of 's' x 2 values of 'g') would make 6 lines" in said and "at most 5 lines" in said
+    assert "Completing the combinations (3 values of 's' x 2 values of 'g') would make 6 lines" in said and "at most 5 lines" in said
 
 
 def test_an_empty_column_makes_no_combination():
@@ -132,18 +132,35 @@ def test_a_table_that_already_has_all_combinations_does_not_grow():
         assert run("step_complete", table, columns=["s", "g"]).height == 4
 
 
-def test_the_step_in_a_tier_says_the_same_words():
+def test_the_refusal_is_told_when_the_table_is_computed_as_any_failing_step():
+    """It is an error of Polars too, so that the build looks for the step it came from."""
     table = pl.LazyFrame({"s": ["a", "b", "c"], "g": ["x", "y", "x"]})
     with size_limits.using(max_step_rows=5):
-        with pytest.raises(TransformationError) as caught:
-            DataWrangler().run(table, [{"action": "step_complete", "columns": ["s", "g"]}])
-    said = str(caught.value)
-    assert said.startswith("step 1 ('step_complete') failed: completing the combinations") and "size_limits.max_step_rows" in said
+        plan = DataWrangler().run(table, [{"action": "step_complete", "columns": ["s", "g"]}])
+        with pytest.raises(pl.exceptions.PolarsError) as caught:
+            plan.collect()
+    assert isinstance(caught.value, TransformationError) and str(caught.value).startswith("Completing the combinations")
+
+
+PLANS = [("polars_join", {"right_ingredient": "B", "__right_df__": B, "on": ["k"], "how": "full", "maintain_order": "left_right"}),
+         ("modif_join_where", {"right_ingredient": "B", "__right_df__": B, "predicates": ["pl.col('x') >= pl.col('y')"]}),
+         ("step_complete", {"columns": ["k", "x"]}),
+         ("polars_unpivot", {"on": ["x"], "index": ["k"]})]
+
+
+@pytest.mark.parametrize("action, spec", PLANS, ids=[action for action, _ in PLANS])
+def test_making_the_plan_reads_nothing(action, spec):
+    """The lineage and the check of a recipe only ask a plan for its columns."""
+    def boom(_):
+        raise AssertionError("the data was read")
+    lazy = A.map_batches(boom, schema={"k": pl.String, "x": pl.Int64})
+    with size_limits.using(max_step_rows=1):
+        get_action_function(action)(lazy, {"action": action, **spec}).collect_schema()
 
 
 def test_explode_counts_the_elements_and_one_line_for_an_empty_list():
     table = pl.LazyFrame({"l": [[1, 2, 3], [], None, [4]]}, schema={"l": pl.List(pl.Int64)})
-    assert "one line for each element of the column 'l'" in under_and_over(6, lambda: run("polars_explode", table, columns=["l"]))
+    assert "One line for each element of the column 'l'" in under_and_over(6, lambda: run("polars_explode", table, columns=["l"]))
 
 
 def test_explode_of_an_array():

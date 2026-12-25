@@ -21,7 +21,6 @@ from app.modules.session_manager import SessionManager
 from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
 from utils.recipe_tiers import plot_table_of
-from blueprint_arch.draft_session import IMPORT_LIMITS as BLUEPRINT_IMPORT_LIMITS
 from utils import size_limits
 from utils.table_keys import load_data_analysis_recipe
 from app.shared.upload_limit import install as install_upload_limit
@@ -124,7 +123,8 @@ def server(input, output, session):
 
     zip_bytes = bootloader.get_session_import_limits().max_zip_bytes
     if bootloader.is_enabled("blueprint_enabled"):
-        zip_bytes = max(zip_bytes, BLUEPRINT_IMPORT_LIMITS.max_zip_bytes)      # BLUEPRINT's import has a limit of its own, and keeps it
+        from app.blueprint.settings import UPLOAD_ZIP_BYTES
+        zip_bytes = max(zip_bytes, UPLOAD_ZIP_BYTES)      # BLUEPRINT's import has a limit of its own, and keeps it
     install_upload_limit(session, zip_bytes=zip_bytes, on_refused=_too_large_upload)
     audit_initials = reactive.Value("")        # the initials typed once per session for the audit log (D-0677: not checked); read by the entry (trial_handlers) and by the removal (audit_stack)
     session_processing_issues = reactive.Value([])  # DIAG-RUNTIME-AUDIT-1: structured PipelineError log

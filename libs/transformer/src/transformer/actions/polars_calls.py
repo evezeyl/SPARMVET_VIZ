@@ -324,9 +324,9 @@ def _frame(action, method, description, example, rules=None, args=None):
         kwargs = _kwargs(spec, target, action)
         pos = [kwargs.pop(name) for name in positional if name in kwargs]
         if method == "explode":
-            step_rows.check_explode(lf, pos[0])
+            lf = step_rows.guard_explode(lf, pos[0])
         elif method == "unpivot":
-            step_rows.check_unpivot(lf, kwargs.get("on"), kwargs.get("index"))
+            lf = step_rows.guard_unpivot(lf, kwargs.get("on"), kwargs.get("index"))
         if method in ("select", "drop"):             # Polars takes the columns as *args; the recipe gives one list
             return getattr(lf, method)(*pos[0], **kwargs)
         return getattr(lf, method)(*pos, **kwargs)
@@ -374,7 +374,7 @@ def _join_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
         raise TransformationError("polars_join needs the resolved right table (__right_df__)", tip="The assembler resolves `right_ingredient`")
     kwargs = _kwargs(clean, pl.LazyFrame.join, "polars_join")
     kwargs.pop("other", None)
-    step_rows.check_join(lf, right, kwargs, spec.get("__left_id__"), spec.get("right_ingredient"))
+    lf = step_rows.guard_join(lf, right, kwargs, spec.get("__left_id__"), spec.get("right_ingredient"))
     return lf.join(right, **kwargs)
 
 
@@ -416,7 +416,9 @@ def _eager(action, method, description, example, rules=None):
     def run(lf, spec, target):
         kwargs = _kwargs(spec, target, action)
         if method == "sample" and kwargs.get("with_replacement"):
-            step_rows.check_sample(lf, kwargs.get("n"), kwargs.get("fraction"))
+            table = lf.collect()
+            step_rows.check_sample(table.height, kwargs.get("n"), kwargs.get("fraction"))
+            return table.sample(**kwargs)
         return getattr(lf.collect(), method)(**kwargs)
     return _define(action, EAGER, ("DataFrame", method), run, description, example, rules)
 

@@ -134,6 +134,16 @@ def test_home_and_blueprint_refuse_the_same_step_in_the_same_words(tmp_path):
         with pytest.raises(Exception) as home:
             home_table(home_of(session, tmp_path / "anchors"), "messy", tmp_path / "anchors", Place("T", 1))
         blueprint = quiet(PreviewService(session).preview, Place("T", 1))
-    sentence = "completing the combinations (7 values of 'sample_id' x 3 values of 'group') would make 21 lines, and the app makes at most 20 lines in one step."
+    sentence = "step 1 ('step_complete') failed: Completing the combinations (7 values of 'sample_id' x 3 values of 'group') would make 21 lines, and the app makes at most 20 lines in one step."
     assert sentence in str(home.value), str(home.value)
     assert isinstance(blueprint, PreviewFailed) and sentence in str(blueprint), blueprint
+    for said in (str(home.value), blueprint.text):      # the whole sentence, once
+        assert said.count("size_limits.max_step_rows") == 1 and "in the deployment file." in said, said
+
+
+def test_a_long_refusal_is_not_cut_and_keeps_what_to_do(tmp_path):
+    columns = [f"sample_id", "group"]
+    session = session_of(tmp_path, dict(CLEAN, t1=[{"action": "step_complete", "columns": columns}]))
+    with size_limits.using(max_step_rows=1):
+        said = quiet(PreviewService(session).preview, Place("T", 1)).text
+    assert said.endswith("in the deployment file."), said

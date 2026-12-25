@@ -296,7 +296,7 @@ def _join_where(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     right_row = _free_name("__row_of_second_table__", lf, right)
     options = {"suffix": clean["suffix"]} if clean.get("suffix") is not None else {}
     _require_same_types(lf, right, predicates, clean.get("suffix") or "_right")
-    step_rows.check_join_where(lf, right, expressions, options, spec.get("__left_id__"), spec.get("right_ingredient"))
+    lf = step_rows.guard_join_where(lf, right, expressions, options, spec.get("__left_id__"), spec.get("right_ingredient"))
     joined = lf.with_row_index(left_row).join_where(right.with_row_index(right_row), *expressions, **options)
     try:
         joined.collect_schema()  # Polars compares the types of the predicates when the plan is resolved: say it now, not at the collect
