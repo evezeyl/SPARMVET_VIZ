@@ -1427,6 +1427,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **546 (2026-12-25) Figure remarks, a caption field as well (coordinator 88, choice 4).** Her answer: besides `remarks`, a figure also has a caption field in the recipe, so that a caption is ready and is exported with the figure, and can be reused by users as a template. Both are allowed, and BLUEPRINT advises. READING, flagged: the caption is the text for a publication, the remarks say how to read the figure; both stand outside the picture, under it in HOME and in the report and in the file beside the exported picture. Whether the old in-picture caption setting stays allowed with an advice is to be confirmed.
 
+**547 (2026-12-25) Figure captions, the in-picture caption of the plot library (coordinator 88, choice 4, confirmed).** Her answer: A. The new caption field is `figure_caption` and stands outside the picture; the plot library's own `caption` setting, which draws inside the picture, stays allowed and BLUEPRINT advises to use `figure_caption`. The name of the remarks key is being settled.
+
 
 
 
