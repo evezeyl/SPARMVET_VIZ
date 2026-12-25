@@ -1592,3 +1592,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **616 (2026-12-25) Question K5, three features of the old dummy data tool.** Her answer: A, closed: changing saved settings, the 10-row preview and tidying column names are not built.
 
 **617 (2026-12-25) Shortened decisions, batch 1 (D-0004, D-0358, D-0253, D-0034, D-0327).** Her answer: yes to all five, in the texts as checked again on 2026-12-25 (D-0004, D-0358 and D-0253 with the newer changes). Her remark on random layers: a test that compares results fixes the seed, there is no other way to compare.
+
+**618 (2026-12-25) One way to add an audit step (D-0663, shortened decisions batch 2, line 5).** Her answer: no shortcuts. A removal, also from the button beside the rows a figure does not draw, is first tried, then given a reason, and the user completes it, so that a reason is always recorded. READING, flagged: such a button only opens a Try with those rows filled in; nothing is added without the reason and Add. The shortened line says: there is one single way to add an audit step (Try, the reason, Add), and every button that removes something starts there.
