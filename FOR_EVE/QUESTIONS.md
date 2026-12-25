@@ -1547,6 +1547,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **606 (2026-12-25) The BLUEPRINT map when a recipe chains joins (question 325, follow-up). Question 325 is complete.** Her answer: A, the whole map is shown and the table is marked with "!". This is to be fixed.
 
+**607 (2026-12-25) A trial where agents load fewer rules (coordinator 71).** Her answer: yes to the trial; what is done afterwards is decided from its results. She needs the full picture, not only the saving per agent: the cost of the whole task at the end, with the review, the time and the coordinator's cost, which may go up. [Reading of the questions session, flagged, proposed with the question: real tasks from the list; a short core file read by all, and a fixed table that says which rule files each type of task reads; she sees the exact lines and the table before anything is switched on; the setting covers the whole project, so it is on only while the trial tasks run.]
+
 
 
 
