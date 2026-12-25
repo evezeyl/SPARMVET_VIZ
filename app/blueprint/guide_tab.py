@@ -5,16 +5,16 @@ The guide is read from the draft's folder each time the tab is drawn. The senten
 
 # @deps
 # provides: function:mount, function:draft_page, function:guide_tab_ui
-# consumes: app/blueprint/used_lists.py (old_texts), app/blueprint/words.py, app/shared/guide_page.py, libs/utils/src/utils/recipe_guide.py (find_guide, read_guide)
+# consumes: app/blueprint/into_view.py, app/blueprint/used_lists.py (old_texts), app/blueprint/words.py, app/shared/guide_page.py, libs/utils/src/utils/recipe_guide.py (find_guide, read_guide)
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_guide_tab.py, app/tests/test_blueprint_guide_tab_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (the tab Guide)
 # @end_deps
 """
 from __future__ import annotations
 
-from shiny import reactive, render, req, ui
+from shiny import reactive, render, ui
 
-from app.blueprint import used_lists, words
+from app.blueprint import into_view, used_lists, words
 from app.shared.guide_page import GuideView, guide_page_ui, read_page
 from utils.recipe_guide import find_guide, read_guide
 
@@ -40,7 +40,7 @@ def guide_tab_ui(model, asked: str = ""):
         guide_page_ui(page, mark=(at.line, at.word) if at else None)), at is not None
 
 
-def mount(input, output, session, *, current, rev) -> None:
+def mount(input, output, session, *, current, rev, bring) -> None:
     """Registers the output `guide_body` and the two ways to the tab."""
     asked = reactive.Value(("", 0))      # (the key of the sentence asked for, a count of the clicks: the same sentence asked again is shown again)
 
@@ -54,30 +54,23 @@ def mount(input, output, session, *, current, rev) -> None:
     @reactive.event(input.show_guide)
     def _show_guide():
         _go("")
+        bring(f"#{session.ns('guide_body')} .spv-bp-note")
 
     @reactive.effect
     @reactive.event(input.guide_at)
     def _guide_at():
         _go(str(input.guide_at()))
 
-    # Drawn while "Guide" is the open tab, wherever the page is scrolled: the browser reports an output below the fold as hidden, and may go on reporting it so after the tab is opened again,
-    # so a draw that waits for "visible" would leave an old page, or never come (found in the browser test)
-    @output(suspend_when_hidden=False)
+    @output
     @render.ui
     def guide_body():
-        req(input.centre_tab() == words.GUIDE_TAB, cancel_output=True)
         rev.get()
         key, count = asked.get()
         m = current()
         if m is None:
             return ui.div()
         content, framed = guide_tab_ui(m, key)
-        if not count:      # opened by its header: the page stays where the user has it
+        if not framed:
             return content
-        # The tab is below the map, so a click brings the framed sentence, else the top of the tab, into view. Once for each click, not for each redraw: an edit of the recipe must not
-        # move the page under the user. `count` is a number of this session; nothing of the guide is in the script
-        target, block = (f"#{session.ns('guide_body')} .spv-guide-here", "center") if framed else (f"#{session.ns('guide_body')} .spv-bp-note", "start")
-        return ui.div(content, ui.tags.script(
-            f"if (window.spvGuideSeen !== {int(count)}) {{ window.spvGuideSeen = {int(count)}; "
-            f"(function look(left) {{ var e = document.querySelector('{target}'); "      # the tab may still be opening
-            f"if (e && e.getClientRects().length) e.scrollIntoView({{block: '{block}'}}); else if (left) setTimeout(function () {{ look(left - 1); }}, 50); }})(40); }}"))
+        frame = f"#{session.ns('guide_body')} .spv-guide-here"      # once for each click, not for each redraw: an edit of the recipe must not move the page under the user
+        return ui.div(content, into_view.script(frame, frame, "center", once=f"guide-{int(count)}"))

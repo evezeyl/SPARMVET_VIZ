@@ -735,7 +735,7 @@ For reading only. It is there only with BLUEPRINT; the button "?Recipe guide" be
 - **Which file.** The guide beside the draft's recipe file, found by `utils.recipe_guide.find_guide`; the tab names it by its file name only (from `guide_name`). It is written outside the app.
 - **The draft holds a copy**, made at the import (6.3). A change to the original file later is not in the draft, and there is no way to bring a guide into an open draft: import the recipe again. The tab says both.
 - **At a sentence.** The part of the text written on that line (paragraph, list item, table row, heading, block of code) has a frame, the old word is bold and underlined, the line and the sentence are said above, and the page scrolls there once for each click. The sentence is looked up in the list as it is now: after an edit that removes it from the list, nothing is framed and the tab says so.
-- **In view.** The tab is below the map, so "?Recipe guide" scrolls the page to the top of the tab (an "Open" of a sentence scrolls to the sentence).
+- **In view.** The tabs lie below the map, so what opens one brings it into view: "?Recipe", "?Recipe guide" and the map's "Show in the recipe text" scroll to the tab bar once the tab is drawn (`app/blueprint/into_view.py`, one way for all; an "Open" of a sentence scrolls to the sentence). A tab opened below the fold shows the draft as it is now: the outputs in the tabs have a box of their own (`config/ui/theme.css`), without which the browser side of Shiny does not notice that they are shown.
 - **Code:** `app/blueprint/guide_tab.py`. Tests: `app/tests/test_blueprint_guide_tab.py`, `test_blueprint_guide_tab_browser.py`.
 
 ---

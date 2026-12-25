@@ -1669,6 +1669,9 @@ body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab
 .spv-recipe-line-folded .spv-guide-entry { max-width: 340px; margin-left: 40px; }      /* clear of the button that opens the left panel again */
 .spv-recipe-text { font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .spv-recipe-text:focus-visible { outline: 2px solid #345beb; }
+/* BLUEPRINT's tabs lie below the map: the browser side of Shiny notices that an output is shown from a change of its own size, which an output without a box (display: contents) has not. Without
+   a box, a tab opened below the fold keeps the old content until it is scrolled to */
+.spv-bp-centre .tab-content .shiny-html-output { display: block; }
 /* BLUEPRINT's tab "Guide", opened from the list "still say": the part of the guide that holds the sentence has a frame and the old word is bold and underlined (not by colour alone) */
 .spv-guide-here { outline: 2px solid #1a1a1a; outline-offset: 2px; background: #fff3cd; }
 .spv-guide-here mark { background: #ffc107; color: #000; font-weight: 700; text-decoration: underline; padding: 0 1px; }

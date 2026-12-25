@@ -37,7 +37,7 @@ from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
-from app.blueprint import guide_tab, used_lists, used_panel, words
+from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_text import LIST_HELP, Control
 from app.shared.recipe_text_view import recipe_text_ui
@@ -86,7 +86,7 @@ def _work_layout(helper=None):
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
             ui.nav_panel(words.GUIDE_TAB, ui.output_ui("guide_body")),
             *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
-            id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
+            id="centre_tab"), ui.output_ui("home_view"), ui.output_ui(into_view.OUTPUT), class_="spv-bp-centre"),
         ui.div(ui.div(ui.span("This part", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                 onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-right-folded');"),
                       class_="spv-bp-panelhead"), ui.output_ui("old_texts_box"), ui.output_ui("shared_view"), ui.output_ui("right_view"), ui.output_ui("used_box"), class_="spv-bp-right"),
@@ -884,7 +884,12 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         say("")
         changed()
 
-    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op)
+    bring = into_view.mount(input, output, session)      # the tabs lie below the map: what opens one brings it into view
+
+    def show_text_tab() -> None:
+        bring(f"#{ns('text_body')} :is(pre, textarea)")
+
+    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op, text_opened=show_text_tab)
 
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
@@ -1030,6 +1035,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.show_recipe)
     def _show_recipe():
         ui.update_navs("centre_tab", selected="Recipe text")
+        show_text_tab()
 
     @render.ui
     def text_files():
@@ -1087,7 +1093,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is not None and key and m.selection(key) is not None:
             pick(key)
 
-    guide_tab.mount(input, output, session, current=current, rev=rev)      # the tab "Guide" and the ways to it (item 634)
+    guide_tab.mount(input, output, session, current=current, rev=rev, bring=bring)      # the tab "Guide" and the ways to it (item 634)
 
     # ------------------------------------------------------------------ the right panel: the form of the part chosen
     @render.ui
