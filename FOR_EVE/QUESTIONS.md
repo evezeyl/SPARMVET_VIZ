@@ -1602,3 +1602,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **621 (2026-12-25) Shortened decisions, batch 3 (D-0088, D-0315, D-0437).** Her answer: yes to these three, in the texts as checked again on 2026-12-25. D-0744 stays whole. D-0701 (going back) is being made clearer.
 
 **622 (2026-12-25) Shortened decisions, D-0701 (going back).** Her answer: yes. The line reads "To return to earlier data and its results, choose the earlier session, of any recipe", which is clear enough. Her remark: each question needs its context.
+
+**623 (2026-12-25) Shortened decisions, batch 4 (D-0064, D-1225, D-1156, D-1119, D-1157).** Her answer: yes to all five, in the texts as checked again on 2026-12-25.
