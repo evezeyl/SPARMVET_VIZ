@@ -1453,6 +1453,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **559 (2026-12-25) A colour that is asked for and does not appear, for example number codes on bars (coordinator 65, choice 3).** Her answer: C, refused, but it has to be verified that the app can detect it reliably; she expects that it will likely fall back to A, where BLUEPRINT only advises.
 
+**560 (2026-12-25) Error bar of a group with one value (coordinator 65, choice 4).** Her answer: A, drawn as today with a line under the figure that says so; and for such figures it is recommended to show n. READING, flagged: the recommendation is an advice to the recipe maker (BLUEPRINT and the good practice notes) to show the number of values per group, and the line of the app names the group.
+
 
 
 
