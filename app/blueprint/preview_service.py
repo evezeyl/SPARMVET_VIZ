@@ -122,9 +122,11 @@ class StepRows:
 
 @dataclass(frozen=True)
 class Drawn:
-    """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it."""
+    """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it.
+    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have."""
     plot_id: str
     figure: Any
+    warnings: tuple = ()
 
 
 class _Refused(Exception):
@@ -439,7 +441,9 @@ class PreviewService:
             loaded, keys = self._state()
             place = self.place_of_plot(loaded.raw, plot_id)
             lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
-            return Drawn(plot_id, draw_plot(self.plot_engines, loaded.raw, plot_id, lf))
+            found: list = []
+            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found)
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
 

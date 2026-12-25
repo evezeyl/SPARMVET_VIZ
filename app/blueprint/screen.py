@@ -1004,7 +1004,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         drawn = m.draw(pid)
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
-        return ui.div()
+        return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))
 
     @render.ui
     def text_files():
