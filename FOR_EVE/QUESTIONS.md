@@ -1447,6 +1447,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **556 (2026-12-25) The Claude model preselected in the helper (coordinator 91, choice 5).** Her answer: B, the middle model (Sonnet). She judges from experience that it has been good enough for building recipes step by step, and that this experience can be used.
 
+**557 (2026-12-25) Legend names given as a plain list (coordinator 65, choice 1).** Her answer: A, refused; the recipe says which name belongs to which value. A figure must not show something wrong.
+
 
 
 
