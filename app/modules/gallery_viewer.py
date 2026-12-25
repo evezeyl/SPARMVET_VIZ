@@ -39,7 +39,7 @@ class GalleryViewer:
                                      ui.div(ui.output_ui("gallery_static_data"),
                                             style="max-height: 650px; overflow: auto;")),
                         ui.nav_panel("YAML Example",
-                                     ui.output_text_verbatim("gallery_yaml_preview")),
+                                     ui.output_ui("gallery_yaml_preview")),
                         id="gallery_tech_tabs"
                     ),
                     value="gallery_preview_panel",
