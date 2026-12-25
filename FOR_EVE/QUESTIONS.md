@@ -1497,6 +1497,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **581 (2026-12-25) The right panel when it opens (coordinator 86, part 2).** Her answer: A, everything folded, the headings give the numbers and keep the warnings.
 
+**582 (2026-12-25) What comes first after a step is added (coordinator 86, part 3).** Her answer: B, the new step first, then the note on the removed samples.
+
 
 
 
