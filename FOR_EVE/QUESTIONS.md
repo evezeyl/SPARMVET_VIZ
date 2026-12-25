@@ -1615,4 +1615,4 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 
 **628 (2026-12-25) Figures that can say something false after a removal (study 609).** Her answer: the science cannot be wrong. The recipes must be fixed so that they cannot say something false, and solutions must be found. The cases where it goes wrong are to be used as a lesson: concrete examples for recipe makers, on how to think and on what the recipe guide must tell users.
 
-**629 (2026-12-25) Question 97, when the new demo is merged.** Her answer: A, merge it now, with the fault written as a known limit and fixed as the next work. There is no demo release planned now; it just needs to be fixed.
+**629 (2026-12-25) Question 97, when the new demo is merged.** Her answer: B. The new demo waits until the fault is fixed. No demo release is planned now; it just needs to be fixed. (Corrected the same day: a first record said A, a misreading of her message.)
