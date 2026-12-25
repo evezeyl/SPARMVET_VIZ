@@ -721,6 +721,14 @@ Jargon replaced: "place" is not shown (the screen says "tier 1 of table X"); "pr
 - **The engine's help:** next to an action or a component, "?" shows (1) our summary and description, with what differs from the engine (`not_exposed`, the description's "Unlike Polars ..."), and (2) the help of the function it wraps, from the registry's `wraps` (`lib`, `attr_path`, ADR-075): for `polars_select` the docstring of `polars.LazyFrame.select`. HOME's `help_registry.py:104-113` resolves `wraps` for components today (only when a description is missing, cut at 200 characters). PROPOSAL: each library gives the help of its own entries (`transformer` imports Polars, `viz_factory` plotnine, as they do already), and `help_registry` and BLUEPRINT both call it: one way (S11b; proof: `help_registry` output equal before and after).
 Tests: for every action and component the help resolves (no "No description provided"); a click on a form field marks the lines of that value in the text view (headless: the marked span equals the node's span).
 
+### 8.4 "Where is it used?" and "These texts still say ..." (built; words, colours and the limit of 6 are PROVISIONAL)
+
+Both lists are in the right panel, above and below the form of the part. They inform: nothing is refused and no file of the recipe or of the guide is written. HOME reads neither. Code: `utils/recipe_uses.py`, `utils/old_words.py`, `app/blueprint/used_lists.py` and `used_panel.py`.
+
+- **Used in.** For a table or step: the places that read it and the figures built from it. For a column: one line per use, headed "N uses in M places", each line opening its place; "Made in ..." names the step that makes the column and is not counted. A step that summarises the whole table (the registry's aggregation actions that ask for no column) and a formula that takes columns without naming them (a type, a position, a selector) are listed as taking every column. What cannot be followed is said, and the head then says there may be more.
+- **Texts that may be old.** After a change, the texts of the recipe and the sentences of the guide that say a value the recipe has less often than before, or that stands elsewhere now (a number is judged per place and per argument, so swapped limits are found). "Open" goes to the place; "This is right" is kept in the session, outside the recipe. A guide sentence says its heading and line number (BLUEPRINT shows no guide, so there is no link). Six or more guide sentences for one word are closed under one line with their number. A recipe that does not read says that the list cannot be made.
+- **Earlier states** are read once and kept in the session folder `read-states` (not exported; a copy that only saves time).
+
 ---
 
 ## 9. Retiring the old code
