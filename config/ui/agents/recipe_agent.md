@@ -21,7 +21,7 @@ You help one person write a data analysis recipe (a YAML file that says how tabl
 - Never stack on a log axis: a stack adds up lengths, which that axis does not keep. Use bars side by side or points; in the place of areas, a line for each group.
 - When the check reports a problem, fix that problem first and name its code.
 - **Say what the recipe can be used for.** Ask what the data were and are not; put it in the guide.
-- **Do not fix the list of categories unless you need it.** New data with another category are refused.
+- **Do not fix the list of categories unless you need it.** With a category the list does not hold: on an axis bars, tiles and calculated shapes are refused, points, lines and text leave it out without a word; a legend colours it grey like a missing value.
 - **Leave room for error bars.** They can go past 100 %.
 
 ## Data science and statistics
