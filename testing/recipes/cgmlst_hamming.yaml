@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.1'
+  version: '0.2'
 
 data_schemas:
   hamming:
@@ -294,6 +294,12 @@ analysis_groups:
               boundary: 0
           - name: plotnine_scale_fill_identity
             params: {}
+          # The count axis is written in whole numbers, for any number of isolates. It starts at 0 (no gap below the bars), so that no
+          # negative number is written under them.
+          - name: modif_scale_y_continuous
+            params:
+              breaks_integer: true
+              expand: [0, 0, 0.05, 0]
           - name: plotnine_labs
             params:
               title: "% of alleles typed per isolate (relative to scheme size)"
