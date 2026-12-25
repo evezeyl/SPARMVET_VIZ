@@ -1507,6 +1507,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **586 (2026-12-25) The archive of old wording, `.claude/outdated/` (coordinator 92, part 1).** Her answer: A, delete it, as decided before; git history is the only archive from now on. The deletion is a commit of its own that says what it removes, so that she knows where to search when an old decision is needed. [Reading of the questions session, flagged: the few files a test reads are kept, or the test is changed in the same commit, as the option said; this replaces D-0769 also for rule files.]
 
+**587 (2026-12-25) The old reports of the automatic checks (coordinator 92, part 2).** Her answer: keep the principle, remove the reports. The checks were part of the hygiene of the work: finding where the work has moved away from the rules, and where code and documents no longer agree. What each check wanted to detect is noted in the hygiene workflow, and then all the old reports are deleted, since much has changed since 17 November. [Reading of the questions session, flagged: the check scripts stay; the note is written before or in the same change as the deletion; the deletion is a commit of its own, as in item 586; the line of the task list that names two reports is updated with it.]
+
 
 
 
