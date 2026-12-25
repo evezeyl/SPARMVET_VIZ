@@ -21,8 +21,9 @@ import yaml
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_export_download import _download, _open_export_panel
+from app.tests.test_export_download import _download
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
 from app.modules.session_data import SHORT_HASH_LENGTH
 
@@ -56,7 +57,7 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
     sha = hashlib.sha256(own.read_bytes()).hexdigest()
     original = TABLE_FILE.read_bytes()
     _load_data_analysis_recipe(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     before = _download(page)
     before_names = before.namelist()
     assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in before_names)
@@ -76,7 +77,7 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
     expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
     _wait_shiny(page, 120_000)
 
-    _open_export_panel(page)
+    open_export_panel(page)
     z = _download(page)
     names = z.namelist()
     refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]

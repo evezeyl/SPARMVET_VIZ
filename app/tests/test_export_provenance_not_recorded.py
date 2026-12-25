@@ -20,7 +20,7 @@ from app.tests.test_cache_chain import World
 from app.tests.test_export_errors_visible import _bundle, _texts
 from utils.table_keys import clear_data_analysis_recipe_cache
 
-REAL_CHECK_OUTPUT = subprocess.check_output
+REAL_RUN_GROUP = app_versions.run_group
 
 
 @pytest.fixture(autouse=True)
@@ -33,7 +33,7 @@ def _fresh_cache():
 def _no_describe(cmd, *args, **kwargs):
     if "describe" in cmd:
         raise FileNotFoundError("no git at /home/someone/bin")
-    return REAL_CHECK_OUTPUT(cmd, *args, **kwargs)
+    return REAL_RUN_GROUP(cmd, *args, **kwargs)
 
 
 def _orchestrator(**over):
@@ -63,11 +63,27 @@ def test_when_everything_is_read_nothing_is_reported():
 
 
 def test_a_release_version_that_cannot_be_read_is_told():
-    with mock.patch("subprocess.check_output", _no_describe):
+    with mock.patch.object(app_versions, "run_group", _no_describe):
         prov = _prov()
     _one_failure(prov, "the release version (git describe)")
     assert prov["release_version"] == NOT_RECORDED
     assert "/home/someone" not in str(prov["not_recorded"]), "the files of the bundle never get the error's own words (a path of this computer)"
+
+
+def test_git_describe_has_a_time_limit_and_one_that_is_over_it_is_told():
+    limits = []
+
+    def _too_long(cmd, *args, **kwargs):
+        if "describe" not in cmd:
+            return REAL_RUN_GROUP(cmd, *args, **kwargs)
+        limits.append(kwargs.get("timeout"))
+        raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout"))
+
+    with mock.patch.object(app_versions, "run_group", _too_long):
+        prov = _prov()
+    assert limits == [app_versions.GIT_DESCRIBE_SECONDS]
+    _one_failure(prov, "the release version (git describe)")
+    assert prov["release_version"] == NOT_RECORDED
 
 
 @pytest.mark.parametrize("key,detail", [("app", "the version of the app"), ("polars", "the version of Polars"),
@@ -115,7 +131,7 @@ def test_the_keys_of_the_stored_tables_that_cannot_be_read_are_told(tmp_path, mo
 
 def test_the_bundle_and_the_screen_say_what_is_missing(tmp_path, monkeypatch):
     notes = []
-    with mock.patch("subprocess.check_output", _no_describe):
+    with mock.patch.object(app_versions, "run_group", _no_describe):
         bundle = _bundle(World(tmp_path), notes, monkeypatch)
     member = {n.rsplit("/", 1)[-1]: bundle.read(n).decode() for n in bundle.namelist() if n.rsplit("/", 1)[-1] in ("README.txt", "report.qmd", "effective_run.yaml")}
     assert len(member) == 3, bundle.namelist()
@@ -137,7 +153,7 @@ def test_a_text_with_special_characters_is_escaped_in_the_report(tmp_path, monke
     """The heading and the lines go through the report's escaping function: markdown and HTML in them must not be read as markup."""
     special = "Heading <script> *x* `y` {{< z >}}:"
     monkeypatch.setattr(export_handlers, "NOT_RECORDED_HEADING", special)
-    with mock.patch("subprocess.check_output", _no_describe):
+    with mock.patch.object(app_versions, "run_group", _no_describe):
         bundle = _bundle(World(tmp_path), [], monkeypatch)
     report = next(bundle.read(n).decode() for n in bundle.namelist() if n.rsplit("/", 1)[-1] == "report.qmd")
     assert export_handlers._qp(special) in report and special not in report
@@ -155,7 +171,7 @@ def release_folder(tmp_path, monkeypatch):
 
 def test_a_release_build_records_the_commit_and_release_of_its_version_file(release_folder):
     (release_folder / "VERSION.txt").write_text("release: app-0.1.0-linux\napp_version: 0.1.0\ngit_commit: abc1234\n", encoding="utf-8")
-    with mock.patch("subprocess.check_output", _no_describe):
+    with mock.patch.object(app_versions, "run_group", _no_describe):
         prov = _prov()
     assert prov["git_commit"] == "abc1234" and prov["release_version"] == "app-0.1.0-linux"
     assert not [d for d in _details(prov) if "commit" in d or "release" in d]

@@ -374,6 +374,25 @@ def test_the_floors_win_when_the_window_is_too_narrow_for_the_half_rule(page: Pa
     assert got["left"] <= 600 * (1 - fw.MAIN_MIN_SHARE) + 1, got
 
 
+def test_the_whole_grab_area_of_each_handle_starts_a_drag(page: Page, shiny_app: ShinyAppProc):
+    """A drag starts from any point of the 10 px grab area, not only from the grip in its middle (bslib of shiny 1.10 lets a mouse start a drag only on its grip)."""
+    _open_recipe(page, shiny_app.url, 1366)
+    set_mode(page, "audit")
+    _wait_right(page, True)
+    page.wait_for_timeout(500)
+    for side, handle, step in (("left", LEFT_HANDLE, 30), ("right", RIGHT_HANDLE, -30)):
+        for across, down in ((1, 150), (8, 700)):
+            start = widths(page)[side]
+            box = page.locator(handle).bounding_box()
+            x, y = box["x"] + across, box["y"] + down
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + step, y, steps=8)
+            page.mouse.up()
+            page.wait_for_timeout(400)
+            assert abs(widths(page)[side] - (start + abs(step))) < 3, (side, across, down, start, widths(page)[side])
+
+
 def test_the_right_panel_can_be_dragged_too(page: Page, shiny_app: ShinyAppProc):
     _open_recipe(page, shiny_app.url, 1366)
     set_mode(page, "audit")

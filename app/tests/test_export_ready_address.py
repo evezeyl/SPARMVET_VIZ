@@ -7,7 +7,7 @@ so a press that started at "ready" landed on grey and was swallowed without a wo
 The server's messages are held by the test where the order matters (`Gate`), so no test depends on a moment of a few milliseconds.
 
 # @deps
-# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_READY_TEXTS), app/tests/test_export_ready_button.py (_open_export_panel)
+# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_READY_TEXTS), app/tests/test_export_ready_button.py (open_export_panel)
 # @end_deps
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_export_ready_address.py -v
@@ -23,9 +23,10 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from shiny.run import ShinyAppProc
 
 from app.handlers.export_handlers import EXPORT_READY_TEXTS
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.example_data_page import auto_continue
-from app.tests.test_export_ready_button import BTN, _open_export_panel
+from app.tests.test_export_ready_button import BTN
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _wait_shiny
 
 WAITING = EXPORT_READY_TEXTS["waiting"]
@@ -71,9 +72,15 @@ class Gate:
         ws.on_message(lambda m: server.send(m))
         server.on_message(_from_server)
 
-def _give_address(page: Page, url: str) -> None:
-    """Shiny's own code for a download output whose value arrives: the link gets the address and `aria-disabled` is removed."""
-    page.evaluate("async (url) => { await window.jQuery('#export_bundle_download').data('shiny-output-binding').onValueChange(url); }", url)
+def _give_address(page: Page, url: str) -> dict:
+    """Shiny's own code for a download output whose value arrives: the link gets the address and `aria-disabled` is removed. Returns the button as a user could first press it after that: read in the
+    next task, after the page's own observers. (Read later, a change anywhere else on the page would have greyed it again, and a button enabled for a moment would not be seen.)"""
+    return page.evaluate("""async (url) => {
+        await window.jQuery('#export_bundle_download').data('shiny-output-binding').onValueChange(url);
+        await new Promise(r => setTimeout(r, 0));
+        const b = document.getElementById('export_bundle_download');
+        return { disabled: b.getAttribute('aria-disabled') === 'true', href: b.getAttribute('href') };
+    }""", url)
 
 
 def _page(browser, url: str, gate: Gate) -> Page:
@@ -82,7 +89,7 @@ def _page(browser, url: str, gate: Gate) -> Page:
     page.add_init_script(f"({_RECORD})()")
     page.route_web_socket("**/websocket/", gate.route)
     _load_data_analysis_recipe(page, url)
-    _open_export_panel(page)
+    open_export_panel(page)
     return page
 
 
@@ -156,8 +163,7 @@ def test_an_address_that_arrives_during_the_wait_does_not_enable_the_grey_button
     page.locator("#export_user_name").fill("late")
     _expect_grey(page)
     later = gate.address + "&again=1"
-    _give_address(page, later)
-    expect(page.locator(BTN)).to_have_attribute("href", later)
+    assert _give_address(page, later) == {"disabled": True, "href": later}, "the address opened the grey button"
     _expect_grey(page)
     with pytest.raises(PlaywrightTimeout):
         with page.expect_download(timeout=1500):
@@ -173,7 +179,7 @@ def test_a_button_drawn_again_after_a_user_space_switch_is_grey_before_it_is_rea
     page.evaluate("() => { window.__states = []; }")
     page.get_by_text("Home", exact=True).first.click()
     _wait_shiny(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     _expect_ready(page)
     page.wait_for_timeout(500)
     states = page.evaluate("() => window.__states")

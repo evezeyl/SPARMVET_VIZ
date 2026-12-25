@@ -8,7 +8,7 @@ Held here:
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_structure_passed_once.py -q
 
 # @deps
-# consumes: libs/utils/src/utils/recipe_structure.py
+# consumes: libs/utils/src/utils/recipe_structure.py, app/modules/export_lineage.py
 # doc: .claude/knowledge/decision_ledger.md (D-0031)
 # @end_deps
 """
@@ -68,3 +68,16 @@ def test_the_loader_runs_once_for_all_plots(monkeypatch):
     for pid in ids:
         build_plot_lineage(pid, path)
     assert len(calls) == len(ids)
+
+
+def test_the_export_lineage_reads_the_recipe_file_once_whatever_the_number_of_plots(monkeypatch):
+    from app.modules.export_lineage import lineage_of_recipe
+    path = next(p for p in SHIPPED if p.endswith("recipes/1_test_data_ST22_dummy.yaml"))
+    ids = plot_ids(path)
+    structure = recipe_structure_of_file(path)
+    reads = []
+    real = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: (reads.append(str(self)), real(self, *a, **k))[1])
+    nodes, edges, per_plot = lineage_of_recipe(structure, path, ids)
+    assert len(per_plot) == len(ids) > 3 and nodes and edges
+    assert reads.count(path) == 1, f"the recipe file was read {reads.count(path)} times for {len(ids)} plots"

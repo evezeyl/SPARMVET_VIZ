@@ -85,9 +85,12 @@ def test_the_page_gets_every_answer_although_the_work_is_longer_than_the_keepali
         assert _answers(url) == list(range(INPUTS + 1))
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 def test_without_the_middleware_the_server_ends_the_connection():
-    """The control: the scene above really is the fault. When a later uvicorn no longer closes such a page this test fails, and `page_connection.py` can be removed."""
-    with _served(_slow_app(keep=False), "auto") as url:
+    """The control: the scene above really is the fault. With Shiny 1.10 it shows with uvicorn's `websockets` implementation; the default one (`auto`, which is `websockets-sansio`) keeps
+    such a page, because Shiny now reads the page's messages while the app works (with 1.6.0 every implementation closed it). When no implementation closes such a page any more this
+    test fails, and `page_connection.py` can be removed."""
+    with _served(_slow_app(keep=False), "websockets") as url:
         with pytest.raises(ConnectionClosed) as closed:
             _answers(url)
     assert closed.value.rcvd.code == 1011 and "keepalive ping timeout" in closed.value.rcvd.reason

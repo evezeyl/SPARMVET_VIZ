@@ -19,13 +19,17 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_log.py -q
 # doc: .claude/knowledge/decision_ledger.md (D-0679, D-0688, D-0689)
 # @end_deps
 """
+import contextlib
 import json
+import subprocess
+import sys
 import threading
 
 import pytest
 
 from app.modules import audit_log as L
 from app.modules.audit_add import stamp_added
+from app.modules.audit_log_use import record_added
 from app.modules.session_manager import make_audit_step
 
 
@@ -189,3 +193,57 @@ def test_the_optional_note_of_a_place_is_in_the_record_and_the_view_only_when_th
     assert first["place_note"] == "check the join key here" and "place_note" not in second
     view = L.render_view(log.read())
     assert view.count("Note:   check the join key here  (for this place only)") == 1 and view.count("Note:") == 1
+
+
+# -- a second process holds the file (the lock has an end; a record is written once or not at all)
+
+_HOLDER = "import fcntl, sys; h = open(sys.argv[1], 'a+b'); fcntl.flock(h, fcntl.LOCK_EX); print('held', flush=True); sys.stdin.readline()"
+
+
+@contextlib.contextmanager
+def _another_program_holds(path):
+    holder = subprocess.Popen([sys.executable, "-c", _HOLDER, str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "held"
+        yield holder
+    finally:
+        holder.communicate("\n", timeout=30)
+
+
+def _in_a_thread(fn):
+    out = []
+    thread = threading.Thread(target=lambda: out.append(fn()), daemon=True)
+    thread.start()
+    return thread, out
+
+
+@pytest.mark.skipif(L.fcntl is None, reason="no file lock on this system")
+def test_a_program_that_never_lets_go_of_the_log_does_not_keep_the_app_waiting(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "LOCK_WAIT_SECONDS", 0.5)
+    state = {"session_id": "s_20261201T090000_abcdef"}
+
+    def step():
+        return record_added(tmp_path, state, "recipe", _node(), what_words="identity < 90", place_words="Table", initials="AB")
+
+    assert step() is None
+    log = L.AuditLog(next(tmp_path.rglob("*.audit_log.jsonl")))
+    before = log.path.read_bytes()
+    with _another_program_holds(log.path):
+        thread, out = _in_a_thread(step)
+        thread.join(timeout=10)
+        assert not thread.is_alive(), "the record is still waiting for the other program"
+        assert "another program" in out[0] and "was not stopped" in out[0] and "\n" not in out[0]
+        assert log.path.read_bytes() == before
+    assert step() is None
+    assert [r["seq"] for r in log.read()] == [1, 2, 3], "the refused record is not written later, and nothing is written twice"
+
+
+@pytest.mark.skipif(L.fcntl is None, reason="no file lock on this system")
+def test_a_record_that_waits_for_another_program_is_written_once_when_it_lets_go(log):
+    log.append(L.EVENT_OPENED, {"session_id": "s1"})
+    with _another_program_holds(log.path):
+        thread, out = _in_a_thread(lambda: _added(log))
+        thread.join(timeout=1)
+        assert thread.is_alive(), "the record did not wait for the lock"
+    thread.join(timeout=30)
+    assert out and [r["event"] for r in log.read()] == [L.EVENT_OPENED, L.EVENT_ADDED]

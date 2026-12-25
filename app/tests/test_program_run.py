@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+from app.modules import program_run
 from app.modules.program_run import run_group
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the check of a process by number below is POSIX only")
@@ -95,6 +96,29 @@ def test_a_child_left_after_a_normal_end_ends_too_and_the_result_is_kept(tmp_pat
     result, child = start(tmp_path, sleep=1.0, code=3, timeout=20)
     assert result.returncode == 3 and result.stdout == "" and result.stderr == ""
     assert gone(child), "a program left running after the render ended"
+
+
+# A program that starts one in a session of its own (out of the group, so the end of the tree does not reach it) which keeps the output pipes.
+LEAVER = (
+    "import subprocess, sys, time\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(40)'], start_new_session=True)\n"
+    "open(sys.argv[1], 'w').write(str(child.pid))\n"
+    "time.sleep(float(sys.argv[2]))\n"
+)
+
+
+@pytest.mark.parametrize("own_sleep", [60, 0], ids=["the-program-still-runs", "the-program-has-ended"])
+def test_a_program_that_left_the_group_and_holds_the_output_does_not_keep_the_caller_waiting(tmp_path, monkeypatch, own_sleep):
+    monkeypatch.setattr(program_run, "AFTER_KILL_SECONDS", 1.0)
+    pidfile = tmp_path / "child.pid"
+    began = time.monotonic()
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            run_group([sys.executable, "-c", LEAVER, str(pidfile), str(own_sleep)], timeout=3)
+        assert time.monotonic() - began < 15, "the wait after the time limit had no end"
+    finally:
+        if pidfile.exists() and alive(int(pidfile.read_text())):
+            os.kill(int(pidfile.read_text()), 9)
 
 
 def test_the_output_is_captured_as_text(tmp_path):

@@ -16,7 +16,7 @@ Run (one file, through the runner): PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.ven
 """
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import show_place, wait_shiny
+from app.tests.browser_view import open_left_panel, show_place, wait_shiny
 from app.tests.test_audit_add_browser import ADD, NEEDS_AUDIT, PANEL, REASON, reason_box
 from app.tests.test_audit_try_browser import back_to_a_clean_page, build_list_condition, enter_audit, press_try, ready, tables, world  # noqa: F401
 from app.tests.test_lineage_view_browser import _line
@@ -48,8 +48,7 @@ def _write_one_place(page: Page) -> None:
 def _press_restore(page: Page) -> None:
     card = page.locator("[id^='session_restore_']").first
     if not card.is_visible():
-        page.locator("#nav_accordion .accordion-button:has-text('Session')").first.click()
-        wait_shiny(page)
+        open_left_panel(page, "Session")
         items = page.locator("#session_groups_accordion .accordion-button")
         for k in range(items.count()):
             if "collapsed" in (items.nth(k).get_attribute("class") or ""):

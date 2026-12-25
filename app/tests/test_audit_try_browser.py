@@ -34,7 +34,7 @@ from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError, ex
 from shiny.run import ShinyAppProc
 
 from app.shared.notices import result_id
-from app.tests.browser_view import in_audit_mode, open_plot, preview_rows, set_compare, set_mode, show_place, show_plot, wait_preview_rows, wait_shiny
+from app.tests.browser_view import in_audit_mode, open_export_panel, open_plot, preview_rows, set_compare, set_mode, show_place, show_plot, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_audit_view import World
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
@@ -487,9 +487,7 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)
     assert register_texts() == registers_before and listing(app_dir("sessions")) == session_files, "a trial alone changes no session file, the register included"
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
-        _wait_shiny(page)
+    open_export_panel(page)
     page.locator("#export_user_name").fill("try")
     with page.expect_download(timeout=420_000) as info:      # the export alone takes over a minute; a busy machine takes several times that
         page.locator("#export_bundle_download").click()

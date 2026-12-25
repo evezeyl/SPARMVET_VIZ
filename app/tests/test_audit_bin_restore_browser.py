@@ -20,7 +20,7 @@ from playwright.sync_api import Page, expect
 
 import app.tests.test_shiny_step_order as steps_module
 from app.modules.session_manager import audit_steps_hash
-from app.tests.browser_view import add_condition_step, show_place, wait_shiny
+from app.tests.browser_view import add_condition_step, open_left_panel, show_place, wait_shiny
 from app.tests.test_shiny_smoke import _wait_shiny
 from app.tests.test_shiny_smoke import _open_filters_panel
 from app.tests.test_shiny_step_order import WORK, _alerts, _drop_step, _filter_step, _start
@@ -48,8 +48,7 @@ def _restore(page: Page, url: str) -> None:
     page.wait_for_selector(".spv-session-list-continue, #home_groups_nav .nav-link, #home_mode", timeout=90_000)
     wait_shiny(page, 120_000)
     if not page.locator("[id^='session_restore_']").first.is_visible():
-        page.locator("#nav_accordion .accordion-button:has-text('Session')").first.click()
-        wait_shiny(page)
+        open_left_panel(page, "Session")
         items = page.locator("#session_groups_accordion .accordion-button")
         for k in range(items.count()):
             if "collapsed" in (items.nth(k).get_attribute("class") or ""):

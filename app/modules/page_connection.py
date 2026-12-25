@@ -11,6 +11,9 @@ READ within another 20 s. The opening of a recipe (D-0326) builds every table an
 page while an input of that page waits for the app. So a ping that left just before a long step was judged unanswered at its end, although the browser had answered at
 once. The page was then dead: grey, the cover of the opening still on it, `shiny-busy` for ever, the recipe not shown.
 
+Since Shiny 1.9 the app reads the page's messages while effects run, and with uvicorn's default implementation (`websockets-sansio`) the scene of the test keeps the page without this module.
+Its `websockets` implementation still closes it, so the module stays (`app/tests/test_page_stays_connected.py`).
+
 What: the connection keeps sending its pings (they keep a proxy from closing a quiet connection, and let the system notice a page that is gone), but a late pong
 closes nothing. A page that is closed or reloaded is told by the browser itself, as before; a computer that vanished without a word is noticed by the system's TCP
 limit instead of after 20 s.

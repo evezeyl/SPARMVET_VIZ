@@ -45,7 +45,6 @@ from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
-from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
@@ -239,7 +238,6 @@ def build_export_provenance(
     """
     import hashlib
     import os
-    import subprocess as _sp
     import sys
 
     from utils.table_keys import engine_fingerprint
@@ -271,10 +269,7 @@ def build_export_provenance(
             _missing("the release version (git describe)", "the folder of the app is not a git checkout")
         else:
             try:
-                release_version = _sp.check_output(
-                    ["git", "describe", "--tags", "--always"], cwd=str(app_folder),
-                    stderr=_sp.DEVNULL, text=True, encoding="utf-8",
-                ).strip()
+                release_version = _app_versions.git_describe(app_folder)
             except Exception as exc:
                 _missing("the release version (git describe)", exc)
 
@@ -564,6 +559,14 @@ def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext
     reason = " ".join(str(failure).split())
     return [f"### {_qp(label)}", "", f"> **This plot was not drawn.** {_qp(reason)}  ",
             f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *below, ""]
+
+
+def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
+    """The warnings of one plot under its figure in `report.qmd` (D-0269): the figure leaves the app there. PROVISIONAL words."""
+    said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
+    if unreadable:
+        said.append("> **The warnings of this plot could not be read.**")
+    return [line for one in said for line in (one, "")]
 
 
 def _embed_png_provenance(
@@ -1900,7 +1903,8 @@ def define_export_server(input, output, session, *,
                     fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
-                                                   _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
+                                                   report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
+                                                   + _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
                                                    _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
 
             _i_data_start = len(qmd_lines)
@@ -2310,9 +2314,6 @@ def define_export_server(input, output, session, *,
         _bytes = buf.read()
         _reader.close()           # the audit's own tables were scratch of this export
         _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
-        # A notice writes the notification log (a reactive value) from this download request, which holds no reactive lock: the readers of the log are invalidated and no flush comes,
-        # so the page stays "busy" (found 2026-12-09: the Export tests timed out in `_wait_shiny`). One requested flush lets them redraw (`flush_now`).
-        flush_soon()
         yield _bytes
 
     def _write_server_copy(name: str, data: bytes) -> None:

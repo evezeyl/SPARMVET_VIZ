@@ -533,7 +533,7 @@
  },
  {
   "Category": "evolution",
-  "Description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model.",
+  "Description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model. A mapped weight says how precise a row is. For a row that is a mean of n samples, write n as its weight: this is right when samples scatter about equally everywhere and the means differ from the line only by sampling noise. The band still counts one row per mean, not n samples. lm, ols, wls and loess use the weight (lm, ols and wls also without a formula, where plotnine itself would ignore it); a method that would ignore it, and auto, are refused.",
   "Name": "`plotnine_geom_smooth`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_geom_smooth\n    params:\n      method: loess"
@@ -736,7 +736,7 @@
  },
  {
   "Category": "evolution",
-  "Description": "Fit and draw quantile regression lines; use to show how different quantiles of y change with x, especially for heteroscedastic data.",
+  "Description": "Fit and draw quantile regression lines; use to show how different quantiles of y change with x, especially for heteroscedastic data. plotnine fits the quantile lines without a weight: a mapped weight is refused.",
   "Name": "`plotnine_geom_quantile`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_geom_quantile\n    params:\n      quantiles: [0.25, 0.5, 0.75]"
@@ -834,7 +834,7 @@
  },
  {
   "Category": "evolution",
-  "Description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth — specify directly to change the method without the smooth geometry.",
+  "Description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth — specify directly to change the method without the smooth geometry. A mapped weight says how precise a row is. For a row that is a mean of n samples, write n as its weight: this is right when samples scatter about equally everywhere and the means differ from the line only by sampling noise. The band still counts one row per mean, not n samples. lm, ols, wls and loess use the weight (lm, ols and wls also without a formula, where plotnine itself would ignore it); a method that would ignore it, and auto, are refused.",
   "Name": "`plotnine_stat_smooth`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_stat_smooth\n    params:\n      method: lm"
@@ -918,7 +918,7 @@
  },
  {
   "Category": "evolution",
-  "Description": "Fit quantile regression; the default stat for geom_quantile — use to change which quantiles are fitted.",
+  "Description": "Fit quantile regression; the default stat for geom_quantile — use to change which quantiles are fitted. plotnine fits the quantile lines without a weight: a mapped weight is refused.",
   "Name": "`plotnine_stat_quantile`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_stat_quantile\n    params:\n      quantiles: [0.1, 0.5, 0.9]"

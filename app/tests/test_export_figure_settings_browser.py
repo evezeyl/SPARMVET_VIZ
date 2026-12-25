@@ -16,8 +16,8 @@ from PIL import Image
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401
-from app.tests.test_export_download import _open_export_panel
 from app.tests.test_export_figure_settings import _pdf_size_points, _svg_size_points
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _wait_shiny
 
@@ -32,7 +32,7 @@ CHOICES = [
 @pytest.fixture(scope="module")
 def loaded(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     return page
 
 

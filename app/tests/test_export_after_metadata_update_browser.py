@@ -21,8 +21,9 @@ import yaml
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_export_download import _download, _open_export_panel
+from app.tests.test_export_download import _download
 from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
 
@@ -82,7 +83,7 @@ def test_the_export_after_a_metadata_update_is_refused_with_the_steps_check_line
         expect(result).to_contain_text("applied again on metadata m2 and re-measured", timeout=120_000)
         _wait_shiny(page, 120_000)
 
-        _open_export_panel(page)
+        open_export_panel(page)
         z = _download(page)
         names = z.namelist()
         # qa has automatic saving OFF (config/app_features/qa.yaml), so the metadata update's re-applied steps are not saved: the newest save is the older one and the export's steps check

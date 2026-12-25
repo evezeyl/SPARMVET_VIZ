@@ -37,7 +37,7 @@ import yaml
 from PIL import Image, ImageChops
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import set_compare, set_mode
+from app.tests.browser_view import open_export_panel, set_compare, set_mode
 from app.tests.conftest import browser  # noqa: F401
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
@@ -179,12 +179,6 @@ def open_phenotype_plot(page: Page, url: str, choose_recipe: bool) -> None:
             _wait_shiny(page)
     expect(page.locator(f"#plot_group_{PID}")).to_be_visible(timeout=SHINY_WAIT_MS)
     settle(page, f"plot_group_{PID}")
-
-
-def open_export_panel(page: Page) -> None:
-    if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
-        _wait_shiny(page)
 
 
 def export_run_and_png(page: Page, with_recipe: bool = False):

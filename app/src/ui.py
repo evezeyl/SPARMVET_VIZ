@@ -230,6 +230,9 @@ app_ui = ui.page_fillable(
             ),
             class_="sidebar-content p-0",
             width=frame_widths.css_width(frame_widths.LEFT),
+            # an <aside> (a landmark for a screen reader; `panel_widths.js` finds the panel by it): Shiny makes one only with this role and a name (PROVISIONAL words)
+            role="complementary",
+            aria_label="Left panel",
             id="nav_sidebar"
         ),
         # 3. Right sidebar — excluded from DOM when not visible (ADR-073).
@@ -260,6 +263,8 @@ app_ui = ui.page_fillable(
                     *([ui.output_ui("recipe_guide_panel_ui")] if bootloader.get_sidebar_config("home", "right").visible else []),
                     ui.output_ui("right_sidebar_content_ui"),
                     id="audit_sidebar",
+                    role="complementary",
+                    aria_label="Right panel",
                     bg="#c0c0c0",
                     width=frame_widths.css_width(frame_widths.RIGHT),
                     position="right",

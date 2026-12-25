@@ -188,6 +188,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_U + "step_migration.py", _P, NAMES_AS_DATA, "the table of old action names and the Polars action that replaces each, held as text; it imports no engine library"),
     (_U + "component_names.py", _G, NAMES_AS_DATA, "reads the shape of the name of a plot component: the prefix and the plotnine name after it"),
     (_V + "old_names.py", _G, NAMES_AS_DATA, "the names the plot components had before the prefixes plotnine_, modif_ and step_, and the sentence that refuses one"),
+    (_U + "smooth_weight.py", _G, NAMES_AS_DATA, "the methods of plotnine's smooth statistic and which of them read a mapped weight"),
     (_U + "random_layers.py", _G, NAMES_AS_DATA, "the plotnine geoms, positions and stats that draw random numbers"),
     (_U + "plot_text_check.py", _G, NAMES_AS_DATA, "reads the texts that plotnine evaluates: facet formulas and stat functions"),
     (_U + "t3_translator.py", _P, NAMES_AS_DATA, "writes the Polars filter and drop actions of an audit step"),

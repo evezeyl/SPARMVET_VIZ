@@ -30,6 +30,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
+from app.tests.browser_view import open_left_panel
 from app.tests.example_data_page import QUESTION, answer
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_session_groups_open, _wait_shiny
@@ -136,9 +137,8 @@ def _registers(app):
 
 
 def _open_panel(page: Page, title: str, probe: str) -> None:
-    if page.locator(probe).count() == 0 or not page.locator(probe).first.is_visible():
-        page.locator("#nav_accordion .accordion-button").filter(has_text=title).first.click()
-        _wait_shiny(page)
+    open_left_panel(page, title)
+    page.locator(probe).first.wait_for(state="attached", timeout=120_000)
 
 
 def _assign_and_apply(page: Page, app, folder: str, names) -> None:

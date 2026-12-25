@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+from app.tests.browser_view import open_export_panel
 from app.tests.example_data_page import auto_continue
 from playwright.sync_api import Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -25,12 +26,6 @@ from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _load_data_analysis_recipe, _navigate_to_mlst_plot, _wait_shiny
 
 BTN = "#export_bundle_download"
-
-
-def _open_export_panel(page: Page) -> None:
-    if not page.locator(BTN).is_visible():
-        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
-        _wait_shiny(page)
 
 
 def _zip_of_click(page: Page) -> zipfile.ZipFile:
@@ -92,7 +87,7 @@ def _is_grey(page: Page) -> bool:
 @pytest.fixture(scope="module")
 def loaded(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     expect(page.locator(BTN)).not_to_have_attribute("aria-disabled", "true", timeout=15_000)
     return page
 
@@ -101,7 +96,7 @@ def loaded(page: Page, shiny_app: ShinyAppProc):
 def clean(loaded):
     # before the test: the panel is open and the button is ready (the page's own mark, not only aria-disabled), so the first test
     # (run 0) does not start while the page still waits for the server's echo of an earlier change
-    _open_export_panel(loaded)
+    open_export_panel(loaded)
     expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)
     expect(loaded.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=30_000)
     expect(loaded.locator(BTN)).not_to_have_attribute("aria-disabled", "true", timeout=30_000)
@@ -112,7 +107,7 @@ def clean(loaded):
     # quiet, then open the panel and fill, up to three tries; a panel that never opens still fails
     for attempt in range(3):
         _wait_shiny(loaded)
-        _open_export_panel(loaded)
+        open_export_panel(loaded)
         try:
             expect(loaded.locator("#export_user_name")).to_be_visible(timeout=15_000)
             loaded.locator("#export_user_name").fill("", timeout=10_000)
@@ -202,7 +197,7 @@ def blocked_page(browser, shiny_app: ShinyAppProc):
 
     page.route_web_socket("**/websocket/", _route)
     _load_data_analysis_recipe(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     yield page
     page.close()
 
@@ -293,7 +288,7 @@ def test_the_same_value_set_again_after_a_user_space_switch_greys_the_button_aga
     _wait_shiny(page)
     page.get_by_text("Home", exact=True).first.click()
     _wait_shiny(page)
-    _open_export_panel(page)
+    open_export_panel(page)
     expect(page.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=15_000)
     grey = page.evaluate("""() => { const f = document.querySelector('#export_user_name');
         f.value = 'again'; f.dispatchEvent(new Event('input', {bubbles: true}));

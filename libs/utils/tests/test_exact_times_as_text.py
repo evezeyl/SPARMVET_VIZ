@@ -4,6 +4,7 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_exact_times_as_text.py -q
 """
 import narwhals.stable.v1 as nw
+import orjson
 import polars as pl
 import pytest
 from shiny.render._data_frame_utils._tbl_data import serialize_frame
@@ -14,7 +15,8 @@ from utils.polars_types import exact_times_as_text
 def shown(series: pl.Series) -> list:
     """The cells as the grid of the app sends them to the page."""
     frame = exact_times_as_text(pl.DataFrame([series]))
-    return [row[0] for row in serialize_frame(nw.from_native(frame, eager_only=True))["data"]]
+    sent = serialize_frame(nw.from_native(frame, eager_only=True))["data"]      # shiny holds the rows as the JSON it sends (orjson.Fragment)
+    return [row[0] for row in orjson.loads(orjson.dumps(sent))]
 
 
 def test_a_duration_keeps_its_nanoseconds():

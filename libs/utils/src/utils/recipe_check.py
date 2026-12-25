@@ -45,6 +45,7 @@ from utils.action_names import TIER1_ONLY
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
+from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_words, quantile_weight_words
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
@@ -1904,6 +1905,8 @@ class _Check:
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")
+        if isinstance(mapping, dict) and mapping.get("weight") is not None:
+            self.smooth_weight(mapping["weight"], layers, path)
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
             self.add("PS06", f"{path}.mapping.facet_by", f"the facet variable {shown} is not a plain column name",
@@ -1918,6 +1921,29 @@ class _Check:
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
+
+    def smooth_weight(self, column: Any, layers: Any, path: str) -> None:
+        """PS10: the weight of the plot's mapping reaches a trend line that ignores it (FOR_EVE item 428; PROVISIONAL words): a smooth layer by its method, quantile lines always. The layers of
+        `plot_defaults` are drawn in every plot, so they are read with the mapping of each plot."""
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        for where, found in ((f"{path}.layers", layers), ("plot_defaults.layers", everywhere)):
+            for index, layer in enumerate(found if isinstance(found, list) else [], start=1):
+                if not (isinstance(layer, dict) and isinstance(layer.get("name"), str)):
+                    continue
+                params = layer["params"] if isinstance(layer.get("params"), dict) else {}
+                if params.get("inherit_aes") is False:
+                    continue
+                key = "params.method"
+                if draws_smooth(layer["name"], params):
+                    words = ignored_weight_words(params.get("method"), column)
+                elif draws_quantile(layer["name"], params):
+                    words, key = quantile_weight_words(column), "name"
+                else:
+                    continue
+                if words:
+                    what = words[0] if where != "plot_defaults.layers" else f"in {path}, {words[0]}"
+                    self.add("PS10", f"{where}[{index}].{key}", f"{layer['name']}: {what}", words[1])
 
     def layers(self, layers: list, path: str, *, needs_geom: bool = True, plot_engine: Any = None) -> None:
         components = (self.catalogs or {}).get("components")

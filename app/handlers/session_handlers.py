@@ -21,7 +21,6 @@ from pathlib import Path
 from shiny import reactive, render, ui
 from shiny.types import SilentException
 from app.modules.recipe_start import recipe_choice
-from app.modules.flush_now import flush_soon
 from app.modules import audit_log
 from app.modules import recipe_copy
 from app.modules import session_data
@@ -549,7 +548,6 @@ def define_session_server(input, output, session, *,
             yield b""
             return
         _write_server_copy(_active_session_export_filename(), _zip)
-        flush_soon()      # the notice writes the notification log from this download request (no reactive lock): one flush lets the page leave its busy state (see export_handlers)
         yield _zip
 
     def _write_server_copy(name: str, data: bytes) -> None:

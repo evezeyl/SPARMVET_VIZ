@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import give_a_value, open_plot, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import give_a_value, open_left_panel, open_plot, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -215,11 +215,7 @@ def _open_filters_panel(page: Page) -> None:
     app features) and is collapsed by default — clicking the header expands it so
     #filter_add_row becomes visible.
     """
-    if page.locator("#filter_add_row").is_visible():
-        return
-    page.locator("#nav_accordion").get_by_text("Filters").first.click()
-    page.wait_for_selector("#filter_add_row", timeout=8_000)
-    _wait_shiny(page)
+    open_left_panel(page, "Filters", "#filter_add_row")
 
 
 # ---------------------------------------------------------------------------

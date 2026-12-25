@@ -397,6 +397,9 @@ def testlab_server(input, output, session, settings: TestLabSettings):
     def step_name():
         return step.get()
 
+    # The FRAME of the screen (menu, top bar, controls, the files box's text) is drawn in advance (`suspend_when_hidden=False`): Shiny draws an output in a closed user space
+    # only when it is shown, and that waits for the server, which is busy while a recipe opens (HOME). The outputs of the later steps are not drawn in advance.
+    @output(suspend_when_hidden=False)
     @render.ui
     def top_bar():
         rev.get()
@@ -427,6 +430,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             ui.div(ui.div(body, class_="accordion-body p-2"), id=body_id, class_="accordion-collapse collapse" + (" show" if is_open else "")),
             class_="accordion-item")
 
+    @output(suspend_when_hidden=False)      # part of the frame, see `top_bar`
     @render.ui
     def menu():
         rev.get()
@@ -518,6 +522,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
             parts.append(ui.div(words.affix_taken(p.table, p.side, p.text, p.count), class_="spv-tl-note"))
         return ui.div(*parts, ui.div(button, class_="spv-tl-row"))
 
+    @output(suspend_when_hidden=False)      # part of the frame, see `top_bar`
     @render.ui
     def similar_box():
         low, high, step_size = words.SIMILAR_RANGE
@@ -532,6 +537,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
                        f'<label class="spv-tl-lab"><input type="checkbox" id="{_e(ns("numbers_box"))}"{" checked" if model.numbers_check else ""} '
                        f'onchange="{_e(numbers)}"> {_e(words.NUMBERS_CHECK_LABEL)}</label><div class="spv-tl-note">{_e(words.NUMBERS_LIMITS)}</div></div>')
 
+    @output(suspend_when_hidden=False)      # part of the frame, see `top_bar`
     @render.ui
     def files_view():
         rev.get()

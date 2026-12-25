@@ -10,7 +10,7 @@ recipe_structure(raw)  /  recipe_structure_of_file(path)
     (`utils.recipe_graph`) draws it, for the part of the recipe the graph can draw; what it cannot draw is listed in `left_out`.
 sibling_map(path, structure)
     The file of each element (`!include` not resolved): rel_path -> {role, tier, schema_id, schema_type, siblings, ingredients}.
-build_plot_lineage(plot_id, path, structure=None)
+build_plot_lineage(plot_id, path, structure=None, files=None)
     Backward trace: data sources -> T1 wrangling -> join -> the named places the plot reads -> plot (ADR-074, the export's lineage graph).
 
 The recipe is in the `from:` form (FROM-KEYWORD-FORMAT, `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 3 and 7.1):
@@ -21,7 +21,7 @@ a table or a named place by its `from:` (D-1425); the graph refuses the old form
 from __future__ import annotations
 
 # @deps
-# provides: function:recipe_structure, function:recipe_structure_of_file, class:RecipeStructure, function:sibling_map, function:build_plot_lineage, function:build_place_lineage
+# provides: function:recipe_structure, function:recipe_structure_of_file, class:RecipeStructure, function:recipe_files, class:RecipeFiles, function:sibling_map, function:build_plot_lineage, function:build_place_lineage
 # consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_loader.py
 # consumed_by: app/handlers/export_handlers.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-074, .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 7.1)
@@ -192,7 +192,38 @@ def _take_out(places: list) -> None:
             del container[index]
 
 
-def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) -> dict:
+_MARK = "\x00INC\x00"
+
+
+class _CapLoader(NoShortcutLoader):
+    """YAML loader that keeps an `!include` as the marked name of its file instead of reading the file."""
+
+
+_CapLoader.add_constructor("!include", lambda loader, node: f"{_MARK}{loader.construct_scalar(node)}")
+
+
+def _tree_with_include_names(path: str) -> Any:
+    """The YAML of the file as written, `!include` not followed; None when it cannot be read."""
+    try:
+        return yaml.load(Path(path).read_text(encoding="utf-8"), Loader=_CapLoader)  # noqa: S506 - controlled loader
+    except Exception:
+        return None
+
+
+@dataclass(frozen=True)
+class RecipeFiles:
+    """The master file of a recipe read once: its tree with the `!include` names, and the `sibling_map` of it."""
+    tree: Any
+    ctx_map: dict
+
+
+def recipe_files(path: str, structure: RecipeStructure) -> RecipeFiles:
+    """Read the file at `path` once, for a caller that traces many plots and places of it."""
+    tree = _tree_with_include_names(path)
+    return RecipeFiles(tree, sibling_map(path, structure, tree))
+
+
+def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure, tree: Any = None) -> dict:
     """Parse a master data analysis recipe WITHOUT resolving !include, then build a map:
       rel_path → {role, tier, schema_id, schema_type, siblings: {input_fields, tier1, tier2}, ingredients}
 
@@ -202,27 +233,11 @@ def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) 
     steps when it is an !include, else by its id. A plot entry is the plot itself (D-0252): written inline it is registered by its id,
     written as `!include` its file is registered too.
 
-    Uses a non-resolving subclass of SafeLoader so !include tags are captured
-    as plain strings instead of being followed to disk: this is where the FILE of each element comes from. The ingredients of a join come
+    The `!include` tags are read as the names of their files (`_tree_with_include_names`), not followed: this is where the FILE of each element comes from. The ingredients of a join come
     from `structure` (the recipe graph); this reader keeps no second description of them.
+    `tree`: the file already read that way (`recipe_files`); else it is read here.
     """
-    class _CapLoader(NoShortcutLoader):
-        pass
-
-    _MARK = "\x00INC\x00"
-
-    def _capture(loader, node):
-        return f"{_MARK}{loader.construct_scalar(node)}"
-
-    # Override any previously registered !include handler on the subclass
-    _CapLoader.add_constructor("!include", _capture)
-
-    try:
-        raw = Path(data_analysis_recipe_path_str).read_text(encoding="utf-8")
-        tree = yaml.load(raw, Loader=_CapLoader)  # noqa: S506 – controlled loader
-    except Exception:
-        return {}
-
+    tree = _tree_with_include_names(data_analysis_recipe_path_str) if tree is None else tree
     if not isinstance(tree, dict):
         return {}
 
@@ -334,7 +349,8 @@ def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) 
     return ctx
 
 
-def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: Optional[RecipeStructure] = None) -> list[dict]:
+def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: Optional[RecipeStructure] = None,
+                       files: Optional[RecipeFiles] = None) -> list[dict]:
     """Backward trace from a plot spec to its T1 data roots.
 
     str, str → list[dict]
@@ -354,27 +370,12 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
         }
 
     Returns [] if plot_id is not found in any analysis_group.
-    `structure`: the `recipe_structure_of_file` of the same file, built once by a caller that traces many plots; else built here.
+    `structure` and `files`: the `recipe_structure_of_file` and the `recipe_files` of the same file, made once by a caller that traces many plots; else made here.
     ADR-074.
     """
     data_analysis_recipe_dir = Path(data_analysis_recipe_path).parent
 
-    class _CapLoader(NoShortcutLoader):
-        pass
-
-    _MARK = "\x00INC\x00"
-
-    def _capture(loader, node):
-        return f"{_MARK}{loader.construct_scalar(node)}"
-
-    _CapLoader.add_constructor("!include", _capture)
-
-    try:
-        raw = Path(data_analysis_recipe_path).read_text(encoding="utf-8")
-        tree = yaml.load(raw, Loader=_CapLoader)  # noqa: S506
-    except Exception:
-        return []
-
+    tree = files.tree if files is not None else _tree_with_include_names(data_analysis_recipe_path)
     if not isinstance(tree, dict):
         return []
 
@@ -414,24 +415,28 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
     # ── Trace backward: the tables come from the recipe graph, the files from the sibling map ──────────────────
     if structure is None:
         structure = recipe_structure_of_file(data_analysis_recipe_path)
-    steps = _chain_steps(structure, structure.from_of(plot_id), data_analysis_recipe_path)
+    if files is None:
+        files = recipe_files(data_analysis_recipe_path, structure)
+    steps = _chain_steps(structure, structure.from_of(plot_id), files.ctx_map)
     steps.append({"step": len(steps) + 1, "type": "plot_spec", "schema_id": plot_id, "label": plot_label, "rel": ""})
     return steps
 
 
-def build_place_lineage(node_id: str, data_analysis_recipe_path: str, structure: Optional[RecipeStructure] = None) -> list[dict]:
+def build_place_lineage(node_id: str, data_analysis_recipe_path: str, structure: Optional[RecipeStructure] = None,
+                        files: Optional[RecipeFiles] = None) -> list[dict]:
     """The same backward trace as `build_plot_lineage`, ending at the place `node_id` (`T1:<table>`, `T2:<id>`, `T3:<id>`, `PS:<id>`) and with no plot at its end: for a place that no plot reads
     (the export draws every place of the recipe, FROM-EXPORT-FIX point 6). [] when the node is not a place of the graph."""
     if structure is None:
         structure = recipe_structure_of_file(data_analysis_recipe_path)
     if structure.graph is None or not structure.graph.has_node(node_id) or structure.graph.node(node_id).kind not in recipe_tiers.PLACE_KINDS:
         return []
-    return _chain_steps(structure, node_id, data_analysis_recipe_path)
+    if files is None:
+        files = recipe_files(data_analysis_recipe_path, structure)
+    return _chain_steps(structure, node_id, files.ctx_map)
 
 
-def _chain_steps(structure: RecipeStructure, read_node: Optional[str], data_analysis_recipe_path: str) -> list[dict]:
+def _chain_steps(structure: RecipeStructure, read_node: Optional[str], ctx_map: dict) -> list[dict]:
     """The steps from the data sources through the wrangling and the join of the table, then each named place down to `read_node` (the step dict shape of `build_plot_lineage`)."""
-    ctx_map = sibling_map(data_analysis_recipe_path, structure)
     found = structure.graph.node(read_node) if structure.graph is not None and read_node is not None and structure.graph.has_node(read_node) else None
     target_dataset = (found.table or found.name) if found is not None else None      # a T1 node is its own table
     steps: list[dict] = []
