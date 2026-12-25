@@ -12,6 +12,7 @@ FILE_NAMES = {
     "metadata": "test_metadata_20260307_105756.tsv",
     "amr": "test_data_ResFinder_20260307_105756.tsv",
     "plasmid": "test_data_PlasmidFinder_20260307_105756.tsv",
+    "mlst": "test_data_MLST_results_20260307_105756.tsv",
 }
 RECIPE = "1_test_data_ST22_dummy"
 

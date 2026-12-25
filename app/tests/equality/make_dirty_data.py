@@ -32,12 +32,14 @@ FILES = {
     "metadata": "test_metadata_20260307_105756.tsv",
     "amr": "test_data_ResFinder_20260307_105756.tsv",
     "plasmid": "test_data_PlasmidFinder_20260307_105756.tsv",
+    "mlst": "test_data_MLST_results_20260307_105756.tsv",      # the list of samples of the two joins with metadata; copied, never edited
 }
 # The columns the recipe declares (`original_name` of the input_fields), in the file's order.
 COLUMNS = {
     "metadata": ["sample_id", "Source", "Year", "Country"],
     "amr": ["sample_id", "Gene", "Predicted Phenotype", "CGE Predicted Phenotype", "%Identity", "%Overlap", "Accession"],
     "plasmid": ["sample_id", "Plasmid", "%Identity", "%Overlap", "Accession"],
+    "mlst": ["sample_id", "Scheme", "Sequence Type", *[f"Locus {i}" for i in range(1, 8)]],
 }
 # Staged recipes: scenario name -> (recipe id, data folder, the recipe's null_values)
 SCENARIOS = {
@@ -47,7 +49,7 @@ SCENARIOS = {
     "dirty_no_null_text": (f"{RECIPE_ID}_dirty_no_null_text", "dirty", []),
 }
 # The part of the shipped recipe that the equality check covers.
-KEEP_SCHEMAS = ("ResFinder", "PlasmidFinder")
+KEEP_SCHEMAS = ("ResFinder", "PlasmidFinder", "MLST")
 KEEP_ADDITIONAL = ("AMR_phenotype_reference",)
 KEEP_JOINS = ("ResFinder_genes", "ResFinder_with_metadata", "PlasmidFinder_with_metadata")
 KEEP_GROUPS = ("AMR_Insight", "Plasmid_Insight")

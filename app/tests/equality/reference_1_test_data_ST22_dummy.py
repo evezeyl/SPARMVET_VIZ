@@ -56,7 +56,9 @@ def read_schema(path: Path, fields: dict, null_values: list[str], strip: bool = 
     return text.select(**out)
 
 
-SCHEMA_READS = {"metadata_schema": ("metadata", METADATA_FIELDS), "ResFinder": ("amr", AMR_FIELDS), "PlasmidFinder": ("plasmid", PLASMID_FIELDS)}
+# recipe: the table MLST is only the list of samples of the two joins below; of its columns the hand-written side needs the sample id
+MLST_FIELDS = {"sample_id": ("sample_id", pl.String)}
+SCHEMA_READS = {"metadata_schema": ("metadata", METADATA_FIELDS), "ResFinder": ("amr", AMR_FIELDS), "PlasmidFinder": ("plasmid", PLASMID_FIELDS), "MLST": ("mlst", MLST_FIELDS)}
 
 
 def _usable(ids: pl.Series) -> pl.Series:
@@ -68,8 +70,8 @@ def _usable(ids: pl.Series) -> pl.Series:
 def read_completed(name: str, files: dict[str, Path], null_values: list[str], complete: bool) -> pl.DataFrame:
     """One table as read from its file; when the recipe has a `completion` block, with the lines the table lacks.
 
-    recipe: `completion: {marker: <table>_not_in_original_data}` on each of the three tables, all with `is_entity_id`
-    on sample_id. Meaning written here from the recipe, not from the engine: the entity ids that the three tables name
+    recipe: `completion: {marker: <table>_not_in_original_data}` on each of these tables, all with `is_entity_id`
+    on sample_id. Meaning written here from the recipe, not from the engine: the entity ids that these tables name
     are put together (a line with no usable id names nobody and takes no part); each table gets one line for every id it
     lacks (the id; every other value missing); a yes/no column named by the recipe, true on an added line, false on
     the table's own lines, is the last column. Nothing is removed or changed. Recipe silent: where the added lines go
@@ -206,10 +208,20 @@ def disinfectant_hits(genes: pl.DataFrame) -> pl.DataFrame:
     return _genes_of_kind(genes, [r["gene"] is not None and r["gene_kind"] in ("biocide", "antimicrobial and biocide") for r in genes.to_dicts()])
 
 
-def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
+def samples_with_hits(mlst: pl.DataFrame, hits: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
+    """recipe (the first steps of both joins with metadata): the list of samples is the MLST table, one line per sample (a line with no sample id names nobody and is left out;
+    the first line of a sample is kept), with its mark of an added line. The hits of a sample come in by a left join, so every sample stays; a sample with no hit line has the status
+    "no hit" and nothing else of a hit (not even the mark of the hit table). Then the metadata, by a left join: a sample the metadata does not know keeps empty metadata; a repeated
+    metadata key repeats the line."""
+    named = mlst.filter(pl.col("sample_id").is_not_null()).unique(subset=["sample_id"], keep="first", maintain_order=True)
+    lines = named.select("sample_id", "MLST_not_in_original_data").join(hits, on="sample_id", how="left", maintain_order="left_right")
+    lines = lines.with_columns(pl.col("status").fill_null("no hit"))
+    return lines.join(metadata, on="sample_id", how="left", maintain_order="left_right")
+
+
+def resfinder_join(mlst: pl.DataFrame, resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
     """recipe: joins.ResFinder_with_metadata (wrangling/ResFinder_Metadata_wrangling.yaml), tier1 steps in order; the join reads the tier 1 of its ingredients."""
-    # Step 1: left join with the metadata on sample_id: every ResFinder line stays; a key with no match (or a missing key) keeps empty metadata; a repeated metadata key repeats the line.
-    t = resfinder.join(metadata, on="sample_id", how="left", maintain_order="left_right")
+    t = samples_with_hits(mlst, resfinder, metadata)
     # Step 2-3: a cell may name several drugs (drugs_of): each drug is looked up in the drug table by itself (no spaces around it, lower case); a drug that is not in
     # the table has no category. The table keeps one line per hit: its columns hold every category and kind of the drugs of the cell, each written once, in the order of the cell.
     known = {r["phenotype_key"]: (r["amr_class"], r["drug_kind"]) for r in reference_lookup().to_dicts()}
@@ -263,9 +275,9 @@ def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFr
         pl.Series("predicted_mdr", ["Yes" if n >= 3 else "No" for n in per_sample], dtype=pl.String))
 
 
-def plasmid_join(plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
-    """recipe: joins.PlasmidFinder_with_metadata (wrangling/PlasmidFinder_Metadata_wrangling.yaml): one left join with the metadata on sample_id."""
-    return plasmid.join(metadata, on="sample_id", how="left", maintain_order="left_right")
+def plasmid_join(mlst: pl.DataFrame, plasmid: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFrame:
+    """recipe: joins.PlasmidFinder_with_metadata (wrangling/PlasmidFinder_Metadata_wrangling.yaml)."""
+    return samples_with_hits(mlst, plasmid, metadata)
 
 
 def reference_table(name: str, files: dict[str, Path], null_values: list[str], complete: bool = True) -> pl.DataFrame:
@@ -280,9 +292,9 @@ def reference_table(name: str, files: dict[str, Path], null_values: list[str], c
     if name == "ResFinder_genes":
         return gene_kinds(schema_table("ResFinder", files, null_values, complete), metadata)
     if name == "ResFinder_with_metadata":
-        return resfinder_join(schema_table("ResFinder", files, null_values, complete), metadata)
+        return resfinder_join(read_completed("MLST", files, null_values, complete), schema_table("ResFinder", files, null_values, complete), metadata)
     if name == "PlasmidFinder_with_metadata":
-        return plasmid_join(schema_table("PlasmidFinder", files, null_values, complete), metadata)
+        return plasmid_join(read_completed("MLST", files, null_values, complete), schema_table("PlasmidFinder", files, null_values, complete), metadata)
     raise KeyError(name)
 
 

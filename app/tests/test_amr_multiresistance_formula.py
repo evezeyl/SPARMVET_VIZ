@@ -63,7 +63,9 @@ def _table(hits):
     reference = pl.DataFrame({"phenotype_name": list(CATEGORY_OF), "amr_class": list(CATEGORY_OF.values()),
                               "drug_kind": ["biocide" if n in BIOCIDES else "antimicrobial" for n in CATEGORY_OF]})
     reference = _quiet(DataAssembler({"r": reference.lazy()}, recipe_id="t", join_id="r").assemble, _steps(REFERENCE_FRAGMENT)).collect()
-    assembler = DataAssembler({"ResFinder": resfinder.lazy(), "metadata_schema": meta.lazy(), "AMR_phenotype_reference": reference.lazy()}, recipe_id="t", join_id="t")
+    samples = meta.select("sample_id", pl.lit(False).alias("MLST_not_in_original_data"))      # the list of samples: the typing table, one line each
+    assembler = DataAssembler({"MLST": samples.lazy(), "ResFinder": resfinder.lazy(), "metadata_schema": meta.lazy(), "AMR_phenotype_reference": reference.lazy()},
+                              recipe_id="t", join_id="t")
     return _quiet(assembler.assemble, _steps()).collect()
 
 

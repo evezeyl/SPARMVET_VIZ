@@ -1,6 +1,30 @@
 steps:
+  # n of the figures made from this table is the number of samples in the list of samples, not the number of samples with a hit: the table starts from MLST, which
+  # holds one line for every sample that the metadata or a result file names (the app adds the lines that are lacking), and the hits come in by a left join.
+  # The list of samples is taken as the samples that were tested for resistance and for plasmids. A sample stays when a step removes its hits at the table of the tool.
+  - action: polars_select
+    comment: "The list of samples: the sample and whether the app added it to the typing table."
+    exprs: [sample_id, MLST_not_in_original_data]
+  - action: polars_drop_nulls
+    comment: "A line of the typing table with no sample name belongs to no sample, so it is not counted."
+    subset: [sample_id]
+  - action: polars_unique
+    comment: "One line for each sample, also when the file holds a line for each typing scheme."
+    subset: [sample_id]
+    keep: first
+    maintain_order: true
   - action: polars_join
-    comment: "The sample's source, year and country (left join: every PlasmidFinder line stays, so a sample with no plasmid hit stays with the status no hit)."
+    comment: "The plasmid types of each sample (left join: every sample stays, also one with no line left)."
+    right_ingredient: PlasmidFinder
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+  - action: polars_fill_null
+    comment: "A sample with no line left has no hit (none within the limits, none in the file, or none left after your steps)."
+    columns: [status]
+    value: no hit
+  - action: polars_join
+    comment: "The sample's source, year and country (left join: every line stays)."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left

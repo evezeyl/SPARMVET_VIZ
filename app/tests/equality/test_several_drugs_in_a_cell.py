@@ -52,13 +52,17 @@ def _run(tables: dict, fragment: str | None = None) -> pl.DataFrame:
         return DataAssembler(tables, recipe_id="t", join_id="t").assemble(steps).collect()
 
 
+def _samples(meta: pl.DataFrame) -> pl.DataFrame:
+    return meta.select("sample_id", pl.lit(False).alias("MLST_not_in_original_data"))
+
+
 def _engine(resfinder: pl.DataFrame, meta: pl.DataFrame) -> pl.DataFrame:
-    return _run({"ResFinder": resfinder, "metadata_schema": meta})
+    return _run({"MLST": _samples(meta), "ResFinder": resfinder, "metadata_schema": meta})
 
 
 def test_a_cell_with_several_drugs_is_read_the_same_by_hand():
     resfinder, meta = _lines()
-    hand = reference.resfinder_join(resfinder, meta)
+    hand = reference.resfinder_join(_samples(meta), resfinder, meta)
     assert_frame_equal(_engine(resfinder, meta), hand, check_column_order=False)
     per_sample = {r["sample_id"]: (r["categories_per_sample"], r["predicted_mdr"]) for r in hand.to_dicts()}
     assert per_sample == {"two_categories": (3, "Yes"), "one_category": (2, "No"), "one_not_in_the_table": (3, "Yes"),

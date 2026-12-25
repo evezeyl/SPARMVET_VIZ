@@ -356,8 +356,8 @@ joins:
 
   ResFinder_with_metadata:
     ui_label: "ResFinder with metadata"
-    description: "One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample's source, year and country; a left join from the hits, so a sample with no hit keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it."
-    from: [ResFinder, metadata_schema, AMR_phenotype_reference]
+    description: "One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no hit (none within the limits, none in the file, or none left after your steps) keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it."
+    from: [MLST, ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml'
     tier2:
       one_row_per_sample:
@@ -365,7 +365,7 @@ joins:
         from: ResFinder_with_metadata
         steps:
         - action: polars_unique
-          comment: "One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted."
+          comment: "One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the list are counted."
           subset: [sample_id]
           keep: first
           maintain_order: true
@@ -451,8 +451,8 @@ joins:
 
   PlasmidFinder_with_metadata:
     ui_label: "PlasmidFinder with metadata"
-    description: "One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country; a left join from the hits, so a sample with no plasmid hit keeps one line with the status no hit."
-    from: [PlasmidFinder, metadata_schema]
+    description: "One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no plasmid hit (none within the limits, none in the file, or none left after your steps) keeps one line with the status no hit."
+    from: [MLST, PlasmidFinder, metadata_schema]
     tier1: !include '1_test_data_ST22_dummy/wrangling/PlasmidFinder_Metadata_wrangling.yaml'
     tier2:
       plasmid_counts:

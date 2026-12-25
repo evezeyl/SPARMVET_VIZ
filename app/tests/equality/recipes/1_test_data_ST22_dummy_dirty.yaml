@@ -283,6 +283,88 @@ data_schemas:
       - action: polars_drop
         columns:
         - _no_hit_above_threshold
+  MLST:
+    ui_label: MLST
+    description: Multilocus Typing (Strain Classification)
+    source:
+      type: local_tsv
+    null_values:
+    - ''
+    strip: true
+    completion:
+      marker: MLST_not_in_original_data
+      meaning: 'Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.'
+    input_fields:
+      sample_id:
+        original_name: sample_id
+        type: String
+        ui_label: Sample ID
+        is_entity_id: true
+      scheme:
+        original_name: Scheme
+        type: String
+        null_values:
+        - N/A
+        ui_label: MLST Scheme
+      sequence_type:
+        original_name: Sequence Type
+        type: String
+        null_values:
+        - '-'
+        ui_label: Sequence Type
+      locus_1:
+        original_name: Locus 1
+        type: String
+        null_values:
+        - '-'
+        ui_label: Locus 1
+      locus_2:
+        original_name: Locus 2
+        type: String
+        null_values:
+        - N/A
+        ui_label: Locus 2
+      locus_3:
+        original_name: Locus 3
+        type: String
+        ui_label: Locus 3
+      locus_4:
+        original_name: Locus 4
+        type: String
+        null_values:
+        - N/A
+        ui_label: Locus 4
+      locus_5:
+        original_name: Locus 5
+        type: String
+        ui_label: Locus 5
+      locus_6:
+        original_name: Locus 6
+        type: String
+        null_values:
+        - '-'
+        ui_label: Locus 6
+      locus_7:
+        original_name: Locus 7
+        type: String
+        null_values:
+        - ''
+        ui_label: Locus 7
+    tier1:
+      steps:
+      - action: polars_select
+        exprs:
+        - sample_id
+        - scheme
+        - sequence_type
+        - MLST_not_in_original_data
+      - action: polars_with_columns
+        named_exprs:
+          sequence_type: 'pl.col(''sequence_type'').replace_strict({''unknown'': ''Non Determined''}, default=pl.col(''sequence_type''))'
+      - action: polars_fill_null
+        columns:
+        - sequence_type
+        value: Non Determined
 additional_datasets_schemas:
   AMR_phenotype_reference:
     ui_label: AMR drug categories
@@ -668,15 +750,43 @@ joins:
       gene_kind: Gene kind (antimicrobial or biocide)
   ResFinder_with_metadata:
     ui_label: ResFinder with metadata
-    description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country; a left join from the hits, so a sample with no hit keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it.'
+    description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no hit (none within the limits, none in the file, or none left after your steps) keeps one line with the status no hit. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it.'
     from:
+    - MLST
     - ResFinder
     - metadata_schema
     - AMR_phenotype_reference
     tier1:
       steps:
+      - action: polars_select
+        comment: 'The list of samples: the sample and whether the app added it to the typing table.'
+        exprs:
+        - sample_id
+        - MLST_not_in_original_data
+      - action: polars_drop_nulls
+        comment: A line of the typing table with no sample name belongs to no sample, so it is not counted.
+        subset:
+        - sample_id
+      - action: polars_unique
+        comment: One line for each sample, also when the file holds a line for each typing scheme.
+        subset:
+        - sample_id
+        keep: first
+        maintain_order: true
       - action: polars_join
-        comment: 'The sample''s source, year and country (left join: every ResFinder line stays).'
+        comment: 'The resistance genes of each sample (left join: every sample stays, also one with no line left).'
+        right_ingredient: ResFinder
+        'on':
+        - sample_id
+        how: left
+        maintain_order: left_right
+      - action: polars_fill_null
+        comment: A sample with no line left has no hit (none within the limits, none in the file, or none left after your steps).
+        columns:
+        - status
+        value: no hit
+      - action: polars_join
+        comment: 'The sample''s source, year and country (left join: every line stays).'
         right_ingredient: metadata_schema
         'on':
         - sample_id
@@ -779,7 +889,7 @@ joins:
         from: ResFinder_with_metadata
         steps:
         - action: polars_unique
-          comment: One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted.
+          comment: One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the list are counted.
           subset:
           - sample_id
           keep: first
@@ -875,14 +985,42 @@ joins:
           maintain_order: true
   PlasmidFinder_with_metadata:
     ui_label: PlasmidFinder with metadata
-    description: One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample's source, year and country; a left join from the hits, so a sample with no plasmid hit keeps one line with the status no hit.
+    description: 'One row per plasmid hit in a sample (the best hit per sample and plasmid), with the sample''s source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no plasmid hit (none within the limits, none in the file, or none left after your steps) keeps one line with the status no hit.'
     from:
+    - MLST
     - PlasmidFinder
     - metadata_schema
     tier1:
       steps:
+      - action: polars_select
+        comment: 'The list of samples: the sample and whether the app added it to the typing table.'
+        exprs:
+        - sample_id
+        - MLST_not_in_original_data
+      - action: polars_drop_nulls
+        comment: A line of the typing table with no sample name belongs to no sample, so it is not counted.
+        subset:
+        - sample_id
+      - action: polars_unique
+        comment: One line for each sample, also when the file holds a line for each typing scheme.
+        subset:
+        - sample_id
+        keep: first
+        maintain_order: true
       - action: polars_join
-        comment: 'The sample''s source, year and country (left join: every PlasmidFinder line stays, so a sample with no plasmid hit stays with the status no hit).'
+        comment: 'The plasmid types of each sample (left join: every sample stays, also one with no line left).'
+        right_ingredient: PlasmidFinder
+        'on':
+        - sample_id
+        how: left
+        maintain_order: left_right
+      - action: polars_fill_null
+        comment: A sample with no line left has no hit (none within the limits, none in the file, or none left after your steps).
+        columns:
+        - status
+        value: no hit
+      - action: polars_join
+        comment: 'The sample''s source, year and country (left join: every line stays).'
         right_ingredient: metadata_schema
         'on':
         - sample_id
@@ -966,7 +1104,7 @@ analysis_groups:
     plots:
       predicted_mdr_by_country:
         ui_label: Predicted MDR by Country
-        description: 'Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countries are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. A gene predicts resistance, it does not prove it.'
+        description: 'Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the list of samples are counted (every sample that the metadata or a result file names, taken as tested for resistance; 42 in the demo data), one bar per country: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countries are not ranked (alphabetical order); a sample with no country in the metadata is the group ''no country''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. A gene predicts resistance, it does not prove it.'
         from: predicted_mdr_per_country
         theme: modif_theme_light
         layers:
@@ -1010,7 +1148,7 @@ analysis_groups:
           fill: predicted_mdr
       predicted_mdr_by_source:
         ui_label: Predicted MDR by Source
-        description: 'Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. A gene predicts resistance, it does not prove it.'
+        description: 'Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the list of samples are counted (every sample that the metadata or a result file names, taken as tested for resistance; 42 in the demo data), one bar per source: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group ''no source''. The count is built in the plot''s own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. A gene predicts resistance, it does not prove it.'
         from: predicted_mdr_per_source
         theme: modif_theme_light
         layers:
@@ -1058,7 +1196,7 @@ analysis_groups:
     plots:
       plasmid_by_country:
         ui_label: Plasmid Prevalence by Country
-        description: For each country, the percentage of ALL its samples (also those with no plasmid hit; n in the legend) in which each plasmid type was found (the best hit per sample and plasmid; identity above 90 and overlap above 80). A sample without a plasmid hit counts in the category 'no plasmid hit'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.
+        description: For each country, the percentage of ALL its samples (also those with no plasmid hit; n in the legend) in which each plasmid type was found (the best hit per sample and plasmid; identity above 90 and overlap above 80). The samples are those of the list of samples (every sample that the metadata or a result file names, taken as tested for plasmids). A sample without a plasmid hit (none within the limits, none in the file, or none left after your steps) counts in the category 'no plasmid hit'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.
         from: plasmid_share_by_country
         theme: modif_theme_light
         layers:
