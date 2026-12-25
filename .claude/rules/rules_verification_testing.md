@@ -158,12 +158,14 @@ PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py --heavy -- ./.venv/
 **Browser tests before a merge and the whole list after it (D-1937, D-1938; they change D-0798 in part).** Problem: a merge waited for hours. It protects: a merge takes less time without leaving out a test that would have found a fault, and the computer does not crash under the tests. During a build only the tests of the changed files run. Before each merge the `reviewer` runs (1) the full headless suite above (all tests without a browser), (2) the basic browser set (the `SMOKE` list of `assets/scripts/select_browser_tests.py`) and (3) the browser files that the change changes or adds, in the checkout of the branch, under the `qa` app features (which files count before a merge is a reading of D-1938, PROVISIONAL):
 
 ```bash
-FILES=$( { PYTHONPATH=. ./.venv/bin/python -c "from assets.scripts.select_browser_tests import SMOKE; print(*SMOKE, sep='\n')"
-  git diff --name-only --diff-filter=AMR dev...HEAD | grep -Fxf <(./.venv/bin/python assets/scripts/list_browser_tests.py --browser 2>/dev/null); } | sort -u )
+LIST=$(./.venv/bin/python assets/scripts/list_browser_tests.py --browser) &&
+SMOKE=$(PYTHONPATH=. ./.venv/bin/python -c "from assets.scripts.select_browser_tests import SMOKE; print(*SMOKE, sep='\n')") &&
+CHANGED=$(git diff --name-only --diff-filter=AMR dev...HEAD) &&
+FILES=$( { printf '%s\n' "$SMOKE"; printf '%s\n' "$CHANGED" | grep -Fxf <(printf '%s\n' "$LIST"); } | sort -u ) &&
 PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capped.py --heavy -- ./.venv/bin/python -m pytest $FILES -q --durations=10
 ```
 
-The whole browser list (`list_browser_tests.py --browser`) runs after the merge, on `dev`, at any time of day (D-1011); the coordinator chooses when. Several tests may run at once only while the machine is watched (`assets/scripts/machine_monitor.py`), and every run still goes through the runner. A failure stops new merges and any push until it is corrected; `dev` is pushed and a release made only when the whole list is green (PROVISIONAL reading of D-1938).
+The whole browser list (`list_browser_tests.py --browser`) runs after the merge, on `dev`, at any time of day (D-1011); the coordinator chooses when. Several tests may run at once only while the machine is watched (`assets/scripts/machine_monitor.py`), and every run still goes through the runner. A failure stops new merges and any push until it is corrected; `dev` is pushed and a release made only when the whole list is green (PROVISIONAL reading of D-1938). At the end of a build all tests without a browser and the whole browser list run once on `dev` (D-1011).
 
 **The selection script** (`D-0798`) is built and is not part of the run above. Decided and NOT built (D-1937): it learns to choose for the page files (JavaScript, style sheet) too, and before it is used it is checked against recent merges: it must have chosen every test that found a fault. When the script is in doubt it selects more. [ADDED by an agent, not Eve's words: everything below is the way the script selects, built for `D-0798`; PROVISIONAL until Eve has seen the first map of the full run.]
 
