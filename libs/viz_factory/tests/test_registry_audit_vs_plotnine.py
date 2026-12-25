@@ -126,7 +126,6 @@ OWN = {
     "step_guide_reverse": ("one-call convenience", "guides(<aes>=guide_legend(reverse=...))"),
     "step_guide_direction": ("one-call convenience", "guides(<aes>=guide_legend(direction=...))"),
     "step_guide_none": ("one-call convenience", "guides(<aes>=False)"),
-    "step_guide_label": ("broken, cannot work today", "guide_legend(labels=...) which plotnine refuses"),
     "step_theme_legend_position": ("one-call convenience", "theme(legend_position=...)"),
     "step_theme_custom": ("one-call convenience", "theme(**settings), with dict -> element conversion"),
     "step_scale_color_viridis_c": ("one-call convenience", "scale_color_cmap(cmap_name=...)"),
@@ -500,11 +499,6 @@ def test_a_text_where_a_list_is_meant_is_refused(label):
     name, params, mapping = TEXT_AS_LIST[label]
     with pytest.raises(VisualizationError):
         run_layers(mapping, [{"name": "plotnine_geom_point"}, {"name": name, "params": params}])
-
-
-def test_defect_guide_label_fails_on_every_use_and_says_so():
-    with pytest.raises(VisualizationError, match="guide_label cannot work"):
-        run_layers({"x": "x", "y": "y", "color": "g"}, [{"name": "plotnine_geom_point"}, {"name": "step_guide_label", "params": {"mapping": "color", "labels": ["a"]}}])
 
 
 # ---- what a description says must be true ---------------------------------------------------------------------------

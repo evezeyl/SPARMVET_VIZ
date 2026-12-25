@@ -48,7 +48,6 @@ NOT_JUDGED = {}      # geom_smooth's loess needs scikit-misc, a declared depende
 # components whose own example fails today: the defect, found by this test
 KNOWN_DEFECTS = {
     "plotnine_scale_size_datetime": "plotnine's own scale_size_datetime fails on a date-time column (ValueError: object of too small depth)",
-    "step_guide_label": "calls guide_legend(labels=...), which plotnine refuses",
 }
 
 
