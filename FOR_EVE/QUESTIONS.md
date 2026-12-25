@@ -1541,6 +1541,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **603 (2026-12-25) A shorter display name for a column (question 318, part 3).** Her answer: B, no display names: the two unused keys (`ui_label` on a source field, `labels` of a joined table) are removed and the documentation corrected. Short column names are good practice in recipes. Her concern: how columns with unusual names are shown. [Checked by the questions session in the code, not run: a source field has its own short name and `original_name`, the exact header of the file, so an unusual header is read under the short name. Flagged: columns whose names come from data values, as after a pivot, keep those names.]
 
+**604 (2026-12-25) The header from the data file (question 318, follow-up). Question 318 is complete.** Her answer: A, pointing at a column also shows the header as the file writes it, when it differs from the column's name.
+
 
 
 
