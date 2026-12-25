@@ -682,12 +682,23 @@ joins:
         - sample_id
         how: left
         maintain_order: left_right
+      - action: polars_with_row_index
+        comment: A number for each line of the joined table, to put the drugs of a hit together again.
+        name: _hit
+      - action: polars_with_columns
+        comment: The drugs of the cell, one item per drug.
+        named_exprs:
+          _drug: pl.col('predicted_phenotype').str.split(', ')
+      - action: polars_explode
+        comment: One line per drug of the hit (a line with no drug stays as one line).
+        columns:
+        - _drug
       - action: polars_with_columns
         comment: 'The drug name written the same way as in the reference table: no spaces around it, lower case (the reference table gets the same key in its own tier 1).'
         named_exprs:
-          _drug_key: pl.col('predicted_phenotype').str.strip_chars().str.to_lowercase()
+          _drug_key: pl.col('_drug').str.strip_chars().str.to_lowercase()
       - action: polars_join
-        comment: 'The category of each predicted drug (left join: a hit whose drug is not in the table stays, with no category; a no-hit line has no drug).'
+        comment: 'The category of each predicted drug (left join: a drug that is not in the table stays, with no category; a no-hit line has no drug).'
         right_ingredient: AMR_phenotype_reference
         left_on:
         - _drug_key
@@ -704,9 +715,13 @@ joins:
         - _drug_key
         - phenotype_name
       - action: polars_with_columns
-        comment: 'Why a detected hit has no category (visible, never hidden): a value unknown[...] is a NON-DETECTION (ResFinder found a marker but predicts no antibiotic: never a drug, never counted); another drug that is not in the reference table is told so.'
+        comment: 'Why a drug of a detected hit has no category (visible, never hidden): a value unknown[...] is a NON-DETECTION (ResFinder found a marker but predicts no antibiotic: never a drug, never counted); another drug that is not in the reference table is told so.'
         named_exprs:
-          category_note: pl.when(pl.col('status') != 'Detected').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_not_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.lit('non-detection')).otherwise(pl.lit('not in the reference table'))
+          category_note: pl.when(pl.col('status') != 'Detected').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_not_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_drug').str.starts_with('unknown[')).then(pl.lit('non-detection')).otherwise(pl.lit('not in the reference table'))
+      - action: polars_with_columns
+        comment: The name of a drug that is not in the reference table, to name it when the cell has more than one drug.
+        named_exprs:
+          _unlisted: pl.when(pl.col('category_note') == 'not in the reference table').then(pl.col('_drug').str.strip_chars()).otherwise(pl.lit(None, dtype=pl.String))
       - action: polars_with_columns
         comment: Yes on every line of a sample that has a gene predicting resistance to a sulfonamide (the category Sulfonamides of the reference table).
         named_exprs:
@@ -724,7 +739,34 @@ joins:
         named_exprs:
           categories_per_sample: pl.col('counted_category').drop_nulls().n_unique().over('sample_id')
       - action: polars_with_columns
-        comment: 'The number of detected hits of the sample that have no category: non-detections and drugs that are not in the reference table (shown with the figure, not hidden).'
+        comment: 'The note of the hit: a drug that is not in the table is named (when the cell has only one drug, the column predicted_phenotype already names it); a hit with no category and only unknown[...] values stays a non-detection.'
+        named_exprs:
+          category_note: 'pl.when(pl.col(''_unlisted'').is_not_null().any().over(''_hit'')).then(pl.when(pl.len().over(''_hit'') == 1).then(pl.lit(''not in the reference table'')).otherwise(pl.format(''not in the reference table: {}'', pl.col(''_unlisted'').drop_nulls().str.join('', '').over(''_hit'')))).when(pl.col(''amr_category'').is_not_null().any().over(''_hit'')).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col(''category_note''))'
+      - action: polars_with_columns
+        comment: The categories of all the drugs of the hit.
+        named_exprs:
+          amr_category: pl.when(pl.col('amr_category').is_not_null().any().over('_hit')).then(pl.col('amr_category').drop_nulls().unique(maintain_order=True).str.join(', ').over('_hit')).otherwise(pl.lit(None, dtype=pl.String))
+      - action: polars_with_columns
+        comment: The kind of all the drugs of the hit (antimicrobial, biocide, or both).
+        named_exprs:
+          drug_kind: pl.when(pl.col('drug_kind').is_not_null().any().over('_hit')).then(pl.col('drug_kind').drop_nulls().unique(maintain_order=True).str.join(', ').over('_hit')).otherwise(pl.lit(None, dtype=pl.String))
+      - action: polars_with_columns
+        comment: The categories that are counted for the hit.
+        named_exprs:
+          counted_category: pl.when(pl.col('counted_category').is_not_null().any().over('_hit')).then(pl.col('counted_category').drop_nulls().unique(maintain_order=True).str.join(', ').over('_hit')).otherwise(pl.lit(None, dtype=pl.String))
+      - action: polars_unique
+        comment: One line per hit again. Every column that could differ between the drugs of a hit was put together above.
+        subset:
+        - _hit
+        keep: first
+        maintain_order: true
+      - action: polars_drop
+        columns:
+        - _hit
+        - _drug
+        - _unlisted
+      - action: polars_with_columns
+        comment: 'The number of detected hits of the sample with a note: no category for the hit, or for one of its drugs (non-detections and drugs that are not in the reference table; shown with the figure, not hidden).'
         named_exprs:
           hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
       - action: polars_with_columns

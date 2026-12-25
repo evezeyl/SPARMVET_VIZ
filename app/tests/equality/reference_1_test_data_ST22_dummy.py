@@ -205,45 +205,54 @@ def resfinder_join(resfinder: pl.DataFrame, metadata: pl.DataFrame) -> pl.DataFr
     """recipe: joins.ResFinder_with_metadata (wrangling/ResFinder_Metadata_wrangling.yaml), tier1 steps in order; the join reads the tier 1 of its ingredients."""
     # Step 1: left join with the metadata on sample_id: every ResFinder line stays; a key with no match (or a missing key) keeps empty metadata; a repeated metadata key repeats the line.
     t = resfinder.join(metadata, on="sample_id", how="left", maintain_order="left_right")
-    # Step 2-3: the category of the drug: the drug name without spaces, in lower case, joined (left) with the reference table: a drug that is not in the table has no category.
-    t = t.with_columns(_drug_key=pl.col("predicted_phenotype").str.strip_chars().str.to_lowercase())
-    t = t.join(reference_lookup(), left_on="_drug_key", right_on="phenotype_key", how="left", maintain_order="left_right")
-    t = t.rename({"amr_class": "amr_category"}).drop("_drug_key", "phenotype_name")
+    # Step 2-3: a cell may name several drugs ("drug a, drug b"): each drug is looked up in the drug table by itself (no spaces around it, lower case); a drug that is not in
+    # the table has no category. The table keeps one line per hit: its columns hold every category and kind of the drugs of the cell, each written once, in the order of the cell.
+    known = {r["phenotype_key"]: (r["amr_class"], r["drug_kind"]) for r in reference_lookup().to_dicts()}
     rows = t.to_dicts()
-    # Step 5: category_note: only for a detected hit with no category; "non-detection" when the phenotype is a value unknown[...], else "not in the reference table".
+    drugs = [r["predicted_phenotype"].split(", ") if r["predicted_phenotype"] is not None else [None] for r in rows]
+    found = [[known.get(d.strip().lower(), (None, None)) if d is not None else (None, None) for d in cell] for cell in drugs]
+
+    def once(values) -> str | None:
+        kept = list(dict.fromkeys(v for v in values if v is not None))
+        return ", ".join(kept) if kept else None
+
+    # Step 5: category_note, only for a detected hit: a drug that is not in the table (and is not unknown[...]) is told, and named when the cell has more than one drug; a hit with no
+    # category at all whose values are unknown[...] is a "non-detection"; a hit with no drug at all and no category is "not in the reference table".
     notes = []
-    for r in rows:
-        if r["status"] != "Detected" or r["amr_category"] is not None:
+    for r, cell, looked_up in zip(rows, drugs, found):
+        unlisted = [d.strip() for d, (category, _) in zip(cell, looked_up) if category is None and d is not None and not d.startswith("unknown[")]
+        if r["status"] != "Detected":
             notes.append(None)
-        elif r["predicted_phenotype"] is not None and r["predicted_phenotype"].startswith("unknown["):
-            notes.append("non-detection")
+        elif unlisted:
+            notes.append("not in the reference table" if len(cell) == 1 else "not in the reference table: " + ", ".join(unlisted))
+        elif any(category is not None for category, _ in looked_up):
+            notes.append(None)
         else:
-            notes.append("not in the reference table")
-    # Step 6-7: per sample (a missing sample_id is one sample): the number of distinct categories, and the number of detected hits with no category (the notes).
+            notes.append("non-detection" if cell[0] is not None and cell[0].startswith("unknown[") else "not in the reference table")
+    # Step 6-7: per sample (a missing sample_id is one sample): the distinct categories of its drugs, and the number of detected hits with a note.
     categories: dict = {}
     without: dict = {}
-    for r, note in zip(rows, notes):
-        categories.setdefault(r["sample_id"], set())
-        if r["amr_category"] is not None:
-            categories[r["sample_id"]].add(r["amr_category"])
+    for r, note, looked_up in zip(rows, notes, found):
+        categories.setdefault(r["sample_id"], set()).update(category for category, _ in looked_up if category is not None)
         without[r["sample_id"]] = without.get(r["sample_id"], 0) + (note is not None)
-    # Sulfonamides and trimethoprim are ONE category, "Folate pathway inhibitors", counted only when the sample has both (Eve's items 492, 499): alone, a line of either counts for nothing.
+    # Sulfonamides and trimethoprim are ONE category, "Folate pathway inhibitors", counted only when the sample has both (Eve's items 492, 499): alone, either counts for nothing.
     pair = {"Sulfonamides", "Trimethoprim (Diaminopyrimidines)"}
-    both = {sample: pair <= found for sample, found in categories.items()}
-    # A biocide is not an antimicrobial: its line counts for nothing (Eve's item 518).
-    counted = [None if r["drug_kind"] == "biocide" else ("Folate pathway inhibitors" if both[r["sample_id"]] else None) if r["amr_category"] in pair else r["amr_category"] for r in rows]
+    both = {sample: pair <= of_sample for sample, of_sample in categories.items()}
+    # A biocide is not an antimicrobial: it counts for nothing (Eve's item 518).
+    counted = [[None if kind == "biocide" else ("Folate pathway inhibitors" if both[r["sample_id"]] else None) if category in pair else category for category, kind in looked_up]
+               for r, looked_up in zip(rows, found)]
     per_counted: dict = {}
-    for r, category in zip(rows, counted):
-        per_counted.setdefault(r["sample_id"], set())
-        if category is not None:
-            per_counted[r["sample_id"]].add(category)
+    for r, of_hit in zip(rows, counted):
+        per_counted.setdefault(r["sample_id"], set()).update(c for c in of_hit if c is not None)
     per_sample = [len(per_counted[r["sample_id"]]) for r in rows]
+    t = t.with_columns(pl.Series("amr_category", [once(c for c, _ in looked_up) for looked_up in found], dtype=pl.String),
+                       pl.Series("drug_kind", [once(k for _, k in looked_up) for looked_up in found], dtype=pl.String))
     # predicted_mdr = Yes when the sample has at least 3 categories (Magiorakos et al. 2012), else No.
     return t.with_columns(
         pl.Series("category_note", notes, dtype=pl.String),
         pl.Series("sulfonamide_in_sample", ["Sulfonamides" in categories[r["sample_id"]] for r in rows], dtype=pl.Boolean),
         pl.Series("trimethoprim_in_sample", ["Trimethoprim (Diaminopyrimidines)" in categories[r["sample_id"]] for r in rows], dtype=pl.Boolean),
-        pl.Series("counted_category", counted, dtype=pl.String),
+        pl.Series("counted_category", [once(of_hit) for of_hit in counted], dtype=pl.String),
         pl.Series("categories_per_sample", per_sample, dtype=pl.UInt32),
         pl.Series("hits_without_category", [without[r["sample_id"]] for r in rows], dtype=pl.UInt32),
         pl.Series("predicted_mdr", ["Yes" if n >= 3 else "No" for n in per_sample], dtype=pl.String))

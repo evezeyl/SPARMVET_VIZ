@@ -159,6 +159,40 @@ def test_sulfonamides_and_trimethoprim_count_as_one_category_only_together():
     assert table.filter(pl.col("sample_id") == "sul_only")["counted_category"].to_list() == [None]
 
 
+# A ResFinder cell may name several drugs ("drug a, drug b"). The demo files have none; a file of the user often has.
+
+def test_two_drugs_of_two_categories_in_one_cell_count_for_both():
+    table = _table({"s": ["Ampicillin, Tetracycline", "Gentamicin"]})
+    assert table["categories_per_sample"].to_list() == [3, 3] and table["predicted_mdr"].to_list() == ["Yes", "Yes"]
+    assert table["amr_category"].to_list() == ["Beta-lactams, Tetracyclines", "Aminoglycosides"] and table["category_note"].to_list() == [None, None]
+    assert table["predicted_phenotype"].to_list() == ["Ampicillin, Tetracycline", "Gentamicin"], "one line per hit, the cell as it was written"
+
+
+def test_two_drugs_of_one_category_in_one_cell_count_once():
+    table = _table({"s": ["Gentamicin, Kanamycin", "Ampicillin"]})
+    assert table["categories_per_sample"].to_list() == [2, 2] and table["predicted_mdr"].to_list() == ["No", "No"]
+    assert table["amr_category"].to_list() == ["Aminoglycosides", "Beta-lactams"] and table["counted_category"].to_list() == ["Aminoglycosides", "Beta-lactams"]
+
+
+def test_a_drug_not_in_the_table_beside_one_that_is_is_named():
+    table = _table({"s": ["Ampicillin, Amikacin", "Tetracycline", "Gentamicin"]})
+    assert set(table["categories_per_sample"]) == {3}, "the listed drug of the cell is counted"
+    assert table["category_note"].to_list() == ["not in the reference table: Amikacin", None, None]
+    assert set(table["hits_without_category"]) == {1}, "the hit has a note: one of its drugs is not counted"
+
+
+def test_sulfonamide_and_trimethoprim_in_one_cell_count_as_the_pair():
+    table = _table({"s": ["Sulfisoxazole, Trimethoprim"]})
+    assert table["sulfonamide_in_sample"].to_list() == [True] and table["trimethoprim_in_sample"].to_list() == [True]
+    assert table["counted_category"].to_list() == ["Folate pathway inhibitors"] and table["categories_per_sample"].to_list() == [1]
+
+
+def test_an_antimicrobial_and_a_biocide_in_one_cell_count_only_the_antimicrobial():
+    table = _table({"s": ["Ampicillin, Chlorhexidine"]})
+    assert table["drug_kind"].to_list() == ["antimicrobial, biocide"] and table["counted_category"].to_list() == ["Beta-lactams"]
+    assert table["categories_per_sample"].to_list() == [1] and table["category_note"].to_list() == [None]
+
+
 # -- the shipped data: the engine against plain Polars written here ---------------------------------------------------------
 
 def _best_hits() -> pl.DataFrame:
