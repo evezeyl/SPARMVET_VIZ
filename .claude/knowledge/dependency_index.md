@@ -194,7 +194,7 @@
 ## `app/blueprint/screen.py`
 - **Role:** `info`
 - **provides:** `function:blueprint_ui`, `function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place`, `D-1407)`
-- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumes:** `app/blueprint/words.py`, `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/used_lists.py`, `app/blueprint/used_panel.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **consumed_by:** `app/tests/test_blueprint_new_recipe_steps_browser.py`, `app/tests/test_blueprint_new_recipe_refused_then_right_browser.py`, `app/tests/test_blueprint_add_table_browser.py`, `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (sections 37`, `41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)`
 
@@ -211,6 +211,20 @@
 - **consumes:** `app/shared/gate.py (NameCheck)`, `app/shared/engines.py (PlotEngines)`
 - **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/blueprint/helper_tab.py`, `app/tests/test_blueprint_screen_model.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 1.6`, `6.1`, `13)`
+
+## `app/blueprint/used_lists.py`
+- **Role:** `info`
+- **provides:** `class:Line`, `class:OldText`, `class:OldTexts`, `function:place_lines`, `function:column_choices`, `function:column_uses_view`, `function:made_lines`, `function:counted`, `function:column_count`, `function:old_texts`, `function:guide_groups`, `function:this_is_right`, `function:guide_checked`
+- **consumes:** `libs/utils/src/utils/recipe_uses.py`, `libs/utils/src/utils/old_words.py`, `libs/utils/src/utils/recipe_guide.py`, `libs/utils/src/utils/place_names.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/durable_io.py`, `app/blueprint/screen_model.py (ScreenModel)`, `app/blueprint/words.py`, `app/shared/catalogues.py`
+- **consumed_by:** `app/blueprint/used_panel.py`, `app/tests/test_blueprint_used_lists.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
+## `app/blueprint/used_panel.py`
+- **Role:** `info`
+- **provides:** `function:mount`, `function:click`
+- **consumes:** `app/blueprint/used_lists.py`, `app/blueprint/words.py`
+- **consumed_by:** `app/blueprint/screen.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
 
 ## `app/blueprint/words.py`
 - **Role:** `info`
@@ -387,8 +401,8 @@
 
 ## `app/modules/app_versions.py`
 - **Role:** `ref`
-- **provides:** `function:is_release`, `release_field`, `function:current_versions`, `function:app_version`, `function:git_commit`, `function:versions_problem`, `function:versions_words`, `constant:COMPARED`, `constant:UNKNOWN`
-- **consumes:** `pyproject.toml (the app version)`, `stdlib (tomllib`, `importlib.metadata`, `subprocess)`
+- **provides:** `function:is_release`, `release_field`, `function:git_describe`, `function:current_versions`, `function:app_version`, `function:git_commit`, `function:versions_problem`, `function:versions_words`, `constant:COMPARED`, `constant:UNKNOWN`
+- **consumes:** `pyproject.toml (the app version)`, `stdlib (tomllib`, `importlib.metadata`, `subprocess)`, `app/modules/program_run.py`
 - **consumed_by:** `app/modules/session_register.py`, `app/modules/session_manager.py`, `app/modules/audit_log_use.py`, `app/modules/session_import.py`, `app/handlers/export_handlers.py`, `app/handlers/session_handlers.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/knowledge/decision_ledger.md (D-0956`, `D-0961`, `D-0962`, `D-0963)`
 
@@ -567,7 +581,7 @@
 ## `app/modules/export_lineage.py`
 - **Role:** `ref`
 - **provides:** `function:lineage_of_recipe`, `function:lineage_ids_of`, `lineage_recipe_file`
-- **consumes:** `libs/utils/src/utils/recipe_structure.py (build_plot_lineage`, `build_place_lineage`, `RecipeStructure)`, `libs/utils/src/utils/recipe_graph.py (the recipe graph: the one source of the edges)`
+- **consumes:** `libs/utils/src/utils/recipe_structure.py (build_plot_lineage`, `build_place_lineage`, `recipe_files`, `RecipeStructure)`, `libs/utils/src/utils/recipe_graph.py (the recipe graph: the one source of the edges)`
 - **consumed_by:** `app/handlers/export_handlers.py (lineage/lineage_graph.json and the Data Lineage diagram of the report)`, `app/tests/test_export_lineage_graph.py`
 - **doc:** `.claude/design/export_specification.md`, `.claude/knowledge/decision_ledger.md (D-1273: the file keeps its name and shape; D-1425 a plot reads one place)`
 
@@ -789,7 +803,7 @@
 ## `app/modules/program_run.py`
 - **Role:** `ref`
 - **provides:** `function:run_group`
-- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_program_run.py`, `app/tests/test_audit_steps_table.py`, `app/tests/test_export_names.py`, `app/tests/test_report_pdf_layout.py`, `app/tests/test_lineage_diagrams.py`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/modules/app_versions.py`, `app/tests/test_program_run.py`, `app/tests/test_audit_steps_table.py`, `app/tests/test_export_names.py`, `app/tests/test_report_pdf_layout.py`, `app/tests/test_lineage_diagrams.py`
 
 ## `app/modules/qmd_text.py`
 - **Role:** `ref`
@@ -1197,7 +1211,7 @@
 ## `app/tests/browser_view.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/lineage_view.js (the chosen places and their Show buttons)`
-- **consumed_by:** `app/tests/test_audit_add_browser.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_shiny_na_tick.py`, `app/tests/test_shiny_step_order.py`, `app/tests/test_tier_decides_filter_form.py`, `app/tests/test_filter_form_survives_rerender.py`, `app/tests/test_shiny_plot_tier3.py`, `app/tests/test_shiny_seed_places.py`, `app/tests/test_shiny_plot_errors.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_shiny_session_restore.py`, `app/tests/test_export_download.py`, `app/tests/test_shiny_smoke.py`
+- **consumed_by:** `the browser tests that open a left panel (open_left_panel`, `open_export_panel)`, `app/tests/test_audit_add_browser.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_shiny_na_tick.py`, `app/tests/test_shiny_step_order.py`, `app/tests/test_tier_decides_filter_form.py`, `app/tests/test_filter_form_survives_rerender.py`, `app/tests/test_shiny_plot_tier3.py`, `app/tests/test_shiny_seed_places.py`, `app/tests/test_shiny_plot_errors.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_shiny_session_restore.py`, `app/tests/test_export_download.py`, `app/tests/test_shiny_smoke.py`
 
 ## `app/tests/data_import_verdicts.py`
 - **Role:** `info`
@@ -1427,6 +1441,18 @@
 - **consumes:** `app/shared/file_check.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`, `app/blueprint/scaffold.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/knowledge/decision_ledger.md (D-1000)`
 
+## `app/tests/test_blueprint_used_lists.py`
+- **Role:** `info`
+- **provides:** `—`
+- **consumes:** `app/blueprint/used_lists.py`, `app/blueprint/screen_model.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumed_by:** `—`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
+## `app/tests/test_blueprint_used_lists_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/used_panel.py`, `app/blueprint/used_lists.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
 ## `app/tests/test_check_never_crashes_the_gate.py`
 - **Role:** `info`
 - **consumes:** `app/modules/data_analysis_recipe_validator.py (checker_problems`, `checker_advices`, `validate_data_analysis_recipe)`, `app/src/bootloader.py (Bootloader._gate_one)`, `libs/utils/src/utils/recipe_check.py (J05`, `ST01`, `PS04)`
@@ -1514,7 +1540,7 @@
 
 ## `app/tests/test_export_ready_address.py`
 - **Role:** `info`
-- **consumes:** `app/src/www/export_ready.js`, `app/handlers/export_handlers.py (EXPORT_READY_TEXTS)`, `app/tests/test_export_ready_button.py (_open_export_panel)`
+- **consumes:** `app/src/www/export_ready.js`, `app/handlers/export_handlers.py (EXPORT_READY_TEXTS)`, `app/tests/test_export_ready_button.py (open_export_panel)`
 
 ## `app/tests/test_export_report_names.py`
 - **Role:** `info`
@@ -2048,7 +2074,7 @@
 
 ## `app/tests/test_structure_passed_once.py`
 - **Role:** `info`
-- **consumes:** `libs/utils/src/utils/recipe_structure.py`
+- **consumes:** `libs/utils/src/utils/recipe_structure.py`, `app/modules/export_lineage.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0031)`
 
 ## `app/tests/test_tables_section_browser.py`
@@ -2872,6 +2898,13 @@
 - **consumed_by:** `libs/utils/src/utils/filter_words.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/t3_translator.py`, `app/modules/t3_audit_engine.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/modules/session_manager.py`, `app/handlers/filter_and_audit_handlers.py`
 - **doc:** `.claude/tasks/tasks.md#NA-RULE-63`
 
+## `libs/utils/src/utils/old_words.py`
+- **Role:** `ref`
+- **provides:** `class:Finding`, `function:old_words`, `function:recipe_mark`, `function:place_of`
+- **consumes:** `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/component_names.py (is_family)`
+- **consumed_by:** `app/blueprint/used_lists.py`, `libs/utils/tests/test_old_words.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
 ## `libs/utils/src/utils/path_length.py`
 - **Role:** `ref`
 - **provides:** `constant:WINDOWS_MAX_PATH`, `constant:USER_DATA_RELATIVE_BUDGET`, `constant:APP_FOLDER_RELATIVE_BUDGET`, `function:too_long`, `function:on_windows`, `function:path_problem`, `function:folder_problem`, `function:longest_allowed_folder`
@@ -3014,7 +3047,7 @@
 
 ## `libs/utils/src/utils/recipe_structure.py`
 - **Role:** `ref`
-- **provides:** `function:recipe_structure`, `function:recipe_structure_of_file`, `class:RecipeStructure`, `function:sibling_map`, `function:build_plot_lineage`, `function:build_place_lineage`
+- **provides:** `function:recipe_structure`, `function:recipe_structure_of_file`, `class:RecipeStructure`, `function:recipe_files`, `class:RecipeFiles`, `function:sibling_map`, `function:build_plot_lineage`, `function:build_place_lineage`
 - **consumes:** `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/recipe_loader.py`
 - **consumed_by:** `app/handlers/export_handlers.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-074`, `.claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3`, `7.1)`
@@ -3024,6 +3057,13 @@
 - **provides:** `constant:NAMED_TIERS`, `constant:RESERVED_PLACE_NAMES`, `constant:RESERVED_PLACE_ENDINGS`, `function:is_old_tier_form`, `function:named_places`, `function:join_from`, `function:plot_from`, `function:named_place_index`, `function:collection_bodies_in_order`, `constant:PLOT_STEPS`, `constant:NAMED_KINDS`, `constant:PLACE_KINDS`, `constant:TIER_OF_KIND`, `constant:TIER_OF_HOLDER`, `function:plot_steps_places`, `function:place_kind`, `function:place_node`, `function:tier_number`, `function:place_steps`, `function:place_parts`, `constant:AUDIT_ID`, `constant:OLD_AUDIT_LIST`, `constant:OLD_AUDIT_REASON`, `constant:TWO_LIST_REMOVED`, `function:is_audit_step`, `function:author_steps`, `function:audit_steps_of`, `function:audit_before_own`, `function:old_form_places`, `function:without_audit_steps`, `function:audit_step_places`, `function:collection_body`, `function:step_list`, `function:plot_entries`, `function:plot_entry`, `function:without_named_places`, `function:without_data_engines`, `function:collection_bodies`, `function:schema_bodies`, `function:joins_reading`, `function:tier2_unseen_words`, `function:tables_hidden_from_joins`
 - **consumed_by:** `libs/utils/src/utils/table_keys.py`, `app/modules/engine_record.py (collection_body`, `step_list)`, `app/modules/orchestrator.py (plot_entry; collection_body)`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/tests/test_recipe_tiers.py`, `app/tests/test_tier2_unseen_by_joins.py`, `app/blueprint/screen_model.py (joins_reading`, `tier2_unseen_words)`
 - **doc:** `.claude/design/recipe_format_spec.md (DEC16`, `D-1365`, `X4)`, `.claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 2`, `3)`, `.claude/knowledge/architecture_decisions.md#adr-089`
+
+## `libs/utils/src/utils/recipe_uses.py`
+- **Role:** `ref`
+- **provides:** `class:RecipeUses`, `class:ColumnUses`, `class:Use`, `class:PlaceReader`, `function:formula_refs`, `function:whole_table_actions`, `constant:MADE`, `constant:NAME`, `constant:FORMULA`, `constant:PATTERN`, `constant:ALL`, `constant:KEY`, `constant:FIGURE`, `constant:LABEL`, `constant:WRITTEN`
+- **consumes:** `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/step_effects.py (flow_of`, `names_read`, `written_names`, `ALL_COLUMNS_WHEN_ABSENT`, `FORMULA_PARAMS`, `NAMED_READS`, `VALUE_OR_FORMULA_PARAMS)`, `libs/utils/src/utils/join_keys.py (key_columns`, `suffix_of)`, `libs/utils/src/utils/plan_book.py (is_pattern)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/plot_text_check.py (facet_variables)`
+- **consumed_by:** `app/blueprint/used_lists.py`, `libs/utils/tests/test_recipe_uses.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
 
 ## `libs/utils/src/utils/remove_from_all.py`
 - **Role:** `ref`
@@ -3047,9 +3087,9 @@
 
 ## `libs/utils/src/utils/step_effects.py`
 - **Role:** `ref`
-- **provides:** `function:effect_of`, `function:not_yet_followed`, `function:predict`, `function:agreement_problem`, `function:unread_pairs`, `class:Effect`, `class:PredictedColumn`, `class:Source`, `constant:READINGS`, `constant:NAMED_READS`, `constant:NO_NAMED_READS`, `constant:FORMULA_PARAMS`, `constant:ALL_COLUMNS_WHEN_ABSENT`, `constant:WRITE_PARAMS`, `function:names_read`, `function:read_of`, `function:written_names`, `constant:FOLLOWED_JOINS`, `constant:NO_COPY_JOINS`, `constant:NOT_YET_FOLLOWED_JOINS`, `constant:VALUE_CHANGES`, `constant:NOTE_CHANGES`
+- **provides:** `function:effect_of`, `function:not_yet_followed`, `function:predict`, `function:agreement_problem`, `function:unread_pairs`, `class:Effect`, `class:PredictedColumn`, `class:Source`, `constant:READINGS`, `constant:NAMED_READS`, `constant:NO_NAMED_READS`, `constant:FORMULA_PARAMS`, `constant:ALL_COLUMNS_WHEN_ABSENT`, `constant:WRITE_PARAMS`, `function:names_read`, `function:named_texts`, `function:read_of`, `function:written_names`, `constant:NAMES_KEPT`, `constant:JOINING`, `constant:RESHAPING`, `constant:VALUE_OR_FORMULA_PARAMS`, `function:flow_of`, `class:Flow`, `constant:FOLLOWED_JOINS`, `constant:NO_COPY_JOINS`, `constant:NOT_YET_FOLLOWED_JOINS`, `constant:VALUE_CHANGES`, `constant:NOTE_CHANGES`
 - **consumes:** `libs/utils/src/utils/join_keys.py`, `libs/utils/src/utils/action_names.py`, `libs/utils/src/utils/plan_book.py (plain_names`, `is_pattern)`, `libs/utils/src/utils/polars_types.py (columns_taken)`
-- **consumed_by:** `libs/utils/src/utils/lineage_walk.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/tests/test_step_effects.py`, `libs/utils/tests/test_lineage_walk_follow.py`, `app/tests/test_step_reads_every_action.py`, `app/tests/test_drop_is_judged_as_it_runs.py`
+- **consumed_by:** `libs/utils/src/utils/lineage_walk.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/src/utils/recipe_uses.py`, `libs/utils/tests/test_step_effects.py`, `libs/utils/tests/test_lineage_walk_follow.py`, `app/tests/test_step_reads_every_action.py`, `app/tests/test_drop_is_judged_as_it_runs.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0351`, `D-0353`, `D-0356`, `D-0357`, `D-0452`, `D-0454`, `D-0460`, `D-0486)`, `.claude/design/home_audit_steps.md`
 
 ## `libs/utils/src/utils/step_for_one_plot.py`
@@ -3171,10 +3211,24 @@
 - **consumes:** `libs/utils/src/utils/value_variants.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1287`, `D-1205`, `D-1161)`
 
+## `libs/utils/tests/test_old_words.py`
+- **Role:** `ref`
+- **provides:** `—`
+- **consumes:** `libs/utils/src/utils/old_words.py`
+- **consumed_by:** `—`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
 ## `libs/utils/tests/test_recipe_edit_fields.py`
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/field_suggest.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
+
+## `libs/utils/tests/test_recipe_uses.py`
+- **Role:** `ref`
+- **provides:** `—`
+- **consumes:** `libs/utils/src/utils/recipe_uses.py`, `libs/utils/src/utils/recipe_loader.py`
+- **consumed_by:** `—`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
 
 ## `libs/utils/tests/test_table_compare.py`
 - **Role:** `ref`
