@@ -72,7 +72,7 @@ _PARTNERS = (
     ("gridsize", "geom_density stat_density", _never, "the curve is computed at the points that n sets", "set n instead, or take it out"),
     ("origin", "geom_dotplot stat_bindot", lambda p, m: p.get("method") == "histodot", "it works only with method: histodot", "write that, or take it out"),
     ("right", "geom_dotplot stat_bindot", lambda p, m: p.get("method") == "histodot", "it works only with method: histodot", "write that, or take it out"),
-    ("width", "geom_dotplot stat_bindot", _never, "the width of a dot is the width of its bin", "set binwidth instead, or take it out"),
+    ("width", "geom_dotplot stat_bindot", lambda p, m: p.get("binaxis") == "y", "with binaxis x the width of a dot is the width of its bin", "set binwidth instead, or take it out"),
     ("linejoin", "geom_quantile stat_quantile", _never, "a quantile line is straight and has no corner", "take it out"),
     ("show_legend", "geom_abline geom_hline geom_vline geom_blank", _never, "this layer adds nothing to a legend", "take it out"),
     ("use_defaults", "theme_matplotlib", lambda p, m: bool(p.get("rc") or p.get("fname")), "it works only with rc or fname", "write one of them, or take it out"),

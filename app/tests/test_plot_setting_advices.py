@@ -310,3 +310,14 @@ def test_with_its_partner_the_setting_acts_and_nothing_is_said(component, mappin
     with_it = L(component, **partner, **setting)
     assert setting_advices({"mapping": mapping, "layers": [with_it]}, None, CATALOGS, "p") == []
     assert _picture(mapping, [with_it]) != _picture(mapping, [L(component, **partner)])
+
+
+@pytest.mark.parametrize("component", ["plotnine_geom_dotplot", "plotnine_stat_bindot"])
+@pytest.mark.parametrize("binaxis", [None, "x", "y"])
+def test_the_width_of_a_dot_plot_is_said_to_do_nothing_only_when_the_pictures_are_equal(component, binaxis):
+    mapping = {"x": "g", "y": "v"} if binaxis == "y" else _XY
+    params = {"binwidth": 10, **({"binaxis": binaxis} if binaxis else {})}
+    pictures = {width: _picture(mapping, [L(component, **params, width=width)]) for width in (0.2, 2.0)}
+    said = setting_advices({"mapping": mapping, "layers": [L(component, **params, width=0.2)]}, None, CATALOGS, "p")
+    assert (pictures[0.2] == pictures[2.0]) == (binaxis != "y")
+    assert [f[1].rsplit(".", 1)[-1] for f in said] == ([] if binaxis == "y" else ["width"]), said
