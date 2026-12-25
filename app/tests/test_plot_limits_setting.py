@@ -44,7 +44,7 @@ def test_a_value_that_is_no_whole_number_above_0_is_refused_naming_the_key(value
     assert "plot_limits.density_rows" in text and "/x/dep.yaml" in text and "whole number above 0" in text and "\n" not in text
 
 
-@pytest.mark.parametrize("block", [{"density_row": 5}, {"bins": 5}, [5], 5])
+@pytest.mark.parametrize("block", [{"density_row": 5}, {"histogram_bins": 5}, [5], 5])
 def test_an_unknown_key_or_no_block_is_refused(block):
     with pytest.raises(ValueError, match="density_rows"):
         plot_limits_from({"plot_limits": block})
@@ -66,12 +66,24 @@ def test_the_app_starts_with_a_right_value_and_hands_it_on(tmp_path, monkeypatch
     assert Bootloader().get_plot_limits() == {"density rows": 7}
 
 
-def test_the_numbers_of_the_guide_and_the_template_are_the_default():
-    default = KINDS["density rows"].most
+def test_the_numbers_of_the_template_are_the_defaults_and_every_key_is_in_it():
     template = (REPO / "config/deployment/templates/deployment_template.yaml").read_text()
-    block = yaml.safe_load("\n".join(line.removeprefix("# ") for line in template.splitlines() if re.match(r"# (plot_limits:$|  density_rows:)", line)))
-    assert block == {"plot_limits": {"density_rows": default}}
-    assert f"(default {default:,}; missing".replace(",", " ") in (REPO / "docs/deployment/deployment_guide.qmd").read_text()
+    keys = [kind.setting for kind in KINDS.values()]
+    wanted = re.compile(rf"# (plot_limits:$|  ({'|'.join(keys)}):)")
+    block = yaml.safe_load("\n".join(line.removeprefix("# ") for line in template.splitlines() if wanted.match(line)))
+    assert block == {"plot_limits": {kind.setting: kind.most for kind in KINDS.values()}}
+
+
+@pytest.mark.parametrize("name", KINDS)
+def test_the_guide_names_every_key_with_its_default(name):
+    kind = KINDS[name]
+    guide = (REPO / "docs/deployment/deployment_guide.qmd").read_text()
+    assert f"| `plot_limits.{kind.setting}` | {kind.most:,} |".replace(",", " ") in guide
+
+
+@pytest.mark.parametrize("name", KINDS)
+def test_every_kind_can_be_set_in_the_deployment_file(name):
+    assert plot_limits_from({"plot_limits": {KINDS[name].setting: 7}}) == {name: 7}
 
 
 # --- the same number everywhere -----------------------------------------------------------------------------------------------

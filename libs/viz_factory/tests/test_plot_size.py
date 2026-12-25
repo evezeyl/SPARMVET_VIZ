@@ -11,6 +11,7 @@ The rules are tested with small limits, on plots that are harmless without the g
 import dataclasses
 import datetime
 import json
+import math
 import subprocess
 import sys
 import textwrap
@@ -321,3 +322,71 @@ def test_the_line_is_true_when_a_limit_of_the_recipe_makes_the_axis_long(at_most
     said = refusal(make(ONE_TO_TEN, {"x": "v"}, layer("geom_histogram", binwidth=1), cause))
     assert "or a limit written in the recipe (`limits` of a scale, `expand_limits`)" in said
     assert "look at the smallest and the largest value and at any limit in the recipe" in said
+
+
+# --- a curved trend line: rows of one group -----------------------------------------------------------------------------
+TREND = pl.DataFrame({"x": [float(n) for n in range(30)] + [float(n) for n in range(20)], "y": [float(n % 7) for n in range(50)], "g": ["a"] * 30 + ["b"] * 20})
+
+
+def trend(method, mapping=None):
+    return make(TREND, mapping or {"x": "x", "y": "y"}, layer("geom_smooth", **({"method": method} if method else {})))
+
+
+@pytest.mark.parametrize("method", ["loess", "lowess", "auto", None])
+def test_a_curved_trend_line_is_drawn_at_the_limit_and_refused_one_row_above_it(at_most, method):
+    """`auto` is loess for a table as small as this one."""
+    at_most("trend rows", 50)
+    draw(trend(method))
+    at_most("trend rows", 49)
+    said = refusal(trend(method))
+    assert "the largest group has 50 rows for a curved trend line" in said and "at most 49" in said and "`method: lm`" in said, said
+
+
+def test_a_curved_trend_line_counts_each_group_on_its_own(at_most):
+    at_most("trend rows", 30)
+    draw(trend("loess", {"x": "x", "y": "y", "color": "g"}))
+    at_most("trend rows", 29)
+    assert "the largest group ('a') has 30 rows" in refusal(trend("loess", {"x": "x", "y": "y", "color": "g"}))
+
+
+def test_a_straight_trend_line_has_no_limit(at_most):
+    at_most("trend rows", 2)
+    draw(trend("lm"))
+
+
+# --- every limit can be set by the deployment ---------------------------------------------------------------------------
+ONE_OF_EACH_KIND = {   # kind: (table, mapping, layers) of a small plot that counts it
+    "raster cells": (ONE_TO_TEN, {"x": "v", "y": "w", "fill": "v"}, [layer("geom_raster")]),
+    "bins": (ONE_TO_TEN, {"x": "v"}, [layer("geom_histogram", bins=12)]),
+    "bins in all": (ONE_TO_TEN, {"x": "v", "fill": "two"}, [layer("geom_histogram", bins=12)]),
+    "sorting bins": (ONE_TO_TEN, {"x": "v", "y": "w"}, [layer("stat_summary_bin", bins=5, fun_data="mean_se")]),
+    "grid cells": (ONE_TO_TEN, {"x": "v", "y": "w"}, [layer("geom_bin_2d", bins=5)]),
+    "axis breaks": (pl.DataFrame({"d": [datetime.date(2020, 1, 1), datetime.date(2020, 2, 1)], "y": [1.0, 2.0]}), {"x": "d", "y": "y"},
+                    [layer("geom_point"), layer("scale_x_date", date_breaks="1 week")]),
+    "density rows": (ONE_TO_TEN, {"x": "v"}, [layer("geom_density")]),
+    "trend rows": (ONE_TO_TEN, {"x": "v", "y": "w"}, [layer("geom_smooth", method="loess", span=1.0, se=False)]),
+}
+
+
+def test_every_kind_of_limit_has_a_key_of_its_own_and_a_plot_to_try_it():
+    keys = [kind.setting for kind in plot_size.KINDS.values()]
+    assert None not in keys and len(set(keys)) == len(keys)
+    assert set(ONE_OF_EACH_KIND) == set(plot_size.KINDS)
+
+
+@pytest.mark.parametrize("kind", ONE_OF_EACH_KIND)
+def test_the_number_of_the_deployment_is_the_limit_and_the_line_names_its_key(kind, monkeypatch):
+    table, mapping, layers = ONE_OF_EACH_KIND[kind]
+    seen, judge = [], plot_size.refuse_too_big
+    monkeypatch.setattr(plot_size, "refuse_too_big", lambda needs, *more, **named: (seen.append([need.count for _, need in needs if need.kind == kind]), judge(needs, *more, **named)))
+
+    def with_limit(most):
+        recipe = {"plots": {"p": {"mapping": mapping, "layers": layers}}}
+        return VizFactory(plot_limits=None if most is None else {kind: most}).render(table.lazy(), recipe, "p")
+
+    draw(with_limit(None))
+    counts = [max(found) if not plot_size.KINDS[kind].added_up else sum(found) for found in seen if found]
+    needed = math.ceil(max(counts))
+    draw(with_limit(needed))
+    said = refusal(with_limit(needed - 1))
+    assert f"`plot_limits.{plot_size.KINDS[kind].setting}` in the deployment file" in said
