@@ -1,13 +1,16 @@
-# Handoff: active state (last update 2026-12-25, records pass d)
+# Handoff: active state (last update 2026-12-25, records pass of answers 527 to 639)
 
 ## OPEN STATE 2026-12-25
 
 The LIVE state is the coordinator's note in `tmpAI/coordinator/` (main checkout): read it first.
 
-- `dev` holds merges 1 to 7 (last: fa2dc8217, merge 7) and 247e9c98f (item 487). Answers 483 to 526 are in the ledger (D-1900 to D-1941) with their tasks (`.claude/tasks/tasks.md`, section "answers 483 to 526").
-- Not merged: `task/demo-data` (new demo data and figures, 483 to 518), `task/rules-524` (rule files, 524).
-- Waiting for Eve: coordinator questions 58 to 72; the pictures of the lineage map (425 e); older ones in `FOR_EVE/QUESTIONS.md` and `tmpAI/agent_channel.md`.
-- Rule texts still saying the old thing: `rules_verification_testing.md` section 8 (before-merge set and full list, D-1937 and D-1938; "about 2 hours"), `rules_test_lab.md` section 5 (ids in numbers, D-1930, built), `rules_css_style_spec.md` 9g ("NOT built" lineage spacing, built), section 9 of `rules_data_analysis_recipe_structure.md` (`categorical`, task TYPE-WORD-CATEGORICAL).
+- `dev` holds merges 1 to 10 (merge 10: 25f5116e8) and the records after it (dcbd950e4). Answers 483 to 639 are in the ledger (D-1900 to D-2054) with their tasks (`.claude/tasks/tasks.md`, the two sections "Added 2026-12-25").
+- No release is planned (576): the app is fixed as far as possible first.
+- Next merge: `task/merge-11` (worktree `merge-11`; gate brief `tmpAI/briefs/gate_merge11.md`). Order: the branches below are reviewed, put into merge 11, the gate is run, then merge to `dev`, then the whole browser list.
+- Branches for merge 11, with their worktrees under `.claude/worktrees/`: `task/ignored-settings-build` and `task/size-limits` (already in `task/merge-11`), `task/guide-button` (`guide-button`), `task/step-texts` (`step-texts`), `task/plot-settings` (`plot-settings`), `task/demo-data` (`demo-data`), `task/records-1225` (`records-1225`).
+- The corrected demo is merged only after Eve's yes (question 109) and its review.
+- Waiting for Eve: coordinator questions 62 to 64, 68, 70, 72 to 74, 101 to 109 (question 108: the work goes on with choice A); check `FOR_EVE/QUESTIONS.md` and `tmpAI/agent_channel.md` for answers.
+- Rule texts still saying the old thing: `CLAUDE.md` section 3 on replaced lines (item 626; hers to change), the files that send old wording to `.claude/outdated/` (586, D-2001: the folder is to be deleted).
 - Docs texts of 503 are not written (task HELPER-TERMS-TEXTS-503).
 
 Older blocks: `.claude/logs/handoffs/handoff_archive_2026-12-24.md`, then the files beside it.
