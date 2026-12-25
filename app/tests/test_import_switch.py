@@ -16,6 +16,7 @@ from shiny import reactive, render, ui
 import app.handlers.export_handlers as export_handlers
 import app.handlers.session_handlers as session_handlers
 from app.modules.import_switch import IMPORT_KINDS, import_allowed, import_refusal
+from app.modules.session_manager import SessionImportLimits
 from app.tests.test_session_clicks_once import LiveInput
 from app.tests.test_session_panel_dependencies import _flush
 
@@ -114,7 +115,7 @@ def _session_world(monkeypatch, tmp_path, enabled):
     monkeypatch.setattr(ui, "notification_show", lambda msg, **k: shown.append(str(msg)))
     monkeypatch.setattr(ui, "modal_show", lambda *a, **k: None)
     monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(
-        is_enabled=lambda flag: flag in enabled, get_session_import_limits=lambda: None))
+        is_enabled=lambda flag: flag in enabled, get_session_import_limits=SessionImportLimits.default))
     found = {}
 
     def output(fn):
