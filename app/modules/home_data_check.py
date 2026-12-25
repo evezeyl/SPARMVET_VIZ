@@ -18,6 +18,7 @@ the tests of the data check. If deleted: HOME cannot tell whether the data of a 
 from pathlib import Path
 from typing import Optional, Union
 
+from app.modules.import_switch import Uploads
 from app.modules.session_data import user_file_name
 from app.shared.gate import DataCheck, check_data
 
@@ -84,16 +85,16 @@ def validate_data_analysis_recipe_data(path: Union[str, Path], allowed_data_fold
 
 
 def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = True,
-                                    session_files: Optional[dict] = None, session_only: bool = False, allowed_data_folders=None, import_offered: bool = False) -> DataCheck:
+                                    session_files: Optional[dict] = None, session_only: bool = False, allowed_data_folders=None, uploads: Uploads = Uploads()) -> DataCheck:
     """`app.shared.gate.check_data` with HOME's reader: every table read as the view that asks reads it.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
     exactly as that view reads them; without it (and without `session_only`) every table is read from the file the example-data file of the recipe lists (W5: the
     recipe names no data file, D-0967). `session_only` (W4b): the view reads this recipe ONLY from the session (`DataOrchestrator.reads_only_session`): a table not
-    in `session_files` has no file and is named as such (D-0968, D-0970). `allowed_data_folders` (D-1596): the folders a listed data file may lie in, built by the app from the deployment (None: the project folder). `import_offered`: this app has Data Import (the refusal line may point to it)."""
+    in `session_files` has no file and is named as such (D-0968, D-0970). `allowed_data_folders` (D-1596): the folders a listed data file may lie in, built by the app from the deployment (None: the project folder). `uploads`: what Data Import accepts here (a refusal line may point to it)."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
-    orchestrator = DataOrchestrator(path.parent, allowed_data_folders=allowed_data_folders, import_offered=import_offered)
+    orchestrator = DataOrchestrator(path.parent, allowed_data_folders=allowed_data_folders, uploads=uploads)
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
     if session_only:

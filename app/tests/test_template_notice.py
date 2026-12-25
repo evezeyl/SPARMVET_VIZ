@@ -157,7 +157,7 @@ def test_the_notice_names_the_template_the_day_and_the_parts_that_differ(world):
     assert notice.parts and all(isinstance(k, str) and isinstance(w, str) for k, w in notice.parts)
     keys = [k for k, _ in notice.parts]
     assert "joins" in keys or "data_schemas" in keys, keys      # the edit is in one table's tier 1
-    lines = tn.notice_lines(notice)
+    lines = tn.notice_lines(notice, sessions_offered=True)
     assert notice.label in lines[0] and notice.changed_on in lines[0]
     assert any(line.startswith("Parts that differ: ") for line in lines)
     assert any("Keep my copy" in line and "Start a new session" in line for line in lines)
@@ -227,13 +227,13 @@ def _steps(sm: SessionManager, sid: str) -> None:
 def test_the_question_is_read_only_and_names_the_steps(world):
     _edit_template(world.template)
     empty = tn.new_session_question(world.manager, world.sid)
-    assert empty.steps == 0 and "no audit step" in " ".join(tn.question_lines(empty))
+    assert empty.steps == 0 and "no audit step" in " ".join(tn.question_lines(empty, sessions_offered=True))
     _steps(world.manager, world.sid)
     folder = world.manager.root / world.sid
     tree_before, register_bytes = _tree(folder), (folder / sr.REGISTER_FILE).read_bytes()
     question = tn.new_session_question(world.manager, world.sid)
     assert (question.steps, dict(question.where)) == (3, {TABLE_NAME: 2, HITS_NAME: 1})      # the names come from the session's own copy (D-1766)
-    text = " ".join(tn.question_lines(question))
+    text = " ".join(tn.question_lines(question, sessions_offered=True))
     assert "3 audit steps" in text and f"2 at {TABLE_NAME}" in text and f"1 at {HITS_NAME}" in text
     assert folder.is_dir() and (folder / sr.REGISTER_FILE).read_bytes() == register_bytes and _tree(folder) == tree_before, "asking changes nothing (the Cancel case)"     # MUTATION M5 fails here
 
@@ -333,7 +333,7 @@ def test_a_template_that_fails_its_gate_offers_only_keep_and_refuses_a_new_sessi
     clear_data_analysis_recipe_cache()
     notice = _notice(world, gate=bootloader.copy_gate)
     assert notice is not None and notice.problems and not notice.can_start_new                                          # MUTATION M9 fails here
-    lines = " ".join(tn.notice_lines(notice))
+    lines = " ".join(tn.notice_lines(notice, sessions_offered=True))
     assert "no longer passes its checks" in lines and "analysis_groups" in lines
     tree = _tree(world.manager.root / world.sid)
     with pytest.raises(tn.NewSessionRefused, match="no longer passes its checks"):                                      # MUTATION M8 fails here
@@ -467,13 +467,13 @@ def test_the_question_says_the_new_session_starts_with_no_data(world):
     tree = _tree(folder)
     question = tn.new_session_question(world.manager, old["session_id"], world.view.session_files(DEMO))
     assert question.kept_uploads == ("Quality_metrics_small.tsv",)
-    text = " ".join(tn.question_lines(question))
+    text = " ".join(tn.question_lines(question, sessions_offered=True))
     assert "starts with no data" in text and "Quality_metrics_small.tsv" in text and "is not deleted" in text           # MUTATION M12 fails here
     contents = world.manager.session_contents([old["session_id"]])
     assert contents.files >= 1 and contents.template, "the folder holds the upload (and the copies of the example data) and the old template copy; they stay (the session is not deleted)"
     assert _tree(folder) == tree, "asking changes nothing"
     plain = tn.new_session_question(world.manager, old["session_id"])
-    assert plain.kept_uploads == () and "files you uploaded" not in " ".join(tn.question_lines(plain))
+    assert plain.kept_uploads == () and "files you uploaded" not in " ".join(tn.question_lines(plain, sessions_offered=True))
 
 
 # -- nothing is built or drawn from a changed template before the answer (Eve, 2026-12-06) ---------------------------------------

@@ -16,6 +16,7 @@ import io
 import zipfile
 
 from app.modules.data_analysis_recipe_validator import rejected_recipe_text
+from app.modules.import_switch import NO_SESSION_PANEL
 
 
 def _session_cannot_run(error) -> bool:
@@ -24,14 +25,16 @@ def _session_cannot_run(error) -> bool:
     return isinstance(error, CopyError) and not isinstance(error, TemplateUnreadable)   # an unreadable template is the template's fault (no session copy exists to blame)
 
 
-def unavailable_export_text(recipe_id: str, error, record: dict | None) -> str:
+def unavailable_export_text(recipe_id: str, error, record: dict | None, *, sessions_offered: bool) -> str:
     """The text of EXPORT_NOT_CREATED.txt for a recipe that is not available: what, why, what to do (PROVISIONAL words).
 
     Two causes with two remedies: the TEMPLATE failed its checks (fix the template in Blueprint), or the SESSION cannot run (its copy of the template is gone or was changed outside the app:
     delete the session and start a new one from the template, D-0962) or two sessions hold the same template on the same data (continue one of them, D-1339)."""
     if _session_cannot_run(error):
         from app.modules.recipe_copy import SeveralSessions
-        if isinstance(error, SeveralSessions):
+        if not sessions_offered:
+            what_to_do = f"What to do: {NO_SESSION_PANEL}\n"
+        elif isinstance(error, SeveralSessions):
             what_to_do = ("What to do: open the Session panel and continue the session you want to export (Restore); "
                           "then the export works.\n")
         else:
@@ -44,7 +47,7 @@ def unavailable_export_text(recipe_id: str, error, record: dict | None) -> str:
         f"The data analysis recipe '{recipe_id}' cannot be read any more: {error}")
     return (f"The export was not created: the data analysis recipe '{recipe_id}' is not available, so nothing was exported.\n\n"
             f"{why}\n\n"
-            "What to do: open the recipe in Blueprint, fix it, and save; when it passes its checks HOME uses it again "
+            "What to do: the recipe has to be corrected and saved (in Blueprint, or by the person who runs this app); when it passes its checks HOME uses it again "
             "and the export works.\n")
 
 
@@ -55,15 +58,17 @@ def export_refusal(bootloader, recipe_id: str, error, notify) -> bytes | None:
     record = bootloader.rejected_data_analysis_recipes.get(recipe_id)
     if record is None and error is None:
         return None
-    text = unavailable_export_text(recipe_id, error, record)
+    sessions = bootloader.is_enabled("session_management_enabled")
+    text = unavailable_export_text(recipe_id, error, record, sessions_offered=sessions)
     if _session_cannot_run(error):
         from app.modules.recipe_copy import SeveralSessions
-        remedy = ("Continue the session you want in the Session panel, then export again." if isinstance(error, SeveralSessions)
+        remedy = (NO_SESSION_PANEL if not sessions
+                  else "Continue the session you want in the Session panel, then export again." if isinstance(error, SeveralSessions)
                   else "Delete this session in the Session panel and start a new one from the template, then export again.")
         notify(f"Export not created: this session cannot run ({error}). {remedy}", type="error", duration=None)
     else:
         notify(f"Export not created: the data analysis recipe '{recipe_id}' is not available (it failed its checks). "
-               "Fix it in Blueprint, then export again.", type="error", duration=None)
+               "It has to be corrected first; then export again.", type="error", duration=None)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, mode="w") as archive:
         archive.writestr("EXPORT_NOT_CREATED.txt", text)

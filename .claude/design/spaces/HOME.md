@@ -121,7 +121,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 A recipe bug and a file problem cannot yet be told apart in every case: a step that cannot run on the data is told as a problem of the file (D-0765; `current_limits.md`).
 
-**Example data** (D-1022, D-1057, D-0967; built, words PROVISIONAL). A template may list example files in `<template id>.data.yaml`. Before the first run on them HOME asks above the theater: "This session uses example data from the template. It is not your own data. Replace it or continue." with one line per table and two buttons. Nothing is built before the answer. "Continue" copies the listed files into the session; "Replace it" opens Data Import. Without Data Import only "Continue" is offered. The rules: `session_register.md` section 5.4.
+**Example data** (D-1022, D-1057, D-0967; built, words PROVISIONAL). A template may list example files in `<template id>.data.yaml`. Before the first run on them HOME asks above the theater: "This session uses example data from the template. It is not your own data. Replace it or continue." with one line per table and two buttons. Nothing is built before the answer. "Continue" copies the listed files into the session; "Replace it" opens Data Import. Where the user's own data files AND metadata cannot both be uploaded, only "Continue" is offered, and the sentence ends "Choose Continue to use it." with one line saying why. The rules: `session_register.md` section 5.4.
 
 **Pipeline data** (D-0974, D-1007, D-1049; built, words PROVISIONAL). In a deployment that names a pipeline data file, HOME copies the listed files into the session without a question. All or none: if anything is wrong, nothing is imported and the theater says why. No example data is offered there. The rules: `session_register.md` section 5.5.
 
@@ -225,9 +225,7 @@ Plots never show T1 (D-0179).
 
 A filter can be made only on a column of the table viewed (D-0175, D-0196).
 
-**Notices in Exploration** (built, words PROVISIONAL). Under the Filters buttons: "Exploration: filters change this table only, never a plot. Nothing here is exported." The Export panel repeats that exploration is not exported.
-
-**Built differs: the notice by configuration** (D-1263, DECIDED IN PART: the two Exploration texts; agreed 2026-11-12, `home_preview_filters.md` lines 84-86). The agreed design has two texts and never names a function the configuration lacks: without Audit mode, "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."; with Audit mode available, the same text plus "To change a plot, use Audit mode." Built: one text for every configuration (`app/handlers/filter_and_audit_handlers.py:748`, `app/handlers/home_theater.py:2063`), which matches neither agreed text; the sentence "To change a plot, use Audit mode." is not in `app/` (text search).
+**The notice under the Filters buttons in Exploration** (D-1263; built). It names no function the setup lacks. Without Audit mode: "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."; with Audit mode, the same text plus "To change a plot, use Audit mode." In Audit mode the panel says how an audit step is built (a third text is not decided). The Export panel repeats that exploration is not exported. The first text stops being true of the plot when trying in Exploration is built (D-1581, D-1684).
 
 **Reshuffle** is not offered in Exploration (D-0341).
 

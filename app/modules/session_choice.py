@@ -17,12 +17,37 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping
 
+from app.modules.import_switch import DATA_UPLOAD_OFF, NO_SESSION_PANEL, SOME_UPLOADABLE, Uploads, upload_way
+
 TITLE = "Sessions of this template"
 INTRO = "Nothing is loaded yet. Continue a session (it runs on its own data and its own copy of the template), or start a new one with data you choose."
 CONTINUE_WORDS = "Continue this session"
 NEW_WORDS = "Start a new session with data I choose"
 OLDER_WORDS = "made on an older version of this template: continuing runs its own copy"
 NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session panel."
+
+
+def nothing_loaded_words(tables, uploads: Uploads) -> str:
+    """After "Start a new session with data I choose" (PROVISIONAL words): how the tables get their files, or that no one can give them here."""
+    return upload_way(tables, uploads,
+                      every="Nothing is loaded. Upload a file for each table in the Data Import panel; each table waits for its file.",
+                      none=f"Nothing is loaded; each table waits for its file. {DATA_UPLOAD_OFF}",
+                      some="Nothing is loaded; each table waits for its file. " + SOME_UPLOADABLE)
+
+
+def reopened_words(sessions_offered: bool) -> str:
+    """The template on this data already had a session with saved audit steps (PROVISIONAL words)."""
+    if sessions_offered:
+        return ("This template on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
+                "To start a fresh session, delete this session there and load the data again.")
+    return f"This template on this data already has a session: it was reopened. Its saved audit steps are not applied. {NO_SESSION_PANEL}"
+
+
+def left_out_remedy(sessions_offered: bool) -> str:
+    """What to do about stored sessions that were left out (PROVISIONAL words)."""
+    if sessions_offered:
+        return "open the Session panel: each is listed there with its reason and can be deleted"
+    return "ask the person who runs this app; this app has no Session panel"
 
 
 @dataclass(frozen=True)

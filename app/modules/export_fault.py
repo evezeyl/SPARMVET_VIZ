@@ -53,7 +53,7 @@ def export_fault_text(error: BaseException) -> tuple[str, bool]:
         # the recipe (or the data) is at fault, not the computer and not a program error: no "unexpected", no "report it"; the checker's own words tell what is wrong
         words = " ".join(str(error).split())
         return notice(f"The export was not created: the recipe or its data could not be used ({type(error).__name__}: {words}). Nothing was exported",
-                      "the recipe file may have changed or been damaged since it was opened: check it in BLUEPRINT (Validate), open it again in HOME, then export again"), False
+                      "the recipe file may have changed or been damaged since it was opened: have it checked (Validate in BLUEPRINT, or the person who runs this app), open it again in HOME, then export again"), False
     return notice("The export was not created: an unexpected fault stopped it. Nothing was exported",
                   "try again; if it happens again, report it with the app's log, which holds the details", error), False
 

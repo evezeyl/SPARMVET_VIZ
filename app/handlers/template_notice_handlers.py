@@ -60,7 +60,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         _shown["key"] = notice.template_key if notice else None
         if notice is None:
             return ui.div()
-        lines = tn.notice_lines(notice)
+        lines = tn.notice_lines(notice, sessions_offered=bootloader.is_enabled("session_management_enabled"))
         buttons = [ui.input_action_button(KEEP_ID, "Keep my copy", class_="btn btn-primary btn-sm")]
         if notice.can_start_new:
             buttons.append(ui.input_action_button(NEW_SESSION_ID, "Start a new session on the new template", class_="btn btn-outline-secondary btn-sm"))

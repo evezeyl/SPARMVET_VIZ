@@ -20,7 +20,7 @@ from typing import List, Optional, Sequence
 import polars as pl
 
 PREVIEW_ROWS = 8
-WAITING_LINE = "Waiting for its file: upload it in Data Import."   # PROVISIONAL words (D-0970)
+WAITING_LINE = "Waiting for its file."   # PROVISIONAL words (D-0970)
 
 
 @dataclass(frozen=True)
