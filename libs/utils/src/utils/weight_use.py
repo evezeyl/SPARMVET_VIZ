@@ -36,7 +36,7 @@ def statistic_of(component: str, params: dict) -> Optional[str]:
     """The statistic a layer computes, without `stat_`; None for a component that is no layer of data (a scale, a theme ...)."""
     name = plotnine_name_of(component)
     if is_family(component, "stat"):
-        statistic = name[len("stat_"):]
+        statistic = name.split("_", 1)[1]
     elif is_family(component, "geom"):
         written = params.get("stat")
         statistic = written if isinstance(written, str) else GEOM_STATISTICS.get(name[len("geom_"):], "identity")

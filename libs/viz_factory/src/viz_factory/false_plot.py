@@ -458,7 +458,7 @@ class Watch:
     def ignored_weight(layers) -> None:
         from plotnine import stat_quantile
         weighted = [(index, lay) for index, lay in enumerate(layers) if lay.mapping.get("weight") is not None]
-        for found, what, fix in ignored_weights([type(lay.stat).__name__.removeprefix("stat_") for _, lay in weighted],
+        for found, what, fix in ignored_weights([type(lay.stat).__name__.split("_", 1)[1] for _, lay in weighted],
                                                 weighted[0][1].mapping["weight"] if weighted else None):
             raise FalsePlot(what, fix, layer_index=weighted[found][0])
         for index, lay in enumerate(layers):

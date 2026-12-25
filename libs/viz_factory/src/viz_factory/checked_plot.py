@@ -344,9 +344,19 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
+            spare = copy.deepcopy(self) if context is not None and context.asks_for_dashes() else None   # before the draw, which changes the plot
             figure = super().draw(show=show)
-            if context is not None and context.asks_for_dashes():
-                figure.canvas.draw()   # matplotlib finds dashes it cannot draw only when it renders, after this method would have returned
+            if spare is not None:
+                # matplotlib finds dashes it cannot draw only when it renders, after this method would have returned. A second figure
+                # is rendered and thrown away: a render changes the layout of the figure, and the picture handed back must not change
+                from matplotlib import pyplot as plt
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")   # the first draw has said them
+                    probe = super(CheckedPlot, spare).draw()
+                    try:
+                        probe.canvas.draw()
+                    finally:
+                        plt.close(probe)
             return figure
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")

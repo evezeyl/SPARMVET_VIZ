@@ -157,6 +157,13 @@ def without_weight(case):
     return case.changed(mapping={key: column for key, column in case.mapping.items() if key != "weight"})
 
 
+def weighted_in_a_step(case):
+    """The weighted mean of y for each x, made before the plot: what a step of the table gives."""
+    weight, x, y = (case.mapping[key] for key in ("weight", "x", "y"))
+    table = pl.DataFrame(case.table).group_by(x, maintain_order=True).agg(((pl.col(y) * pl.col(weight)).sum() / pl.col(weight).sum()).alias(y))
+    return without_weight(case).changed(table=table.to_dict(as_series=False))
+
+
 WAYS = [
     (r"write method: lm \(a straight line\) or method: loess \(a smooth curve\) in this layer:", lambda case, found: [(case.first(method=method), DRAWN) for method in ("lm", "loess")]),
     (r"(?:Or t|t)ake weight out of the mapping of the plot", lambda case, found: [(without_weight(case), DRAWN)]),
@@ -165,6 +172,10 @@ WAYS = [
      r"draw it in a second plot without a weight", lambda case, found: [(without_weight(case), DRAWN)]),
     (r"A layer cannot have a mapping of its own: if another layer needs the weight, draw the quantile lines in a second plot without a weight",
      lambda case, found: [(without_weight(case), DRAWN)]),
+    (r", or calculate the weighted numbers in a step of the table \(for example the sum of value times weight and the sum of weight for each group\), and plot them without weight", lambda case, found: [(weighted_in_a_step(case), DRAWN)]),
+    (r"; to draw weighted numbers, calculate the weighted numbers in a step of the table \(for example the sum of value times weight and the sum of weight for each group\), and plot them without weight", lambda case, found: [(weighted_in_a_step(case), DRAWN)]),
+    (r"; to show the column, tie it to size or color",
+     lambda case, found: [(without_weight(case).changed(mapping={**without_weight(case).mapping, channel: case.mapping["weight"]}), DRAWN) for channel in ("size", "color")]),
     (r"map a column of numbers as weight", lambda case, found: [(case.changed(mapping={**case.mapping, "weight": "y"}), DRAWN)]),
     (r"write method: lm \(a straight line\)", lambda case, found: [(case.first(method="lm"), DRAWN)]),
     (r"write se: false in this layer: the line is then drawn without a band(?:, and no group of the layer has one)?", lambda case, found: [(case.first(se=False), DRAWN)]),
@@ -489,6 +500,8 @@ WEIGHTS = [
     (Case(weights(*[2.0, 2.0], *[0.0] * 10), WEIGHTED, layer("geom_smooth", method="lm")), "write se: false"),
     (Case(weights(), WEIGHTED, layer("geom_quantile")), "draw the quantile lines in a second plot"),
     (Case(weights(*[2.0] * 4, *[None] * 8), WEIGHTED, layer("geom_smooth", method="loess")), "give more rows a weight"),
+    (Case(weights(), WEIGHTED, layer("stat_summary", fun_data="mean_se")), "calculate the weighted numbers in a step of the table"),
+    (Case(weights(), WEIGHTED, layer("geom_point")), "to show the column, tie it to size or color"),
 ]
 
 FEW_ROWS = [
