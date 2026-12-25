@@ -1443,6 +1443,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **554 (2026-12-25) Chains of consequences, a connection the app missed (coordinator 91, choice 3).** Her answer: A, it is written on the sheet, not in the recipe. The app checks, when a recipe is made, whether connections are possible within it, without anything having to be written in the recipe.
 
+**555 (2026-12-25) Accepting a proposal with linked changes (coordinator 91, choice 4).** Her answer: B, the recipe steps are accepted together with one tick, and each text and each sheet line with its own. READING, flagged: with the addition proposed with it, that the app says what no longer agrees when a linked item is unticked.
+
 
 
 
