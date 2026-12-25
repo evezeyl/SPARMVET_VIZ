@@ -1465,6 +1465,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **565 (2026-12-25) The band of a trend line past fixed limits (coordinator 66, choice 2).** Her answer: A, refused, with what to do.
 
+**566 (2026-12-25) A trend over only part of the data.** Her answer: A, a later task, not for this release: a trend drawn over a range chosen in the recipe, all points kept. Her point: a recipe must be able to do what is correct; how it is used is up to the recipe maker. READING, flagged: the range is shown with the figure, so that it is not a hidden choice.
+
 
 
 
