@@ -181,6 +181,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "engine_python_plotnine.py", _G, NAMES_AS_DATA, "the entry file of the engine python-plotnine; it names the engine and imports no library"),
     (_V + "registry.py", _G, NAMES_AS_DATA, "the registry of plot components and their plotnine field, with names of plotnine objects"),
     (_U + "action_names.py", _P, NAMES_AS_DATA, "the names of the Polars actions that code outside the registry spells"),
+    (_U + "step_words.py", _P, NAMES_AS_DATA, "the words for each Polars action and its arguments, by action name"),
     (_U + "step_effects.py", _P, NAMES_AS_DATA, "what each Polars action writes or keeps, by action name and join kind"),
     (_U + "join_keys.py", _P, NAMES_AS_DATA, "the join kinds and the row actions of Polars that keep or lose a key"),
     (_U + "recipe_graph.py", _P, NAMES_AS_DATA, "reads the Polars select and drop actions to know the columns of a table"),

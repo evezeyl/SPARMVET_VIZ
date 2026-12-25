@@ -11,6 +11,7 @@ import glob
 import re
 from pathlib import Path
 
+import lineage_fixtures as F
 import pytest
 
 from utils import recipe_tiers
@@ -194,3 +195,9 @@ def test_the_step_that_makes_a_column_is_said_apart_and_not_counted_as_a_use():
 def test_an_action_that_is_not_one_name_gives_no_crash_and_is_said():
     uses = _uses(_recipe([{"action": ["polars_sort"], "by": ["gene"]}]))
     assert any("no action name" in note for note in _at(uses, "DS:main", "gene").cannot_follow)
+
+
+def test_a_join_step_knows_the_columns_of_the_table_of_data_it_brings_in():
+    raw = F.recipe({"A": F.schema(["id", "a"]), "B": F.schema(["id"])}, {"J": F.join(["A", "B"], [F.join_step("B")])})
+    known = RecipeUses(raw, ()).step_facts("T1:J")[0]
+    assert known.joined is not None and known.joined.names == ("id",) and known.joined.complete

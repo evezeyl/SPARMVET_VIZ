@@ -10,9 +10,9 @@ comes after is found by name only. A list that misses something without a word l
 Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engine, no data. What a step does to the names is read from `utils.step_effects` (one place for action names).
 
 # @deps
-# provides: class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
-# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables)
-# consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_recipe_uses.py
+# provides: method:RecipeUses.step_facts, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
+# consumes: libs/utils/src/utils/action_names.py (JOIN_ASOF), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
+# consumed_by: app/blueprint/used_lists.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
@@ -23,11 +23,12 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
-from utils import join_keys, recipe_tiers, step_effects
+from utils import action_names, join_keys, recipe_tiers, step_effects
 from utils.component_names import is_family
 from utils.plan_book import is_pattern
 from utils.plot_text_check import FACET_PARAMETERS, facet_variables
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
+from utils.step_words import Known
 
 # How a column is used.
 NAME, FORMULA, PATTERN, ALL, KEY, FIGURE, LABEL, WRITTEN, MADE = "name", "formula", "pattern", "all", "key", "figure", "label", "written", "made"
@@ -176,6 +177,23 @@ class _Table:
         return _Table(self.names, self.open, self.suffixed)
 
 
+def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys: Sequence[str]) -> Tuple[Set[str], Set[str]]:
+    """The key names a join takes away: (from the table, from the joined table). Which side loses its keys depends on the kind of join and on
+    `coalesce`; the rules are what Polars does with the app's join actions, held by a test that runs the real joins (test_recipe_uses_join.py)."""
+    merge = step.get("coalesce")
+    if step.get("action") == action_names.JOIN_ASOF:
+        by = step.get("by", step.get("by_right"))                                        # the `by` columns of the joined table are always dropped
+        n_by = 0 if by is None else 1 if isinstance(by, str) else len(by)
+        on = len(right_keys) - n_by
+        same = set() if merge is False else {b for a, b in zip(left_keys[:on], right_keys[:on]) if a == b}
+        return set(), same | set(right_keys[on:])
+    if merge is False or (how == "full" and merge is not True):
+        return set(), set()
+    if how == "right":
+        return set(left_keys), set()
+    return set(), set(right_keys)
+
+
 class RecipeUses:
     """The uses of every column and place of one recipe (a resolved recipe). `problem` is a sentence when the recipe cannot be read as connected places; then nothing is listed."""
 
@@ -192,6 +210,7 @@ class RecipeUses:
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
         self._end: Dict[str, _Table] = {}
         self._lazy: Dict[Tuple[str, str], int] = {}
+        self._facts: Dict[str, List[Known]] = {}                                # per node, the columns before each step of its list
         try:
             self.graph = build_graph(raw)
         except (RecipeGraphError, KeyError, TypeError, AttributeError) as error:
@@ -256,12 +275,20 @@ class RecipeUses:
             self._figure(node_id, node.name, table)
             return
         scope = node.table or node.name
+        facts = self._facts.setdefault(node_id, [])
         for number, step in enumerate(node.steps, start=1):
+            facts.append(Known(tuple(table.names), not table.open, self._joined(step)))
             if isinstance(step, Mapping):
                 table = self._step(node_id, scope, number, step, table)
         if node.kind == "T1":
             self._labels(node_id, scope, table, recipe_tiers.collection_body(self.raw, node.name))
         self._end[node_id] = table
+
+    def _joined(self, step: Any) -> Optional[Known]:
+        """The columns of the table a join brings in, for a table of the data only: the names of a joined table may miss the key copy a full join keeps."""
+        other = step.get("right_ingredient") if isinstance(step, Mapping) else None
+        right = self._end.get(f"T1:{other}") if isinstance(other, str) and other in recipe_tiers.schema_bodies(self.raw) else None
+        return None if right is None else Known(tuple(right.names), not right.open)
 
     def _source(self, table_id: str) -> _Table:
         body = recipe_tiers.schema_bodies(self.raw).get(table_id) or {}
@@ -391,9 +418,11 @@ class RecipeUses:
         if how in ("semi", "anti"):
             return after
         suffix = join_keys.suffix_of(step)
-        merged = set(right_keys) if step.get("coalesce") is not False else set()
+        gone_left, gone_right = _keys_dropped(step, how, left_keys, right_keys)
+        for name in gone_left:
+            after.names.pop(name, None)
         for name, ident in right.names.items():
-            if name in merged:
+            if name in gone_right:
                 continue
             target = name + suffix if name in after.names else name
             after.names[target] = ident
@@ -449,6 +478,13 @@ class RecipeUses:
                 self._use(table.names[str(name)], Use(node_id, None, "", LABEL, str(name)))
 
     # ------------------------------------------------------------------ the answers
+    def step_facts(self, node_id: str) -> Tuple[Optional[Known], ...]:
+        """The columns before each step of a place, one entry per step of the graph's node, for the words of the step (`utils.step_words`);
+        None for every step when the recipe cannot be followed."""
+        steps = len(self.graph.node(node_id).steps) if self.graph is not None and self.graph.has_node(node_id) else 0
+        facts = self._facts.get(node_id, [])
+        return tuple(facts) if len(facts) == steps else (None,) * steps
+
     def columns_at(self, node_id: str) -> Tuple[str, ...]:
         """The column names the recipe tells at the end of a place (a source file: its fields), in their order. Not all of a file's columns when the recipe names none."""
         table = self._end.get(node_id)
