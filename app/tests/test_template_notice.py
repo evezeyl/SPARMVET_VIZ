@@ -60,7 +60,7 @@ RAW = ROOT / "testing" / "data"
 DEMO = "1_test_data_ST22_dummy"
 TABLE = "Quality_metrics"
 TABLE_NAME = "T1: Quality metrics"
-HITS_NAME = 'T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)'
+HITS_NAME = 'T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap) (of ResFinder_genes)'
 
 
 @pytest.fixture(autouse=True)

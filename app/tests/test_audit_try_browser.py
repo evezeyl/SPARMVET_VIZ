@@ -48,7 +48,7 @@ PLOT = "amr_heatmap"
 ROOT = Path(__file__).resolve().parents[2]
 AREA = ".spv-audit-plot-area"
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"          # the place the plot `amr_heatmap` reads (its `from:`): a figure is never a place for a step (D-1456)
-HEATMAP_WORDS = 'T3: Gene hits, one cell per sample and gene (for the heatmap) (of ResFinder_genes)'   # the trial panel says a place as `T3: <label> (of <table>)`
+HEATMAP_WORDS = 'T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap) (of ResFinder_genes)'   # the trial panel says a place as `T3: <label> (of <table>)`
 PANEL = ".spv-trial-panel"
 TRIAL_WORDS = "TRIAL: Nothing applied, saved, nor exported."
 

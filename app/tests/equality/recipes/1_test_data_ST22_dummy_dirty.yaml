@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.15'
+  version: '1.16'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -535,7 +535,7 @@ joins:
           - _keep
     tier3:
       hits_no_hit_labelled:
-        ui_label: Gene hits, one cell per sample and gene (for the heatmap)
+        ui_label: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)
         from: hits_by_gene_count
         steps:
         - action: polars_fill_null
@@ -1079,6 +1079,11 @@ analysis_groups:
               name: element_text
               params:
                 linespacing: 1.7
+        - name: plotnine_scale_y_continuous
+          params:
+            limits:
+            - 0
+            - 100
         - name: plotnine_scale_fill_manual
           params:
             values:

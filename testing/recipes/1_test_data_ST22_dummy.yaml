@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.15'
+  version: '1.16'
 
 # ── Data Schemas ──────────────────────────────────────────────────────────────
 # Fragment files: 1_test_data_ST22_dummy/{input_fields,wrangling,assembly,plots}/
@@ -251,7 +251,7 @@ joins:
       disinfectant_hits: !include '1_test_data_ST22_dummy/wrangling/ResFinder_disinfectant_tier2.yaml'
     tier3:
       hits_no_hit_labelled:
-        ui_label: "Gene hits, one cell per sample and gene (for the heatmap)"
+        ui_label: "Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)"
         from: hits_by_gene_count
         steps:
         # a sample with no antimicrobial resistance gene (no ResFinder line, all hits below the thresholds, or only disinfectant genes) has no gene: its tile

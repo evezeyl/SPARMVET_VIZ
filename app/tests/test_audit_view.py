@@ -279,7 +279,7 @@ def test_inside_a_tier_the_steps_run_in_the_order_written_and_a_step_on_a_column
     with pytest.raises(AuditRunError) as excinfo:
         audit.plot_lazy(RECIPE_ID, "amr_heatmap", [drop, keep], world.plans)
     text = str(excinfo.value)
-    assert 'T3: Gene hits, one cell per sample and gene (for the heatmap)' in text and "audit_" in text and excinfo.value.place == "T3:hits_no_hit_labelled", text
+    assert 'T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)' in text and "audit_" in text and excinfo.value.place == "T3:hits_no_hit_labelled", text
     assert not world.audit_dir.exists() or not any(world.audit_dir.rglob("*.parquet")), "a refused run leaves nothing it built"
 
 

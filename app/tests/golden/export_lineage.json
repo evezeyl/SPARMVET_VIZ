@@ -1990,7 +1990,7 @@
      "type": "wrangling"
     },
     {
-     "label": "hits_no_hit_labelled / T3: Gene hits, one cell per sample and gene (for the heatmap)",
+     "label": "hits_no_hit_labelled / T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)",
      "rel": "",
      "schema_id": "hits_no_hit_labelled",
      "step": 9,
