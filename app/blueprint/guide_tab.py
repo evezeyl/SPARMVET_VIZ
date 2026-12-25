@@ -72,10 +72,12 @@ def mount(input, output, session, *, current, rev) -> None:
         if m is None:
             return ui.div()
         content, framed = guide_tab_ui(m, key)
-        if not framed:
+        if not count:      # opened by its header: the page stays where the user has it
             return content
-        # once for each click, not for each redraw: an edit of the recipe must not move the page under the user. `count` is a number of this session; nothing of the guide is in the script
+        # The tab is below the map, so a click brings the framed sentence, else the top of the tab, into view. Once for each click, not for each redraw: an edit of the recipe must not
+        # move the page under the user. `count` is a number of this session; nothing of the guide is in the script
+        target, block = (f"#{session.ns('guide_body')} .spv-guide-here", "center") if framed else (f"#{session.ns('guide_body')} .spv-bp-note", "start")
         return ui.div(content, ui.tags.script(
             f"if (window.spvGuideSeen !== {int(count)}) {{ window.spvGuideSeen = {int(count)}; "
-            f"(function look(left) {{ var e = document.querySelector('#{session.ns('guide_body')} .spv-guide-here'); "      # the tab may still be opening
-            f"if (e && e.getClientRects().length) e.scrollIntoView({{block: 'center'}}); else if (left) setTimeout(function () {{ look(left - 1); }}, 50); }})(40); }}"))
+            f"(function look(left) {{ var e = document.querySelector('{target}'); "      # the tab may still be opening
+            f"if (e && e.getClientRects().length) e.scrollIntoView({{block: '{block}'}}); else if (left) setTimeout(function () {{ look(left - 1); }}, 50); }})(40); }}"))

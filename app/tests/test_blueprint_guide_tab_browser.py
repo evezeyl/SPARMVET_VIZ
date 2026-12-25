@@ -40,11 +40,15 @@ def test_from_the_list_to_the_sentence_of_the_guide(used_page: Page):
 
 def test_the_button_opens_the_guide_with_nothing_framed_and_undo_keeps_tab_and_list_alike(used_page: Page):
     page = used_page
+    page.set_viewport_size({"width": 1600, "height": 700})
     page.get_by_role("tab", name="Table").click()
+    page.evaluate("window.scrollTo(0, 0)")
     page.click("#bp-show_guide")
     _wait(page)
     body = page.locator("#bp-guide_body")
     expect(body).to_contain_text(GUIDE_SUFFIX, timeout=30000)
+    # the tab is below the map: the button brings it into view, else it looks as if nothing happened
+    expect(body.locator(".spv-bp-note").first).to_be_in_viewport(timeout=10000)
     expect(body.locator(".spv-guide-text")).to_be_visible()
     expect(body.locator(".spv-guide-here")).to_have_count(0)
     page.locator("#bp-old_texts_list .spv-bp-form", has_text="of the guide file").first.locator("button:has-text('Open')").click()
