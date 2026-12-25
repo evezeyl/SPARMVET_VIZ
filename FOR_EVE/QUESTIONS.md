@@ -1590,3 +1590,5 @@ Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (
 **615 (2026-12-25) Question 81, a warning when a removal also lowers n.** Her answer: B. When a step is tried, the app says which samples will no longer be counted in which figures; it blocks nothing. The warnings are also registered in the log. She confirmed: the log meant is the audit log of the session.
 
 **616 (2026-12-25) Question K5, three features of the old dummy data tool.** Her answer: A, closed: changing saved settings, the 10-row preview and tidying column names are not built.
+
+**617 (2026-12-25) Shortened decisions, batch 1 (D-0004, D-0358, D-0253, D-0034, D-0327).** Her answer: yes to all five, in the texts as checked again on 2026-12-25 (D-0004, D-0358 and D-0253 with the newer changes). Her remark on random layers: a test that compares results fixes the seed, there is no other way to compare.
