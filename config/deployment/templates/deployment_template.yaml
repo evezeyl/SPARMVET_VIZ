@@ -116,7 +116,7 @@ session_import:
 # ─── Limits on the size of a data file and of one step (optional, key names PROVISIONAL) ───
 # size_limits.max_data_file_mb: the largest data file the app reads, in megabytes (default 200): an uploaded table, metadata file, TEST_LAB file or a file
 #   for a new BLUEPRINT recipe; for a workbook also what it unpacks to. A larger file is refused with a sentence that names it, before it is read.
-# size_limits.max_step_rows: the most lines ONE step of a recipe may make from fewer (a join, a completion of combinations, an explode, an unpivot, a
+# size_limits.max_step_rows: also the most lines a Parquet data file may hold; and the most lines ONE step of a recipe may make from fewer (a join, a completion of combinations, an explode, an unpivot, a
 #   sample with replacement; default 10000000). The step is refused before it makes them, with the tables and the key.
 #   A larger number needs more memory; when the memory runs out the app stops for every user.
 # size_limits:

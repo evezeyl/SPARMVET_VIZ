@@ -2,7 +2,7 @@
 
 Shiny has no setting for the largest upload (checked in shiny 1.10.0). The browser asks `uploadInit` with the name and size of every file before it sends a byte, and
 shiny lets an app replace that answer (`session.set_message_handler`). Shiny's own answer is read from a private attribute of the session, so this file depends on the
-shiny version: it stops the start of the session with an error when that attribute is not there, and `app/tests/test_upload_limit.py` checks it. The sizes are
+shiny version: when that attribute is not there or has another form, the session starts without this check, with one warning in the log, and `app/tests/test_upload_limit.py` checks shiny's form. The sizes are
 the browser's own words, so this is not the only guard: every reader asks the size of the file on disk again before it reads it (`app/shared/file_check.size_refusal`,
 the limits of an imported zip).
 
@@ -17,6 +17,7 @@ A zip is a session or a bundle and has the limits of the import of zips; every o
 """
 from __future__ import annotations
 
+import logging
 from typing import Callable
 
 from shiny import reactive
@@ -44,7 +45,13 @@ def refusal_of(files: list, zip_bytes: int) -> str | None:
 
 def install(session, *, zip_bytes: int, on_refused: Callable[[str], None]) -> None:
     """Put the check in front of shiny's answer to `uploadInit` for this session. `on_refused` shows the whole sentence to the user."""
-    shiny_answer, _ = session._message_handlers[MESSAGE]
+    handlers = getattr(session, "_message_handlers", None)
+    entry = handlers.get(MESSAGE) if isinstance(handlers, dict) else None
+    if not (isinstance(entry, tuple) and entry and callable(entry[0])):
+        # an app that does not open would be worse: the size on disk is still asked before a file is read
+        logging.getLogger(__name__).warning("This version of shiny has another upload handler: a file that is too large is refused after it is sent, not before.")
+        return
+    shiny_answer = entry[0]
 
     async def answer(files: list):
         refused = refusal_of(files, zip_bytes)

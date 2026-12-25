@@ -56,3 +56,15 @@ def test_shiny_answers_a_file_within_the_limit_and_is_never_asked_about_a_large_
         with pytest.raises(SafeException, match="too large"):
             asyncio.run(session.answer([{"name": "a.tsv", "size": MB + 1}]))
     assert len(session.asked) == 1 and len(shown) == 1 and "'a.tsv' is too large" in shown[0]
+
+
+@pytest.mark.parametrize("handlers", ["no attribute", {}, None, {"uploadInit": None}, {"uploadInit": ()}, {"uploadInit": ("text", None)}])
+def test_with_another_form_of_shiny_the_session_starts_without_the_check_and_says_so(handlers, caplog):
+    session = Session()
+    if handlers == "no attribute":
+        del session._message_handlers
+    else:
+        session._message_handlers = handlers
+    upload_limit.install(session, zip_bytes=ZIP_BYTES, on_refused=lambda said: None)
+    assert not hasattr(session, "answer")      # shiny's own answer is left in place
+    assert [r.levelname for r in caplog.records] == ["WARNING"]

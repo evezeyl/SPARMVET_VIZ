@@ -293,8 +293,8 @@ size_limits:
   max_step_rows: 10000000
 ```
 
-- `max_data_file_mb` is the largest data file the app reads: an uploaded table or metadata file, a file of TEST_LAB, a file for a new BLUEPRINT recipe. For a workbook it also holds for what the workbook unpacks to. A larger file is refused before it is read, and a browser upload before it is sent. Zips of sessions and bundles have their own limits (`session_import:`).
-- `max_step_rows` is the most lines that one step of a recipe may make from fewer: a join with a key that is on many lines of both tables, `step_complete`, `polars_explode`, `polars_unpivot`, a sample with replacement. The lines are counted before they are made; the message names the step, the tables and the key or the columns. A step that makes no more lines than it was given is never refused.
+- `max_data_file_mb` is the largest data file the app reads: an uploaded table or metadata file, a file of TEST_LAB, a file for a new BLUEPRINT recipe. For a workbook it also holds for what the workbook unpacks to. A larger file is refused before it is read, and a browser upload before it is sent. The limit is for the files a person uploads or picks. Zips of sessions and bundles have their own limits (`session_import:`).
+- `max_step_rows` is the most lines that one step of a recipe may make from fewer, and the most lines a Parquet data file may hold. One step: a join with a key that is on many lines of both tables, `step_complete`, `polars_explode`, `polars_unpivot`, a sample with replacement. The lines are counted before they are made; the message names the step, the tables and the key or the columns. A step that makes no more lines than it was given is never refused.
 
 A missing block or key uses the default. A value that is not a whole number above 0, or an unknown key, stops the app at start with a message that names the key. A larger number needs more memory: raise it only when the computer has it.
 

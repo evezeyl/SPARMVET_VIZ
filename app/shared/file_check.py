@@ -20,7 +20,7 @@ If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
 # provides: function:size_refusal, constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/size_limits.py (file_refusal), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file, parquet_lines), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/size_limits.py (file_refusal), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py, app/blueprint/screen_model.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
 # @end_deps
@@ -32,10 +32,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
-from ingestion.ingestor import ingest_file
+from ingestion.ingestor import ingest_file, parquet_lines
 from app.shared.failure_kind import APP, FILE, fault_owner
 from utils.errors import NotUtf8Error, SPARMVET_Error
-from utils.size_limits import file_refusal
+from utils.size_limits import file_refusal, lines_refusal
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
 
 # The reason and the way out are joined by " — "; the Data Import panel shows them on two lines (`import_error_block`).
@@ -110,12 +110,15 @@ def name_refusal(name: str, kind: str = "tsv", test_lab_offered: bool = False) -
 
 def size_refusal(path: Path | str, shown_name: str) -> Optional[str]:
     """The refusal of a data file that is too large to be read (`utils.size_limits`), or None. Asked at every way a file comes in, BEFORE it is read; the content is never
-    looked at. A file whose size cannot be asked is left to the read, which says why."""
+    looked at. A `.parquet` file is judged by the number of lines in its footer too (`utils.size_limits.lines_refusal`). A file whose size or footer cannot be asked
+    is left to the read, which says why."""
     try:
         size = os.path.getsize(path)
     except OSError:
         return None
     refused = file_refusal(shown_name, size)
+    if refused is None and Path(shown_name).suffix.lower() == ".parquet" and (lines := parquet_lines(Path(path))) is not None:
+        refused = lines_refusal(shown_name, lines)
     return say(*refused) if refused else None
 
 

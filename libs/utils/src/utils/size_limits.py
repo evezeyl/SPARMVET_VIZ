@@ -9,7 +9,7 @@ defaults below. The limits only refuse: no result is ever changed by them.
 The default of the curved trend line is here with the other two numbers; its setting is in `plot_limits:` with the other limits of a plot.
 
 # @deps
-# provides: class:SizeLimits, constant:DEFAULT_TREND_LINE_ROWS, function:size_limits_from, function:use, function:using, function:current, function:file_refusal, function:in_mb
+# provides: class:SizeLimits, constant:DEFAULT_TREND_LINE_ROWS, function:size_limits_from, function:use, function:using, function:current, function:file_refusal, function:lines_refusal, function:in_mb
 # consumed_by: app/shared/file_check.py, app/shared/upload_limit.py, app/src/bootloader.py, app/src/server.py, libs/transformer/src/transformer/step_rows.py, libs/test_lab/src/test_lab/reading.py, libs/viz_factory/src/viz_factory/plot_size.py
 # doc: docs/deployment/deployment_guide.qmd, config/deployment/templates/deployment_template.yaml, .claude/design/current_limits.md
 # @end_deps
@@ -88,6 +88,16 @@ def in_mb(size: int) -> str:
 # PROVISIONAL words
 def who_changes(key: str) -> str:
     return f"Whoever set up the app can change the limit: `{key}` in the deployment file."
+
+
+# PROVISIONAL words
+def lines_refusal(name: str, lines: int) -> tuple[str, str] | None:
+    """(what is too large, what to do) for a Parquet data file that holds more lines than the limit of one step, else None: a small file can hold very many lines."""
+    most = current().max_step_rows
+    if lines <= most:
+        return None
+    return (f"The file '{name}' is too large: it holds {lines:,} lines, and the app reads a Parquet file of at most {most:,} lines.",
+            f"Split the file, or keep only the lines you need. {who_changes(f'{BLOCK}.max_step_rows')}")
 
 
 # PROVISIONAL words

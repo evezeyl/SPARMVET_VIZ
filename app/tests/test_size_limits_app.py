@@ -9,6 +9,7 @@ No test makes a large file: the limits are set small for the test.
 """
 from pathlib import Path
 
+import polars as pl
 import pytest
 import yaml
 
@@ -147,3 +148,46 @@ def test_a_long_refusal_is_not_cut_and_keeps_what_to_do(tmp_path):
     with size_limits.using(max_step_rows=1):
         said = quiet(PreviewService(session).preview, Place("T", 1)).text
     assert said.endswith("in the deployment file."), said
+
+
+# --- a Parquet file: a small file can hold very many lines ----------------------------------------------------------------------
+PARQUET_TABLE = {"d": {"source": {"type": "local_parquet"}, "null_values": [], "strip": True, "input_fields": {"sample_id": {"type": "String"}}}}
+
+
+def _parquet(tmp_path, lines):
+    path = tmp_path / "new.parquet"
+    pl.DataFrame({"sample_id": [f"s{n}" for n in range(lines)]}).write_parquet(path)
+    return path
+
+
+@pytest.mark.parametrize("lines, refused", [(4, False), (5, False), (6, True)])
+def test_a_parquet_file_is_judged_by_the_lines_its_footer_states(tmp_path, lines, refused):
+    path = _parquet(tmp_path, lines)
+    with size_limits.using(max_step_rows=5):
+        said = size_refusal(path, "new.parquet")
+        checked = check_file(path, "new.parquet", PARQUET_TABLE)
+    assert (said is not None) == refused and checked.ok != refused
+    if refused:
+        assert checked.error == said
+        assert "'new.parquet' is too large: it holds 6 lines" in said and "at most 5 lines" in said and "size_limits.max_step_rows" in said
+
+
+def test_a_parquet_file_with_too_many_lines_is_never_read(tmp_path, monkeypatch):
+    path = _parquet(tmp_path, 6)
+
+    def read(*args, **kwargs):
+        raise AssertionError("the file was read")
+
+    monkeypatch.setattr("app.shared.file_check.ingest_file", read)
+    with size_limits.using(max_step_rows=5):
+        assert "too large" in check_file(path, "new.parquet", PARQUET_TABLE).error
+
+
+def test_a_damaged_parquet_file_keeps_the_message_of_the_read(tmp_path):
+    path = tmp_path / "new.parquet"
+    path.write_bytes(b"PAR1 not a parquet file")
+    usual = check_file(path, "new.parquet", PARQUET_TABLE).error
+    with size_limits.using(max_step_rows=1):
+        assert size_refusal(path, "new.parquet") is None
+        assert check_file(path, "new.parquet", PARQUET_TABLE).error == usual
+    assert usual and "too large" not in usual
