@@ -57,6 +57,12 @@ DROP_NANS = "polars_drop_nans"
 PIVOT = "polars_pivot"
 UNPIVOT = "polars_unpivot"
 UNNEST = "polars_unnest"
+EXPLODE = "polars_explode"
+STR_SPLIT = "polars_str_split"
+STR_SPLITN = "polars_str_splitn"
+STR_EXTRACT = "polars_str_extract"
+ROUND = "polars_round"
+COALESCE = "polars_coalesce"
 
 # Removed action names and what replaces them: refused, with the replacement and the reason (never run, no alias).
 REMOVED_ACTIONS = {

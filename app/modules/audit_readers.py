@@ -1,7 +1,7 @@
 # @deps
-# provides: function:readers_notice, function:computes_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE, const:AFTER_COMPLETE_SENTENCE
+# provides: function:readers_notice, function:computes_over_rows, function:row_by_row, function:worked_out_over_rows, const:AGGREGATING_ACTIONS, const:OVER_ROWS_ACTIONS, const:KEEPS_SOME_ROWS_ACTIONS, const:OVER_ROWS_SENTENCE, const:AFTER_KEEP_SENTENCE, const:AFTER_COMPLETE_SENTENCE
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (UNIQUE, GROUP_BY, FILTER, COMPLETE)
-# consumed_by: app/modules/audit_try.py (panel_model: the lines "who reads this place" of the trial panel)
+# consumed_by: app/modules/audit_try.py (panel_model: the lines "who reads this place" of the trial panel), app/modules/incomplete_removal.py (worked_out_over_rows)
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 8.2, 9.3), D-1456, D-1469, D-1475, D-1520, D-1521
 # @end_deps
 """Who reads a place, said before a step is added there (DESIGN 9.3; D-1456, D-1469, D-1475, D-1520, D-1521). Pure: no Shiny, no table is read; it asks the recipe graph and the steps it holds.
@@ -16,6 +16,7 @@ The screen informs and refuses nothing. For each place a step would be written a
 """
 from __future__ import annotations
 
+import ast
 import re
 from typing import Callable, Iterable, List, Tuple
 
@@ -85,6 +86,83 @@ def computes_over_rows(step: dict) -> bool:
     else:
         return False
     return any(isinstance(t, str) and (_OVER_ROWS_CALL.search(t) or _FILL_STRATEGY.search(t)) for t in texts)
+
+
+# The proof that a step works ROW BY ROW: each row it gives comes from one row it reads, and what it writes there is worked out from that row alone. Everything not listed here is taken to
+# be worked out over rows or to choose rows by looking at others, so that "does not count the removed rows" is never said on a guess (question 609). PROVISIONAL lists.
+_ROW_ACTIONS = frozenset({action_names.SELECT, action_names.DROP, action_names.WITH_COLUMNS, action_names.CAST, action_names.RENAME, action_names.SORT, action_names.FILTER, action_names.REMOVE,
+                          action_names.DROP_NULLS, action_names.DROP_NANS, action_names.FILL_NULL, action_names.UNPIVOT, action_names.UNNEST, action_names.EXPLODE, action_names.STR_STRIP_CHARS,
+                          action_names.STR_REPLACE_ALL, action_names.STR_SPLIT, action_names.STR_SPLITN, action_names.STR_EXTRACT, action_names.ROUND, action_names.COALESCE, action_names.JOIN})
+_ROW_JOINS = frozenset({"inner", "left", "cross"})          # a semi, anti, right or full join keeps or adds rows by what the other table holds
+# the functions of `pl` and the methods of an expression that read one row; inside `.str`, `.list`, `.arr`, `.dt` and `.struct` every method does, but `.str.join` and `.str.concat`
+_ROW_FUNCTIONS = frozenset({"col", "lit", "when", "all", "exclude", "format", "concat_str", "concat_list", "coalesce", "struct", "date", "datetime",
+                            "all_horizontal", "any_horizontal", "sum_horizontal", "min_horizontal", "max_horizontal", "mean_horizontal"})
+_ROW_METHODS = frozenset({"when", "then", "otherwise", "alias", "cast", "round", "floor", "ceil", "abs", "clip", "log", "log10", "log1p", "exp", "sqrt", "pow", "is_null", "is_not_null",
+                          "is_nan", "is_not_nan", "is_finite", "is_in", "is_between", "fill_null", "fill_nan", "replace", "replace_strict", "and_", "or_", "not_", "eq", "ne", "lt", "gt",
+                          "le", "ge", "add", "sub", "mul", "truediv", "floordiv", "mod"})
+_WITHIN_A_VALUE = frozenset({"str", "list", "arr", "dt", "struct", "cat", "bin", "name"})
+_NOT_FORMULAS = frozenset({"comment", "description", "why"})
+
+
+def _formula_row_by_row(text: str) -> bool:
+    try:
+        tree = ast.parse(text.strip(), mode="eval")
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        chain, part = [], node.func
+        while isinstance(part, (ast.Attribute, ast.Call)):
+            if isinstance(part, ast.Attribute):
+                chain.append(part.attr)
+                part = part.value
+            else:
+                part = part.func
+        if not chain or not isinstance(part, ast.Name):
+            return False
+        if part.id == "pl" and len(chain) == 1:
+            if chain[0] not in _ROW_FUNCTIONS:
+                return False
+        elif any(name in _WITHIN_A_VALUE for name in chain[1:]):
+            if "str" in chain[1:] and chain[0] in ("join", "concat"):
+                return False
+        elif chain[0] not in _ROW_METHODS:
+            return False
+        if chain[0] == "fill_null" and any(k.arg == "strategy" for k in node.keywords):
+            return False
+    return True
+
+
+def _texts_of(value) -> Iterable[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key not in _NOT_FORMULAS:
+                yield from _texts_of(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _texts_of(item)
+
+
+def row_by_row(step: dict) -> bool:
+    """True only when the step is one of those that work row by row (above): its action is listed, a join keeps rows by one side, a fill takes a written value and every formula calls only
+    functions that read one row."""
+    action = step.get("action")
+    if action not in _ROW_ACTIONS:
+        return False
+    if action == action_names.JOIN and str(step.get("how") or "inner") not in _ROW_JOINS:
+        return False
+    if action == action_names.FILL_NULL and step.get("strategy") is not None:
+        return False
+    return all(_formula_row_by_row(t) for t in _texts_of(step) if "pl." in t or "cs." in t)
+
+
+def worked_out_over_rows(graph: RecipeGraph, place: str) -> bool:
+    """True when a step that the place runs, or a place it is built from runs, is not proved to work row by row: a value or a choice of rows may have been made there before a removal
+    at this place."""
+    return not all(row_by_row(s) for s in _steps_up_to(graph, place))
 
 
 def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[[str], str], kind_is_filter: bool = True) -> Tuple[str, ...]:
