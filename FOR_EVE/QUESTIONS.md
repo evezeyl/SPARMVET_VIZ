@@ -1491,6 +1491,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **578 (2026-12-25) Where her own steps stand in the foldable right panel (coordinator 86, part 1).** Her answer: one section per tier, and inside it two parts that can be folded, the recipe steps and the audit steps. She found the drawn version of the one-section-per-tier choice untidy.
 
+**579 (2026-12-25) What the recipe steps say in the right panel (coordinator 86).** After a trial and the views of a user and a data scientist, her answer: A. Steps are grouped under headings and short sentences written by the recipe maker, with the rows before and after counted by the app; the formula is behind a fold. READINGS, flagged (put to her with the choice): a step without a sentence shows an automatic line; the Claude helper drafts the texts and tells when a step changed; names and notes such as "provisional" are not shown.
+
 
 
 
