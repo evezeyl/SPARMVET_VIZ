@@ -1397,6 +1397,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **531 (2026-12-25) Rounding in figure labels (coordinator 77).** Her answer: one decimal (12.5 %), and the rounding is decided in the recipe, otherwise it is a hidden choice. Then A: the recipe writes both the number of decimals and the rule for an exact half (away from zero). READING, flagged: the confidence interval numbers of the same labels also get one decimal; a sentence in the advice for recipe makers says to write both.
 
+**532 (2026-12-25) The grey column of the two heatmaps (coordinator 80).** Her answer: A, no frames in that column.
+
 
 
 
