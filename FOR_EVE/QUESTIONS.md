@@ -1477,6 +1477,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **571 (2026-12-25) A step that makes far too many rows (coordinator 94, part 2).** Her answer: A, refused above 10 million rows, naming the two tables and the key; adjustable in the configuration.
 
+**572 (2026-12-25) A curved trend line on very many points (coordinator 94, part 3).** Her answer: A, refused above 10 000 points in one group, saying what works instead; adjustable in the configuration.
+
 
 
 
