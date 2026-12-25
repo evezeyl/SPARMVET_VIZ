@@ -1439,6 +1439,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **552 (2026-12-25) Chains of consequences, a limit written once (coordinator 91, choice 1).** Her answer: not now; the values written once in a recipe (named values, per recipe) are a later task, and the coordinator finds the best moment for it.
 
+**553 (2026-12-25) Chains of consequences, column names inside formulas (coordinator 91, choice 2).** Her answer: A, the "used in" list of BLUEPRINT also reads the names inside formulas and marks them. HOME stays as decided in item 284.7.
+
 
 
 
