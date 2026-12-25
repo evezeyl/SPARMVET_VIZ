@@ -3242,7 +3242,7 @@
 
 ## `libs/viz_factory/src/viz_factory/false_plot.py`
 - **Role:** `plot`
-- **provides:** `class:FalsePlot`, `class:Watch`, `function:weigh_the_trend_line`, `function:rows_without_weight`
+- **provides:** `class:FalsePlot`, `class:Watch`, `function:weigh_the_trend_line`, `function:rows_without_weight`, `function:refuse_too_few_for_loess`
 - **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `libs/utils/src/utils/smooth_weight.py`, `plotnine`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot)`, `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/design/plot_config_cascade.md`
