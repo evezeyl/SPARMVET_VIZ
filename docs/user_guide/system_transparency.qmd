@@ -135,10 +135,14 @@ What every file of the zip is: see [Understanding your export](understanding_you
 
 ### The Audit Stack (advanced app features files only)
 
-If your app features grants sandbox access, a **Pipeline Audit** panel appears on the right side of the screen. It shows:
+If your app features grants sandbox access, a **Pipeline Audit** panel appears on the right side of the screen. It is made of boxes that you open and fold by clicking their title (or with Enter or Space):
 
-- **Violet nodes** — the steps of the data analysis recipe at the place (read-only reference).
-- **Yellow nodes** — your audit steps at that place (filters, column drops), each with its reason.
+- **Read the recipe guide**: a link at the top that opens the guide of the recipe. A recipe without a guide says so.
+- **Step being added**: shown while you try a step; the reason and the button that adds it are here.
+- **One box for each tier** of what you look at, with **Recipe steps** (the steps of the data analysis recipe, for reference) and **Audit steps** (your steps: filters and column drops, each with its reason). The title gives how many there are of each.
+- **Samples**: how many samples there were before and after your steps, and the note on removed samples that are still in figures.
+
+Everything is folded at the start. A box opens by itself when something in it changes (you add a step, for example), and the boxes you opened or folded stay so until you close the page. A warning that starts with "!" is shown on the title of a folded box, so folding never hides it.
 
 For simpler user deployments, this panel is hidden entirely and the plot area expands to fill the full screen width.
 
