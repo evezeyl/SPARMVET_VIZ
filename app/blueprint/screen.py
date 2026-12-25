@@ -29,6 +29,8 @@ from typing import Any, Dict, List, Optional
 
 import polars as pl
 from shiny import module, reactive, render, ui
+from shiny.module import ResolvedId
+from shiny.types import SilentException
 
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
@@ -975,18 +977,32 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.extend(lines)
         return ui.div(*out)
 
-    @render.plot
-    def plot_figure():
+    def follow_screen_size() -> None:
+        """Draw again when `render.plot` will: it gives the figure the size and the dpi of the screen and takes the dpi it finds on a figure as the one the author wanted, so a figure handed
+        to it twice grows at every resize on a screen with a scale factor. These are the values it reads; one that is not sent yet is waited for, not asked for."""
+        inputs = session.root_scope().input
+        output = session.ns("plot_figure")
+        for name in (".clientdata_pixelratio", f".clientdata_output_{output}_width", f".clientdata_output_{output}_height"):
+            try:
+                inputs[ResolvedId(name)]()
+            except SilentException:
+                pass
+
+    @reactive.calc
+    def drawn_plot():
+        """The chosen plot drawn ONCE per drawing of the screen, for the figure and for its warnings; None when no plot is chosen."""
         rev.get()
         m = model.get()
-        sel = shown_sel()
-        pid = _plot_id(sel)
+        pid = _plot_id(shown_sel())
         if m is None or pid is None:
             return None
-        drawn = m.draw(pid)
-        if isinstance(drawn, Drawn):
-            return drawn.figure
-        return None
+        follow_screen_size()
+        return m.draw(pid)
+
+    @render.plot
+    def plot_figure():
+        drawn = drawn_plot()
+        return drawn.figure if isinstance(drawn, Drawn) else None
 
     def _plot_id(sel: Optional[Selection]) -> Optional[str]:
         if sel is None:
@@ -999,13 +1015,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def plot_note():
         rev.get()
         m = model.get()
-        sel = shown_sel()
-        pid = _plot_id(sel)
         if m is None:
             return ui.div()
-        if pid is None:
+        drawn = drawn_plot()
+        if drawn is None:
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
-        drawn = m.draw(pid)
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
         return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))

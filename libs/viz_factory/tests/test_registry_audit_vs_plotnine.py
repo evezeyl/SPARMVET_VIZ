@@ -4,7 +4,7 @@ Four questions, each answered by running plotnine, not by reading a list:
 
   A. Is every public plotnine object a registered component, a named non-component, or a named, known gap?
      A new plotnine object at an upgrade fails here until somebody classifies it.
-  B. Is every registered name that plotnine does not have one of the 21 own names, each with its verdict?
+  B. Is every registered name that plotnine does not have one of the 20 own names, each with its verdict?
   C. Does every `exact` component, called through the registry, give the same plot as the direct plotnine call
      (same structure and the same drawn picture on the `yaml_example`; the same object or the same error with no parameter)?
   D. What is a `modified` component to plotnine, run: equal to plotnine when its change is unused, not addable to a plot
@@ -126,7 +126,6 @@ OWN = {
     "step_guide_reverse": ("one-call convenience", "guides(<aes>=guide_legend(reverse=...))"),
     "step_guide_direction": ("one-call convenience", "guides(<aes>=guide_legend(direction=...))"),
     "step_guide_none": ("one-call convenience", "guides(<aes>=False)"),
-    "step_guide_label": ("broken, cannot work today", "guide_legend(labels=...) which plotnine refuses"),
     "step_theme_legend_position": ("one-call convenience", "theme(legend_position=...)"),
     "step_theme_custom": ("one-call convenience", "theme(**settings), with dict -> element conversion"),
     "step_scale_color_viridis_c": ("one-call convenience", "scale_color_cmap(cmap_name=...)"),
@@ -142,11 +141,11 @@ OWN = {
 }
 
 
-def test_the_names_that_plotnine_does_not_have_are_the_21_with_a_verdict():
+def test_the_names_that_plotnine_does_not_have_are_the_20_with_a_verdict():
     own_in_registry = {n for n in PLOT_COMPONENTS if not hasattr(plotnine, plotnine_name_of(n))}
     assert own_in_registry == set(OWN)
     assert {n for n, s in COMPONENT_SCHEMAS.items() if s["plotnine"] == "own"} == set(OWN)
-    assert len(OWN) == 21   # 22 before step_coord_lims was removed (D-1602)
+    assert len(OWN) == 20   # step_coord_lims (D-1602) and step_guide_label were removed
 
 
 def test_no_plotnine_name_equals_an_own_name_even_under_the_other_spelling():
@@ -500,11 +499,6 @@ def test_a_text_where_a_list_is_meant_is_refused(label):
     name, params, mapping = TEXT_AS_LIST[label]
     with pytest.raises(VisualizationError):
         run_layers(mapping, [{"name": "plotnine_geom_point"}, {"name": name, "params": params}])
-
-
-def test_defect_guide_label_fails_on_every_use_and_says_so():
-    with pytest.raises(VisualizationError, match="guide_label cannot work"):
-        run_layers({"x": "x", "y": "y", "color": "g"}, [{"name": "plotnine_geom_point"}, {"name": "step_guide_label", "params": {"mapping": "color", "labels": ["a"]}}])
 
 
 # ---- what a description says must be true ---------------------------------------------------------------------------
