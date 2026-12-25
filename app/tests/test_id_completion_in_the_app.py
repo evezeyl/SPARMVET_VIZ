@@ -179,14 +179,14 @@ def test_the_resfinder_table_counts_the_four_added_lines_as_zero_genes(tmp_path)
 
 
 def test_the_heatmap_table_has_every_sample_with_every_gene_and_the_four_added_entities_with_none(tmp_path):
-    """The table of `amr_heatmap` (its own tier 3 steps, D-0623): 42 samples times 12 columns (11 genes and `no AMR gene`), one line each, the lines the step
-    `step_complete` adds read "no hit above the applied thresholds". The four entities with no ResFinder line have the one tile `no AMR gene`, like the 12 samples with
+    """The table of `amr_heatmap` (its own tier 3 steps, D-0623): 42 samples times 11 genes, one line each, plus one line in the column `no AMR gene` for each sample with no
+    such gene (a sample that has one has no line there, item 532); the lines the step `step_complete` adds read "no hit above the applied thresholds". The four entities with no ResFinder line have the one tile `no AMR gene`, like the 12 samples with
     no hit above the thresholds (D-0788) and the 2 with disinfectant genes only: 18 samples. The marker of the added lines is on every line of its sample. The ResFinder
     table the other plots read keeps its empty gene and its status "no hit"."""
     orchestrator, _ = demo()
     heat = quiet(orchestrator.materialize_plot_table, DEMO, "amr_heatmap", tmp_path).collect()
     assert heat["gene"].null_count() == 0 and (heat["gene"] == "").sum() == 0
-    assert heat.height == 42 * 12 == heat.unique(["sample_id", "gene"]).height and heat["gene"].n_unique() == 12
+    assert heat.height == 42 * 11 + 18 == heat.unique(["sample_id", "gene"]).height and heat["gene"].n_unique() == 12
     found = heat.filter(pl.col("predicted_phenotype").cast(pl.String) != "no hit above the applied thresholds")
     assert found.height == 58 + 18, "58 best hits of antimicrobial genes and the 18 tiles `no AMR gene`"
     assert heat[MARKER].null_count() == 0

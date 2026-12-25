@@ -22,8 +22,8 @@
       "total_gene_count:UInt32",
       "no_hit_column:Int8"
      ],
-     "rows": 504,
-     "sha256": "4a212ceb27928ff1889b1f68355c64471c6b541f6d4edb4aad86252298889cbc"
+     "rows": 480,
+     "sha256": "33757ad0305df9b3e4b8f7ee18bce1b8199fc8300d68e777517a4b00f31b64a1"
     },
     "assembly_quality_dotplot": {
      "columns": [
@@ -55,8 +55,8 @@
       "gene_finding:Categorical",
       "no_hit_column:Int8"
      ],
-     "rows": 126,
-     "sha256": "6d4d26b497922ff54d9af60bddad3f5f85796ac25704c690aa49a291b7e7684f"
+     "rows": 113,
+     "sha256": "53645aea84d48bfc2058c640e062854293d9e32c83dc2c32d9241eb4abb8dc8d"
     },
     "miaou": {
      "columns": [
@@ -119,7 +119,7 @@
       "group_label:String"
      ],
      "rows": 5,
-     "sha256": "e6b838eb6c8ab7bc0e74266458e3360bcd9525dc607e712deadc34b997e2f09d"
+     "sha256": "143898380a8b608c8e18f31099d2806743345cc8f920802b230f56abae009d03"
     },
     "predicted_mdr_by_source": {
      "columns": [
@@ -133,7 +133,7 @@
       "group_label:String"
      ],
      "rows": 6,
-     "sha256": "c81a3fd96ec1ed9913fb1ff52249ff814d5bfb7e3ac059485b6358dfc1b0c57c"
+     "sha256": "7607704ef06e1a63c6025d2275a50837f9efb01631417557229f75a3ac58bacb"
     },
     "qa_aggregated_no_key": {
      "columns": [
@@ -312,8 +312,8 @@
       "no_hit_column:Int8"
      ],
      "place": "T3 own",
-     "rows": 504,
-     "sha256": "4a212ceb27928ff1889b1f68355c64471c6b541f6d4edb4aad86252298889cbc",
+     "rows": 480,
+     "sha256": "33757ad0305df9b3e4b8f7ee18bce1b8199fc8300d68e777517a4b00f31b64a1",
      "table": "hits_no_hit_labelled"
     },
     "assembly_quality_dotplot": {
@@ -349,8 +349,8 @@
       "no_hit_column:Int8"
      ],
      "place": "T3 own",
-     "rows": 126,
-     "sha256": "6d4d26b497922ff54d9af60bddad3f5f85796ac25704c690aa49a291b7e7684f",
+     "rows": 113,
+     "sha256": "53645aea84d48bfc2058c640e062854293d9e32c83dc2c32d9241eb4abb8dc8d",
      "table": "disinfectant_genes_per_sample"
     },
     "miaou": {
@@ -423,7 +423,7 @@
      ],
      "place": "T3 own",
      "rows": 5,
-     "sha256": "e6b838eb6c8ab7bc0e74266458e3360bcd9525dc607e712deadc34b997e2f09d",
+     "sha256": "143898380a8b608c8e18f31099d2806743345cc8f920802b230f56abae009d03",
      "table": "predicted_mdr_per_country"
     },
     "predicted_mdr_by_source": {
@@ -439,7 +439,7 @@
      ],
      "place": "T3 own",
      "rows": 6,
-     "sha256": "c81a3fd96ec1ed9913fb1ff52249ff814d5bfb7e3ac059485b6358dfc1b0c57c",
+     "sha256": "7607704ef06e1a63c6025d2275a50837f9efb01631417557229f75a3ac58bacb",
      "table": "predicted_mdr_per_source"
     },
     "qa_aggregated_no_key": {
@@ -685,6 +685,7 @@
     "PlasmidFinder_with_metadata": {
      "columns": [
       "sample_id:String",
+      "MLST_not_in_original_data:Boolean",
       "plasmid_name:String",
       "identity:Float64",
       "overlap:Float64",
@@ -697,7 +698,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 127,
-     "sha256": "50840199c6b16e6caff81af6306d4aab2fbeefb92c1e44f9f40a92d3f1c670d7"
+     "sha256": "521f0cb38f5732a531e634b0208a7222ded45ba73ac8c8f31a1907fbddc1fa80"
     },
     "QA_AMR_per_sample": {
      "columns": [
@@ -847,6 +848,7 @@
     "ResFinder_with_metadata": {
      "columns": [
       "sample_id:String",
+      "MLST_not_in_original_data:Boolean",
       "gene:String",
       "predicted_phenotype:String",
       "cge_predicted_phenotype:String",
@@ -870,7 +872,7 @@
       "predicted_mdr:String"
      ],
      "rows": 87,
-     "sha256": "7968fef635082c52f5336d156a92bca91e36676384d9d93f8dac71eab0f563f1"
+     "sha256": "6c8cd779f3ffcf321652b0267311f5422d6fa8899f28067e42af1407eef6d562"
     },
     "ST22_Anchor": {
      "columns": [
@@ -1017,6 +1019,7 @@
     "one_row_per_sample": {
      "columns": [
       "sample_id:String",
+      "MLST_not_in_original_data:Boolean",
       "gene:String",
       "predicted_phenotype:String",
       "cge_predicted_phenotype:String",
@@ -1040,7 +1043,7 @@
       "predicted_mdr:String"
      ],
      "rows": 42,
-     "sha256": "d1007a4e67bd68b6171a85f6b2485d6ff528825978922499be11a8e191574ea8"
+     "sha256": "cc7cccebbf2344c7ee18ac174543c89370f444b85bc9e88b38738067ca7b2ff8"
     },
     "plasmid_counts": {
      "columns": [

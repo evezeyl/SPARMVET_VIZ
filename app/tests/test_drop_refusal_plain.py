@@ -55,16 +55,16 @@ def test_the_same_columns_are_refused_as_before_only_the_words_changed(world, pl
         assert (old is None) == (new is None), (place, column, old, new)
 
 
-def test_at_the_resfinder_table_five_of_nine_columns_are_refused_with_a_real_reason_and_the_other_four_are_accepted(world):
-    """The count of the walk: 1 join key, 4 columns a later step reads or a plot draws. `accession` (D-0111: it breaks a tie between two hits) is read only by the sort of this table's own tier 1,
-    which has run before the drop, so the drop is accepted. The marker of the ids, `status` and the second phenotype column are read by formulas only (`status` was also read by name by ST22_Anchor,
-    which takes no ResFinder any more, D-1752): the app does not read formulas, so the drop is accepted and the warning names the steps (D-0356, D-0927)."""
+def test_at_the_resfinder_table_six_of_nine_columns_are_refused_with_a_real_reason_and_the_other_three_are_accepted(world):
+    """The count of the walk: 1 join key, 5 columns a later step reads or a plot draws. `accession` (D-0111: it breaks a tie between two hits) is read only by the sort of this table's own tier 1,
+    which has run before the drop, so the drop is accepted. The marker of the ids and the second phenotype column are read by formulas only: the app does not read formulas, so the drop is accepted
+    and the warning names the steps (D-0356, D-0927). `status` is read by name by the step of ResFinder with metadata that fills it for a sample with no line left (item 528), so its drop is refused."""
     place = "T1:ResFinder"
     found = {c: world.gate.plain_refusal(place, [c]) for c in columns_at(world, place)}
     refused = {c: said for c, said in found.items() if said}
-    assert len(found) == 9 and set(found) - set(refused) == {"accession", "ResFinder_not_in_original_data", "status", "cge_predicted_phenotype"}
+    assert len(found) == 9 and set(found) - set(refused) == {"accession", "ResFinder_not_in_original_data", "cge_predicted_phenotype"}
     assert "key of a later join" in refused["sample_id"]
-    for column in ("gene", "predicted_phenotype", "identity", "overlap"):
+    for column in ("gene", "predicted_phenotype", "identity", "overlap", "status"):
         assert "read by a later step" in refused[column], (column, refused[column])
     steps = world.gate.formula_steps(place, ["ResFinder_not_in_original_data"])
     assert steps and all(one in key_drop.drop_warning(steps) for one in steps)

@@ -8,6 +8,7 @@
   "left_out": [],
   "nodes": [
    "DS:AMR_phenotype_reference",
+   "DS:MLST",
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
@@ -15,6 +16,7 @@
    "P:predicted_mdr_by_country",
    "P:predicted_mdr_by_source",
    "T1:AMR_phenotype_reference",
+   "T1:MLST",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
@@ -34,203 +36,245 @@
   "plots": {
    "plasmid_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "PlasmidFinder",
      "rel": "",
      "schema_id": "PlasmidFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "PlasmidFinder / wrangling",
      "rel": "PlasmidFinder",
      "schema_id": "PlasmidFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "PlasmidFinder_with_metadata",
      "rel": "PlasmidFinder_with_metadata",
      "schema_id": "PlasmidFinder_with_metadata",
-     "step": 5,
+     "step": 7,
      "type": "join"
     },
     {
      "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
      "rel": "",
      "schema_id": "plasmid_counts",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
-     "step": 7,
+     "step": 9,
      "type": "wrangling"
     },
     {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "AMR_phenotype_reference",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "ResFinder_with_metadata",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_country",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Country",
      "rel": "",
      "schema_id": "predicted_mdr_by_country",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_source": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "AMR_phenotype_reference",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "ResFinder_with_metadata",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_source",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Source",
      "rel": "",
      "schema_id": "predicted_mdr_by_source",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ]
@@ -245,6 +289,7 @@
   "left_out": [],
   "nodes": [
    "DS:AMR_phenotype_reference",
+   "DS:MLST",
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
@@ -252,6 +297,7 @@
    "P:predicted_mdr_by_country",
    "P:predicted_mdr_by_source",
    "T1:AMR_phenotype_reference",
+   "T1:MLST",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
@@ -271,203 +317,245 @@
   "plots": {
    "plasmid_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "PlasmidFinder",
      "rel": "",
      "schema_id": "PlasmidFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "PlasmidFinder / wrangling",
      "rel": "PlasmidFinder",
      "schema_id": "PlasmidFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "PlasmidFinder_with_metadata",
      "rel": "PlasmidFinder_with_metadata",
      "schema_id": "PlasmidFinder_with_metadata",
-     "step": 5,
+     "step": 7,
      "type": "join"
     },
     {
      "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
      "rel": "",
      "schema_id": "plasmid_counts",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
-     "step": 7,
+     "step": 9,
      "type": "wrangling"
     },
     {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "AMR_phenotype_reference",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "ResFinder_with_metadata",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_country",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Country",
      "rel": "",
      "schema_id": "predicted_mdr_by_country",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_source": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "AMR_phenotype_reference",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "ResFinder_with_metadata",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_source",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Source",
      "rel": "",
      "schema_id": "predicted_mdr_by_source",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ]
@@ -482,6 +570,7 @@
   "left_out": [],
   "nodes": [
    "DS:AMR_phenotype_reference",
+   "DS:MLST",
    "DS:PlasmidFinder",
    "DS:ResFinder",
    "DS:metadata_schema",
@@ -489,6 +578,7 @@
    "P:predicted_mdr_by_country",
    "P:predicted_mdr_by_source",
    "T1:AMR_phenotype_reference",
+   "T1:MLST",
    "T1:PlasmidFinder",
    "T1:PlasmidFinder_with_metadata",
    "T1:ResFinder",
@@ -508,203 +598,245 @@
   "plots": {
    "plasmid_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "PlasmidFinder",
      "rel": "",
      "schema_id": "PlasmidFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "PlasmidFinder / wrangling",
      "rel": "PlasmidFinder",
      "schema_id": "PlasmidFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "PlasmidFinder_with_metadata",
      "rel": "PlasmidFinder_with_metadata",
      "schema_id": "PlasmidFinder_with_metadata",
-     "step": 5,
+     "step": 7,
      "type": "join"
     },
     {
      "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
      "rel": "",
      "schema_id": "plasmid_counts",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
-     "step": 7,
+     "step": 9,
      "type": "wrangling"
     },
     {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "AMR_phenotype_reference",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "ResFinder_with_metadata",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_country",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Country",
      "rel": "",
      "schema_id": "predicted_mdr_by_country",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_source": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "MLST",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "ResFinder",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "metadata_schema",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "AMR_phenotype_reference",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "ResFinder_with_metadata",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_source",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Source",
      "rel": "",
      "schema_id": "predicted_mdr_by_source",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ]
@@ -2261,203 +2393,245 @@
    ],
    "plasmid_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "PlasmidFinder",
      "rel": "",
      "schema_id": "PlasmidFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "PlasmidFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/PlasmidFinder_wrangling_tier1.yaml",
      "schema_id": "PlasmidFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "PlasmidFinder_with_metadata",
      "rel": "1_test_data_ST22_dummy/wrangling/PlasmidFinder_Metadata_wrangling.yaml",
      "schema_id": "PlasmidFinder_with_metadata",
-     "step": 5,
+     "step": 7,
      "type": "join"
     },
     {
      "label": "plasmid_counts / T2: Samples with each plasmid type, one row per country and plasmid type",
      "rel": "",
      "schema_id": "plasmid_counts",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "plasmid_share_by_country / T3: Percentage of the samples of each country that carry each plasmid type",
      "rel": "",
      "schema_id": "plasmid_share_by_country",
-     "step": 7,
+     "step": 9,
      "type": "wrangling"
     },
     {
      "label": "Plasmid Prevalence by Country",
      "rel": "",
      "schema_id": "plasmid_by_country",
-     "step": 8,
+     "step": 10,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_country": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_country / T3: Samples per country and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_country",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Country",
      "rel": "",
      "schema_id": "predicted_mdr_by_country",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ],
    "predicted_mdr_by_source": [
     {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
      "label": "ResFinder",
      "rel": "",
      "schema_id": "ResFinder",
-     "step": 1,
+     "step": 3,
      "type": "data_source"
     },
     {
      "label": "ResFinder / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
      "schema_id": "ResFinder",
-     "step": 2,
+     "step": 4,
      "type": "wrangling"
     },
     {
      "label": "metadata_schema",
      "rel": "",
      "schema_id": "metadata_schema",
-     "step": 3,
+     "step": 5,
      "type": "data_source"
     },
     {
      "label": "metadata_schema / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
      "schema_id": "metadata_schema",
-     "step": 4,
+     "step": 6,
      "type": "wrangling"
     },
     {
      "label": "AMR_phenotype_reference",
      "rel": "",
      "schema_id": "AMR_phenotype_reference",
-     "step": 5,
+     "step": 7,
      "type": "data_source"
     },
     {
      "label": "AMR_phenotype_reference / wrangling",
      "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
      "schema_id": "AMR_phenotype_reference",
-     "step": 6,
+     "step": 8,
      "type": "wrangling"
     },
     {
      "label": "ResFinder_with_metadata",
      "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
      "schema_id": "ResFinder_with_metadata",
-     "step": 7,
+     "step": 9,
      "type": "join"
     },
     {
      "label": "one_row_per_sample / T2: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)",
      "rel": "",
      "schema_id": "one_row_per_sample",
-     "step": 8,
+     "step": 10,
      "type": "wrangling"
     },
     {
      "label": "predicted_mdr_per_source / T3: Samples per source and predicted MDR, with 95% interval",
      "rel": "",
      "schema_id": "predicted_mdr_per_source",
-     "step": 9,
+     "step": 11,
      "type": "wrangling"
     },
     {
      "label": "Predicted MDR by Source",
      "rel": "",
      "schema_id": "predicted_mdr_by_source",
-     "step": 10,
+     "step": 12,
      "type": "plot_spec"
     }
    ],

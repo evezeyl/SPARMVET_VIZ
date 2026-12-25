@@ -1319,17 +1319,17 @@
      "pictures": {
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "97d69eb2f0e82ead30c0af918d45605e8b1ed2247c86ee490bcfe0e967e842db",
+       "rgba_sha256": "a67165df2cd506d1d55caa6df39fc15a81fe2ebdf451dc6def4e76af588da818",
        "width": 960
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "91867ca0112bb4e09f2cd2cdeac1e238ecdbe7cd9b86b593c7765275a7e16fa1",
+       "rgba_sha256": "229513de77a24fda9bf9113145929ca7623e1005c8ca5404c3115051ecf1f598",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "c7d8aaa69a757bb69300211f7a4e439608f6e9ba2839357a255fefe483c3f738",
+       "rgba_sha256": "ccd3a67a94111161a525b888f63b46baee7ac305f24b3f69cc33fd932ab4007c",
        "width": 960
       }
      }
@@ -1338,17 +1338,17 @@
      "pictures": {
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "97d69eb2f0e82ead30c0af918d45605e8b1ed2247c86ee490bcfe0e967e842db",
+       "rgba_sha256": "a67165df2cd506d1d55caa6df39fc15a81fe2ebdf451dc6def4e76af588da818",
        "width": 960
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "91867ca0112bb4e09f2cd2cdeac1e238ecdbe7cd9b86b593c7765275a7e16fa1",
+       "rgba_sha256": "229513de77a24fda9bf9113145929ca7623e1005c8ca5404c3115051ecf1f598",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "6339e3371bc221eadb139b5ae224e1a3658a91ecf545b0c984dfb05891bdf2fe",
+       "rgba_sha256": "3b481b837c4768b10e7beaae92ef7892cbfeaf618f9a56afea4e5726a6eb7a77",
        "width": 960
       }
      }
@@ -1362,12 +1362,12 @@
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "0fcfba7c60f8ca7c1275774e32ff8c901648c0e95d3a57aee1aab4451d13105f",
+       "rgba_sha256": "6204b3d3023b521416ce44c0c4af6e9d57b8cc152b956fcdcdea683089b88e62",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "20744d70e96c815137b0d255a0514affdf5b540a0a62b4156f25aeb88600a519",
+       "rgba_sha256": "f45ddcec4bfdc9ae5d32963576ad57db8ae2c3af2e5f36694f00629c7f154765",
        "width": 960
       }
      }
@@ -1391,7 +1391,7 @@
      "pictures": {
       "amr_heatmap": {
        "height": 600,
-       "rgba_sha256": "615e3a13264880cff2cbd78828ed0297b44b60854ef64cac4ec4318e2e0bfd86",
+       "rgba_sha256": "7c0f3e527f4dc775bd0d210c48ce6353e136fb3605f6f380dfaecced0aa8c5b3",
        "width": 960
       },
       "assembly_quality_dotplot": {
@@ -1401,7 +1401,7 @@
       },
       "disinfectant_heatmap": {
        "height": 600,
-       "rgba_sha256": "cabac694a502635131da7a8d9077b78a4a65f2ea09921891e3b5b08f8d714510",
+       "rgba_sha256": "fc4497dda833fe1703d64831643f90e011342dc5828f7788dc2bf36d325d1c07",
        "width": 960
       },
       "miaou": {
@@ -1426,12 +1426,12 @@
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "0fcfba7c60f8ca7c1275774e32ff8c901648c0e95d3a57aee1aab4451d13105f",
+       "rgba_sha256": "6204b3d3023b521416ce44c0c4af6e9d57b8cc152b956fcdcdea683089b88e62",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "20744d70e96c815137b0d255a0514affdf5b540a0a62b4156f25aeb88600a519",
+       "rgba_sha256": "f45ddcec4bfdc9ae5d32963576ad57db8ae2c3af2e5f36694f00629c7f154765",
        "width": 960
       },
       "qa_aggregated_no_key": {

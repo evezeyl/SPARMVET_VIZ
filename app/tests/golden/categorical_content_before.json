@@ -4,7 +4,7 @@
 "1_test_data_ST22_dummy": {
 "plots": {
 "amr_heatmap": {
-"rows": 504,
+"rows": 480,
 "names": [
 "sample_id",
 "gene",
@@ -23,7 +23,7 @@
 "total_gene_count",
 "no_hit_column"
 ],
-"sha256": "4a212ceb27928ff1889b1f68355c64471c6b541f6d4edb4aad86252298889cbc"
+"sha256": "33757ad0305df9b3e4b8f7ee18bce1b8199fc8300d68e777517a4b00f31b64a1"
 },
 "assembly_quality_dotplot": {
 "rows": 126,
@@ -375,6 +375,7 @@
 "rows": 87,
 "names": [
 "sample_id",
+"MLST_not_in_original_data",
 "gene",
 "predicted_phenotype",
 "cge_predicted_phenotype",
@@ -397,7 +398,7 @@
 "hits_without_category",
 "predicted_mdr"
 ],
-"sha256": "7968fef635082c52f5336d156a92bca91e36676384d9d93f8dac71eab0f563f1"
+"sha256": "6c8cd779f3ffcf321652b0267311f5422d6fa8899f28067e42af1407eef6d562"
 },
 "ST22_Anchor": {
 "rows": 230,
@@ -607,6 +608,7 @@
 "rows": 87,
 "names": [
 "sample_id",
+"MLST_not_in_original_data",
 "gene",
 "predicted_phenotype",
 "cge_predicted_phenotype",
@@ -629,7 +631,7 @@
 "hits_without_category",
 "predicted_mdr"
 ],
-"sha256": "7968fef635082c52f5336d156a92bca91e36676384d9d93f8dac71eab0f563f1"
+"sha256": "6c8cd779f3ffcf321652b0267311f5422d6fa8899f28067e42af1407eef6d562"
 },
 "ST22_Anchor": {
 "rows": 230,

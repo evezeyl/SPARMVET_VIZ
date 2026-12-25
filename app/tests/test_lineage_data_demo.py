@@ -58,7 +58,7 @@ def test_the_demo_has_the_expected_nodes_and_no_file_and_no_metadata(world):
     # type for resistance genes and the disinfectant heatmap. Counted a second way from the recipe file with a plain YAML reader: 32 tables, 12 named T2, 8 named T3, 22 plots.
     assert Counter(n.kind for n in lin.nodes) == {"T1": 28, "P": 22, "T2": 12, "T3": 8, "result": 4}
     assert not any(n.id.startswith("DS:") or n.name == META for n in lin.nodes)
-    assert lin.metadata_table == META and len(lin.edges) == 76   # +4 on 2026-12-21: the three ingredients of Virulence_by_ST (MLST, VirulenceFinder, the APEC list) and its named T2; the figure's edge moved with it, not counted. (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow); -1 on 2026-12-24: ST22_Anchor takes no ResFinder (D-1752)
+    assert lin.metadata_table == META and len(lin.edges) == 78   # +2 on 2026-12-25: MLST into ResFinder_with_metadata and into PlasmidFinder_with_metadata, which start from the list of samples (item 528). +4 on 2026-12-21: the three ingredients of Virulence_by_ST (MLST, VirulenceFinder, the APEC list) and its named T2; the figure's edge moved with it, not counted. (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow); -1 on 2026-12-24: ST22_Anchor takes no ResFinder (D-1752)
     assert [n.name for n in lin.nodes if n.kind == "P"] == graph.plots()      # a figure is a P node, never a step place (D-1456)
     tagged = [n.name for n in lin.nodes if n.brings_metadata]
     assert len(tagged) == 13 and "PlasmidFinder_with_metadata" in tagged and "ST22_Anchor" in tagged and "ResFinder" not in tagged
@@ -85,11 +85,12 @@ def test_the_four_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
 
 def test_the_independent_graphs_and_their_original_parents(world):
     lin = world[4]
-    # the big graph has 56 now (with the tables, places and figures named above); it had 47 (+2, the joined table Virulence_by_ST and its named T2 gene_share_by_st, 2026-12-21; the plot virulence_variants was replaced by virulence_by_sequence_type, which reads them); it was 45 (the named places and the figures are nodes; it was 40, 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
-    assert [len(c.nodes) for c in lin.components] == [6, 1, 56, 5, 3, 3]
+    # 2026-12-25 (item 528): MLST feeds PlasmidFinder_with_metadata, so the PlasmidFinder graph (5 nodes) is part of the big one: 61, and PlasmidFinder is one of its original tables.
+    # Before that the big graph had 56 (with the tables, places and figures named above); it had 47 (+2, the joined table Virulence_by_ST and its named T2 gene_share_by_st, 2026-12-21; the plot virulence_variants was replaced by virulence_by_sequence_type, which reads them); it was 45 (the named places and the figures are nodes; it was 40, 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
+    assert [len(c.nodes) for c in lin.components] == [6, 1, 61, 3, 3]
     big = lin.components[2]
-    assert big.parents == tuple(f"T1:{t}" for t in ("FastP", "Quast", "Bracken", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes", "AMR_phenotype_reference")) and big.first_places == big.parents
-    assert lin.components[3].parents == ("T1:PlasmidFinder",)
+    assert sorted(big.parents) == sorted(f"T1:{t}" for t in ("FastP", "Quast", "Bracken", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes", "AMR_phenotype_reference", "PlasmidFinder"))
+    assert big.first_places == big.parents
     assert lin.components[0].parents == ("T1:Summary", "T1:Summary_quality")
     assert sorted(n for c in lin.components for n in c.nodes) == sorted(n.id for n in lin.nodes)
 

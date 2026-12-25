@@ -83,7 +83,7 @@ def test_the_demo_has_one_dot_and_one_line_for_every_node_and_the_map_is_sound(w
     assert len(lineage_ids) == 74 and lineage_ids == [n.id for n in lin.nodes]   # 32 tables of tier 1 (the metadata not counted), 12 named tier 2, 8 named tier 3, 22 plots (counted from the recipe file, 2026-12-24)
     n_plots = sum(n.kind == "P" for n in lin.nodes)
     assert len(ids) == len(set(ids)) == 74 + len(lin.sources), "the lineage nodes (a figure is a node of its own, the plot) and a source file for each original table but the metadata"
-    assert len(data["groups"]) == 6 and sum(len(g["nodes"]) for g in data["groups"]) == len(ids), "every node is in the list once, under its independent graph"
+    assert len(data["groups"]) == 5 and sum(len(g["nodes"]) for g in data["groups"]) == len(ids), "every node is in the list once, under its independent graph"
     pos = {i: tuple(p) for i, p in data["layouts"][""].items()}
     assert set(pos) == set(ids) and _no_shared_position(pos)
     for parent, child in data["edges"]:
