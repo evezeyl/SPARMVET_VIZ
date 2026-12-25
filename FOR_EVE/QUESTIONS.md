@@ -1427,6 +1427,72 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **546 (2026-12-25) Figure remarks, a caption field as well (coordinator 88, choice 4).** Her answer: besides `remarks`, a figure also has a caption field in the recipe, so that a caption is ready and is exported with the figure, and can be reused by users as a template. Both are allowed, and BLUEPRINT advises. READING, flagged: the caption is the text for a publication, the remarks say how to read the figure; both stand outside the picture, under it in HOME and in the report and in the file beside the exported picture. Whether the old in-picture caption setting stays allowed with an advice is to be confirmed.
 
+**547 (2026-12-25) Figure captions, the in-picture caption of the plot library (coordinator 88, choice 4, confirmed).** Her answer: A. The new caption field is `figure_caption` and stands outside the picture; the plot library's own `caption` setting, which draws inside the picture, stays allowed and BLUEPRINT advises to use `figure_caption`. The name of the remarks key is being settled.
+
+**548 (2026-12-25) Figure remarks, the name of the key.** Her answer: `figure_remarks`, beside `figure_caption` (changes the name `remarks` of item 543).
+
+**549 (2026-12-25) Figure remarks, the text file beside an exported picture (coordinator 88, choice 5).** Her answer: A, the file holds each audit step that changes the figure with its reason and what it removed. The app is responsible for providing the information; the user is responsible for what is sent on.
+
+**550 (2026-12-25) Figure remarks, the sentence about rows that are not drawn (coordinator 88, choice 6).** Her answer: the app adds the sentence itself with the other remarks, with the current number, without any change of the recipe; in the Gallery it stands under the picture and its number is kept in the record the preview script already writes (no new file). Changes item 262 point 4 for the Gallery (sentence inside the picture).
+
+**551 (2026-12-25) The growing number of files.** A clean-up of the large base of files is needed and is part of the hygiene tasks.
+
+**552 (2026-12-25) Chains of consequences, a limit written once (coordinator 91, choice 1).** Her answer: not now; the values written once in a recipe (named values, per recipe) are a later task, and the coordinator finds the best moment for it.
+
+**553 (2026-12-25) Chains of consequences, column names inside formulas (coordinator 91, choice 2).** Her answer: A, the "used in" list of BLUEPRINT also reads the names inside formulas and marks them. HOME stays as decided in item 284.7.
+
+**554 (2026-12-25) Chains of consequences, a connection the app missed (coordinator 91, choice 3).** Her answer: A, it is written on the sheet, not in the recipe. The app checks, when a recipe is made, whether connections are possible within it, without anything having to be written in the recipe.
+
+**555 (2026-12-25) Accepting a proposal with linked changes (coordinator 91, choice 4).** Her answer: B, the recipe steps are accepted together with one tick, and each text and each sheet line with its own. READING, flagged: with the addition proposed with it, that the app says what no longer agrees when a linked item is unticked.
+
+**556 (2026-12-25) The Claude model preselected in the helper (coordinator 91, choice 5).** Her answer: B, the middle model (Sonnet). She judges from experience that it has been good enough for building recipes step by step, and that this experience can be used.
+
+**557 (2026-12-25) Legend names given as a plain list (coordinator 65, choice 1).** Her answer: A, refused; the recipe says which name belongs to which value. A figure must not show something wrong.
+
+**558 (2026-12-25) Values that silently become empty (coordinator 65, choice 2).** Her answer: C, a recipe may not ask a type change to go on past a bad value; messy files are then not loaded, as the data are expected to come clean from pipelines. BLUEPRINT tells the person who makes the recipe. READING, flagged: the recipe can still handle known values by saying so (values declared as empty, or a step that rewrites them before the change of type); the same applies to any other step that would empty values without saying.
+
+**559 (2026-12-25) A colour that is asked for and does not appear, for example number codes on bars (coordinator 65, choice 3).** Her answer: C, refused, but it has to be verified that the app can detect it reliably; she expects that it will likely fall back to A, where BLUEPRINT only advises.
+
+**560 (2026-12-25) Error bar of a group with one value (coordinator 65, choice 4).** Her answer: A, drawn as today with a line under the figure that says so; and for such figures it is recommended to show n. READING, flagged: the recommendation is an advice to the recipe maker (BLUEPRINT and the good practice notes) to show the number of values per group, and the line of the app names the group.
+
+**561 (2026-12-25) The contact of a recipe and the Claude helper (coordinator 65, choice 5).** Her answer: B, the contact is not sent; it is filled in by hand through the other parts of BLUEPRINT. READING, flagged: a proposal of Claude keeps the contact as it is, and the screen says that it is not sent.
+
+**562 (2026-12-25) The limits of a recipe.** Her remark on these questions: when a recipe is made, the limits of what it can be used for have to be thought about, and they are stated in the guide of the recipe. READING, flagged: this is part of the advice to recipe makers, and the shipped recipe guides follow it.
+
+**563 (2026-12-25) Stacked bars on a square root axis (coordinator 66, choice 1).** Her answer: A, refused, as for the logarithm.
+
+**564 (2026-12-25) Good practice when a recipe template is built.** Her remark: not every possible problem can be blocked by the app, so these kinds of problems have to be thought about when recipe templates are built; it is part of good data science practice.
+
+**565 (2026-12-25) The band of a trend line past fixed limits (coordinator 66, choice 2).** Her answer: A, refused, with what to do.
+
+**566 (2026-12-25) A trend over only part of the data.** Her answer: A, a later task, not for this release: a trend drawn over a range chosen in the recipe, all points kept. Her point: a recipe must be able to do what is correct; how it is used is up to the recipe maker. READING, flagged: the range is shown with the figure, so that it is not a hidden choice.
+
+**567 (2026-12-25) A category left out by limits (coordinator 66, choice 3).** Her answer: A, refused, naming the missing category, together with a rule of good practice: the list of categories is not fixed unless it is needed, so that tables and figures adapt to data that are not in the examples. Her point: such good practices are followed when recipes are built, and the Claude helper takes them into account too.
+
+**568 (2026-12-25) Sums past a limit by rounding only (coordinator 66, choice 4).** Her answer: B, a difference of the size of computer rounding counts as on the limit and the figure is drawn. READING, flagged: a real excess (for example 100.1) stays refused, and the size treated as rounding is written in the documentation.
+
+**569 (2026-12-25) Error bars past fixed limits (coordinator 66, choice 5).** Her point: the plot recipe has to allow for error bars that can go past 100 %, so the change belongs in the recipe. READING, flagged: this is choice A, error bars count as cut shapes and the figure is refused.
+
+**570 (2026-12-25) Largest data file (coordinator 94, part 1).** Her answer: A, 200 MB per file, as a setting that can be changed in the configuration, like the limits that already exist there. READING, flagged: it sits in the deployment file, next to the limits of the session import.
+
+**571 (2026-12-25) A step that makes far too many rows (coordinator 94, part 2).** Her answer: A, refused above 10 million rows, naming the two tables and the key; adjustable in the configuration.
+
+**572 (2026-12-25) A curved trend line on very many points (coordinator 94, part 3).** Her answer: A, refused above 10 000 points in one group, saying what works instead; adjustable in the configuration.
+
+**573 (2026-12-25) A zoom that shows the wrong part of an axis (coordinator 69, part 1).** Her answer: A, refused, saying what works instead. She asked that the limits be verified and added to the known limits.
+
+**574 (2026-12-25) A reversed axis with one free end (coordinator 69, part 2).** Her answer: A for now: the app keeps the normal meaning. She sees it as a pitfall of plotnine that belongs to recipe building in BLUEPRINT. READING, flagged: BLUEPRINT and the good-practice page tell the recipe maker about it.
+
+**575 (2026-12-25) Weights that a part of a figure ignores (coordinator 82).** Her answer: what the libraries cannot do in a scientifically correct way is either done correctly or not allowed. READING, flagged: this is choice A for now, a weight is refused for the summary point, the cumulative curve, the Q-Q comparison and the ellipse, with a message that says what works.
+
+**576 (2026-12-25) Search for settings that are silently ignored.** Her answer: A, one systematic check of every part of a figure, each case then done correctly or refused. No release is planned yet: the app is to be fixed as much as possible before the next release is planned.
+
+**577 (2026-12-25) The audit log cannot be written (coordinator 85).** Her answer: C, no line in the log, no step. The app says it is waiting for the log and offers to try again or cancel; the step is added only when its line is written. This changes the built rule that the audit log never stops a step. READING, flagged: one user waiting does not stop the app for the others.
+
+**578 (2026-12-25) Where her own steps stand in the foldable right panel (coordinator 86, part 1).** Her answer: one section per tier, and inside it two parts that can be folded, the recipe steps and the audit steps. She found the drawn version of the one-section-per-tier choice untidy.
+
+**579 (2026-12-25) What the recipe steps say in the right panel (coordinator 86).** After a trial and the views of a user and a data scientist, her answer: A. Steps are grouped under headings and short sentences written by the recipe maker, with the rows before and after counted by the app; the formula is behind a fold. READINGS, flagged (put to her with the choice): a step without a sentence shows an automatic line; the Claude helper drafts the texts and tells when a step changed; names and notes such as "provisional" are not shown.
+
 
 
 
