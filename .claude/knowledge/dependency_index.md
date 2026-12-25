@@ -3035,6 +3035,13 @@
 - **consumed_by:** `libs/transformer/src/transformer/actions/polars_calls.py`, `libs/viz_factory/src/viz_factory/parameters.py`, `libs/utils/tests/test_signature_params.py`
 - **doc:** `.claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V3)`
 
+## `libs/utils/src/utils/smooth_weight.py`
+- **Role:** `ref`
+- **provides:** `function:draws_smooth`, `function:ignored_weight_words`, `constant:STRAIGHT_LINE`, `constant:STRAIGHT_LINE_FORMULA`, `constant:USES_WEIGHT`, `constant:IGNORES_WEIGHT`
+- **consumes:** `libs/utils/src/utils/component_names.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/viz_factory/src/viz_factory/plot_size.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/design/recipe_format_spec.md`
+
 ## `libs/utils/src/utils/step_effects.py`
 - **Role:** `ref`
 - **provides:** `function:effect_of`, `function:not_yet_followed`, `function:predict`, `function:agreement_problem`, `function:unread_pairs`, `class:Effect`, `class:PredictedColumn`, `class:Source`, `constant:READINGS`, `constant:NAMED_READS`, `constant:NO_NAMED_READS`, `constant:FORMULA_PARAMS`, `constant:ALL_COLUMNS_WHEN_ABSENT`, `constant:WRITE_PARAMS`, `function:names_read`, `function:read_of`, `function:written_names`, `constant:FOLLOWED_JOINS`, `constant:NO_COPY_JOINS`, `constant:NOT_YET_FOLLOWED_JOINS`, `constant:VALUE_CHANGES`, `constant:NOTE_CHANGES`
@@ -3225,8 +3232,8 @@
 
 ## `libs/viz_factory/src/viz_factory/false_plot.py`
 - **Role:** `plot`
-- **provides:** `class:FalsePlot`, `class:Watch`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `plotnine`
+- **provides:** `class:FalsePlot`, `class:Watch`, `function:weigh_the_straight_line`, `function:rows_without_weight`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `libs/utils/src/utils/smooth_weight.py`, `plotnine`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot)`, `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/design/plot_config_cascade.md`
 
