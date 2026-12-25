@@ -1417,6 +1417,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **541 (2026-12-25) The Claude helper and the names it sends (coordinator 84, point 6).** Her answer: C, the list of names is shown at the first question of a session and again when there are new names; the screen for a new recipe says that the table name comes from the file name. READING, flagged: C includes the addition proposed with it: every name not shown before is shown, also a column created by a step of the recipe, not only a table added from a file.
 
+**542 (2026-12-25) The Claude helper, when the model choice is added (coordinator 84, point 7).** Her answer: B, the choice of the model in the app is built now with the rest of the helper. It states plainly that larger models cost more.
+
 
 
 
