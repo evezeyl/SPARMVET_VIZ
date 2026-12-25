@@ -1481,6 +1481,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **573 (2026-12-25) A zoom that shows the wrong part of an axis (coordinator 69, part 1).** Her answer: A, refused, saying what works instead. She asked that the limits be verified and added to the known limits.
 
+**574 (2026-12-25) A reversed axis with one free end (coordinator 69, part 2).** Her answer: A for now: the app keeps the normal meaning. She sees it as a pitfall of plotnine that belongs to recipe building in BLUEPRINT. READING, flagged: BLUEPRINT and the good-practice page tell the recipe maker about it.
+
 
 
 
