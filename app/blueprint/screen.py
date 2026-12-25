@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional
 import polars as pl
 from shiny import module, reactive, render, ui
 
+from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
@@ -724,6 +725,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if up is None or not files:
             return
         f = files[0]
+        too_large = size_refusal(f["datapath"], f["name"])
+        if too_large:
+            say(too_large)
+            return
         before = list(up.names)
         try:
             with open(f["datapath"], "rb") as handle:
@@ -1536,6 +1541,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None or sel is None or not files:
             return
         f = files[0]
+        too_large = size_refusal(f["datapath"], f["name"])
+        if too_large:
+            say(too_large)
+            return
         with open(f["datapath"], "rb") as handle:
             data = handle.read()
         finish(m.add_data_file(sel.ident, f["name"], data))

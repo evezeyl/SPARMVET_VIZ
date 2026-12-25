@@ -14,12 +14,13 @@ Pure: stdlib and `utils.portable_names`. Writes nothing.
 from __future__ import annotations
 
 # @deps
-# provides: function:size_problem, function:names_problem, function:read_member, exception:ZipUnreadable, constant:MAX_NAME_CHARS, constant:MAX_PART_BYTES
+# provides: function:unpacks_to_more_than, function:size_problem, function:names_problem, function:read_member, exception:ZipUnreadable, constant:MAX_NAME_CHARS, constant:MAX_PART_BYTES
 # consumes: libs/utils/src/utils/portable_names.py
-# consumed_by: app/modules/session_import.py, app/modules/session_manager.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_zip_check.py
+# consumed_by: libs/test_lab/src/test_lab/reading.py, app/modules/session_import.py, app/modules/session_manager.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_zip_check.py
 # doc: tmpAI/briefs/blueprint_sessions_plan.md (slice 1 and its addendum)
 # @end_deps
 
+import copy
 import unicodedata
 import zipfile
 import zlib
@@ -150,3 +151,27 @@ def read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo, max_bytes: int)
     except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError, ValueError):
         raise ZipUnreadable()
     return b"".join(pieces)
+
+
+def unpacks_to_more_than(path, most: int) -> bool:
+    """True when the members of the zip at `path` hold more than `most` bytes once unpacked: by the sizes the zip says, and by the bytes that really come out.
+
+    The sizes in the list of a zip can lie, so every member is unpacked a piece at a time, past the size it says, and counted; nothing is kept and the
+    count stops above `most`. A zip made with another compression than the usual two cannot be counted this way and is refused (`zipfile.BadZipFile`, which a
+    member that does not agree with its own check sum raises too)."""
+    with zipfile.ZipFile(path) as archive:
+        infos = archive.infolist()
+        if sum(info.file_size for info in infos) > most:
+            return True
+        total = 0
+        for info in infos:
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise zipfile.BadZipFile(f"'{info.filename}' is packed in a way that is not used by Excel workbooks")
+            probe = copy.copy(info)
+            probe.file_size = 1 << 62   # read to the true end of the packed bytes, past what the list says; a piece at a time, so memory stays small
+            with archive.open(probe) as member:
+                while chunk := member.read(1 << 20):
+                    total += len(chunk)
+                    if total > most:
+                        return True
+    return False

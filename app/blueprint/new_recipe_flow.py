@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from app.shared.file_check import name_refusal, same_name_in_one_pick
+from app.shared.file_check import name_refusal, same_name_in_one_pick, size_refusal
 from app.blueprint.scaffold import KIND_METADATA, TEXT_TYPE, ScaffoldRefused, TableChoice, TableInfo, check_readable, column_note, read_file, scaffold_tables
 from utils.field_suggest import read_text_table
 from blueprint_arch.draft_session import DraftSession, DraftStore, SessionRefused
@@ -71,6 +71,10 @@ class UploadedFiles:
         refused = [same_name_in_one_pick(n) for n in twice]
         for (name, path), short in zip(files, names):
             if short in twice:
+                continue
+            too_large = size_refusal(path, short)
+            if too_large:
+                refused.append(too_large)
                 continue
             try:
                 with open(path, "rb") as handle:

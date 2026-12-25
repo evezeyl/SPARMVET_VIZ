@@ -31,6 +31,7 @@ from utils.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.orchestrator_helpers import accordion_values
 from app.modules.session_manager import (
+    zip_too_large_words,
     SessionDeleteError,
     SessionDeleteFailed,
     key_drop_notice,
@@ -483,6 +484,11 @@ def define_session_server(input, output, session, *,
             return
         _waiting_import.clear()
         try:
+            limits = bootloader.get_session_import_limits()
+            size = Path(file_info[0]["datapath"]).stat().st_size
+            if size > limits.max_zip_bytes:      # before the file is read
+                _notify("❌ Import failed: " + zip_too_large_words(size, limits, _EXPECT[kind]), type="error", duration=12)
+                return
             zip_bytes = Path(file_info[0]["datapath"]).read_bytes()
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)

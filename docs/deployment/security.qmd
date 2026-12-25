@@ -67,6 +67,7 @@ The app can only check what it is shown. These things belong to the system where
 - **Who may read and write the folders of the app.** The app writes sessions, tables, logs and exports in the user data folder ([the list is in the container page, section 9](container.qmd)). The folder must be writable by the account that runs the app and, on a shared computer, readable only by the people who should see it. If the data are sensitive, protect the data folders and the local cache with the same rules as the project they come from.
 - **Who may use BLUEPRINT.** Whoever may use BLUEPRINT can read recipe files and write export folders anywhere the account that runs the app can.
 - **The account that runs the app.** Use an account that has only the rights the app needs, not an administrator.
+- **Who else uses the computer during a Word or PDF export.** To draw a diagram, Quarto starts a headless browser without the browser's sandbox and with a control port on `127.0.0.1`. Another account or program on the same computer could use that port during those seconds. On a computer that others share, export the HTML report or run the app where no one else has an account.
 - **Secrets.** Keep tokens and passwords out of the deployment file, which may be kept in version control. Give them through environment variables, as the [deployment guide](deployment_guide.qmd) says.
 
 # What the operator decides
@@ -80,6 +81,7 @@ The deployment file fixes options for every user of that deployment.
 | One user or many users | `users: one` or `users: many` (no line counts as `many`) | The Claude helper of BLUEPRINT may use the login of the account that runs the app only when there is one user. With `many` and the command-line helper allowed, the app starts with the helper off and says why. |
 | Who may add recipes | The permissions of the recipe folder on your system | Not an app setting. See layer 2. |
 | The size limit of an imported zip | `session_import:` (`max_zip_mb`, `max_unpacked_mb`) in the deployment file | A zip over the limit is refused with both sizes. |
+| The size limit of a data file and of one step | `size_limits:` (`max_data_file_mb`, `max_step_rows`) in the deployment file | A file that is too large is refused with a sentence before it is read; a step that would make too many lines is refused before it makes them. The browser says how large a file is before it sends it, and the app checks the file again before it reads it. |
 
 The details of each key are in the [deployment guide](deployment_guide.qmd) and in the [list of environment variables](../reference/environment_variables.qmd).
 
