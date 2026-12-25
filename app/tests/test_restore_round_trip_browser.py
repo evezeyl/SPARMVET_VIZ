@@ -11,11 +11,11 @@ import io
 import polars as pl
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import add_condition_step, drop_columns, set_mode, show_place, wait_preview_rows, wait_shiny
+from app.tests.browser_view import add_condition_step, drop_columns, open_export_panel, set_mode, show_place, wait_preview_rows, wait_shiny
 from app.tests.test_audit_add_browser import CARDS
 from app.tests.test_audit_save_restore_browser import RECIPE, _open, _saves, dev_app  # noqa: F401
 from app.tests.test_audit_try_browser import enter_audit, tables, world  # noqa: F401
-from app.tests.test_export_download import _download, _open_export_panel
+from app.tests.test_export_download import _download
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app
 
 ANSWERS_THE_SESSION_LIST = True      # D-1058: `_open` starts a new session by hand
@@ -27,7 +27,7 @@ REASON = "round trip by clicks"
 
 def _exported_tables(page: Page) -> dict:
     """{name in the zip: bytes} of every audited table, from a download made now."""
-    _open_export_panel(page)
+    open_export_panel(page)
     bundle = _download(page)
     found = {n.split("/", 1)[1]: bundle.read(n) for n in bundle.namelist() if n.endswith("_audited.tsv")}     # without the dated folder
     assert found, bundle.namelist()

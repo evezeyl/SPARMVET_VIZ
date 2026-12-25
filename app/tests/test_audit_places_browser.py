@@ -21,7 +21,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, add_condition_step, add_to_pipeline, drop_columns, try_staged, in_audit_mode, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import add_condition_step, add_to_pipeline, drop_columns, in_audit_mode, open_export_panel, open_plot, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, try_staged, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_shiny_smoke import (_load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel, _choose_fb_op, _wait_shiny)
@@ -152,9 +152,7 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
     _stage_and_apply_step_at_resfinder(page)
     wait_preview_rows(page, expected["amr_after"], timeout=60_000)
     try:
-        if not page.locator("#export_bundle_download").is_visible():
-            page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()   # not get_by_text: the reminder of the Filters panel says "exported" too
-            _wait_shiny(page)
+        open_export_panel(page)
         page.locator("#export_user_name").fill("autotest")
         with page.expect_download(timeout=180_000) as info:
             page.locator("#export_bundle_download").click()

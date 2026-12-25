@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/home_theater.py (the inputs home_mode, data_view, source_table, audit_compare), app/src/www/lineage_view.js (the chosen places and their Show buttons)
-# consumed_by: app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py
+# consumed_by: the browser tests that open a left panel (open_left_panel, open_export_panel), app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py
 # @end_deps
 
 The mode switch (`home_mode`: "exploration" or "audit", only with the audit on) and the data choice (`data_view`: "SRC", "T1", "T2",
@@ -16,6 +16,22 @@ from playwright.sync_api import Page, expect
 
 def wait_shiny(page: Page, timeout: int = 10_000) -> None:
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+
+
+def open_left_panel(page: Page, title: str, probe: str | None = None, timeout: int = 120_000) -> None:
+    """Open the panel `title` of the left sidebar; a panel that is open stays open. The click is decided by the panel's own `aria-expanded`, never by whether its content is visible: while a
+    recipe opens, the cover hides the bodies of the panels (theme.css, visibility hidden) although they stay open, and a click then CLOSES the panel. `probe`: wait until it is visible."""
+    header = page.locator("#nav_accordion > .accordion-item > .accordion-header > .accordion-button").filter(has_text=title).first
+    expect(header).to_be_attached(timeout=timeout)
+    if header.get_attribute("aria-expanded") != "true":
+        header.click()
+    wait_shiny(page, timeout)
+    if probe:
+        expect(page.locator(probe).first).to_be_visible(timeout=timeout)
+
+
+def open_export_panel(page: Page) -> None:
+    open_left_panel(page, "Reproducibility bundle", "#export_bundle_download")
 
 
 def open_plot(page: Page, plot_id: str, timeout: int = 60_000) -> None:

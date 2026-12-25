@@ -18,9 +18,10 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.tests.browser_view import open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_export_fields_per_session import (
-    BTN, _download, _expect_fields, _fields, _open_export_panel, _pictures, _plot_ids_of, _readme, _set,
+    BTN, _download, _expect_fields, _fields, _pictures, _plot_ids_of, _readme, _set,
 )
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
 
@@ -111,10 +112,10 @@ def two_sessions(app_page: Page):
     """Q and P each set to their own values (the app remembers them); the page ends on P with the Export panel open."""
     page = app_page
     _choose_recipe(page, Q)
-    _open_export_panel(page)
+    open_export_panel(page)
     _set(page, **Q_SET)
     _choose_recipe(page, P)
-    _open_export_panel(page)
+    open_export_panel(page)
     _set(page, **P_SET)
     _expect_fields(page, _shown(P_SET), "P as set")
     downloads: list = []
@@ -258,7 +259,7 @@ def test_a_switch_made_the_moment_the_panel_is_opened_is_confirmed_and_the_butto
     _open_app(page, shiny_app.url)
     _choose_recipe(page, Q)
     _open_app(page, shiny_app.url)
-    _open_export_panel(page)
+    open_export_panel(page)
     _clear_notices(page)
     page.locator("#data_analysis_recipe_id").select_option(Q)
     _ready_by_confirmation(page, "first switch with the panel just opened")

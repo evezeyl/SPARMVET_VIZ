@@ -239,7 +239,6 @@ def build_export_provenance(
     """
     import hashlib
     import os
-    import subprocess as _sp
     import sys
 
     from utils.table_keys import engine_fingerprint
@@ -271,10 +270,7 @@ def build_export_provenance(
             _missing("the release version (git describe)", "the folder of the app is not a git checkout")
         else:
             try:
-                release_version = _sp.check_output(
-                    ["git", "describe", "--tags", "--always"], cwd=str(app_folder),
-                    stderr=_sp.DEVNULL, text=True, encoding="utf-8",
-                ).strip()
+                release_version = _app_versions.git_describe(app_folder)
             except Exception as exc:
                 _missing("the release version (git describe)", exc)
 

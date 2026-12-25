@@ -31,6 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -42,6 +43,7 @@ try:                                    # an advisory lock is how two sessions o
 except ImportError:                     # pragma: no cover - not on the platforms of the project
     fcntl = None                        # type: ignore[assignment]
 
+LOCK_WAIT_SECONDS = 10.0              # PROVISIONAL: how long a record waits for another program to let go of the log file (a write takes milliseconds)
 EVENT_OPENED = "log_opened"
 EVENT_ADDED = "step_added"
 EVENT_REMOVED = "step_removed"
@@ -112,6 +114,19 @@ def _who(initials: str) -> Dict[str, str]:
     return {"who": typed, "who_note": WHO_NOTE} if typed else {"who": NOT_RECORDED, "who_note": ""}
 
 
+def _lock(handle) -> None:
+    """The exclusive lock of one write, waited for at most `LOCK_WAIT_SECONDS`: a program that holds the file and does not move (stopped, or stuck on a slow drive) must not keep the app waiting for ever."""
+    end = time.monotonic() + LOCK_WAIT_SECONDS
+    while True:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            if time.monotonic() >= end:
+                raise AuditLogError(f"another program, perhaps a second copy of the app, has held the log file for {LOCK_WAIT_SECONDS:g} seconds; no record was added to it") from None
+            time.sleep(0.05)
+
+
 class AuditLog:
     """The log file of ONE session: add a record, read them all, check the chain. The file is opened for every call (no handle is kept), so two processes may add to it."""
 
@@ -160,13 +175,14 @@ class AuditLog:
     def append(self, event: str, fields: Mapping[str, Any], when: Optional[str] = None) -> Dict[str, Any]:
         """Add one record at the end under an exclusive lock: the order number and the hash of the record before are taken from the file AS IT IS NOW (a second writer cannot make two records with one
         number). `event` must be in `EVENTS`. The line is flushed to the disk before the lock is released. Raises `AuditLogError` when the file already has a line that is not a record (a log that
-        was cut or edited is never added to: the user is told, nothing is repaired)."""
+        was cut or edited is never added to: the user is told, nothing is repaired), and when another program holds the file for longer than
+        `LOCK_WAIT_SECONDS` (nothing is written then)."""
         if event not in EVENTS:
             raise ValueError(f"'{event}' is not an event of the audit log; the known ones are {', '.join(EVENTS)}.")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path, "a+b") as handle:
             if fcntl is not None:
-                fcntl.flock(handle, fcntl.LOCK_EX)
+                _lock(handle)
             try:
                 handle.seek(0)
                 text = handle.read().decode("utf-8")

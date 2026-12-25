@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:lineage_of_recipe, function:lineage_ids_of, lineage_recipe_file
-consumes: libs/utils/src/utils/recipe_structure.py (build_plot_lineage, build_place_lineage, RecipeStructure), libs/utils/src/utils/recipe_graph.py (the recipe graph: the one source of the edges)
+consumes: libs/utils/src/utils/recipe_structure.py (build_plot_lineage, build_place_lineage, recipe_files, RecipeStructure), libs/utils/src/utils/recipe_graph.py (the recipe graph: the one source of the edges)
 consumed_by: app/handlers/export_handlers.py (lineage/lineage_graph.json and the Data Lineage diagram of the report), app/tests/test_export_lineage_graph.py
 doc: .claude/design/export_specification.md, .claude/knowledge/decision_ledger.md (D-1273: the file keeps its name and shape; D-1425 a plot reads one place)
 @end_deps
@@ -28,7 +28,7 @@ import yaml
 
 from utils import recipe_tiers
 from utils.strict_yaml import dump_plain
-from utils.recipe_structure import RecipeStructure, build_place_lineage, build_plot_lineage
+from utils.recipe_structure import RecipeStructure, build_place_lineage, build_plot_lineage, recipe_files
 
 
 def _id_of(step: dict) -> str:
@@ -72,15 +72,16 @@ def lineage_of_recipe(structure: RecipeStructure, recipe_path: str, plot_ids: Se
     nodes: Dict[str, dict] = {}
     per_plot: Dict[str, List[str]] = {}
     graph = structure.graph
+    files = recipe_files(recipe_path, structure)      # the file is read once for all plots and places
     for plot_id in plot_ids:
-        steps = build_plot_lineage(plot_id, recipe_path, structure)
+        steps = build_plot_lineage(plot_id, recipe_path, structure, files)
         if steps:
             per_plot[plot_id] = _add(nodes, steps)
     if graph is None:
         return nodes, set(), per_plot
     for node_id in graph.nodes():       # every place of the recipe, also one that no plot reads
         if graph.node(node_id).kind in recipe_tiers.PLACE_KINDS:
-            _add(nodes, build_place_lineage(node_id, recipe_path, structure))
+            _add(nodes, build_place_lineage(node_id, recipe_path, structure, files))
     edges: Set[Tuple[str, str]] = set()
     for parent, child in graph.edges():
         _, left = lineage_ids_of(parent, graph, nodes)

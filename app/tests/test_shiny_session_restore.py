@@ -152,7 +152,7 @@ def _show_card(page: Page, label: str, button: str) -> None:
     restore and its accordion starts closed). Several groups can carry the same recipe id, so the group is found by its button."""
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(button))
     expect(item.first).to_be_visible(timeout=10_000)
-    if not page.locator(button).is_visible():
+    if item.first.locator(".accordion-button").get_attribute("aria-expanded") != "true":
         item.first.locator(".accordion-button").click()
         _wait_shiny(page)
     _wait_session_groups_open(page, label)
