@@ -117,7 +117,10 @@ def test_dummy_data_and_anonymise_show_the_first_lines_too(tmp_path, monkeypatch
     monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
     monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
     values = {control: [{"name": name, "datapath": str(path), "size": path.stat().st_size}]}
-    test_lab_handlers.define_server(_Input(values), lambda fn: fn, SimpleNamespace(), dev_studio=None, bootloader=None)
+    def register(fn=None, **_options):      # `@output` and `@output(suspend_when_hidden=False)`
+        return fn if fn is not None else (lambda f: f)
+
+    test_lab_handlers.define_server(_Input(values), register, SimpleNamespace(), dev_studio=None, bootloader=None)
     with reactive.isolate():
         html = str(outputs[output]())
     assert f"First 5 lines of {name}, read as UTF-8" in html and '<details class="spv-tl-details">' in html      # folded: the encoding is fixed

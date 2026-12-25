@@ -48,7 +48,10 @@ def _handlers(values, monkeypatch):
     monkeypatch.setattr(reactive, "Calc", calc)
     monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
     monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
-    test_lab_handlers.define_server(_Input(values), lambda fn: fn, SimpleNamespace(), dev_studio=None, bootloader=None)
+    def output(fn=None, **_options):      # `@output` and `@output(suspend_when_hidden=False)`
+        return fn if fn is not None else (lambda f: f)
+
+    test_lab_handlers.define_server(_Input(values), output, SimpleNamespace(), dev_studio=None, bootloader=None)
     return downloads, results
 
 
