@@ -50,7 +50,7 @@ A connection to another computer tells that computer your internet address. This
 | Reading the documentation shipped with the app | nobody | nothing | nothing to do |
 | Clicking a link (documentation online, GitHub, a link in a recipe or Gallery note) | that site | what a browser sends to any site | do not click |
 | A logo given as a web address in the deployment settings, at every page load | that address | a request for the picture | give a file, or no logo |
-| The Claude helper of BLUEPRINT, when it is on and you ask it | Anthropic (through the API or your own `claude` program) | recipe text, check problems, your messages; rows of your files only when you say yes to the rows shown (values written in the recipe or repeated in the conversation are sent as written) | leave it off (it is off in the demonstration release) or do not ask |
+| The Claude helper of BLUEPRINT, when it is on and you ask it | Anthropic (through the API or your own `claude` program) | recipe text, check problems, your messages; rows of your files only when you say yes to the rows shown (the contact of the recipe is not sent; other values and free text of the recipe, and what is repeated in the conversation, are sent as written and may hold names) | leave it off (it is off in the demonstration release) or do not ask |
 | An IRIDA deployment | the IRIDA server named in the settings | the token and the data requests | do not set it up |
 | The uv way, the first start | PyPI and Python downloads, GitHub, CTAN, the headless browser and system library servers | download requests | use the full zip |
 | The uv way, later starts | nobody is expected (not tested without a network) | | |

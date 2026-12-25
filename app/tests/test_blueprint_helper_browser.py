@@ -186,6 +186,17 @@ def test_an_empty_proposal_and_one_that_cannot_be_applied_change_nothing(helper:
     _expect_rows(page, "20 rows")
 
 
+def test_an_edit_of_the_contact_is_left_out_and_the_screen_says_so(helper: Page):
+    page = helper
+    _claude(page)
+    _ask(page, "fill in the contact")
+    box = page.locator("#bp-helper_proposal_text")
+    expect(box).to_contain_text("Claude proposes 1 change", timeout=20000)      # the edit of the contact is not one of them
+    expect(page.locator("#bp-helper_note")).to_contain_text("The contact was kept as it is.")
+    page.click("#bp-helper_discard")
+    _wait(page)
+
+
 def test_a_failing_backend_is_one_plain_sentence(helper: Page):
     page = helper
     _claude(page)

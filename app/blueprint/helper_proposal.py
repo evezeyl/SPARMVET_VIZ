@@ -13,6 +13,8 @@ plain sentence and gives no edit (`ProposalRefused`).
 Consumed by: `app/blueprint/helper_adapters.py` (it reads the answers of both backends with `parse_proposal`); the Claude panel (slice S20).
 If deleted: the helper has no way to turn an answer into edits.
 
+The helper never changes the contact of the recipe (`_keep_contact`).
+
 STANDING RULE (D-1388): the helper changes only the recipe being worked on. `review` never changes a file that other places read: it gives this recipe's place its own copy of
 the file first and puts the edit in the copy (`Reviewed.own_copies`).
 
@@ -29,7 +31,7 @@ positions from 0), every sentence, the journal sentence "Claude's proposal: <fir
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Optional, Tuple, Union
 
@@ -235,6 +237,9 @@ def parse_proposal(data: Any) -> Proposal:
 
 # -- from a proposal to a change of the draft: the one edit path ------------------------------------------------------------------------------------------
 
+CONTACT_KEPT = "The contact was kept as it is."
+
+
 @dataclass(frozen=True)
 class Reviewed:
     """The change the proposal makes, computed and checked, NOT written: to be shown (the files before and after) and written only on Apply.
@@ -243,6 +248,7 @@ class Reviewed:
     proposal: Proposal
     change: Change
     own_copies: Tuple[Tuple[str, str], ...] = ()
+    contact_kept: bool = False
 
 
 @dataclass(frozen=True)
@@ -251,6 +257,44 @@ class NotApplicable:
     proposal: Proposal
     reason: str
     shared: bool = False
+    contact_kept: bool = False
+
+
+def _with_contact(info: Any, current: dict) -> Any:
+    """A new `info` value of a proposal with the contact the recipe has now (`current` is `{"contact": value}`, or empty when it has none)."""
+    if not isinstance(info, dict):
+        return info
+    kept = {key: value for key, value in info.items() if key != "contact"}
+    return {**kept, **current}
+
+
+def _keep_contact(proposal: Proposal, recipe: Any) -> Tuple[Proposal, bool]:
+    """A proposal never changes the contact of the recipe (question 561: it is not sent, so the helper cannot know it; the person fills it in by hand).
+    Edits of the contact are left out; a new `info` or a new recipe gets the contact the recipe has. Returns the proposal and whether one was changed."""
+    info = recipe.get("info") if isinstance(recipe, dict) else None
+    current = {"contact": info["contact"]} if isinstance(info, dict) and "contact" in info else {}
+    edits, kept = [], False
+    for item in proposal.edits:
+        edit = item.edit
+        path = tuple(edit.path)
+        added = path + (edit.key,) if isinstance(edit, AddKey) else path
+        if added[:2] == ("info", "contact") or added[:1] == ("contact",):
+            kept = True
+            continue
+        if current and added == ("info",) and (isinstance(edit, RemoveKey) or (isinstance(edit, SetValue) and not isinstance(edit.value, dict))):
+            kept = True
+            continue
+        if isinstance(edit, (SetValue, AddKey)) and added in ((), ("info",)):
+            value = edit.value
+            if added == ("info",):
+                value = _with_contact(value, current)
+            elif isinstance(value, dict) and ("info" in value or current):
+                value = {**value, "info": _with_contact(value.get("info", {}), current)}
+            if value != edit.value:
+                kept = True
+                item = ProposedEdit(replace(edit, value=value), item.why)
+        edits.append(item)
+    return replace(proposal, edits=tuple(edits)), kept
 
 
 def _what(proposal: Proposal) -> str:
@@ -286,6 +330,9 @@ def review(session: Any, proposal: Proposal) -> Union[Reviewed, NotApplicable]:
     this recipe's place gets its own copy of the file first (`SplitInclude`, one change, one undo), and the edit lands in the copy."""
     if not proposal.edits:
         return NotApplicable(proposal, "the proposal holds no edit")
+    proposal, kept = _keep_contact(proposal, session.recipe()[0])
+    if not proposal.edits:
+        return NotApplicable(proposal, "its only changes were to the contact", contact_kept=kept)
     what = _what(proposal)
     whys = tuple(item.why for item in proposal.edits)
     splits: list = []
@@ -294,7 +341,7 @@ def review(session: Any, proposal: Proposal) -> Union[Reviewed, NotApplicable]:
     for _ in range(len(proposal.edits) + 8):                 # each round gives one more place its own copy; a recipe has a finite number of places
         compound = Compound(tuple(splits) + tuple(item.edit for item in proposal.edits), what, whys)
         try:
-            return Reviewed(proposal, session.change(compound, change_shared=False), tuple(copies))
+            return Reviewed(proposal, session.change(compound, change_shared=False), tuple(copies), kept)
         except SharedFragment as error:
             place = _own_place(proposal, error.places)
             if place is None:

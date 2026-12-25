@@ -88,7 +88,7 @@ def test_values_of_the_recipe_and_of_the_conversation_are_sent_and_the_sentence_
     request = build_request(session, "go on", conversation=(Turn("helper", "the group ZZVALUE77 is small"),))
     assert "ZZPAT001" in request.user_text and "ZZVALUE77" in request.user_text            # both leave the computer, with no Yes
     sentence = before_sending_sentence(session, BACKEND_API, 0)
-    assert "Values written in your recipe or repeated in this conversation are sent as written." in sentence
+    assert "The contact of your recipe is not sent; other text in the recipe or repeated in this conversation is sent as written and may hold names." in sentence
     assert "No data values" not in sentence and "no data is sent" not in sentence.lower()      # the promise that was not true
 
 
@@ -101,7 +101,7 @@ def test_the_help_inside_the_app_promises_rows_only():
         for promise in ("your data is sent only after", "no data values", "no data is sent", "data is sent only after"):
             assert promise not in text, (page.name, promise)
     blueprint = (pages[0].parent / "blueprint.md").read_text(encoding="utf-8")
-    assert ("Rows of your files are sent only after you say Yes; values written in your recipe or repeated in the conversation are sent as written."
+    assert ("Rows of your files are sent only after you say Yes; the contact of your recipe is not sent; other values and free text (descriptions, comments) of your recipe or repeated in the conversation are sent as written and may hold names."
             in blueprint)
 
 

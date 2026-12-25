@@ -43,7 +43,7 @@ from app.blueprint.check_service import BuildReport, CheckService
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
                                          key_holder, load_preferences, make_adapter, save_preferences, status)
 from app.blueprint.helper_adapters import AskFailed
-from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
+from app.blueprint.helper_proposal import CONTACT_KEPT, NotApplicable, Proposal, apply_reviewed, review
 from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
 from app.blueprint.settings import ScreenHooks
 from utils.recipe_edit import Change, EditRefused
@@ -65,7 +65,7 @@ DATA_WARNING = "Do not send confidential data. You decide, and you are responsib
 def files_summary(session: Any) -> Tuple[int, int]:
     """The number of recipe files and of lines the request sends (the text it sends, counted from the same function)."""
     text = recipe_files_text(session)
-    files = len(re.findall(r"^### .+\n```yaml\n", text, flags=re.M)) + len(re.findall(r"^### .+\n\(this file cannot be read", text, flags=re.M))
+    files = len(re.findall(r"^### .+\n```yaml\n", text, flags=re.M)) + len(re.findall(r"^### .+\n\(this file (?:cannot be read|is not sent)", text, flags=re.M))
     lines = sum(len(block.splitlines()) for block in re.findall(r"```yaml\n(.*?)\n```", text, flags=re.S))
     return files, lines
 
@@ -73,14 +73,14 @@ def files_summary(session: Any) -> Tuple[int, int]:
 def before_sending_sentence(session: Any, backend: Optional[str], problems: int) -> str:
     """Design 8.2, "Claude, before sending": a word for every kind of part a request can hold (`app/tests/test_blueprint_helper_tab.py` fails when a part has
     none). No row of the data files goes without a Yes to the rows shown (D-1143, D-1391); names and values written in the recipe or repeated in the conversation
-    go with that text, and the sentence says so."""
+    go with that text, and the sentence says so. The contact is taken out (question 561)."""
     files, lines = files_summary(session)
     way = _BACKEND_WORDS.get(backend or "", "Claude")
     return (f"Claude (through {way}) will receive the app's instructions with its list of steps and plot parts, the descriptions of steps your message names, "
             f"the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), the {problems} problem{'' if problems == 1 else 's'} of the check, "
             "this conversation and your message, with the folders the app knows replaced. "
             "No rows of your files are sent unless you say yes to the rows shown. "
-            "Values written in your recipe or repeated in this conversation are sent as written.")
+            "The contact of your recipe is not sent; other text in the recipe or repeated in this conversation is sent as written and may hold names.")
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -389,6 +389,9 @@ class HelperPanel:
                 return                                       # words only: an explanation or a question; nothing to apply
             result = review(m.session, answer)
             if isinstance(result, NotApplicable):
+                if result.contact_kept and not result.proposal.edits:
+                    note(f"{CONTACT_KEPT} Claude's proposal changed only the contact, so nothing was changed. You can fill it in under Info card.")
+                    return
                 note(f"Claude's proposal cannot be applied: {result.reason}. Nothing was changed.")
                 return
             before = m.report()
@@ -397,7 +400,9 @@ class HelperPanel:
             except OSError as error:
                 note(f"The check of the proposal could not run ({error.strerror}). Nothing was changed.")
                 return
-            pending.set({"proposal": answer, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
+            if result.contact_kept:
+                note(CONTACT_KEPT)
+            pending.set({"proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
                          "diff": diff_of(result.change, Path(m.session.recipe_folder))})
 
         # -- the person's Yes or No to a request for data --------------------------------------------------------------------------------------------------------

@@ -28,6 +28,7 @@ import dataclasses
 import inspect
 import json
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -40,12 +41,13 @@ from app.blueprint.helper_adapters import CLI_FLAGS, ApiAdapter, AskFailed, CliA
 from app.blueprint.helper_proposal import (PROPOSAL_SCHEMA, DataRequest, NotApplicable, Proposal, ProposalRefused, Reviewed, apply_reviewed,
                                            parse_proposal, review)
 from app.blueprint.helper_request import (APP_INSTRUCTIONS_FILE, DataConsent, DataNotSent, DataOffer, HelperUnavailable, Turn, app_instructions_text,
-                                          build_request, offer_data)
+                                          build_request, offer_data, recipe_files_text)
 from app.shared.catalogues import checker_catalogs
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, quiet, write_source
 from blueprint_arch.draft_session import DraftStore
 from blueprint_arch.recipe_agent import ADDITIONS_HEADING, assemble
 from utils.recipe_edit import SetValue
+from utils.recipe_forms import form_of
 
 CANARY = "ZQX_DATA_7731"          # in a data cell of the example data, nowhere in the recipe
 T_DATA = f"sample_id\tgroup\tscore\ns1\tA\t1.5\ns2\t{CANARY}\t2.0\ns3\tB\t3.5\n"
@@ -490,3 +492,101 @@ def test_a_file_that_is_not_utf8_gives_a_named_problem_and_a_request(session, wh
     assert bad.name in text and "not UTF-8" in text, text[-1500:]
     if which == "the recipe file":
         assert "this file cannot be read" in text
+
+
+# -- the contact of a recipe is not sent (question 561) --------------------------------------------------------------------------------------------------------
+
+PERSON = "Kari Nordmann"
+MAIL = "kari.n@example.org"
+CONTACT_WAYS = {
+    "one_line": (f"info:\n  contact: {PERSON} {MAIL}\n", {}),
+    "quoted": (f'info: {{contact: "{PERSON} <{MAIL}>", version: "1"}}\n', {}),
+    "block": (f"info:\n  contact: |\n    {PERSON}\n\n    {MAIL}\n  version: '1'\n", {}),
+    "folded_plain": (f"info:\n  contact: {PERSON}\n    {MAIL}\n", {}),
+    "list_below": (f"info:\n  contact:\n    name: {PERSON}\n    mail: {MAIL}\n", {}),
+    "info_in_a_file": ("info: !include parts/info.yaml\n", {"parts/info.yaml": f"contact: {PERSON} {MAIL}\nversion: '1'\n"}),
+    "contact_in_a_file": ("info:\n  contact: !include parts/who.yaml\n", {"parts/who.yaml": f"{PERSON} {MAIL}\n"}),
+    "alias": (f"x_note: &who {PERSON} {MAIL}\ninfo:\n  contact: *who\n", {}),
+    "merge_key": (f"x_note: &who\n  contact: {PERSON} {MAIL}\ninfo:\n  <<: *who\n", {}),
+    "does_not_read": (f"info:\n  contact: {PERSON} {MAIL}\n  broken: [\n", {}),
+}
+
+
+def _write_contact(session, way) -> str:
+    """Put the contact into the draft in one way of writing it; returns the text of the recipe file."""
+    text, files = CONTACT_WAYS[way]
+    main = Path(session.recipe_file)
+    kept = re.sub(r"(?ms)^info:.*?(?=^\S|\Z)", "", main.read_text(encoding="utf-8"))
+    for name, body in files.items():
+        (main.parent / name).parent.mkdir(parents=True, exist_ok=True)
+        (main.parent / name).write_text(body, encoding="utf-8")
+    main.write_text(kept.rstrip("\n") + "\n" + text + "x_after: 1\n", encoding="utf-8")
+    return main.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("way", sorted(CONTACT_WAYS))
+def test_the_contact_is_in_no_request_and_the_lines_stay(session, fake, way):
+    written = _write_contact(session, way)
+    turns = (Turn("person", f"ask {PERSON} at {MAIL}"), Turn("helper", "I was refused: the answer had unknown fields."))
+    for conversation, consents in (((), ()), (turns, ())):
+        request = build_request(session, f"is {PERSON} {MAIL} right? {PERSON}\n{MAIL}", conversation=conversation, consents=consents)
+        CliAdapter(MODEL, env=fake.env()).ask(request)
+        client = FakeClient()
+        ApiAdapter(MODEL, key=lambda: "k", client_factory=client.factory).ask(request)
+        sent = [request.shown(), fake.calls()[-1]["stdin"], fake.calls()[-1]["instructions"], json.dumps(client.bodies[-1])]
+        for text in (sent if way != "does_not_read" else []):       # a file that does not read: the words of the contact are not known
+            assert MAIL not in text and PERSON not in text, way
+        files_part = request.user_text.split("## Problems")[0]
+        assert PERSON not in files_part and MAIL not in files_part
+        assert MAIL not in request.user_text.split("## Problems")[1].split("## ")[0]
+        if way != "does_not_read":
+            body = files_part.split(f"### {Path(session.recipe_file).name}\n```yaml\n")[1].split("\n```")[0]
+            assert body.split("\n").index("x_after: 1") == written.split("\n").index("x_after: 1")
+            assert "not sent" in files_part
+        else:
+            assert "this file is not sent" in files_part
+
+
+def test_a_contact_in_the_message_is_taken_out_and_an_empty_one_is_left(session):
+    _write_contact(session, "one_line")
+    request = build_request(session, f"write to {PERSON.upper()}  {MAIL} please")
+    assert "write to not sent please" in request.user_text
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8").replace(f"contact: {PERSON} {MAIL}", "contact:"), encoding="utf-8")
+    assert "  contact:\n" in recipe_files_text(session)
+
+
+def _proposal(*edits):
+    return parse_proposal({"explanation": "x", "edits": [{"why": "y", **edit} for edit in edits]})
+
+
+@pytest.mark.parametrize("edit", [
+    {"op": "set_value", "path": ["info", "contact"], "value_json": '"not sent"'},
+    {"op": "set_value", "path": ["info", "contact"], "value_json": '"someone else"'},
+    {"op": "remove_key", "path": ["info", "contact"]},
+    {"op": "remove_key", "path": ["info"]},
+    {"op": "set_value", "path": ["info"], "value_json": '{"contact": "not sent", "version": "1"}'},
+    {"op": "set_value", "path": ["info"], "value_json": '{"version": "1"}'},
+])
+def test_a_proposal_never_changes_the_contact(session, edit):
+    _write_contact(session, "one_line")
+    title = {"op": "add_key", "path": ["info"], "key": "subtitle", "value_json": '"new"'}
+    result = review(session, _proposal(edit, title) if edit["path"] != ["info"] else _proposal(edit))
+    assert result.contact_kept
+    if isinstance(result, Reviewed):
+        apply_reviewed(session, result)
+    assert session.recipe()[0]["info"]["contact"] == f"{PERSON} {MAIL}"
+
+
+def test_a_proposal_of_only_the_contact_changes_nothing_and_one_without_it_says_nothing(session):
+    _write_contact(session, "one_line")
+    before = _files(session)
+    only = review(session, _proposal({"op": "set_value", "path": ["info", "contact"], "value_json": '"z"'}))
+    assert isinstance(only, NotApplicable) and only.contact_kept and not only.proposal.edits
+    assert _files(session) == before
+    other = review(session, _proposal({"op": "add_key", "path": ["info"], "key": "subtitle", "value_json": '"new"'}))
+    assert isinstance(other, Reviewed) and not other.contact_kept
+
+
+def test_the_info_card_has_a_field_for_the_contact():
+    assert "contact" in [f.key for f in form_of("info", {}).fields]

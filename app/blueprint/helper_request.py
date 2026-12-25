@@ -13,7 +13,7 @@ A request is two texts, and the panel shows exactly these two ("Show exactly wha
 - `user_text`, sent without asking (D-1143, D-1153): the files of the draft recipe (the recipe file and the fragments it includes; the column names and
   types are in its `input_fields`), the problems of the build check of the draft (it reads the recipe only, no data), the conversation the app keeps, and the
   person's message, with the full entry of the actions and components that message names. NOT sent: the example-data file of the draft
-  (`<id>.data.yaml`, the places of the data files on this machine) and the data files.
+  (`<id>.data.yaml`, the places of the data files on this machine), the data files, and the contact of the recipe (`app/blueprint/helper_contact.py`).
 
 NO FOLDER OF THIS COMPUTER IS SENT. In `user_text` (the rows a person agreed to send stay as they are) a path inside the recipe folder is written
 relative to it, and another folder the app knows (the session, the project, the home folder, the data folders) is written as `OTHER_FOLDER`. A field
@@ -49,6 +49,8 @@ from typing import Any, Optional, Sequence, Tuple
 
 from app.blueprint.check_service import CheckService
 from app.blueprint.draft_reader import DraftTableReader
+from app.blueprint.helper_contact import redact
+from app.blueprint.helper_contact import redact
 from app.blueprint.helper_proposal import DataRequest
 from app.shared.build import read_plain, schemas_of
 from app.shared.catalogues import checker_catalogs
@@ -224,23 +226,32 @@ class HelperRequest:
 
 def recipe_files_text(session: Any) -> str:
     """The files of the draft recipe, each under its name relative to the session's recipe folder: the recipe file, then the fragments it includes, sorted.
-    The example-data file and the data files are not recipe files and are not part of it."""
+    The example-data file and the data files are not recipe files and are not part of it. The contact is replaced, line for line (`helper_contact`)."""
     folder = Path(session.recipe_folder)
     files = [Path(session.recipe_file)]
     try:
         files += sorted(p for p in include_places(session.recipe_file) if p != files[0])
     except EditRefused:
         pass                                              # the recipe file does not read; it is sent as it is, and the check says why
+    safe = redact(session.recipe_file)
     parts = []
     for file in files:
+        file = file.absolute()
         try:
             name = file.relative_to(folder).as_posix()
         except ValueError:
             name = file.name
-        try:
-            body = file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as error:
-            parts.append(f"### {name}\n(this file cannot be read: {getattr(error, 'strerror', None) or error})")
+        if file in safe.withheld:
+            parts.append(f"### {name}\n(this file is not sent: it does not read as YAML, so the app cannot leave out the contact)")
+            continue
+        body = safe.texts.get(file)
+        if body is None:
+            try:
+                file.read_text(encoding="utf-8")
+                why = "it changed while it was read"
+            except (OSError, UnicodeDecodeError) as error:
+                why = getattr(error, "strerror", None) or error
+            parts.append(f"### {name}\n(this file cannot be read: {why})")
             continue
         parts.append(f"### {name}\n```yaml\n{body.rstrip(chr(10))}\n```")
     return "\n\n".join(parts)
@@ -249,11 +260,15 @@ def recipe_files_text(session: Any) -> str:
 def _problems_text(session: Any) -> str:
     report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
     mask = _masker(session)
+    safe = redact(session.recipe_file)
 
     def sent(text: str) -> str:
-        masked = mask(text)
+        masked = safe.clean(mask(text))
         return NOT_SENT_WORDS if holds_a_path(masked) else masked
 
+    if safe.withheld:                                     # a message may quote the file that is not sent
+        lines = [f"- {f.severity} [{f.code}] (the message is not sent)" for f in report.findings]
+        return "\n".join(lines) if lines else "none"
     lines = [f"- {f.severity} [{f.code}] {sent(f.path)}: {sent(f.message)}" + (f" (fix: {sent(f.fix)})" if f.fix else "") for f in report.findings]
     return "\n".join(lines) if lines else "none"
 
@@ -283,5 +298,6 @@ def build_request(session: Any, message: str, *, place: Optional[Tuple[str, str,
     if details:
         rest += ["## Full entries of what the message names", details]
     rest += ["## The person's message", str(message)]
-    sections += [mask(part) for part in rest]
+    contact = redact(session.recipe_file)
+    sections += [contact.clean(mask(part)) for part in rest]
     return HelperRequest(system, "\n\n".join(sections) + "\n")
