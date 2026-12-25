@@ -136,7 +136,7 @@ def test_known_design_page_is_information_not_a_finding(tmp_path):
 def test_what_is_never_read(tmp_path):
     bad = f"Choose a {RETIRED}. `app/gone.py`\n"
     never = ["tmp.md", "USER_DIRECTORY/a.md", "EVE_WORK/a.md", "tmp/a.md", "tmpAI/a.md",
-             ".claude/outdated/a.md", ".claude/worktrees/w/CLAUDE.md"]
+             ".claude/worktrees/w/CLAUDE.md"]
     assert findings(build(tmp_path, {name: bad for name in never})) == {}
 
 

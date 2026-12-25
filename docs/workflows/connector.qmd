@@ -202,7 +202,7 @@ The environment variable `SPARMVET_PIPELINE_DATA` overrides the setting for one 
 
 ## `data_lookup` (removed)
 
-The key `data_lookup` is removed: a deployment that still writes it does not start, and the message says to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file. Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
+The key `data_lookup` is removed: a deployment that still writes it does not start, and the message says to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file.
 
 ## `deployment_type: galaxy`
 

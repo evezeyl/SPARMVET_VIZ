@@ -7,7 +7,7 @@ and ignored). Exit code 0; with --fail, 1 when there is a finding.
 Broken references come from assets/scripts/check_doc_links.py and retired words from
 assets/scripts/audit_old_words.py (both are called, not copied).
 
-Never read: tmp.md, USER_DIRECTORY/, EVE_WORK, .claude/outdated/, .claude/worktrees/, tmp/, tmpAI/.
+Never read: tmp.md, USER_DIRECTORY/, EVE_WORK, .claude/worktrees/, tmp/, tmpAI/.
 Read only with a switch (not tracked by git, on the machine of the user): --local reads
 .claude/settings.local.json, the start pages in tmpAI/start/ and the MCP configuration; --memory
 reads the memory folder of this project. From a settings or memory file only paths and names are
@@ -71,7 +71,7 @@ AGENT_PLACES = re.compile(r"^(CLAUDE\.md|AGENT_GUIDE\.md|\.claude/(rules|workflo
 MIN_INSTRUCTION = 80  # characters: the same instruction in two agent places
 
 # Never read, whether tracked or not.
-NEVER_READ = re.compile(r"(^|/)tmp\.md$|(^|/)(USER_DIRECTORY|EVE_WORK|tmp|tmpAI)/|^\.claude/(outdated|worktrees)/")
+NEVER_READ = re.compile(r"(^|/)tmp\.md$|(^|/)(USER_DIRECTORY|EVE_WORK|tmp|tmpAI)/|^\.claude/worktrees/")
 
 # Records of what was: not current text, so not checked (step 3 of the design plan decides their fate).
 RECORDS = re.compile(

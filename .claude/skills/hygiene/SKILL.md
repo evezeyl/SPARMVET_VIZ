@@ -10,7 +10,7 @@ Purpose: an agent that reads the wrong copy builds the wrong thing, and the cont
 Every level presents its findings first. Nothing is edited or deleted before the findings were shown.
 
 **Never read, at any level** (by the script, a reviewer, or a search for a name): `tmp.md`, `USER_DIRECTORY/`,
-`EVE_WORK`, `.claude/outdated/` as current text, `.claude/worktrees/`, `tmp/`, `tmpAI/`.
+`EVE_WORK`, `.claude/worktrees/`, `tmp/`, `tmpAI/`.
 
 **Untracked files are not read:** in a git repository only tracked files count, so a new page that is not
 added yet is invisible. Add it first (`git add`), then run. The one exception, each with its own switch of level 1:

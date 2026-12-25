@@ -2,6 +2,8 @@
 
 Status: written 2026-11-16 by task DECISION-RULES-1 from the ledger of the review session (`tmpAI/panel/adr/ledger.md`, git-ignored, updated 2026-11-15 23:30) plus her decisions of the agent channel from M139 to M154 of 2026-11-16. **The PATH of this file (`.claude/knowledge/decision_ledger.md`) was proposed (M150 point 5 gave it only as an example) and Eve kept it on 2026-11-16: "8. both defaults." (`D-0158`).**
 
+**Old files:** some lines name files under `.claude/outdated/`. That folder is deleted (`D-2001`); git history is the only archive. Read such a file with `git show 1582817ac:<path>`.
+
 ## What this file is
 
 The one place where every decision of Eve has a NUMBER that a script can read (`D-0001`, `D-0002`, ...). Every agent checks this file itself for what is decided about its task (`.claude/workflows/decision_compliance.md`). Briefs no longer quote decisions, and no hook checks the numbers in a brief (`D-0791`). `assets/scripts/decision_ledger.py` reads this file (`list`, `check D-0001 ...`): its `check` says whether a number is a line of the ledger or retired (`check --decided` also refuses a retired one, and a line that is not hers). **The ledger holds only decisions in force (D-1651, D-1653):** a decision replaced in full, or a record of finished work, leaves it through `decision_ledger.py remove` and is written on the retired list `decision_ledger_retired.md` (number, what replaced it, date; no text); its text stays in git (`git log -S "D-0172 |" -- .claude/knowledge/decision_ledger.md`). **Before you rely on a line replaced in part, look for its number in "Superseded lines" at the end of this file.**
