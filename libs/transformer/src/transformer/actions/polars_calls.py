@@ -78,6 +78,7 @@ NOT_EXPOSED = {
     "polars_select": {"named_exprs": "column names only; a computed column is a polars_with_columns step first"},
     "polars_with_columns": {"exprs": "every new column is named in `named_exprs`, so the table shows what each formula makes"},
     "polars_group_by": {"named_by": "group by column names only; a computed key is a polars_with_columns step first"},
+    "polars_coalesce": {"eager": "a recipe step works on the columns of the table, and Polars refuses `eager` there: leave it out"},
 }
 
 LIST_OF_COLUMNS = {"widget": "column_selector", "multi": True, "label": "Columns"}

@@ -58,7 +58,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - polars_fill_null: Replace the missing values by a value you give or by the neighbouring value. (columns*, value, strategy, limit, target_column)
 - polars_fill_nan: Replace the failed calculations (NaN, not a number) by a value you give. (columns*, value*, target_column)
 - polars_interpolate: Fill the missing values between two known values with values on a straight line between them. (columns*, method, target_column)
-- polars_coalesce: For each row take the first value that is present among several columns. (exprs*, eager, target_column*)
+- polars_coalesce: For each row take the first value that is present among several columns. (exprs*, target_column*)
 ### derivation
 - polars_with_columns: Add a new column, or replace one, from a formula. (named_exprs*)
 ### filtering
