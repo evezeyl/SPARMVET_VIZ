@@ -1,6 +1,6 @@
 """Item 628: after a removal in the audit, no figure of the demo says something false.
 
-One hit, the only hit of a sample, all hits of a sample, a gene, a sample and a limit are removed, and one or two genes are kept alone ("equals", "is one of"), at every
+One hit, the only hit of a sample, all hits of a sample, a gene, a sample and a limit are removed, and one or two genes are kept alone ("equals", "any of"), at every
 place where the user can write such a condition, with the box "Keep the rows with no value in this column" ticked and unticked. Each figure
 built from that place is compared with numbers worked out HERE from the hits of the raw files (not by the recipe): a removed single result counts as "the sample does not
 have it" and the sample stays in n; a removed sample leaves n.
@@ -85,7 +85,11 @@ def _resistance(hit: dict) -> dict:
         known = DRUGS.get(drug.strip().lower())
         if known and known["Kind"] != "biocide" and not drug.strip().startswith("unknown["):
             counted.add(known["AMR Category (Class)"])
-    return dict(hit, kinds=kinds, headings=headings, counted=counted)
+    # the category columns as the tables write them: each category of the drugs of the hit once, in the order of the drugs
+    listed = [known for drug in predicted.split(",") if (known := DRUGS.get(drug.strip().lower()))]
+    category = ", ".join(dict.fromkeys(k["AMR Category (Class)"] for k in listed))
+    countable = "|".join(dict.fromkeys(k["AMR Category (Class)"] for k in listed if k["Kind"] != "biocide"))
+    return dict(hit, kinds=kinds, headings=headings, counted=counted, drug=predicted, category=category, countable=countable, status="Detected")
 
 
 LISTED = {r["Gene_name"] for r in rows(DATA / "Virulence_genes_APEC/Virulence_genes_APEC.tsv") if r["Gene_name"]}
@@ -154,23 +158,38 @@ def _cases(tool: str) -> list:
     assert all(per_gene[g] for g in kept), kept
     for box, empty in (("ticked", "keep"), ("unticked", "remove")):
         out.append((f"keep only a gene (equals), box {box}", [(column, "eq", kept[0], empty)]))
-        out.append((f"keep only two genes (is one of), box {box}", [(column, "in", kept, empty)]))
+        out.append((f"keep only two genes (any of), box {box}", [(column, "in", kept, empty)]))
     if tool == "R":
         out.append(("gene sul1, box unticked", [(column, "ne", "sul1", "remove")]))
+        # a column that describes a drug is as empty on the sample lines as the gene is
+        for box, empty in (("ticked", "keep"), ("unticked", "remove")):
+            out.append((f"keep only a drug (equals), box {box}", [("predicted_phenotype", "eq", "doxycycline", empty)]))
+            out.append((f"keep only a category (equals), box {box}", [("amr_category", "eq", "Tetracyclines", empty)]))
+            out.append((f"keep only a category to count (equals), box {box}", [("countable", "eq", "Tetracyclines", empty)]))
+        out.append(("keep only the hits (status equals Detected)", [("status", "eq", "Detected", "keep")]))
     if tool != "V":
         out.append(("identity 95 or more, empty values kept", [("identity", "ge", 95.0, "keep")]))
         out.append(("identity 95 or more, empty values removed", [("identity", "ge", 95.0, "remove")]))
     return out
 
 
+def _kept(hit: dict, field: str, operator: str, value) -> bool:
+    """Whether a hit stays under a condition, as the user means it."""
+    held = hit[field]
+    if operator == "in":
+        return held in value
+    if operator == "ge":
+        return held >= value
+    return {"ne": held != value, "eq": held == value}[operator]
+
+
 def _removed(tool: str, steps: list) -> tuple[list, frozenset]:
     """(the hits that are left, the samples that are left) as the user means the condition: a removed hit leaves its sample; a removed sample leaves n."""
-    key = {"gene": "gene", "plasmid_name": "gene", "VF_gene": "gene", "sample_id": "sample", "identity": "identity"}
+    key = {"gene": "gene", "plasmid_name": "gene", "VF_gene": "gene", "sample_id": "sample", "identity": "identity",
+           "predicted_phenotype": "drug", "amr_category": "category", "countable": "countable", "status": "status"}
     left, samples = HITS[tool], SAMPLES
     for column, operator, value, _empty in steps:
-        keep = {"ne": lambda h: h[key[column]] != value, "ge": lambda h: h[key[column]] >= value,
-                "eq": lambda h: h[key[column]] == value, "in": lambda h: h[key[column]] in value}[operator]
-        left = [h for h in left if keep(h)]
+        left = [h for h in left if _kept(h, key[column], operator, value)]
         if column == "sample_id":
             samples = samples - {value}
     return [h for h in left if h["sample"] in samples], samples
@@ -191,11 +210,16 @@ PLACES = {
 }
 TOOL_TABLES = ["ResFinder", "PlasmidFinder", "VirulenceFinder", "MLST", "Summary", "Summary_quality", "Quality_metrics", "FastP", "Quast", "Bracken"]
 NO_IDENTITY_COLUMN = "T1:ResFinder_by_ST"
+# the places whose table holds the column; a column that is not named here is at every place of its tool (identity: see the line above)
+CATEGORY_PLACES = ["T1:ResFinder_with_metadata", "T2:one_row_per_sample"]
+PLACES_WITH = {"predicted_phenotype": [p for p in PLACES["R"] if p != "T1:ResFinder_by_ST"], "amr_category": [*CATEGORY_PLACES, "T1:ResFinder_by_ST"],
+               "countable": CATEGORY_PLACES, "status": ["T1:ResFinder", "T1:ResFinder_genes", "T1:ResFinder_with_metadata"]}
 
 # (case, place, figure): the line of "Do not do" in the guide that names the use. Every other figure is true.
 ONE_TABLE = "Remove a sample of bad quality at one table only"
 LIMIT = 'Add a condition and leave the box "Keep the rows with no value in this column" unticked'
-ONE_ROW = "Put a condition on a gene, identity or overlap at Samples, one row per sample (T2)"
+ONE_ROW = "Put a condition on a column of the first hit"
+SAMPLE_VALUE = "Keep only some values of `status` or `countable`"
 REMOVE_EMPTY = "identity 95 or more, empty values removed"
 KNOWN_FALSE = {
     ("a sample", "T1:ResFinder", "predicted_mdr_by_country"): ONE_TABLE,
@@ -215,7 +239,7 @@ KNOWN_FALSE = {
 # keeping one or two genes alone, or "not equal" with the box unticked by hand, at a table that feeds a figure without adding the samples again
 MDR = ["predicted_mdr_by_country", "predicted_mdr_by_source"]
 HEATMAPS = ["amr_heatmap", "disinfectant_heatmap"]
-KEEP_ONE, KEEP_TWO = "keep only a gene (equals), box ", "keep only two genes (is one of), box "
+KEEP_ONE, KEEP_TWO = "keep only a gene (equals), box ", "keep only two genes (any of), box "
 for _name in (KEEP_ONE + "unticked", KEEP_TWO + "unticked", "gene sul1, box unticked"):
     for _place, _figures in {"T1:ResFinder": HEATMAPS, "T1:ResFinder_genes": HEATMAPS, "T1:ResFinder_with_metadata": MDR,
                              "T1:ResFinder_by_ST": ["resfinder_by_sequence_type"]}.items():
@@ -228,6 +252,19 @@ for _name in ("one hit of several", "the only hit of a sample", "all hits of a s
               KEEP_ONE + "ticked", KEEP_TWO + "ticked", KEEP_ONE + "unticked", KEEP_TWO + "unticked",
               "identity 95 or more, empty values kept", REMOVE_EMPTY):
     KNOWN_FALSE.update({(_name, "T2:one_row_per_sample", f): ONE_ROW for f in MDR})
+
+# a condition on a drug or its category is one on a column that is empty on the sample lines, as the gene is
+for _box in ("ticked", "unticked"):
+    _drug, _category, _count = (f"keep only {what} (equals), box {_box}" for what in ("a drug", "a category", "a category to count"))
+    for _name in (_drug, _category, _count):
+        KNOWN_FALSE.update({(_name, "T2:one_row_per_sample", f): ONE_ROW for f in MDR})
+    # `countable` holds an empty text on a sample line, which is a value: the box does not keep the line
+    KNOWN_FALSE.update({(_count, "T1:ResFinder_with_metadata", f): SAMPLE_VALUE for f in MDR})
+for _place, _figures in {"T1:ResFinder": HEATMAPS, "T1:ResFinder_genes": HEATMAPS, "T1:ResFinder_with_metadata": MDR}.items():
+    KNOWN_FALSE.update({("keep only a drug (equals), box unticked", _place, f): LIMIT for f in _figures})
+    KNOWN_FALSE.update({("keep only the hits (status equals Detected)", _place, f): SAMPLE_VALUE for f in _figures})
+for _place, _figures in {"T1:ResFinder_with_metadata": MDR, "T1:ResFinder_by_ST": ["resfinder_by_sequence_type"]}.items():
+    KNOWN_FALSE.update({("keep only a category (equals), box unticked", _place, f): LIMIT for f in _figures})
 
 
 # -- what a figure says, against the truth ----------------------------------------------------------------------------------
@@ -331,7 +368,7 @@ def _column_at(place: str, column: str) -> str:
     return "Selected_Virulence_Genes" if column == "VF_gene" and place == "T1:Virulence_by_ST" else column
 
 
-ALL_CASES = [(tool, name, steps, place) for tool in "RQV" for name, steps in _cases(tool) for place in PLACES[tool]]
+ALL_CASES = [(tool, name, steps, place) for tool in "RQV" for name, steps in _cases(tool) for place in PLACES[tool] if place in PLACES_WITH.get(steps[0][0], PLACES[tool])]
 
 
 @pytest.mark.parametrize("tool", "RQV")
@@ -366,6 +403,48 @@ def test_a_sample_removed_at_every_table_leaves_every_figure(app, tool, figures)
     hits, samples = _removed(tool, steps)
     assert len(samples) == len(SAMPLES) - 1
     assert {f: faults_of(f, t, hits, samples, "T1:") for f, t in tables.items()} == {f: [] for f in figures}
+
+
+def _columns_empty_on_the_sample_lines(app: App) -> tuple[set, set, set]:
+    """Read from the built tables: the columns that are empty on every line that stands for a sample and filled on a line of a hit
+    (all tables; those of the table of one row per sample; those where the empty value is an empty text, which the box does not keep)."""
+    app.figures([], sorted({f for places in PLACES.values() for figures in places.values() for f in figures}))
+    found, one_row, as_text = set(), set(), set()
+    for path in sorted((app.work / f"plain_{app.number}").rglob(f"{DEMO}@*.parquet")):
+        table, frame = path.stem.split("@")[1], pl.read_parquet(path)
+        if "status" in frame.columns:
+            stands = pl.col("status").cast(pl.String).fill_null("") == "sample line"
+        elif table in ("ResFinder_by_ST", "Virulence_by_ST"):
+            stands = pl.any_horizontal(pl.all().is_null())
+        else:
+            continue
+        lines, hits = frame.filter(stands), frame.filter(~stands)
+        for column in frame.columns:
+            blank = pl.col(column).is_null() | (pl.col(column).cast(pl.String) == "")
+            if lines.height and lines.filter(blank).height == lines.height and hits.filter(~blank.fill_null(True)).height:
+                found.add(column)
+                if table.endswith("one_row_per_sample"):
+                    one_row.add(column)
+                if lines[column].null_count() < lines.height:
+                    as_text.add(column)
+    return found, one_row, as_text
+
+
+def test_the_guide_names_every_column_that_is_empty_on_the_sample_lines(app):
+    found, one_row, as_text = _columns_empty_on_the_sample_lines(app)
+    assert {"gene", "predicted_phenotype", "amr_category", "plasmid_name", "Selected_Virulence_Genes"} <= found and one_row and as_text
+    lines = GUIDE.read_text(encoding="utf-8").splitlines()
+
+    def warning(start: str) -> str:
+        [line] = [x for x in lines if x.startswith(start)]
+        return line
+
+    for start, columns in (("**Where to remove hits so that n stays.**", found), (f"| {LIMIT}", found - as_text), (f"| {ONE_ROW}", one_row),
+                           (f"| {SAMPLE_VALUE}", as_text)):
+        missing = sorted(c for c in columns if f"`{c}`" not in warning(start))
+        assert not missing, (start, missing)
+    # the words of the operators are those of the screen
+    assert not [x for x in lines if '"is one of"' in x or '"is not one of"' in x]
 
 
 def test_every_known_false_use_is_a_line_of_the_guide_and_a_case_of_the_table():
