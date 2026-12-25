@@ -117,8 +117,7 @@ def test_a_sina_that_counts_and_a_density_in_two_directions_hold_no_rows_times_p
     draw(make(groups(a=30), {"x": "v", "y": "w"}, layer("geom_density_2d")))
 
 
-def test_the_other_limits_are_no_settings_and_are_not_changed():
-    assert {name for name, kind in KINDS.items() if kind.setting} == {"density rows"}
+def test_the_limit_of_one_kind_does_not_change_the_others():
     assert KINDS["density rows"].most == 50_000
     draw(make(groups(a=30), {"x": "v"}, layer("geom_histogram", bins=25), most=1))
 

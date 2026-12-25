@@ -57,20 +57,22 @@ class Kind:
 
 # PROVISIONAL limits, written here only. Measured 2026-12-24 for one plot of 150 rows, on a busy machine; the app before the draw holds 0.2 GB. The reason
 # is the memory where it grows, and the time where the memory does not: a draw above the limit takes more than a few minutes, and nobody can use the app meanwhile.
+# Every limit is a key of `plot_limits` in the deployment file (`setting`). One plot AT its limit, measured 2026-12-25 (peak of the whole process): at most 1.7 GB
+# (axis breaks); the slowest is bins in all, 9 minutes.
 KINDS = {
     # 4 million cells 0.5 GB, 10 million 0.9 GB, 20 million 1.5 GB, 50 million more than 3 GB; a picture of 8 by 5 inches at 300 dpi has 3.6 million points.
-    "raster cells": Kind(10_000_000, added_up=True),
+    "raster cells": Kind(10_000_000, added_up=True, setting="raster_cells"),
     # The bins of one group along one axis, a bar or a point of the line for each: 1,000 bins 3 s, 10,000 bins 18 to 34 s, 29,500 bins 0.55 GB in 115 s,
     # 59,000 bins 0.84 GB in 265 s, a thousand million killed at 2 GB. A picture is at most 2,400 points wide (8 inches at 300 dpi).
-    "bins": Kind(50_000, added_up=False),
+    "bins": Kind(50_000, added_up=False, setting="bins"),
     # The same over all groups, panels and layers. Many small groups are quicker: 1,000 groups of 30 bins 26 s.
-    "bins in all": Kind(200_000, added_up=True),
+    "bins in all": Kind(200_000, added_up=True, setting="bins_in_all"),
     # Bins that only sort the rows, nothing is drawn for an empty one: 10 million 0.6 GB in 1 s, 1,000 million killed at 2 GB.
-    "sorting bins": Kind(20_000_000, added_up=False),
+    "sorting bins": Kind(20_000_000, added_up=False, setting="sorting_bins"),
     # Cells of bins in two directions, worked through one by one: 90,000 cells 7 s, a million more than 60 s.
-    "grid cells": Kind(2_000_000, added_up=True),
+    "grid cells": Kind(2_000_000, added_up=True, setting="grid_cells"),
     # Breaks of a date axis or legend, a line and a label for each: 370 breaks 7 s, 1,800 breaks 23 s, 3,650 breaks (one a day for ten years) 0.6 GB in 49 s.
-    "axis breaks": Kind(10_000, added_up=False),
+    "axis breaks": Kind(10_000, added_up=False, setting="axis_breaks"),
     # Rows of one group of a density or violin: statsmodels holds every row times every point of the curve (1,024), and gives it back before the next group.
     # 40,000 rows 1.2 GB, 50,000 rows 1.5 GB (10 groups of them 1.6 GB; with `n: 2048` 2.7 GB), 100,000 rows killed at 2 GB. Eve's number (item 429).
     "density rows": Kind(50_000, added_up=False, setting="density_rows"),

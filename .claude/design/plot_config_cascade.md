@@ -226,7 +226,7 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 | The factory, `render`, seeds, palettes, pushdown | `libs/viz_factory/src/viz_factory/viz_factory.py` |
 | The cascade, dedup, canonical model, default titles, L3 | `libs/viz_factory/src/viz_factory/plot_config_resolver.py` |
 | The registry and the text check | `libs/viz_factory/src/viz_factory/registry.py` |
-| The checked draw and the one error form | `checked_plot.py`, `errors.py`; the size of a plot, counted before its numbers are made: `plot_size.py` (`KINDS`: the limits; one of them is a setting of the deployment, `app/modules/plot_limits.py`); a plot that would show something false: `false_plot.py` |
+| The checked draw and the one error form | `checked_plot.py`, `errors.py`; the size of a plot, counted before its numbers are made: `plot_size.py` (`KINDS`: the limits; each is a setting of the deployment, `plot_limits`, `app/modules/plot_limits.py`); a plot that would show something false: `false_plot.py` |
 | The components | `geoms/`, `scales/`, `themes/`, `coords/`, `facets/`, `positions/`, `guides/`, `summaries.py` |
 | The parameters read from plotnine, the arguments | `parameters.py`, `arguments.py` |
 | The engine entry | `engine_python_plotnine.py`; the app-side registry `app/shared/engines.py` |

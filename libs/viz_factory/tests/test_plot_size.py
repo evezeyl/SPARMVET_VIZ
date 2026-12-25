@@ -11,6 +11,7 @@ The rules are tested with small limits, on plots that are harmless without the g
 import dataclasses
 import datetime
 import json
+import math
 import subprocess
 import sys
 import textwrap
@@ -351,3 +352,41 @@ def test_a_curved_trend_line_counts_each_group_on_its_own(at_most):
 def test_a_straight_trend_line_has_no_limit(at_most):
     at_most("trend rows", 2)
     draw(trend("lm"))
+
+
+# --- every limit can be set by the deployment ---------------------------------------------------------------------------
+ONE_OF_EACH_KIND = {   # kind: (table, mapping, layers) of a small plot that counts it
+    "raster cells": (ONE_TO_TEN, {"x": "v", "y": "w", "fill": "v"}, [layer("geom_raster")]),
+    "bins": (ONE_TO_TEN, {"x": "v"}, [layer("geom_histogram", bins=12)]),
+    "bins in all": (ONE_TO_TEN, {"x": "v", "fill": "two"}, [layer("geom_histogram", bins=12)]),
+    "sorting bins": (ONE_TO_TEN, {"x": "v", "y": "w"}, [layer("stat_summary_bin", bins=5, fun_data="mean_se")]),
+    "grid cells": (ONE_TO_TEN, {"x": "v", "y": "w"}, [layer("geom_bin_2d", bins=5)]),
+    "axis breaks": (pl.DataFrame({"d": [datetime.date(2020, 1, 1), datetime.date(2020, 2, 1)], "y": [1.0, 2.0]}), {"x": "d", "y": "y"},
+                    [layer("geom_point"), layer("scale_x_date", date_breaks="1 week")]),
+    "density rows": (ONE_TO_TEN, {"x": "v"}, [layer("geom_density")]),
+    "trend rows": (ONE_TO_TEN, {"x": "v", "y": "w"}, [layer("geom_smooth", method="loess", span=1.0, se=False)]),
+}
+
+
+def test_every_kind_of_limit_has_a_key_of_its_own_and_a_plot_to_try_it():
+    keys = [kind.setting for kind in plot_size.KINDS.values()]
+    assert None not in keys and len(set(keys)) == len(keys)
+    assert set(ONE_OF_EACH_KIND) == set(plot_size.KINDS)
+
+
+@pytest.mark.parametrize("kind", ONE_OF_EACH_KIND)
+def test_the_number_of_the_deployment_is_the_limit_and_the_line_names_its_key(kind, monkeypatch):
+    table, mapping, layers = ONE_OF_EACH_KIND[kind]
+    seen, judge = [], plot_size.refuse_too_big
+    monkeypatch.setattr(plot_size, "refuse_too_big", lambda needs, *more, **named: (seen.append([need.count for _, need in needs if need.kind == kind]), judge(needs, *more, **named)))
+
+    def with_limit(most):
+        recipe = {"plots": {"p": {"mapping": mapping, "layers": layers}}}
+        return VizFactory(plot_limits=None if most is None else {kind: most}).render(table.lazy(), recipe, "p")
+
+    draw(with_limit(None))
+    counts = [max(found) if not plot_size.KINDS[kind].added_up else sum(found) for found in seen if found]
+    needed = math.ceil(max(counts))
+    draw(with_limit(needed))
+    said = refusal(with_limit(needed - 1))
+    assert f"`plot_limits.{plot_size.KINDS[kind].setting}` in the deployment file" in said

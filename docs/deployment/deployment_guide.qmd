@@ -265,9 +265,24 @@ These two settings are **orthogonal**: a `pipeline-static` app features can poin
 
 **Session growth warning** (`session_growth:`, key names provisional) is set in the deployment file so that it fits the system the app runs on. The app warns that the stored sessions and data are growing; it never blocks or deletes. There is one warning and no refusal. `session_growth.folder_limit_gb` is the size, in gigabytes, of everything the app stores together, above which the warning is shown (default 10); `session_growth.sessions_limit` is the number of stored sessions above which it is shown (default 20). Each key is optional. A value that is not a number above 0, a number of sessions that is not whole, or an unknown key (the earlier `folder_notice_gb`, `folder_strong_gb`, `sessions_notice`, `sessions_strong` too) stops the app at start with a message that names the key.
 
-**Plot limits** (`plot_limits:`, key name provisional) are set in the deployment file, because they depend on the memory of the computer the app runs on. `plot_limits.density_rows` is the most rows that one group of a density, a violin or a sina plot may have (default 50 000; missing values are not counted). For such a plot every row is held in the memory with every point of the curve, for one group at a time: 50 000 rows take about 1.5 GB for a moment, 100 000 rows more than 2 GB. When the memory runs out the system stops the app for every user, so a plot with a larger group is refused before it is calculated. The message names the group, its rows, the limit and this key, and says which plots to use instead (a histogram, a frequency line or a boxplot). No row is left out to make a plot fit. Raise the number only when the computer has the memory, and count the users who may draw at the same time. The same number holds in HOME, in BLUEPRINT and in the export; the Gallery uses the default. A value that is not a whole number above 0, or an unknown key, stops the app at start with a message that names the key.
+**Plot limits** (`plot_limits:`, key names provisional) keep one plot from using up the memory or drawing for hours, which would stop the app for every user. They are set in the deployment file because they depend on the computer. A plot above a limit is refused before it is calculated, with a message that names the plot, the number and the key; no row is left out and no width is chosen for the user. The same numbers hold in HOME, in BLUEPRINT and in the export; the Gallery uses the defaults. A missing key keeps the default. A value that is not a whole number above 0, or an unknown key, stops the app at start with a message that names the key.
 
-`plot_limits.trend_line_rows` (default 10 000) is the most rows that one group of a curved trend line (`loess` or `lowess`, and `auto` on a small table) may have. Such a line is fitted again at every row, so the time grows with the square of the rows and nobody can use the app meanwhile. The message says to draw a straight line (`method: lm`) or to make one row for many before the plot.
+The defaults are chosen for a computer with 8 GB of memory and one user. The app itself takes about 0.5 GB with a recipe open. The last two columns say what one plot AT the limit took in a measurement (memory is the most the process held; the time is from a busy computer and was measured on screen, and the files of an export took about as long).
+
+| Key | Default | What it counts | Memory at the limit | Time at the limit |
+|---|---|---|---|---|
+| `plot_limits.density_rows` | 50 000 | rows in one group of a density, violin or sina plot (missing values not counted) | 1.5 GB | 15 s |
+| `plot_limits.trend_line_rows` | 10 000 | rows in one group of a curved trend line (`loess`, `lowess`, and `auto` on a small table) | 0.3 GB | 20 s |
+| `plot_limits.raster_cells` | 10 000 000 | cells of a raster, over all panels | 1.1 GB | 10 s |
+| `plot_limits.bins` | 50 000 | bins of one group along one axis (histogram, frequency line, dotplot) | 0.7 GB | 4 min |
+| `plot_limits.bins_in_all` | 200 000 | bins over all groups, panels and layers | 0.8 GB | 9 min |
+| `plot_limits.sorting_bins` | 20 000 000 | bins that only sort rows (sina, summary of bins) | 1.0 GB | 10 s |
+| `plot_limits.grid_cells` | 2 000 000 | cells of bins in two directions | 0.5 GB | 5 min |
+| `plot_limits.axis_breaks` | 10 000 | breaks of a date axis or legend | 1.7 GB | 5 min |
+
+When to raise one: only when a plot that you need is refused, and the computer has the memory left that the table gives, scaled up with the number, for each user who may draw at the same time. When to lower one: on a computer with less memory, with several users at the same time, or when nobody should wait minutes for a plot (nobody else is answered while the app draws).
+
+For a density every row is held in the memory with every point of the curve: 100 000 rows take more than 2 GB. The message says to use a histogram, a frequency line or a boxplot instead. A curved trend line is fitted again at every row, so its time grows with the square of the rows; the message says to draw a straight line (`method: lm`) or to make one row for many before the plot.
 
 **Size limits** (`size_limits:`, key names provisional) keep one file or one step from using up the memory, which stops the app for every user:
 
