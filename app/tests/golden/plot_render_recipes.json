@@ -3437,12 +3437,6 @@
        }
       },
       {
-       "name": "plotnine_labs",
-       "params": {
-        "title": "Isolates with missing alleles"
-       }
-      },
-      {
        "name": "plotnine_scale_x_discrete",
        "params": {
         "drop": false,
