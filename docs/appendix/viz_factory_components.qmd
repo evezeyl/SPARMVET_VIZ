@@ -196,6 +196,10 @@ Adds an automatic trendline with an optional confidence ribbon.
     linetype: "dashed"
 ```
 
+A `weight` in the plot's mapping is used by `lm`, `ols`, `wls` and `loess`. It says how precise a row is, not how many rows the row stands for.
+The other methods, and `auto` (also when no method is written), would ignore it, so the app refuses the plot and says what to write.
+With `lm`, `ols` or `wls` and no `formula`, plotnine itself would ignore the weight; the app uses it.
+
 ### `plotnine_geom_text` (Labels)
 Draws text directly onto the plot coordinates. Make sure `label` is defined in the main `mapping`.
 ```yaml

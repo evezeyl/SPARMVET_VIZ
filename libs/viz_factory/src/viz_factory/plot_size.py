@@ -41,7 +41,7 @@ from utils.component_names import scale_aesthetic
 
 from viz_factory.axis_limits import let_free_ends_follow
 from viz_factory.errors import Refused
-from viz_factory.false_plot import Watch
+from viz_factory.false_plot import Watch, weigh_the_straight_line
 
 
 @dataclass(frozen=True)
@@ -298,6 +298,8 @@ class _GuardedLayers(Layers):
 
     def compute_statistic(self, layout):
         refuse_too_big([(index, need) for index, lay in enumerate(self) for need in _statistic_needs(lay, layout)], limits=self.limits)
+        for lay in self:
+            weigh_the_straight_line(lay)
         super().compute_statistic(layout)
 
 
@@ -321,6 +323,7 @@ class _WatchedLayers(_GuardedLayers):
         self.watch.edges(self)
 
     def compute_statistic(self, layout):
+        self.watch.ignored_weight(self)   # before the statistic: it replaces the word `auto` by the method it chose
         self.watch.cut_before_the_statistic(self, layout)
         super().compute_statistic(layout)
 

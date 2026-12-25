@@ -2,8 +2,8 @@
 """A plot that would show something the data does not say is refused and named.
 
 # @deps
-# provides: class:FalsePlot, class:Watch
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, plotnine
+# provides: class:FalsePlot, class:Watch, function:weigh_the_straight_line, function:rows_without_weight
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
 # @end_deps
@@ -16,7 +16,10 @@ plotnine draws these plots without an error, and the picture is false:
 - a shape that a statistic calculates (a boxplot, a smooth line, a mean) when the limits of an axis leave rows out: plotnine calculates it without them, and the
   numbers it shows are not the numbers of the data;
 - an area, a tile, an error bar or another shape with a size that the limits cut or leave out: a hole, or nothing at all, is drawn in its place;
-- pieces stacked on an axis that does not keep lengths (a logarithm): two pieces of the same value are not drawn with the same length.
+- pieces stacked on an axis that does not keep lengths (a logarithm): two pieces of the same value are not drawn with the same length;
+- a trend line that ignores a mapped weight: the figure looks as if large weights count more, and they do not (`utils.smooth_weight`, the rule
+  that the recipe check shares). The straight line, which plotnine draws without its weight when no formula is written, is given its formula
+  (`weigh_the_straight_line`): it then uses the weight.
 
 `Watch` compares what plotnine holds before and after each of its own steps, so none of its rules is copied: a value that was there and has no place after the
 transformation of its scale; a bar that was whole and has no edge after the limits. What is no such case:
@@ -36,6 +39,7 @@ import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, draws_smooth, ignored_weight_words
 
 from viz_factory.axis_limits import OneEnd, in_words, without_a_place
 from viz_factory.errors import Refused
@@ -122,6 +126,36 @@ def _name_of(trans) -> str:
 
 def _own_data(lay) -> bool:
     return isinstance(lay._data, pd.DataFrame)   # its values are written in the recipe (`annotate`, a reference line)
+
+
+def _weighted_smooth(lay) -> bool:
+    """The layer computes stat_smooth and reads a mapped weight (a weight written as a number of the layer is not in its data)."""
+    from plotnine import stat_smooth
+    return isinstance(lay.stat, stat_smooth) and "weight" in lay.data
+
+
+def _lines_without_weight(data: pd.DataFrame, weights: np.ndarray) -> int:
+    """How many groups (of each panel) plotnine would draw a line for, from rows of which fewer than 2 values of x have a weight above 0."""
+    if not {"x", "y", "PANEL", "group"} <= set(data):
+        return 0
+    rows = data[["PANEL", "group", "x"]].assign(used=weights > 0)[_finite(data["x"]) & _finite(data["y"])]
+    return sum(found["x"].nunique() >= 2 and found.loc[found["used"], "x"].nunique() < 2 for _, found in rows.groupby(["PANEL", "group"]))
+
+
+def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> Optional[str]:
+    """What to tell when a straight trend line is fitted without the rows whose weight is empty (the other layers may still draw them)."""
+    column = mapping.get("weight")
+    if column not in df or not any(draws_smooth(step.name, step.params) and step.params.get("method") in STRAIGHT_LINE for step in steps):
+        return None
+    empty = int(df[column].isna().sum())
+    return (f"{empty:,} of {len(df):,} rows have no weight in '{column}': the straight trend line is fitted without them." if empty else None)
+
+
+def weigh_the_straight_line(lay) -> None:
+    """plotnine 0.15.4 looks for a column `weights` in a straight line without a formula, and ignores the weight. With the formula of that same line
+    it uses it. Only this layer of this plot is changed, and only when a weight is mapped; the library is not."""
+    if _weighted_smooth(lay) and lay.stat.params["method"] in STRAIGHT_LINE and not lay.stat.params["formula"]:
+        lay.stat.params = {**lay.stat.params, "formula": STRAIGHT_LINE_FORMULA}
 
 
 class _NoPlace:
@@ -240,6 +274,27 @@ class Watch:
         self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
         self.placed: dict = {}   # layer index -> the position columns of a layer with bars or another shape, on their axes and before any limit
         self.ends: dict = {}     # layer index -> the ends of each bar or shape, before the limits
+
+    # --- a weight that a trend line would ignore, or cannot be fitted with
+    @staticmethod
+    def ignored_weight(layers) -> None:
+        for index, lay in enumerate(layers):
+            if not _weighted_smooth(lay):
+                continue
+            method, column = lay.stat.params["method"], lay.mapping.get("weight", "weight")
+            words = ignored_weight_words(method, column)
+            if words:
+                raise FalsePlot(*words, layer_index=index)
+            if method in STRAIGHT_LINE:
+                weights = _numbers(lay.data["weight"])
+                bad = (weights < 0) | np.isinf(weights)
+                if bad.any():   # plotnine stops too, and names the formula as the fault
+                    raise FalsePlot(f"{bad.sum():,} of {len(weights):,} rows hold a weight in '{column}' that is below 0 or infinite: a trend line cannot be fitted with it",
+                                    _STEP, layer_index=index)
+                unfitted = _lines_without_weight(lay.data, weights)
+                if unfitted:   # plotnine stops with an unreadable error when all are empty, and draws a line at 0 when all are 0
+                    raise FalsePlot(f"{unfitted:,} of the groups of the trend line have fewer than 2 values of x with a weight above 0 in '{column}' (the others are 0 "
+                                    "or empty): no line can be fitted there, and plotnine would draw a wrong one or stop", _STEP, layer_index=index)
 
     # --- values that a scale has no place for
     @staticmethod

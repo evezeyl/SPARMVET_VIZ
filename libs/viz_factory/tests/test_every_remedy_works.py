@@ -145,7 +145,15 @@ def in_a_colour(case):
     return added_up(case) if case.hint == "several rows" else case
 
 
+def without_weight(case):
+    return case.changed(mapping={key: column for key, column in case.mapping.items() if key != "weight"})
+
+
 WAYS = [
+    (r"write method: lm \(a straight line\) or method: loess \(a smooth curve\) in this layer", lambda case, found: [(case.first(method=method), DRAWN) for method in ("lm", "loess")]),
+    (r"take weight out of the mapping of the plot", lambda case, found: [(without_weight(case), DRAWN)]),
+    (r"A layer cannot have a mapping of its own: if another layer needs the weight, draw the trend line in a second plot without a weight",
+     lambda case, found: [(without_weight(case), DRAWN)]),
     (r"take the limits of ([xy]) out of the recipe, so that the axis follows the data", lambda case, found: [(case.without_limits(), SAME)]),
     (r"To show only a part, use a zoom \((.*?)\), which (?:changes no number|takes nothing away)", zoomed),
     (r"or write limits that hold every bar(?: \(`(\[.*?\])`: that end follows the data\))?", limits_as_written),
@@ -449,6 +457,23 @@ def test_values_that_an_axis_has_no_place_for(case, words):
     assert words in follow_every_way(case)
 
 
+def weights(*first):
+    return {"x": [float(v) for v in range(1, 13)], "y": [2.0 * v + v % 3 for v in range(1, 13)], "w": [*first, *[2.0] * (12 - len(first))]}
+
+
+WEIGHTED = {"x": "x", "y": "y", "weight": "w"}
+WEIGHTS = [
+    (Case(weights(), WEIGHTED, layer("geom_smooth", method="glm")), "method: loess"),
+    (Case(weights(-1.0), WEIGHTED, layer("geom_smooth", method="lm"), keep=lambda row: row["w"] >= 0), "write a step before the plot"),
+    (Case({**weights(*[0.0] * 6), "g": list("aaaaaabbbbbb")}, {**WEIGHTED, "color": "g"}, layer("geom_smooth", method="lm"), keep=lambda row: row["w"] > 0), "write a step before the plot"),
+]
+
+
+@pytest.mark.parametrize("case, words", WEIGHTS, ids=repr)
+def test_a_weight_that_a_trend_line_cannot_use(case, words):
+    assert words in follow_every_way(case)
+
+
 def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
     """A new refusal in false_plot.py without a case above fails here: nobody would have followed what it says."""
     written = [(node.lineno, node.end_lineno) for node in ast.walk(ast.parse(Path(false_plot.__file__).read_text(encoding="utf-8")))
@@ -461,7 +486,7 @@ def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
             super().__init__(*args, **named)
 
     monkeypatch.setattr(false_plot, "FalsePlot", Seen)
-    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE)]:
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS)]:
         refusal(case.plot())
     without = [first for first, last in written if not reached & set(range(first, last + 1))]
     assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

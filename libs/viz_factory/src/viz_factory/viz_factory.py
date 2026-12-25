@@ -19,6 +19,7 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
+from viz_factory.false_plot import rows_without_weight
 from viz_factory.errors import layer_label, plot_failure
 from utils.engines import engine_problem
 from utils.errors import VisualizationError
@@ -466,6 +467,21 @@ class VizFactory:
             p = apply(p, Step(
                 "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas),
                 label=f"the palette '{palette_name}'"))
+
+        # 9a. A weight that is empty: the straight trend line leaves the row out (item 428), and that is said.
+        no_weight = rows_without_weight(df_pandas, mapping_spec, context.steps)
+        if no_weight:
+            warn(PipelineError(
+                component="VizFactory",
+                problem=no_weight,
+                location=f"VizFactory.render(plot_id='{plot_id}')",
+                fix="Suggestion: give these rows a weight in a step of the recipe, or remove them with a filter step, so that the whole figure shows the same rows.",
+                who="data_analysis_recipe_author",
+                category="visualization",
+                surface="notification",
+                severity="warning",
+                evidence={"column": str(mapping_spec.get("weight"))},
+            ))
 
         # 9b. Labels given by name that do not pair with the values of the data are not seen on the picture as a fault: said (D-0278 point 3).
         for step, aesthetic, sentence, unknown, bare in unpaired_labels(df_pandas, mapping_spec, context.steps):
