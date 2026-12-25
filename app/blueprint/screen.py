@@ -30,7 +30,6 @@ from typing import Any, Dict, List, Optional
 import polars as pl
 from shiny import module, reactive, render, ui
 
-from app.shared.build import close_figure
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
@@ -47,15 +46,6 @@ from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
 MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
-
-
-def drawn_and_closed(model: ScreenModel, plot_id: str):
-    """The plot drawn once, its figure taken out of matplotlib's list of open figures (`draw`: the caller closes it). The figure
-    object can still be saved, which is what the page does with it."""
-    drawn = model.draw(plot_id)
-    if isinstance(drawn, Drawn):
-        close_figure(drawn.figure)
-    return drawn
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -990,7 +980,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         pid = _plot_id(shown_sel())
         if m is None or pid is None:
             return None
-        return drawn_and_closed(m, pid)
+        return m.draw(pid)
 
     @render.plot
     def plot_figure():

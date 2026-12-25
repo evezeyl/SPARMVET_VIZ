@@ -610,13 +610,6 @@ def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame, *, wa
     return figure
 
 
-def close_figure(figure: Any) -> None:
-    """Take a drawn figure out of matplotlib's list of open figures; the figure object can still be saved."""
-    import matplotlib.pyplot as plt
-
-    plt.close(figure)
-
-
 def draw_plot_proof(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame) -> None:
     """Draw the plot once from its table and discard the picture (D-0335): raises the plot engine's own error when it cannot be drawn.
 
