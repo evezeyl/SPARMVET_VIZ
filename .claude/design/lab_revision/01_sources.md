@@ -126,7 +126,7 @@ No TL-* task is open in `tasks.md` (grep); the TL-* ids live in `TEST_LAB.md` li
 | `libs/test_lab/src/test_lab/aqua_synthesizer.py` | 462 | synthetic data (class and a legacy CLI) |
 | `libs/test_lab/src/test_lab/anonymiser.py` | 360 | anonymisation |
 | `libs/test_lab/src/test_lab/reformatter.py` | 175 | XLSX and delimited text to TSV |
-| `libs/test_lab/src/test_lab/extractor.py` | 73 | XLSX to TSV with a key renamed `id` (no screen) |
+| `test_lab/extractor.py` (removed 2026-12-24, commit 25900b762) | 73 | XLSX to TSV with a key renamed `id` (no screen) |
 | `libs/id_reconciliation/src/id_reconciliation/` | 589 in 7 files | matching, patterns, the step language, `recipe_steps` |
 | `libs/utils/src/utils/id_patterns.py` | 132 | the pattern primitives |
 | `app/modules/test_lab_studio.py` | 131 | the screen shell and `scaffold_from_uploads` |
