@@ -14,7 +14,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
@@ -34,7 +34,8 @@ from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
-from app.blueprint import words
+from app.blueprint import used_lists, used_panel, words
+from app.blueprint.used_panel import click as _click
 from app.blueprint.form_text import LIST_HELP, Control
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
@@ -61,11 +62,6 @@ def _esc(value: Any) -> str:
     return html.escape(str(value))
 
 
-def _click(ns_id: str, payload: Any) -> str:
-    """The inline handler of a list button: send one value to the module's input `ns_id` (an event, so the same click twice still counts)."""
-    return f"Shiny.setInputValue({json.dumps(ns_id)}, {json.dumps(payload)}, {{priority: 'event'}});"
-
-
 def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
     df = exact_times_as_text(df)
     head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
@@ -88,7 +84,7 @@ def _work_layout(helper=None):
             id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
         ui.div(ui.div(ui.span("This part", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                 onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-right-folded');"),
-                      class_="spv-bp-panelhead"), ui.output_ui("shared_view"), ui.output_ui("right_view"), class_="spv-bp-right"),
+                      class_="spv-bp-panelhead"), ui.output_ui("old_texts_box"), ui.output_ui("shared_view"), ui.output_ui("right_view"), ui.output_ui("used_box"), class_="spv-bp-right"),
         class_="spv-bp-work")
 
 
@@ -1116,6 +1112,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return fields_panel(m, sel)
         return element_panel(m, sel)
 
+    show_column = used_panel.mount(input, output, session, current=current, shown_sel=shown_sel, rev=rev, changed=changed, ns=ns)
+
     # --- tier: the steps, the action choice and its form
     def tier_panel(m: ScreenModel, sel: Selection):
         steps = m.steps(sel)
@@ -1458,7 +1456,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         body = []
         for r in rows:
             k = _key(r["name"])
-            body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else "")),
+            count, complete = used_lists.column_count(m, sel, r["name"])
+            used = f"used in {count}{'' if complete else ' or more'} {'place' if count == 1 and complete else 'places'}"
+            body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else ""), ui.br(),
+                                              ui.tags.button(used, type="button", class_="spv-bp-btn", onclick=_click(ns("used_field"), r["name"]))),
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
                                               _format_input(r["name"], r["type"], r["format"]),
                                               _scale_input(r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)),
@@ -1476,6 +1477,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         sel = sel_of(m) if m else None
         if m is not None and sel is not None:
             finish(m.propose_fields(sel))
+
+    @reactive.effect
+    @reactive.event(input.used_field)
+    def _used_field():
+        show_column(str(input.used_field()))
 
     @reactive.effect
     @reactive.event(input.field_act)
