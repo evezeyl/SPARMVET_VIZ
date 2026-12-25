@@ -60,6 +60,8 @@ from app.blueprint.helper_request import HelperRequest
 CLI_FLAGS = ("--print", "--output-format", "--json-schema", "--tools", "--setting-sources", "--strict-mcp-config",
              "--disable-slash-commands", "--no-session-persistence", "--model")
 # `--system-prompt-file` has no line of its own in `claude --help` (2.1.291): the help writes `--system-prompt[-file]`; either spelling is accepted.
+# The official command line reference (https://code.claude.com/docs/en/cli-reference, read 2026-12-25) has `--system-prompt-file`: "Load system prompt from a
+# file, replacing the default prompt", and says the system prompt flags "work in both interactive and non-interactive modes". Not verified by a real call.
 _FILE_FLAG = re.compile(r"--system-prompt-file(?![\w-])|--system-prompt\[-file\]")
 INSTRUCTIONS_FILE_NAME = "instructions.md"
 _SHELL_FILES = (".cmd", ".bat")

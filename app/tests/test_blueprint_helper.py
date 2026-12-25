@@ -70,7 +70,7 @@ def _files(session) -> dict:
 # -- the fake claude ---------------------------------------------------------------------------------------------------------------------------------------
 
 FAKE = """#!{python}
-import json, os, sys
+import json, os, sys, time
 log = {log!r}
 if sys.argv[1:] == ["--help"]:
     sys.stdout.write(open({help_file!r}).read())
@@ -82,6 +82,7 @@ record = {{"argv": args, "instructions": given, "stdin": sys.stdin.read(), "cwd"
 with open(log, "a") as handle:
     handle.write(json.dumps(record) + "\\n")
 reply = json.load(open({reply_file!r}))
+time.sleep(reply.get("sleep", 0))
 sys.stdout.write(reply["stdout"])
 sys.stderr.write(reply.get("stderr", ""))
 sys.exit(reply.get("code", 0))
@@ -101,8 +102,8 @@ class FakeClaude:
         script.chmod(script.stat().st_mode | stat.S_IXUSR)
         self.reply(stdout=json.dumps({"type": "result", "is_error": False, "result": "", "structured_output": ANSWER}))
 
-    def reply(self, stdout: str, code: int = 0, stderr: str = ""):
-        self.reply_file.write_text(json.dumps({"stdout": stdout, "code": code, "stderr": stderr}))
+    def reply(self, stdout: str, code: int = 0, stderr: str = "", sleep: float = 0):
+        self.reply_file.write_text(json.dumps({"stdout": stdout, "code": code, "stderr": stderr, "sleep": sleep}))
 
     def env(self) -> dict:
         return {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}", "ANTHROPIC_API_KEY": "sk-should-not-pass",
@@ -199,12 +200,20 @@ def test_available_reads_the_help_of_the_installed_command(fake, tmp_path):
     assert isinstance(gone.ask(helper_request.HelperRequest("s", "u")), AskFailed)
 
 
-def test_the_instructions_file_of_a_given_run_folder_is_removed(session, fake, tmp_path):
+@pytest.mark.parametrize("how", ["success", "failure", "timeout"])
+def test_the_instructions_file_is_removed_after_every_way_a_call_ends(session, fake, tmp_path, how):
+    """In a given run folder (no temporary folder removes it): the file is gone after an answer, after an error of the command and after its time limit."""
     run = tmp_path / "run"
     run.mkdir()
-    answer = CliAdapter(MODEL, env=fake.env(), run_folder=run).ask(build_request(session, "x"))
-    assert isinstance(answer, Proposal), answer
-    assert fake.calls()[0]["cwd_listing"] == ["instructions.md"] and list(run.iterdir()) == []
+    if how == "failure":
+        fake.reply(stdout="", code=3, stderr="broken")
+    if how == "timeout":
+        fake.reply(stdout="", sleep=30)
+    answer = CliAdapter(MODEL, env=fake.env(), run_folder=run, timeout=2 if how == "timeout" else 60).ask(build_request(session, "x"))
+    assert isinstance(answer, Proposal if how == "success" else AskFailed), answer
+    if how != "success":
+        assert ("2 seconds" if how == "timeout" else "stopped with an error") in answer.message
+    assert fake.calls()[0]["cwd_listing"] == ["instructions.md"] and list(run.iterdir()) == []      # it was there, and it is gone
 
 
 @pytest.mark.parametrize("ending", [".cmd", ".CMD", ".bat"])
@@ -294,7 +303,7 @@ def test_no_data_value_in_any_request_before_a_yes(session, fake):
     request = DataRequest("T", 20, None, "to see the group names")
     offer = offer_data(session, request)
     assert CANARY in offer.text and CANARY not in offer.question                     # read locally to be shown; not sent
-    assert "Nothing of the data has been sent so far." in offer.question
+    assert "No rows of your files have been sent so far." in offer.question
     no = offer.answer(False)
     assert no is None
     conversation = (Turn("person", "Which groups are there?"), Turn("helper", "I need the first rows of T."), Turn("person", "No."))
