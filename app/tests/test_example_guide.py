@@ -77,9 +77,9 @@ def test_a_release_that_ships_a_recipe_ships_its_guide():
             assert copies.get(own.as_posix()) == rg.guide_file_of(copies[src]).as_posix()
 
 
-def test_what_no_hit_means_is_said_in_one_place_with_the_columns_that_tell_the_two_cases_apart(guide, raw):
-    """ResFinder and PlasmidFinder: the status `no hit` has two causes; the marker of the table tells them apart; both facts are in the recipe."""
-    section = guide.split("**What `no hit` means")[1].split("## 3.")[0]
+def test_what_no_reported_result_means_is_said_in_one_place_with_the_columns_that_tell_the_two_cases_apart(guide, raw):
+    """ResFinder and PlasmidFinder: a sample with no reported result has two causes without a step; the marker of the table tells them apart; both facts are in the recipe."""
+    section = guide.split("**What `no reported result` means")[1].split("## 3.")[0]
     tables = raw["data_schemas"]
     for table, marker in [("ResFinder", "ResFinder_not_in_original_data"), ("PlasmidFinder", "PlasmidFinder_not_in_original_data")]:
         assert tables[table]["completion"]["marker"] == marker and marker in section
@@ -90,7 +90,7 @@ def test_what_no_hit_means_is_said_in_one_place_with_the_columns_that_tell_the_t
 
 def test_the_names_the_guide_gives_to_groups_and_places_are_the_recipes_own(guide, raw):
     steps = "\n".join(s for p in rg.outline_of(raw) for s, _ in p.steps)
-    for word in ("no country", "no source", "no plasmid hit"):
+    for word in ("no country", "no source", "no plasmid reported"):
         assert word in steps and word in guide, word
     places = {p.title: p for p in rg.outline_of(raw)}
     assert "QC Reads Anchor (T1)" in places["QC Reads Horizontal Barplot"].reads
