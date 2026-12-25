@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.handlers.recipe_guide_handlers import BUTTON_ID, guide_button_ui, guide_page_ui
+from app.handlers.recipe_guide_handlers import BUTTON_ID, TEXT_BUTTON_ID, guide_page_ui, recipe_line_ui
 from app.modules import recipe_copy as rc
 from app.modules import recipe_guide_view as gv
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
@@ -67,7 +67,7 @@ def _page(world, text=None):
 
 def test_a_recipe_without_a_guide_says_so_and_still_shows_its_steps(world):
     view = _page(world)
-    assert view.missing and view.notices == (gv.NO_GUIDE,) and gv.status_line(view) == "This recipe has no guide."
+    assert view.missing and view.notices == (gv.NO_GUIDE,) and gv.status_line(view) == "This recipe has no guide: nothing says why its steps are there."
     html = str(guide_page_ui(view))
     assert gv.NO_GUIDE in html and re.search(r"<details[^>]* open", html), "nobody wrote a text, so the steps are open"
     assert "ResFinder (T1)" in html and "90" in html
@@ -131,11 +131,13 @@ def test_every_way_a_recipe_cannot_be_opened_gives_the_sentence(world, monkeypat
     assert gv.page_view(view, DEMO).notices == (gv.RECIPE_NOT_OPEN,)
 
 
-def test_the_button_is_above_the_accordion_of_the_left_panel():
-    assert f'id="{BUTTON_ID}"' in str(guide_button_ui()) and "?Recipe" in str(guide_button_ui())
+def test_the_line_has_both_buttons_and_stands_above_the_accordion_of_the_left_panel():
+    html = str(recipe_line_ui())
+    assert html.index(f'id="{TEXT_BUTTON_ID}"') < html.index(f'id="{BUTTON_ID}"'), "side by side: the recipe, then its guide"
+    assert ">?Recipe</span>" in html and ">?Recipe guide</span>" in html
     source = (Path(ROOT) / "app" / "handlers" / "home_theater.py").read_text(encoding="utf-8")
     shell = source[source.index("def _build_left_sidebar("):]
-    assert shell.index('guide_button_ui() if workspace_key == "home"') < shell.index('id="nav_accordion"'), "D-1658: visible also when Info is folded"
+    assert shell.index('ui.output_ui("recipe_line_ui") if workspace_key == "home"') < shell.index('id="nav_accordion"'), "visible also when Info is folded"
 
 
 def test_no_recipe_chosen_asks_for_one():
