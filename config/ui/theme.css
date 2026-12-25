@@ -1154,7 +1154,7 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 .bslib-sidebar-layout > .bslib-sidebar-resize-handle:hover > div.resize-indicator::after,
 .bslib-sidebar-layout > .bslib-sidebar-resize-handle:focus > div.resize-indicator::after,
 .bslib-sidebar-layout > .bslib-sidebar-resize-handle:active > div.resize-indicator::after { background-color: #345beb; width: 5px; height: 56px; }
-.bslib-sidebar-layout > .bslib-sidebar-resize-handle:focus > div.resize-indicator::after { outline: 2px solid var(--bs-focus-ring-color, rgba(13, 110, 253, 0.25)); outline-offset: 2px; }
+.bslib-sidebar-layout > .bslib-sidebar-resize-handle:focus > div.resize-indicator::after { outline: 2px solid var(--bs-focus-ring-color, rgba(52, 91, 235, 0.25)); outline-offset: 2px; }
 
 /* BLUEPRINT: Bootstrap's .card-header-pills pulls the tab strip 8 px to the left of its card (margin-left -0.5rem), so the first tab ("1. Focus (Logic)")
    started at x=192, under the 10 px drag handle of the left panel (x=190 to 200). Without the pull the tab starts at the card's edge (x=200), in line with
