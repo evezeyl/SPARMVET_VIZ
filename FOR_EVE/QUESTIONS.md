@@ -1545,6 +1545,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **605 (2026-12-25) A joined table as the ingredient of another join (question 325).** Her answer: A, the rule stays: a joined table reads source tables only, and the join step is written again in each table that needs it.
 
+**606 (2026-12-25) The BLUEPRINT map when a recipe chains joins (question 325, follow-up). Question 325 is complete.** Her answer: A, the whole map is shown and the table is marked with "!". This is to be fixed.
+
 
 
 
