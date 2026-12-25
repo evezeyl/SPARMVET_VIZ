@@ -1467,6 +1467,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **566 (2026-12-25) A trend over only part of the data.** Her answer: A, a later task, not for this release: a trend drawn over a range chosen in the recipe, all points kept. Her point: a recipe must be able to do what is correct; how it is used is up to the recipe maker. READING, flagged: the range is shown with the figure, so that it is not a hidden choice.
 
+**567 (2026-12-25) A category left out by limits (coordinator 66, choice 3).** Her answer: A, refused, naming the missing category, together with a rule of good practice: the list of categories is not fixed unless it is needed, so that tables and figures adapt to data that are not in the examples. Her point: such good practices are followed when recipes are built, and the Claude helper takes them into account too.
+
 
 
 
