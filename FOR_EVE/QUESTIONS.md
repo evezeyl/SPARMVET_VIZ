@@ -1407,6 +1407,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **536 (2026-12-25) Chains of consequences in a recipe.** Her order: a short design is made. It is as automatic as possible and has a way to add what was missed before. She expects Claude, with its reasoning, to find associations and chains of consequences itself. The starting points discussed: values written once in the recipe and reused (also in the texts under figures), links computed by the app, links declared by a person, checks that the two agree; Claude proposes the changes and nothing changes without Apply.
 
+**537 (2026-12-25) The Claude helper and the recipe guide (coordinator 84, point 2).** Her answer: B, the guide is sent with a question when the user ticks a box; after a change of the recipe the app reminds the user that the guide may need checking.
+
 
 
 
