@@ -2575,7 +2575,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "qa_amr_genes_per_sample": {
-     "description": "Samples without an antimicrobial resistance gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any antimicrobial resistance gene must appear at 0, not disappear. Disinfectant genes are not counted. T1 is long (87 rows), T2 has one row per sample (42).",
+     "description": "Samples without an antimicrobial resistance gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any antimicrobial resistance gene must appear at 0, not disappear. Disinfectant genes are not counted. T1 is long (113 rows), T2 has one row per sample (42).",
      "from": "amr_genes_per_sample",
      "layers": [
       {

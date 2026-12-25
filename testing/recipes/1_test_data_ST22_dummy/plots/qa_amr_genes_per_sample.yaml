@@ -1,5 +1,5 @@
 ui_label: "QA AMR Genes Per Sample"
-description: "Samples without an antimicrobial resistance gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any antimicrobial resistance gene must appear at 0, not disappear. Disinfectant genes are not counted. T1 is long (87 rows), T2 has one row per sample (42)."
+description: "Samples without an antimicrobial resistance gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any antimicrobial resistance gene must appear at 0, not disappear. Disinfectant genes are not counted. T1 is long (113 rows), T2 has one row per sample (42)."
 taxonomy: {"family": "Distribution", "pattern": "1 Numeric", "difficulty": "Simple"}
 from: amr_genes_per_sample
 mapping:
