@@ -1415,6 +1415,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **540 (2026-12-25) The Claude helper and the full error message (coordinator 84, point 5).** Her answer: B, the app sends a short sentence, and a button "send this message" shows the full text first, with the red warning, and sends it only after a yes.
 
+**541 (2026-12-25) The Claude helper and the names it sends (coordinator 84, point 6).** Her answer: C, the list of names is shown at the first question of a session and again when there are new names; the screen for a new recipe says that the table name comes from the file name. READING, flagged: C includes the addition proposed with it: every name not shown before is shown, also a column created by a step of the recipe, not only a table added from a file.
+
 
 
 
