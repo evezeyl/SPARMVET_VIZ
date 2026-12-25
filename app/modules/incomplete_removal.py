@@ -189,6 +189,7 @@ class Note:
     blocks: Tuple[Block, ...]
     listed: Tuple[Tuple[str, Tuple[Any, ...]], ...] = ()
     lookalikes: str = ""
+    warnings: Tuple[str, ...] = ()      # what the title of the folded samples box must still say (item 584)
 
     def __bool__(self) -> bool:
         return bool(self.blocks or self.lookalikes)
@@ -675,6 +676,24 @@ def _full_account(item: Condition, label: str, figure_name: Callable[[str], str]
     return out
 
 
+def _title_warnings(conditions: Sequence[Condition], lookalikes: str) -> Tuple[str, ...]:
+    """The short warnings of the title of the samples box, so that a fold hides none: in how many figures what was removed still is and in how many others it may still be counted (the two are
+    different figures: a figure is counted only when its own table has no column of the condition), that not every figure could be checked, that ids like a removed one remain. PROVISIONAL words."""
+    holds = {f.plot for c in conditions for f in c.holds}
+    counted = {p for c in conditions for p in c.counted} - holds
+    on_id = all(c.on_id for c in conditions if c.holds or c.counted)
+    out: List[str] = []
+    if holds:
+        out.append(_still_head(len(holds), on_id) + (f"; may still be counted in {len(counted)} other{'s' if len(counted) != 1 else ''}" if counted else ""))
+    elif counted:
+        out.append(f"Removed {'samples' if on_id else 'rows'} may still be counted in {_plural(len(counted), 'figure')}")
+    if any(c.skipped or c.not_checked or c.unknown or not (c.holds or c.counted or c.clean or c.totals_clean) for c in conditions):
+        out.append("Not every figure could be checked")
+    if lookalikes:
+        out.append("Ids that look like a removed one remain")
+    return tuple(out)
+
+
 def note_of(conditions: Sequence[Condition], lookalikes: Optional["LookAlikes"], figure_name: Callable[[str], str], place_name: Callable[[str], str], here: bool = True) -> Note:
     """The note: boxes that are always shown (for each condition with rows left in figures, their number, where to start and what was not checked; the conditions whose checked figures hold
     nothing, in one box; the conditions beyond the bound), the full account for "All places" (the conditions in full, the figures, the places, what is not checked) and the look-alike ids.
@@ -719,7 +738,8 @@ def note_of(conditions: Sequence[Condition], lookalikes: Optional["LookAlikes"],
         listed.append(("Conditions that are not checked", tuple(c.words for c in skipped)))
     if conditions:
         listed.append(("What this note does not check", (LIMIT_SENTENCE,)))
-    return Note(tuple(blocks), tuple(listed), lookalike_sentence(lookalikes) if lookalikes is not None else "")
+    alike = lookalike_sentence(lookalikes) if lookalikes is not None else ""
+    return Note(tuple(blocks), tuple(listed), alike, _title_warnings(conditions, alike))
 
 
 def lookalikes_remaining(before: Any, after: Optional[Any], id_columns: Sequence[str]) -> Optional[LookAlikes]:
