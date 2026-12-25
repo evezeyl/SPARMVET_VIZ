@@ -1437,6 +1437,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **551 (2026-12-25) The growing number of files.** A clean-up of the large base of files is needed and is part of the hygiene tasks.
 
+**552 (2026-12-25) Chains of consequences, a limit written once (coordinator 91, choice 1).** Her answer: not now; the values written once in a recipe (named values, per recipe) are a later task, and the coordinator finds the best moment for it.
+
 
 
 
