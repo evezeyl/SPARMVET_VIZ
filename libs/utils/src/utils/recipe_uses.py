@@ -221,6 +221,8 @@ class RecipeUses:
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
         self._end: Dict[str, _Table] = {}
         self._lazy: Dict[Tuple[str, str], int] = {}
+        self._unseen: Dict[str, List[str]] = {}                                 # per node, labelled names of a table whose columns are not all known
+        self._claimed: Set[Tuple[str, str]] = set()                             # (table, name) that a step visibly makes
         self._facts: Dict[str, List[Known]] = {}                                # per node, the columns before each step of its list
         try:
             self.graph = build_graph(raw)
@@ -325,6 +327,8 @@ class RecipeUses:
                 ident = self._lazy.get((scope, name))
                 if ident is None:
                     ident = self._lazy[(scope, name)] = self._new(name)
+                if table.open:                                                  # it may be there already (a pivot, a file with no fields): offered, not told
+                    self._unseen.setdefault(node_id, []).append(name)
             self._use(ident, Use(node_id, None, "", LABEL, name))
 
     def _step(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> _Table:
@@ -350,6 +354,7 @@ class RecipeUses:
             after.names = {n: i for n, i in table.names.items() if n not in moved}
             for old, new in flow.renamed:
                 after.names[new] = moved[old]
+                self._claimed.add((scope, new))
                 if (scope, new) in self._lazy:
                     self._union(self._lazy[(scope, new)], moved[old])
                 self._named.setdefault(new, set()).add(moved[old])
@@ -362,6 +367,7 @@ class RecipeUses:
             old = table.names.get(name)
             if old is None:
                 after.names[name] = self._new(name)
+                self._claimed.add((scope, name))
                 if (scope, name) in self._lazy:
                     self._union(self._lazy[(scope, name)], after.names[name])
                 self._made.append((after.names[name], Use(node_id, number, action, MADE, name)))
@@ -556,7 +562,11 @@ class RecipeUses:
     def columns_at(self, node_id: str) -> Tuple[str, ...]:
         """The column names the recipe tells at the end of a place (a source file: its fields), in their order. Not all of a file's columns when the recipe names none."""
         table = self._end.get(node_id)
-        return tuple(table.names) if table else ()
+        if table is None:
+            return ()
+        node = self.graph.node(node_id)
+        unseen = [n for n in self._unseen.get(node_id, ()) if n not in table.names and (node.table or node.name, n) not in self._claimed]
+        return (*table.names, *unseen)
 
     def column(self, node_id: str, name: str) -> ColumnUses:
         """Where the column `name` of the place `node_id` is used."""
