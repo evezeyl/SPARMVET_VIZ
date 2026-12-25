@@ -2,7 +2,12 @@
 
 No test makes a large file: the limits are set small for the test."""
 import io
+import os
+import subprocess
+import sys
 import zipfile
+from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -50,6 +55,40 @@ def test_using_gives_the_limits_back():
         with size_limits.using(max_step_rows=1):
             raise RuntimeError
     assert size_limits.current() == before
+
+
+@pytest.mark.parametrize("key", ["max_data_file_mb", "max_step_rows"])
+@pytest.mark.parametrize("value", ["many", None, 0, -1, 2.5, True, MagicMock()])
+def test_a_limit_that_is_no_whole_number_above_0_cannot_be_set_and_the_old_one_stays(key, value):
+    before = size_limits.current()
+    with pytest.raises(ValueError) as caught:
+        with size_limits.using(**{key: value}):
+            pass
+    assert f"size_limits.{key} must be a whole number above 0" in str(caught.value) and "\n" not in str(caught.value)
+    assert size_limits.current() == before
+
+
+@pytest.mark.parametrize("value", [None, 5, {"max_step_rows": 5}, MagicMock()])
+def test_use_takes_only_size_limits_and_the_old_ones_stay(value):
+    before = size_limits.current()
+    with pytest.raises(TypeError, match="must be a SizeLimits"):
+        size_limits.use(value)
+    assert size_limits.current() == before
+
+
+def test_the_limits_one_test_sets_are_put_back_before_the_next(tmp_path):
+    """The limits are one value of the process: the fixture of the root `conftest.py` puts them back, also when a test leaves them set."""
+    root = Path(__file__).resolve().parents[3]
+    (tmp_path / "conftest.py").write_text((root / "conftest.py").read_text())
+    (tmp_path / "pytest.ini").write_text("[pytest]\n")
+    (tmp_path / "test_two.py").write_text(
+        "from utils import size_limits\n\n\n"
+        "def test_1_leaves_them_set():\n    size_limits.use(size_limits.SizeLimits(max_step_rows=1))\n\n\n"
+        "def test_2_finds_the_default():\n    assert size_limits.current() == size_limits.SizeLimits()\n")
+    env = {**os.environ, "PYTHONPATH": str(root / "libs" / "utils" / "src")}
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly", "test_two.py"],
+                         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300)
+    assert run.returncode == 0 and "2 passed" in run.stdout, run.stdout + run.stderr
 
 
 # --- what a zip unpacks to ----------------------------------------------------------------------------------------------------
