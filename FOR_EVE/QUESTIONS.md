@@ -1487,6 +1487,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **576 (2026-12-25) Search for settings that are silently ignored.** Her answer: A, one systematic check of every part of a figure, each case then done correctly or refused. No release is planned yet: the app is to be fixed as much as possible before the next release is planned.
 
+**577 (2026-12-25) The audit log cannot be written (coordinator 85).** Her answer: C, no line in the log, no step. The app says it is waiting for the log and offers to try again or cancel; the step is added only when its line is written. This changes the built rule that the audit log never stops a step. READING, flagged: one user waiting does not stop the app for the others.
+
 
 
 
