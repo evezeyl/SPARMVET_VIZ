@@ -1463,6 +1463,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **564 (2026-12-25) Good practice when a recipe template is built.** Her remark: not every possible problem can be blocked by the app, so these kinds of problems have to be thought about when recipe templates are built; it is part of good data science practice.
 
+**565 (2026-12-25) The band of a trend line past fixed limits (coordinator 66, choice 2).** Her answer: A, refused, with what to do.
+
 
 
 
