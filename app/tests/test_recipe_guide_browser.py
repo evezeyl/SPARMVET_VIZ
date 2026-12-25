@@ -210,10 +210,47 @@ def test_the_guide_accordion_folds_and_keeps_its_state_over_the_mode_and_another
             header.click()
             expect(text).to_be_visible(timeout=10_000)
             _go(page, "Gallery")
+            expect(page.locator(CARD)).to_have_count(0)      # without this the card of before the visit can be read
             _go(page, "Home")
             expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
             assert "collapsed" not in (header.get_attribute("class") or ""), "the guide comes back unfolded"
             expect(text).to_contain_text("Which samples carry the gene?")
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
+def _count_the_draws(page: Page) -> None:
+    """From here on, count each time a card of the guide or the recipe is put into the page."""
+    page.evaluate("""() => { window.__draws = 0; window.__moved = Date.now();
+        new MutationObserver(changes => { window.__moved = Date.now(); changes.forEach(c => c.addedNodes.forEach(n => {
+            if (n.nodeType === 1 && (n.matches('.spv-guide-card') || n.querySelector('.spv-guide-card'))) window.__draws += 1; })); })
+        .observe(document.body, {childList: true, subtree: true}); }""")
+
+
+def _page_has_settled(page: Page) -> None:
+    """Nothing was put into or taken out of the page for 5 s and the app is not busy: every draw that follows from the return has happened."""
+    page.wait_for_function("() => Date.now() - window.__moved > 5000 && !document.documentElement.classList.contains('shiny-busy')", timeout=120_000)
+
+
+@pytest.mark.parametrize("button", ["#btn_recipe_guide", "#btn_recipe_text"])
+def test_the_card_is_drawn_once_when_home_comes_back(browser: Browser, tmp_path, with_guide, button):
+    """A second draw, made before the user's click and arriving after it, put the card back as it was before the click: the guide and the recipe page are drawn once."""
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            header = page.locator(f"{CARD} .accordion-button")
+            page.locator(button).click()
+            expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
+            _go(page, "Gallery")
+            expect(page.locator(CARD)).to_have_count(0)
+            _count_the_draws(page)
+            _go(page, "Home")
+            expect(page.locator(CARD)).to_have_count(1, timeout=60_000)
+            header.click()      # at once, as a fast user does
+            _page_has_settled(page)
+            assert page.evaluate("() => window.__draws") == 1
+            assert "collapsed" in (header.get_attribute("class") or ""), "the fold made right after the return is kept"
             assert not g.server_errors(log)
         finally:
             page.close()

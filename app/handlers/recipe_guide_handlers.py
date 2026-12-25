@@ -133,6 +133,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     """`guide_open`: what stands in the right panel ("", GUIDE or RECIPE); `home_theater` reads it to keep the panel open (`frame_widths.right_panel_open`). `home_visits`: the counter of the returns of HOME,
     so that the panel is drawn again from the state held here when HOME is back (home_return.py)."""
     guide_expanded = reactive.Value(True)      # the accordion panel is open: kept here, so that a redraw (recipe, mode, return from another user space) draws it as the user left it
+    presses = reactive.Value(0)                # the presses of the buttons of the line
     line_shown = reactive.Value(False)         # a recipe is chosen: the lines of buttons exist only then
     shown_last = reactive.Value(GUIDE)         # what the window and the pop-up show: the page of the button pressed last
 
@@ -151,8 +152,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
         for value in (recipe_run_version, data_refresh_trigger):
             if value is not None:
                 value.get()
-        for button in (BUTTON_ID, TEXT_BUTTON_ID, BUTTON_ID + FOLDED, TEXT_BUTTON_ID + FOLDED):
-            safe_input(input, button, 0)
+        presses.get()      # not the buttons' own values: they start again at 0 when the left panel is drawn again, and the page would be drawn twice over the user's click
         return _chosen()
 
     @reactive.calc
@@ -246,6 +246,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
             guide_expanded.set(now)
 
     def _open(what: str):
+        presses.set(presses.get() + 1)      # before the page is made: it is read again
         shown_last.set(what)
         if not _has_right_panel():
             ui.modal_show(ui.modal(_page(what, audit=home_mode.get() == "audit"), title=_TITLES[what], easy_close=True, footer=ui.modal_button("Close"), size=frame_widths.GUIDE_MODAL_SIZE))
