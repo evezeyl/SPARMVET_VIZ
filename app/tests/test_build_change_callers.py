@@ -121,7 +121,6 @@ def test_the_export_refuses_at_the_end_before_it_hands_over_the_bundle():
     assert source.rindex("zf.writestr", 0, check) > 0 and handed > check
     assert source.index("_bytes = buf.read()", check) < source.index("_write_server_copy(", check) < handed, "the copy on the server is written only after the refusal check"
     assert source.count("yield _bytes") == 1 and "yield buf.read()" not in source
-    assert source.index("_write_server_copy(", check) < source.index("flush_soon()", check) < handed, "a notice writes the log from the download request: one flush lets the page leave its busy state"
 
 
 # ------------------------------------------------------------------ the gallery tells

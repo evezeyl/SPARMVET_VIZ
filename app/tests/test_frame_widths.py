@@ -6,11 +6,16 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_frame_widths.py -q
 """
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from app.modules import frame_widths as fw
+from app.tests.subprocess_env import app_env
+
+ROOT = Path(__file__).resolve().parents[2]
 
 WINDOWS = (1100, 1280, 1366, 1600, 1920)
 
@@ -97,3 +102,15 @@ def test_every_space_has_a_label_and_the_navigation_and_help_use_it():
     assert "frame_widths.SPACE_LABELS[frame_widths.BLUEPRINT]" in src
     assert 'title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help"' in src
     assert "frame_widths.HELP_MODAL_SIZE" in src and 'size="lg"' not in src
+
+
+def test_both_side_panels_are_asides_in_the_page():
+    """`panel_widths.js` finds the panel of a drag as `aside.sidebar`, and a screen reader lists the two panels as landmarks. Since Shiny 1.9 `ui.sidebar()` makes a plain `div`
+    unless it is given `role="complementary"` with a name (a fresh process: the page is built at import time from the app features)."""
+    probe = "import re\nfrom app.src.ui import app_ui\nfor t in re.findall(r'<\\w+[^>]*\\bid=\"(?:nav_sidebar|audit_sidebar)\"[^>]*>', str(app_ui)):\n    print(t)\n"
+    done = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, cwd=ROOT, timeout=300, env=app_env(SPARMVET_APP_FEATURES="qa"))
+    assert done.returncode == 0, done.stderr[-2000:]
+    tags = [line for line in done.stdout.splitlines() if line.startswith("<")]
+    assert len(tags) == 2, done.stdout[-2000:]
+    for tag in tags:
+        assert tag.startswith("<aside ") and 'class="sidebar' in tag and "aria-label=" in tag, tag

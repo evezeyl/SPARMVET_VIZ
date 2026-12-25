@@ -88,7 +88,7 @@ def test_home_tells_the_notice_when_the_orchestrator_reports_a_change():
     assert builds == 6 and source.count("on_inputs_changed=_tell_inputs_changed") == builds
     assert "def _audit_readers" in source and source.index("def _audit_readers") < source.rindex("on_inputs_changed=_tell_inputs_changed"), "the readers of the item shown tell the change too"
     assert "data_change_notice_for(cur.get(\"data_files\"), new_data_files, view_dbh, new_dbh)" in source and "view_dbh = _data_analysis_recipe_keys().data_batch_hash" in source
-    assert "inputs_changed_during_build_notice(change.text)" in source and "after_flush_then_flush(session, show)" in source
+    assert "inputs_changed_during_build_notice(change.text)" in source and "session.on_flushed(show, once=True)" in source
 
 
 # -- walk W6: a hash that differs is not always a file that changed -----------------------------------------------------------------------------------------------------

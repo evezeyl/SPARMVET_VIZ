@@ -599,13 +599,6 @@
 - **consumed_by:** `app/modules/recipe_copy.py`, `app/modules/audit_places.py`, `app/handlers/export_handlers.py`, `app/tests/test_session_flat_copy.py`
 - **doc:** `.claude/design/session_workspace.md (W2)`, `.claude/knowledge/decision_ledger.md (D-0975`, `D-0977)`
 
-## `app/modules/flush_now.py`
-- **Role:** `ref`
-- **provides:** `flush_soon()`, `after_flush_then_flush(session`, `fn)`
-- **consumes:** `shiny.reactive`
-- **consumed_by:** `app/handlers/filter_and_audit_handlers.py`, `app/handlers/home_theater.py`, `app/modules/plot_issue_reporter.py`
-- **doc:** `.claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)`
-
 ## `app/modules/frame_widths.py`
 - **Role:** `ref`
 - **provides:** `function:css_width`, `function:data_attributes`, `function:right_panel_open`, `constant:LEFT`, `constant:RIGHT`, `constant:MAIN_MIN_SHARE`, `constant:HOME`, `constant:BLUEPRINT`, `constant:GUIDE_MODAL_SIZE`
@@ -775,7 +768,7 @@
 ## `app/modules/plot_issue_reporter.py`
 - **Role:** `ref`
 - **provides:** `make_issue_reporter() -> report(entry`, `message`, `kind)`, `plot_warning_text(warning)`
-- **consumes:** `shiny.reactive`, `datetime`, `app/modules/flush_now.py`
+- **consumes:** `shiny.reactive`, `datetime`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/export_handlers.py (D-0269)`, `app/handlers/session_handlers.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)`
 

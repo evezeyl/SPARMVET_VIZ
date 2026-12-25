@@ -1585,7 +1585,7 @@
  },
  "versions": {
   "matplotlib": "3.10.9",
-  "pillow": "12.2.0",
+  "pillow": "13.0.0",
   "plotnine": "0.15.4",
   "polars": "1.40.1",
   "scikit-misc": "0.5.3"

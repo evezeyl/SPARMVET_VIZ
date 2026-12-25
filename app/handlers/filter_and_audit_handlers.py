@@ -27,7 +27,6 @@ from shiny import reactive, render, ui
 from app.src.bootloader import bootloader
 from app.modules.button_words import ADD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from app.modules.recipe_start import recipe_choice
-from app.modules.flush_now import after_flush_then_flush
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.modules.t3_audit_engine import (
     describe_filter, op_choice_label, OP_WORDS, staged_filter_row,
@@ -580,11 +579,10 @@ def define_filter_audit_server(input, output, session, *,
                 # PROVISIONAL (L10): a long list is served on demand while typing (at most 1000 matches of a search); the
                 # whole list in the page froze the dialog (10000 values 6.6 s, 30000 values 87 s). The note says that more values match.
                 # The choices are sent after the page has the box (on_flushed): the update of an input made in the same flush is lost.
-                # An input message queued in on_flushed leaves only at the NEXT reactive flush: `flush_now` asks for that flush (D-0768).
                 def _send_choices():
                     ui.update_selectize("fb_value", choices=labels, selected=kept_list or None, server=True, session=session)
 
-                after_flush_then_flush(session, _send_choices)
+                session.on_flushed(_send_choices, once=True)
                 return ui.div(
                     ui.input_selectize("fb_value", label=None, choices=[], selected=[], multiple=True,
                                        options={**options, "maxOptions": LIST_ON_DEMAND_FROM}),
