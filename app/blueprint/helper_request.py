@@ -17,7 +17,8 @@ A request is two texts, and the panel shows exactly these two ("Show exactly wha
 
 NO FOLDER OF THIS COMPUTER IS SENT. In `user_text` (the rows a person agreed to send stay as they are) a path inside the recipe folder is written
 relative to it, and another folder the app knows (the session, the project, the home folder, the data folders) is written as `OTHER_FOLDER`. A field
-of a problem of the check that still holds a full path after that is not sent. The screen keeps showing the person the full texts. A full path of
+of a problem of the check in which a path is still seen after that (a full one, or one that goes up to a named folder; `holds_a_path` says what it does not
+see) is not sent. The screen keeps showing the person the full texts. A full path of
 another place that a person wrote in the recipe or the message is sent as written: it is their text.
 
 DATA VALUES ARE SENT ONLY AFTER A YES (D-1143). The only way a data value enters a request is a `DataConsent`, and the only way to make one is
