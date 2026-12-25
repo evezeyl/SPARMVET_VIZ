@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.2'
+  version: '0.3'
 
 data_schemas:
   hamming:
@@ -274,7 +274,7 @@ analysis_groups:
               title: Number of isolates per category of missing alleles
               x: Missing alleles per isolate (limits chosen by the recipe maker)
               y: Number of isolates
-              caption: Counts only; the categories are not a standard.
+              caption: Counts the isolates that are in at least one pair of the table. The categories are not a standard.
       pct_typed:
         ui_label: Percent of alleles typed per isolate
         description: >
@@ -305,7 +305,7 @@ analysis_groups:
               title: "% of alleles typed per isolate (relative to scheme size)"
               x: "% of the scheme typed"
               y: Number of isolates
-              caption: "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.\nRead the axis range before reading a difference."
+              caption: "Counts the isolates that are in at least one pair of the table.\nGreen: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.\nRead the axis range before reading a difference."
   pair_distances:
     ui_label: Hamming distances
     description: Distance between pairs of isolates against the loci missing in the pair.
