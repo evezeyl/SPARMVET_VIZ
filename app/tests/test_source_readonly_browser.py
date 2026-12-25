@@ -78,7 +78,7 @@ def test_a_source_file_is_shown_read_only_with_its_rows_and_the_sentence(ready: 
     expect(page.locator("#shown_band_ui")).not_to_contain_text("Original Recipe")
     expect(page.locator("#home_data_preview_title")).to_contain_text("As received, read-only")
     wait_preview_rows(page, source_rows["ResFinder"])
-    expect(page.locator("#plots_area_frame, body")).to_contain_text("Source file shown")
+    expect(page.locator("#plots_area_frame, body")).to_contain_text("As received file shown")
     # another source table: its own rows
     _show_source(page, "MLST")
     wait_preview_rows(page, source_rows["MLST"])

@@ -117,7 +117,7 @@ sample_id:
 ```
 
 **Shorthand (partial):** `sample_id: {}` means "inherit from input_fields or keep as-is, no override".  
-**Legacy (refused):** `sample_id: categorical` (flat string) — refused by the checker (FD06), and `categorical` itself is refused with "this was String" (FD02).
+**Legacy (refused):** `sample_id: categorical` (flat string) — refused by the checker (FD06), and `categorical` itself is refused (FD02) with three suggestions (`rules_data_analysis_recipe_structure.md` section 9).
 
 ---
 
