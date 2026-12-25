@@ -96,8 +96,21 @@ session_import:
 #   Every row is held in the memory with every point of the curve: 50000 rows take about 1.5 GB for a moment, 100000 rows more than 2 GB.
 #   A plot with a larger group is refused with a message that names the group, its rows and this key; no row is left out.
 #   Raise it only when the computer has the memory for it; lower it on a small one.
+# plot_limits.trend_line_rows: the most rows in ONE group of a curved trend line (loess or lowess; default 10000). Such a line is fitted again at every row,
+#   so the time grows with the square of the rows. A plot with a larger group is refused; a straight line (method: lm) has no such limit.
 # plot_limits:
 #   density_rows: 50000
+#   trend_line_rows: 10000
+
+# ─── Limits on the size of a data file and of one step (optional, key names PROVISIONAL) ───
+# size_limits.max_data_file_mb: the largest data file the app reads, in megabytes (default 200): an uploaded table, metadata file, TEST_LAB file or a file
+#   for a new BLUEPRINT recipe; for a workbook also what it unpacks to. A larger file is refused with a sentence that names it, before it is read.
+# size_limits.max_step_rows: the most lines ONE step of a recipe may make from fewer (a join, a completion of combinations, an explode, an unpivot, a
+#   sample with replacement; default 10000000). The step is refused before it makes them, with the tables and the key.
+#   A larger number needs more memory; when the memory runs out the app stops for every user.
+# size_limits:
+#   max_data_file_mb: 200
+#   max_step_rows: 10000000
 
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.

@@ -68,9 +68,11 @@ def test_the_app_starts_with_a_right_value_and_hands_it_on(tmp_path, monkeypatch
 
 def test_the_numbers_of_the_guide_and_the_template_are_the_default():
     default = KINDS["density rows"].most
+    trend = KINDS["trend rows"].most
     template = (REPO / "config/deployment/templates/deployment_template.yaml").read_text()
-    block = yaml.safe_load("\n".join(line.removeprefix("# ") for line in template.splitlines() if re.match(r"# (plot_limits:$|  density_rows:)", line)))
-    assert block == {"plot_limits": {"density_rows": default}}
+    block = yaml.safe_load("\n".join(line.removeprefix("# ") for line in template.splitlines() if re.match(r"# (plot_limits:$|  density_rows:|  trend_line_rows:)", line)))
+    assert block == {"plot_limits": {"density_rows": default, "trend_line_rows": trend}}
+    assert f"(default {trend:,})".replace(",", " ") in (REPO / "docs/deployment/deployment_guide.qmd").read_text()
     assert f"(default {default:,}; missing".replace(",", " ") in (REPO / "docs/deployment/deployment_guide.qmd").read_text()
 
 

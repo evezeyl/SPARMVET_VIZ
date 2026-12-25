@@ -19,14 +19,15 @@ Consumed by: `app/modules/data_import_check.py` (HOME's Data Import: `_check_one
 If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
-# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
+# provides: function:size_refusal, constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/size_limits.py (file_refusal), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py, app/blueprint/screen_model.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
 # @end_deps
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
@@ -34,6 +35,7 @@ from typing import Any, Callable, Mapping, Optional
 from ingestion.ingestor import ingest_file
 from app.shared.failure_kind import APP, FILE, fault_owner
 from utils.errors import NotUtf8Error, SPARMVET_Error
+from utils.size_limits import file_refusal
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
 
 # The reason and the way out are joined by " — "; the Data Import panel shows them on two lines (`import_error_block`).
@@ -106,6 +108,17 @@ def name_refusal(name: str, kind: str = "tsv", test_lab_offered: bool = False) -
     return refusal + TEST_LAB_CONVERT_POINTER if refusal and test_lab_offered else refusal
 
 
+def size_refusal(path: Path | str, shown_name: str) -> Optional[str]:
+    """The refusal of a data file that is too large to be read (`utils.size_limits`), or None. Asked at every way a file comes in, BEFORE it is read; the content is never
+    looked at. A file whose size cannot be asked is left to the read, which says why."""
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return None
+    refused = file_refusal(shown_name, size)
+    return say(*refused) if refused else None
+
+
 def reason(exc: BaseException, test_lab_offered: bool = False) -> str:
     """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
     For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
@@ -165,7 +178,7 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     the file is for, the others are the tables that read the same file). Nothing is written; the first reason found is returned, in this order:
 
     1. the first table's schema says no format (`source.type`);
-    2. the file name does not have that format (`.tsv` or `.parquet`);
+    2. the file name does not have that format (`.tsv` or `.parquet`), and then: the file is too large to be read (`size_refusal`);
     3. `before_read(kind)`, a rule of the caller that comes before the read (HOME: two files of one Apply for tables that read one file); a text is a refusal;
     4. the ingestion's read of the whole file for the first table (the encoding, the exact headers, the declared types, every row and its width);
     5. a repeated entity id when the first table is the metadata;
@@ -185,6 +198,9 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     if wrong_format:
         converts = test_lab_offered and kind == "tsv" and Path(shown_name).suffix.lower() in {**_COMMA, **_EXCEL}
         return FileCheck(kind, wrong_format + TEST_LAB_CONVERT_POINTER if converts else wrong_format)
+    too_large = size_refusal(path, shown_name)
+    if too_large:
+        return FileCheck(kind, too_large)
     early = before_read(kind) if before_read else None
     if early:
         return FileCheck(kind, early)
