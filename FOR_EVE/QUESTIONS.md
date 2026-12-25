@@ -1525,6 +1525,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **595 (2026-12-25) A session made on older example data.** Her answer: A, the session list marks it, as it already marks a session made on an older version of the recipe.
 
+**596 (2026-12-25) Half isolates on a count axis of the cgMLST figure (coordinator 90).** Her answer: A, whole numbers on that axis, written in the recipe. [Reading of the questions session, flagged, proposed with the question: it must work for any number of isolates, and the guidance for recipe makers and for the Claude helper says that count axes use whole numbers.]
+
 
 
 
