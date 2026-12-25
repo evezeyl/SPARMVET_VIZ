@@ -1479,6 +1479,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **572 (2026-12-25) A curved trend line on very many points (coordinator 94, part 3).** Her answer: A, refused above 10 000 points in one group, saying what works instead; adjustable in the configuration.
 
+**573 (2026-12-25) A zoom that shows the wrong part of an axis (coordinator 69, part 1).** Her answer: A, refused, saying what works instead. She asked that the limits be verified and added to the known limits.
+
 
 
 
