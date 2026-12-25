@@ -1423,6 +1423,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **544 (2026-12-25) Figure remarks, texts that explain colours (coordinator 88, choice 2).** Her answer: A, the colours get a legend inside the picture. She sees the figures afterwards.
 
+**545 (2026-12-25) Figure remarks, numbers in them (coordinator 88, choice 3).** Her answer: C. For now a remark holds only sentences that stay true, the app adds the lines about audit steps and warnings, and counts stay calculated on the figure; numbers filled in by the app are taken into the design of values written once (item 536). An advice in BLUEPRINT for a number in a remark is not decided.
+
 
 
 
