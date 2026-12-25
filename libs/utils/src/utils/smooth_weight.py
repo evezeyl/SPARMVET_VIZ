@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Any, Optional, Tuple
 
-from utils.component_names import plotnine_name_of
+from utils.component_names import is_family, plotnine_name_of
 
 STRAIGHT_LINE = ("lm", "ols", "wls")
 STRAIGHT_LINE_FORMULA = "y ~ x"   # the model that the three fit when no formula is written
@@ -36,7 +36,7 @@ def draws_smooth(component: str, params: dict) -> bool:
     name = plotnine_name_of(component)
     if name == "stat_smooth":
         return True
-    if not name.startswith("geom_"):
+    if not is_family(component, "geom"):
         return False
     stat = params.get("stat")
     if stat is None:

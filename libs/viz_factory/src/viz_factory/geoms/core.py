@@ -267,7 +267,7 @@ def handle_histogram(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "size": {"widget": "number", "label": "Line width"},
         "linetype": {"widget": "enum", "label": "Line type", "options": ["solid", "dashed", "dotted", "dotdash", "longdash", "twodash"]},
     },
-    "description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model.",
+    "description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model. A mapped weight says how precise a row is (it is not a count of repeated rows): lm, ols, wls and loess use it, also lm, ols and wls without a formula, where plotnine itself would ignore it; a method that would ignore it, and auto, are refused.",
     "yaml_example": "layers:\n  - name: plotnine_geom_smooth\n    params:\n      method: loess",
 })
 def handle_smooth(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -1242,7 +1242,7 @@ def handle_stat_ydensity(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "plotnine": "exact",
     "allow_extra_params": True,
     "overlay": {**_STAT_SMOOTH_OVERLAY},
-    "description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth \u2014 specify directly to change the method without the smooth geometry.",
+    "description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth \u2014 specify directly to change the method without the smooth geometry. A mapped weight says how precise a row is (it is not a count of repeated rows): lm, ols, wls and loess use it, also lm, ols and wls without a formula, where plotnine itself would ignore it; a method that would ignore it, and auto, are refused.",
     "yaml_example": "layers:\n  - name: plotnine_stat_smooth\n    params:\n      method: lm",
 })
 def handle_stat_smooth(p: ggplot, spec: Dict[str, Any]) -> ggplot:

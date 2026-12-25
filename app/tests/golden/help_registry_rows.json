@@ -533,7 +533,7 @@
  },
  {
   "Category": "evolution",
-  "Description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model.",
+  "Description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model. A mapped weight says how precise a row is (it is not a count of repeated rows): lm, ols, wls and loess use it, also lm, ols and wls without a formula, where plotnine itself would ignore it; a method that would ignore it, and auto, are refused.",
   "Name": "`plotnine_geom_smooth`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_geom_smooth\n    params:\n      method: loess"
@@ -834,7 +834,7 @@
  },
  {
   "Category": "evolution",
-  "Description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth — specify directly to change the method without the smooth geometry.",
+  "Description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth — specify directly to change the method without the smooth geometry. A mapped weight says how precise a row is (it is not a count of repeated rows): lm, ols, wls and loess use it, also lm, ols and wls without a formula, where plotnine itself would ignore it; a method that would ignore it, and auto, are refused.",
   "Name": "`plotnine_stat_smooth`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_stat_smooth\n    params:\n      method: lm"
