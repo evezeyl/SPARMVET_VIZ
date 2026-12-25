@@ -1391,6 +1391,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **528 (2026-12-25) Demo recipe, the base of the plasmid and multidrug figures (coordinator 81).** Her answer: A, these tables start from the table with one line per tested sample, so that n does not fall when hits are removed. This is explained, also in the recipe guide. READING, flagged: the explanation covers where to remove hits (removing them at a later, joined table still lowers n), that the list of samples is taken as the samples tested for plasmids and resistance, and what "no plasmid hit" can mean. A warning in the app is not decided.
 
+**529 (2026-12-25) The old before-and-after comparison (coordinator 58), and a limit to state.** Her answer: A, applied to cgMLST as well: the comparison ends for the recipes whose data change and stays for the others. She adds that it is a limit to make clear: a person who modifies a recipe must understand it for it to give correct results; the percentage in item 528 is a good example. READING, flagged: this goes into the known limits and into the advice for recipe makers.
+
 
 
 
