@@ -51,13 +51,20 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
         if found.texts:
             out.append(ui.h5(words.OLD_TITLE))
             out.append(ui.div(words.OLD_EXPLAIN, class_="spv-bp-note"))
-        for text in found.texts:
+        if found.texts or found.guide_changed:
+            out.append(ui.div(words.OLD_NOT_SEARCHED, class_="spv-bp-nodenote"))
+        def entry(text: used_lists.OldText):
             buttons = []
             if text.opens:
                 buttons.append(ui.tags.button(words.OLD_OPEN, type="button", class_="spv-bp-btn", onclick=click(ns("pick"), text.opens)))
             buttons.append(ui.tags.button(words.OLD_RIGHT, type="button", class_="spv-bp-btn", onclick=click(ns("old_right"), text.key)))
-            out.append(ui.div(ui.div(ui.tags.b(text.where), f" ({words.OLD_SAYS.format(word=text.word)})"), ui.div(text.sentence, class_="spv-bp-nodenote"),
-                              ui.div(*buttons, class_="spv-bp-row"), class_="spv-bp-form"))
+            return ui.div(ui.div(ui.tags.b(text.where), f" ({words.OLD_SAYS.format(word=text.word)})"), ui.div(text.sentence, class_="spv-bp-nodenote"),
+                          ui.div(*buttons, class_="spv-bp-row"), class_="spv-bp-form")
+
+        shown, grouped = used_lists.guide_groups(found.texts)
+        out += [entry(text) for text in shown]
+        for word, held in grouped:
+            out.append(ui.tags.details(ui.tags.summary(words.GUIDE_GROUP.format(word=word, n=len(held))), *[entry(text) for text in held]))
         return ui.div(*out, id=ns("old_texts_list"))
 
     @render.ui
@@ -75,8 +82,8 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
         if problem:
             out.append(ui.div(problem, class_="spv-bp-note"))
         elif sel.kind != "fields":
-            out.append(ui.div(words.USED_IN.format(n=len(readers) + len(figures), places="place" if len(readers) + len(figures) == 1 else "places")
-                              if readers or figures else words.PLACE_NOT_READ, class_="spv-bp-note"))
+            found = len(readers) + len(figures)
+            out.append(ui.div(used_lists.counted(found, found) if found else words.PLACE_NOT_READ, class_="spv-bp-note"))
             if readers:
                 out.append(ui.div(words.PLACE_READ_BY, class_="spv-bp-nodenote"))
                 out += [_link(ns, line) for line in readers]
@@ -99,7 +106,7 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
         if m is None or sel is None or not name or name not in used_lists.column_choices(m, sel):
             return None
         head, lines, notes = used_lists.column_uses_view(m, sel, name)
-        return ui.div(ui.div(head, class_="spv-bp-note"), *[_link(ns, line) for line in lines], *[ui.div(n, class_="spv-bp-nodenote") for n in notes])
+        return ui.div(*[_link(ns, line) for line in used_lists.made_lines(m, sel, name)], ui.div(head, class_="spv-bp-note"), *[_link(ns, line) for line in lines], *[ui.div(n, class_="spv-bp-nodenote") for n in notes])
 
     @reactive.effect
     @reactive.event(input.used_column)

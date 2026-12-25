@@ -5,8 +5,8 @@ The reading is `utils.recipe_uses` and `utils.old_words`; this module turns a se
 said of a text ("this is right") and that she checked the guide are kept in a file of the session, outside the recipe.
 
 # @deps
-# provides: class:Line, class:OldText, class:OldTexts, function:place_lines, function:column_choices, function:column_uses_view, function:column_count, function:old_texts, function:this_is_right, function:guide_checked
-# consumes: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/old_words.py, libs/utils/src/utils/recipe_guide.py, libs/utils/src/utils/place_names.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/durable_io.py, app/blueprint/screen_model.py (ScreenModel), app/blueprint/words.py
+# provides: class:Line, class:OldText, class:OldTexts, function:place_lines, function:column_choices, function:column_uses_view, function:made_lines, function:counted, function:column_count, function:old_texts, function:guide_groups, function:this_is_right, function:guide_checked
+# consumes: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/old_words.py, libs/utils/src/utils/recipe_guide.py, libs/utils/src/utils/place_names.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/durable_io.py, app/blueprint/screen_model.py (ScreenModel), app/blueprint/words.py, app/shared/catalogues.py
 # consumed_by: app/blueprint/used_panel.py, app/tests/test_blueprint_used_lists.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
@@ -20,15 +20,17 @@ from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
 from app.blueprint import words
+from app.shared.catalogues import action_schemas
 from utils import recipe_tiers
 from utils.old_words import Finding, old_words, recipe_mark
 from utils.place_names import place_name
 from utils.recipe_edit import EditRefused
 from utils.recipe_guide import find_guide, read_guide
-from utils.recipe_uses import RecipeUses, Use
+from utils.recipe_uses import RecipeUses, Use, whole_table_actions
 
 STATE_FILE = "old_words.json"           # in the folder of the session, beside the recipe and the journal
 _PLACES_WITH_STEPS = ("table", "fields", "join", "tier")
+GROUPED_FROM = 6                        # PROVISIONAL: this many guide sentences for one word, and more, are shown as one closed line with their number
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,7 @@ class OldTexts:
 
 
 def _uses(model) -> RecipeUses:
-    return model._kept("uses", lambda: RecipeUses(model.raw() or {}))
+    return model._kept("uses", lambda: RecipeUses(model.raw() or {}, whole_table_actions(action_schemas())))
 
 
 def _node_of(model, sel) -> str:
@@ -137,16 +139,25 @@ def column_choices(model, sel) -> Tuple[str, ...]:
     return tuple(names)
 
 
-def column_count(model, sel, name: str) -> Tuple[int, bool]:
-    """(in how many places the column is used, whether the app could follow all of it)."""
+def counted(uses: int, places: int, at_least: bool = False) -> str:
+    """"7 uses in 4 places": the one form of both counts of the panel."""
+    text = words.COUNT.format(uses=uses, u="use" if uses == 1 else "uses", places=places, p="place" if places == 1 else "places")
+    return words.AT_LEAST.format(count=text) if at_least else text
+
+
+def column_count(model, sel, name: str) -> Tuple[int, int, bool]:
+    """(how often the column is used, in how many places, whether the app could follow all of it)."""
     found = _uses(model).column(_column_node(model, sel), name)
-    return len({u.node for u in found.uses}), not found.cannot_follow
+    return len(found.uses), len({u.node for u in found.uses}), not found.cannot_follow
+
+
+def _step_of(model, use: Use) -> str:
+    where = _title(model, use.node)
+    return f"{where}, step {use.step} ({use.action})" if use.step is not None else where
 
 
 def _use_text(model, use: Use, asked: str) -> str:
-    where = _title(model, use.node)
-    if use.step is not None:
-        where += f", step {use.step} ({use.action})"
+    where = _step_of(model, use)
     said = [words.HOW_A_COLUMN_IS_USED[use.how]]
     if use.name != asked:
         said.append(f"called {use.name} there")
@@ -156,11 +167,16 @@ def _use_text(model, use: Use, asked: str) -> str:
     return f"{where}: {', '.join(said)}" if said else where
 
 
-def column_uses_view(model, sel, name: str) -> Tuple[str, Tuple[Line, ...], Tuple[str, ...]]:
-    """(the head line "Used in N places", one line per use, what the app could not follow) of one column of the selected place."""
+def made_lines(model, sel, name: str) -> Tuple[Line, ...]:
+    """"Made in ..." for each step that makes the column: said beside the list and not counted as a use."""
     found = _uses(model).column(_column_node(model, sel), name)
-    count = len({u.node for u in found.uses})
-    head = (words.USED_AT_LEAST if found.cannot_follow else words.USED_IN).format(n=count, places="place" if count == 1 else "places")
+    return tuple(Line(words.MADE_IN.format(where=_step_of(model, u)), _tree_key(model, u.node)) for u in found.made)
+
+
+def column_uses_view(model, sel, name: str) -> Tuple[str, Tuple[Line, ...], Tuple[str, ...]]:
+    """(the head line "N uses in M places", one line per use, what the app could not follow) of one column of the selected place."""
+    found = _uses(model).column(_column_node(model, sel), name)
+    head = counted(len(found.uses), len({u.node for u in found.uses}), bool(found.cannot_follow))
     return head, tuple(Line(_use_text(model, u, name), _tree_key(model, u.node)) for u in found.uses), found.cannot_follow
 
 
@@ -198,20 +214,37 @@ def _found(model) -> Tuple[Tuple[Finding, ...], str, str, str]:
     """(every finding, the mark of the recipe now, the mark of the oldest earlier one, the guide): kept until a file of the recipe changes."""
     def make():
         earlier = model.session.earlier_recipes()
-        current = model.raw() or {}
+        if not earlier:
+            return (), "", "", ""            # nothing was changed: nothing can be old
+        current = model.raw()
         guide = _guide(model)
-        return old_words(earlier, current, guide), recipe_mark(current), recipe_mark(earlier[0]) if earlier else "", guide
+        read = model.__dict__.setdefault("_old_words_read", {})           # what old_words read of each earlier state, which never changes
+        return old_words(earlier, current, guide, read), recipe_mark(current), recipe_mark(earlier[0]), guide
     return model._kept("old_texts", make)
 
 
 def _where(model, finding: Finding) -> str:
     if finding.node == "guide":
-        return f"Guide, {finding.field}" if finding.field else "Guide"
+        where = f"Guide, {finding.field}" if finding.field else "Guide"
+        return words.GUIDE_LINE.format(where=where, line=finding.line)
     return f"{_title(model, finding.node)}, {finding.field}"
 
 
+def guide_groups(texts: Tuple[OldText, ...]) -> Tuple[Tuple[OldText, ...], Tuple[Tuple[str, Tuple[OldText, ...]], ...]]:
+    """(the texts shown one by one, the groups shown closed): the guide sentences of a word that has `GROUPED_FROM` of them or more (a column whose name is an ordinary word) go in one closed
+    line with their number. Nothing is left out: opening the line shows every sentence."""
+    said: dict = {}
+    for text in texts:
+        if text.in_guide:
+            said.setdefault(text.word, []).append(text)
+    grouped = {word: tuple(found) for word, found in said.items() if len(found) >= GROUPED_FROM}
+    return tuple(t for t in texts if not (t.in_guide and t.word in grouped)), tuple(grouped.items())
+
+
 def old_texts(model) -> OldTexts:
-    """The texts that may be old and are not yet said to be right, and whether the recipe changed since the guide was checked."""
+    """The texts that may be old and are not yet said to be right, and whether the recipe changed since the guide was checked. A recipe that does not read now cannot be compared."""
+    if not isinstance(model.raw(), dict) or model.read_problems():
+        return OldTexts(problem=words.OLD_UNREADABLE.format(why=words.RECIPE_DOES_NOT_READ))
     try:
         findings, mark, first, guide = _found(model)
     except (EditRefused, OSError) as error:

@@ -1456,8 +1456,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         body = []
         for r in rows:
             k = _key(r["name"])
-            count, complete = used_lists.column_count(m, sel, r["name"])
-            used = f"used in {count}{'' if complete else ' or more'} {'place' if count == 1 and complete else 'places'}"
+            uses, places, complete = used_lists.column_count(m, sel, r["name"])
+            used = used_lists.counted(uses, places) + ("" if complete else " or more")
             body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else ""), ui.br(),
                                               ui.tags.button(used, type="button", class_="spv-bp-btn", onclick=_click(ns("used_field"), r["name"]))),
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),

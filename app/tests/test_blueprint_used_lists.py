@@ -15,8 +15,11 @@ import pytest
 from app.blueprint import used_lists
 from app.blueprint.screen_model import ScreenModel
 from app.blueprint.settings import BlueprintSettings
+from app.shared.catalogues import action_schemas
+from blueprint_arch import draft_session
 from blueprint_arch.draft_session import DraftStore
 from utils.recipe_edit import SetValue
+from utils.recipe_uses import RecipeUses, whole_table_actions
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
@@ -76,16 +79,17 @@ def test_the_recipe_files_are_not_written_by_the_lists(model):
     found = used_lists.old_texts(model)
     used_lists.this_is_right(model, found.texts[0].key)
     assert before == {p: p.read_bytes() for p in model.session.recipe_folder.rglob("*") if p.is_file()}
-    assert not list(model.session.folder.glob("earlier-*"))
+    assert not list(model.session.folder.glob("earlier*"))
 
 
 def test_a_column_of_a_place_is_listed_with_the_line_of_the_tree_it_opens(model):
     sel = model.selection("table:ResFinder")
     assert "identity" in used_lists.column_choices(model, sel)
     head, lines, notes = used_lists.column_uses_view(model, sel, "identity")
-    assert head.startswith("Used in ") and not notes
+    assert re.fullmatch(r"\d+ uses? in \d+ places?", head) and not notes
     assert any("in a formula" in line.text and line.key == "tier:schema:ResFinder:tier1" for line in lines)
-    assert used_lists.column_count(model, model.selection("fields:ResFinder"), "identity")[0] >= 1
+    uses, places, complete = used_lists.column_count(model, model.selection("fields:ResFinder"), "identity")
+    assert complete and uses >= places >= 1 and head == used_lists.counted(uses, places) and uses == len(lines)
     readers, figures, problem = used_lists.place_lines(model, model.selection("tier:schema:ResFinder:tier1"))
     assert readers and figures and not problem
     assert all(line.key for line in readers + figures)
@@ -100,3 +104,61 @@ def test_home_does_not_read_these_lists():
     users = [str(f.relative_to(ROOT)) for f in files for word in ("recipe_uses", "old_words", "used_lists")
              if any(f"import {word}" in line or f"{word} import" in line for line in f.read_text(encoding="utf-8").splitlines())]
     assert not users
+
+
+def test_each_earlier_state_is_read_once(model, monkeypatch):
+    reads = []
+    real = draft_session.load_recipe
+    monkeypatch.setattr(draft_session, "load_recipe", lambda path, **kw: (reads.append(Path(path)), real(path, **kw))[1])
+
+    def earlier_reads():
+        return len([p for p in reads if "earlier-states" in p.parts])
+
+    steps = _steps(model)
+    index, name, formula = next((i, n, f) for i, s in enumerate(steps) for n, f in (s.get("named_exprs") or {}).items() if "> 90" in f)
+    for change in range(1, 6):
+        model.session.apply(SetValue(LIMIT + (index, "named_exprs", name), formula.replace("> 90", f"> {90 + change}")))
+        used_lists.old_texts(model)
+        assert earlier_reads() == change                     # one more change, one more read
+    used_lists.old_texts(model)
+    model.session.undo()
+    used_lists.old_texts(model)
+    assert earlier_reads() == 5                              # nothing new to read after a redraw or an undo
+
+    reopened = ScreenModel(model.session.__class__(model.session.folder), model.settings)          # the session opened again, as after the app was stopped
+    found = used_lists.old_texts(reopened)
+    assert earlier_reads() == 5 and found.texts
+    assert [s for s in reopened.session.earlier_recipes()] == [s for s in model.session.earlier_recipes()]
+
+def test_the_earlier_states_read_back_as_they_were_written(model):
+    steps = _steps(model)
+    index, name, formula = next((i, n, f) for i, s in enumerate(steps) for n, f in (s.get("named_exprs") or {}).items() if "> 90" in f)
+    for limit in (91, 92, 93):                               # the files have the same size each time
+        model.session.apply(SetValue(LIMIT + (index, "named_exprs", name), formula.replace("> 90", f"> {limit}")))
+    said = [state["data_schemas"]["ResFinder"]["tier1"]["steps"][index]["named_exprs"][name] for state in model.session.earlier_recipes()]
+    assert said == [formula.replace("> 90", f"> {limit}") for limit in (90, 91, 92)]
+
+
+def test_a_recipe_that_does_not_read_has_no_list_and_says_so(model):
+    _raise_limit(model)
+    model.session.recipe_file.write_text("info: [\n", encoding="utf-8")
+    broken = ScreenModel(model.session.__class__(model.session.folder), model.settings)
+    found = used_lists.old_texts(broken)
+    assert not found.texts and "cannot be made" in found.problem
+
+
+def test_every_summary_of_the_whole_table_in_the_registry_is_listed():
+    summaries = whole_table_actions(action_schemas())
+    assert {"polars_sum", "polars_mean", "polars_max"} <= summaries and "polars_group_by" not in summaries
+    for action in summaries:
+        raw = {"data_schemas": {"a": {"input_fields": {"gene": {"type": "String"}}, "tier1": {"steps": [{"action": action}]}}}}
+        uses = RecipeUses(raw, summaries).column("DS:a", "gene")
+        assert [u.how for u in uses.uses] == ["all"], action
+
+
+def test_many_guide_sentences_of_one_word_are_closed_under_one_line_and_none_is_left_out():
+    texts = tuple(used_lists.OldText("Guide", f"s{i}", "gene", f"g{i}", "", True) for i in range(used_lists.GROUPED_FROM)) + (
+        used_lists.OldText("Guide", "t", "90", "h", "", True), used_lists.OldText("T1", "u", "gene", "i", "tier:x", False))
+    shown, grouped = used_lists.guide_groups(texts)
+    assert [t.key for t in shown] == ["h", "i"]
+    assert [(word, len(held)) for word, held in grouped] == [("gene", used_lists.GROUPED_FROM)]

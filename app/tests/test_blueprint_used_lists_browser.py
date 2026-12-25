@@ -8,6 +8,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # @end_deps
 """
 import shutil
+import re
 from pathlib import Path
 
 import pytest
@@ -72,7 +73,7 @@ def test_where_a_column_is_used_is_listed_and_a_line_opens_the_place(used_page: 
     page.select_option("#bp-used_column", "identity")
     listing = page.locator("#bp-used_column_list")
     expect(listing).to_contain_text("in a formula", timeout=30000)
-    expect(listing).to_contain_text("Used in ")
+    expect(listing).to_contain_text(re.compile(r"\d+ uses? in \d+ places?"))
     listing.locator("button:has-text('in a formula')").first.click()
     _wait(page)
     expect(page.locator("#bp-right_view h5").first).to_contain_text("Tier 1", timeout=30000)
@@ -84,7 +85,7 @@ def test_a_field_says_how_often_it_is_used_and_undo_takes_the_old_texts_away(use
     page.locator("[onclick*='\"fields:ResFinder\"']").first.click()
     _wait(page)
     row = page.locator("#bp-fields_table tr", has_text="identity")
-    row.locator("button:has-text('used in')").click(timeout=30000)
+    row.locator("button:has-text(' in ')").click(timeout=30000)
     _wait(page)
     expect(page.locator("#bp-used_column")).to_have_value("identity")
     expect(page.locator("#bp-used_column_list")).to_contain_text("in a formula", timeout=30000)

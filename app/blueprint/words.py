@@ -67,8 +67,9 @@ def preview_line(shown: int, total: int) -> str:
 
 # "Used in ..." and "these texts still say ..." (items 536, 537, 553). All PROVISIONAL.
 USED_TITLE = "Where is it used?"
-USED_IN = "Used in {n} {places}."
-USED_AT_LEAST = "Used in {n} {places} that the app could follow. There may be more:"
+COUNT = "{uses} {u} in {places} {p}"
+AT_LEAST = "{count} that the app could follow. There may be more"
+MADE_IN = "Made in {where}."
 PLACE_READ_BY = "Read by:"
 PLACE_FIGURES = "Figures built from it, directly or through other places:"
 PLACE_NOT_READ = "No other place reads it and no figure is built from it."
@@ -78,6 +79,10 @@ HOW_A_COLUMN_IS_USED = {"name": "", "formula": "in a formula", "pattern": "by a 
 OLD_TITLE = "These texts still say what the recipe no longer has"
 OLD_EXPLAIN = "The recipe was changed. Read each text: change it, or say that it is right. Nothing is changed for you."
 OLD_SAYS = "says {word}"
+OLD_NOT_SEARCHED = "Not searched: a one-digit number in the guide, and a name or category that still stands somewhere else in the recipe."
+GUIDE_LINE = "{where}, line {line} of the guide file"
+GUIDE_GROUP = "{word}: {n} sentences of the guide"
+RECIPE_DOES_NOT_READ = "the recipe does not read as it is now"
 OLD_OPEN = "Open"
 OLD_RIGHT = "This is right"
 GUIDE_CHANGED = "The recipe changed since you last checked the guide."
