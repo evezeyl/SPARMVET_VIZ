@@ -1421,6 +1421,8 @@ READING, flagged (she is told): coordinator 49 follows from 505. Nothing is buil
 
 **543 (2026-12-25) Figure remarks, where the recipe writer puts them (coordinator 88, choice 1).** Her answer: A, a new key `remarks` on the figure, a list of short sentences.
 
+**544 (2026-12-25) Figure remarks, texts that explain colours (coordinator 88, choice 2).** Her answer: A, the colours get a legend inside the picture. She sees the figures afterwards.
+
 
 
 
