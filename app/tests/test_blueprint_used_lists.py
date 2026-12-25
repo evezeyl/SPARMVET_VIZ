@@ -2,11 +2,12 @@
 
 # @deps
 # provides: —
-# consumes: app/blueprint/used_lists.py, app/blueprint/screen_model.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/modules/audit_tiers.py, app/handlers/audit_stack.py, app/blueprint/used_lists.py, app/blueprint/screen_model.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: —
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
+import ast
 import re
 from pathlib import Path
 
@@ -95,15 +96,62 @@ def test_a_column_of_a_place_is_listed_with_the_line_of_the_tree_it_opens(model)
     assert all(line.key for line in readers + figures)
 
 
+# The one exception to the guard below. It is for the WORDS of a step, never for a judgement: the right panel of Audit mode says "Makes x" or "Changes x",
+# which needs the column names before the step, and `RecipeUses.step_facts` is where they are told. The two tests after the guard hold what it rests on.
+_WORDS_ONLY = ("app/modules/audit_tiers.py", "recipe_uses")
+_LINE_MAKERS = {"recipe_lines", "file_audit_lines", "_facts_of"}      # the functions of audit_tiers that reach those names
+
+
 def test_home_does_not_read_these_lists():
     """HOME's judgement of a drop stays as it is (item 284.7, D-1640): nothing of this reading reaches it."""
     places = [ROOT / "app" / "handlers", ROOT / "app" / "modules", ROOT / "app" / "shared", ROOT / "libs" / "utils" / "src" / "utils" / "lineage_walk.py",
               ROOT / "libs" / "utils" / "src" / "utils" / "key_drop.py", ROOT / "libs" / "utils" / "src" / "utils" / "step_effects.py"]
     files = [f for p in places for f in (p.rglob("*.py") if p.is_dir() else [p])]
     assert len(files) > 20
-    users = [str(f.relative_to(ROOT)) for f in files for word in ("recipe_uses", "old_words", "used_lists")
+    users = [(str(f.relative_to(ROOT)), word) for f in files for word in ("recipe_uses", "old_words", "used_lists")
              if any(f"import {word}" in line or f"{word} import" in line for line in f.read_text(encoding="utf-8").splitlines())]
-    assert not users
+    assert users == [_WORDS_ONLY]
+
+
+def test_the_exception_takes_only_the_names_before_a_step():
+    """audit_tiers imports the class alone, and asks an object of it for `step_facts` (and for its graph, to find the place): no used list."""
+    tree = ast.parse((ROOT / _WORDS_ONLY[0]).read_text(encoding="utf-8"))
+    imported = [(n.module, a.name, a.asname) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names if "recipe_uses" in f"{n.module}.{a.name}"]
+    assert imported == [("utils.recipe_uses", "RecipeUses", None)]
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "RecipeUses"]
+    bound = [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and n.value in calls]
+    mentions = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == "RecipeUses"]
+    assert len(calls) == len(bound) == len(mentions), "every object of the class is kept under a name, and the class is not handed on"
+    names = {t.id for n in bound for t in n.targets}
+    asked = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in names}
+    assert asked == {"graph", "step_facts"}
+    loads = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in names and isinstance(n.ctx, ast.Load)]
+    assert len(loads) == sum(isinstance(n, ast.Attribute) and n.value in loads for n in ast.walk(tree)), "the object is not handed on"
+
+
+def test_no_function_that_judges_takes_the_lines_made_with_those_names():
+    """Only the drawing of the right panel asks audit_tiers for the lines: a function that judges a step or a drop would have to be named here first."""
+    users = set()
+    for path in [*(ROOT / "app").rglob("*.py"), *ROOT.glob("libs/*/src/**/*.py")]:
+        relative = str(path.relative_to(ROOT))
+        if relative.startswith("app/tests/"):
+            continue
+
+        def visit(node, inside):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                inside = node.name
+            name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
+            if name in _LINE_MAKERS:
+                users.add((relative, inside, name))
+            if isinstance(node, ast.ImportFrom):
+                users.update((relative, "import", a.name) for a in node.names if a.name in _LINE_MAKERS)
+            for child in ast.iter_child_nodes(node):
+                visit(child, inside)
+
+        visit(ast.parse(path.read_text(encoding="utf-8")), "")
+    assert users == {("app/modules/audit_tiers.py", "recipe_lines", "_facts_of"), ("app/modules/audit_tiers.py", "file_audit_lines", "_facts_of"),
+                     ("app/handlers/audit_stack.py", "import", "recipe_lines"), ("app/handlers/audit_stack.py", "import", "file_audit_lines"),
+                     ("app/handlers/audit_stack.py", "_tier_accordion", "recipe_lines"), ("app/handlers/audit_stack.py", "_tier_accordion", "file_audit_lines")}
 
 
 def test_each_earlier_state_is_read_once(model, monkeypatch):
