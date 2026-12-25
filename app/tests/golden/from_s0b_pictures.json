@@ -1243,9 +1243,6 @@
    "rgba_sha256": "d278b56b671c5ad9bf29663826ade8a3d2e3d7f35a0b96acd24a392f5721bb52",
    "width": 960
   },
-  "step_guide_label": {
-   "error": "VisualizationError: Plot 'p', layer 2 (step_guide_label): guide_label cannot work: it passes `labels` to plotnine's guide_legend, which has no such argument. Fix: set the label tex"
-  },
   "step_guide_ncol": {
    "height": 600,
    "rgba_sha256": "500de25340574e2ed28f3ba5e77b9a622dfe8b4cb0645143504bc11415b79e9f",

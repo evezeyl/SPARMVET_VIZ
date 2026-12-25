@@ -4,7 +4,8 @@
 //
 // The window is the browser's own <dialog id="recipe_guide_window"> (a static element of the page shell, so no redraw of an output removes it), opened with show(), not showModal():
 // the page behind stays usable. A non-modal dialog does not close on Escape by itself and has no handle, so this script adds: drag by the title bar, arrow keys on the title bar move it,
-// Escape (while the focus is inside) closes it, the focus goes into it when it opens and back to the button that opened it when it closes. The position lives in the browser only.
+// Escape (while the focus is inside) closes it, the focus goes into it when it opens and back to the button that opened it when it closes (if that button was drawn again: to the button of what the window shows,
+// "?Recipe" or "?Recipe guide"). The position lives in the browser only.
 // Under NARROW px wide the button is hidden by the CSS and the folding panel is the way to read the guide; the guard here is a second net.
 (function () {
   if (window.__spvGuideWindow) return;
@@ -32,12 +33,16 @@
     var title = dlg.querySelector(".spv-guide-win-title");
     if (title) title.focus();
   }
+  // the button of the line that is on screen: the one of the left panel, or its copy on the centre while that panel is folded (display: none takes the other out of the layout)
+  function lineButton(id) {
+    return [id, id + "_folded"].map(function (i) { return document.getElementById(i); }).find(function (b) { return b && b.getClientRects().length > 0; });
+  }
   function close(giveBack) {
     var dlg = win();
     if (!dlg || !dlg.open) return;
     dlg.close();
     if (giveBack === false) return;
-    var back = opener && document.body.contains(opener) ? opener : document.getElementById("btn_recipe_guide");
+    var back = opener && document.body.contains(opener) ? opener : lineButton(dlg.querySelector(".spv-recipe-text") ? "btn_recipe_text" : "btn_recipe_guide");
     if (back) back.focus();
     opener = null;
   }

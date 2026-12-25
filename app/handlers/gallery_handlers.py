@@ -39,6 +39,7 @@ from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES,
                                          external_links_new_tab, matching_examples, read_listing)
 from app.shared.safe_markdown import plain_markdown_html
 from utils.strict_yaml import load_no_shortcuts
+from app.shared.recipe_text_view import recipe_text_ui
 from viz_gallery.taxonomy import display_axes
 
 
@@ -230,16 +231,16 @@ def define_server(input, output, session, *,
         return None
 
     @output
-    @render.text
+    @render.ui
     def gallery_yaml_preview():
         meta = _gallery_active_metadata()
         if not meta:
-            return "Select an example"
+            return recipe_text_ui("Select an example")
         recipe_path = _example_dir() / "data_analysis_recipe.yaml"
         if recipe_path.exists():
             with open(recipe_path, "r", encoding="utf-8") as f:
-                return f.read()
-        return "Source YAML not found"
+                return recipe_text_ui(f.read())
+        return recipe_text_ui("Source YAML not found")
 
     @output
     @render.ui

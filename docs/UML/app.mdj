@@ -13061,7 +13061,7 @@
 											"top": 186,
 											"width": 308,
 											"height": 13,
-											"text": "?Recipe button: opens the recipe guide",
+											"text": "?Recipe guide button: opens the recipe guide",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -13891,8 +13891,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13912,8 +13912,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
 						}
 					]
 				},
@@ -27095,7 +27095,7 @@
 											"top": 186,
 											"width": 308,
 											"height": 13,
-											"text": "?Recipe button: opens the recipe guide",
+											"text": "?Recipe guide button: opens the recipe guide",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27868,8 +27868,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -27889,8 +27889,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
 						}
 					]
 				},
@@ -29438,7 +29438,7 @@
 											"top": 186,
 											"width": 308,
 											"height": 13,
-											"text": "?Recipe button: opens the recipe guide",
+											"text": "?Recipe guide button: opens the recipe guide",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -30421,8 +30421,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30442,8 +30442,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
 						}
 					]
 				},

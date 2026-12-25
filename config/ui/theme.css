@@ -48,6 +48,7 @@
  *  48. TEST_LAB screen: the menu of tools, the open tool and the decisions (TL9a, TL9b)
  *  49. HOME long names, cut after two lines with the full name on hover (D-1700)
  *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
+ *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1550,7 +1551,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 /* The button above the Info panel of the left panel, the card in the right panel, and the same page in the pop-up. The text is the author's: headings stay inside the type scale; wide tables scroll. */
 .spv-guide-entry { margin: 4px 0 6px 0; }
 .btn.spv-guide-btn { border: 1px solid #dee2e6; background: #ffffff; color: #345beb; border-radius: 6px; font-size: 0.75rem; font-weight: 600; padding: 3px 10px; }
-.spv-guide-entry .btn.spv-guide-btn { font-size: 0.85rem; font-weight: 700; }
+.spv-guide-entry .btn.spv-guide-btn { font-size: 0.75rem; font-weight: 700; padding: 3px 6px; white-space: nowrap; flex: 1 1 auto; }
+.spv-recipe-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .btn.spv-guide-btn:hover, .btn.spv-guide-btn:focus-visible { background: #ffffff; color: #345beb; outline: 2px solid #345beb; }
 .spv-guide-status { font-size: 0.75rem; color: #1a1a1a; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; margin-top: 4px; padding: 2px 6px; }
 .spv-guide-card { flex: 0 0 auto; }
@@ -1659,3 +1661,11 @@ html.spv-tl-checking-on .spv-tl-checking { display: block; }
 
 /* ── 50. TEST_LAB's right panel in a setup whose HOME has none (D-1888; layout only): no button to open it in the other user spaces. ──── */
 body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab"])) [aria-controls="audit_sidebar"] { display: none !important; }
+
+/* ── 51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a, 1b, 2, 3a) ──── */
+/* the second line of the buttons, at the top of the centre column: only while the left panel is folded */
+.spv-recipe-line-folded { display: none; }
+.bslib-sidebar-layout.sidebar-collapsed:has(> #nav_sidebar) .spv-recipe-line-folded { display: block; }
+.spv-recipe-line-folded .spv-guide-entry { max-width: 340px; margin-left: 40px; }      /* clear of the button that opens the left panel again */
+.spv-recipe-text { font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.spv-recipe-text:focus-visible { outline: 2px solid #345beb; }

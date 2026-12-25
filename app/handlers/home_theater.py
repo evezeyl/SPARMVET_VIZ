@@ -41,7 +41,7 @@ from __future__ import annotations
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
-# consumes: app/handlers/recipe_guide_handlers.py (guide_button_ui above the Info panel; define_recipe_guide_server: the guide of the recipe, D-1635, D-1658)
+# consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_line_ui above the Info panel; define_recipe_guide_server: the recipe and its guide, D-1635, items 638, 639)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385, and the guide of the recipe, D-1655; HOME, BLUEPRINT: the nav values)
 # consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
 # consumes: app/shared/notices.py (alert_row, lines_of_space: each user space shows only its own Alerts lines, D-1412; a BLUEPRINT line is a button that opens the place that fixes it, D-1407)
@@ -116,7 +116,7 @@ from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
 from app.modules.orchestrator_helpers import accordion_open
-from app.handlers.recipe_guide_handlers import define_recipe_guide_server, guide_button_ui
+from app.handlers.recipe_guide_handlers import define_recipe_guide_server
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
@@ -2335,7 +2335,7 @@ def define_server(input, output, session, *,
     # user opened by hand stays as she left it until the mode or the user space changes. Where the panel is not in the page (ADR-044) there
     # is nothing to drive.
     _right_panel_sent = {"open": None}
-    _guide_open = reactive.Value(False)      # the guide of the recipe stands in the right panel (recipe_guide_handlers.py sets it)
+    _guide_open = reactive.Value("")      # what of the recipe stands in the right panel: its guide, the recipe, or nothing (recipe_guide_handlers.py sets it)
 
     @reactive.Effect
     def _drive_right_panel():
@@ -3468,8 +3468,8 @@ def define_server(input, output, session, *,
                 # F-26/Processing Issues: the right sidebar doesn't exist at all in
                 # pipeline-static/pipeline-exploration-simple.
                 ui.output_ui("notification_log_panel_ui") if include_notification_log else ui.div(),
-                # D-1658: the guide of the recipe, above the Info panel and outside the accordion, so that it is there when Info is folded
-                guide_button_ui() if workspace_key == "home" else None,
+                # items 638, 639: "?Recipe" and "?Recipe guide", above the Info panel and outside the accordion, so that they are there when Info is folded
+                ui.output_ui("recipe_line_ui") if workspace_key == "home" else None,
                 ui.accordion(
                     *panels,
                     id="nav_accordion",
