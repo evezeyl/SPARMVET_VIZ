@@ -29,6 +29,8 @@ from typing import Any, Dict, List, Optional
 
 import polars as pl
 from shiny import module, reactive, render, ui
+from shiny.module import ResolvedId
+from shiny.types import SilentException
 
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
@@ -972,14 +974,26 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.extend(lines)
         return ui.div(*out)
 
+    def follow_screen_size() -> None:
+        """Draw again when `render.plot` will: it gives the figure the size and the dpi of the screen and takes the dpi it finds on a figure as the one the author wanted, so a figure handed
+        to it twice grows at every resize on a screen with a scale factor. These are the values it reads; one that is not sent yet is waited for, not asked for."""
+        inputs = session.root_scope().input
+        output = session.ns("plot_figure")
+        for name in (".clientdata_pixelratio", f".clientdata_output_{output}_width", f".clientdata_output_{output}_height"):
+            try:
+                inputs[ResolvedId(name)]()
+            except SilentException:
+                pass
+
     @reactive.calc
     def drawn_plot():
-        """The chosen plot drawn ONCE, for the figure and for its warnings; None when no plot is chosen."""
+        """The chosen plot drawn ONCE per drawing of the screen, for the figure and for its warnings; None when no plot is chosen."""
         rev.get()
         m = model.get()
         pid = _plot_id(shown_sel())
         if m is None or pid is None:
             return None
+        follow_screen_size()
         return m.draw(pid)
 
     @render.plot
