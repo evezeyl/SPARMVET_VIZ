@@ -1665,6 +1665,6 @@ body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab
 /* the second line of the buttons, at the top of the centre column: only while the left panel is folded */
 .spv-recipe-line-folded { display: none; }
 .bslib-sidebar-layout.sidebar-collapsed:has(> #nav_sidebar) .spv-recipe-line-folded { display: block; }
-.spv-recipe-line-folded .spv-guide-entry { max-width: 340px; }
+.spv-recipe-line-folded .spv-guide-entry { max-width: 340px; margin-left: 40px; }      /* clear of the button that opens the left panel again */
 .spv-recipe-text { font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .spv-recipe-text:focus-visible { outline: 2px solid #345beb; }

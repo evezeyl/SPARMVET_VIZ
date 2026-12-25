@@ -94,6 +94,9 @@ def test_the_buttons_in_both_modes_with_compare_and_with_the_left_panel_folded(b
             expect(page.locator(OPEN_LEFT)).to_be_hidden()
             expect(page.locator(FOLDED_LEFT)).to_be_visible()
             expect(page.locator("#recipe_guide_status_folded_ui")).to_contain_text("no guide")
+            # the button that opens the left panel again does not lie on "?Recipe" (waited for: it slides to its place with the panel)
+            page.wait_for_function("""() => { const t = document.querySelector('#nav_sidebar').closest('.bslib-sidebar-layout').querySelector(':scope > .collapse-toggle').getBoundingClientRect();
+                const b = document.querySelector('#btn_recipe_text_folded').getBoundingClientRect(); return b.left >= t.right || b.top >= t.bottom; }""")
             page.locator(FOLDED_LEFT).click()
             expect(card.locator(".spv-recipe-text")).to_be_visible(timeout=60_000)
             page.locator("#btn_recipe_guide_folded").click()
