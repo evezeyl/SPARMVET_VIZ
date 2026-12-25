@@ -107,8 +107,10 @@ _NAMESPACES = ("str", "dt", "list", "arr", "cat", "struct", "name", "bin")
 # A change of type may not go on past a value it cannot read (FOR_EVE item 558, Eve 2026-12-25): `strict=False` turns that value into an empty one and nothing
 # names it. One wording for the step (`polars_cast`, `strict: false`: the recipe check and the engine) and for a formula. PROVISIONAL words.
 LOOSE_CHANGE_WHAT = "a value that cannot be converted would become empty, and nothing would say so"
-LOOSE_CHANGE_FIX = ("leave strict out. A word that means an empty value (such as n/a) is written in null_values of its column in input_fields; "
-                    "another known value is rewritten in a step before the change of type")
+LOOSE_CHANGE_FIX = ("leave strict out. A word that means an empty value (such as n/a) is added to null_values of its column in input_fields, together "
+                    "with the other words that mean empty there (the list of a column takes the place of the list of the table); another known value is rewritten "
+                    "in a step before the change of type")
+
 # The methods of a formula that change the type of a value and take `strict`.
 _TYPE_CHANGES = ("cast", "strptime", "to_date", "to_datetime", "to_time", "to_integer", "decode")
 
@@ -137,6 +139,15 @@ def _takes_a_function(member) -> bool:
     parameters = _parameters(member) or []
     return any("Callable" in str(p.annotation) or "Callable" in repr(p.annotation) for p in parameters)
 
+
+# Members that turn a text into a number by themselves and give an empty value for a text that is no number, without a word (RAN, polars 1.x, 2026-12-25).
+# The same fault as `strict=False` (item 558): refused on a text, which takes the column types to be seen (`_text_read_as_number`).
+_NUMBER_FROM_TEXT = frozenset({"sqrt", "cbrt", "exp", "log", "log10", "log1p", "pct_change", "cut", "qcut", "ewm_mean", "ewm_std", "ewm_var", "ewm_mean_by",
+                               *(f"rolling_{kind}{by}" for kind in ("mean", "median", "quantile", "std", "var") for by in ("", "_by"))})
+# `dt.epoch` and `dt.timestamp` of a text give an empty value in every row.
+_NUMBER_FROM_TEXT_DT = frozenset({"epoch", "timestamp"})
+# What `ambiguous` and `non_existent` of a time zone may say: every other value can empty a time that the clock shows twice or never.
+_TIME_CHOICES = {"ambiguous": ("raise", "earliest", "latest"), "non_existent": ("raise",)}
 
 # A parameter typed as one of these hands the member a file, a stream or raw bytes.
 _OUTSIDE_TYPES = re.compile(r"\b(Path|PathLike|IO|IOBase|BytesIO|RawIOBase|BufferedIOBase|bytes|bytearray|memoryview)\b")
@@ -182,6 +193,10 @@ REFUSED_BY_NAME = {
     ("expr", "shuffle"): RANDOM_REFUSAL,
     ("expr", "sample"): RANDOM_REFUSAL,
     ("list", "sample"): RANDOM_REFUSAL,
+    # Item 558: each goes on past a value it cannot read or hold, without a word
+    ("str", "to_decimal"): "makes a text that is no number an empty value, with nothing said, so it is not allowed",
+    ("dt", "cast_time_unit"): ("gives another date, with nothing said, for a date that the new unit cannot hold (the year 3000 in nanoseconds becomes "
+                               "1830), so it is not allowed"),
 }
 
 # A "Suggestion: ..." for a member of REFUSED_BY_NAME that has a correct alternative (the others keep the default fix).
@@ -191,6 +206,9 @@ REFUSED_BY_NAME_SUGGESTION = {
     ("expr", "shuffle"): RANDOM_SUGGESTION,
     ("expr", "sample"): RANDOM_SUGGESTION,
     ("list", "sample"): RANDOM_SUGGESTION,
+    ("str", "to_decimal"): ("Suggestion: write .cast(pl.Decimal(10, 2)), with the digits you need: it stops on a text that is no number, and it rounds the "
+                            "decimals beyond the number you write"),
+    ("dt", "cast_time_unit"): "Suggestion: write .cast(pl.Datetime('ms')) (or 'us', 'ns'): it stops on a date that the unit cannot hold",
 }
 
 
@@ -486,6 +504,20 @@ class _Checker:
         self.refuse(f"{name} cannot be used here")
         return "value"
 
+    def _check_time_choices(self, node: ast.Call) -> None:
+        for keyword in node.keywords:
+            allowed = _TIME_CHOICES.get(keyword.arg)
+            if allowed and not (isinstance(keyword.value, ast.Constant) and keyword.value.value in allowed):
+                self.refuse(f"{keyword.arg} is not one of {', '.join(map(repr, allowed))}: a time that the clock of the zone shows twice or never could "
+                            "become empty, and nothing would say so",
+                            "write ambiguous='earliest' or 'latest' for a time the clock shows twice, or leave it out; the step then stops and names the time")
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr in _NUMBER_FROM_TEXT_DT:
+            unit = _argument(node, "time_unit", 0)
+            if isinstance(unit, ast.Constant) and unit.value == "ns":
+                self.refuse(f"dt.{func.attr}('ns') makes a date that nanoseconds cannot hold (before 1677 or after 2262) an empty value, and nothing says so",
+                            f"write .cast(pl.Datetime('ns')).cast(pl.Int64), which stops on such a date, or dt.{func.attr}('us')")
+
     def visit_Call(self, node: ast.Call) -> str:
         kind = self.visit(node.func)
         for arg in node.args:
@@ -502,6 +534,7 @@ class _Checker:
             if keyword.arg == "strict" and isinstance(node.func, ast.Attribute) and node.func.attr in _TYPE_CHANGES \
                     and not (isinstance(keyword.value, ast.Constant) and keyword.value.value is True):
                 self.refuse(f"strict in {node.func.attr} is not True: {LOOSE_CHANGE_WHAT}", LOOSE_CHANGE_FIX)
+        self._check_time_choices(node)
         self._check_inner_value_call(kind, node)
         self._check_random_rank(kind, node)
         if kind == "dtype":
@@ -811,8 +844,26 @@ def _is_array_eval(call: ast.Call) -> bool:
     return isinstance(func, ast.Attribute) and func.attr == "eval" and isinstance(func.value, ast.Attribute) and func.value.attr == "arr"
 
 
+def _text_read_as_number(call: ast.Call, schema) -> List[str]:
+    """A member that reads numbers, called on a text: the texts that are no number would become empty. Not judged when the type cannot be told."""
+    name, receiver = call.func.attr, call.func.value
+    if name in _NUMBER_FROM_TEXT_DT:
+        if not (isinstance(receiver, ast.Attribute) and receiver.attr == "dt"):
+            return []
+        receiver = receiver.value
+    types, _missing = _resolved_types(receiver, schema)
+    if not types or not any(dtype in (pl.String, pl.Categorical) or isinstance(dtype, pl.Enum) for dtype in types):
+        return []
+    what, fix = ((f"dt.{name} is called on a text, which gives an empty value in every row", "read the date from the text first, with its format "
+                  "(str.to_date('%d/%m/%Y'))") if name in _NUMBER_FROM_TEXT_DT else
+                 (f"{name} is called on a text: a text that is no number would become empty, and nothing would say so",
+                  "write .cast(pl.Float64) before it, which stops on a text that is no number"))
+    return [f"{what}." + _fix(fix)]
+
+
 def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]:
-    """`cast(<date type>)` of a value that is text (and `return_dtype=<date type>` with a text written in the call). `complete` says that `schema` is the whole
+    """`cast(<date type>)` of a value that is text (and `return_dtype=<date type>` with a text written in the call), and a member that reads numbers called on
+    a text (`_text_read_as_number`). `complete` says that `schema` is the whole
     table (the run): a type that still cannot be told is then refused; with a part of the table (the recipe check) it is left to the run."""
     found = []
     in_array = {id(node) for call in ast.walk(tree) if isinstance(call, ast.Call) and _is_array_eval(call) for argument in call.args for node in ast.walk(argument)}
@@ -822,6 +873,9 @@ def _cast_problems(tree: ast.Expression, schema, *, complete: bool) -> List[str]
             if any(isinstance(n, ast.Constant) and isinstance(n.value, str) for a in (*call.args, *(k.value for k in call.keywords if k.arg != "return_dtype"))
                    for n in ast.walk(a)):
                 found.append(text_cast_message(f"{call.func.attr} with return_dtype", _date_types_in(given)[0]))
+            continue
+        if call.func.attr in _NUMBER_FROM_TEXT or call.func.attr in _NUMBER_FROM_TEXT_DT:
+            found.extend(_text_read_as_number(call, schema))
             continue
         if call.func.attr != "cast":
             continue
