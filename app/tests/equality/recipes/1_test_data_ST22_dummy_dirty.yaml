@@ -1178,10 +1178,13 @@ analysis_groups:
           params: {}
         - name: step_theme_custom
           params:
+            plot_title_position: plot
+            plot_caption_position: plot
             plot_caption:
               name: element_text
               params:
-                linespacing: 1.7
+                linespacing: 1.2
+                ha: left
             axis_text_x:
               name: element_text
               params:
@@ -1193,6 +1196,11 @@ analysis_groups:
         - name: modif_scale_y_continuous
           params:
             breaks_integer: true
+            expand:
+            - 0
+            - 0
+            - 0.05
+            - 0
         - name: plotnine_labs
           params:
             title: Predicted multidrug resistance (from genes) by Country
@@ -1200,11 +1208,15 @@ analysis_groups:
 
               (rule adapted from Magiorakos et al. 2012; no susceptibility test was done).
 
-              Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.
+              Sulfonamides + trimethoprim = one category, counted only with genes against both.
+
+              Streptomycin and spectinomycin count.
 
               Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.
 
-              n: the samples in the table behind the figure. A sample with no reported gene counts as No. Groups are not ranked.'
+              n: the samples in the table behind the figure. A sample with no reported gene counts as No.
+
+              Groups are not ranked.'
             x: Country
             y: Number of samples
             fill: Predicted MDR
@@ -1222,10 +1234,13 @@ analysis_groups:
           params: {}
         - name: step_theme_custom
           params:
+            plot_title_position: plot
+            plot_caption_position: plot
             plot_caption:
               name: element_text
               params:
-                linespacing: 1.7
+                linespacing: 1.2
+                ha: left
             axis_text_x:
               name: element_text
               params:
@@ -1234,9 +1249,18 @@ analysis_groups:
                 va: top
                 size: 9
                 linespacing: 1.7
+            axis_text_y:
+              name: element_text
+              params:
+                size: 6.5
         - name: modif_scale_y_continuous
           params:
             breaks_integer: true
+            expand:
+            - 0
+            - 0
+            - 0.05
+            - 0
         - name: plotnine_labs
           params:
             title: Predicted multidrug resistance (from genes) by Source
@@ -1244,11 +1268,15 @@ analysis_groups:
 
               (rule adapted from Magiorakos et al. 2012; no susceptibility test was done).
 
-              Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.
+              Sulfonamides + trimethoprim = one category, counted only with genes against both.
+
+              Streptomycin and spectinomycin count.
 
               Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.
 
-              n: the samples in the table behind the figure. A sample with no reported gene counts as No. Groups are not ranked.'
+              n: the samples in the table behind the figure. A sample with no reported gene counts as No.
+
+              Groups are not ranked.'
             x: Source
             y: Number of samples
             fill: Predicted MDR
@@ -1279,10 +1307,13 @@ analysis_groups:
             size: 7
         - name: step_theme_custom
           params:
+            plot_title_position: plot
+            plot_caption_position: plot
             plot_caption:
               name: element_text
               params:
                 linespacing: 1.7
+                ha: left
         - name: plotnine_scale_y_continuous
           params:
             limits:

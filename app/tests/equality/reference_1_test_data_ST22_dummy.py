@@ -521,9 +521,11 @@ def reference_place(place: str, files: dict[str, Path], null_values: list[str], 
 
 CAPTION = ("Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n"
            "(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\n"
-           "Sulfonamides + trimethoprim = one category, counted only with genes against both. Streptomycin and spectinomycin count.\n"
+           "Sulfonamides + trimethoprim = one category, counted only with genes against both.\n"
+           "Streptomycin and spectinomycin count.\n"
            "Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\n"
-           "n: the samples in the table behind the figure. A sample with no reported gene counts as No. Groups are not ranked.")
+           "n: the samples in the table behind the figure. A sample with no reported gene counts as No.\n"
+           "Groups are not ranked.")
 
 
 def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
