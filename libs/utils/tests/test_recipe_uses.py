@@ -1,0 +1,160 @@
+"""The "used in" list of a column (utils.recipe_uses): formulas, renames, joins, what cannot be followed, and an independent count over every shipped recipe and Gallery example.
+
+# @deps
+# provides: —
+# consumes: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/recipe_loader.py
+# consumed_by: —
+# doc: .claude/design/spaces/BLUEPRINT.md
+# @end_deps
+"""
+import glob
+import re
+from pathlib import Path
+
+import pytest
+
+from utils import recipe_tiers
+from utils.recipe_loader import load_recipe
+from utils.recipe_uses import ALL, FIGURE, FORMULA, KEY, NAME, RecipeUses, WRITTEN, formula_refs
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _recipe(t1, *, other=None, joins=None, plots=None):
+    fields = lambda *names: {n: {"type": "String"} for n in names}
+    data = {"main": {"input_fields": fields("sample", "gene", "identity"), "tier1": {"steps": t1}}}
+    if other:
+        data["ref"] = {"input_fields": fields("name", "gene", "kind"), "tier1": {"steps": other}}
+    raw = {"data_schemas": data}
+    if joins:
+        raw["joins"] = joins
+    if plots:
+        raw["analysis_groups"] = {"g": {"ui_label": "G", "plots": plots}}
+    return raw
+
+
+def _at(uses, node, name):
+    return uses.column(node, name)
+
+
+def test_a_column_read_inside_a_formula_is_listed_and_marked():
+    raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"ok": "pl.col('identity') >= 90"}}])
+    found = _at(RecipeUses(raw), "DS:main", "identity")
+    assert [(u.node, u.step, u.how, u.makes) for u in found.uses] == [("T1:main", 1, FORMULA, ("ok",))]
+    assert not found.cannot_follow
+
+
+def test_formula_refs_tells_values_from_columns():
+    certain, _, everything, _ = formula_refs("pl.when(pl.col('gene') == 'identity').then(pl.col.sample).otherwise(pl.lit('kind'))")
+    assert certain == {"gene", "sample"} and not everything
+    assert formula_refs("pl.all().first()")[2]
+
+
+def test_a_column_is_followed_through_a_rename_into_a_figure():
+    raw = _recipe([{"action": "polars_rename", "mapping": {"gene": "locus"}}],
+                  plots={"p": {"ui_label": "P", "from": "main", "mapping": {"x": "locus"}, "layers": [{"name": "plotnine_geom_bar"}]}})
+    found = _at(RecipeUses(raw), "DS:main", "gene")
+    assert [(u.node, u.how, u.name) for u in found.uses] == [("T1:main", NAME, "gene"), ("P:p", FIGURE, "locus")]
+
+
+def test_a_same_named_column_of_another_table_is_another_column_until_a_join_key_ties_them():
+    other = [{"action": "polars_sort", "by": ["gene"]}]
+    mine = [{"action": "polars_sort", "by": ["sample"]}]
+    assert not _at(RecipeUses(_recipe(mine, other=other)), "DS:main", "gene").uses
+    joins = {"j": {"from": ["main", "ref"], "tier1": {"steps": [
+        {"action": "polars_join", "right_ingredient": "ref", "left_on": ["gene"], "right_on": ["name"], "how": "left"}]}}}
+    found = _at(RecipeUses(_recipe([], other=[{"action": "polars_sort", "by": ["name"]}], joins=joins)), "DS:main", "gene")
+    assert {(u.node, u.how, u.name) for u in found.uses} == {("T1:ref", NAME, "name"), ("T1:j", KEY, "gene"), ("T1:j", KEY, "name")}
+
+
+def test_a_step_that_reads_and_writes_a_column_is_one_line_and_an_overwrite_is_listed():
+    raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"gene": "pl.col('gene').str.strip_chars()"}},
+                   {"action": "polars_with_columns", "named_exprs": {"identity": "pl.lit('x')"}}])
+    uses = RecipeUses(raw)
+    assert [(u.step, u.how) for u in _at(uses, "DS:main", "gene").uses] == [(1, FORMULA)]
+    assert [(u.step, u.how) for u in _at(uses, "DS:main", "identity").uses] == [(2, WRITTEN)]
+
+
+def test_a_step_that_takes_every_column_lists_every_column():
+    raw = _recipe([{"action": "polars_unique", "keep": "first", "maintain_order": True}])
+    assert [u.how for u in _at(RecipeUses(raw), "DS:main", "gene").uses] == [ALL]
+
+
+def test_what_cannot_be_followed_is_said():
+    raw = _recipe([{"action": "polars_pivot", "on": "gene", "values": "identity", "index": ["sample"], "aggregate_function": "first"}])
+    found = _at(RecipeUses(raw), "DS:main", "sample")
+    assert found.cannot_follow and "pivot" in found.cannot_follow[0]
+
+
+def test_a_recipe_that_cannot_be_read_as_places_lists_nothing_and_says_so():
+    uses = RecipeUses({"data_schemas": {"a": {"tier2": {"x": {"from": "nowhere", "steps": []}}}}})
+    assert uses.problem and uses.column("DS:a", "x").cannot_follow == (uses.problem,)
+
+
+# ------------------------------------------------------------------ the independent count
+def _files():
+    found = []
+    for pattern in ("testing/recipes/*.yaml", "testing/recipes/retest/*.yaml", "assets/gallery_data/*/data_analysis_recipe.yaml"):
+        found += [f for f in glob.glob(str(ROOT / pattern)) if not f.endswith(".data.yaml")]
+    return sorted(found)
+
+
+# Keys and values that are not a column READ: arguments that are values or new names. (The old name of a rename is read; the new one is not.)
+_NOT_A_READ = {"action", "comment", "right_ingredient", "how", "op", "na", "dtype", "keep", "maintain_order", "suffix", "new_column", "target_column", "other_label", "name", "strategy",
+               "variable_name", "value_name", "value"}
+
+
+def _strings(value, path=""):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if path.endswith(".mapping"):
+                yield str(key)
+            elif key not in _NOT_A_READ:
+                yield from _strings(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item, path)
+    elif isinstance(value, str):
+        yield value
+
+
+def _names_in(step, names):
+    """By text alone: an argument that is a column name, and every quoted text inside a formula that is one."""
+    found = set()
+    for text in _strings(step):
+        if text in names:
+            found.add(text)
+        elif "pl." in text:
+            found |= {m.group(2) for m in re.finditer(r"""(['"])((?:(?!\1).)*)\1""", text) if m.group(2) in names}
+    return found
+
+
+def test_there_are_recipes_to_count():
+    assert len(_files()) > 30
+
+
+@pytest.mark.parametrize("path", _files(), ids=lambda p: str(Path(p).relative_to(ROOT)))
+def test_every_use_counted_by_text_is_in_the_list(path):
+    """Slow and independent: walk the text of every step for column names, and every one must be listed at that place and step (or the list says what it cannot follow)."""
+    raw, _ = load_recipe(path, include_root=ROOT)
+    if raw is None or not raw.get("data_schemas"):
+        pytest.skip("not a recipe")
+    uses = RecipeUses(raw)
+    assert not uses.problem, uses.problem
+    names = {str(n) for body in recipe_tiers.schema_bodies(raw).values() for n in (body.get("input_fields") or {})}
+    names |= {c for node in uses.graph.nodes() for c in uses.columns_at(node)}
+    listed, unsure = set(), set()
+    for name in names:
+        for node in uses.graph.nodes():
+            found = uses.column(node, name)
+            listed |= {(u.node, u.step, u.name) for u in found.uses}
+            if found.cannot_follow and not found.by_name:
+                unsure.add(name)
+    missing = []
+    for node_id in uses.graph.nodes():
+        node = uses.graph.node(node_id)
+        for number, step in enumerate(node.steps, start=1):
+            for name in _names_in(step, names):
+                if (node_id, number, name) not in listed and name not in unsure:
+                    missing.append((node_id, number, step.get("action"), name))
+    assert not missing, missing
