@@ -100,6 +100,32 @@ What level 1 cannot see:
    the coordinator; everything else is shown to the user.
 4. The commit message names each removed file and what replaced it. Git keeps the history.
 
+## What the automatic checks look for
+
+Each check looks for a place where the work has moved away from the rules, or where code and documents disagree. Old
+reports are removed, so the list is kept here; a report name of the past that is not in the first column was a session
+log or a one-off review, not a check. How to run the checks and handle a report: `.claude/workflows/audits.md`.
+
+| Report name | What it wanted to detect | Done by |
+|---|---|---|
+| `audit_deps` | a load-bearing Python file with no `@deps` block | `scripts/audit_deps_verify.py` |
+| `audit_cross_lib` | a domain library that imports another one | `scripts/audit_cross_lib.py` |
+| `audit_recipe_check` (earlier: manifest and recipe structure, coherence) | a shipped recipe that does not assemble, or breaks the recipe format (actions, components, join keys, columns) | `scripts/audit_recipe_check.py` |
+| `audit_templates_weekly` (earlier: templates, persona consistency) | an app features file that lacks a flag or breaks a cascade rule | `scripts/audit_app_features_flags.py` |
+| `audit_css_style` | a colour, font size or corner outside the style rule | `scripts/audit_css_style.py` |
+| `audit_hardcoded_config` | a machine path, a read of a location past the bootloader, a decision on an app features name | `scripts/audit_hardcoded_config.py` |
+| `audit_palette` | a palette registry that cannot be read, or that hides a built-in palette | `scripts/audit_palette_registry.py` |
+| `audit_task_drift` | an open task that names a file which is gone | `scripts/audit_task_drift.py` |
+| `audit_package_deps` | outdated or conflicting packages; a new Polars or plotnine release to look at | `scripts/audit_package_deps.py` |
+| `audit_docs_sync` | a library without a README; a documented path or file name that is gone | `scripts/audit_docs_sync.py` |
+| `audit_uml_model` | a tag of the model that no longer resolves in the repository | `assets/scripts/audit_uml_model.py` |
+| `audit_doc_sync`, `audit_adr_compliance`, app features consistency, documents consistency | what a script cannot judge: documents against behaviour, behaviour against the ADRs, design against setups | no script: a review by an agent, `audits.md` section 5 |
+| `audit_library_tests` | a library without tests, or with failing tests | no script: pytest runs the tests |
+| `audit_parity_coverage` | Polars or plotnine names with no registered action or component | no script: the registry tests of `libs/` cover it |
+| `audit_documentation` | a module or public function without a docstring, an emoji in Python | no script (planned: `rules_code_quality.md` sections 4 and 5) |
+| `audit_changelog` | a finished phase of the plan with no changelog entry | no script any more |
+| `audit_phase_order` | phases of the plan out of order | no script any more |
+
 ## After a run
 
 A new rule found in a finding is written in one place only, the narrowest one. A finding that is not fixed now becomes a
