@@ -93,17 +93,19 @@ def _tracked_recipes() -> dict[str, str]:
     return found
 
 
-def _changed_after_s0() -> dict:
-    """The deliberate changes of a recipe made after S0 was recorded (plots removed or added, named T2 added), named once in the gate script `assets/scripts/golden_vs_s0.py`.
-    The S0 mapping is a frozen record of the old form: it is not edited for them; what they add is taken from the recipe, what they remove is left out of the comparison."""
+def _gate():
+    """The gate script `assets/scripts/golden_vs_s0.py`: it names once the deliberate changes of a recipe made after S0 was recorded (plots removed or added, named T2
+    added) and the recipes left out of the comparison. The S0 mapping is a frozen record of the old form: it is not edited for them; what they add is taken from the recipe, what they remove is left out of the comparison."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("golden_vs_s0_gate", ROOT / "assets" / "scripts" / "golden_vs_s0.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.CHANGED_AFTER_S0
+    return module
 
 
-CHANGED_AFTER_S0 = _changed_after_s0()          # read once at import: a test may point ROOT elsewhere
+_GATE = _gate()          # read once at import: a test may point ROOT elsewhere
+CHANGED_AFTER_S0 = _GATE.CHANGED_AFTER_S0
+LEFT_OUT = _GATE.LEFT_OUT          # not compared any more (item 529), each with its reason
 
 
 def problems(mapping: dict) -> list[str]:
@@ -118,7 +120,7 @@ def problems(mapping: dict) -> list[str]:
     if set(entries) != set(recipes):
         out.append(f"recipes differ: only in the mapping {sorted(set(entries) - set(recipes))}, only in the repository {sorted(set(recipes) - set(entries))}")
     for key, path in recipes.items():
-        if key not in entries:
+        if key not in entries or key.replace("::", " ") in LEFT_OUT:
             continue
         graph = _graph(path)
         entry = entries[key]
@@ -246,13 +248,13 @@ def test_a_missing_named_place_in_a_copy_is_seen(mapping):
 
 def test_a_wrong_kind_is_seen(mapping):
     def change(m):
-        m["recipes"]["testing/recipes::cgmlst_hamming"]["plots"]["pct_typed"]["kind"] = "named_t2"
-    assert any("pct_typed" in line and "named T2" in line for line in _mutated(mapping, change))
+        m["recipes"]["testing/recipes::stress_test_master"]["plots"]["stress_species_amr"]["kind"] = "named_t2"
+    assert any("stress_species_amr" in line and "named T2" in line for line in _mutated(mapping, change))
 
 
 def test_a_missing_plot_is_seen(mapping):
     def change(m):
-        del m["recipes"]["testing/recipes::cgmlst_hamming"]["plots"]["pct_typed"]
+        del m["recipes"]["testing/recipes::figshare_integration"]["plots"]["plot_b_genotype_bar"]
     assert any("plots differ" in line for line in _mutated(mapping, change))
 
 

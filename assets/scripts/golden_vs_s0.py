@@ -12,6 +12,8 @@ a tier 3 per plot). This script builds the same records from the recipes as they
   - the named T2s that are new are exactly those the mapping takes from plot steps;
   - every Gallery example: place, table, plot, rows, columns, sha256 and the decoded picture pixels are equal;
   - every picture of a plot equals S0b pixel for pixel (the same list of plots); every component picture equals the one of its OLD name.
+The comparison ENDS for a recipe whose data changed (Eve, 2026-12-25, item 529): such a recipe is named in `LEFT_OUT` with its reason, its frozen records are
+not rewritten, and every recipe that is not named there is compared.
 The comparison of the files themselves is `compare_*`; the build of the records is `golden_baseline.py`. Exit code 1 on any difference.
 
 Usage:
@@ -30,6 +32,11 @@ ROOT = Path(__file__).resolve().parents[2]
 OLD_DIR = "app/tests/golden/s0_old_form"
 MAPPING = "app/tests/golden/from_migration_mapping.yaml"
 TABLE_KEYS = ("rows", "columns", "sha256")
+# The recipes that are no longer compared with S0 and S0b (Eve, 2026-12-25, item 529). Key: "<set> <recipe id>"; value: why, in one plain line.
+# One entry is enough to take a recipe out, of this comparison and of `app/tests/test_from_s0_mapping.py`.
+LEFT_OUT = {
+    "testing/recipes cgmlst_hamming": "its example data changed (50 invented samples, item 527), so the old values no longer apply",
+}
 # the plots whose place moves from "T3 own" to "T2" (257.1, D-1469): their steps became a named T2 and no named T3 is needed
 PLACE_MAY_CHANGE = {"plasmid_by_country": ("T3 own", "T2")}
 # Deliberate changes of a recipe made AFTER S0 was recorded, by a decision of Eve; each is named here so that the gate still finds every OTHER difference.
@@ -189,6 +196,8 @@ def compare_sets(old_baseline: dict, old_s0: dict, new_baseline: dict, new_s0: d
         pairs.append((set_name, body["recipes"], new_s0["sets"].get(set_name, {}).get("recipes", {})))
     for set_name, old_recipes, new_recipes in pairs:
         for rid in sorted(set(old_recipes) | set(new_recipes)):
+            if f"{set_name} {rid}" in LEFT_OUT:
+                continue
             if rid not in old_recipes:
                 out.append(f"{set_name} {rid}: recipe is new (not in S0)")
                 continue
@@ -219,6 +228,8 @@ def compare_pictures(old: dict, new: dict, old_names: dict) -> list[str]:
             out.append(f"{set_name}: picture set missing")
             continue
         for rid in sorted(set(o_set["recipes"]) | set(n_set["recipes"])):
+            if f"{set_name} {rid}" in LEFT_OUT:
+                continue
             o, n = o_set["recipes"].get(rid), n_set["recipes"].get(rid)
             if o is None or n is None or "load" in o or "load" in n:
                 if o != n:
@@ -282,6 +293,8 @@ def main() -> int:
     lines, placed = compare_sets(old["baseline"], old["from_s0_golden"], found["baseline"], found["s0"], mapping)
     if not args.no_pictures:
         lines += compare_pictures(old["from_s0b_pictures"], found["pictures"], old_component_names())
+    for label, why in LEFT_OUT.items():
+        print(f"not compared: {label}: {why}")
     for line in placed:
         print("allowed change:", line)
     for line in lines:

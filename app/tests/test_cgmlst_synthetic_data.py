@@ -4,6 +4,7 @@ import importlib.util
 import pathlib
 import subprocess
 
+import numpy as np
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -39,7 +40,7 @@ def test_too_few_samples_is_refused(tmp_path):
     assert not (tmp_path / csd.HAMMING_FILE).exists()
 
 
-@pytest.mark.parametrize("n", [3, 12, 25])
+@pytest.mark.parametrize("n", [3, 12, 50])
 def test_structure_of_the_real_pair_table(tmp_path, n):
     csd.main(["--out", str(tmp_path), "--n-samples", str(n)])
     rows = _rows(tmp_path / csd.HAMMING_FILE)
@@ -53,11 +54,40 @@ def test_structure_of_the_real_pair_table(tmp_path, n):
     for r in rows:
         assert int(r["compared_alleles_pair"]) == csd.SCHEME_SIZE - int(r["missing_alleles_pair"])
         assert 0 <= int(r["hamming"]) <= int(r["compared_alleles_pair"])
+        mi, mj = int(r["missing_alleles_isolate1"]), int(r["missing_alleles_isolate2"])
+        assert max(mi, mj) <= int(r["missing_alleles_pair"]) <= mi + mj          # a locus missing in either isolate is missing in the pair
         for side in ("1", "2"):
             typed, miss = int(r[f"typed_alleles_isolate{side}"]), int(r[f"missing_alleles_isolate{side}"])
             assert typed + miss == csd.SCHEME_SIZE
             # the counts of an isolate are the same in all its pairs
             assert per_isolate.setdefault(r[f"isolate{side}"], (typed, miss)) == (typed, miss)
+
+
+def test_the_committed_set_is_50_samples_and_every_pair_of_them():
+    rows = _rows(COMMITTED / csd.HAMMING_FILE)
+    assert len(rows) == 1225
+    assert len({r[k] for r in rows for k in ("isolate1", "isolate2")}) == 50
+
+
+def test_the_default_set_has_close_pairs_far_pairs_and_poor_assemblies(tmp_path):
+    """The figures need something to show: the red class of the scatter (7 or less, the recipe's limit), far pairs, isolates that lost many alleles."""
+    csd.main(["--out", str(tmp_path)])          # the script's output, which is the committed file (the first test)
+    rows = _rows(tmp_path / csd.HAMMING_FILE)
+    ham = [int(r["hamming"]) for r in rows]
+    assert sum(h <= 7 for h in ham) >= 10
+    assert sum(8 <= h <= 40 for h in ham) >= 50
+    assert sum(h > 80 for h in ham) >= 300
+    missing = {r[f"isolate{s}"]: int(r[f"missing_alleles_isolate{s}"]) for r in rows for s in "12"}
+    assert 3 <= sum(m > 60 for m in missing.values()) <= len(missing) // 2
+
+
+def test_hamming_counts_only_the_loci_called_in_both(tmp_path, monkeypatch):
+    """Profiles that differ at every locus: the distance is then the number of compared loci, and never counts a missing one."""
+    monkeypatch.setattr(csd, "make_profiles", lambda rng, n: np.arange(n)[:, None] * np.ones(csd.SCHEME_SIZE, dtype=int))
+    rows = csd.make_rows(csd.DEFAULT_SEED, 8)
+    assert all(r[2] == r[3] for r in rows)
+    monkeypatch.setattr(csd, "make_profiles", lambda rng, n: np.zeros((n, csd.SCHEME_SIZE), dtype=int))
+    assert all(r[2] == 0 for r in csd.make_rows(csd.DEFAULT_SEED, 8))
 
 
 def test_no_real_value_is_in_the_invented_data(tmp_path):
@@ -75,7 +105,7 @@ def test_no_real_value_is_in_the_invented_data(tmp_path):
                 real_words |= set(r.values())
     assert real_ids and real_words
     for seed in (csd.DEFAULT_SEED, 1, 2, 3):          # the committed seed and some others
-        csd.main(["--out", str(tmp_path), "--seed", str(seed), "--n-samples", "30"])
+        csd.main(["--out", str(tmp_path), "--seed", str(seed), "--n-samples", "50"])
         text = (tmp_path / csd.HAMMING_FILE).read_text() + (tmp_path / csd.INFO_FILE).read_text()
         assert not [i for i in real_ids if i in text]
         assert not [w for w in real_words if w in text]
