@@ -40,6 +40,7 @@ import copy
 from typing import Any, NamedTuple
 
 from utils.component_names import component_family, is_family, scale_aesthetic
+from utils.double_settings import doubled_layers, doubled_spellings, lost_facet_by_of
 from utils.errors import VisualizationError
 from utils.plot_text_check import guides_block_problems
 from utils.random_layers import is_random_layer
@@ -650,6 +651,18 @@ def compute_optimisation_layer(
 # Main resolver
 # ---------------------------------------------------------------------------
 
+def _refuse_doubles(raw_spec: dict, default_layers) -> None:
+    """A later setting that cancels an earlier one of the same list is refused (`utils.double_settings`, the rule of the recipe check)."""
+    plot_layers = raw_spec.get("layers") or []
+    found = [(f"plot_defaults layer {number}: {what}", fix) for number, what, fix in doubled_layers(default_layers)]
+    found += [(f"{path}: {what}", fix) for path, what, fix in doubled_spellings(default_layers, "plot_defaults.layers")]
+    found += [(f"layer {number}: {what}", fix) for number, what, fix in [*doubled_layers(plot_layers), *lost_facet_by_of(raw_spec)]]
+    found += [(f"{path}: {what}", fix) for key in ("mapping", "layers", "labels", "guides")
+              for path, what, fix in doubled_spellings(raw_spec.get(key), key)]
+    if found:
+        raise VisualizationError(found[0][0], tip=found[0][1])
+
+
 def resolve_plot_config(
     raw_spec: dict,
     plot_defaults: dict,
@@ -731,6 +744,7 @@ def resolve_plot_config(
 
     # ── L4: Plot spec ────────────────────────────────────────────────────────
     spec = normalise_plot_spec(raw_spec)
+    _refuse_doubles(raw_spec, (plot_defaults or {}).get("layers"))
 
     # WHY: `facet_by` inside `mapping:` is the documented spelling (rules_data_analysis_recipe_structure.md
     # section 8; the Blueprint mapping form writes it there). Plotnine has no such aesthetic and ignores it

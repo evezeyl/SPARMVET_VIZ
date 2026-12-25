@@ -180,6 +180,17 @@ layers:
 
 A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_distiller` (or `plotnine_scale_color_distiller`) with a `palette`. A column of dates or times takes no named palette.
 
+## Write each setting once
+
+The app refuses a plot where a later setting would silently cancel an earlier one, and the message names both:
+
+- two scales of the same axis or legend (put all settings in one scale layer; the limits of `plotnine_lims` are the `limits` of a scale);
+- two ways of splitting into panels (`facet_by` and a facet layer of another column, or two facet layers: for rows and columns write one `modif_facet_grid`);
+- two coordinate systems (a zoom with `xlim` or `ylim` goes into the one coordinate, also `plotnine_coord_flip`);
+- both `color` and `colour`.
+
+A colour written in a layer beside a column tied to colour is fine: that layer has one colour. A plot may override what `plot_defaults` writes.
+
 ## Keep the lineage simple
 
 A simple lineage is easier to audit. The fewer steps and joins a column passes through, the easier it is to see where a removal reaches and what it changes.
