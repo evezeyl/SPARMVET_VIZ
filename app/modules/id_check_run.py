@@ -40,6 +40,7 @@ class IdCheckRun:
     error: Optional[str] = None
     text: Optional[str] = None      # the entry in plain words made when the checks ran, before the session is known (S9); the outcome's own text replaces it once the log is written
     words: EntityWords = EntityWords()      # the recipe's word for what is counted, for the lines of the warning and of the export
+    fault: Optional[BaseException] = None      # what stopped the checks, when `error` is set
 
     @property
     def log_text(self) -> Optional[str]:
@@ -73,7 +74,7 @@ def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data:
             return run
         return write_id_log(run, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, user_data, session_id, when)
     except Exception as exc:   # warnings only: what stops the checks is said, never raised (the recipe, the keys and the data may be anything at this point)
-        return IdCheckRun(None, (), None, f"the checks of the ids could not be made: {exc}")
+        return IdCheckRun(None, (), None, f"the checks of the ids could not be made: {exc}", fault=exc)
 
 
 def write_id_log(run: IdCheckRun, recipe_id: str, recipe_sha256: str, data_batch_hash: str, user_data: Path, session_id: str, when: Optional[str] = None) -> IdCheckRun:

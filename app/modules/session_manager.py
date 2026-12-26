@@ -645,7 +645,7 @@ class SessionManager:
         from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError(not_a_mapping_line(f"{label} ({path.name})", data))
+            raise sr.SessionFileRefused(not_a_mapping_line(f"{label} ({path.name})", data))
         problem = (session_format_problem(data, f"{label} ({path.name})")
                    or legacy_session_problem(data, f"{label} ({path.name})")
                    or refused_audit_step_in_ghost(data, f"{label} ({path.name})"))

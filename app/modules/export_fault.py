@@ -25,6 +25,8 @@ from utils.build_failure import machine_cause
 from utils.error_notice import notice
 
 _OS_ERROR = re.compile(r"\(os error (\d+)\)")
+BOTH = "read or write"      # which of the two was refused is not known: the words are true for both
+_OWN_PACKAGES = frozenset({"app", "utils", "transformer", "viz_factory", "ingestion", "connector", "blueprint_arch", "test_lab"})
 
 
 def _os_error_of(cause: BaseException) -> OSError | None:
@@ -35,7 +37,7 @@ def _os_error_of(cause: BaseException) -> OSError | None:
     return OSError(int(found.group(1)), "") if found else None
 
 
-def _machine_words(error: BaseException) -> tuple[str, str]:
+def _machine_words(error: BaseException, verb: str = BOTH) -> tuple[str, str]:
     """`(the reason, what to do)` for a fault of the machine."""
     cause = machine_cause(error)
     if isinstance(cause, MemoryError):
@@ -44,19 +46,28 @@ def _machine_words(error: BaseException) -> tuple[str, str]:
     if os_error is not None and os_error.errno == _errno.ENOSPC:
         return "the disk is full", "free some space on the disk that holds the app's folders and the temporary folder, then export again"
     if os_error is not None:
-        return reason_words(os_error, "write")
+        return reason_words(os_error, verb)
     return "the computer failed", "check the computer, then export again"
 
 
-def reader_reason(error: BaseException, verb: str = "write") -> str:
-    """Why a part is missing, for a reader: the library's own problem, the system's reason, the words of a fault of the recipe or its data, else "a fault inside the app".
-    Never the name of the error. `verb` is "write" or "read" (the right that is missing)."""
+def _own_words(error: BaseException) -> str:
+    """The words of an error the app (or one of its libraries) defines and writes in plain words, else "". A `KeyError` kind or a bug of the app holds no sentence for a reader; an OSError is told by `reason_words`."""
+    if type(error).__module__.split(".")[0] not in _OWN_PACKAGES or isinstance(error, (KeyError, OSError)) or type(error).__name__.endswith("Bug"):
+        return ""
+    return " ".join(str(error).split()).rstrip(".")
+
+
+def reader_reason(error: BaseException, verb: str = BOTH) -> str:
+    """Why a part is missing, for a reader: the library's own problem, the system's reason, the words of a fault of the recipe or its data, the app's own words for an error it wrote itself, else "a fault inside the app".
+    Never the name of the error. `verb` is the right that is missing: "write", "read", or both when that is not known."""
     record = getattr(error, "pipeline_error", None)
     if record is not None and getattr(record, "problem", ""):
         return " ".join(record.problem.split())
     kind = failure_kind(error)
     if kind == MACHINE:
-        return _machine_words(error)[0]
+        return _machine_words(error, verb)[0]
+    if _own_words(error):
+        return _own_words(error)
     if isinstance(error, OSError):
         return reason_words(error, verb)[0] if (error.strerror or str(error)) else "a file could not be used"
     words = " ".join(str(error).split())
@@ -79,7 +90,8 @@ def export_fault_text(error: BaseException, contact: str | None = None) -> tuple
         # the recipe (or the data) is at fault, not the computer and not a program error: no "unexpected", no "report it"; the checker's own words tell what is wrong
         return notice(f"The export was not created: the recipe or its data could not be used ({reader_reason(error)}). Nothing was exported",
                       "the recipe file may have changed or been damaged since it was opened: have it checked (Validate in BLUEPRINT, or the person who runs this app), open it again in HOME, then export again"), False
-    return notice("The export was not created: an unexpected fault stopped it. Nothing was exported",
+    what = f"The export was not created: {_own_words(error)}" if _own_words(error) else "The export was not created: an unexpected fault stopped it"
+    return notice(f"{what}. Nothing was exported",
                   f"try again; if it happens again, report it to {ask_words(contact)} with the app's log, which holds the details"), False
 
 
