@@ -837,9 +837,6 @@ def define_session_server(input, output, session, *,
     _new_session_asked: dict[str, str] = {}
     _new_session_clicks = {"n": 0}
 
-    def _open_recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
-
     @reactive.Effect
     def _ask_new_session_on_template():
         if session_manager is None or orchestrator is None or safe_input is None:
