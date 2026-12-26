@@ -5,7 +5,7 @@ The guide is read from the draft's folder each time the tab is drawn. The senten
 
 # @deps
 # provides: function:mount, function:draft_page, function:guide_tab_ui
-# consumes: app/blueprint/into_view.py, app/blueprint/used_lists.py (old_texts), app/blueprint/words.py, app/shared/guide_page.py, libs/utils/src/utils/recipe_guide.py (find_guide, read_guide)
+# consumes: app/blueprint/into_view.py, app/blueprint/used_lists.py (old_texts), app/blueprint/words.py, app/shared/guide_page.py, libs/utils/src/utils/recipe_guide.py (find_guide, read_guide, writer_advices)
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_guide_tab.py, app/tests/test_blueprint_guide_tab_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (the tab Guide)
 # @end_deps
@@ -16,7 +16,7 @@ from shiny import reactive, render, ui
 
 from app.blueprint import into_view, used_lists, words
 from app.shared.guide_page import GuideView, guide_page_ui, read_page
-from utils.recipe_guide import find_guide, read_guide
+from utils.recipe_guide import find_guide, read_guide, writer_advices
 
 
 def draft_page(model) -> GuideView:
@@ -36,6 +36,7 @@ def guide_tab_ui(model, asked: str = ""):
         *[ui.div(line, class_="spv-bp-note") for line in lines],
         ui.div(words.GUIDE_AT.format(line=at.line, word=at.word), ui.div(at.sentence, class_="spv-bp-nodenote"), class_="spv-guide-note", role="status") if at else None,
         ui.div(words.GUIDE_AT_GONE, class_="spv-bp-note") if asked and at is None else None,
+        *[ui.div(words.GUIDE_ADVICE.format(advice=advice), class_="spv-guide-note spv-guide-advice", role="note") for advice in writer_advices(page.text) if page.text],
         ui.div(words.GUIDE_AS_HOME, class_="spv-bp-h"),
         guide_page_ui(page, mark=(at.line, at.word) if at else None)), at is not None
 

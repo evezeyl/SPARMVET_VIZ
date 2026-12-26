@@ -95,6 +95,7 @@ GUIDE_COPY = "This is the copy this draft holds, made when the recipe was import
 GUIDE_ADD = ("This draft has no guide. To give the recipe one, write a text file named {name}, put it in the folder of the recipe file you import, and import the recipe. "
              "The name follows the recipe file: a recipe saved under another name needs a guide of that name.")
 GUIDE_AS_HOME = "What a user of this recipe reads in HOME:"
+GUIDE_ADVICE = "Advice for the writer of the guide (nothing is refused): {advice}"
 GUIDE_AT = "Framed below: line {line} of the guide, which still says {word}."
 GUIDE_AT_GONE = "That sentence is no longer in the list, so nothing is framed."
 GUIDE_UNREAD = "The places and steps of the recipe cannot be listed, and its version not compared: the recipe does not read as it is now."

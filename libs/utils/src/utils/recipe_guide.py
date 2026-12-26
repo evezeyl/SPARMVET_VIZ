@@ -11,15 +11,19 @@ The form of a guide:
     <the fixed first sentence>                       `FIRST_SENTENCE` (D-1660, D-1663)
     ## <the four headings>                           `HEADINGS` (D-1661; the fourth is optional; the wording of the headings is PROVISIONAL)
 
+A guide may have two layers (items 692 to 694). The quick guide comes first and must be enough by itself: the question, "Do" and "Do not do", the fixed warning `OTHER_USES_WARNING`, a line
+per figure and, when there are details, where to read them. The details are optional and stand under the heading `DETAILS_HEADING`. A guide with "Do" or "Do not do" is a quick guide and
+owes no other heading than the question; a guide with neither is an older one and is read as before.
+
 A guide is text from somebody else: it is read as text (never run, never included), only as a regular file inside the folder of its recipe (a link that leaves the folder is not
 followed), at most `MAX_BYTES` long (PROVISIONAL limit), in UTF-8. The page turns it into markup with `app/shared/safe_markdown.py` only.
 
 Pure: no Shiny, no engine.
 
 # @deps
-# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts), libs/utils/src/utils/display_names.py (shown_names, shown_name)
-# consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
+# consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, libs/utils/tests/test_recipe_guide_layers.py, app/shared/guide_page.py, app/blueprint/guide_tab.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
 # @end_deps
 """
@@ -51,6 +55,11 @@ HEADINGS = (                                        # D-1661; (the heading, whet
     ("The steps and places, and what happens there", True),
     ("What each figure shows and does not show", False),
 )
+
+DO_HEADING, DONT_HEADING, DETAILS_HEADING = "Do", "Do not do", "Details"      # PROVISIONAL wording
+QUICK_WORDS_MAX = 600                                                        # Eve, item 693: the quick guide, without its version line
+OTHER_USES_WARNING = ("Other uses than the ones listed here can give a figure that says something false. "
+                      "Check such a use yourself before you rely on the figure.")      # item 694; PROVISIONAL words
 
 _VERSION = re.compile(r"^\s*written for recipe version\s*:?(.*)$", re.IGNORECASE)
 _FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
@@ -187,10 +196,8 @@ def _heading_of(line: str) -> Optional[Tuple[int, str]]:
     return level, line[level:].strip().rstrip("#").strip()
 
 
-def _sections(text: str) -> List[Tuple[str, str]]:
-    """(heading, the text under it up to the next heading of the same or a higher level) of every heading outside a code block. Linear in the size of the text: the end of each section is found once,
-    from the last heading backwards, and a line is skipped as a heading line by a set."""
-    lines = text.splitlines()
+def _headings(lines: List[str]) -> List[Tuple[int, int, str]]:
+    """(line from 0, level, title) of every heading outside a code block."""
     heads: List[Tuple[int, int, str]] = []
     fence = ""
     for number, line in enumerate(lines):
@@ -201,6 +208,14 @@ def _sections(text: str) -> List[Tuple[str, str]]:
         head = None if fence else _heading_of(line)
         if head:
             heads.append((number, head[0], head[1]))
+    return heads
+
+
+def _sections(text: str) -> List[Tuple[str, str]]:
+    """(heading, the text under it up to the next heading of the same or a higher level) of every heading outside a code block. Linear in the size of the text: the end of each section is found once,
+    from the last heading backwards, and a line is skipped as a heading line by a set."""
+    lines = text.splitlines()
+    heads = _headings(lines)
     head_lines = {number for number, _, _ in heads}
     ends = [len(lines)] * len(heads)
     later: List[Tuple[int, int]] = []      # (level, line) of the headings after this one that could end a section, the nearest on top
@@ -221,19 +236,83 @@ def _plain(text: str) -> str:
     return re.sub(r"[\W_]+", " ", re.sub(r"^\s*\(?\d+[.)]?\s+", "", text)).strip().casefold()
 
 
-def form_notices(text: str) -> List[str]:
-    """What the form of a guide lacks, one plain sentence each (told, never refused: D-1660, D-1661): the fixed first sentence (the notice says it, so the reader has it), and a heading with nothing under it
-    or not there. The fourth heading is optional: only an empty one is told. A heading is known by its words (a number before it, capitals and punctuation do not count). PROVISIONAL words."""
-    notices = []
-    if _plain(FIRST_SENTENCE) not in _plain(text):
-        notices.append(f"The author left out the sentence every guide begins with: \"{FIRST_SENTENCE}\"")
+_REFERENCE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*\S")
+
+
+@dataclass(frozen=True)
+class Layers:
+    """The two layers of a guide. `details` is "" when the guide is shown as one text (`quick` is then the whole of it). `offset`: the line of the file (from 1) of the heading "Details", so that line
+    n of `details` (from 1) is line `offset + n` of the file."""
+    quick: str
+    details: str = ""
+    offset: int = 0
+
+
+def layers(text: str) -> Layers:
+    """The quick guide and the details. A guide is split only at a heading "Details" (level 1 or 2) that comes after a heading "Do not do": another guide is shown whole, so that nothing is folded away
+    that its author did not mean as details. Reference links defined anywhere are kept for both parts."""
+    lines = text.splitlines()
+    dont = False
+    for number, level, title in _headings(lines):
+        if _plain(title) == _plain(DONT_HEADING):
+            dont = True
+        elif dont and level <= 2 and _plain(title) == _plain(DETAILS_HEADING):
+            details = lines[number + 1:]
+            if not "".join(details).strip():
+                break
+            defined = [line for line in lines if _REFERENCE.match(line)]
+            quick = lines[:number] + [""] + [line for line in defined if line in details]
+            other = details + [""] + [line for line in defined if line not in details]
+            return Layers("\n".join(quick).rstrip() + "\n", "\n".join(other).rstrip() + "\n", number + 1)
+    return Layers(text)
+
+
+def quick_words(text: str) -> int:
+    """The words of the quick guide, without its version line (item 693). A word holds a letter or a digit: marks of Markdown are not counted."""
+    lines = layers(text).quick.split("\n")
+    if lines and _VERSION.match(lines[0].strip().strip("*_`> ")):
+        lines = lines[1:]
+    return sum(1 for word in " ".join(lines).split() if any(c.isalnum() for c in word))
+
+
+def _is_quick(found: Dict[str, List[str]]) -> bool:
+    return _plain(DO_HEADING) in found or _plain(DONT_HEADING) in found
+
+
+def _found(text: str) -> Dict[str, List[str]]:
     found: Dict[str, List[str]] = {}
     for title, body in _sections(text):
         found.setdefault(_plain(title), []).append(body)
-    empty = [title for title, expected in HEADINGS if not any(found.get(_plain(title), ())) and (expected or _plain(title) in found)]
+    return found
+
+
+def form_notices(text: str) -> List[str]:
+    """What the form of a guide lacks, one plain sentence each (told, never refused: D-1660, D-1661): the fixed first sentence (the notice says it, so the reader has it), and a heading with nothing under it
+    or not there. The fourth heading is optional: only an empty one is told. A quick guide (items 692 to 694) owes the question and the fixed warning, and no heading of the details: they are
+    optional. A heading is known by its words (a number before it, capitals and punctuation do not count). PROVISIONAL words."""
+    notices = []
+    if _plain(FIRST_SENTENCE) not in _plain(text):
+        notices.append(f"The author left out the sentence every guide begins with: \"{FIRST_SENTENCE}\"")
+    found = _found(text)
+    quick = _is_quick(found)
+    if quick and _plain(OTHER_USES_WARNING) not in _plain(layers(text).quick):
+        notices.append(f"The author left out the warning every quick guide holds: \"{OTHER_USES_WARNING}\"")
+    headings = HEADINGS[:1] if quick else HEADINGS
+    empty = [title for title, expected in headings if not any(found.get(_plain(title), ())) and (expected or _plain(title) in found)]
     if empty:
         notices.append("The author wrote nothing under: " + "; ".join(empty) + ".")
     return notices
+
+
+def writer_advices(text: str) -> List[str]:
+    """What is advised to the one who writes the guide, in BLUEPRINT only (never refused): "Do" or "Do not do" missing in the quick guide, and a quick guide longer than `QUICK_WORDS_MAX` words.
+    PROVISIONAL words."""
+    parts = layers(text)
+    found = _found(parts.quick)
+    advices = [f"The quick guide has nothing under \"{title}\"." for title in (DO_HEADING, DONT_HEADING) if not any(found.get(_plain(title), ()))]
+    if _is_quick(found) and (words := quick_words(text)) > QUICK_WORDS_MAX:
+        advices.append(f"The quick guide has {words} words; it should have at most {QUICK_WORDS_MAX}. Move what a reader can do without under the heading \"{DETAILS_HEADING}\".")
+    return advices
 
 
 def _step_words(step: Any, known: Optional[Known] = None) -> str:
