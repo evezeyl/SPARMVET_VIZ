@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import app.blueprint.helper_request as helper_request
 from app.blueprint.helper_request import NAMED_LIMIT, Turn, build_request, paths_in, recipe_paths, row_paths, talk_paths
 from app.blueprint.helper_tab import file_paths, offer_box, path_warning
 from app.tests.test_blueprint_helper import SHIPPED, session  # noqa: F401 - the fixture
@@ -107,6 +108,12 @@ def test_the_recipe_text_is_among_the_paths_the_tab_names(session):
     main = Path(session.recipe_file)
     main.write_text(main.read_text(encoding="utf-8") + f"# made from {FOREIGN}\n", encoding="utf-8")
     assert [path for path, _ in file_paths(session)] == [FOREIGN]
+
+
+def test_the_problems_of_the_check_are_among_the_paths_the_tab_names(session, monkeypatch):
+    line = "- error [T01] (a folder of this computer)/Kari Nordmann/a.tsv: not there"
+    monkeypatch.setattr(helper_request, "_problems_text", lambda _: line)
+    assert file_paths(session) == [(line[len("- error [T01] "):], "in the problems of the check")]
 
 
 def test_the_question_about_rows_names_their_paths():

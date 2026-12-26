@@ -1,6 +1,7 @@
 """The texts of a data analysis recipe (and of its guide) that may still say a value the recipe no longer has: "these texts still say ..." of BLUEPRINT (items 536 and 537).
 
-It also lists a heading and sentence that stand as they were while the steps under them changed (a step added, removed or moved, another action or operator).
+It also lists a heading and sentence that stand as they were while the steps under them changed since the oldest compared state that holds them (a step added,
+removed or moved, another action, operator (`op`), join kind (`how`) or handling of missing values (`na`)).
 A list that informs: it changes no file and blocks nothing. The earlier states of the recipe (one per change in force) are compared with the recipe as it is now. A value counts as old when a
 place held it in an earlier state and holds it less often now:
 
@@ -80,7 +81,7 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optio
     present = {text for kind, text in now_all if kind == WORD} | set(_names(current))
     numbers: Dict[str, Set[str]] = {}                          # number -> places where it was held and is no longer
     words: Set[str] = set()
-    changed: Dict[Tuple[str, str, str], Set[Tuple]] = {}      # (place, heading, sentence) -> the steps it stood over in the earlier states
+    written: Dict[Tuple[str, str, str], Tuple] = {}           # (place, heading, sentence) -> the steps under it in the oldest state that holds it
     memo = {} if memo is None else memo
     for before in earlier:
         if not isinstance(before, dict):
@@ -90,8 +91,8 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optio
             held, held_at = _values(before, read_graph)
             memo[id(before)] = (before, held, held_at, _total(held), _groups(read_graph))
         _, held, held_at, total, groups = memo[id(before)]
-        for (node, heading, sentence), (under, _) in groups.items():
-            changed.setdefault((node, heading, sentence), set()).add(under)
+        for key, (under, _) in groups.items():
+            written.setdefault(key, under)
         for node, counter in held.items():
             for (kind, text), count in counter.items():
                 if kind == WORD:
@@ -110,7 +111,7 @@ def old_words(earlier: Sequence[Any], current: Any, guide: str = "", memo: Optio
                     numbers.setdefault(text, set()).add(node)
     moved: List[Finding] = []
     for (node, heading, sentence), (under, number) in _groups(graph).items():
-        if changed.get((node, heading, sentence), set()) - {under}:
+        if written.get((node, heading, sentence), under) != under:
             said = f"{heading}: {sentence}" if sentence else heading
             key = hashlib.sha256(json.dumps([node, "steps", said, under]).encode("utf-8")).hexdigest()[:20]
             moved.append(Finding(node, f"step {number}, {STEPS_CHANGED}", said, "", key))
@@ -285,18 +286,18 @@ def _values(raw: Any, graph: Optional[RecipeGraph]) -> Tuple[Dict[str, Counter],
 
 
 def _groups(graph: Optional[RecipeGraph]) -> Dict[Tuple[str, str, str], Tuple[Tuple, int]]:
-    """{(place, heading, sentence): ((action, operator) of each step under it, the number of its first step)}. A group runs from a step with `ui_label`
+    """{(place, heading, sentence): ((action, `op`, `how`, `na`) of each step under it, the number of its first step)}. A group runs from a step with `ui_label`
     to the next one; a heading written twice in one place with the same sentence is one entry that holds both lists."""
     groups: Dict[Tuple[str, str, str], Tuple[Tuple, int]] = {}
     for node_id in (graph.nodes() if graph else []):
-        runs: List[Tuple[Tuple[str, str, str], int, List[Tuple[str, str]]]] = []
+        runs: List[Tuple[Tuple[str, str, str], int, List[Tuple[str, ...]]]] = []
         for number, step in enumerate(graph.node(node_id).steps, start=1):
             if not isinstance(step, Mapping):
                 continue
             if isinstance(step.get("ui_label"), str) and step["ui_label"].strip():
                 runs.append(((node_id, step["ui_label"], str(step.get("description") or "")), number, []))
             if runs:
-                runs[-1][2].append((str(step.get("action")), str(step.get("op") or "")))
+                runs[-1][2].append(tuple(str(step.get(key) or "") for key in ("action", "op", "how", "na")))
         for key, first, under in runs:
             before, number = groups.get(key, ((), first))
             groups[key] = (before + (tuple(under),), number)

@@ -212,3 +212,18 @@ def test_the_next_heading_ends_the_group_and_a_further_change_is_listed_again():
     assert found.sentence == "Order"
     (again,) = old_words([before], two("modif_filter", second=("polars_sort", "polars_tail")))
     assert again.key != found.key
+
+
+def test_a_step_added_and_removed_again_by_hand_leaves_the_heading_unlisted():
+    first = _grouped("modif_filter", "polars_sort")
+    more = _grouped("modif_filter", "polars_sort", "polars_head")
+    assert old_words([first, more], _grouped("modif_filter", "polars_sort")) == ()
+    assert len(old_words([first, _grouped("modif_filter", "polars_sort")], more)) == 1
+
+
+@pytest.mark.parametrize("setting, was, now", [("how", "left", "inner"), ("na", "keep", "remove")])
+def test_another_join_kind_or_missing_value_handling_lists_the_heading(setting, was, now):
+    before, after = _grouped("polars_join"), _grouped("polars_join")
+    for recipe, value in ((before, was), (after, now)):
+        recipe["data_schemas"]["hits"]["tier1"]["steps"][0][setting] = value
+    assert [f.field for f in old_words([before], after)] == [f"step 1, {STEPS_CHANGED}"]
