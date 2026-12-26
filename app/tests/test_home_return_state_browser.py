@@ -58,7 +58,7 @@ _SNAPSHOT_JS = r"""() => {
     staged_rows: text('#filter_rows_ui'),
     trial_panel: text('.spv-trial-panel') ? 'present' : null,
     left_panels_open: open('#nav_accordion'),
-    right_tiers_open: open('#audit_tier_accordion'),
+    right_boxes_open: [...document.querySelectorAll('#audit_sidebar details[data-fold][open]')].map(d => d.dataset.fold),
     session_groups_open: open('#session_groups_accordion'),
     preview_title: text('#home_data_preview_title'),
   };
@@ -217,14 +217,14 @@ def _audit_state(page: Page, with_trial: bool) -> None:
     page.locator("#acc_home_data > .accordion-item > .accordion-header .accordion-button").click()          # fold the data panel
     page.wait_for_timeout(900)
     if with_trial:
-        page.locator("#audit_tier_accordion .accordion-button").first.click()      # fold the first tier of the right panel
+        page.locator("#audit_tier_boxes > details > summary").first.click()      # open the box of the first tier of the right panel
         page.wait_for_timeout(600)
 
 
 @NEEDS_AUDIT
 @pytest.mark.parametrize("space", SPACES)
 def test_audit_with_a_trial_comes_back_as_it_was(home: Page, space: str):
-    """Audit: the mode, the plot shown, the place chosen, Compare, a trial in progress, a folded data panel and a folded tier of the right panel."""
+    """Audit: the mode, the plot shown, the place chosen, Compare, a trial in progress, a folded data panel and an opened box of the right panel."""
     page = home
     _audit_state(page, with_trial=True)
     before = snapshot(page)

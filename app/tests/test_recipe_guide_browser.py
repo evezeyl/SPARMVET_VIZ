@@ -83,7 +83,7 @@ def test_the_guide_in_both_modes_the_pop_up_and_nothing_of_it_runs(browser: Brow
             expect(page.locator("#audit_nodes_header_ui")).to_be_visible(timeout=60_000)
             g.wait_shiny(page, 60_000)      # both stand in outputs the change of mode draws again
             expect(card).to_be_visible()
-            assert card.bounding_box()["y"] < page.locator("#audit_nodes_header_ui .audit-node-tier2").first.bounding_box()["y"], "the guide stands above the audit panel, and both are there"
+            assert card.bounding_box()["y"] < page.locator(".spv-audit-card").bounding_box()["y"], "the guide stands above the audit panel, and both are there"
             set_mode(page, "exploration")
             g.wait_shiny(page, 60_000)
             assert _panel_is_open(page), "the guide keeps the panel open when Audit mode is left"
