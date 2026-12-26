@@ -17,7 +17,7 @@ followed), at most `MAX_BYTES` long (PROVISIONAL limit), in UTF-8. The page turn
 Pure: no Shiny, no engine.
 
 # @deps
-# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of, function:formulas_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils import display_names, recipe_tiers
+from utils.step_texts import Group, step_groups
 from utils.step_words import Known, step_words
 from utils.recipe_uses import RecipeUses
 from utils.recipe_graph import build_graph
@@ -236,14 +237,20 @@ def form_notices(text: str) -> List[str]:
     return notices
 
 
-def _step_words(step: Any, known: Optional[Known] = None) -> str:
-    """One step in full for the page: its line (`step_words`, no value shortened) and every formula it holds (a threshold is in there, so it is never shortened)."""
-    words = step_words(step, known, full=True)
+def formulas_of(step: Any) -> List[str]:
+    """Every formula a step holds, one text each (`name = formula`), with runs of blanks made one."""
     if not isinstance(step, dict):
-        return words
+        return []
     formulas = [f"{name} = {' '.join(str(formula).split())}" for key in ("named_exprs", "named_aggs") if isinstance(step.get(key), dict) for name, formula in step[key].items()]
     if isinstance(step.get("predicates"), list):
         formulas += [" ".join(str(formula).split()) for formula in step["predicates"]]
+    return formulas
+
+
+def _step_words(step: Any, known: Optional[Known] = None) -> str:
+    """One step in full for the page: its line (`step_words`, no value shortened) and every formula it holds (a threshold is in there, so it is never shortened)."""
+    words = step_words(step, known, full=True)
+    formulas = formulas_of(step)
     return words if not formulas else f"{words}{'; ' if ': ' in words else ': '}{'; '.join(formulas)}"
 
 
@@ -257,6 +264,7 @@ class PlaceOutline:
     why: str
     steps: Tuple[Tuple[str, str], ...]
     is_plot: bool = False
+    groups: Tuple[Group, ...] = ()      # the headed and loose groups of `steps` (`utils.step_texts`); empty when no step of the place has a heading
 
 
 def outline_of(raw: Any) -> List[PlaceOutline]:
@@ -290,5 +298,6 @@ def outline_of(raw: Any) -> List[PlaceOutline]:
         entry = body(nid)
         why = " ".join(str(entry.get("why") or "").split()) if isinstance(entry, dict) else ""
         steps = tuple((_step_words(s, known), " ".join(str(s.get("comment") or "").split()) if isinstance(s, dict) else "") for s, known in zip(node.steps, uses.step_facts(nid)))
-        out.append(PlaceOutline(nid, title(nid), tuple(title(p) for p in graph.parents(nid)), why, steps, node.kind == "P"))
+        groups = tuple(step_groups(list(node.steps)))
+        out.append(PlaceOutline(nid, title(nid), tuple(title(p) for p in graph.parents(nid)), why, steps, node.kind == "P", groups if any(g.heading for g in groups) else ()))
     return out

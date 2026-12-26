@@ -46,6 +46,7 @@ from utils.place_names import place_name as shown_place
 from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
+from app.modules.recipe_steps_block import recipe_steps_block
 from app.modules import incomplete_removal
 
 # Node type display config: (icon, label)
@@ -215,8 +216,7 @@ def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dic
         lines = recipe_lines(raw, place)
         cards = cards_by_place.get(place, [])
         in_file = file_audit_lines(raw if file_raw is None else file_raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
-        recipe_body = ui.tags.ol(*[ui.tags.li(line, class_="audit-node-tier2") for line in lines], class_="spv-sec-recipe") if lines \
-            else ui.div("The recipe writes no steps of its own here.", class_="text-muted spv-text-sm")
+        recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place)
         audit_body = [ui.div(line, class_="audit-node-tier3") for line in in_file] + list(cards) or [ui.div("No audit step here yet.", class_="text-muted spv-text-sm")]
         warns = warns_by_place.get(place, [])
         boxes.append(section(folds, key, place_name(graph, raw, place),

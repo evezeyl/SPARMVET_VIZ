@@ -121,3 +121,13 @@ def test_a_step_added_in_front_does_not_make_the_numbers_look_moved():
 def test_a_guide_sentence_says_its_line_in_the_file():
     found = old_words([_recipe(90)], _recipe(95), "# Limits\n\nText.\nA hit stays above 90 identity.\n")
     assert [f.line for f in found if f.node == "guide"] == [4]
+
+
+def test_a_heading_and_a_sentence_of_a_step_are_read():
+    """Item 579: the words of a group of steps can name an old value too."""
+    def with_texts(limit):
+        recipe = _recipe(limit)
+        recipe["data_schemas"]["hits"]["tier1"]["steps"][0].update(ui_label="Above 90 only", description="A hit needs 90 identity.", comment="")
+        return recipe
+    found = [(f.field, f.word) for f in old_words([with_texts(90)], with_texts(95), "") if f.node == "T1:hits"]
+    assert found == [("step 1, ui_label", "90"), ("step 1, description", "90")]
