@@ -1670,3 +1670,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **654 (2026-12-26) The entity word in the recipe guide (follows 643 and 653).** Her remark: what the entities are can be said in the recipe guide, for example "entities = samples". READING, flagged: the guide says it in a line; the word the app itself writes still comes from the recipe's `entity` section (643), since the app does not read the word from the guide.
 
 **655 (2026-12-26) Long titles and captions that are cut (question 103).** Her answer: A, the app breaks a title, subtitle or caption that is too long into more lines, for every recipe.
+
+**656 (2026-12-26) The figshare figure that counts each test several times (question 104).** Her answer: B, each test is counted once. She adds that this means the figure or the recipe is still not correct: the data science viewpoint helps, and a solution is proposed for a figure that stays correct. READING, flagged: correct also after any removal, not only as first opened; the proposal comes to her before anything is built.
