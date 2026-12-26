@@ -236,7 +236,7 @@ def read_log(path: Path, agent_ids: set = frozenset(), since: str = "", seen: se
         window[kind] += size
 
     marker = f"coordinator/{path.stem}"
-    with path.open(errors="replace") as handle:
+    with path.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
             try:
                 record = json.loads(line)
@@ -352,7 +352,7 @@ def read_session(path: Path, since: str = "", seen: set | None = None) -> Sessio
     for file in files:
         meta = file.with_suffix(".meta.json")
         try:
-            name = str(json.loads(meta.read_text()).get("agentType") or "agent")
+            name = str(json.loads(meta.read_text(encoding="utf-8")).get("agentType") or "agent")
         except (OSError, ValueError, AttributeError):
             name = "agent"
         workers.append(Worker(file.stem.removeprefix("agent-"), re.sub(r"[^A-Za-z0-9_:-]", "", name)[:30],
@@ -522,7 +522,7 @@ def is_coordinator(path: Path, root: Path) -> bool:
     if (main / "tmpAI" / "coordinator" / path.stem).exists():
         return True
     needle = f"coordinator/{path.stem}"
-    with path.open(errors="replace") as handle:
+    with path.open(encoding="utf-8", errors="replace") as handle:
         return any(needle in line and '"tool_use"' in line for line in handle)
 
 
