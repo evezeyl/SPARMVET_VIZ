@@ -6,6 +6,7 @@ MUTATIONS each test is made to see: no `immediate=True` (the note would arrive a
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_drawing_note.py -q
 """
+from functools import partial
 from types import SimpleNamespace
 
 import polars as pl
@@ -14,6 +15,7 @@ from shiny import reactive
 
 import app.handlers.home_theater as home_theater
 import app.shared.drawing_note as drawing_note
+import app.tests.test_kept_colours_home_export as trial_world
 from app.shared import build
 from app.tests.home_harness import Home
 from app.tests.plot_table_world import Tier3World
@@ -87,6 +89,20 @@ def test_in_compare_each_pane_says_which_one_is_being_drawn(tmp_path, monkeypatc
     name = home.entry("p_steps")["ui_label"]
     audited, original = (name if word is None else f"{name} ({word})" for word in words)
     assert calls == [("plot_group_p_steps", audited), ("plot_group_p_steps_cmp_base", original)]
+
+
+def test_in_compare_beside_a_trial_each_pane_says_which_one_is_being_drawn(tmp_path, monkeypatch):
+    monkeypatch.setattr(trial_world, "Home", partial(Home, inputs={"audit_compare": True}))
+    h = trial_world.trial_home(tmp_path, monkeypatch)
+    monkeypatch.setattr(home_theater, "show_draw_errors", lambda figure, **kw: SimpleNamespace(data=pl.DataFrame({"a": [1]})))
+    names = []
+    monkeypatch.setattr(home_theater, "announce_drawing", lambda session, output_id, name, rows: names.append(name))
+    with reactive.isolate():
+        h.effects["_track_compare_input"]()
+        h.outputs["plot_group_p_table"]()
+        h.outputs["plot_group_p_table_cmp_base"]()
+    name = h.entry("p_table")["ui_label"]
+    assert names == [f"{name} (TRIAL)", f"{name} (Before this step)"]
 
 
 def test_the_plot_path_calls_before_draw_between_building_and_drawing(monkeypatch):
