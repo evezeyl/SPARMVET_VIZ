@@ -32,6 +32,7 @@ from shiny import module, reactive, render, ui
 from shiny.module import ResolvedId
 from shiny.types import SilentException
 
+from app.shared.drawing_note import announce_drawing
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
@@ -1064,7 +1065,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None or pid is None:
             return None
         follow_screen_size()
-        return m.draw(pid)
+        return m.draw(pid, before_draw=lambda name, rows: announce_drawing(session, "plot_figure", name, rows))
 
     @render.plot
     def plot_figure():
