@@ -16,7 +16,8 @@ from app.modules.session_register import SessionFileRefused, read_register
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_cache_chain import World
 from app.tests.test_export_audited_tables import step, world_of
-from app.tests.test_export_download_path import _download_function, _run
+from app.modules.id_check_run import IdCheckRun
+from app.tests.test_export_download_path import _change_the_data_during_the_first_build, _download_function, _run
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -144,3 +145,40 @@ def test_every_refusal_zip_is_cleaned_and_the_log_keeps_the_full_text(caplog):
     assert _texts_of(chunk)["EXPORT_NOT_CREATED.txt"] == "the file x.tsv changed" and f"{Path.home()}/lab/x.tsv" in caplog.text
     bundle = b"not a zip"
     assert clean_refusal(bundle, shown) is bundle
+
+
+def test_no_file_the_app_writes_holds_a_folder_of_this_computer_whatever_error_text_it_composes(tmp_path, monkeypatch):
+    """Every fault below carries a path of the project, of the home folder and of the temporary folder. The files are not listed: every member of the zip is searched."""
+    words = f"cannot read {PROJECT}/data/a.tsv, {Path.home()}/lab/b.tsv and {tmp_path}/scratch/c.tsv"
+    world = World(tmp_path)
+    monkeypatch.setattr(world.orch, "materialize_tier1", mock.Mock(side_effect=ValueError(words)))
+    for name in ("lineage_of_recipe", "_audit_log_of"):
+        monkeypatch.setattr(f"app.handlers.export_handlers.{name}", mock.Mock(side_effect=ValueError(words)))
+    monkeypatch.setattr("app.handlers.export_handlers.run_id_checks", mock.Mock(return_value=IdCheckRun(None, (), None, words, fault=ValueError(words))))
+    monkeypatch.setattr("app.modules.recipe_guide_view.guide_view", mock.Mock(side_effect=ValueError(words)))
+    monkeypatch.setattr("app.shared.engines.PlotEngines.render", mock.Mock(side_effect=ValueError(words)))
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    function = _download_function(world, view, [], monkeypatch)
+    monkeypatch.setattr("app.handlers.export_handlers.run_group", lambda *a, **k: mock.Mock(stderr=words, returncode=1))
+    chunk = _run(function)[0]
+    _assert_no_folder(chunk)
+    said = _texts_of(chunk)
+    assert "could not be made: cannot read data/a.tsv, b.tsv and c.tsv" in said["README.txt"], said["README.txt"]
+
+
+def test_a_path_the_user_typed_in_a_reason_stays_as_typed(tmp_path, monkeypatch):
+    typed = f"as agreed in {Path.home()}/notes/meeting.txt"
+    world = world_of(tmp_path)
+    chunk = _export(world, monkeypatch, flags=FLAGS, **audit_kwargs(world, [{**step("T1:T"), "reason": typed}]))
+    said = _texts_of(chunk)
+    assert typed in said["README.txt"] and typed in said["audit_steps.yaml"], said["README.txt"]
+
+
+def test_the_download_cleans_a_refusal_that_was_written_elsewhere(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    function = _download_function(world, view, [], monkeypatch)
+    _change_the_data_during_the_first_build(world, monkeypatch)
+    monkeypatch.setattr("app.handlers.export_handlers.blocked_export_notice", lambda *a, **k: f"the file {tmp_path}/scratch/x.tsv changed")
+    chunk = _run(function)[0]
+    assert _texts_of(chunk)["EXPORT_NOT_CREATED.txt"] == "the file x.tsv changed"

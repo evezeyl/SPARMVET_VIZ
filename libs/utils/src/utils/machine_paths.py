@@ -15,6 +15,7 @@ import re
 from pathlib import Path, PureWindowsPath
 from typing import Iterable
 
+_WINDOWS = re.compile(r"[A-Za-z]:|\\\\")
 PROJECT_FOLDER = "the project folder"
 OTHER_FOLDER = "a folder of this computer"
 
@@ -39,19 +40,36 @@ def without_machine_paths(text: str, inside: Iterable = (), outside: Iterable = 
             if folder:
                 for spelling in _spellings(folder):
                     roots[spelling] = is_inside
+    found_paths: list[tuple] = []      # (quote, rest, is_inside) of each path found, in the order they are replaced by a mark
     for root in sorted(roots, key=len, reverse=True):
-        if root not in text:
+        windows = bool(_WINDOWS.match(root))      # Windows reads a name in any letter case
+        if (root.lower() if windows else root) not in (text.lower() if windows else text):
             continue
 
-        def shown(found: re.Match, is_inside: bool = roots[root]) -> str:
+        def mark(found: re.Match, is_inside: bool = roots[root]) -> str:
             rest = (found.group("quoted") if found.group("quote") else found.group("plain")) or ""
-            rest = rest.replace("\\\\", "/").replace("\\", "/").strip("/")
-            quote = found.group("quote") or ""
-            if not rest:
-                return f"{quote}{PROJECT_FOLDER if is_inside else OTHER_FOLDER}{quote}"
-            return f"{quote}{rest if is_inside else rest.rsplit('/', 1)[-1]}{quote}"
+            found_paths.append((found.group("quote") or "", rest.replace("\\\\", "/").replace("\\", "/").strip("/"), is_inside))
+            return f"\x00{len(found_paths) - 1}\x00"
 
         escaped = re.escape(root)
         # in quotes the whole rest belongs to the path (a name may hold spaces); without quotes it ends at the first space
-        text = re.sub(rf"(?:(?P<quote>['\"]){escaped}(?P<quoted>(?:[/\\][^'\"\n]*)?)(?P=quote)|(?<![\w.~-]){escaped}{_END}(?P<plain>(?:[/\\]+[^\s/\\'\"<>|:;,()\[\]{{}}&?#]*)*))", shown, text)
-    return text
+        pattern = rf"(?:(?P<quote>['\"]){escaped}(?P<quoted>(?:[/\\][^'\"\n]*)?)(?P=quote)|(?<![\w.~-]){escaped}{_END}(?P<plain>(?:[/\\]+[^\s/\\'\"<>|:;,()\[\]{{}}&?#]*)*))"
+        text = re.sub(pattern, mark, text, flags=re.IGNORECASE if windows else 0)
+
+    # two files outside the project with one name are kept apart by their last folder
+    by_name: dict[str, set] = {}
+    for _, rest, is_inside in found_paths:
+        if rest and not is_inside:
+            by_name.setdefault(rest.rstrip(".").rsplit("/", 1)[-1], set()).add(rest.rstrip("."))
+
+    def shown(mark: re.Match) -> str:
+        quote, rest, is_inside = found_paths[int(mark.group(1))]
+        if not rest:
+            return f"{quote}{PROJECT_FOLDER if is_inside else OTHER_FOLDER}{quote}"
+        if is_inside:
+            return f"{quote}{rest}{quote}"
+        parts = rest.split("/")
+        twice = len(by_name[parts[-1].rstrip(".")]) > 1
+        return f"{quote}{'/'.join(parts[-2:] if twice else parts[-1:])}{quote}"
+
+    return re.sub("\x00(\\d+)\x00", shown, text)

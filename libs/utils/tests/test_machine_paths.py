@@ -24,3 +24,13 @@ def test_the_top_folder_is_never_a_folder_to_hide_and_windows_paths_are_found_in
     assert without_machine_paths("a / b", outside=["/"]) == "a / b"
     assert without_machine_paths(r"open 'C:\\Users\\ann\\d\\x.tsv'", outside=[r"C:\Users\ann"]) == "open 'x.tsv'"
     assert without_machine_paths(r"open C:\Users\ann\d\x.tsv", outside=[r"C:\Users\ann"]) == "open x.tsv"
+
+
+def test_two_files_outside_with_one_name_are_kept_apart_by_their_last_folder_and_only_then():
+    text = "/home/ann/a/x.csv and /tmp/b/x.csv, /tmp/c/y.csv and /tmp/c/y.csv"
+    assert without_machine_paths(text, outside=[HOME, TMP]) == "a/x.csv and b/x.csv, y.csv and y.csv"
+
+
+def test_a_windows_path_in_another_letter_case_is_found_and_a_posix_one_is_not():
+    assert without_machine_paths(r"open c:\users\ANN\d\x.tsv", outside=[r"C:\Users\ann"]) == "open x.tsv"
+    assert without_machine_paths("open /HOME/ANN/x", outside=[HOME]) == "open /HOME/ANN/x"

@@ -803,16 +803,56 @@ def _build_methods_section(
     return lines
 
 
+# The members of a bundle that travel byte for byte: the data, the pictures, the records of what was done (audit steps and log, lineage of the recipe) and the rendered report,
+# made from the already cleaned report.qmd. The session part and the guide of the recipe are named where they are written. Every other text file is written by the app and is cleaned.
+_BYTE_FOR_BYTE_ENDINGS = (".tsv", ".png", ".svg", ".pdf", ".docx", ".html", ".jsonl", ".json", "audit_log.md", "audit_steps.yaml")
+
+
+def _strings_in(value) -> list[str]:
+    """Every text held by a nested value (a recipe, the audit steps)."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        value = [*value.keys(), *value.values()]
+    if isinstance(value, (list, tuple, set)):
+        return [text for item in value for text in _strings_in(item)]
+    return []
+
+
+class TextCleaner:
+    """Cleans the text the app writes (`shown`, see `bundle_text`) and leaves what the user typed or the recipe says as it is."""
+
+    def __init__(self, shown: Callable[[object], str], typed=(), recipe=None):
+        self._shown = shown
+        words = {t for t in _strings_in(list(typed))} | {t for t in _strings_in(recipe) if any(c.isspace() for c in t)}
+        words = {w for t in words if shown(t) != t for w in (t, _qp(t), _qc(t))}      # as written, and as report.qmd escapes it
+        self._kept = sorted(words, key=len, reverse=True)
+
+    def __call__(self, text: str) -> str:
+        for i, word in enumerate(self._kept):
+            text = text.replace(word, f"\x01{i}\x01")
+        text = self._shown(text)
+        for i, word in enumerate(self._kept):
+            text = text.replace(f"\x01{i}\x01", word)
+        return text
+
+
 class FingerprintedZip:
     """The zip of an export, with the sha256 of the bytes of every member written (D-1324: the output files get a fingerprint, recorded in `effective_run.yaml`). Only `writestr` is used by the export."""
 
-    def __init__(self, archive):
+    def __init__(self, archive, clean: Callable[[str], str] | None = None):
         self._archive = archive
         self.sha256: dict[str, str] = {}
+        self._clean = clean
+        self.byte_for_byte: set[str] = set()      # members named by the caller as not written by the app (the guide of the recipe)
 
     def writestr(self, name, data, *args, **kwargs):
         if name in self.sha256:        # the one place where members are added: a second member of one name would shadow the first (FROM-EXPORT-FIX point 4)
             raise ZipMemberCollision(str(name))
+        # the one point where the text the app writes into a bundle is cleaned of the folders of this computer
+        if (self._clean and name not in self.byte_for_byte and f"/{SESSION_PART_DIR}/" not in str(name)
+                and not str(name).endswith(_BYTE_FOR_BYTE_ENDINGS)):
+            data = self._clean(data if isinstance(data, str) else bytes(data).decode("utf-8"))
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         self._archive.writestr(name, data, *args, **kwargs)
         self.sha256[name] = hashlib.sha256(raw).hexdigest()
@@ -1458,7 +1498,8 @@ def define_export_server(input, output, session, *,
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as _archive:
-            zf = FingerprintedZip(_archive)
+            _clean_text = TextCleaner(_shown, typed=[raw_name, _all_steps_of_view], recipe=cfg.raw_config)
+            zf = FingerprintedZip(_archive, clean=_clean_text)
             bundle_dir = f"{ts}_{safe_name}"
 
             # ── Hashes + Provenance (before tmpdir so image embedding can use it) ──
@@ -1953,6 +1994,7 @@ def define_export_server(input, output, session, *,
                 _missing_part("the guide of the recipe", type(_guide_fault).__name__, reader_reason(_guide_fault, "read"))
                 _later("⚠️ " + _guide.notices[0])
             if _guide.data:
+                zf.byte_for_byte.add(f"{bundle_dir}/{_guide.file_name}")
                 zf.writestr(f"{bundle_dir}/{_guide.file_name}", _guide.data)
 
             # ── Generate Quarto .qmd report ───────────────────────────────
@@ -2264,7 +2306,7 @@ def define_export_server(input, output, session, *,
                 "> Decision hashes (wrangling steps): see `sparmvet_decision_hash` in each Parquet metadata block.",
             ]
 
-            qmd_source = "\n".join(qmd_lines)
+            qmd_source = _clean_text("\n".join(qmd_lines))      # cleaned here too: Quarto renders this text
             zf.writestr(f"{bundle_dir}/report.qmd", qmd_source)
             zf.writestr(f"{bundle_dir}/{REPORT_PDF_FILTER_NAME}", REPORT_PDF_FILTER)
             zf.writestr(f"{bundle_dir}/{REPORT_THEME_NAME}", REPORT_THEME)
