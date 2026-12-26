@@ -9,7 +9,7 @@ and never a staged condition (D-0302, D-0314). It never raises: a failure to sav
 PROVISIONAL (the builder's words): every sentence of the warnings.
 
 # @deps
-# provides: function:save_audit_session
+# provides: function:save_audit_session, class:SaveRefused
 # consumes: app/modules/session_manager.py (SessionManager.write_t3_ghost), libs/utils/src/utils/error_notice.py (notice), libs/utils/src/utils/pipeline_error.py (PipelineError)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/tests/test_write_t3_ghost_warning.py, app/tests/test_session_keys_missing_told.py
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/decision_ledger.md (D-0302, D-0314, D-0680)
@@ -25,8 +25,12 @@ from utils.error_notice import notice
 from utils.pipeline_error import PipelineError
 
 
+class SaveRefused(str):
+    """The warning of a save that the writer REFUSED (the session holds what this page does not): the change must not be made, unlike a save that failed for a fault of the folder."""
+
+
 def save_audit_session(state: dict, session_manager, notif_log: list | None = None, *, from_reshuffle: bool = False) -> str | None:
-    """Write the save of the audit steps; returns a user-facing warning string on failure, None on success.
+    """Write the save of the audit steps; returns a user-facing warning string on failure, None on success. A `SaveRefused` warning: the writer refused, the caller does not make the change.
 
     The save goes into the session the view is on (`state["session_id"]`, the register of the recipe on its main data) and into its active audit: addressed by the register id, never by a
     hash of the recipe or the data, so steps cannot be written under other data (S1, M721 point 1).
@@ -57,10 +61,10 @@ def save_audit_session(state: dict, session_manager, notif_log: list | None = No
     except SessionChangedElsewhere:      # item 665: somebody else wrote between the check and this save, or the page never loaded the saved steps
         steps, pins = session_manager.not_loaded(session_id)
         if session_manager.replaced_by_own_import(session_id):
-            return "⚠️ " + REPLACED_WORDS
-        return "⚠️ " + (not_loaded_words(steps, pins) if (steps or pins) and not session_manager.changed_elsewhere(session_id) else CHANGED_WORDS)
+            return SaveRefused("⚠️ " + REPLACED_WORDS)
+        return SaveRefused("⚠️ " + (not_loaded_words(steps, pins) if (steps or pins) and not session_manager.changed_elsewhere(session_id) else CHANGED_WORDS))
     except TrialStepRefused as refused:      # trial slice T0: not a problem of the folder; say what it is
-        return "⚠️ " + str(refused)
+        return SaveRefused("⚠️ " + str(refused))
     except Exception as exc:
         pe = PipelineError(
             component="AuditStack",

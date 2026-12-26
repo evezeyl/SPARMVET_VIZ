@@ -94,7 +94,7 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     try_at_resfinder(page, tables)
     panel = page.locator(PANEL)
     entry = page.locator("#trial_entry_ui")
-    expect(entry).to_contain_text("written at 0 of 1 place")
+    expect(entry).to_contain_text("is not added yet. It would be written at")
     assert page.locator("input[id^='trial_verified_']").count() == 0, "D-0782: there is no separate tick"
     expect(page.locator(ADD)).to_be_disabled()
     expect(page.locator(".spv-trial-add")).to_contain_text("Write a reason to add this step")
@@ -233,7 +233,7 @@ def test_a_changed_condition_ends_the_trial_and_the_reason_typed_is_kept_as_a_dr
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The condition changed. The trial ended", timeout=15_000)
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
-    expect(page.locator("#trial_entry_ui")).to_contain_text("written at 0 of 1 place", timeout=60_000)
+    expect(page.locator("#trial_entry_ui")).to_contain_text("is not added yet. It would be written at", timeout=60_000)
     assert reason_box(page).input_value() == REASON, "the reason typed is a draft: it is not lost with the trial"
     page.locator("#trial_discard").click()
     wait_shiny(page)

@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/modules/log_wait.py and app/modules/audit_log_use.py (a Reshuffle and the removal of its pin write their line first, item 577), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
@@ -84,12 +84,18 @@ from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
 from app.modules import incomplete_removal, place_samples
-from app.modules.audit_log_use import entity_id_columns
+from app.modules.audit_log import SEED_STEP
+from app.modules.audit_log_use import entity_id_columns, record_added, record_removed, record_not_done
+from app.modules.audit_log import NOT_ADDED, NOT_REMOVED
+from app.modules.log_wait import LogWait
+from utils.timestamps import now_iso
 from app.modules.audit_places import audited_shape, effective_place, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
-from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
+from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial, figures_between
+from app.modules.metadata_update import SET_ASIDE
+from app.modules.removal_facts import figure_records
 from app.modules import audit_try
 from app.modules.source_view import BAND_LINE, source_name
 from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_and_table_line, plot_area_title, plot_kept_above, table_shown_lines
@@ -125,7 +131,7 @@ from app.modules.audit_sections import AuditFolds
 from app.handlers.lineage_handlers import define_server as define_lineage_server
 from app.handlers.step_bar_handlers import define_step_bar_server
 from app.handlers.trial_handlers import define_trial_server
-from app.modules.audit_session_save import save_audit_session
+from app.modules.audit_session_save import SaveRefused, save_audit_session
 from app.modules import changed_elsewhere
 from app.modules.session_register import SessionChangedElsewhere
 from app.handlers.data_import_handlers import define_data_import_server
@@ -209,7 +215,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None, audit_folds=None):
+                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None, audit_folds=None, log_wait=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -256,6 +262,7 @@ def define_server(input, output, session, *,
     shown_recipe : reactive.Value | None
         The recipe HOME shows in this session; the opening writes the recipe it opens, so the gate follower can name it when it is refused on the first screen.
     """
+    log_wait = log_wait if log_wait is not None else LogWait()
     audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # the boxes of the right panel of Audit mode that are open
 
     from app.shared.notices import make_notifier
@@ -1196,17 +1203,70 @@ def define_server(input, output, session, *,
             session_id = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
         return changed_elsewhere.refuse_if_changed(session_manager, session_id, words)
 
-    def _save_pins_of_session() -> None:
+    def _save_pins_of_session(state: dict) -> "str | None":
         """D-1337 (Eve's answer to question 224): a Reshuffle or the removal of a pin saves the session, so that the newest save holds the pins and an export made after it
         is not refused by the steps check (ES-2, C4). Repeated clicks do not pile up saved versions: the save replaces the newest save when that one was a Reshuffle's too
         (`write_t3_ghost(from_reshuffle=True)`), so the last arrangement and its seed stay saved. Only where a session exists and saving is on (ghost_save; off in qa: then no save exists and the export builds its session part
         at export instead). A failed save is told, never silent (D-0050)."""
-        state = home_state.get()
         if not state.get("session_id"):
-            return
+            return None
         warning = _save_session_after_step(state, from_reshuffle=True)
         if warning:
             _notify(warning, type="warning", duration=12)
+        return warning
+
+    def _pin_seed(p_id: str, subtab: str, seed, drawn_for) -> None:
+        """Pin (`seed`) or take away (None) the seed of a plot: an audit step, so its line is written in the audit log FIRST (item 577); with no line nothing changes and the app waits for it."""
+        with reactive.isolate():
+            try:
+                now = _drawn_for()
+            except NoRecipeChosen:
+                now = None
+            if now != drawn_for:
+                _notify("The recipe or the session changed, so the seed of the plot was not changed.", type="warning", duration=8)      # PROVISIONAL words
+                return
+            if _refuses_changed():      # item 665: before the line of the log is written
+                return
+            hs = home_state.get()
+            overrides = dict(hs.get("plot_overrides", {}))
+            before = overrides.get(subtab) or {}
+            if (seed is None) == ("random_state" not in before):
+                return                                              # pinned or unpinned already
+            the_seed = before["random_state"] if seed is None else seed
+            node = {"id": f"seed:{p_id}:{the_seed}", "node_type": SEED_STEP, "params": {"random_state": the_seed}, "place": f"P:{p_id}", "applied_at": now_iso(), "reason": ""}
+            logged = None
+            if bootloader is not None:
+                about = dict(place_words=f"the plot {p_id}", initials=audit_initials.get() if audit_initials is not None else "")
+                if seed is None:
+                    logged = record_removed(bootloader.get_location("user_data"), hs, _open_recipe_id(), [node], place_words=lambda n: about["place_words"], initials=about["initials"],
+                                            now_in_force=())
+                else:
+                    logged = record_added(bootloader.get_location("user_data"), hs, _open_recipe_id(), [node], what_words=lambda n: f"the seed of the random arrangement is pinned to {the_seed}",
+                                          removed_ids={"column": None, "ids": None, "distinct": None, "why": "a seed removes no rows"}, **about)
+                if not logged.written:
+                    _notify(logged.message, type="warning", duration=10)
+                    log_wait.ask(logged.message, lambda: _pin_seed(p_id, subtab, seed, drawn_for), damaged=logged.damaged)
+                    return
+            plot_overrides = {k: v for k, v in before.items() if k != "random_state"}
+            if seed is not None:
+                plot_overrides["random_state"] = seed
+            if plot_overrides:
+                overrides[subtab] = plot_overrides
+            else:
+                overrides.pop(subtab, None)
+            new_state = {**hs, "plot_overrides": overrides}
+            warning = _save_pins_of_session(new_state)      # before the page changes: a refused save leaves nothing to undo
+            if isinstance(warning, SaveRefused):            # item 665
+                if logged is not None:
+                    said = record_not_done(bootloader.get_location("user_data"), hs, _open_recipe_id(), [node], place_words=lambda n: f"the plot {p_id}", initials=about["initials"],
+                                           not_done=NOT_ADDED if seed is not None else NOT_REMOVED, why=str(warning))
+                    if not said.written:
+                        _notify(f"{said.message} The log holds a line for a seed change that was NOT made.", type="error", duration=None)
+                _refuses_changed()
+                return
+            home_state.set(new_state)
+            if logged is not None and logged.message:
+                _notify(logged.message, type="warning", duration=10)
 
     def _drawn_for() -> list:
         """The recipe and session a button of a plot cell is drawn for. It travels with the click (RESHUFFLE-AFTER-RECIPE-SWITCH): the click is judged against what is open when
@@ -1482,16 +1542,7 @@ def define_server(input, output, session, *,
                 return
             if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Reshuffle'"):
                 return
-            if _refuses_changed():      # item 665
-                return
-            new_seed = secrets.randbits(31)
-            hs = home_state.get()
-            overrides = dict(hs.get("plot_overrides", {}))
-            plot_overrides = dict(overrides.get(_this_subtab, {}))
-            plot_overrides["random_state"] = new_seed
-            overrides[_this_subtab] = plot_overrides
-            home_state.set({**hs, "plot_overrides": overrides})
-            _save_pins_of_session()
+            _pin_seed(p_id, _this_subtab, secrets.randbits(31), _drawn_for())
 
         @output(id=f"plot_seed_{_bid(p_id)}")
         @render.ui
@@ -1529,17 +1580,7 @@ def define_server(input, output, session, *,
                 return
             if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Remove the pinned seed'"):
                 return
-            if _refuses_changed():      # item 665
-                return
-            hs = home_state.get()
-            overrides = dict(hs.get("plot_overrides", {}))
-            plot_overrides = {k: v for k, v in (overrides.get(_this_subtab) or {}).items() if k != "random_state"}
-            if plot_overrides:
-                overrides[_this_subtab] = plot_overrides
-            else:
-                overrides.pop(_this_subtab, None)
-            home_state.set({**hs, "plot_overrides": overrides})
-            _save_pins_of_session()
+            _pin_seed(p_id, _this_subtab, None, _drawn_for())
 
         @output(id=f"plot_badge_{_bid(p_id)}")
         @render.ui
@@ -3843,15 +3884,56 @@ def define_server(input, output, session, *,
             return None
         return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [], from_reshuffle=from_reshuffle)
 
+    _removal_memo: dict = {}
+
+    def _removal_between(applied: list[dict], tried: list[dict]):
+        """(facts, why) of `figures_between` for the open recipe and data, kept while the steps, the recipe and the data are the same (an audit run is not repeated at every draw of a panel)."""
+        try:
+            keys = _data_analysis_recipe_keys()
+            key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, nodes_signature(applied), nodes_signature(tried))
+            if key not in _removal_memo:
+                found = figures_between(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans())
+                if found[0] is None:
+                    return found      # not kept: a table that could not be read is read again
+                if len(_removal_memo) >= 8:
+                    _removal_memo.clear()
+                _removal_memo[key] = found
+            return _removal_memo[key]
+        except Exception as exc:      # noqa: BLE001 - told where it is asked (the panel, the record of the log); nothing else is stopped by it
+            return None, f"{type(exc).__name__}: {exc}"
+
+    def _removal_now():
+        """The figures with the steps in force against the original recipe. A set-aside step does not run, so it takes nothing away."""
+        return _removal_between([], [n for n in _committed_place_nodes() if not n.get(SET_ASIDE)])
+
+    def _figure_field(applied: list[dict], tried: list[dict], facts=None):
+        """What the audit log keeps of the figures (item 577): `facts` when the Try already computed them, else the steps `tried` on top of `applied` computed now; a column drop takes no line."""
+        why = ""
+        if facts is None:
+            facts, why = _removal_between(applied, tried)
+        if facts is None:
+            return {"not_computed": why}
+        return figure_records(facts, lambda node: _place_name(node).removesuffix(": Figure"), entity_words(_recipe_raw()).short())
+
+    def _figures_now(steps: list[dict]):
+        """The figures with the steps in force (`steps` as stored), against the original recipe. A set-aside step does not run, so it takes nothing away."""
+        return _figure_field([], [n for n in place_nodes(steps) if not n.get(SET_ASIDE)])
+
+    if open_recipe is not None:
+        open_recipe["figures_now"] = _figures_now
+        open_recipe["removal"] = _removal_now
+
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the reason, Confirm and add, the discard and the ends of a trial are here) ──
     define_trial_server(
         input, output, session,
+        log_wait=log_wait,
         trial_state=trial_state,
         trial_left_original=_trial_left_original,
         in_audit=_in_audit,
         home_state=home_state,
         pending_filters=_pending_filters,
         safe_input=safe_input,
+        figure_field=_figure_field,
         recipe_id=_open_recipe_id,
         recipe_keys=lambda: (lambda k: (k.data_analysis_recipe_sha256, k.data_batch_hash))(_data_analysis_recipe_keys()),
         open_graph=_open_graph,
@@ -3896,6 +3978,7 @@ def define_server(input, output, session, *,
         place_name=_place_name,
         condition_of=_step_words,
         recipe_raw=_recipe_raw,
+        figures_now=_figures_now,
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──

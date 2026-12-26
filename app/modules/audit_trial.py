@@ -53,6 +53,9 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 """
 from __future__ import annotations
 
+import contextlib
+import copy
+import io
 import os
 import shutil
 import uuid
@@ -61,17 +64,20 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
 from utils.place_names import place_namer
+from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import audit_copy_for, nodes_signature
+from app.modules.removal_facts import FigureFacts, figure_facts, no_value_count
 from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
 from utils.timestamps import now_iso
 from app.modules.orchestrator import DataOrchestrator
-from app.shared.build import TIER1_KEY_META, TIER2_KEY_META
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_parts, tier3_parts
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from app.modules.trial_guard import TRIAL_REASON
 from utils.plan_book import PlanBook
+from utils.t3_translator import translate_t3_node
 from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
@@ -82,6 +88,9 @@ TRIAL_FOLDER = FOLDERS["audit_trial"]
 # The two tags of what a step reaches. PROVISIONAL words.
 TABLE_CHANGED = "table changed"
 NO_ROW_CHANGED = "no row changed"
+
+
+ROW_STEP_TYPES = ("filter_row", "exclusion_row")     # the tried steps that remove lines by a condition
 
 
 class TrialRefused(Exception):
@@ -125,6 +134,8 @@ class TrialResult:
     effects: Tuple[PlaceEffect, ...] = ()
     reaches: Tuple[ReachItem, ...] = ()
     error: Optional[str] = None
+    figures: Tuple[FigureFacts, ...] = ()           # what the tried row steps take away from each figure they reach (`removal_facts`); empty for a column drop
+    no_value: Tuple[Tuple[str, int], ...] = ()      # (column, removed lines that had no value in it) for each tried condition
 
 
 @dataclass
@@ -193,6 +204,15 @@ def clean_trials(trial_root: Path, token: Optional[str] = None) -> List[str]:
     except OSError:
         pass
     return removed
+
+
+def _plot_filters(raw: dict, plot_id: str) -> list:
+    """The `filters` of a plot, as the recipe writes them."""
+    for group in (raw.get("analysis_groups") or {}).values():
+        spec = ((group or {}).get("plots") or {}).get(plot_id)
+        if isinstance(spec, dict):
+            return list(spec.get("filters") or [])
+    return []
 
 
 class PlaceTrial:
@@ -273,14 +293,57 @@ class PlaceTrial:
             effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
                                                               [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
                                                               place_namer(original.raw, graph))
+            places = [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list]
+            figures, no_value = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw), original.raw)
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
             self._stored = _Stored(signature, None, result, set())
             return result
-        result = TrialResult(signature, tuple(effects), tuple(reaches))
+        result = TrialResult(signature, tuple(effects), tuple(reaches), figures=figures, no_value=no_value)
         self._stored = _Stored(signature, run, result, changed, pairs)
         return result
+
+    def _removal(self, recipe_id: str, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], tried: List[dict], places: List[str], pairs: dict, changed: Set[str],
+                 id_columns: List[str], raw: dict) -> Tuple[Tuple[FigureFacts, ...], Tuple[Tuple[str, int], ...]]:
+        """What the tried row steps take away from each figure built from their places, and how many removed lines had no value in the column of each condition."""
+        rows = [(n, p) for n, p in zip(tried, places) if n.get("node_type") in ROW_STEP_TYPES]
+        if not rows:
+            return (), ()
+        written_at = {p for _, p in rows}
+        below: Set[str] = set(written_at)
+        for place in written_at:
+            below.update(graph.below(place))
+        copy_raw = run.context.audit_raw if run.context is not None else None
+
+        def steps_on(node: str, table: Any, steps: List[dict]) -> Any:
+            kind, ident = node.split(":", 1)
+            if kind == "T1" or copy_raw is None:
+                raise ValueError(f"the steps of {node} read other tables")
+            engine = tier2_parts(copy_raw, ident)[0] if kind == "T2" else tier3_parts(recipe_id, copy_raw, ident)[2]
+            return engine.wrangler().run(table, [copy.deepcopy(step) for step in steps])
+
+        found = []
+        for node_id in graph.nodes():
+            if node_id not in below or graph.node(node_id).kind != "P":
+                continue
+            plot = graph.node(node_id).name
+            facts = figure_facts(graph, plot, lambda n: self._pair(graph, run, audited_run, n), steps_on, id_columns, written_at, _plot_filters(raw, plot))
+            if facts.gone or facts.fewer or (facts.why and node_id in changed):
+                found.append(facts)
+        by_place: dict = {}
+        for node, place in rows:
+            by_place.setdefault(place, []).extend(translate_t3_node(node))
+        counts: dict = {}
+        for place, conditions in by_place.items():
+            upstream = {p for p in by_place if p != place and place in graph.below(p)}
+            conditions_above = {c["column"] for p in upstream for c in by_place[p]}
+            before, _ = pairs[place] if place in pairs else self._pair(graph, run, audited_run, place)
+            for column, number in no_value_count(before, conditions).items():
+                if column in conditions_above or (column in id_columns and not any(f.gone for f in found)):
+                    continue
+                counts[column] = counts.get(column, 0) + number      # the sum over the places: each table loses its own lines
+        return tuple(found), tuple(counts.items())
 
     def removed_ids(self, place: str, id_columns: Iterable[str]) -> dict:
         """The entities that lost all their rows at `place` with the step tried (AUDIT LOG, D-0688: all of them): `audit_run.removed_ids` on the table before and after. Call it BEFORE
@@ -366,18 +429,9 @@ class PlaceTrial:
         return self._stored.run.plot_table(plot_id)
 
     # -- apply
-    def apply_trial(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, plans: Optional[PlanBook] = None, when: Optional[str] = None,
-                    only: Optional[Iterable[dict]] = None) -> List[dict]:
-        """Apply the trial: the list to store (the applied steps and the tried ones with `reason` and `applied_at`), after moving the trial's stored tables into the audit folder.
-
-        `only` (AUDIT-ENTRY-REDESIGN, D-0780, D-0782: one place at a time): the nodes of the trial that are written NOW (the nodes of one place); `tried` is still the WHOLE trial, whose signature is
-        checked, and every node of `only` must be a node of the trial (same id and place). The list to store then holds the applied steps and the nodes of `only` alone: the trial's tables are
-        moved only where their key equals the key now wanted for that list (the key check never moves a table that was computed with the places still pending), the rest is computed from its key
-        when read. A node that is not of the trial is refused (`TrialRefused`).
-
-        Raises `TrialRefused` (plain sentence, nothing moved) when there is no trial, when the live signature is not the trial's (something changed since: the stale trial is discarded and the
-        caller must try again), when the trial found an error, or when the reason is empty. A table is moved only when the key in its footer equals the key now wanted for the list that is
-        stored, computed again from the live recipe and data; any other file of the trial folder is not moved. The trial folder is emptied at the end."""
+    def check_apply(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, only: Optional[Iterable[dict]] = None) -> List[dict]:
+        """Every refusal of `apply_trial`, with nothing moved: the nodes that would be written. Asked before the line of the audit log is written (item 577), so that the log holds no step that the
+        app then refuses."""
         applied_list, tried_list = list(applied), list(tried)
         if self._stored is None:
             raise TrialRefused("There is no trial of this step. Try the step first.")
@@ -397,6 +451,22 @@ class PlaceTrial:
             known = {(str(n.get("id")), str(n.get("place"))) for n in tried_list}
             if not written or any((str(n.get("id")), str(n.get("place"))) not in known for n in written):
                 raise TrialRefused("The place to add is not a place of the trial. Nothing was applied. Try the step again.")
+        return written
+
+    def apply_trial(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, plans: Optional[PlanBook] = None, when: Optional[str] = None,
+                    only: Optional[Iterable[dict]] = None) -> List[dict]:
+        """Apply the trial: the list to store (the applied steps and the tried ones with `reason` and `applied_at`), after moving the trial's stored tables into the audit folder.
+
+        `only` (AUDIT-ENTRY-REDESIGN, D-0780, D-0782: one place at a time): the nodes of the trial that are written NOW (the nodes of one place); `tried` is still the WHOLE trial, whose signature is
+        checked, and every node of `only` must be a node of the trial (same id and place). The list to store then holds the applied steps and the nodes of `only` alone: the trial's tables are
+        moved only where their key equals the key now wanted for that list (the key check never moves a table that was computed with the places still pending), the rest is computed from its key
+        when read. A node that is not of the trial is refused (`TrialRefused`).
+
+        Raises `TrialRefused` (plain sentence, nothing moved) when there is no trial, when the live signature is not the trial's (something changed since: the stale trial is discarded and the
+        caller must try again), when the trial found an error, or when the reason is empty. A table is moved only when the key in its footer equals the key now wanted for the list that is
+        stored, computed again from the live recipe and data; any other file of the trial folder is not moved. The trial folder is emptied at the end."""
+        applied_list, tried_list = list(applied), list(tried)
+        written = self.check_apply(recipe_id, applied_list, tried_list, reason, only)
         final = with_applied_at([{**node, "reason": reason} for node in written], when)
         stored_list = applied_list + final
         run = self._stored.run
@@ -452,3 +522,26 @@ class PlaceTrial:
         os.replace(source, target)
         moved.append(target)
         return True
+
+
+def figures_between(orchestrator: DataOrchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict],
+                    plans: Optional[PlanBook] = None) -> Tuple[Optional[Tuple[FigureFacts, ...]], str]:
+    """What the steps `tried`, run on top of `applied`, take away from the figures (`removal_facts`), computed from the current tables in a trial folder of its own, which is emptied again: the
+    session's own trial is not touched. `applied` empty and `tried` every step in force compares the original recipe with what the user sees now. Returns (facts, "") or (None, why it could not be
+    computed). No step that removes a line: no figure to tell, nothing is run."""
+    tried_list = list(tried)
+    if not any(n.get("node_type") in ROW_STEP_TYPES for n in tried_list):
+        return (), ""
+    base = Path(trial_root) / new_token()
+    trial = None
+    try:
+        trial = PlaceTrial(orchestrator, PlaceAudit(orchestrator, tables_dir, base), trial_root)
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = trial.try_step(recipe_id, list(applied), tried_list, plans)
+        return (None, result.error) if result.error else (result.figures, "")
+    except Exception as exc:      # told in the record: "not computed" with the cause; never a number made up
+        return None, f"{type(exc).__name__}: {exc}"
+    finally:
+        if trial is not None:
+            trial.discard()
+        shutil.rmtree(base, ignore_errors=True)

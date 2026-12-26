@@ -277,7 +277,7 @@ def after_metadata_update(world, tmp_path, monkeypatch, column: str, plans):
     effects = {}
     monkeypatch.setattr(handlers.reactive, "Effect", lambda priority=0: (lambda fn: effects.setdefault(fn.__name__, fn) and fn))
     monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda *a, **k: None)
-    monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a: None)
+    monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a, **k: None)
     node = {**drop(column, node_id="m1"), mu.MEASURED_ON: "old-sha", "rows_before": 3, "rows_after": 3}
     state = reactive.Value({"session_id": "s1", "audit_pipeline": [node], "data_files": {METADATA_ID: {"sha256": "new-sha"}}})
     manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=lambda *a: None, location_4=tmp_path)

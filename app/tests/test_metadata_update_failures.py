@@ -44,7 +44,7 @@ def _node(node_id, place="T1:T", **extra):
 
 
 class World:
-    def __init__(self, monkeypatch, tmp_path, nodes, answers, *, save_warning=None, register_error=None, log_warning=None):
+    def __init__(self, monkeypatch, tmp_path, nodes, answers, *, save_warning=None, register_error=None, log_warning=None, stale=False):
         self.told = []
         self.saved = []
         monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
@@ -54,7 +54,7 @@ class World:
         monkeypatch.setattr(handlers, "PlaceAudit", lambda *a, **k: None)
         FakeTrial.answers = answers
         self.log_calls = []
-        monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a: self.log_calls.append(1) or log_warning)
+        monkeypatch.setattr(handlers, "record_steps_reapplied", lambda *a, **k: self.log_calls.append(1) or log_warning)
 
         def note(session_id, version, steps):
             if register_error:
@@ -63,7 +63,11 @@ class World:
         self.noted = []
         self.state = reactive.Value({"session_id": "s1", "audit_pipeline": nodes, "data_files": {METADATA_ID: {"sha256": NEW_SHA}}})
         self.report = reactive.Value(None)
-        manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=note, location_4=tmp_path)
+        manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=note, location_4=tmp_path,
+                                  changed_elsewhere=lambda sid: stale, not_loaded=lambda sid: (0, 0), replaced_by_own_import=lambda sid: False)
+        monkeypatch.setattr("app.modules.changed_elsewhere.ui.modal_show", lambda m: None)
+        self.retracted = []
+        monkeypatch.setattr(handlers, "record_not_done", lambda *a, **k: self.retracted.append(k) or SimpleNamespace(written=True, message=None))
 
         def save(state):
             self.saved.append(state)
@@ -164,3 +168,18 @@ def test_nothing_runs_when_the_steps_were_measured_on_the_metadata_now_read(monk
     w = World(monkeypatch, tmp_path, [_node("a", **{mu.MEASURED_ON: NEW_SHA})], {})
     w.run()
     assert w.told == [] and w.saved == []
+
+
+def test_steps_changed_somewhere_else_are_not_applied_again_and_nothing_is_written(monkeypatch, tmp_path):
+    w = World(monkeypatch, tmp_path, [_node("a")], {"a": (10, 7)}, stale=True)
+    before = w.nodes()
+    w.run()
+    assert w.nodes() == before and w.saved == [] and w.log_calls == [] and w.retracted == []
+
+
+def test_a_save_refused_after_the_line_takes_the_line_back_and_keeps_the_steps(monkeypatch, tmp_path):
+    w = World(monkeypatch, tmp_path, [_node("a")], {"a": (10, 7)}, save_warning=handlers.SaveRefused("changed somewhere else"))
+    before = w.nodes()
+    w.run()
+    assert w.nodes() == before, "the page does not take what the session refused"
+    assert len(w.log_calls) == 1 and [k["not_done"] for k in w.retracted] == [handlers.NOT_REAPPLIED]
