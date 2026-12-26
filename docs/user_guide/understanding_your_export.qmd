@@ -24,6 +24,7 @@ The zip holds one folder, named with the date, the time and the label you typed.
 | `<table>/T1_audited.tsv`, `T2_<id>_audited.tsv`, `T3_<id>_audited.tsv` | The same table with your audit steps applied, beside the original. Only for a place an audit step reaches. |
 | `<table>/PS_<id>_audited.tsv` | The place "steps for this plot", made by the audit for a step meant for one plot only. It has no original. |
 | `<table>/plots/<plot>.png` (or `.svg`, `.pdf`) | One picture per plot. A plot has no table file of its own: the README and the report say which place it reads and which file is its table. |
+| `<table>/plots/<plot>_notes.txt` | Beside each picture: its caption and remarks (from the recipe and from the app) and the audit steps that change it, with their reasons. A picture you copy alone does not carry this text: copy it too. Check the file before you share it, because it holds the reasons you wrote. |
 | `<table>/..._ERROR.txt` | In place of a table or a picture that could not be written: the reason. The rest is made. |
 | `README.txt` | What was exported, with which settings, and what each table file is. |
 | `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. `report_theme.scss` keeps `report.html` from loading a font from another computer. |
