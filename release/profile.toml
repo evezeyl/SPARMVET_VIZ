@@ -58,6 +58,9 @@ dest = "recipes/figshare_integration.yaml"
 src = "testing/recipes/figshare_integration.data.yaml"
 dest = "recipes/figshare_integration.data.yaml"
 [[copy]]
+src = "testing/recipes/figshare_integration_readme.md"
+dest = "recipes/figshare_integration_readme.md"
+[[copy]]
 src = "testing/recipes/figshare_integration"
 dest = "recipes/figshare_integration"
 
@@ -194,7 +197,6 @@ flavour = "source"
 [[file]]
 src = "uv.lock"
 dest = "uv.lock"
-flavour = "source"
 [[file]]
 src = ".python-version"
 dest = ".python-version"

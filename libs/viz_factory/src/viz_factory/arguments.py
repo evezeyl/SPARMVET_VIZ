@@ -98,7 +98,7 @@ def look_catalog() -> dict:
     import plotnine
     from viz_factory.false_plot import known_looks, looks_replaced, looks_taken
 
-    objects = {}
+    objects, replaced = {}, {}
     for name in dir(plotnine):
         family = name.split("_", 1)[0]
         if family not in ("geom", "stat"):
@@ -109,8 +109,9 @@ def look_catalog() -> dict:
         default = params.get(other)
         objects[name] = {"takes": looks_taken(found), other: default if isinstance(default, str) or default is None else default.__name__,
                          "inherits": params.get("inherit_aes", True)}
-    replaced = {name: looks_replaced(name, {}) for name in objects if name.startswith("stat_")}
-    return {"known": known_looks(), "objects": objects, "replaced": {name: looks for name, looks in replaced.items() if looks}}
+        if family == "stat" and (looks := looks_replaced(name, {})):
+            replaced[name] = looks
+    return {"known": known_looks(), "objects": objects, "replaced": replaced}
 
 
 def argument_catalog() -> dict:

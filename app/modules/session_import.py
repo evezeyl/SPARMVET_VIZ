@@ -35,6 +35,7 @@ from typing import Any
 
 import yaml
 
+from app.modules import app_versions as _app_versions
 from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
@@ -165,7 +166,7 @@ def _bundle_commit(zf: zipfile.ZipFile, top: str | None) -> str | None:
     except (KeyError, UnicodeDecodeError, yaml.YAMLError, ShortcutError):
         return None
     value = record.get("git_commit") if isinstance(record, dict) else None
-    return str(value) if value and str(value) != "unknown" else None
+    return str(value) if value and str(value) not in (_app_versions.UNKNOWN, _app_versions.NO_GIT_HISTORY) else None
 
 
 def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, bytes]:

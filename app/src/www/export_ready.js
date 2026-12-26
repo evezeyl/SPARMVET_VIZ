@@ -26,6 +26,7 @@
 //     server remembers it under that key, never under the key that is current when the report arrives. A change made while
 //     the page has no session of the recipe in the selector (from a switch until the new session is announced, the whole
 //     opening of the recipe) belongs to neither session it knows: it is held and reported to none (`held` below).
+//   - after an export that stopped on changed texts the server sends "export_texts_notice": {n}; the page answers with the input "export_notice_seen" = n (item 649).
 //   - the server answers a ping with the custom message "export_ready_echo": {ping, key, values: {field id: value it holds}}.
 //     The button opens only when the key of the echo is pageKey, the values equal the screen (the recipe selector included) and,
 //     after the user or the server has switched the recipe selector to a recipe, the key is not empty (see onEcho).
@@ -321,9 +322,30 @@
     }
   }
 
+  // Item 649: the export stopped because headings or sentences changed, and the notice that says which is on the page (the server sends this after it). The page tells the server the
+  // number of the notice; only a press made with that number held exports. The button is grey until the server has applied it.
+  var noticeShown = 0;
+
+  function onTextsNotice(message) {
+    noticeShown = (message && message.n) || 0;
+    window.Shiny.setInputValue("export_notice_seen", noticeShown, { priority: "event" });
+    startWaiting();
+  }
+
+  // the second click of a double click is not a press made after reading the notice (the browser counts the clicks of one double click in `detail`)
+  function blockRepeatedClick(event) {
+    var b = button();
+    if (!noticeShown || !b || event.detail < 2) return;
+    if (event.target === b || b.contains(event.target)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }
+
   function registerHandler() {
     if (window.Shiny && window.Shiny.addCustomMessageHandler && window.jQuery) {
       window.Shiny.addCustomMessageHandler("export_ready_echo", onEcho);
+      window.Shiny.addCustomMessageHandler("export_texts_notice", onTextsNotice);
       window.Shiny.addCustomMessageHandler("export_session", onSession);
       window.jQuery(document).on("shiny:inputchanged", onShinyInput);
       window.jQuery(document).on("shiny:busy", onBusy);
@@ -337,6 +359,7 @@
   document.addEventListener("input", onChange, true);
   document.addEventListener("change", onChange, true);
   document.addEventListener("click", blockIfGrey, true);
+  document.addEventListener("click", blockRepeatedClick, true);
   // a middle click does not fire "click" but "auxclick", and it also starts the download of a link
   document.addEventListener("auxclick", blockIfGrey, true);
   document.addEventListener("keydown", onKey, true);

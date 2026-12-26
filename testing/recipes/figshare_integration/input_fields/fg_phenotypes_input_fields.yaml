@@ -13,9 +13,10 @@ breakpoint:
   # 18437 rows, not plotted, not a join key. Every other nominal field of the shipped recipes is String.
   type: Categorical
   ui_label: Breakpoint
-predicted_phenotype:
+# A laboratory test result read against a cut-off, not a prediction from genes.
+test_result:
   original_name: phenotype
   # Enum: the order is the clinical scale and is written here; a value outside the list stops the load (names column and value).
   type: Enum
   categories: [S, I, R, NI]
-  ui_label: Phenotype
+  ui_label: Test Result

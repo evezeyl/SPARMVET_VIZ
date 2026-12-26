@@ -265,7 +265,7 @@ def value_fits(kind: str, value: Any) -> bool:
         return isinstance(value, int) and not isinstance(value, bool)
     if kind == "choice":
         return isinstance(value, str)
-    if kind == "text_list":
+    if kind in ("text_list", "line_list"):
         return isinstance(value, list) and all(isinstance(item, str) for item in value)
     if kind in ("mapping", "element", "elements", "completion", "taxonomy", "params"):
         return isinstance(value, dict)

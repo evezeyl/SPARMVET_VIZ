@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.4'
+  version: '0.5'
 
 data_schemas:
   hamming:

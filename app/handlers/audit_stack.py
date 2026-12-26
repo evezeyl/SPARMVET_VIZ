@@ -34,19 +34,25 @@ from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
-from app.modules.audit_log_use import record_removed
+from app.modules.audit_log import NOT_REMOVED
+from app.modules.audit_log_use import record_not_done, record_removed
+from app.modules.log_wait import LogWait
 from app.modules.place_samples import samples_line, samples_title
+from app.modules.step_counts import BEFORE_AUDIT_STEPS, NOT_COUNTED, count_words, not_counted_line
 from utils.entity_words import entity_words
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
-from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, recipe_part, section, warning
+from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, recipe_part, removal_rows, section, warning
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_counts, tier_value, tiers_of
 from utils.step_for_one_plot import with_places_for_plots
 from utils.place_names import place_name as shown_place
 from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
-from app.modules.audit_session_save import save_audit_session
+from app.modules.audit_session_save import SaveRefused, save_audit_session
+from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.audit_shown import table_shown_in_panel
+from app.modules.recipe_steps_block import recipe_steps_block
 from app.modules import incomplete_removal
+from app.modules.removal_facts import heading_warning, trial_lines
 
 # Node type display config: (icon, label)
 _NODE_META = {
@@ -201,7 +207,7 @@ def _place_warnings(nodes: list, partial: dict) -> list:
     return out
 
 
-def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dict, warns_by_place: dict, file_raw: dict | None = None):
+def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dict, warns_by_place: dict, file_raw: dict | None = None, counts_of=None):
     """The boxes of the right panel of Audit mode, one for each place of the item shown (`audit_tiers.tiers_of`: the tier 1 of its table, the named T2 and named T3 on its path), each with the
     two parts "Recipe steps" (the recipe's own, violet) and "Audit steps" (the cards, each with its place and its bin) (D-0779; items 578, 637). A step written at a place that is not on the path
     (a table a join reads) gets a box of its own after them. `file_raw`: the recipe file as it was opened, where the audit steps the FILE holds are read (the shape of Audit mode `raw` holds the
@@ -215,8 +221,8 @@ def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dic
         lines = recipe_lines(raw, place)
         cards = cards_by_place.get(place, [])
         in_file = file_audit_lines(raw if file_raw is None else file_raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
-        recipe_body = ui.tags.ol(*[ui.tags.li(line, class_="audit-node-tier2") for line in lines], class_="spv-sec-recipe") if lines \
-            else ui.div("The recipe writes no steps of its own here.", class_="text-muted spv-text-sm")
+        recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place, None if counts_of is None else counts_of(place, key),
+                                         counts_note=BEFORE_AUDIT_STEPS if cards or in_file else "")
         audit_body = [ui.div(line, class_="audit-node-tier3") for line in in_file] + list(cards) or [ui.div("No audit step here yet.", class_="text-muted spv-text-sm")]
         warns = warns_by_place.get(place, [])
         boxes.append(section(folds, key, place_name(graph, raw, place),
@@ -230,15 +236,20 @@ def define_server(input, output, session, *,
                   active_cfg, active_collection_id, home_mode,
                   home_state, session_manager=None,
                   notification_log=None, bootloader=None,
-                  session_processing_issues=None, audit_initials=None, open_recipe=None, audit_folds=None):
+                  session_processing_issues=None, audit_initials=None, open_recipe=None, audit_folds=None,
+                  log_wait=None):
     """Register all Pipeline Audit reactive handlers. `open_recipe`: the handle HOME publishes (`{"graph": function, "raw": function}`), the graph and the recipe of the places of the open mode: in
     Audit mode they hold the places the audit made for steps for one plot (D-1514, D-1612), so that the card of such a step is listed at its place.
     `open_recipe["check"](steps)`: HOME's check of a list of audit steps, the copy built and every audited table read (D-0817); it returns the error that stops it, else None. The bin asks it BEFORE a
     step is removed. `audit_folds`: which boxes of the panel are open (`audit_sections`), the page's own."""
+    log_wait = log_wait if log_wait is not None else LogWait()
     folds = audit_folds if audit_folds is not None else AuditFolds()
     check_audit_steps = lambda steps: open_recipe["check"](steps)      # noqa: E731 (read when asked: HOME fills the handle after this function ran)
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+
+    def refuses_changed() -> bool:
+        return refuse_if_changed(session_manager, (home_state.get() or {}).get("session_id") or "")
     _reader_fault = reader_fault_for(session, notification_log, session_processing_issues)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _ghost_save_enabled = (
         bootloader.get_automation_setting("ghost_save", "enabled")
@@ -246,6 +257,34 @@ def define_server(input, output, session, *,
     )
 
     _graph_memo: dict = {}
+
+    # The counts beside the headed groups of recipe steps (item 579) are taken only for a place whose box and recipe part are open. A draw notes the places it left uncounted; when the user opens
+    # one, the panel is drawn once more (the folds are kept by `folds`).
+    _uncounted: set = set()
+    _counts_asked = reactive.Value(0)
+
+    def _counts_of(place: str, key: str):
+        def ask(groups):
+            if not open_recipe or not open_recipe.get("step_counts") or not any(g.heading for g in groups):
+                return {}
+            if not (folds.is_open(key) and folds.is_open(recipe_part(key))):
+                _uncounted.add((key, recipe_part(key)))
+                return {}
+            _uncounted.discard((key, recipe_part(key)))
+            try:
+                counted, has_ids, fault = open_recipe["step_counts"](place, groups)
+            except SilentException:
+                raise
+            except Exception as exc:      # any fault: the counts are said as not counted and the fault is told just below
+                counted, has_ids, fault = {}, False, exc
+            if fault is not None:
+                graph = _graph_of_open_recipe()
+                name = place if graph is None else place_name(graph, _raw_of_open_recipe(), place)
+                _reader_fault(fault, "audit_stack.step_counts", "the counts beside the recipe steps are not given", TOLD_BY_THE_TABLE,
+                              expected_line=not_counted_line(name))
+            entity = entity_words(active_cfg().raw_config).short()
+            return {g.start: count_words(counted[g.start], entity, has_ids) if g.start in counted else NOT_COUNTED for g in groups if g.heading}
+        return ask
 
     _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe
 
@@ -263,6 +302,10 @@ def define_server(input, output, session, *,
         told = input.audit_fold()
         if isinstance(told, dict) and told.get("key"):
             folds.set(str(told["key"]), bool(told.get("open")))
+            if any(told["key"] in pair and all(folds.is_open(k) for k in pair) for pair in _uncounted):
+                _uncounted.clear()
+                with reactive.isolate():
+                    _counts_asked.set(_counts_asked.get() + 1)
 
     @reactive.effect(priority=10)      # before the outputs: they draw the boxes as this leaves them
     def _follow_audit_changes():
@@ -339,6 +382,7 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def audit_nodes_tier3():
+        _counts_asked()      # drawn again when a place with uncounted groups is opened
         home_visits = (open_recipe or {}).get("home_visits")
         if home_visits:
             home_visits()      # drawn again when HOME returns from another user space, with the boxes as they are now (HOME-RETURN-STATE)
@@ -440,12 +484,27 @@ def define_server(input, output, session, *,
             return note, ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
                                 class_="spv-audit-incomplete-block")
 
+        def _removal():
+            """What the steps in force take away from the figures, against the original recipe (items 615, 628): (the sentences, the warning of the closed box or None). A count that could not be
+            made is said, never replaced by silence."""
+            if not open_recipe or not open_recipe.get("removal"):
+                return [], None
+            facts, why = open_recipe["removal"]()
+            if facts is None:
+                return [ui.div(f"The app could not work out what the audit steps take away from the figures: {why}", class_="spv-trial-removal", role="note")], "cannot tell what the figures no longer count"
+
+            names = display_names.shown_names(active_cfg().raw_config)
+            name = lambda node: display_names.shown_name(names, display_names.PLOT, node[2:])      # noqa: E731
+            entity = _entity().short()
+            return removal_rows(trial_lines(facts, (), entity, name, done=True)), heading_warning(facts, entity)
+
         def _samples_box(here: bool):
             """The last box: the counts and the note on removed samples; its title gives the counts and, while folded, what the note warns of (item 584). Nothing when there is neither."""
             counts = _samples()
             note, note_div = _incomplete(here)
             folds.draw_samples("\n".join([line for b in note.blocks for line in b.text()] + [note.lookalikes]) if note else "")
-            if counts is None and note is None:
+            removal, lost = _removal()
+            if counts is None and note is None and not removal:
                 return ui.span()
             entity = _entity()
             shown, words = entity.short(), []
@@ -455,8 +514,8 @@ def define_server(input, output, session, *,
                 words.append(samples_title(counts, entity))
             tooltip = "; ".join(words) or None
             count_line = ui.div(samples_line(counts, shown), class_="spv-text-sm spv-audit-samples", role="status", title=tooltip) if counts is not None else ui.span()
-            return section(folds, SAMPLES, shown.title(), count_line, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
-                           warnings=[warning(w) for w in note.warnings] if note else [], tooltip=tooltip)
+            return section(folds, SAMPLES, shown.title(), count_line, *removal, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
+                           warnings=([warning(lost)] if lost else []) + ([warning(w) for w in note.warnings] if note else []), tooltip=tooltip)
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
@@ -577,7 +636,7 @@ def define_server(input, output, session, *,
                                           warnings=[warning(f"{n} audit step{'s' if n != 1 else ''} not applied: the audited tables cannot be built", "red")]), class_="spv-audit-orphans")
         warns_by_place = {p: _place_warnings(found, partial) for p, found in nodes_by_place.items()}
         return ui.div(adj_header, ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;") if not all_nodes else ui.span(), orphan_block,
-                      _tier_boxes(folds, raw_now, graph, shown_places, cards_by_place, warns_by_place, active_cfg().raw_config),
+                      _tier_boxes(folds, raw_now, graph, shown_places, cards_by_place, warns_by_place, active_cfg().raw_config, _counts_of),
                       _samples_box(bool(all_nodes)),      # also where no step reaches the table shown: the note does not vanish with the view (412)
                       class_="spv-audit-mine")
 
@@ -591,6 +650,11 @@ def define_server(input, output, session, *,
 
     _last_delete_clicks: dict[str, int] = {}
     _asked_unchecked: set = set()      # the removals that were refused once because the check could not run: the same removal again goes on (no dialog)
+
+    def _remove_again(gone: set) -> None:
+        """"Try again" after the log could not be written: the same removal, checked again on the steps as they are now."""
+        with reactive.isolate():
+            _remove(gone)
 
     @reactive.Effect
     def _handle_delete():
@@ -612,10 +676,20 @@ def define_server(input, output, session, *,
                 to_delete.append(node)
             _last_delete_clicks[sid] = clicks
 
+        if to_delete:
+            _remove({(str(n.get("id")), str(n.get("place"))) for n in to_delete})
+
+    def _remove(gone: set) -> None:
+        """Take out the steps at these (decision, place) pairs. Item 577: their lines are written in the audit log first; with no line nothing is removed and the app waits for the log."""
+        state = home_state.get()
+        steps: list[dict] = list(state.get("audit_pipeline", []) or [])
+        to_delete = [n for n in steps if (str(n.get("id")), str(n.get("place"))) in gone]
         if not to_delete:
             return
+        with reactive.isolate():
+            if refuses_changed():      # item 665: the list on this page is older than the session: nothing is removed
+                return
 
-        gone = {(str(n.get("id")), str(n.get("place"))) for n in to_delete}
         new_steps = [n for n in steps if (str(n.get("id")), str(n.get("place"))) not in gone]
         # D-0817: the audit recipe is checked WITHOUT the step before it is gone. When the steps that would remain no longer work and they worked now, nothing is removed or saved; when they do not work now
         # either (a session saved in that state), the removal is the way out and goes on. PROVISIONAL: refuse (nothing is lost); the owner may choose "remove both together" later.
@@ -634,6 +708,20 @@ def define_server(input, output, session, *,
                 _notify(refusal, type="warning", duration=12)
                 return
         _asked_unchecked.clear()
+        logged = None
+        if bootloader is not None:
+            # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
+            with reactive.isolate():
+                raw_now = active_cfg().raw_config
+                named = _named_from(raw_now, steps)      # the steps as they were: the place the audit made for a removed step is still named
+                logged = record_removed(bootloader.get_location("user_data"), state, str(raw_now.get("id") or ""), to_delete, place_words=lambda n: shown_place(named, n.get("place") or ""),
+                                        initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps,
+                                        figures_now=open_recipe["figures_now"](new_steps) if open_recipe and open_recipe.get("figures_now") else None)
+            if not logged.written:
+                with reactive.isolate():
+                    _notify(logged.message, type="warning", duration=10)
+                    log_wait.ask(logged.message, lambda: _remove_again(gone), damaged=logged.damaged)
+                return
         if unchecked_removal:
             with reactive.isolate():
                 _notify(UNCHECKED_DONE, type="warning", duration=12)
@@ -646,23 +734,27 @@ def define_server(input, output, session, *,
         if will_save:
             saves += 1
         new_state = {**state, "audit_pipeline": new_steps, "audit_saves_count": saves}
-        home_state.set(new_state)
         if will_save:
             with reactive.isolate():
-                ghost_warning = save_audit_session(new_state, session_manager, notif_log=notification_log.get() if notification_log is not None else [])
+                ghost_warning = save_audit_session(new_state, session_manager, notif_log=notification_log.get() if notification_log is not None else [])      # before the page changes
                 if ghost_warning:
                     _notify(ghost_warning, type="warning", duration=8)
+                if isinstance(ghost_warning, SaveRefused):      # item 665: written somewhere else between the check above and this save: the steps stay
+                    if logged is not None:                      # the lines of the removal are on the disk: a second line says it was not done
+                        said = record_not_done(bootloader.get_location("user_data"), state, str(raw_now.get("id") or ""), to_delete, place_words=lambda n: shown_place(named, n.get("place") or ""),
+                                               initials=audit_initials.get() if audit_initials is not None else "", not_done=NOT_REMOVED, why=str(ghost_warning))
+                        if not said.written:
+                            _notify(f"{said.message} The log says a step was removed, which was NOT removed.", type="error", duration=None)
+                    refuses_changed()                           # puts the question on the page
+                    return
+        home_state.set(new_state)
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
             raw = active_cfg().raw_config
             named_from = _named_from(raw, steps)      # the steps as they were: the place the audit made for a removed step is still named
             for node in to_delete:
                 _notify(removal_notice(node, new_steps, lambda p: shown_place(named_from, p)), type="message", duration=6)
-                if bootloader is not None:
-                    # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
-                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=shown_place(named_from, node.get("place") or ""),
-                                                 initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
-                    if log_warning:
-                        _notify(log_warning, type="warning", duration=10)
+            if logged is not None and logged.message:
+                _notify(logged.message, type="warning", duration=10)
 
     # ------------------------------------------------------------------
     # processing_issues_ui — DIAG-RUNTIME-AUDIT-1 structured error log

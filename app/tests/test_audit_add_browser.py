@@ -94,7 +94,7 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     try_at_resfinder(page, tables)
     panel = page.locator(PANEL)
     entry = page.locator("#trial_entry_ui")
-    expect(entry).to_contain_text("written at 0 of 1 place")
+    expect(entry).to_contain_text("is not added yet. It would be written at")
     assert page.locator("input[id^='trial_verified_']").count() == 0, "D-0782: there is no separate tick"
     expect(page.locator(ADD)).to_be_disabled()
     expect(page.locator(".spv-trial-add")).to_contain_text("Write a reason to add this step")
@@ -162,9 +162,10 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     reason_box(page).press("Tab")
     expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
     page.locator(ADD).first.click()                                                     # ONE place
-    wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=30_000)
+    # the line stays some seconds and the page can compute longer than that: it is read BEFORE waiting for the quiet page (as in `browser_view.add_to_pipeline`)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
     expect(page.locator("#shiny-notification-panel")).to_contain_text("recomputed on the new state", timeout=30_000)
+    wait_shiny(page, 60_000)
     expect(entry).to_contain_text("written at 1 of 2 places")
     expect(page.locator(ADD), "the other place is still pending").to_have_count(1, timeout=15_000)
     assert reason_box(page).count() == 0 and REASON in entry.inner_text(), "the reason is locked: the same at every place"
@@ -233,7 +234,7 @@ def test_a_changed_condition_ends_the_trial_and_the_reason_typed_is_kept_as_a_dr
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The condition changed. The trial ended", timeout=15_000)
     build_condition(page, "identity", "lt", tables["threshold"])
     press_try(page)
-    expect(page.locator("#trial_entry_ui")).to_contain_text("written at 0 of 1 place", timeout=60_000)
+    expect(page.locator("#trial_entry_ui")).to_contain_text("is not added yet. It would be written at", timeout=60_000)
     assert reason_box(page).input_value() == REASON, "the reason typed is a draft: it is not lost with the trial"
     page.locator("#trial_discard").click()
     wait_shiny(page)

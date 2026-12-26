@@ -27,7 +27,9 @@ def test_the_bundled_documentation_is_linked_relatively():
     assert 'href="/docs' not in HOME and "href=_DOCS_BUNDLED_HREF" in HOME
 
 
-def test_the_online_documentation_is_linked_and_is_the_site_of_the_readme():
+def test_the_online_documentation_is_linked_and_is_a_site_the_readme_names():
+    # The app still links the development repository's site, which the README names as no longer updated; the README itself sends readers to the
+    # institute's site (D-2006). Where the app's link goes is not decided.
     assert _constant("_DOCS_ONLINE_URL") == "https://evezeyl.github.io/SPARMVET_VIZ/"
     assert _constant("_DOCS_ONLINE_URL") in (ROOT / "README.md").read_text(encoding="utf-8")
     assert "href=_DOCS_ONLINE_URL" in HOME and "ui.div(help_btn, docs_link, docs_online_link, github_link" in HOME

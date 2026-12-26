@@ -36,7 +36,7 @@ MAX_EXPONENT, a power of constants may not make a number of more than MAX_CONSTA
 list built from constants is never repeated or formatted with `*` or `%` and has no method called on it. Heavy work on columns is not limited (spec section 15, D-0064).
 
 # @deps
-# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError
+# provides: function:formula_problems, function:evaluate_formula, function:cast_problems, function:text_cast_message, function:exponent_columns, function:function_string_problems, function:smoother_formula_problems, constant:SMOOTHER_FUNCTIONS, function:denied_methods, function:member_refusal, function:refused_members, constant:REFUSED_BY_NAME, constant:REFUSED_BY_NAME_SUGGESTION, constant:RANDOM_REFUSAL, constant:REFUSED_DTYPES, constant:MODULE_FUNCTIONS, constant:MATH_FUNCTIONS, constant:PLOT_FUNCTION_MODULES, constant:PLOT_FUNCTION_NAMES, constant:PYTHON_MATH_FUNCTIONS, constant:MATH_CONSTANTS, constant:LOOSE_CHANGE_WHAT, constant:LOOSE_CHANGE_FIX, class:FormulaError, function:parse_formula
 # consumed_by: libs/utils/tests/test_formula_check.py, libs/utils/tests/test_formula_element_field.py, libs/utils/tests/test_formula_refuses_object.py, libs/utils/tests/test_formula_reads_no_outside_data.py, libs/utils/tests/test_plot_text_check.py, libs/utils/tests/test_stat_function_names.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/recipe_check.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/transformer/src/transformer/actions/polars_calls.py
 # doc: .claude/design/recipe_format_spec.md (section 15; check ST06)
 # @end_deps
@@ -416,7 +416,7 @@ def _column_exponent(node: ast.AST) -> Optional[str]:
 
 def exponent_columns(text) -> List[str]:
     """The columns that a formula uses as an exponent (`2 ** -pl.col('dCt')` gives ['dCt']), in order of appearance; empty for a formula that cannot be read."""
-    tree = _parse(text)
+    tree = parse_formula(text)
     if isinstance(tree, list):
         return []
     found = [_column_exponent(n.right) for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow)]
@@ -647,7 +647,8 @@ class _Checker:
         return "value"
 
 
-def _parse(text) -> "ast.Expression | List[str]":
+def parse_formula(text) -> "ast.Expression | List[str]":
+    """The tree of a formula within the limits of a recipe (`MAX_LENGTH`, `MAX_NODES`), else the reason it is not taken apart."""
     if not isinstance(text, str) or not text.strip():
         return ["the formula is empty." + _fix("write a Polars expression, for example pl.col('x') * 2")]
     if len(text) > MAX_LENGTH:
@@ -663,7 +664,7 @@ def _parse(text) -> "ast.Expression | List[str]":
 
 def formula_problems(text) -> List[str]:
     """Every reason a Polars formula is refused, as 'what is wrong. Fix: what to write.'; an empty list means allowed."""
-    tree = _parse(text)
+    tree = parse_formula(text)
     if isinstance(tree, list):
         return tree
     checker = _Checker()
@@ -714,7 +715,7 @@ def four_digit_year_readers(text: str) -> list:
     if formula_problems(text):
         return []
     found = []
-    for call in (n for n in ast.walk(_parse(text)) if isinstance(n, ast.Call)):
+    for call in (n for n in ast.walk(parse_formula(text)) if isinstance(n, ast.Call)):
         func = call.func
         if not (isinstance(func, ast.Attribute) and func.attr in ("to_date", "to_datetime", "strptime") and isinstance(func.value, ast.Attribute)
                 and func.value.attr == "str"):
@@ -901,7 +902,7 @@ def cast_problems(text: str, schema, *, complete: bool = False) -> List[str]:
     """The casts of an allowed formula that would read a date from text, on a table of `schema` ({column: dtype}); see `_cast_problems`."""
     if formula_problems(text):
         return []
-    return _cast_problems(_parse(text), schema, complete=complete)
+    return _cast_problems(parse_formula(text), schema, complete=complete)
 
 
 # The only names a checked formula can see; there are no builtins.
@@ -913,7 +914,7 @@ def evaluate_formula(text, schema=None):
     formula is applied to: a cast that would read a date from text is then refused, also where the text alone cannot tell (item 418)."""
     problems = formula_problems(text)
     if not problems and schema is not None:
-        problems = _cast_problems(_parse(text), schema, complete=True)
+        problems = _cast_problems(parse_formula(text), schema, complete=True)
     if problems:
         raise FormulaError(" ".join(_sentence(p) for p in problems))
     try:
@@ -1042,7 +1043,7 @@ class _FunctionChecker(ast.NodeVisitor):
 
 def function_string_problems(text) -> List[str]:
     """Reasons a `stat_function` string is refused; an empty list means a bare math name or a pure lambda over numbers."""
-    tree = _parse(text)
+    tree = parse_formula(text)
     if isinstance(tree, list):
         return tree
     body = tree.body

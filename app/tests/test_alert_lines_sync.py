@@ -138,6 +138,7 @@ def test_the_save_keeps_only_home_lines():
 
     class SM:
         writable = True
+        no_lock = False
         got = None
 
         def write_t3_ghost(self, **kw):

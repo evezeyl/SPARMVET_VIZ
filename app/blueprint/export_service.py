@@ -16,8 +16,8 @@ HOME's rule of the stored names may refuse it), then renamed into place.
 No two recipes may carry one name (D-1382): the user keeps them different. An export whose id is already used by a recipe in the target folder, or in another export folder
 next to it, is made, and the user is told in plain words (nothing is overwritten, nothing is renamed for the user).
 
-PROVISIONAL (the builder's; no decision names them): the sentences other than the two of design 6.2 (not exported, id clash, folder there), the reading that data problems of
-the example data (HOME opens the recipe and refuses the FILE, D-0760, D-0763) do not stop the export and are returned as warnings, the id clash compared with the recipes
+PROVISIONAL (the builder's; no decision names them): the sentences other than the two of design 6.2 (not exported, id clash, folder there), that data problems of
+the exported folder refuse the export when the data is included (the screen asks a complete run first, `complete_run.py`), the id clash compared with the recipes
 directly inside the target folder (the way HOME finds recipes: its folder holds one level of `*.yaml`), `_<n>`-less names of the data copies (`<sha8>_<name>` for a second
 file of the same name, as the draft session does), the second export of one day (refused as design 6.2 says; the user names another folder), `info.exported_date` as the key that holds the date.
 
@@ -132,7 +132,7 @@ def _free_name(folder: Path, name: str, data: bytes) -> str:
     return f"{_sha(data)[:8]}_{name}"
 
 
-def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path], today: date, *, check: CheckService) -> ExportResult:
+def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path], today: date, *, check: CheckService, with_data: bool = True) -> ExportResult:
     """Export the draft recipe `recipe_file` (`<id>.yaml` with its fragments and example data next to it) into the new folder `<target_dir>/<id>_<today>/`.
 
     `check`: BLUEPRINT's check service, made with HOME's rule of the stored names (it judges the recipe as HOME would). `today`: handed in, so that a test and a caller
@@ -188,12 +188,13 @@ def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path],
     stage = Path(tempfile.mkdtemp(prefix=f"{STAGE_PREFIX}{os.getpid()}-", dir=target_dir))
     try:
         built = stage / folder_name
-        data_files, notes = _build(source, recipe_id, today, includes, built, (source.parent, *(check.data_folders or default_data_folders())))
+        data_files, notes = _build(source, recipe_id, today, includes, built, (source.parent, *(check.data_folders or default_data_folders())), with_data=with_data)
         warnings += notes
         staged = check.home_would_say(built / f"{recipe_id}.yaml")
         if staged.refused:
             return _refused_by_home(staged)
-        warnings += [f"HOME would not read the data of a table: {p.text()}" for p in staged.data_problems]
+        if with_data and staged.data_problems:      # the exported folder is what is tried last: a file can be missing only there
+            return Refused("Not exported: HOME would not read the data of the exported folder. Nothing was written.", (*notes, *(p.text() for p in staged.data_problems)))
         warnings += list(staged.warnings)
         os.rename(built, final)
     finally:
@@ -238,7 +239,7 @@ def _refused_by_home(verdict) -> Refused:
                    "Correct them, or use Export session to keep or share your work.", problems)
 
 
-def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path], built: Path, allowed: Sequence[Path] = ()) -> tuple:
+def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path], built: Path, allowed: Sequence[Path] = (), *, with_data: bool = True) -> tuple:
     """Write the exported folder `built`: the recipe with its new id, the included files, the guide, the example-data file and the data copies. Returns (the copies written, the notes)."""
     built.mkdir(parents=True)
     try:
@@ -260,7 +261,7 @@ def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path],
     elif guide is not None:
         (built / guide_name(recipe_id)).write_bytes(guide.data)
     listing = example_data_file_of(source)
-    if listing.is_file():
+    if with_data and listing.is_file():
         found = read_example_data(listing, recipe_id, None, allowed=allowed or None)
         notes += [f"Example data: {p}" for p in found.problems]
         entries: Dict[str, str] = {}

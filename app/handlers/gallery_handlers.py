@@ -37,7 +37,7 @@ from app.modules.plot_error_figure import readable_error
 from app.modules.gallery_examples import example_sample
 from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES, GalleryListing,
                                          matching_examples, read_listing)
-from app.shared.safe_markdown import external_links_new_tab, plain_markdown_html
+from app.shared.safe_markdown import plain_markdown_html
 from utils.strict_yaml import load_no_shortcuts
 from app.shared.recipe_text_view import recipe_text_ui
 from viz_gallery.taxonomy import display_axes
@@ -252,7 +252,7 @@ def define_server(input, output, session, *,
         md_path = _example_dir() / "example_meta.md"
         if md_path.exists():
             with open(md_path, "r", encoding="utf-8") as f:
-                return ui.div(ui.HTML(external_links_new_tab(plain_markdown_html(f.read()))), class_="gallery-guidance-styled")
+                return ui.div(ui.HTML(plain_markdown_html(f.read())), class_="gallery-guidance-styled")
         return ui.div("Educational metadata (example_meta.md) missing.", class_="alert alert-warning")
 
     @reactive.Effect
