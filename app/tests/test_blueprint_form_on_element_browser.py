@@ -103,8 +103,9 @@ def test_what_was_typed_for_one_layer_is_not_shown_or_saved_in_another(page: Pag
 
 def test_the_layer_form_follows_its_layer_when_undo_moves_it(page: Page):
     _plot_with_two_layers(page)
-    _click(page, _row(page, 1).locator("button:text-is('Up')"))
-    _click(page, _row(page, 0).locator("button:text-is('Arguments')"))
+    _click(page, _row(page, 1).locator("button:text-is('Up')"))       # the open form of the point goes with it
+    expect(_part(page, "layer")).to_contain_text("layer 1")
+    expect(_row(page, 0)).to_contain_text("geom_point")
     _opacity(page).fill("0.4")
     _wait(page)
     _click(page, page.locator("#bp-undo"))
