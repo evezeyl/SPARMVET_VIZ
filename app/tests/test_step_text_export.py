@@ -44,11 +44,29 @@ def _write(world, heading="Keep one line", sentence="The first of each id."):
     clear_data_analysis_recipe_cache()
 
 
+class _Page:
+    """What the download sends to the browser."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def send_custom_message(self, name, message):
+        self.sent.append((name, message))
+
+
 def _page(world, monkeypatch):
     """One page of the app: its export button. A second call is another tab, or the page after a reload."""
     notes = []
-    function = _download_function(world, world.orch.compute_data_analysis_recipe_keys("tiny"), notes, monkeypatch)
+    browser = _Page()
+    function = _download_function(world, world.orch.compute_data_analysis_recipe_keys("tiny"), notes, monkeypatch, session=browser)
+    function.browser = browser
     return function, notes
+
+
+def _notice_shown(function) -> None:
+    """The page has shown the last notice of changed texts and says so (export_ready.js)."""
+    number = [message["n"] for name, message in function.browser.sent if name == "export_texts_notice"][-1]
+    function.page_values["export_notice_seen"] = number
 
 
 def _press(function) -> zipfile.ZipFile:
@@ -102,6 +120,7 @@ def test_the_first_press_builds_again_stops_and_says_old_and_new_and_the_second_
         assert text in words, words
     assert notes[-1][0] == "warning" and "Keep a single line" in notes[-1][1]
     after = _tables(world)
+    _notice_shown(page)
     assert set(after) == set(before) and all(after[name] != before[name] for name in after), "the tables were not built again"
     assert not list((world.root / "user").rglob(".again_*"))
     second = _press(page)
@@ -121,6 +140,7 @@ def test_one_more_change_between_the_two_presses_asks_again(tmp_path, monkeypatc
     reloaded, _ = _page(world, monkeypatch)
     words = _stopped(_press(reloaded))
     assert "Third words" in words and "Keep one line" in words, "the old words are the ones last checked"
+    _notice_shown(reloaded)
     assert not _stopped(_press(reloaded))
 
 
@@ -130,6 +150,7 @@ def test_a_reload_between_the_two_presses_asks_again(tmp_path, monkeypatch):
     assert _stopped(_press(_page(world, monkeypatch)[0]))
     reloaded, _ = _page(world, monkeypatch)
     assert "Second words" in _stopped(_press(reloaded))
+    _notice_shown(reloaded)
     assert not _stopped(_press(reloaded))
 
 
@@ -140,8 +161,37 @@ def test_two_tabs_each_is_told_until_one_of_them_has_exported(tmp_path, monkeypa
     two, _ = _page(world, monkeypatch)
     assert _stopped(_press(one))
     assert _stopped(_press(two)), "the other tab exported on its first press"
+    _notice_shown(one)
+    assert _stopped(_press(two)), "the notice shown on one tab counted for the other"
+    _notice_shown(two)
     assert not _stopped(_press(one))
     assert not _stopped(_press(two))
+
+
+def test_two_presses_at_once_make_no_export_and_a_press_after_the_notice_does(tmp_path, monkeypatch):
+    """A double click, or the address of the button used again: the second request is there before the page has shown the notice (item 649: she gets time to read)."""
+    world = _world_checked(tmp_path, monkeypatch)
+    _write(world, "Second words")
+    page, _ = _page(world, monkeypatch)
+    assert _stopped(_press(page))
+    built = _tables(world)
+    assert "Second words" in _stopped(_press(page)), "a press that came before the notice was shown exported"
+    assert _tables(world) == built, "the queued press built the tables once more"
+    _notice_shown(page)
+    assert not _stopped(_press(page))
+
+
+def test_a_notice_seen_for_older_words_does_not_count_for_newer_ones(tmp_path, monkeypatch):
+    world = _world_checked(tmp_path, monkeypatch)
+    _write(world, "Second words")
+    page, _ = _page(world, monkeypatch)
+    assert _stopped(_press(page))
+    _notice_shown(page)
+    seen = page.page_values["export_notice_seen"]
+    _write(world, "Third words")
+    again, _ = _page(world, monkeypatch)
+    again.page_values["export_notice_seen"] = seen + 5
+    assert "Third words" in _stopped(_press(again)), "a number the server did not give for these words let the export through"
 
 
 def test_going_back_to_the_checked_words_asks_nothing(tmp_path, monkeypatch):

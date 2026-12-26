@@ -841,7 +841,7 @@ def define_export_server(input, output, session, *,
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
     _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
-    _told_texts = {"at": None}                  # item 649: the changed headings and sentences this page was told about (record path, texts); the next press exports them
+    _told_texts = {"at": None, "n": 0}          # item 649: the changed headings and sentences this page was told about (record path, texts) and the number of that notice
 
     def _texts_of_recipe(recipe_id: str):
         """(the recipe as it is on disk for this view, its headings and sentences): what an export carries."""
@@ -850,18 +850,26 @@ def define_export_server(input, output, session, *,
 
     def _changed_texts_stop(recipe_id: str, session_id: str, export_keys, told) -> tuple:
         """(the words that say the export is not made, or None; what to record when it is made). A heading or a sentence that changed since it was last checked here is told first,
-        and the tables are built again (item 649, D-2063)."""
+        and the tables are built again (item 649, D-2063).
+
+        The next press exports only when the page says it has SHOWN the notice (`export_notice_seen` = its number, export_ready.js). A press that was made before that, such as the
+        second of a double click, waits in the queue while the tables are built: it gets the notice again, never the export. No waiting time is used."""
         raw, now = _texts_of_recipe(recipe_id)
         tables = bootloader.get_app_folder("tables")
         path = record_path(tables, recipe_id, session_id)
         checked = read_record(path)
         stamp = (str(path), json.dumps(now, sort_keys=True))
-        if checked is None or checked == now or _told_texts["at"] == stamp:
+        if checked is None or checked == now:
+            return None, (path, now)
+        with reactive.isolate():
+            seen = safe_input(input, "export_notice_seen", 0)
+        if _told_texts["at"] == stamp and seen == _told_texts["n"]:
             return None, (path, now)
         graph = build_graph(raw)
         name = place_namer(raw, graph)
-        rebuild_tables(orchestrator, recipe_id, tables, export_keys, graph, told)
-        _told_texts["at"] = stamp
+        if _told_texts["at"] != stamp:
+            rebuild_tables(orchestrator, recipe_id, tables, export_keys, graph, told)
+            _told_texts.update(at=stamp, n=_told_texts["n"] + 1)
         return stop_text(changed_lines(checked, now, lambda p: name(p) if graph.has_node(p) else p.split(":", 1)[-1])), None
 
     def _session_key() -> str:
@@ -1289,6 +1297,7 @@ def define_export_server(input, output, session, *,
         if _texts_stop is not None:
             with reactive.isolate():
                 _notify(_texts_stop, type="warning", duration=None)
+            await session.send_custom_message("export_texts_notice", {"n": _told_texts["n"]})      # after the notice, in the same order: the page has shown it when it answers
             yield blocked_export_zip(_texts_stop)
             return
 

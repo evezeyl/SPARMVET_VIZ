@@ -14,6 +14,7 @@ In the qa app features:
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_step_texts_browser.py -q
 """
 import io
+import re
 import socket
 import subprocess
 import time
@@ -148,6 +149,7 @@ def test_panel_groups_and_an_export_after_a_changed_sentence(page: Page, staged_
     again = _export(page)
     assert again.namelist() == ["EXPORT_NOT_CREATED.txt"]
 
+    expect(page.locator("#export_bundle_download")).not_to_have_class(re.compile("export-not-ready"), timeout=60_000)
     second = _export(page)
     names = second.namelist()
     assert "EXPORT_NOT_CREATED.txt" not in names
