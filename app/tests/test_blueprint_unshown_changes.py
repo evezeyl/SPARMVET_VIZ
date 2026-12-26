@@ -14,6 +14,7 @@ from app.blueprint import used_lists, words
 from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.blueprint.screen_model import Done, Refused, ScreenModel
 from app.blueprint.settings import BlueprintSettings
+from app.blueprint.typed_values import RefusedCells, TextDrafts
 from app.tests.test_blueprint_used_lists import _raise_limit, model  # noqa: F401 - `model` is a fixture
 from blueprint_arch.draft_session import DraftSession
 
@@ -111,3 +112,78 @@ def test_i_checked_it_does_not_mark_a_recipe_the_window_did_not_show(model):  # 
     assert not used_lists.guide_checked(a, seen)
     assert not (a.session.folder / used_lists.STATE_FILE).exists()
     assert used_lists.guide_checked(a, used_lists.checked_drawn(a))
+
+
+@pytest.mark.parametrize("broken", ["b: [1,\n", "\tb: 2\n"])
+def test_a_text_that_does_not_read_is_refused_with_its_line_and_nothing_is_written(text_model, broken):
+    a = text_model
+    name, shown = _main(a)
+    typed = shown + broken
+    result = a.replace_file(name, typed, shown)
+    assert isinstance(result, Refused) and result.text != words.TEXT_CHANGED
+    lines = typed.count("\n")
+    assert result.text.startswith((f"Line {lines}, ", f"Line {lines + 1}, ")), result.text
+    assert "<unicode string>" not in result.text and "Nothing was changed." in result.text
+    assert _main(a)[1] == shown
+
+
+def test_a_refused_entry_of_a_cell_stays_until_the_saved_value_changes_or_the_place_is_left():
+    cells = RefusedCells()
+    assert cells.shown(("t", "c", "scale"), "2") == "2"
+    cells.keep(("t", "c", "scale"), "2", "abc")
+    assert cells.shown(("t", "c", "scale"), "2") == "abc"
+    assert cells.shown(("t", "d", "scale"), "2") == "2" and cells.shown(("t", "c", "format"), "2") == "2", "two boxes stay apart"
+    assert cells.shown(("t", "c", "scale"), "3") == "3", "written elsewhere: the saved value is shown"
+    assert cells.shown(("t", "c", "scale"), "2") == "2", "and the old entry does not come back"
+    cells.keep(("t", "c", "scale"), "2", "abc")
+    cells.clear()
+    assert cells.shown(("t", "c", "scale"), "2") == "2"
+
+
+def _with_key(window, key):
+    """Another window adds `key` to the main file."""
+    name, shown = _main(window)
+    assert isinstance(window.replace_file(name, f"{shown}\n{key}: 1\n", shown), Done)
+
+
+def test_after_a_redraw_undo_takes_back_only_what_the_page_shows(text_model):
+    a = text_model
+    a.redrawn()
+    a.raw()                                    # the page has read the recipe
+    _with_key(_other(a), "from_window_b")
+    seen = a.redrawn()                         # any redraw of the page, for example after "Cancel"
+    assert "from_window_b" in a.raw(), "what Undo acts on is what the page shows"
+    assert isinstance(a.undo(seen), Done) and "from_window_b" not in a.raw()
+
+
+def test_after_a_redraw_redo_brings_back_only_what_the_page_shows(text_model):
+    a = text_model
+    _with_key(a, "from_window_a")
+    a.redrawn()
+    a.raw()
+    b = _other(a)
+    assert isinstance(b.undo(), Done)
+    seen = a.redrawn()
+    assert "from_window_a" not in a.raw(), "the page shows the other window's Undo"
+    assert isinstance(a.redo(seen), Done)
+    a.redrawn()
+    assert "from_window_a" in a.raw()
+
+
+def test_typed_recipe_text_is_kept_until_applied_or_taken_back():
+    drafts = TextDrafts()
+    assert drafts.shown("main", "a: 1\n") == ("a: 1\n", "a: 1\n")
+    drafts.typed("main", "a: 1\n", "a: 1\nmine\n")
+    assert drafts.shown("main", "a: 1\n") == ("a: 1\nmine\n", "a: 1\n")
+    assert drafts.shown("main", "a: 2\n") == ("a: 1\nmine\n", "a: 1\n"), "kept, and still compared with the file it was typed over"
+    assert drafts.shown("other", "b: 1\n") == ("b: 1\n", "b: 1\n"), "two files stay apart"
+    drafts.forget("main")
+    assert drafts.shown("main", "a: 2\n") == ("a: 2\n", "a: 2\n") and not drafts.holds("main")
+
+
+@pytest.mark.parametrize("base,value", [("a: 1\n", "a: 1\n"), ("a: 1\r\n", "a: 1\n"), ("\na: 1\n", "a: 1\n")])
+def test_a_box_that_reads_as_the_file_holds_nothing(base, value):
+    drafts = TextDrafts()
+    drafts.typed("main", base, "something else")
+    drafts.typed("main", base, value)
+    assert not drafts.holds("main")

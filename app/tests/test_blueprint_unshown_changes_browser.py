@@ -81,3 +81,30 @@ def test_undo_does_not_take_back_the_other_windows_change(page: Page, browser, s
         assert "# from window B" in _draft_text()
     finally:
         other.close()
+
+
+def test_apply_this_text_that_does_not_read_keeps_the_typed_text_and_says_the_line(page):  # noqa: F811
+    _open_text(page)
+    box = page.locator("#bp-text_edit")
+    typed = box.input_value() + "b: [1,\n"
+    box.fill(typed)
+    page.locator("#bp-text_apply").click()
+    expect(page.locator("#bp-text_stale")).to_contain_text("Line ", timeout=30000)
+    expect(box).to_have_value(typed)
+    expect(page.locator("#bp-text_reload")).to_be_visible()
+
+
+def test_typed_text_stays_when_the_box_is_drawn_again_until_it_is_taken_back(page):  # noqa: F811
+    _open_text(page)
+    _apply(page, "# first\n")
+    box = page.locator("#bp-text_edit")
+    typed = box.input_value() + "# typed, not applied\n"
+    box.fill(typed)
+    _wait(page)
+    page.click("#bp-undo")      # the box is drawn again, over a file that changed
+    _wait(page)
+    expect(box).to_have_value(typed)
+    expect(page.locator("#bp-text_stale")).to_contain_text(words.TEXT_CHANGED, timeout=30000)
+    page.click("#bp-text_reload")
+    _wait(page)
+    expect(box).not_to_have_value(re.compile("# typed, not applied"))

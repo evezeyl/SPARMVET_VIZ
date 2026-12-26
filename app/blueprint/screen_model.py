@@ -31,6 +31,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+import yaml
+
 from datetime import date
 
 from app.blueprint import words
@@ -1102,7 +1104,15 @@ class ScreenModel(FormParts):
             text = "\n" + sent if old.startswith("\n") and not sent.startswith("\n") else sent
             if b"\r\n" in (self.session.recipe_folder / name).read_bytes():
                 text = text.replace("\n", "\r\n")
-        return self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+        result = self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+        if isinstance(result, Refused):
+            try:
+                yaml.compose(text, Loader=yaml.SafeLoader)
+            except yaml.MarkedYAMLError as error:
+                at = error.problem_mark
+                if at is not None:
+                    return Refused(f"Line {at.line + 1}, column {at.column + 1}: {error.problem}. The text does not read as YAML. Nothing was changed.")
+        return result
 
     # -- preview -------------------------------------------------------------------------------------------------------------------------------------------
     def place_of(self, sel: Selection, step: Optional[int] = None) -> Optional[Place]:
@@ -1142,6 +1152,11 @@ class ScreenModel(FormParts):
     def history(self) -> int:
         """How many lines the journal of the draft has: it grows with every change, undo and redo, of any window."""
         return len(self.session.journal.check())
+
+    def redrawn(self) -> int:
+        """The page is drawn again: the recipe is read again from its files, and `history()` is what the page then shows, so Undo and Redo act on it."""
+        self.session.reread()
+        return self.history()
 
     def undo(self, drawn: Optional[int] = None) -> Result:
         """`drawn`: `history()` as the button was shown; a change made since (another window) is not taken back unseen."""
