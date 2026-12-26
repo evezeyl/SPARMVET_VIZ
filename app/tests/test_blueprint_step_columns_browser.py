@@ -54,17 +54,26 @@ def test_the_boxes_of_the_join_offer_each_table_its_columns_and_take_a_typed_val
     _wait(page)
     before = _offered(page, "sp_right_on")
     assert "country" in before and "score" in before          # no table chosen yet: the columns of every other table
-    page.fill("#bp-sp_right_ingredient", "metadata_schema")
-    page.press("#bp-sp_right_ingredient", "Tab")
-    _wait(page)
-    after = _offered(page, "sp_right_on")
-    assert "country" in after and "score" not in after, after
-    assert "score" in _offered(page, "sp_on")
-    page.click("#bp-sp_on + .selectize-control .selectize-input")
+    page.click("#bp-sp_on + .selectize-control .selectize-input")      # a typed value, before the joined table is chosen
     page.keyboard.type("^s.*$")
     page.keyboard.press("Enter")
     page.keyboard.press("Escape")
-    expect(page.locator("#bp-sp_on + .selectize-control .item")).to_have_attribute("data-value", "^s.*$")
+    page.select_option("#bp-sp_right_ingredient", "metadata_schema")
+    _wait(page)
+    typed = page.locator("#bp-sp_on + .selectize-control .item")
+    expect(typed).to_have_attribute("data-value", "^s.*$")            # choosing the table redraws the right-table boxes only
+    after = _offered(page, "sp_right_on")
+    assert "country" in after and "score" not in after, after
+    assert "score" in _offered(page, "sp_on")
+    # a column chosen in the joined table's box, then another table: the choice stays and is marked
+    page.click("#bp-sp_right_on + .selectize-control .selectize-input")
+    page.click("#bp-sp_right_on + .selectize-control .option[data-value='country']")
+    page.keyboard.press("Escape")
+    page.select_option("#bp-sp_right_ingredient", "T")
+    _wait(page)
+    chosen = page.locator("#bp-sp_right_on + .selectize-control .item")
+    expect(chosen).to_contain_text("country (not a column here)")
+    expect(typed).to_have_attribute("data-value", "^s.*$")
     page.click("#bp-step_cancel")
     _wait(page)
 

@@ -713,7 +713,10 @@ class ScreenModel:
         columns = right = None
         controls: Dict[str, Control] = {}
         for f in form.fields:
-            if f.kind == "param":
+            if f.kind == "param" and f.key == "right_ingredient":
+                tables = [path[-1] for path, _ in self._table_items(self.raw()) if path[-1] != sel.ident]
+                controls[f.key] = param_control("enum", False, f.value, tables)      # the table a join brings in is one of the recipe's tables
+            elif f.kind == "param":
                 known = Known((), False)
                 if f.widget == "column_selector":
                     if f.key in RIGHT_TABLE_PARAMS:

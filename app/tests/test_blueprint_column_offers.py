@@ -109,6 +109,15 @@ def test_right_on_offers_the_columns_of_the_joined_table_and_on_those_of_the_tab
     assert "group" in left and "country" not in left
 
 
+def test_the_joined_table_is_chosen_from_the_tables_of_the_recipe(tmp_path):
+    model = _model(tmp_path, write_source(tmp_path / "src", dict(c1=[JOIN_META])))
+    sel = _tier(model, "C")
+    control = model.step_controls(sel, "polars_join", 0)[2]["right_ingredient"]
+    assert control.widget == "select" and control.choices["metadata_schema"] == "metadata_schema"
+    assert set(control.choices) - {""} == {"metadata_schema", "T"}
+    assert "C" not in control.choices, "a joined table is not a table a join brings in"
+
+
 def test_right_columns_before_a_table_is_chosen_are_those_of_the_other_tables(tmp_path):
     model = _model(tmp_path, write_source(tmp_path / "src", dict(c1=[JOIN_META])))
     known = model.right_columns(_tier(model, "C"), None)

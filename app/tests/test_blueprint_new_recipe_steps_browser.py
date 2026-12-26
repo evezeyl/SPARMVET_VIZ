@@ -260,7 +260,7 @@ def test_the_line_about_the_metadata_names_the_whole_next_step_as_the_screen_has
         page.select_option("#bp-step_action", "polars_join")
         _wait(page)
         # the fields are called what the line says
-        page.fill("#bp-sp_right_ingredient", "metadata_schema")
+        page.select_option("#bp-sp_right_ingredient", "metadata_schema")
         page.click("#bp-sp_on + .selectize-control .selectize-input")      # the columns of the data table are offered
         page.locator("#bp-sp_on + .selectize-control .option[data-value='sample']").click()
         page.keyboard.press("Escape")
