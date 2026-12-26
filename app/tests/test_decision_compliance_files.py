@@ -189,16 +189,6 @@ def test_the_rule_file_list_says_the_decision_is_hers_and_the_wording_an_agents(
     assert "the same commit as this row" not in " ".join(rows)
 
 
-# --- the Decisions block is removed (D-0791) -------------------------------------------------------
-
-def test_the_old_wording_of_the_block_is_kept_in_outdated():
-    for rel in (".claude/workflows/decision_compliance_2026-11-29.md", ".claude/workflows/agent_dispatch_howto_2026-11-29.md",
-                ".claude/workflows/brief_templates_2026-11-29.md", ".claude/agents/coordinator_2026-11-29.md"):
-        old = read(".claude/outdated/" + rel)
-        assert "D-0791" in old.split("\n", 1)[0], rel
-    assert "NONE-CHECKED" in read(".claude/outdated/.claude/workflows/decision_compliance_2026-11-29.md")
-
-
 def test_the_points_file_marks_all_nine_points_answered_with_their_numbers():
     text = read(".claude/design/decisions_2026-11-14/decision_rules_points_for_eve.md")
     for needed in ("D-0153", "D-0154", "D-0155", "D-0156", "D-0157", "D-0158", "D-0159", "D-0164", "D-0165", "D-0166"):

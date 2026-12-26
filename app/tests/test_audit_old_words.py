@@ -76,17 +76,6 @@ def test_binary_file_is_skipped_not_crashed(tmp_path, monkeypatch):
     assert skipped == 1 and not counts
 
 
-def test_the_archive_of_outdated_files_is_excluded(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    arch = tmp_path / ".claude" / "outdated" / "design"
-    arch.mkdir(parents=True)
-    (arch / "old.md").write_text("persona\n")
-    path = ".claude/outdated/design/old.md"
-    assert audit.is_excluded(path)
-    counts, _, _ = audit.scan([path], _rx("persona"), False)
-    assert not counts
-
-
 def test_no_retired_word_is_left_in_the_repository(monkeypatch):
     """The check of ADR-091 on the tracked files: a hit is a retired meaning outside the exclusions."""
     monkeypatch.chdir(Path(__file__).resolve().parents[2])

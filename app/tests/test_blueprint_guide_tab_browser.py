@@ -12,7 +12,8 @@ from pathlib import Path
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
-from app.tests.test_blueprint_used_lists_browser import BLUEPRINT_FOLDER, _wait, used_page  # noqa: F401 - fixtures and the folder conftest sets
+from app.tests.test_blueprint_used_lists_browser import BLUEPRINT_FOLDER, RECIPE, _wait, used_page  # noqa: F401 - fixtures and the folder conftest sets
+from blueprint_arch.draft_session import DraftStore
 from utils.recipe_guide import GUIDE_SUFFIX
 
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
@@ -58,3 +59,21 @@ def test_the_button_opens_the_guide_with_nothing_framed_and_undo_keeps_tab_and_l
     expect(page.locator("#bp-old_texts_list")).to_have_count(0, timeout=30000)
     expect(body.locator(".spv-guide-here")).to_have_count(0, timeout=30000)
     expect(body).to_contain_text("no longer in the list")
+
+
+def test_the_sentence_asked_for_is_forgotten_when_another_draft_is_opened(used_page: Page):
+    page = used_page
+    DraftStore(BLUEPRINT_FOLDER).import_recipe(RECIPE, name="other")      # a draft with nothing in the list "still say"
+    page.click("#bp-show_guide")
+    page.click("#bp-redo")      # the limit is raised again (the test above took it back), so there is a sentence to ask for
+    _wait(page)
+    page.locator("#bp-old_texts_list .spv-bp-form", has_text="of the guide file").first.locator("button:has-text('Open')").click()
+    body = page.locator("#bp-guide_body")
+    expect(body.locator(".spv-guide-here")).to_have_count(1, timeout=30000)
+    page.click("#bp-sessions")
+    page.locator(".spv-bp-row", has_text="other (").locator("button:has-text('Open')").click()
+    _wait(page)
+    page.get_by_role("tab", name="Guide").click()
+    _wait(page)
+    expect(body.locator(".spv-guide-text")).to_be_visible(timeout=30000)
+    expect(body).not_to_contain_text("no longer in the list")

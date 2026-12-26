@@ -1,5 +1,5 @@
 """The opening builds the PLACES of a recipe in the `from:` form, never a table per plot (S5, D-1466): tier 1 of every table, each named T2 and named T3 with steps, then each plot."""
-from app.modules.opening_build import plan_places
+from app.shared.opening_build import plan_places
 from app.modules.plan_composer import composition_order
 from app.tests.from_s5_recipes import raw
 from utils.recipe_graph import build_graph

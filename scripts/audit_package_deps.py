@@ -27,7 +27,7 @@ updates.
 
 Usage:
   .venv/bin/python scripts/audit_package_deps.py
-  .venv/bin/python scripts/audit_package_deps.py --output .claude/logs/audits/audit_package_deps_2026-05-12.md
+  .venv/bin/python scripts/audit_package_deps.py --output .claude/logs/audits/audit_package_deps.md
   .venv/bin/python scripts/audit_package_deps.py --project-root /path/to/project
 """
 import argparse

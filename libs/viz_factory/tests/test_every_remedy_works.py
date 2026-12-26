@@ -89,6 +89,8 @@ SAME, ZOOM, VALUES, DRAWN = "the numbers of the plot without limits", "the same 
 def zoomed(case, found):
     axis, ends = case.limits()
     free, component = case.without_limits(), re.findall(r"plotnine_coord_\w+", found[1])
+    if "written from high to low" in found[1]:
+        ends = ends[::-1]
     assert f"`{axis}lim`" in found[1]
     own = [one for one in free.layers if one["name"].startswith("plotnine_coord_")]
     if own:
@@ -153,6 +155,18 @@ def in_a_colour(case):
     return added_up(case) if case.hint == "several rows" else case
 
 
+def renamed(case, old, new):
+    return case.changed(mapping={new if key == old else key: column for key, column in case.mapping.items()})
+
+
+def without_role(case, role):
+    return case.changed(mapping={key: column for key, column in case.mapping.items() if key != role})
+
+
+def as_text(case, column):
+    return case.changed(table={**case.table, column: [str(value) for value in case.table[column]]})
+
+
 def without_weight(case):
     return case.changed(mapping={key: column for key, column in case.mapping.items() if key != "weight"})
 
@@ -197,7 +211,12 @@ WAYS = [
     (r"use a plain axis for the (?:stack|bars)(?:: an axis with a logarithm, a square root or `pseudo_log` does not keep the lengths of its pieces)?", lambda case, found: [(plain(case), VALUES)]),
     (r"draw (?:them|bars) side by side \(`position: dodge`(?: in the layer)?\)", lambda case, found: [(in_a_colour(case).first(position="dodge"), VALUES)]),
     (r"draw points", lambda case, found: [(in_a_colour(case).first("plotnine_geom_point"), VALUES)]),
-    (r"draw a line for each group \(plotnine_geom_line\)", lambda case, found: [(in_a_colour(case).first("plotnine_geom_line"), VALUES)]),
+    (r"draw a line for each group \(plotnine_geom_line(, with `color` in the place of `fill`)?\)",
+     lambda case, found: [((renamed(in_a_colour(case), "fill", "color") if found[1] else in_a_colour(case)).first("plotnine_geom_line"), VALUES)]),
+    (r"write (color|fill) in the place of (color|fill)", lambda case, found: [(renamed(case, found[2], found[1]), DRAWN)]),
+    (r"take (color|fill|group) out(?: of the mapping of the plot)?", lambda case, found: [(without_role(case, found[1]), DRAWN)]),
+    (r"write as (color|fill) a column of texts \(a polars_cast step makes one from the numbers: each value then has shapes of its own\)",
+     lambda case, found: [(as_text(case, case.mapping[found[1]]), DRAWN)]),
     (r"For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place", lambda case, found: []),   # `in_a_colour`
     (r"write `trans` in the scale of the axis \((\w+)\) and not in plotnine_coord_trans(: the statistic is then calculated from the transformed values)?", transformed_scale),
     (r"write another value in this layer", lambda case, found: [(case.changed(layers=[{**one, "params": {**one["params"], **{key: 1 for key in ("yintercept", "ymin") if key in one["params"]}}} for one in case.layers]), DRAWN)]),
@@ -362,28 +381,28 @@ def test_limits_that_cut_on_a_coordinate_of_the_plot(case, coordinate):
     assert "coord_cartesian" not in text or coordinate["name"] == "plotnine_coord_cartesian"
 
 
-# --- a sum that passes its limit by rounding -----------------------------------------------------------------------------------------------------------------
+# --- a sum that passes its limit by very little, more than rounding (rounding itself is drawn: test_limit_rounding.py) -----------------------------------------------------------------------------------------------------------------
 PERCENT = {"g": ["a"] * 3, "k": list("uvw"), "y": [100 * n / 6 for n in (1, 4, 1)]}
+OVER = {**PERCENT, "y": [PERCENT["y"][0], PERCENT["y"][1], PERCENT["y"][2] + 1e-10]}   # 100.0000000001: not rounding, and shown as 100 in six digits
 
 
 @pytest.mark.parametrize("scale, name", [("scale_y_continuous", "geom_col"), ("scale_y_reverse", "geom_col"), ("scale_y_continuous", "geom_area")])
-def test_a_percentage_that_adds_up_to_a_little_more_than_100(scale, name):
-    assert np.cumsum(PERCENT["y"])[-1] == 100.00000000000001, "one row of six, four of six, one of six"
-    table = PERCENT if name == "geom_col" else {"g": [1.0] * 3 + [2.0] * 3, "k": PERCENT["k"] * 2, "y": PERCENT["y"] * 2}
+def test_a_percentage_that_adds_up_to_very_little_more_than_100(scale, name):
+    table = OVER if name == "geom_col" else {"g": [1.0] * 3 + [2.0] * 3, "k": OVER["k"] * 2, "y": OVER["y"] * 2}
     case = Case(table, IN_COLOUR, layer(name), y_limits(0, 100, scale))
     text = refusal(case.plot())
-    assert "at 100.00000000000001: the pieces of a stack add up to a little more than the limit, by rounding" in text
+    assert "the pieces of a stack add up to a little more than the limit, more than the app counts as rounding" in text
     assert "Fix: write `[0, null]` as the limits of y: that end of the axis then follows the data" in text and "filter" not in text and ("zoom" in text) == (name == "geom_area")
     follow_every_way(case)
 
 
-def test_one_value_that_passes_its_limit_by_rounding():
-    case = Case({"g": list("aab"), "y": [5.0, 100.00000000000001, 7]}, G_Y, layer("geom_boxplot"), y_limits(0, 100))
-    assert "'y' (at 100.00000000000001: past the limit by rounding only)" in refusal(case.plot())
+def test_one_value_that_passes_its_limit_by_very_little():
+    case = Case({"g": list("aab"), "y": [5.0, 100.0000000001, 7]}, G_Y, layer("geom_boxplot"), y_limits(0, 100))
+    assert "past the limit by very little, more than the app counts as rounding" in refusal(case.plot())
     assert "`[0, null]`" in follow_every_way(case)
     assert "rounding" not in refusal(case.changed(table={**case.table, "y": [5.0, 100.001, 7]}).plot())
-    one_bar = case.changed(layers=[layer("geom_col"), layer("lims", y=[0, 100])], table={"g": list("ab"), "y": [5.0, 100.00000000000001]})
-    assert "(at 100.00000000000001: past the limit by rounding only)" in refusal(one_bar.plot()), "one bar in its place is no stack"
+    one_bar = case.changed(layers=[layer("geom_col"), layer("lims", y=[0, 100])], table={"g": list("ab"), "y": [5.0, 100.0000000001]})
+    assert "past the limit by very little, more than the app counts as rounding" in refusal(one_bar.plot()), "one bar in its place is no stack"
     follow_every_way(one_bar)
 
 
@@ -523,6 +542,23 @@ def test_a_weight_that_a_trend_line_cannot_use(case, words):
     assert words in follow_every_way(case)
 
 
+# --- a column written as colour or fill that the figure would not show ----------------------------------------------------------------------------------------------
+TWO_EACH = {"g": list("aabb"), "n": [1, 2, 1, 2], "y": [1.0, 2, 3, 4]}
+ONE_GROUP_MIXED = {"g": list("aabb"), "n": [1, 1, 1, 2], "y": [1.0, 2, 3, 4]}
+LOST_COLOUR = [
+    (Case(TWO_EACH, {"x": "g", "fill": "n"}, layer("geom_bar")), "a column of texts | take fill out"),
+    (Case(ONE_GROUP_MIXED, {"x": "g", "fill": "n"}, layer("geom_bar")), "a column of texts | take fill out"),
+    (Case(TWO_EACH, {"x": "g", "y": "y", "fill": "g"}, layer("geom_line")), "write color in the place of fill | take fill out"),
+    (Case(TWO_EACH, {"x": "n", "y": "y", "fill": "g"}, layer("geom_bin_2d")), "take fill out"),
+]
+
+
+@pytest.mark.parametrize("case, ways", LOST_COLOUR, ids=repr)
+def test_a_lost_colour_names_only_what_draws(case, ways):
+    text = follow_every_way(case)
+    assert all(way in text for way in ways.split(" | ")) and text.count(" | ") == ways.count(" | "), text
+
+
 def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
     """A new refusal in false_plot.py without a case above fails here: nobody would have followed what it says."""
     written = [(node.lineno, node.end_lineno) for node in ast.walk(ast.parse(Path(false_plot.__file__).read_text(encoding="utf-8")))
@@ -535,7 +571,7 @@ def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
             super().__init__(*args, **named)
 
     monkeypatch.setattr(false_plot, "FalsePlot", Seen)
-    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS)]:
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS + LOST_COLOUR)]:
         refusal(case.plot())
     without = [first for first, last in written if not reached & set(range(first, last + 1))]
     assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

@@ -36,7 +36,7 @@ exact line, wait for "yes", then write and commit by file name. The coordinator 
 - Commits: Conventional Commits, with the attribution lines the session is given; stage by file name; never push.
 - The coordinator may not edit files outside `tmpAI/`; builders work in worktrees; a merge needs a review; the controls before each merge are those of `rules_verification_testing.md` section 8.
 - Quota: max 3 builders at once, Sonnet or Haiku for builders, no sub-agents inside builders, no Opus unless Eve asks, one lane when the quota is low.
-- Records: one source of truth; old and deprecated go to `.claude/outdated/`; the limits page `.claude/design/current_limits.md` and the guardrails page are updated in the same change as the code.
+- Records: one source of truth; replaced wording is deleted, git history is the only archive; the limits page `.claude/design/current_limits.md` and the guardrails page are updated in the same change as the code.
 - Her user place is hers: the app never writes in her own folders; `USER_DIRECTORY/` simulates it (git-ignored; agents may read it, never write it, and nothing from it goes into git without her yes; D-0882).
 
 ## Where things are

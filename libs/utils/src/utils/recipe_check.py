@@ -43,6 +43,8 @@ import yaml
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
 from utils.plot_settings import setting_advices
+from utils.scale_labels import label_list_refusal
+from utils.axis_zoom import zoom_refusals
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
@@ -51,7 +53,7 @@ from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_wor
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import cast_problems, exponent_columns, formula_problems, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -219,8 +221,7 @@ def _fixed_axes(name: str, params: dict) -> list:
     elif scale_aesthetic(name) in ("x", "y"):
         found = [("limits", "limits", scale_aesthetic(name))]
     elif is_family(name, "coord"):
-        moved = [axis for axis in ("x", "y") if plotnine_name_of(name) == "coord_trans" and params.get(axis) not in (None, "identity")]
-        found = [(f"{axis}lim", "moved zoom" if axis in moved else "zoom", axis) for axis in ("x", "y")]
+        found = [(f"{axis}lim", "zoom", axis) for axis in ("x", "y")]
     else:
         return []
     written = [(key, kind, axis, params[key]) for key, kind, axis in found if isinstance(params.get(key), (list, tuple)) and len(params[key]) == 2]
@@ -234,9 +235,6 @@ _RANGES_WITH_A_MEANING = ((0, 1), (0, 100), (-1, 1))   # a share, a percentage, 
 def _fixed_axis_words(kind: str, axis: str, ends) -> tuple:
     """(what the numbers do, the suggestion) for one axis. An axis with one free end is no complaint: it follows the data there. PROVISIONAL words."""
     first, last = ("bottom", "top") if axis == "y" else ("left end", "right end")
-    if kind == "moved zoom":   # plotnine 0.15.4 transforms the two ends twice
-        return (f"The plot shows another part of the {axis} axis than the numbers say: plotnine cannot zoom on an axis that plotnine_coord_trans transforms.",
-                "Suggestion: leave the limits out.")
     if kind == "zoom":
         shown = f"from {ends[0]} to {ends[1]}" if None not in ends else f"from {ends[0]}" if ends[1] is None else f"up to {ends[1]}"
         return (f"The plot is a zoom: it shows the {axis} axis {shown}. What lies outside is not seen, and a bar can be cut without a sign.",
@@ -275,7 +273,7 @@ def _bars_on_an_uneven_axis(layers: list, mapping: Any) -> list:
         own = params.get("mapping")
         maps = {**(mapping if isinstance(mapping, dict) else {}), **(own if isinstance(own, dict) else {})}
         stacked = position in ("position_stack", "position_fill") and any(maps.get(key) not in (None, maps.get("x")) for key in ("fill", "color", "colour", "group"))
-        marks = [] if maps.get("y") is None else ["draw points"] if name in _BARS else ["draw a line for each group (plotnine_geom_line)"]   # no column holds a number that a statistic makes
+        marks = [] if maps.get("y") is None else ["draw points"] if name in _BARS else ["draw a line for each group (plotnine_geom_line" + (", with `color` in the place of `fill`)" if maps.get("fill") is not None else ")")]   # no column holds a number that a statistic makes
         if stacked:
             ways = (["draw bars side by side (`position: dodge`)"] if name in _BARS and not from_0 else []) + marks
             found.append((index, f"This layer is a stack on a {axis} axis: a stack adds up lengths, which this axis does not keep. The app refuses the plot when two pieces lie on one another.",
@@ -338,6 +336,7 @@ class _Check:
         self.graph = graph
         self.bundle_dir = bundle_dir
         self.result = Result(coverage={"structure"})
+        self.refused_zooms: set = set()   # the places of the zooms refused (`zoom`)
         self.spec = spec()
         self.schema_ids: Set[str] = set()
         self.join_ids: Set[str] = set()
@@ -417,6 +416,8 @@ class _Check:
         self.groups(raw)
         self.id_names(raw)
         self.plot_defaults(raw)
+        # the advice about a zoom says nothing next to its refusal
+        self.result.problems = [p for p in self.result.problems if not (p.code == "PS07" and p.path in self.refused_zooms)]
         if self.profile == "gallery":
             self.gallery(raw)
         self.result.coverage.add("actions") if self.catalogs and "actions" in self.catalogs else None
@@ -1332,10 +1333,9 @@ class _Check:
             if name == action_names.CAST and step.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(step.get("columns"))
                 self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
-            if name == action_names.CAST and step.get("strict") is False:
-                # ST20: what `strict: false` empties is counted nowhere (PROVISIONAL words)
-                self.add("ST20", f"{where}.strict", "With strict: false a value that cannot be converted becomes empty, and nothing counts it or names it.",
-                         "Suggestion: leave strict out, so that the step stops and names the values that cannot be converted. Suggestion: correct or clean those values first.", "A")
+            if name == action_names.CAST and "strict" in step and step["strict"] is not True:
+                # ST20: what `strict: false` empties is named nowhere (FOR_EVE item 558; PROVISIONAL words)
+                self.add("ST20", f"{where}.strict", f"With strict not true, {LOOSE_CHANGE_WHAT}.", f"Suggestion: {LOOSE_CHANGE_FIX}.")
             self.formulas(step, schema, where)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:
@@ -1904,6 +1904,7 @@ class _Check:
             self.layers(layers, f"{path}.layers", plot_engine=self.effective_engine("plot_engine", plot))
             for index, message, suggestion in _bars_on_an_uneven_axis(layers, plot.get("mapping")):
                 self.add("PS08", f"{path}.layers[{index}]", message, suggestion, "A")
+            self.zoom(layers, path)
         elif "layers" in plot:
             self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")
@@ -1925,6 +1926,20 @@ class _Check:
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
+
+    def zoom(self, layers: list, path: str) -> None:
+        """PS04: a zoom that would show another part of an axis than its numbers say (`utils.axis_zoom`, FOR_EVE item 573); the coordinate or the scale may come
+        from `plot_defaults`."""
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        everywhere = everywhere if isinstance(everywhere, list) else []
+        for place, key, what, fix in zoom_refusals([*everywhere, *layers]):
+            where = f"plot_defaults.layers[{place + 1}]" if place < len(everywhere) else f"{path}.layers[{place - len(everywhere) + 1}]"
+            where = f"{where}.params.{key}"
+            # the advice about a zoom says nothing next to the refusal; a coordinate of plot_defaults is told once for the recipe
+            self.refused_zooms.add(where)
+            self.result.problems = [p for p in self.result.problems if (p.code, p.path, p.message) != ("PS04", where, what)]
+            self.add("PS04", where, what, fix)
 
     def lost_settings(self, plot: Optional[dict], path: str) -> None:
         """PS11 and PS13 (`utils.plot_settings`): a setting that is lost, or does nothing. Advices only: the figure is drawn."""
@@ -1993,6 +2008,8 @@ class _Check:
                 # PS07: numbers fix an axis (FOR_EVE item 446; PROVISIONAL reading and words). The data decide whether something is lost, so this is an advice
                 for key, kind, axis, value in _fixed_axes(name, layer["params"]):
                     message, suggestion = _fixed_axis_words(kind, axis, value)
+                    if kind == "limits" and None in value and plotnine_name_of(name).endswith("_reverse"):   # FOR_EVE item 574
+                        message += " On this reversed axis the app draws from the written number to the end of the data; plotnine alone reads the free end the other way."
                     self.add("PS07", f"{where}.params.{key}", message, suggestion, "A")
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
@@ -2017,6 +2034,9 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
+            listed = label_list_refusal(name, params) if isinstance(params, dict) else None
+            if listed:   # FOR_EVE item 557
+                self.add("PS04", f"{where}.params.labels", listed[0], listed[1])
             if isinstance(params, dict) and params.get("fun_data") == "mean_se":
                 # PS09: the standard error of plotnine is kept as it is, and said (D-0278 point 2; PROVISIONAL words)
                 self.add("PS09", f"{where}.params.fun_data", "mean_se computes the standard deviation dividing by n instead of n minus 1, so its error bar is shorter "

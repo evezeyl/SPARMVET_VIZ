@@ -44,7 +44,7 @@ history. All current development is Claude Code.
 - **Automated audits:** scheduled scripts (`scripts/audit_*.py`, see
   `.claude/workflows/audits.md`) check things a human reviewer would otherwise have
   to catch by hand — dependency health, documentation-vs-code drift, task-vs-code drift, config
-  consistency, UML-model-vs-code consistency, and more. Reports land in `.claude/logs/audits/` and
+  consistency, UML-model-vs-code consistency, and more. Reports land in `.claude/logs/audits/` (on your computer, not in git) and
   are triaged (fixed or explicitly accepted) before being marked processed — nothing is left
   silently unresolved.
 - **Tests:** a headless suite (`pytest`, ~1,500 tests) and a browser suite (Playwright, driving the

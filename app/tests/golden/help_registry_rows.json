@@ -113,10 +113,10 @@
  },
  {
   "Category": "typing",
-  "Description": "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).",
+  "Description": "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.",
   "Name": "`polars_cast`",
   "Type": "action",
-  "YAML Example": "- action: polars_cast\n  columns: [year]\n  dtype: Int64\n  strict: true"
+  "YAML Example": "- action: polars_cast\n  columns: [year]\n  dtype: Int64"
  },
  {
   "Category": "cleaning",
@@ -1695,7 +1695,7 @@
  },
  {
   "Category": "coord",
-  "Description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing.",
+  "Description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing. A zoom (xlim, ylim) works here on a plain axis only: on a transformed axis it is refused; write the transformation on the scale and the zoom in plotnine_coord_cartesian.",
   "Name": "`plotnine_coord_trans`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_coord_trans\n    params:\n      x: log10"

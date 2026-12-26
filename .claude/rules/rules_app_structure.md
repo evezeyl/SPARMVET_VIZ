@@ -171,4 +171,4 @@ Design (type coercion of `_apply_filter_rows`, the data preview outputs, the exp
 
 ## 7. Verification Protocol
 
-The record of the behaviour-neutral refactor of 2026-04-23 (three checks passed) is archived in `.claude/outdated/rules/rules_app_structure_refactor_verification_2026-04-23.md`. A change of `app/` is verified by the tests named in `rules_verification_testing.md` section 8.
+The record of the behaviour-neutral refactor of 2026-04-23 (three checks passed) is in git history (`git show 1582817ac:.claude/outdated/rules/rules_app_structure_refactor_verification_2026-04-23.md`). A change of `app/` is verified by the tests named in `rules_verification_testing.md` section 8.
