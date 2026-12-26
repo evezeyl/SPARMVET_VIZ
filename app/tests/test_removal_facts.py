@@ -127,3 +127,13 @@ def test_the_same_facts_of_two_figures_are_one_sentence():
     b = R.FigureFacts("q", "sample_id", 4, 2, ("b", "c"), ("a",))
     said = [line.text for line in R.trial_lines([a, b], [], SAMPLE, lambda node: node[2:].upper())]
     assert said[0] == "2 of 4 samples would no longer be counted in: P, Q." and len(said) == 2
+
+
+def test_a_hit_the_recipe_replaces_by_a_placeholder_line_is_still_a_lost_line():
+    """The counts place keeps a sample's placeholder only when no hit of it is left: a removal then swaps one line for another and the number of lines does not change."""
+    table = pl.LazyFrame({"sample_id": ["a", "a", "b", "b"], "plasmid": ["X", None, "Y", None]})
+    after = table.filter(pl.col("plasmid").is_null() | (pl.col("plasmid") == "X"))
+    step = lambda node, lf, steps: lf.filter(~(pl.col("plasmid").is_null() & pl.col("plasmid").is_not_null().any().over("sample_id"))).with_columns(n=pl.len().over("plasmid"))
+    graph = Graph(counts_steps=({"action": "polars_remove"}, {"action": "polars_group_by"}))
+    found = R.figure_facts(graph, "p", {"T1:hits": (table, after), "T2:counts": (pl.LazyFrame({"n": [2]}), pl.LazyFrame({"n": [1]}))}.__getitem__, step, ["sample_id"], ("T1:hits",))
+    assert (found.gone, found.fewer) == ((), ("b",)), "a keeps its hit; b loses its only hit and stays as a placeholder"

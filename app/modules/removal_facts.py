@@ -6,7 +6,7 @@ protects: the reader of the figure. It only informs; it blocks nothing and asks 
 
 For ONE figure the counting table is found: the table the figure reads when it holds the sample id, else the nearest table above it that does (a figure of counts has no id). The steps the recipe runs
 on that table before it first groups the lines are run on it too, so that a sample the recipe itself leaves out is never told as lost. Before and after the removal that table gives:
-`gone` (ids with no line left), `fewer` (ids that stay with fewer lines). When it cannot be told (no table with the id, a step written between that table and the figure, a recipe step that cannot be
+`gone` (ids with no line left), `fewer` (ids that stay but lose lines). When it cannot be told (no table with the id, a step written between that table and the figure, a recipe step that cannot be
 run on it) the figure says so and no number is made up. A sentence is said only when it is true.
 
 Pure: no Shiny, no file. The tables are handed in by the caller.
@@ -48,19 +48,26 @@ class FigureFacts:
     why: str = ""
 
 
-def _per_id(lazy: Any, column: str, label: str) -> Any:
-    return lazy.select(pl.col(column).cast(pl.String).alias("_id")).drop_nulls().group_by("_id").len(label)
-
-
-def facts_of_tables(plot: str, before: Any, after: Any, column: str) -> FigureFacts:
-    """The facts of one counting table before and after."""
+def facts_of_tables(plot: str, before: Any, after: Any, column: str, held: Sequence[str]) -> FigureFacts:
+    """The facts of one counting table before and after. `held`: the columns of the table before any step of the recipe was run on it; a LINE is told by its values in those, so that a value the
+    recipe computes afterwards (the number of samples of a country) does not make every line another one. A line that the recipe replaces by another one (a placeholder for "nothing reported")
+    is a lost line, although the id keeps as many lines as before."""
     try:
-        joined = _per_id(before, column, "_before").join(_per_id(after, column, "_after"), on="_id", how="left").collect()
+        shared = [c for c in held if c in before.collect_schema().names() and c in after.collect_schema().names()]
+
+        def lines(lazy: Any) -> Any:
+            return lazy.with_columns(pl.col(column).cast(pl.String).alias("_id")).drop_nulls("_id").group_by(["_id", *[c for c in shared if c != column]]).len("_n")
+
+        keys = ["_id", *[c for c in shared if c != column]]
+        first, last = lines(before).collect(), lines(after).collect()
+        ids = set(first["_id"].to_list())
+        kept = set(last["_id"].to_list())
+        lost = first.join(last, on=keys, how="left", nulls_equal=True, suffix="_after").filter(pl.col("_n_after").is_null() | (pl.col("_n_after") < pl.col("_n")))
     except pl.exceptions.PolarsError:
         return FigureFacts(plot, column, why=NOT_RUN)
-    gone = tuple(sorted(joined.filter(pl.col("_after").is_null())["_id"].to_list()))
-    fewer = tuple(sorted(joined.filter(pl.col("_after") < pl.col("_before"))["_id"].to_list()))
-    return FigureFacts(plot, column, before=joined.height, after=joined.height - len(gone), gone=gone, fewer=fewer)
+    gone = tuple(sorted(ids - kept))
+    fewer = tuple(sorted(set(lost["_id"].to_list()) & kept))
+    return FigureFacts(plot, column, before=len(ids), after=len(ids) - len(gone), gone=gone, fewer=fewer)
 
 
 def _leading(steps: Sequence[Any]) -> List[dict]:
@@ -101,10 +108,11 @@ def figure_facts(graph: RecipeGraph, plot: str, pair: Callable[[str], Tuple[Any,
                 continue
             if any(p in written_at for p in passed):
                 return FigureFacts(plot, column, why=STEP_BETWEEN)
+            held = before.collect_schema().names()
             steps = _leading(graph.node(below).steps) if below in places else []
             if steps:
                 before, after = run_steps(below, before, steps), run_steps(below, after, steps)
-            return facts_of_tables(plot, before, after, column)
+            return facts_of_tables(plot, before, after, column, held)
     except Exception:
         return FigureFacts(plot, why=NOT_RUN)
     return FigureFacts(plot, why=NO_ID)
