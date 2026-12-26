@@ -36,6 +36,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 
 from app.modules.audit_places import step_key
 from app.modules.button_words import ADD_LABEL, DISCARD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
+from utils.entity_words import EntityWords
 from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
@@ -305,7 +306,7 @@ DROP_COMPARED = "The app compared the tables and plots built from here: anything
 
 
 def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[str], str], kind: str = KIND_FILTER, nodes: Sequence[dict] = (), applied: Sequence[dict] = (), graph: Any = None,
-                notes: Sequence[str] = ()) -> PanelModel:
+                notes: Sequence[str] = (), entity: EntityWords = EntityWords()) -> PanelModel:
     """The panel of a trial from the engine's `TrialResult` (duck-typed: `effects`, `reaches`, `error`). `condition_lines`: the staged conditions in words (`utils.filter_words`); `name_of(node id)`: the
     name of a place as the lineage panel writes it.
 
@@ -331,7 +332,7 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
                   if kind == KIND_DROP else ())
     return PanelModel(TRIAL_WORDS, tuple(condition_lines), effects, summary, items, effect_nodes=tuple(e.place for e in result.effects), reach_nodes=tuple(r.node for r in reaches),
                       warnings=repeat_warnings(nodes, applied, name_of) + (no_row_removed_warnings(result.effects, name_of) if kind != KIND_DROP else ()) + drop_lines,
-                      readers=readers_notice(graph, [e.place for e in result.effects], name_of, kind != KIND_DROP) if graph is not None else ())
+                      readers=readers_notice(graph, [e.place for e in result.effects], name_of, kind != KIND_DROP, entity) if graph is not None else ())
 
 
 def compare_left_label(has_earlier_steps: bool, show_original: bool) -> str:

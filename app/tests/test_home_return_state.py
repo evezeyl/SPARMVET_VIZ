@@ -3,7 +3,7 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_home_return_state.py -q
 
 # @deps
-# consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/src/ui.py, app/src/www/return_state.js
+# consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/src/ui.py, app/src/www/return_state.js
 # doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules
 # @end_deps
 
@@ -20,7 +20,8 @@ from app.modules import home_return
 from app.modules.orchestrator_helpers import accordion_open, accordion_values
 
 ROOT = Path(__file__).resolve().parents[2]
-HANDLERS = ["home_theater.py", "step_bar_handlers.py", "lineage_handlers.py", "session_handlers.py", "filter_and_audit_handlers.py", "recipe_guide_handlers.py"]
+HANDLERS = ["home_theater.py", "step_bar_handlers.py", "lineage_handlers.py", "session_handlers.py", "filter_and_audit_handlers.py", "recipe_guide_handlers.py", "audit_stack.py", "trial_handlers.py"]
+HANDLERS.append("export_handlers.py")
 
 
 def _sources() -> str:
@@ -43,6 +44,14 @@ def test_every_output_the_page_forgets_reads_the_counter_of_returns(output_id):
     assert "_home_visits.get()" in body or "home_visits()" in body, f"{output_id} is forgotten by the page when HOME is left and does not read the counter of returns: it would stay empty"
 
 
+@pytest.mark.parametrize("marker", ['output(id=f"plot_cell_{_bid(p_id)}")', "def _group_plot_handler(", "def _cmp_baseline_handler("])
+def test_every_plot_the_page_forgets_at_a_change_of_mode_reads_the_mode(marker):
+    """A plot the page forgot and the app did not draw again would stay empty: its handler reads `home_mode` before it can return."""
+    body = _body_of(_sources(), marker)
+    first_return = body.index("return ")
+    assert "home_mode.get()" in body[:first_return], f"{marker} does not read the mode before it can return"
+
+
 def test_covers_matches_an_id_and_a_prefix_and_nothing_else():
     assert home_return.covers("data_strip_ui")
     assert home_return.covers("plot_cell_amr_heatmap")
@@ -54,6 +63,7 @@ def test_covers_matches_an_id_and_a_prefix_and_nothing_else():
 def test_the_page_gets_the_list_and_the_value_of_home():
     script = home_return.data_script("Home")
     assert '"home": "Home"' in script and '"data_strip_ui"' in script
+    assert '"modeOutputs": ["plot_cell_", "plot_group_"]' in script
     js = (ROOT / "app" / "src" / "www" / "return_state.js").read_text()
     assert "sidebar_nav" in js and "$values" in js
     ui_source = (ROOT / "app" / "src" / "ui.py").read_text()

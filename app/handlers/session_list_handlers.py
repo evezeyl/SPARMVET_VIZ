@@ -40,7 +40,7 @@ def choice_js(recipe_id: str, action: str, session_id: str = "") -> str:
             "{priority: 'event'});")
 
 
-def list_ui(recipe_id: str, rows: list, not_openable: int, new_words: str | None):
+def list_ui(recipe_id: str, rows: list, not_openable: int, new_words: str | None, several: bool = False):
     """The list (PROVISIONAL words): the title, one sentence, one block per session with its button, and the button for a new session in the words given (None: no button)."""
     blocks = []
     for n, row in enumerate(rows):
@@ -57,12 +57,12 @@ def list_ui(recipe_id: str, rows: list, not_openable: int, new_words: str | None
     new = [] if new_words is None else [ui.tags.button(new_words, type="button", id="session_list_new", class_="btn btn-outline-secondary btn-sm", onclick=choice_js(recipe_id, NEW))]
     return ui.div(
         ui.tags.div(sc.TITLE, style="font-weight: 700;"),
-        ui.tags.div(sc.intro_words(new_words), class_="spv-text-sm mb-2"),
+        ui.tags.div(sc.intro_words(new_words, several), class_="spv-text-sm mb-2"),
         *blocks, *extra, *new,
         id="home_session_list", class_="spv-panel m-2 p-2", role="region", **{"aria-label": sc.TITLE}, style="font-size: 0.8rem; background: #ffffff;")
 
 
-def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, notification_log=None):
+def define_server(input, output, session, *, bootloader, orchestrator, safe_input, session_manager, data_refresh_trigger, recipe_run_version=None, notification_log=None):
     _notify = make_notifier(notification_log, "session")
     _handled = {"at": None}
 
@@ -92,6 +92,8 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         if not rows:
             return ui.div()
         data_upload = orchestrator.uploads.data
+        if orchestrator.session_files(recipe_id):      # the data are there already: a new session needs none
+            return list_ui(recipe_id, rows, not_openable, sc.NEW_WORDS_NO_UPLOAD, several=True)
         return list_ui(recipe_id, rows, not_openable, sc.new_session_words(data_upload or has_example_data(orchestrator, recipe_id), data_upload))
 
     @reactive.Effect
@@ -108,8 +110,12 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
                 _notify("That list was for another template; nothing was done.", type="warning", duration=8)
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
                 return
+            loaded = bool(orchestrator.session_files(recipe_id))
             orchestrator.choose_new_session(recipe_id)
-            if orchestrator.example_offer(recipe_id):
+            if loaded:      # item 633: the files are in the view already; HOME's sync makes the new session on them and says so
+                if recipe_run_version is not None:
+                    recipe_run_version.set(recipe_run_version.get() + 1)
+            elif orchestrator.example_offer(recipe_id):
                 own = ", or replace it with your own files" if can_replace(bootloader.is_enabled) else ""
                 _notify(f"Nothing is loaded. Answer the question about the example data{own}.", type="message", duration=10)
             else:

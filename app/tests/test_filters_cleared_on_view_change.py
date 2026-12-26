@@ -9,10 +9,12 @@ MUTATION C1 (the effect never clears): every clearing test fails. MUTATION C2 (t
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_filters_cleared_on_view_change.py -q
 """
+import inspect
 import pytest
 from shiny import reactive
 
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.handlers import audit_stack
 from app.tests.home_harness import Home, ViewWorld
 
 AUDIT = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled", "export_enabled")
@@ -208,17 +210,10 @@ def test_one_function_says_whether_the_app_is_in_audit_mode(tmp_path, monkeypatc
         assert run.home.readers["in_audit"]() is False
 
 
-def test_the_right_panel_summary_lists_audit_steps_only_never_the_exploration_filters(tmp_path, monkeypatch):
-    """D-1497: the right panel lists audit steps only; the exploration filters stay in the Filters panel on the left. An exploration filter built on the view on screen is not in `filter_inventory_ui`
-    (it was, as "Active Filters"); an audit row step of the open plot is. MUTATION R1 (the applied filters listed again) fails the first assert."""
-    step = {"id": "s1", "node_type": "filter_row", "place": "T1:J", "reason": "r", "params": {"column": "length", "op": "gt", "value": 77, "na": "remove"}}
-    run = Run(tmp_path, monkeypatch, mode="exploration", home_state={"active_plot_subtab": "subtab_p_join", "audit_pipeline": [step]})
-    with reactive.isolate():
-        key = run.home.readers["current_view_key"]()
-        run.home.filters_applied.set([{**ROW, "view": key}])
-        html = str(run.home.outputs["filter_inventory_ui"]())
-    assert "score" not in html and "sidebar" not in html and "Active Filters" not in html, "an exploration filter is not listed in the right panel"
-    assert "length" in html and "Audit steps" in html, "an audit row step is"
-    with reactive.isolate():
-        run.home.home_state.set({"active_plot_subtab": "subtab_p_join", "audit_pipeline": []})
-        assert "<" not in str(run.home.outputs["filter_inventory_ui"]()).replace("<div></div>", ""), "no audit step: the exploration filter alone makes no list"
+def test_the_right_panel_lists_audit_steps_only_and_has_no_second_list_of_them(tmp_path, monkeypatch):
+    """D-1497: the right panel lists audit steps only; the exploration filters stay in the Filters panel on the left: the panel is not given them. Item 648: the separate list of row conditions
+    at its top is gone (the cards in the tier boxes are the one list). MUTATION R1 (the panel is given the applied filters) fails the first assert."""
+    given = inspect.signature(audit_stack.define_server).parameters
+    assert not [name for name in given if "filter" in name], "the right panel is not given the exploration filters"
+    run = Run(tmp_path, monkeypatch, mode="exploration", home_state={"active_plot_subtab": "subtab_p_join", "audit_pipeline": []})
+    assert "filter_inventory_ui" not in run.home.outputs

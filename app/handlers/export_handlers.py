@@ -50,6 +50,7 @@ from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
+from app.shared.plot_rows_line import place_origins, plot_lines
 from app.shared.build import tier1_path_for
 from typing import Callable
 from utils import recipe_tiers
@@ -87,6 +88,7 @@ from app.modules.audit_log_use import log_of as _audit_log_of, record_export as 
 from app.modules.metadata_update import set_aside_nodes
 from app.modules.session_manager import normalise_audit_steps
 from app.modules.audit_steps_table import step_facts, readme_line, rows_removed_words, samples_removed_words
+from utils.entity_words import entity_words
 from utils.place_names import place_namer
 from app.modules.audit_places import audit_copy_for, node_of_copy_step, steps_by_place_yaml, place_step_records, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
@@ -564,6 +566,27 @@ def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext
             f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *below, ""]
 
 
+def report_rows_lines(lines: list | None) -> list:
+    """Under the figure in `report.qmd`: how many rows of its table the figure does not draw, and why (the sentences of
+    `app/shared/plot_rows_line.py`, the same as at the figure in the app)."""
+    return [part for line in lines or [] for part in (_qp(line.text), "")]
+
+
+def ignored_missing_lines(all_plots: list) -> list:
+    """One Methods line for each layer of a plot that says `na_rm: true`: nothing under the figure says what it left out (D-1509)."""
+    found = []
+    for p_id, spec in all_plots:
+        for number, layer in enumerate((spec or {}).get("layers") or [], start=1):
+            if not ((layer or {}).get("params") or {}).get("na_rm"):
+                continue
+            name = str(layer.get("name", ""))
+            for prefix in ("plotnine_", "modif_", "step_", "geom_", "stat_"):
+                name = name.removeprefix(prefix)
+            found.append(f"Missing values were ignored on layer {number} ({_qp(name.replace('_', ' '))}) of plot "
+                         f"*{_qp(plot_report_name(spec, p_id))}*, as the recipe says (`na_rm: true`).")
+    return found
+
+
 def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     """The warnings of one plot under its figure in `report.qmd` (D-0269): the figure leaves the app there. PROVISIONAL words."""
     said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
@@ -714,18 +737,24 @@ def _build_methods_section(
             sentence += f" *Reason: {_qp(reason)}*"
         prose_items.append(sentence)
 
-    if not prose_items:
+    ignored = ignored_missing_lines(all_plots)
+    if not prose_items and not ignored:
         return []
 
     lines = ["## Methods", ""]
-    lines.append(
-        "The following data preparation and analyst adjustments were applied "
-        "prior to export:"
-    )
-    lines.append("")
-    for item in prose_items:
+    if prose_items:
+        lines.append(
+            "The following data preparation and analyst adjustments were applied "
+            "prior to export:"
+        )
+        lines.append("")
+        for item in prose_items:
+            lines.append(f"- {item}")
+        lines.append("")
+    for item in ignored:
         lines.append(f"- {item}")
-    lines.append("")
+    if ignored:
+        lines.append("")
     return lines
 
 
@@ -782,7 +811,8 @@ def define_export_server(input, output, session, *,
                          notification_log=None,
                          session_processing_issues=None,
                          view_keys=None,
-                         session_manager=None):
+                         session_manager=None,
+                         home_visits=None):
     """Register export-bundle + system-tools handlers.
 
     Reactive deps (kwargs):
@@ -795,6 +825,7 @@ def define_export_server(input, output, session, *,
       home_state         : reactive.Value[dict] | None
       safe_input         : helper (input, key, default) → value
       view_keys          : reactive.Calc[DataAnalysisRecipeKeys]  the keys the open view was built on
+      home_visits        : () -> int, the returns of HOME from another user space: the panel is drawn again at each (`home_return.py`)
     The export makes the audit copy of the recipe itself from the committed audit steps (`audit_places.audit_copy_for`) and reads the tables of its places and plots through
     `export_places.PlaceReader` (the orchestrator): the same reader as HOME's plot, so a table file equals the table its plot is drawn from. The audit steps are applied to the
     plots whatever the mode on screen is: the export is the Result plus the audit.
@@ -821,12 +852,12 @@ def define_export_server(input, output, session, *,
         if not bootloader.is_enabled("export_enabled"):
             return ui.div()
 
-        # What the panel shows when it is drawn (first time, or again after a user-space switch): the remembered fields of the
-        # session that is loaded now. A switch of user space is the only thing that draws it again (the user space is read
-        # here on purpose: Shiny sends an output that is not drawn again as it was last drawn, which would bring back old
-        # values the fields were not holding any more). A recipe switch or a plot tab change never draws it again, the
-        # effects below set the fields in place (EXPORT-FLAKE-1). The label always starts empty (D-0296).
-        safe_input(input, "sidebar_nav", "Home")
+        # What the panel shows when it is drawn (first time, or again after a user-space switch): the remembered fields of the session that is loaded now. A return to HOME is the only thing
+        # that draws it again. The page forgets the panel's last draw when HOME is left (`home_return.py`), so that one draw is made and nothing typed or chosen is wiped by a second one; the
+        # user space itself is not read here, because a draw made when HOME is left would be replayed, old, on the return. A recipe switch or a plot tab change never draws it again, the
+        # effects below set the fields in place (EXPORT-FLAKE-1). The label always starts empty (D-0296, D-0300).
+        if home_visits is not None:
+            home_visits()
         with reactive.isolate():
             remembered = _fields_store.fields_for(_session_key())
 
@@ -1404,6 +1435,15 @@ def define_export_server(input, output, session, *,
             _plot_warning_rows: dict[str, list[dict]] = {}
             _warnings_unreadable: list[str] = []
             failed_plots: dict[str, str] = {}      # p_id → why it was not drawn (the report says so, no figure link)
+            rows_lines: dict[str, list] = {}       # p_id → the sentences about the rows of its table that the figure does not draw
+            _split_plans: list = []                # the plan of the recipe's columns, made only when an empty value is to be explained
+
+            def _plans_for_split():
+                if not _split_plans:
+                    _split_plans.append(_plans if _plans is not None else compose_plan_book(
+                        orchestrator, data_analysis_recipe_id, load_data_analysis_recipe(orchestrator.recipe_file(data_analysis_recipe_id))))
+                return _split_plans[0]
+
             drawn_records: dict[str, dict] = {}    # p_id → the engine and the theme of the plot as it was drawn (effective_run.yaml, D-0248)
             with temporary_folder() as tmpdir:
                 tmpdir_path = Path(tmpdir)
@@ -1428,6 +1468,10 @@ def define_export_server(input, output, session, *,
                         # the seed pin of the plot (Reshuffle) is the only per-plot setting the render reads
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
                                                  **render_seed_args(_plot_seeds[p_id]))
+                        # before anything draws the figure: a drawn plot cannot always be counted
+                        # the place is looked up inside the call that catches: the line about a figure never costs the figure
+                        rows_lines[p_id] = plot_lines(fig, lambda columns, _p=p_id: place_origins(
+                            cfg.raw_config, _graph0, _plans_for_split, _ep.plot_place(_graph0, _p))(columns))
                         # the record comes from the plot that was just drawn, by the dispatcher that drew it (D-0248)
                         drawn_records[p_id] = viz_factory.record_of(fig, synthetic_data_analysis_recipe, p_id)
                         # WHY: a failure to read the warnings must not lose the picture; it is named in the bundle
@@ -1528,7 +1572,7 @@ def define_export_server(input, output, session, *,
                 _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
                 _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
-                _step_facts = step_facts(_place_records, _audit_records)
+                _step_facts = step_facts(_place_records, _audit_records, entity_words(cfg.raw_config))
                 # the audit recipe's step ids (`audit_<8 hex>_<k>`) stand nowhere else in the bundle: the report names each step by its condition and place and gives the id audit_steps.yaml holds
                 _copy_step_node = node_of_copy_step(_place_nodes_all)
                 _fact_of_node = {_r["id"]: _f for _r, _f in zip(_place_records, _step_facts)}
@@ -1635,6 +1679,9 @@ def define_export_server(input, output, session, *,
                 # S10: the ids and versions of the register the export was made from (a block of its own: not a field compared to prove "same analysis")
                 "session": _session_record(),
             }
+            _not_counted = {p: line.why_not_counted for p, lines in rows_lines.items() for line in lines if line.why_not_counted}
+            if _not_counted:
+                effective_run["rows_not_counted"] = _not_counted
             # effective_run.yaml is written at the very end (after the README and the session part), because it holds the fingerprint of every other file of the bundle (D-1324).
 
             # data_analysis_recipe_sha, data_sha, tiers_exported, prov — all computed before tmpdir block.
@@ -1912,7 +1959,8 @@ def define_export_server(input, output, session, *,
                     fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
-                                                   report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
+                                                   report_rows_lines(None if p_id in failed_plots else rows_lines.get(p_id))
+                                                   + report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
                                                    + _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
                                                    _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
 
@@ -1941,7 +1989,7 @@ def define_export_server(input, output, session, *,
                 qmd_lines += ["### Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
                               *([f"Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step): {_qp('; '.join(f'{_p} ({_why})' for _p, _why in sorted(_undrawn.items())))}.", ""] if _undrawn else []),
-                              "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |",
+                              f"| Step | What | Where | Why | Rows removed | {_qp(entity_words(cfg.raw_config).title())} removed | Plots affected | Date |",
                               "|--|--------|-------|---------------|-----|-----------|--------|-----|"]
                 for _i, (_r, _f) in enumerate(zip(_place_records, _step_facts), 1):
                     _plots = _qp(", ".join(_f["plots"]) or "none")
@@ -2217,7 +2265,7 @@ def define_export_server(input, output, session, *,
                 *(["", "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):",
                    *[f"  {_p}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
-                   *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
+                   *[readme_line(_i, _f, entity_words(cfg.raw_config)) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, _place_name, _set_aside_pairs)],
                    "  The table of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  The audited table of every place an audit step reaches is written BESIDE its original (a place no step reaches has only its original):",

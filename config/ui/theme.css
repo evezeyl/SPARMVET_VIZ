@@ -49,6 +49,7 @@
  *  49. HOME long names, cut after two lines with the full name on hover (D-1700)
  *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
  *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
+ *  52. HOME Audit mode: the foldable boxes of the right panel (items 495, 578, 581 to 584, 637)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1409,8 +1410,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 
 /* ── 35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier (D-0778, D-0779, D-0782; PROVISIONAL) ──── */
 /* Existing tokens and sizes only (rules_css_style_spec.md sections 1, 2, 3, 9). The entry is the white card of section 9a at the top of the Pipeline Audit panel; the counter is the line "Chosen" of section 9g
-   (0.75rem / 700, `#0b6358` on `#fff3cd`, a 3 px left bar), told in words and not by colour alone; a place is one line with its button "Confirm and add" (Type 1 primary). The right panel per tier is a
-   Bootstrap accordion in the style of the left panels; the recipe's own steps are the violet nodes of section 1f, the audit steps the yellow cards as before; a decision written at some places only says so. */
+   (0.75rem / 700, `#0b6358` on `#fff3cd`, a 3 px left bar), told in words and not by colour alone; a place is one line with its button "Confirm and add" (Type 1 primary). The right panel per tier is one
+   foldable box (section 52); the recipe's own steps are the violet nodes of section 1f, the audit steps the yellow cards as before; a decision written at some places only says so. */
 .spv-trial-entry { margin: 0 0 8px 0; padding: 6px 8px; background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 .spv-trial-entry-title { font-size: 0.85rem; font-weight: 700; color: #345beb; margin: 0 0 4px 0; }
 .spv-trial-counter { font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; padding: 2px 6px; margin-bottom: 6px; overflow-wrap: anywhere; }
@@ -1420,8 +1421,6 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-trial-places { list-style: none; padding: 0; margin: 0 0 4px 0; }
 .spv-trial-place { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-top: 1px solid #e9ecef; }
 .spv-trial-place .spv-trial-line { font-size: 0.8rem; color: #1a1a1a; overflow-wrap: anywhere; }
-.spv-audit-tiers.accordion { --bs-accordion-btn-padding-y: 4px; --bs-accordion-btn-padding-x: 8px; --bs-accordion-body-padding-y: 4px; --bs-accordion-body-padding-x: 6px; margin-top: 4px; }
-.spv-audit-tiers .accordion-button { font-size: 0.85rem; font-weight: 700; }
 .spv-audit-partial { font-size: 0.75rem; font-weight: 700; color: #0b6358; background: #fff3cd; border-left: 3px solid #0b6358; border-radius: 4px; padding: 2px 6px; margin-top: 2px; overflow-wrap: anywhere; }
 
 /* ── 36. A metadata update of a session (S7, D-0715, D-0987; PROVISIONAL) ──── */
@@ -1487,6 +1486,11 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-table tbody tr:nth-child(even) { background: #f8fafc; }
 .spv-bp-pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; max-height: 60vh; overflow: auto; }
 .spv-bp-typesel { height: 26px; padding: 0 6px; font-size: 0.75rem; }
+select.spv-bp-typesel { padding-right: 22px; background-position: right 6px center; background-size: 10px 8px; }   /* the arrow keeps a place of its own */
+.spv-bp-layerbuttons { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 6px 0; }   /* the four buttons of a layer, one line of their own */
+.spv-bp-boxrow { display: flex; align-items: flex-end; gap: 8px; }   /* a box and the button that removes it */
+.spv-bp-boxrow > .shiny-input-container { flex: 1 1 0; min-width: 0; }
+.spv-bp-boxrow > .spv-bp-btn { margin-bottom: 1rem; white-space: nowrap; }   /* level with the box: a box has this margin under it */
 
 /* ── 38. BLUEPRINT screen: the map of the data in the central panel, a foldable block above the tabs (BP-S19, BP-MAP-CENTRE, D-1385; design 3 and 8.1; PROVISIONAL; existing tokens only) ──── */
 /* The map is HOME's panel (section 29) in single mode (`data-single="1"`): the list, the drag handles and the list of chosen places are hidden here (the tree is the list, one place is selected). */
@@ -1675,3 +1679,41 @@ body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab
 /* BLUEPRINT's tab "Guide", opened from the list "still say": the part of the guide that holds the sentence has a frame and the old word is bold and underlined (not by colour alone) */
 .spv-guide-here { outline: 2px solid #1a1a1a; outline-offset: 2px; background: #fff3cd; }
 .spv-guide-here mark { background: #ffc107; color: #000; font-weight: 700; text-decoration: underline; padding: 0 1px; }
+
+/* ── 52. HOME Audit mode: the foldable boxes of the right panel (items 495, 578, 581 to 584, 637; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a to 1e, 2, 3a) ──── */
+/* A box is a native details element. A box of level 1 has the grey title of the panels on the left; a part inside it has a white title with a line above. The words say the state: a number at the right,
+   a warning "! ..." under the title, which is shown only while that box is folded (open, the warned thing itself is in sight). Nothing rests on colour alone. */
+#audit_sidebar .spv-audit-card, #audit_sidebar .spv-audit-card > .card-body { background: transparent; border: none; box-shadow: none; padding: 0; overflow: visible; }      /* the boxes are the surfaces: no box in a box */
+.spv-audit-context { font-size: 0.75rem; color: #1a1a1a; overflow-wrap: anywhere; }
+.spv-sec { background: #ffffff; border: 1px solid #dee2e6; border-radius: 6px; margin-top: 6px; overflow: hidden; flex: 0 0 auto; }
+.spv-sec-part { border-top: 1px solid #e9ecef; }
+summary.spv-sec-head { display: block; list-style: none; cursor: pointer; padding: 4px 6px 4px 18px; position: relative; color: #1a1a1a; }
+summary.spv-sec-head::-webkit-details-marker { display: none; }
+summary.spv-sec-head::before { content: "\25B8"; position: absolute; left: 6px; top: 4px; font-size: 0.75rem; font-weight: 400; }
+details[open] > summary.spv-sec-head::before { content: "\25BE"; }
+summary.spv-sec-head:focus-visible { outline: 2px solid #345beb; outline-offset: -2px; }
+.spv-sec > summary.spv-sec-head { background: #a0a0a0; font-size: 0.85rem; font-weight: 700; }
+.spv-sec-part > summary.spv-sec-head { background: #ffffff; font-size: 0.8rem; font-weight: 700; }
+.spv-sec-line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.spv-sec-words { min-width: 0; overflow-wrap: anywhere; }
+.spv-sec-title { margin-right: 6px; }
+.spv-sec-sub { font-size: 0.75rem; font-weight: 400; }
+.spv-sec-count { font-size: 0.75rem; font-weight: 700; flex: 0 0 auto; }
+.spv-sec-warn { display: block; font-size: 0.75rem; font-weight: 700; border-radius: 4px; padding: 1px 6px; margin-top: 3px; overflow-wrap: anywhere; }
+.spv-sec-warn-amber { background: #fff3cd; color: #856404; border-left: 3px solid #856404; }
+.spv-sec-warn-red { background: #ffe0e0; color: #d62828; border-left: 3px solid #d62828; }
+.spv-sec-warn-teal { background: #fff3cd; color: #0b6358; border-left: 3px solid #0b6358; }
+details[open] > summary.spv-sec-head > .spv-sec-warn { display: none; }
+details[open] > summary.spv-sec-head .spv-sec-sub { display: none; }      /* the open box says its numbers inside: not twice */
+.spv-sec > .spv-sec-body, .spv-sec-part > .spv-sec-body { padding: 4px 6px 6px 6px; }
+.spv-sec > .spv-sec-body:has(> .spv-sec-part) { padding: 0; }      /* the parts of a tier reach the edges of their box */
+.spv-sec-recipe { margin: 0; padding-left: 1.4rem; font-size: 0.8rem; }
+.spv-sec-recipe li.audit-node-tier2 { display: list-item; overflow-wrap: anywhere; }
+.spv-sec .spv-trial-entry { margin: 4px 6px 6px 6px; padding: 0; border: none; box-shadow: none; }
+.spv-reach { border: none; margin: 0; }
+summary.spv-sec-head.spv-reach-head { background: transparent; font-size: 0.75rem; font-weight: 600; padding: 1px 0 1px 12px; }
+summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
+.spv-reach-names { font-size: 0.75rem; overflow-wrap: anywhere; }
+.spv-guide-link { display: inline-block; background: none; border: none; padding: 2px 0; font-size: 0.75rem; font-weight: 600; color: #345beb; text-decoration: underline; }
+.spv-guide-link:focus-visible { outline: 2px solid #345beb; }
+.spv-guide-link-line { margin-bottom: 4px; }

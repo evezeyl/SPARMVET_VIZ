@@ -222,7 +222,7 @@ def test_a_step_is_added_at_the_plot_shown_not_at_the_tab_exploration_had(ready:
     wait_preview_rows(page, kept, timeout=60_000)                                              # the rows of the place shown went down by the rows the filter removes
     show_plot(page, "amr_heatmap")
     wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)                       # the plot of the tab of Exploration reads another place: untouched
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("No T3 adjustments", timeout=15_000)
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("No audit step yet", timeout=15_000)
     show_place(page, MLST_PLACE, keep_chosen=False)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text(f"Written at {MLST_WORDS}", timeout=15_000)
 

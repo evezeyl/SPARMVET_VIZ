@@ -125,9 +125,11 @@ CENTRAL THEATER (.theater-container-main)
 RIGHT SIDEBAR (#audit_sidebar)
 │  Pipeline Audit card
 │  ├── card-header           "Pipeline Audit"
-│  ├── Tier 2 ─ h6          (repeats)
-│  ├── Tier 3 ─ h6          (repeats)
-│  └── a card for each audit step added (the place it is written at, "User verified", its reason, a bin)
+│  ├── recipe and table, link "Read the recipe guide"
+│  ├── box "Step being added" (only while a step is tried)
+│  ├── one box per tier ─ "Recipe steps", "Audit steps"   (details.spv-sec, details.spv-sec-part)
+│  │     └── a card for each audit step added (the place it is written at, "User verified", its reason, a bin)
+│  └── box "Samples"
 ```
 
 ### Home — element selectors and style notes

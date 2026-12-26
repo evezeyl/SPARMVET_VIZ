@@ -1,7 +1,7 @@
 """The recipe and its guide on the page of HOME: the line of two buttons "?Recipe" and "?Recipe guide", the page of each in the right panel, "Open larger" as a movable window that does not block the page (D-1635, D-1655, D-0084, items 321, 638, 639).
 
 @deps
-provides: function:guide_window_ui, output:recipe_guide_window_ui, function:define_recipe_guide_server, function:guide_card_ui, constant:ACCORDION_ID, input:recipe_guide_fold, function:recipe_line_ui, function:recipe_buttons_ui, function:recipe_page_ui, function:guide_page_ui, output:recipe_line_ui, output:recipe_line_folded_ui, output:recipe_guide_status_folded_ui, output:recipe_window_name, constant:TEXT_BUTTON_ID, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, constant:BUTTON_ID
+provides: function:guide_window_ui, output:recipe_guide_window_ui, function:define_recipe_guide_server, function:guide_card_ui, constant:ACCORDION_ID, input:recipe_guide_fold, function:recipe_line_ui, function:recipe_buttons_ui, function:recipe_page_ui, function:guide_page_ui, output:recipe_line_ui, output:recipe_line_folded_ui, output:recipe_guide_status_folded_ui, output:recipe_window_name, constant:TEXT_BUTTON_ID, output:recipe_guide_status_ui, output:recipe_guide_panel_ui, output:recipe_guide_link_ui, constant:PANEL_LINK_ID, constant:BUTTON_ID
 consumes: app/modules/recipe_guide_view.py (page_view, recipe_shown, status_line, GuideView, RecipeShown), app/shared/recipe_text_view.py, app/shared/guide_page.py (the page of a guide, shared with BLUEPRINT), app/modules/frame_widths.py (HOME, GUIDE_MODAL_SIZE), app/modules/recipe_start.py (recipe_choice)
 consumed_by: app/handlers/home_theater.py, app/src/ui.py (the slot recipe_guide_panel_ui and the window guide_window_ui), app/src/www/guide_window.js (opens, moves and closes the window), app/tests/test_recipe_guide_window_browser.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_browser.py, app/tests/test_recipe_text_page.py, app/tests/test_recipe_line_browser.py
 doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/home_guardrails.md
@@ -17,13 +17,14 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
-from app.modules import frame_widths, recipe_guide_view
+from app.modules import frame_widths, recipe_guide_view, template_notice
 from app.modules.recipe_start import recipe_choice
 from app.shared import guide_page
 from app.shared.recipe_text_view import recipe_text_ui
 
 BUTTON_ID = "btn_recipe_guide"
 TEXT_BUTTON_ID = "btn_recipe_text"
+PANEL_LINK_ID = "btn_recipe_guide_panel"      # "Read the recipe guide" above the recipe steps of the right panel (item 638)
 FOLDED = "_folded"      # the second line, at the top of the centre column, shown while the left panel is folded
 NO_RECIPE = "Choose a recipe first."
 GUIDE = "guide"      # what stands in the right panel: GUIDE, RECIPE, or "" (nothing)
@@ -99,7 +100,7 @@ def guide_card_ui(page, *, expanded: bool, audit: bool, title: str = _TITLES[GUI
         class_="spv-guide-card" + (" spv-guide-card-audit" if audit else ""))
 
 
-def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None):
+def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None, session_manager=None):
     """`guide_open`: what stands in the right panel ("", GUIDE or RECIPE); `home_theater` reads it to keep the panel open (`frame_widths.right_panel_open`). `home_visits`: the counter of the returns of HOME,
     so that the panel is drawn again from the state held here when HOME is back (home_return.py)."""
     guide_expanded = reactive.Value(True)      # the accordion panel is open: kept here, so that a redraw (recipe, mode, return from another user space) draws it as the user left it
@@ -129,7 +130,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     def _view():
         """The guide of the chosen recipe, or None when none is chosen. A press of a button reads it again, so a guide written meanwhile beside the recipe is seen."""
         recipe_id = _follow()
-        return recipe_guide_view.page_view(orchestrator, recipe_id) if recipe_id else None
+        return recipe_guide_view.page_view(orchestrator, recipe_id, session_manager) if recipe_id else None
 
     @reactive.calc
     def _recipe():
@@ -165,7 +166,8 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
 
     def _status():
         view = _view()
-        line = recipe_guide_view.status_line(view) if view is not None else ""
+        tell_newer = view is None or not view.newer_word or template_notice.pending(session_manager, orchestrator, view.recipe_id, bootloader.copy_gate) is None
+        line = recipe_guide_view.status_line(view, tell_newer=tell_newer) if view is not None else ""
         return ui.div(line, class_="spv-guide-status", role="status") if line else None
 
     @output
@@ -177,6 +179,31 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     @render.ui
     def recipe_guide_status_folded_ui():
         return _status()
+
+    link_shown = reactive.value(None)      # (the recipe has no guide, the line about its guide), or None: all the link of the right panel is drawn from
+
+    @reactive.Effect
+    def _link_follows_the_guide():
+        """A press reads the guide again (`_view`); the link is drawn again only when what it says changes, so it keeps the keyboard focus when it is pressed."""
+        view = _view()
+        now = None if view is None else (view.missing, "" if view.missing else recipe_guide_view.status_line(view))
+        with reactive.isolate():
+            current = link_shown.get()
+        if current != now:      # idempotent (R3)
+            link_shown.set(now)
+
+    @output
+    @render.ui
+    def recipe_guide_link_ui():
+        """Above the recipe steps of the right panel: the link that opens the guide (the same page as "?Recipe guide"), or the sentence for a recipe without one."""
+        told = link_shown.get()
+        if told is None:
+            return None
+        missing, line = told
+        if missing:
+            return ui.div(recipe_guide_view.NO_GUIDE_PANEL, class_="spv-guide-status spv-guide-link-line", role="note")
+        return ui.div(ui.input_action_button(PANEL_LINK_ID, recipe_guide_view.READ_GUIDE_LINK, class_="spv-guide-link"),
+                      ui.div(line, class_="spv-guide-status") if line else None, class_="spv-guide-link-line")
 
     @output
     @render.ui
@@ -234,6 +261,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     for suffix in ("", FOLDED):
         _on_press(BUTTON_ID + suffix, GUIDE)
         _on_press(TEXT_BUTTON_ID + suffix, RECIPE)
+    _on_press(PANEL_LINK_ID, GUIDE)
 
     @reactive.Effect
     @reactive.event(input.recipe_guide_close)

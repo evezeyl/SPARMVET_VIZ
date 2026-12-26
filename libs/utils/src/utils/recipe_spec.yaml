@@ -37,7 +37,7 @@ elements:
       plot_defaults: {kind: element, element: plot_defaults, help: "What every plot of the recipe gets unless the plot says otherwise"}
   info:
     required: []
-    optional: [ui_label, description, subtitle, contact, version, comment]
+    optional: [ui_label, description, subtitle, contact, version, comment, submission_date, source_url]
     free_form: true
     keys:
       ui_label: {kind: text, help: "The name of the recipe (the HOME banner and the lists show it)"}
@@ -46,6 +46,8 @@ elements:
       contact: {kind: text, help: "Who to contact when something is wrong with the recipe"}
       version: {kind: text, help: "The version of the recipe, as its maker counts them"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+      submission_date: {kind: text, help: "Only for a Gallery example: the day it was submitted"}
+      source_url: {kind: text, help: "Only for a Gallery example: the page the method of the example came from"}
   entity:
     required: [noun, plural, population]
     optional: []

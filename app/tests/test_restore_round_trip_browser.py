@@ -63,6 +63,7 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     assert [float(v) for v in filtered["identity"].to_list()] == expected["identity"].to_list()
     assert DROPPED not in _table(before, "hits_no_hit_labelled").columns
     assert _saves(dev_app.user), "the steps are saved"
+    [saved] = [r.parent.name for r in (dev_app.user / "SPARMVET-VIZ_APP" / "sessions").glob("s_*/session.json")]
 
     def the_steps_are_back(how: str) -> None:
         show_place(page, PLACE, keep_chosen=False)
@@ -91,11 +92,14 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     set_mode(page, "audit")
     wait_shiny(page)
     assert page.locator("[id^='t3_delete_']").count() == 0
-    restore = page.locator("button[id^='session_restore_']")
+    restore = page.locator(f"button[id^='session_restore_'][id*='{saved}']")      # item 633: the new session stands beside the saved one, each with its card
     if restore.count() == 0 or not restore.first.is_visible():
         page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         wait_shiny(page)
     expect(restore).to_have_count(1, timeout=30_000)
+    group = page.locator("#session_groups_accordion .accordion-item").filter(has=restore).first.locator(".accordion-button")
+    if group.count() and group.get_attribute("aria-expanded") != "true":
+        group.click()
     restore.first.click()
     wait_shiny(page, 90_000)
     the_steps_are_back("Restore on the session card")

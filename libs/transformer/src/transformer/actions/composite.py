@@ -22,6 +22,7 @@ from transformer import step_rows
 from transformer.actions.base import register_action
 from transformer.actions.polars_calls import _checked
 from utils.errors import TransformationError
+from utils.step_values import formula_text_problems
 
 # @deps
 # provides: action:step_complete, action:step_top_n_other
@@ -54,6 +55,8 @@ def _schema(label, category, description, example, params, rules=None, calls=Non
      "count_distinct": {"widget": "column_selector", "multi": False, "label": "Count distinct values of this column instead of rows (off when absent)", "required": False, "off_when_absent": True}}))
 def action_step_top_n_other(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     clean = _checked("step_top_n_other", spec)
+    for _param, what, fix in formula_text_problems({**clean, "action": "step_top_n_other"}):
+        raise TransformationError(f"step step_top_n_other: {what}", tip=fix)
     col, n, other_label, new_col = clean["column"], clean["n"], clean["other_label"], clean["new_column"]
     if isinstance(n, bool) or not isinstance(n, int) or n < 1:
         raise TransformationError(f"step step_top_n_other: 'n' must be a whole number of at least 1, got {n!r}", tip="Use a positive integer, for example n: 10")

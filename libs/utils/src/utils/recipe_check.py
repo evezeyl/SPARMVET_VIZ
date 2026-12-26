@@ -41,6 +41,7 @@ import polars as pl
 import yaml
 
 from utils import action_names, recipe_tiers, step_effects
+from utils.entity_words import entity_words
 from utils.action_names import TIER1_ONLY
 from utils.plot_settings import setting_advices
 from utils.scale_labels import label_list_refusal
@@ -58,6 +59,7 @@ from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
+from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
@@ -692,7 +694,7 @@ class _Check:
             self.add("S05", f"{path}.type", f"source type {source.get('type')!r} is not built", "write one of " + ", ".join(types))
 
     def entity_key_type(self, definition: Any, path: str, table: str, slug: str) -> None:
-        """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never another type.
+        """E03 (D-0225, D-0067): the declared entity key is a String or a Categorical, never another type.
 
         A number as an id loses leading zeros and makes 001, 1 and 1.0 one sample; a date, a time or a Boolean read from a name changes or
         loses it; and each gives join and type problems.
@@ -703,11 +705,12 @@ class _Check:
             return
         declared = _declared_dtype(definition)
         if declared is not None and declared.base_type() not in (pl.String, pl.Categorical):
-            kind = ("a number. A number as an id loses leading zeros, makes 001, 1 and 1.0 one sample, and gives join and type problems."
+            entity = entity_words(self.raw).noun
+            kind = (f"a number. A number as an id loses leading zeros, makes 001, 1 and 1.0 one {entity}, and gives join and type problems."
                     if declared.is_numeric() else
-                    "not a text type. A sample id is a name: as another type it can be changed on reading, and it gives join and type problems.")
+                    "not a text type. The id is a name: as another type it can be changed on reading, and it gives join and type problems.")
             self.add("E03", path,
-                     f"The sample id {slug!r} of the table {table!r} is declared {declared.base_type()}, {kind}",
+                     f"The {entity} id {slug!r} of the table {table!r} is declared {declared.base_type()}, {kind}",
                      f"Suggestion: declare it as String (or Categorical) in input_fields of {table!r}.")
 
     def missing_values(self, mapping: dict, path: str, *, required: bool) -> None:
@@ -1107,6 +1110,10 @@ class _Check:
                         if not formula_problems(text):  # a formula that is refused already is told once (ST06)
                             for message in cast_problems(text, types):
                                 say("ST06", f"{where}.{param}", message)
+            for param, what, fix in column_value_problems(step, types, known):
+                if said is not None and (f"{where}.{param}", what) not in said:
+                    said.add((f"{where}.{param}", what))
+                    self.add("ST22", f"{where}.{param}", what, fix)
             if name == action_names.WITH_COLUMNS and isinstance(step.get("named_exprs"), dict):
                 for made in step["named_exprs"]:
                     types.pop(made, None)   # the type of a column made here is not known
@@ -1128,7 +1135,8 @@ class _Check:
                 known.append(marker)
                 types[marker] = pl.Boolean
             return True
-        if step.get("action") == action_names.FILL_NULL:     # the values are filled, the type stays; `target_column` gets the type of the column that is read
+        if step.get("action") in (action_names.FILL_NULL, action_names.FILL_NAN, action_names.SHIFT, action_names.STR_REPLACE_ALL):
+            # the values change, the type stays (a value of another type is refused, ST22); `target_column` gets the type of the column that is read
             columns, target = step.get("columns"), step.get("target_column")
             if target is None:
                 return True
@@ -1311,6 +1319,11 @@ class _Check:
             if not isinstance(name, str):
                 self.add("ST01", f"{where}.action", f"the action of a step is a name (text); it is {name!r}", "write - {action: <name>, ...}")
                 continue
+            for param, what, fix in formula_text_problems(step):
+                self.add("ST21", f"{where}.{param}", what, fix)
+            compared = filter_formula_text(step)
+            if compared:
+                self.add("ST23", f"{where}.value", compared, "Suggestion: keep it if the cells hold these letters. A filter cannot compare with another column.", "A")
             if actions is None:
                 continue
             if name not in actions:
@@ -1623,7 +1636,7 @@ class _Check:
                     if declared is not None and declared in (pl.Float32, pl.Float64):
                         self.add("J13", where,
                                  f"The join key {column!r} is declared {declared} in {name!r}. Identifiers written differently "
-                                 "(for example 001, 1 and 1.0) become the same number, leading zeros are lost, and the join merges different samples without a message.",
+                                 "(for example 001, 1 and 1.0) become the same number, leading zeros are lost, and the join merges different ids without a message.",
                                  f"Suggestion: declare the key as a text type in input_fields of {name!r} (for example String or Categorical, as for other identifiers).",
                                  "A")
                         break
@@ -2034,6 +2047,12 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
+            if isinstance(params, dict):   # an advice, as the form says it: a number written as text stays text
+                numbers = ((self.catalogs or {}).get("component_schemas", {}).get(name) or {}).get("params", {})
+                for key, value in params.items():
+                    if (numbers.get(key) or {}).get("widget") == "number" and isinstance(value, (str, bool)):
+                        self.add("PS14", f"{where}.params.{key}", f"{value!r} is not a number: {key} of {name} takes a number (written as text it stays text).",
+                                 "Suggestion: write the number without quotation marks.", "A")
             listed = label_list_refusal(name, params) if isinstance(params, dict) else None
             if listed:   # FOR_EVE item 557
                 self.add("PS04", f"{where}.params.labels", listed[0], listed[1])

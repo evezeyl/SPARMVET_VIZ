@@ -104,6 +104,7 @@ There is no default. Every data schema states `null_values` (the texts that mean
 - The text `NA` in a file is a plain string, unless you list it in `null_values`. Think before you list it: `NA` is also the code of Namibia.
 - An empty cell is read as null. Everything else stays text until the declared `type` is applied.
 - The text `NaN` read into a `Float64` field becomes a `NaN` number, not a null. Use `polars_fill_nan` to replace NaN values, `polars_drop_nans` to drop the rows that have one, and `polars_fill_null` or `polars_drop_nulls` for nulls.
+- A value written by `polars_fill_null`, `polars_fill_nan` or `polars_shift` (`fill_value`) must be of the type of the column: a number without quotation marks in a column of numbers, a date as `2020-01-31` in a column of dates, one of the categories in an `Enum`. A text column takes any value, written as its text. A formula written as text (`value: "pl.col('b')"`) is refused: use `polars_with_columns` for a formula. To make a column of numbers into text on purpose, add `polars_cast` to `String` first. The recipe check says it where the type is declared; otherwise the step stops when it runs.
 - A text that the type cannot read stops the build and names the value (for example `NA` in a `Float64` field). Either list it in `null_values` or correct the data.
 
 Example 1: `NA` means missing in this file, and it is stated.

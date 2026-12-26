@@ -23,7 +23,6 @@ Mutation index (each seen failing): MUTATION W1 `_add_at` writes every place at 
 """
 import json
 import os
-import re
 from pathlib import Path
 
 import polars as pl
@@ -289,31 +288,29 @@ def test_without_the_audit_there_is_no_add(page: Page, shiny_app: ShinyAppProc):
 
 
 @NEEDS_AUDIT
-def test_a_tier_the_user_folded_in_the_right_panel_stays_folded_when_the_panel_is_drawn_again(ready: Page):
-    """D-0502 for the right panel (HOME-PLACE-ACCORDION-1): fold the first place of the item shown, show another item (the panel is drawn again with another set of places): that place is still folded and the place
-    that is new opens. The panels are the places of the path (`audit_tiers.tier_value`: `audit_tier_T1_<table>`, `audit_tier_T2_<id>`, `audit_tier_T3_<id>`). MUTATION F1 (every tier opens at each draw) fails here."""
+def test_a_box_the_user_opened_in_the_right_panel_stays_open_when_the_panel_is_drawn_again(ready: Page):
+    """D-0502 and item 583 for the right panel: the user folds or opens the box of the first place of the item shown, then shows another item (the panel is drawn again with another set of
+    places): the box is as the user left it. The earlier tests of this page added steps, which opens boxes, so the box is brought to each state by a click and not assumed. The boxes are the
+    places of the path (`audit_tiers.tier_value`). MUTATION F1 (the folds are forgotten at each draw) fails here."""
     page = ready
     enter_audit(page)
-    first, new = "T1:ResFinder_genes", HEATMAP_PLACE               # the path of the named T2 is T1:ResFinder_genes and T2:hits_by_gene_count; the named T3 the plot reads adds T3:hits_no_hit_labelled
-    show_place(page, "T2:hits_by_gene_count", keep_chosen=False)
-    item = lambda place: page.locator(f"#audit_tier_accordion .accordion-item[data-value='{tier_value(place)}']")   # noqa: E731
-    button = lambda place: item(place).locator(".accordion-button")                                                 # noqa: E731
-    expect(item(first)).to_be_attached(timeout=30_000)
-    expect(item(new)).to_have_count(0)
-    expect(button(first)).not_to_have_class(re.compile(r"\bcollapsed\b"))
-    button(first).click()
-    expect(button(first)).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
-    # Bootstrap sets `collapsed` when the fold starts; the accordion tells the server which panels are open only when the fold has ended (the event `hidden.bs.collapse`). Wait for that end,
-    # else the click on Show below can reach the server before the fold does and the panel is drawn from the old answer (found 2026-12-01: 2 runs of 4 failed on this race).
-    expect(item(first).locator(".accordion-collapse")).not_to_have_class(re.compile(r"\b(collapsing|show)\b"), timeout=10_000)
-    wait_shiny(page)
-    show_place(page, new, keep_chosen=False)                          # another item: the panel is drawn again, with one more place
-    expect(item(new)).to_be_attached(timeout=30_000)
-    wait_shiny(page)
-    expect(button(first)).to_have_class(re.compile(r"\bcollapsed\b"), timeout=10_000)
-    expect(button(new)).not_to_have_class(re.compile(r"\bcollapsed\b"))
-    button(first).click()                                                          # leave the page as it was for the next test
-    wait_shiny(page)
+    first, new = "T1:ResFinder_genes", HEATMAP_PLACE                      # the path of the named T2 is T1:ResFinder_genes and T2:hits_by_gene_count; the named T3 the plot reads adds T3:hits_no_hit_labelled
+    box = lambda place: page.locator(f"#audit_tier_boxes > details[data-fold='{tier_value(place)}']")          # noqa: E731
+    for want in (True, False):
+        show_place(page, "T2:hits_by_gene_count", keep_chosen=False)
+        expect(box(first)).to_be_attached(timeout=30_000)
+        expect(box(new)).to_have_count(0)
+        wait_shiny(page)
+        if (box(first).get_attribute("open") is not None) != want:
+            box(first).locator("> summary").click()
+            wait_shiny(page)
+        show_place(page, new, keep_chosen=False)                          # another item: the panel is drawn again, with one more place
+        expect(box(new)).to_be_attached(timeout=30_000)
+        wait_shiny(page)
+        if want:
+            expect(box(first)).to_have_attribute("open", "", timeout=10_000)
+        else:
+            expect(box(first)).not_to_have_attribute("open", "")
 
 
 @NEEDS_AUDIT

@@ -62,6 +62,7 @@ SECTIONS = ("data_schemas", "additional_datasets_schemas")
 KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
 
 ADVICE_NOTE = "Correct it, or explain it in the guide of the recipe: users of HOME do not see this advice."      # PROVISIONAL words
+STEP_MARK = "#step:"      # ends the key of an Alerts line about one step (item 660)
 
 # -- what the model answers ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -195,6 +196,15 @@ def _section_before(raw: dict, followers: tuple) -> Optional[str]:
     return next((k for k in raw if k in followers), None)
 
 
+def _time_and_size(path: Path) -> Tuple[Optional[int], Optional[int]]:
+    """When the file was written and its size; (None, None) when it is not there."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None, None
+    return stat.st_mtime_ns, stat.st_size
+
+
 class ScreenModel(FormParts):
     """The screen's view of one open draft session."""
 
@@ -216,15 +226,18 @@ class ScreenModel(FormParts):
         return list(self.session.recipe()[1])
 
     def _stamp(self) -> tuple:
-        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, the data folder left out): the checks are kept
-        until it changes, so a redraw of the screen does not run them again."""
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, and of every data file the example-data
+        file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
         folder = self.session.recipe_folder
         found = []
         for path in folder.rglob("*"):
             if path.is_file() and path.suffix in (".yaml", ".yml"):
                 stat = path.stat()
                 found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
-        return tuple(sorted(found))
+        for entry in DraftTableReader(self.session.recipe_file, self.session.data_folders).entries().values():
+            if entry.path is not None:
+                found.append((str(entry.path), *_time_and_size(entry.path)))
+        return tuple(sorted(found, key=str))
 
     def _kept(self, name: str, make):
         stamp = self._stamp()
@@ -259,10 +272,18 @@ class ScreenModel(FormParts):
         lines = []
         for f in self.report().findings:
             kind = "error" if f.severity == "error" else "warning"
-            lines.append((f"BLUEPRINT, {kind}: {f.text()}", kind, self.key_of_node(f.node) if f.node is not None else ""))
+            lines.append((f"BLUEPRINT, {kind}: {f.text()}", kind, self.alert_key(f.node) if f.node is not None else ""))
         if any(f.severity != "error" for f in self.report().findings):
             lines.append((f"BLUEPRINT: {ADVICE_NOTE}", "warning", ""))
         return lines
+
+    def alert_key(self, node: Any) -> str:
+        """The key an Alerts line carries: that of the place; for a problem of a step of a tier also the step, so that the line opens its form (item 660)."""
+        key, path = self.key_of_node(node), tuple(getattr(node, "path", ()) or ())
+        step = self._at(self.raw(), path) if key.startswith("tier:") and getattr(node, "element", "") == "step" and path and isinstance(path[-1], int) else None
+        if isinstance(step, dict) and step.get("action") in (self.catalogs.get("actions") or {}):      # an action with no form: the place only
+            return f"{key}{STEP_MARK}{path[-1]}"
+        return key
 
     def key_of_node(self, node: Any) -> str:
         """The tree key of the form node a finding opens (`problem_form.FormNode`): the nearest element of the tree at or above its path."""
@@ -542,10 +563,11 @@ class ScreenModel(FormParts):
         entry = (self.catalogs.get("actions") or {}).get(action) or {}
         return f"{action}: {entry.get('summary') or entry.get('label') or ''}".rstrip(": ")
 
-    def step_form_of(self, sel: Selection, action: str, step: Optional[dict] = None) -> Form:
-        problems = tuple(self.report_problems())
-        index_path = dotted(sel.steps_path)
-        return step_form(action, step, catalogs=self.catalogs, path=index_path, problems=problems)
+    def step_form_of(self, sel: Selection, action: str, step: Optional[dict] = None, index: Optional[int] = None) -> Form:
+        """The form of a step; `index`: the place in the list of the step it changes, so that its boxes show what the check says about it."""
+        problems = tuple(self.report_problems()) if index is not None else ()
+        path = "" if index is None else dotted((*sel.steps_path, index))
+        return step_form(action, step, catalogs=self.catalogs, path=path, problems=problems)
 
     def report_problems(self):
         """The problems of the check as `utils.recipe_check.Problem` objects, for the forms (a finding is the screen's view of the same)."""
@@ -669,7 +691,7 @@ class ScreenModel(FormParts):
         existing = steps[index] if index is not None and index < len(steps) else None
         if existing is not None and existing.get("action") != action:
             existing = None
-        form = self.step_form_of(sel, action, existing)
+        form = self.step_form_of(sel, action, existing, index if existing is not None else None)
         columns = right = None
         controls: Dict[str, Control] = {}
         for f in form.fields:
@@ -803,8 +825,7 @@ class ScreenModel(FormParts):
             edit: Any = SetValue(path, value)                       # a required list that is cleared is "none", not a missing key
             what = f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
         elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice", "bool", "whole_number"):
-            edit = RemoveKey(path)
-            what = f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}"
+            return self.remove_key_at(path, f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}", change_shared=change_shared)
         elif present:
             if same_recipe(body.get(key), value):
                 return Done("Nothing changed.")
