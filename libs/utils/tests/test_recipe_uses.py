@@ -7,6 +7,7 @@
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
+import copy
 import glob
 import re
 from pathlib import Path
@@ -234,3 +235,60 @@ def test_a_step_that_names_a_column_and_takes_every_column_stays_one_line():
     raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"a": "pl.col('gene')", "b": "pl.concat_str(pl.all())"}}])
     found = _at(_uses(raw), "DS:main", "gene").uses
     assert [(u.how, u.makes) for u in found] == [(FORMULA, ("a", "b"))]
+
+
+# A recipe as written may hold a value of the wrong kind anywhere; the recipe check says so in words, so the walk must end.
+WRONG = [True, 7, "x", None, [[1]], [{"a": 1}], {"a": [1]}, [True]]
+
+_UNPIVOT = {"action": "polars_unpivot", "index": "sample", "on": ["gene"]}
+_PIVOT = {"action": "polars_pivot", "on": "gene", "index": "sample", "values": "identity"}
+_ASOF = {"action": "polars_join_asof", "right_ingredient": "ref", "left_on": "sample", "right_on": "name", "by": "gene"}
+_FIGURE = {"from": "main", "mapping": {"x": "gene"}, "facet_by": "gene", "filters": [{"column": "gene"}], "labels": {"gene": "Gene"},
+           "layers": [{"name": "plotnine_facet_wrap", "params": {"facets": "gene", "mapping": {"y": "identity"}}}]}
+
+
+@pytest.mark.parametrize("value", WRONG, ids=repr)
+@pytest.mark.parametrize("key", ["index", "on", "variable_name", "value_name"])
+def test_a_wrong_kind_in_an_unpivot_or_a_pivot_does_not_stop_the_walk(key, value):
+    for step in (_UNPIVOT, _PIVOT):
+        uses = _uses(_recipe([dict(step, **{key: value})]))
+        uses.column("T1:main", "gene")
+
+
+def _asof_join(step):
+    joins = {"j": {"from": ["main", "ref"], "tier1": {"steps": [step]}}}
+    return _recipe([], other=[{"action": "polars_head", "n": 5}], joins=joins)
+
+
+@pytest.mark.parametrize("value", WRONG, ids=repr)
+@pytest.mark.parametrize("key", ["by", "how", "suffix", "coalesce", "left_on", "right_on", "right_ingredient", "predicates"])
+def test_a_wrong_kind_in_a_join_step_does_not_stop_the_walk(key, value):
+    _uses(_asof_join(dict(_ASOF, **{key: value}))).column("T1:j", "gene")
+
+
+def test_the_join_of_the_wrong_kind_tests_is_walked_when_it_is_sound():
+    """Without this, the tests above could pass because the join is never walked."""
+    assert "T1:j" in [u.node for u in _uses(_asof_join(_ASOF)).column("T1:main", "sample").uses]
+
+
+@pytest.mark.parametrize("value", WRONG, ids=repr)
+@pytest.mark.parametrize("path", [("mapping",), ("facet_by",), ("filters",), ("labels",), ("layers",), ("layers", 0, "name"), ("layers", 0, "params"),
+                                  ("layers", 0, "params", "mapping"), ("layers", 0, "params", "facets")], ids=str)
+def test_a_wrong_kind_in_a_figure_does_not_stop_the_walk(path, value):
+    plot = copy.deepcopy(_FIGURE)
+    node = plot
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = value
+    _uses(_recipe([], plots={"p": plot})).column("T1:main", "gene")
+
+
+def test_the_figure_of_the_wrong_kind_tests_is_read_when_it_is_sound():
+    """Without this, the tests above could pass because the figure is never walked."""
+    assert [u.node for u in _uses(_recipe([], plots={"p": _FIGURE})).column("T1:main", "identity").uses] == ["P:p"]
+
+
+@pytest.mark.parametrize("value", WRONG, ids=repr)
+def test_a_suffix_of_the_wrong_kind_does_not_stop_a_join_of_two_tables_that_share_a_column_name(value):
+    step = {"action": "polars_join", "right_ingredient": "ref", "left_on": "sample", "right_on": "name", "suffix": value}
+    _uses(_asof_join(step)).column("T1:j", "gene")
