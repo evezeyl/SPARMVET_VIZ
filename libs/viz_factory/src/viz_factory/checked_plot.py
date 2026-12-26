@@ -323,8 +323,8 @@ class PlotContext:
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
     def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
-        """The plain refusal when a shape, line type, size or transparency given by name leaves values of the data out. Said only when the figure does draw
-        once those values get a mark: any other failure is explained as before."""
+        """The plain refusal when the shapes, line types, sizes or transparencies written (by name, or as a list) leave groups of the data out. Said only when
+        the figure does draw once those groups get a mark: any other failure is explained as before."""
         gaps = gap_scales(self.df, self.mapping, self.steps)
         if not gaps:
             return None
@@ -332,7 +332,8 @@ class PlotContext:
             filled = []
             for index, aesthetic, names, _values, bare, missing in gaps:
                 mark = LOOK_WORDS[aesthetic][1]
-                params = dict(self.steps[index].params, values={**names, **dict.fromkeys(bare, mark)})
+                more = {**names, **dict.fromkeys(bare, mark)} if isinstance(names, dict) else [*names, *[mark] * len(bare)]
+                params = dict(self.steps[index].params, values=more)
                 if with_missing and missing:
                     params["na_value"] = mark
                 filled.append((index, params))

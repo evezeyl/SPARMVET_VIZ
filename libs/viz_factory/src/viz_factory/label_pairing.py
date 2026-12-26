@@ -173,8 +173,9 @@ def gives_names(layers) -> list:
 
 
 def gap_scales(df, mapping: dict, steps) -> list:
-    """For each scale of `LOOK_WORDS` that gives its marks by name and acts: `(index, aesthetic, names, values, bare, missing)`. `values`: of the data;
-    `bare`: those without a name; `missing`: the column holds missing values and the layer writes no `na_value`. Only scales with something left out."""
+    """For each scale of `LOOK_WORDS` that writes its marks and acts: `(index, aesthetic, names, values, bare, missing)`. `names`: a mapping by value, or a
+    list in the order of the groups; `values`: of the data; `bare`: the groups without a mark; `missing`: the column holds missing values and the layer
+    writes no `na_value`. Only scales with something left out."""
     acting = {}
     for index, step in enumerate(steps):
         aesthetic = scale_aesthetic(step.name)
@@ -183,23 +184,40 @@ def gap_scales(df, mapping: dict, steps) -> list:
     found = []
     for aesthetic, (index, step) in acting.items():
         names = step.params.get(COLOURS)
-        if aesthetic not in LOOK_WORDS or not step.name.endswith("_manual") or not isinstance(names, dict) or not names:
+        if aesthetic not in LOOK_WORDS or not step.name.endswith("_manual") or not isinstance(names, (dict, list, tuple)) or not names:
             continue
         columns = _columns(aesthetic, mapping, steps)
         values = _values(df, columns)
         if not values:
             continue
         limits = step.params.get("limits")
-        bare = [v for v in (list(limits) if isinstance(limits, (list, tuple)) else values) if v not in names]
+        shown = list(limits) if isinstance(limits, (list, tuple)) else values
+        bare = [v for v in shown if v not in names] if isinstance(names, dict) else shown[len(names):]
         missing = "na_value" not in step.params and any(df[c].isna().any() for c in columns)
         if bare or missing:
             found.append((index, aesthetic, names, values, bare, missing))
     return found
 
 
-def gap_words(aesthetic: str, names: dict, values: list, bare: list, missing: bool) -> tuple:
-    """(what, fix) for a figure that is refused because values of the data have no entry under `values` of the scale. PROVISIONAL words."""
+def _short_list_words(word: str, given: int, groups: list, bare: list, missing: bool) -> tuple:
+    what = []
+    ways = []
+    if bare:
+        what.append(f"gives {given} {word if given == 1 else word.removesuffix('y') + 'ies' if word.endswith('y') else word + 's'} as a list, in the order of the groups, and the data have {len(groups)} groups: "
+                    f"{_list_of([_written(v) for v in groups])}")
+        ways.append(f"write {len(groups)} under values in this layer, one for each group in that order, or give them by name")
+    if missing:
+        what.append("has no entry for a missing value (an empty cell of the data)")
+        ways.append("give the missing values a mark with na_value in this layer, or take those rows out in a step of the recipe")
+    return " and ".join(what), "; ".join(ways)
+
+
+def gap_words(aesthetic: str, names, values: list, bare: list, missing: bool) -> tuple:
+    """(what, fix) for a figure that is refused because values of the data have no mark under `values` of the scale. PROVISIONAL words."""
     word = LOOK_WORDS[aesthetic][0]
+    if not isinstance(names, dict):
+        said, fix = _short_list_words(word, len(names), values, bare, missing)
+        return f"the {aesthetic} scale {said}. A {word} has no stand-in, so the figure cannot be drawn", fix
     left_out = [_written(v) for v in bare] + (["a missing value (an empty cell of the data)"] if missing else [])
     given = [_hint(name, values) if name not in values else _written(name) for name in names]
     what = (f"the {aesthetic} scale gives a {word} by name, and these values of the data have no entry: {_list_of(left_out)}. "

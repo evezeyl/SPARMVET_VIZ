@@ -203,6 +203,19 @@ def test_a_missing_value_with_no_entry_is_refused_in_plain_words(look, geom, mar
     assert "na_value" in said and "add an entry" not in said
 
 
+@pytest.mark.parametrize("look, geom, marks, word", LOOKS)
+def test_a_list_that_is_too_short_is_refused_in_plain_words(look, geom, marks, word):
+    said = refused(look, geom, marks, ["a", "b", "c", "c"])
+    assert f"the {look} scale gives 2 {"transparencies" if word == "transparency" else word + "s"} as a list, in the order of the groups, and the data have 3 groups: 'a', 'b', 'c'." in said
+    assert "Fix: write 3 under values in this layer, one for each group in that order, or give them by name." in said
+
+
+@pytest.mark.parametrize("look, geom, marks, word", LOOKS)
+def test_a_missing_value_beside_a_list_is_refused_in_plain_words(look, geom, marks, word):
+    said = refused(look, geom, marks, ["a", "b", None, "b"])
+    assert "has no entry for a missing value (an empty cell of the data)." in said and "as a list" not in said and "na_value" in said
+
+
 def test_names_of_another_kind_are_said_in_the_refusal():
     said = refused("shape", "plotnine_geom_point", {"True": "o", "False": "s"}, [True, False, True, False])
     assert "'True' (it is text and the data hold true or false: write it true)" in said
