@@ -8,9 +8,9 @@ has no entity id column of the recipe (for example an aggregated T2 that left it
 Consumed by: app/handlers/audit_stack.py (the line), app/handlers/home_theater.py (the two tables). If deleted: the right panel loses the line.
 
 # @deps
-# provides: function:sample_counts, function:samples_line, function:samples_title, class:SampleCounts
+# provides: function:distinct_count, function:sample_counts, function:samples_line, function:samples_title, class:SampleCounts
 # consumes: app/modules/audit_log_use.py (entity_id_columns), polars
-# consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/tests/test_place_samples.py
+# consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/modules/step_counts.py, app/tests/test_place_samples.py
 # doc: .claude/design/spaces/HOME.md section 13
 # @end_deps
 """
@@ -32,7 +32,8 @@ class SampleCounts:
     after: int
 
 
-def _distinct(lazy: Any, column: str) -> int:
+def distinct_count(lazy: Any, column: str) -> int:
+    """The different values of a column of a lazy table, empty values left out."""
     return int(lazy.select(pl.col(column).cast(pl.String).drop_nulls().n_unique()).collect().item())
 
 
@@ -44,12 +45,12 @@ def sample_counts(before: Any, after: Optional[Any], id_columns: Sequence[str]) 
     if not usable:
         return None
     column = usable[0]
-    count_before = _distinct(before, column)
+    count_before = distinct_count(before, column)
     if after is None:
         return SampleCounts(column, count_before, count_before)
     if column not in after.collect_schema().names():
         return None
-    return SampleCounts(column, count_before, _distinct(after, column))
+    return SampleCounts(column, count_before, distinct_count(after, column))
 
 
 def samples_line(counts: SampleCounts, entity: EntityWords) -> str:

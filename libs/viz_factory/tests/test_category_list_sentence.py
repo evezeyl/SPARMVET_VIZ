@@ -51,9 +51,9 @@ def test_a_legend_colours_the_category_grey_like_a_missing_value_and_says_so(geo
     assert any("'r'" in one and "grey" in one for one in said), said
 
 
-@pytest.mark.parametrize("page", ["docs/user_guide/good_practice_recipes.qmd", "config/ui/agents/recipe_agent.md"])
-def test_the_page_and_the_helper_say_the_cases(page):
-    text = " ".join((ROOT / page).read_text(encoding="utf-8").split())
+@pytest.mark.parametrize("doc", ["docs/user_guide/good_practice_recipes.qmd", "config/ui/agents/recipe_agent.md"])
+def test_the_page_and_the_helper_say_the_cases(doc):
+    text = " ".join((ROOT / doc).read_text(encoding="utf-8").split())
     assert "refuse" in text
     assert "grey like a missing value" in text
     assert "without a word" not in text.split("fix the list of categories")[1].split("Leave room")[0]

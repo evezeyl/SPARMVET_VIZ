@@ -54,12 +54,15 @@ class FakeTrial:
         self.tries.append((list(applied), list(tried)))
         return TrialResult(("sig", len(self.tries)), tuple(PlaceEffect(n["place"], n["place"], 10, 4, "table changed") for n in tried))
 
+    def check_apply(self, recipe_id, applied, tried, reason, only=None):
+        return list(tried if only is None else only)
+
     def apply_trial(self, recipe_id, applied, tried, reason, plans=None, when=None, only=None):
         self.calls.append((list(applied), list(tried), reason, list(only) if only is not None else None))
         if self.raises:
             raise self.raises
         written = tried if only is None else only
-        return list(applied) + [{**n, "reason": reason, "applied_at": "2026-12-01T10:00:00"} for n in written]
+        return list(applied) + [{**n, "reason": reason, "applied_at": when or "2026-12-01T10:00:00"} for n in written]
 
 
 def _record(w, serial=0, committed=()):
@@ -69,7 +72,7 @@ def _record(w, serial=0, committed=()):
     return TrialRecord(world, PLACES, _tried(), TrialResult(("sig",), effects), condition_lines(rows), serial, "filter", PLACES)
 
 
-def _setup(monkeypatch, raises=None, steps=None, user_data=None, **world_kwargs):
+def _setup(monkeypatch, raises=None, steps=None, user_data=None, save_answer=None, **world_kwargs):
     saved, modals = [], []
     trial = FakeTrial(raises)
     holder = {}
@@ -77,7 +80,7 @@ def _setup(monkeypatch, raises=None, steps=None, user_data=None, **world_kwargs)
     monkeypatch.setattr(ui, "modal_show", lambda m: modals.append(m))
     monkeypatch.setattr(ui, "modal_remove", lambda: modals.append("removed"))
     extra = {} if user_data is None else {"user_data": lambda: user_data, "recipe_raw": lambda: {"data_schemas": {"ResFinder": {"input_fields": {"sample_id": {"is_entity_id": True}}}}}}
-    w = _world(monkeypatch, trial=trial, save_session=lambda state: saved.append(state) or None, committed=committed, **extra, **world_kwargs)
+    w = _world(monkeypatch, trial=trial, save_session=lambda state: saved.append(state) or save_answer, committed=committed, **extra, **world_kwargs)
     holder["w"] = w
     w.saved, w.fake, w.modals = saved, trial, modals
     with reactive.isolate():
@@ -165,7 +168,7 @@ def test_confirm_and_add_writes_only_that_place_marks_it_and_recomputes_the_tria
     nodes = _nodes(w)
     assert [n["place"] for n in nodes] == ["T2:hits_by_gene_count"], "D-0780: one place at a time (MUTATION B1: every place is written)"
     [n] = nodes
-    assert n["id"] == "dec1" and n["reason"] == "poor sequencing quality" and n["applied_at"] == "2026-12-01T10:00:00"
+    assert n["id"] == "dec1" and n["reason"] == "poor sequencing quality" and n["applied_at"] == n["verified_at"]
     assert n["user_verified"] is True and n["verified_at"] and n["verified_by"] == "AB", "D-0782 point 2, D-0815, D-0677: one act records the mark with its moment and the initials"
     assert n["decision_places"] == list(PLACES) and n["rows_before"] == 10 and n["rows_after"] == 4
     applied_arg, tried_arg, reason_arg, only_arg = w.fake.calls[0]
@@ -454,7 +457,7 @@ def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and
     assert [r["place_number"] for r in log.read() if r["event"] == L.EVENT_ADDED] == [[1, 3], [2, 3]], "one record for each place, in the order written"
 
 
-def test_a_log_that_cannot_be_written_is_told_and_the_step_is_still_added(monkeypatch, tmp_path):
+def test_a_log_that_cannot_be_written_is_told_and_no_step_is_added(monkeypatch, tmp_path):
     blocked = tmp_path / "a_file"
     blocked.write_text("x")                                                  # the app folder cannot be made under a file
     w = _setup(monkeypatch, user_data=blocked)
@@ -463,5 +466,5 @@ def test_a_log_that_cannot_be_written_is_told_and_the_step_is_still_added(monkey
     w.live.set("trial_reason_0", "r")
     _flush()
     _click(w, 0, 0)
-    assert [n["place"] for n in _nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1, "D-0581: nothing blocks"
+    assert _nodes(w) == [] and w.saved == [] and w.modals, "item 577: no line, no step; the app asks"
     assert any("The audit log could not be written" in n for n in w.notes)

@@ -1,0 +1,19 @@
+ui_label: "number of tests per antibiotic and result, clinical cut-off only"
+from: tests_by_sample
+steps:
+  # Only results read against a clinical cut-off (clsi) are counted. The data do not say which cut-off gave the "iq" results;
+  # they stay in the tables of tests and in the export.
+  - action: modif_filter
+    column: breakpoint
+    op: eq
+    value: clsi
+    na: remove
+  - action: polars_group_by
+    by: [mic_id, test_result]
+    maintain_order: true
+    named_aggs:
+      tests: "pl.len()"
+  # n beside the antibiotic: every result counts, NI included.
+  - action: polars_with_columns
+    named_exprs:
+      antibiotic_n: "pl.col('mic_id') + ' (n=' + pl.col('tests').sum().over('mic_id').cast(pl.String) + ')'"

@@ -68,6 +68,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Union
 
+from utils.step_texts import without_step_texts
 from utils.audit_copy import audit_operation, integrity_errors
 from utils.errors import IngestionError, RecipeLoadError
 from utils.config_loader import ConfigManager
@@ -196,7 +197,7 @@ def place_data_engine(raw: dict, place_id: str):
 def table_definition_for_key(body: Any) -> Any:
     """What of the definition of one table or join enters the key of every table that is built from it.
 
-    Today: everything written under it, except its named places (`tier2` and `tier3`: each is the `s2` or `s3` part of its own key, never of T1 or of a joined table that
+    Today: everything written under it, except the headings and sentences of its steps (words for the reader, D-2050, D-2063), its named places (`tier2` and `tier3`: each is the `s2` or `s3` part of its own key, never of T1 or of a joined table that
     reads this table, D-1473) and the data engine written on its tier 1 (the effective engine is an argument of the key, D-0240), and the audit steps of its tier 1
     (the audit part `a1`, never the definition: a copy with no audit step has the keys of its original). The `labels` and descriptions of a table
     or join stay IN: this is the owner's open point (a label change rebuilds the table, which is safe and wasteful). To take labels
@@ -207,7 +208,7 @@ def table_definition_for_key(body: Any) -> Any:
     kept = {k: v for k, v in body.items() if k not in NAMED_TIERS}
     tier1 = kept.get("tier1")
     if isinstance(tier1, dict):
-        kept["tier1"] = {k: (v if k != "steps" or not isinstance(v, list) else [step for step in v if not is_audit_step(step)])
+        kept["tier1"] = {k: (v if k != "steps" or not isinstance(v, list) else without_step_texts([step for step in v if not is_audit_step(step)]))
                          for k, v in tier1.items() if k != "data_engine"}
     return kept
 
@@ -352,6 +353,7 @@ def place_key(raw: dict, place_id: str, parent_key: str) -> str:
     if place_kind(raw, place_id) == PLOT_STEPS:
         own_label, audit_label = "sp", "ap"      # `sp` only when a step is no audit step, which the checker refuses (F12): never the key of something else
     plain, audit_steps = place_parts(raw, place_id)
+    plain = without_step_texts(plain)
     if not (plain or audit_steps):
         return parent_key
     engine = place_data_engine(raw, place_id)

@@ -34,7 +34,7 @@ def test_gallery_renders_plots_read_from_plot_entries(tmp_path):
     found = SUMMARY.search(gallery.stdout)
     assert found, gallery.stdout
     rendered, total, failed = map(int, found.groups())
-    # the figshare recipe has 3 plots, all reading the joined table figshare_triple_join: every one must render, none may be skipped for a missing `spec`
+    # the figshare recipe has 3 plots, each reading a named place of a joined table: every one must render, none may be skipped for a missing `spec`
     assert total == 3
     assert rendered == 3 and failed == 0, gallery.stdout
     pngs = list(out_root.rglob("*.png"))

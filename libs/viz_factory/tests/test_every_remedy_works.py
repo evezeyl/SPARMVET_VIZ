@@ -220,6 +220,8 @@ WAYS = [
     (r"For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place", lambda case, found: []),   # `in_a_colour`
     (r"write `trans` in the scale of the axis \((\w+)\) and not in plotnine_coord_trans(: the statistic is then calculated from the transformed values)?", transformed_scale),
     (r"write another value in this layer", lambda case, found: [(case.changed(layers=[{**one, "params": {**one["params"], **{key: 1 for key in ("yintercept", "ymin") if key in one["params"]}}} for one in case.layers]), DRAWN)]),
+    (r"make the column text, or ordered categories, in a step of the recipe", lambda case, found: [(as_text(case, case.mapping["x"]), DRAWN)]),
+    (r"take out what writes the limits \(the layer plotnine_scale_([xy])_discrete, or [xy] in plotnine_lims\)", lambda case, found: [(case.without("scale", "lims"), DRAWN)]),
     (r"write a limit that this axis can hold(?:, above 0,)? or `null` for an end that follows the data",
      lambda case, found: [(case.new_limits([low, case.limits()[1][1]]), DRAWN) for low in (0.5, None)]),
 ]
@@ -553,6 +555,15 @@ LOST_COLOUR = [
 ]
 
 
+NUMBERS_UNDER_NAMES = [Case({"n": [1, 2, 3], "y": [1.0, 2, 3]}, {"x": "n", "y": "y"}, layer("geom_col"), layer("scale_x_discrete", limits=["3", "2", "1"])),
+                       Case({"n": [1, 2, 3], "y": [1.0, 2, 3]}, {"x": "n", "y": "y"}, layer("geom_col"), layer("lims", x=["3", "2", "1"]))]
+
+
+@pytest.mark.parametrize("case", NUMBERS_UNDER_NAMES, ids=repr)
+def test_limits_that_name_categories_for_numbers_name_what_draws(case):
+    assert "take out what writes the limits" in follow_every_way(case)
+
+
 @pytest.mark.parametrize("case, ways", LOST_COLOUR, ids=repr)
 def test_a_lost_colour_names_only_what_draws(case, ways):
     text = follow_every_way(case)
@@ -571,7 +582,7 @@ def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
             super().__init__(*args, **named)
 
     monkeypatch.setattr(false_plot, "FalsePlot", Seen)
-    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS + LOST_COLOUR)]:
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS + LOST_COLOUR), *NUMBERS_UNDER_NAMES]:
         refusal(case.plot())
     without = [first for first, last in written if not reached & set(range(first, last + 1))]
     assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

@@ -304,3 +304,18 @@ def test_the_values_the_server_put_in_the_panel_are_known_so_a_blur_of_an_unchan
     _session(page, "kP", "P", "publication")
     _echo(page, "kP", "publication", "P")
     assert _reports(page) == [] and _notices(page) == 0, "an old value the user never chose was held and then told as lost"
+
+
+def test_a_notice_of_changed_texts_is_told_back_greys_the_button_and_the_second_click_of_a_double_click_is_stopped(ready_page: Page):
+    """Item 649: a press counts as the second one only after the notice was shown on the page."""
+    page = ready_page
+    _on_session_q(page)
+    page.evaluate("() => window.__handlers.export_texts_notice({n: 3})")
+    assert ["export_notice_seen", 3] in page.evaluate("() => window.__sent")
+    assert _grey(page), "the button must be grey until the server holds the number of the notice"
+    _echo(page, "kQ", "web", "Q")
+    assert not _grey(page)
+    click = """(detail) => { const ev = new MouseEvent('click', {bubbles: true, cancelable: true, detail: detail});
+        document.getElementById('export_bundle_download').dispatchEvent(ev); return ev.defaultPrevented; }"""
+    assert page.evaluate(click, 2), "the second click of a double click went through"
+    assert not page.evaluate(click, 1), "a single click must reach the server"

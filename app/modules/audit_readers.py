@@ -108,7 +108,7 @@ _PAIRS_COLUMNS = frozenset({"when", "then", "otherwise", "and_", "or_", "eq", "n
                             "fill_nan", "clip", "is_between"})
 _TAKES_A_COLLECTION = frozenset({"is_in", "replace_many", "contains_any", "extract_many", "find_many"})    # a single string given to one of these NAMES a column
 _GUESS_FROM_THE_COLUMN = {"to_date": "format", "to_datetime": "format", "to_time": "format", "strptime": "format", "json_decode": "dtype"}    # guessed from the whole column when not written
-_NOT_FORMULAS = frozenset({"comment", "description", "why"})
+_NOT_FORMULAS = frozenset({"comment", "description", "why", "ui_label"})
 
 
 def _written(node) -> bool:

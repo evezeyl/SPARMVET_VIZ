@@ -233,7 +233,7 @@ def test_a_wrong_kind_is_seen(mapping):
 
 def test_a_missing_plot_is_seen(mapping):
     def change(m):
-        del m["recipes"]["testing/recipes::figshare_integration"]["plots"]["plot_b_genotype_bar"]
+        del m["recipes"]["testing/recipes::stress_test_master"]["plots"]["stress_species_amr"]
     assert any("plots differ" in line for line in _mutated(mapping, change))
 
 

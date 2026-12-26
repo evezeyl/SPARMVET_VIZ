@@ -73,6 +73,10 @@ RUN python -m compileall -q -j 0 --invalidation-mode checked-hash /sparmvet/app/
 # Not root (uid 10001). A mounted folder must be writable by the user the container runs as: run it as your own user
 # (rootless podman: --userns=keep-id:uid=10001,gid=10001; docker on Linux: --user "$(id -u):$(id -g)"; Fedora and RHEL also need :Z after each
 # mounted folder). The start text says so when the folder is not writable. Without any mount, any user works: the folders /sparmvet/my_data and /sparmvet/recipes allow everyone.
+# The name and tag the image is known by, written in the record of every export (image_ref). Given by the build script (--image, --image-ref); empty in a build made by hand,
+# and the export then says that it could not record it. Last, so that a new tag does not rebuild the layers above.
+ARG IMAGE_REF=
+ENV SPARMVET_IMAGE_REF="${IMAGE_REF}"
 USER 10001:10001
 WORKDIR /sparmvet/app
 EXPOSE 8000

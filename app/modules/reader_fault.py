@@ -105,15 +105,22 @@ def memory_for(session) -> ReaderFaultMemory:
 
 
 def make_reader_fault_teller(report, memory: ReaderFaultMemory | None = None):
-    """`told(exc, where, missing, expected=RECIPE_CANNOT_OPEN)`: for an exception caught by a reader. Nothing is said when `exc` is `expected` (told elsewhere) or one of Shiny's
-    own signals; any other exception is logged with its traceback (every reader, once) and handed, as ONE line per cause, to `report(entry, message, kind)`
+    """`told(exc, where, missing, expected=RECIPE_CANNOT_OPEN, expected_line="")`: for an exception caught by a reader. Nothing is said when `exc` is `expected` (told elsewhere) or one
+    of Shiny's own signals, except that a reader whose "nothing" is seen on the page and told nowhere else gives `expected_line`: an `expected` exception is then logged and told with
+    that line, as a warning; any other exception is logged with its traceback (every reader, once) and handed, as ONE line per cause, to `report(entry, message, kind)`
     (`make_issue_reporter`). The line and the entry are those of the first reader that met the cause."""
     mem = memory if memory is not None else ReaderFaultMemory()
 
-    def told(exc: BaseException, where: str, missing: str, expected: tuple = RECIPE_CANNOT_OPEN) -> None:
-        if isinstance(exc, expected + _SHINY_SIGNALS):
+    def told(exc: BaseException, where: str, missing: str, expected: tuple = RECIPE_CANNOT_OPEN, expected_line: str = "") -> None:
+        if isinstance(exc, _SHINY_SIGNALS) or (isinstance(exc, expected) and not expected_line):
             return
         cause = (type(exc).__name__, str(exc))
+        if isinstance(exc, expected):      # a fault of the recipe or the data: the words of the reader, never "fault in the app"
+            if mem.first_log((expected_line, *cause), where):
+                _log.error("a reader of HOME gives nothing in %s: %s", where, expected_line, exc_info=(type(exc), exc, exc.__traceback__))
+            line = f"{expected_line} Detail: {cause[0]}: {cause[1]}"
+            report(*mem.line_for((expected_line, *cause), lambda: (capture_entry(exc, "HomeReader", where), line)), "warning")
+            return
         if mem.first_log(cause, where):
             _log.error("a reader of HOME failed in %s: %s", where, missing, exc_info=(type(exc), exc, exc.__traceback__))
         entry, message = mem.line_for(cause, lambda: (capture_entry(exc, "HomeReader", where), fault_line(missing, exc)))

@@ -180,6 +180,14 @@ def test_the_outline_holds_every_place_with_the_recipes_own_words_and_the_whole_
     assert found["P:p"].is_plot and found["P:p"].why == "The question." and len(found["P:p"].reads) == 1
 
 
+def test_an_audit_step_of_the_file_is_under_no_heading_of_the_recipe():
+    own = {**F.keep("a", "gt", 90), "ui_label": "Keep the good", "description": "Weak hits go."}
+    audit = {**F.keep("a", "lt", 99), "id": "audit_0123abcd_1", "comment": "a reason"}
+    raw = F.recipe({"a": F.schema(["sample_id", "a"], [own, audit], keys=["sample_id"])}, {}, {})
+    groups = next(p for p in rg.outline_of(raw) if p.id == "T1:a").groups
+    assert [(g.heading, g.sentence, g.start, g.end) for g in groups] == [("Keep the good", "Weak hits go.", 0, 1), ("Audit steps", "", 1, 2)]
+
+
 def test_reading_and_checking_write_nothing(tmp_path):
     recipe = _recipe(tmp_path, "no version, no heading")
     before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}

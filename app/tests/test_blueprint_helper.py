@@ -664,3 +664,13 @@ def test_the_shipped_recipes_hold_many_included_files_and_contacts():
     texts = [recipe_files_text(SimpleNamespace(recipe_file=Path(p), recipe_folder=Path(p).parent)) for p in SHIPPED]
     assert max(text.count("\n```yaml\n") for text in texts) > 50
     assert sum("(contact not sent)" in text for text in texts) >= 3
+
+
+def test_with_a_contact_too_long_to_be_searched_no_message_of_the_check_is_sent(session):
+    """An address inside such a contact was not found, so a message of the check could quote it."""
+    main = Path(session.recipe_file)
+    _write_contact(session, "one_line")
+    main.write_text(main.read_text(encoding="utf-8").replace(f"contact: {PERSON} {MAIL}", f"contact: {'long ' * 200}{MAIL}\n  unknown_key: {MAIL}"), encoding="utf-8")
+    request = build_request(session, "is the recipe right?")
+    assert MAIL not in request.user_text.replace(f"unknown_key: {MAIL}", "")
+    assert re.search(r"\(the message is not sent", request.user_text.split("## Problems")[1])

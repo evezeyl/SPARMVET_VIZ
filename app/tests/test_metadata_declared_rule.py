@@ -56,9 +56,11 @@ def test_a_recipe_with_a_metadata_table_has_a_table_of_data_and_a_join_that_uses
 def test_figshare_declares_its_metadata_as_the_metadata_and_joins_it_left_from_the_data():
     raw = load_data_analysis_recipe(ROOT / "testing/recipes/figshare_integration.yaml").raw
     assert "fg_metadata" not in raw["data_schemas"] and "metadata_schema" in raw and set(raw["data_schemas"]) == {"fg_phenotypes", "fg_genotypes"}
-    steps = raw["joins"]["figshare_triple_join"]["tier1"]["steps"]
-    assert raw["joins"]["figshare_triple_join"]["from"][0] != "metadata_schema"
-    assert [(s["right_ingredient"], s["how"]) for s in steps] == [("fg_genotypes", "left"), ("metadata_schema", "left")]
+    assert set(raw["joins"]) == {"tests_by_sample", "genes_by_sample"}
+    for join, expected in [("tests_by_sample", [("metadata_schema", "left")]), ("genes_by_sample", [("fg_genotypes", "left"), ("metadata_schema", "left")])]:
+        steps = raw["joins"][join]["tier1"]["steps"]
+        assert raw["joins"][join]["from"][0] != "metadata_schema", join
+        assert [(s["right_ingredient"], s["how"]) for s in steps if s["action"] == "polars_join"] == expected, join
 
 
 def test_the_metadata_declared_alone_is_found_in_a_real_recipe():
