@@ -1726,3 +1726,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **682 (2026-12-26) A figure for plasmid replicons (question 121, part 1).** Her answer: B, no figure of their own; the replicons stay in the gene table, visible and exported.
 
 **683 (2026-12-26) The results marked "iq" in the figshare figure (question 121, part 2).** Her answer: B, the figure shows only the results with a clinical cut-off; the "iq" results stay in the table, and the guide says why. It replaces the two panels of item 673. READING, flagged: the figure itself says that it shows only the results with a clinical cut-off, and the export keeps all results.
+
+**684 (2026-12-26) Cleaning the task list.** Her order: the coordinator cleans the tasks that are outdated, duplicates, already done, or changed by later decisions. The rest is reviewed again after the current builds, to see whether it is still needed: the number still current or unsure seems large, and she suspects that more are changed, because much has changed and much is built or being built. READING, flagged: a changed task is rewritten to what was decided later, not dropped, while work remains in it.
