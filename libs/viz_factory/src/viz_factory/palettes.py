@@ -1,3 +1,4 @@
+# engine: python-plotnine (asks mizani how many colours a ColorBrewer palette has)
 """The palettes a recipe can name, with the number of colours of each (item 676).
 
 # @deps

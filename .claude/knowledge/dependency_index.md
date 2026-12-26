@@ -138,14 +138,14 @@
 
 ## `app/blueprint/form_text.py`
 - **Role:** `info`
-- **provides:** `const:NOT_IN_LIST`, `class:Control`, `function:element_control`, `function:param_control`, `function:untouched`, `function:format_list`, `function:parse_list`, `function:parse_text`, `function:coerce_param`, `function:param_value`
+- **provides:** `const:NOT_IN_LIST`, `class:Control`, `function:element_control`, `function:param_control`, `function:untouched`, `function:format_list`, `function:parse_list`, `function:parse_lines`, `function:parse_text`, `function:coerce_param`, `function:param_value`
 - **consumes:** `libs/utils/src/utils/recipe_forms.py (Field)`, `libs/utils/src/utils/strict_yaml.py (dump_plain)`, `libs/utils/src/utils/step_values.py (float_text)`
 - **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/blueprint/form_model.py`, `app/blueprint/form_panels.py`, `app/tests/test_blueprint_form_round_trip.py`
 
 ## `app/blueprint/guide_tab.py`
 - **Role:** `info`
 - **provides:** `function:mount`, `function:draft_page`, `function:guide_tab_ui`
-- **consumes:** `app/blueprint/into_view.py`, `app/blueprint/used_lists.py (old_texts)`, `app/blueprint/words.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py (reread_guide)`, `app/shared/guide_page.py`, `libs/utils/src/utils/recipe_guide.py (find_guide`, `read_guide)`
+- **consumes:** `app/blueprint/into_view.py`, `app/blueprint/used_lists.py (old_texts)`, `app/blueprint/words.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py (reread_guide)`, `app/shared/guide_page.py`, `libs/utils/src/utils/recipe_guide.py (find_guide`, `read_guide`, `writer_advices`, `QUICK_FORM)`
 - **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_guide_tab.py`, `app/tests/test_blueprint_guide_tab_browser.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
 
@@ -316,14 +316,14 @@
 ## `app/handlers/export_handlers.py`
 - **Role:** `ref`
 - **provides:** `constant:EXPORT_READY_TEXTS`, `constant:EXPORT_PANEL_FIELDS`, `constant:EXPORT_WATCHED_FIELDS`, `function:define_export_server`, `output:system_tools_ui`, `output:export_bundle_download`, `function:_build_methods_section`, `function:data_file_records`, `function:data_file_lines (S5: the data files read`, `by original name`, `date and hash)`
-- **consumes:** `app/modules/metadata_update.py (set_aside_nodes: S7`, `the steps set aside are listed and never applied)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen)`, `app/modules/export_fields_store.py (D-0288`, `D-0291`, `D-0296: the Export fields remembered per session`, `in memory only; defaults D-0294)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/session_manager.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/src/utils/recipe_structure.py (build_plot_lineage`, `recipe_structure_of_file: the lineage graph`, `ADR-074)`, `app/modules/audit_places.py (place_step_records`, `plots_below)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads`, `D-0457)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330`, `canonical_hash`, `engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place`, `the same function the orchestrator uses`, `D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads)`, `app/modules/session_import.py (the ONE reader of an import`, `through session_handlers; the Import control of the Export panel only hands it the file)`, `app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part`, `one writer for the bundle and the session zip`, `D-1317)`, `app/modules/plot_seeds.py (SEED-HOLDS-1)`, `app/modules/plot_issue_reporter.py (plot_warning_text — D-0269)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269)`, `polars`, `shiny`, `app/modules/session_manager.py (add_event: the event export`, `S4)`, `app/shared/build.py (tier1_path_for)`, `libs/utils/src/utils/place_names.py (place_namer)`, `app/modules/audit_steps_table.py (step_facts`, `readme_line: what`, `where`, `why`, `rows removed`, `samples removed`, `plots and date of each audit step in README.txt`, `report.qmd and audit_steps.yaml`, `D-1320`, `D-1335)`, `app/modules/export_names.py (bundle_label`, `folder_names`, `plot_file`, `render_name`, `figure_id: the names made from ids and labels; letters kept`, `a collision guard for the table folders)`, `app/modules/audit_add.py (coverage_sentences`, `decisions: README.txt`, `report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision`, `D-0782)`, `app/modules/id_check_run.py (run_id_checks`, `export_log_text: id_log.yaml of the bundle`, `D-0575`, `D-0582)`, `libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library`, `D-0237)`, `app/modules/engine_record.py (engine_record`, `failed_plot_record: the `engines` part of effective_run.yaml`, `D-0248)`, `app/modules/report_theme.py (REPORT_THEME`, `REPORT_THEME_NAME: the theme of report.qmd with no web font)`, `app/modules/recipe_guide_view.py (guide_view`, `readme_lines`, `report_guide_lines: the guide of the recipe`, `a file of the bundle`, `D-1634`, `D-1639)`, `app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json`, `FROM-EXPORT-FIX)`, `app/modules/export_fault.py (export_fault_text`, `ZipMemberCollision: the plain line of a machine fault and of two members of one name)`, `app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd`, `D-1460)`
+- **consumes:** `app/modules/metadata_update.py (set_aside_nodes: S7`, `the steps set aside are listed and never applied)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen)`, `app/modules/export_fields_store.py (D-0288`, `D-0291`, `D-0296: the Export fields remembered per session`, `in memory only; defaults D-0294)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/session_manager.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/src/utils/recipe_structure.py (build_plot_lineage`, `recipe_structure_of_file: the lineage graph`, `ADR-074)`, `app/modules/audit_places.py (place_step_records`, `plots_below)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads`, `D-0457)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330`, `canonical_hash`, `engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place`, `the same function the orchestrator uses`, `D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads)`, `app/modules/session_import.py (the ONE reader of an import`, `through session_handlers; the Import control of the Export panel only hands it the file)`, `app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part`, `one writer for the bundle and the session zip`, `D-1317)`, `app/modules/plot_seeds.py (SEED-HOLDS-1)`, `app/modules/plot_issue_reporter.py (plot_warning_text — D-0269)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269)`, `polars`, `shiny`, `app/modules/session_manager.py (add_event: the event export`, `S4)`, `app/shared/build.py (tier1_path_for)`, `libs/utils/src/utils/place_names.py (place_namer)`, `app/modules/audit_steps_table.py (step_facts`, `readme_line: what`, `where`, `why`, `rows removed`, `samples removed`, `plots and date of each audit step in README.txt`, `report.qmd and audit_steps.yaml`, `D-1320`, `D-1335)`, `app/modules/export_names.py (bundle_label`, `folder_names`, `plot_file`, `render_name`, `figure_id: the names made from ids and labels; letters kept`, `a collision guard for the table folders)`, `app/modules/audit_add.py (coverage_sentences`, `decisions: README.txt`, `report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision`, `D-0782)`, `app/modules/id_check_run.py (run_id_checks`, `export_log_text: id_log.yaml of the bundle`, `D-0575`, `D-0582)`, `libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library`, `D-0237)`, `app/modules/engine_record.py (engine_record`, `failed_plot_record: the `engines` part of effective_run.yaml`, `D-0248)`, `app/modules/report_theme.py (REPORT_THEME`, `REPORT_THEME_NAME: the theme of report.qmd with no web font)`, `app/modules/recipe_guide_view.py (guide_view`, `readme_lines`, `report_guide_lines: the guide of the recipe`, `a file of the bundle`, `D-1634`, `D-1639)`, `app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json`, `FROM-EXPORT-FIX)`, `app/modules/step_text_check.py (the changed headings and sentences told before an export`, `item 649)`, `app/modules/export_fault.py (export_fault_text`, `ZipMemberCollision: the plain line of a machine fault and of two members of one name)`, `app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd`, `D-1460)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text)`, `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/export_specification.md`, `.claude/design/reproducible_export_design.md`
 
 ## `app/handlers/filter_and_audit_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_filter_audit_server`, `function:form_slots (the slots of the one form`, `mounted by the Filters panel)`, `output:filter_whole_number_ui (D-0376)`, `effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change`, `slice B)`, `output:sidebar_filters`, `output:filter_rows_ui`, `output:filter_form_ui`, `output:filter_type_ui`, `output:filter_op_ui`, `output:filter_value_ui`, `output:filter_closed_text_ui`, `output:filter_na_ui`, `output:filter_na_text_ui`, `output:filter_controls_ui`, `input:fb_na`, `input:filter_apply`, `input:filter_remove`
-- **consumes:** `app/modules/t3_audit_engine.py (stale_filter_rows`, `stale_filters_notice`, `rows_built_on`, `view_change_notice`, `column_is_in_frame`, `staged_filter_row (view=)`, `describe_filter`, `op_choice_label`, `dialog_value`, `value_choices`, `column_types`, `ops_for_column`, `value_widget_for`, `value_box_kind`, `between_ends`, `BetweenIncomplete`, `number_widget_limits`, `range_line_text`, `column_type_line`, `closed_phrase`, `CLOSED_CHOICES`, `dialog_schema_signature`, `dialog_rows_signature`, `column_bounds`, `compose_date`, `compose_time`, `compose_datetime`, `compose_duration`, `control_hint`, `LIST_ON_DEMAND_FROM`, `list_note)`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`, `app/src/bootloader.py (is_enabled)`, `shiny`
+- **consumes:** `app/modules/recipe_copy.py (CopyError)`, `app/modules/t3_audit_engine.py (stale_filter_rows`, `stale_filters_notice`, `rows_built_on`, `view_change_notice`, `column_is_in_frame`, `staged_filter_row (view=)`, `describe_filter`, `op_choice_label`, `dialog_value`, `value_choices`, `column_types`, `ops_for_column`, `value_widget_for`, `value_box_kind`, `between_ends`, `BetweenIncomplete`, `number_widget_limits`, `range_line_text`, `column_type_line`, `closed_phrase`, `CLOSED_CHOICES`, `dialog_schema_signature`, `dialog_rows_signature`, `column_bounds`, `compose_date`, `compose_time`, `compose_datetime`, `compose_duration`, `control_hint`, `LIST_ON_DEMAND_FROM`, `list_note)`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`, `app/src/bootloader.py (is_enabled)`, `shiny`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-049`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-085`, `.claude/design/spaces/HOME.md section 6`
 
@@ -337,7 +337,7 @@
 ## `app/handlers/home_theater.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (home_theater)`, `output:dynamic_tabs`, `output:home_mode_row_ui`, `output:home_mode_title_ui`, `effect:_sync_mode_row_shown`, `calc:_home_gate (MODE-ROW-REDRAW-1)`, `output:home_plots_area_ui`, `output:home_data_preview`, `output:home_col_selector_ui`, `output:step_bar_ui (mounted here`, `defined in step_bar_handlers)`, `output:sidebar_nav_ui`, `output:sidebar_tools_ui`, `output:right_sidebar_content_ui`, `output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:source_table_ui`, `output:mode_caption_ui`, `output:compare_switch_ui`, `output:plot_cmp_label_{p_id}`, `output:plot_badge_{p_id}`, `output:plot_reshuffle_{p_id} (Audit mode only`, `D-0341)`, `output:data_strip_ui (Table to view`, `Exploration only`, `slice 3a)`, `output:tables_list_ui (the Tables section of the left panel`, `D-1397)`, `effect:_track_table_pick`, `effect:_open_plot_from_pick`, `effect:_end_pick_on_reclick`, `calc:_pick_holder`, `effect:_clear_pick_on_tab`, `effect:_mark_the_list`, `output:shown_band_ui (the band of the shown item`, `slice 3a)`, `output:trial_plot_label_ui`, `output:trial_left_switch_ui`, `effect:_track_trial_left`, `output:plot_cmp_left_label_{p_id}`, `effect:_forget_shown_item`, `effect:_tab_shows_its_plot`, `effect:_track_mode_input`, `effect:_track_data_view_input`, `effect:_track_source_table_input`, `effect:_track_compare_input`, `effect:_drive_right_panel`, `effect:_open_audit_mode_after_restore`, `effect:_sync_active_space (the open user space as a value of its own`, `D-0502)`
-- **consumes:** `app/shared/helper_deployment.py (helper_off_reason`, `D-1300; read by the Bootloader for the sidebar note)`, `app/modules/restore_gate.py (RestoreGate: the question before a Restore`, `D-1706)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now")`, `app/modules/tables_list.py (tables_listed`, `pick_from_choice`, `exploration_view`, `plots_of_table`, `plot_buttons: the pure parts of the Tables section)`, `libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group`, `plot or table id)`, `app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7`, `the audit steps applied again after a metadata update)`, `app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar`, `the one entry that creates an audit step`, `mounted as step_bar_ui)`, `app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add)`, `app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step`, `its panel and its ends; FLOW-2: the reason and Confirm and add)`, `app/modules/audit_try.py (the words and rules of a trial)`, `app/modules/audit_trial.py (PlaceTrial: the engine of a trial)`, `app/modules/audit_place_view.py (viewed`, `table_for`, `view_identity`, `Readers: the ONE reader of the table shown in Audit mode`, `slice 3a)`, `app/modules/audit_shown.py (band_lines`, `others_chosen`, `open_subtab_of`, `plot_area_title`, `table_shown_lines)`, `app/modules/incomplete_removal.py (check_conditions`, `note_of: the note "incomplete removal" under the counts`, `questions 322`, `367`, `368 and 412)`, `app/modules/audit_places.py (plots_below: the plots built from a table shown)`, `libs/utils/src/utils/lineage_layout.py (line_text: the name of a place)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui)`, `app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe`, `for the rule of a key drop)`, `app/modules/orchestrator.py (plot_read_error_text`, `read_source: the Source view`, `D-0310)`, `app/modules/test_lab_studio.py`, `app/modules/gallery_viewer.py`, `libs/viz_factory/src/viz_factory/viz_factory.py (render`, `show_draw_errors)`, `libs/utils/src/utils/config_loader.py`, `app/modules/t3_audit_engine.py (_apply_filter_rows`, `stored_table_identity`, `source_table_identity`, `rows_built_on`, `view_key`, `viewed_table)`, `app/modules/audit_places.py (nodes_reaching_plot`, `place_nodes: the audit steps of a plot at every tier)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS: the audit copy that gives every audited table)`, `app/modules/view_badge.py (view_badge`, `plot_badge`, `PREVIEW_ROW_LIMIT)`, `libs/utils/src/utils/recipe_graph.py (build_graph`, `source_tables_of_plot)`, `app/modules/session_manager.py (LegacySessionError)`, `app/modules/plot_seeds.py`, `app/modules/sidebar_registry.py`, `app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open`, `D-0502)`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/data_import_handlers.py`, `app/shared/build.py (tier1_path_for`, `inputs_changed_during_build_notice)`, `app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)`, `app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_line_ui above the Info panel; define_recipe_guide_server: the recipe and its guide`, `D-1635`, `items 638`, `639)`, `app/modules/frame_widths.py (right_panel_open: the right panel follows the mode`, `D-0375`, `D-0385`, `and the guide of the recipe`, `D-1655; HOME`, `BLUEPRINT: the nav values)`, `app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits)`, `app/handlers/id_warning_handlers.py (define_server: the red warning of the ids)`, `app/shared/opening_build.py (opening_signature)`, `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine`, `D-0237`, `D-0239)`, `app/shared/notices.py (alert_row`, `lines_of_space: each user space shows only its own Alerts lines`, `D-1412; a BLUEPRINT line is a button that opens the place that fixes it`, `D-1407)`
+- **consumes:** `app/shared/helper_deployment.py (helper_off_reason`, `D-1300; read by the Bootloader for the sidebar note)`, `app/modules/restore_gate.py (RestoreGate: the question before a Restore`, `D-1706)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now")`, `app/modules/tables_list.py (tables_listed`, `pick_from_choice`, `exploration_view`, `plots_of_table`, `plot_buttons: the pure parts of the Tables section)`, `libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group`, `plot or table id)`, `app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7`, `the audit steps applied again after a metadata update)`, `app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar`, `the one entry that creates an audit step`, `mounted as step_bar_ui)`, `app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add)`, `app/modules/log_wait.py and app/modules/audit_log_use.py (a Reshuffle and the removal of its pin write their line first`, `item 577)`, `app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step`, `its panel and its ends; FLOW-2: the reason and Confirm and add)`, `app/modules/audit_try.py (the words and rules of a trial)`, `app/modules/audit_trial.py (PlaceTrial: the engine of a trial)`, `app/modules/audit_place_view.py (viewed`, `table_for`, `view_identity`, `Readers: the ONE reader of the table shown in Audit mode`, `slice 3a)`, `app/modules/audit_shown.py (band_lines`, `others_chosen`, `open_subtab_of`, `plot_area_title`, `table_shown_lines)`, `app/modules/incomplete_removal.py (check_conditions`, `note_of: the note "incomplete removal" under the counts`, `questions 322`, `367`, `368 and 412)`, `app/modules/audit_places.py (plots_below: the plots built from a table shown)`, `libs/utils/src/utils/lineage_layout.py (line_text: the name of a place)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui)`, `app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe`, `for the rule of a key drop)`, `app/modules/orchestrator.py (plot_read_error_text`, `read_source: the Source view`, `D-0310)`, `app/modules/test_lab_studio.py`, `app/modules/gallery_viewer.py`, `libs/viz_factory/src/viz_factory/viz_factory.py (render`, `show_draw_errors)`, `libs/utils/src/utils/config_loader.py`, `app/modules/t3_audit_engine.py (_apply_filter_rows`, `stored_table_identity`, `source_table_identity`, `rows_built_on`, `view_key`, `viewed_table)`, `app/modules/audit_places.py (nodes_reaching_plot`, `place_nodes: the audit steps of a plot at every tier)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS: the audit copy that gives every audited table)`, `app/modules/view_badge.py (view_badge`, `plot_badge`, `PREVIEW_ROW_LIMIT)`, `libs/utils/src/utils/recipe_graph.py (build_graph`, `source_tables_of_plot)`, `app/modules/session_manager.py (LegacySessionError)`, `app/modules/plot_seeds.py`, `app/modules/sidebar_registry.py`, `app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open`, `D-0502)`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/data_import_handlers.py`, `app/shared/build.py (tier1_path_for`, `inputs_changed_during_build_notice)`, `app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)`, `app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_line_ui above the Info panel; define_recipe_guide_server: the recipe and its guide`, `D-1635`, `items 638`, `639)`, `app/modules/frame_widths.py (right_panel_open: the right panel follows the mode`, `D-0375`, `D-0385`, `and the guide of the recipe`, `D-1655; HOME`, `BLUEPRINT: the nav values)`, `app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits)`, `app/handlers/id_warning_handlers.py (define_server: the red warning of the ids)`, `app/shared/opening_build.py (opening_signature)`, `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine`, `D-0237`, `D-0239)`, `app/shared/notices.py (alert_row`, `lines_of_space: each user space shows only its own Alerts lines`, `D-1412; a BLUEPRINT line is a button that opens the place that fixes it`, `D-1407)`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-043`, `.claude/knowledge/architecture_decisions.md#ADR-044`, `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-047`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-073`, `.claude/knowledge/architecture_decisions.md#ADR-085`, `.claude/knowledge/architecture_decisions.md#ADR-094`, `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/knowledge/architecture_decisions.md#ADR-099`, `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/design/spaces/HOME.md sections 2 to 14`
 
@@ -354,6 +354,12 @@
 - **consumes:** `app/modules/audit_shown.py (request_to_show)`, `libs/utils/src/utils/lineage_layout.py (view_data)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `app/src/www/lineage_view.js`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0627`, `D-0629`, `D-0634)`
+
+## `app/handlers/log_wait_handlers.py`
+- **Role:** `ref`
+- **provides:** `function:define_log_wait_server`
+- **consumes:** `app/modules/log_wait.py`
+- **consumed_by:** `app/src/server.py`
 
 ## `app/handlers/metadata_update_handlers.py`
 - **Role:** `ref`
@@ -442,7 +448,7 @@
 ## `app/handlers/trial_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_trial_server`, `output:trial_panel_ui`, `output:trial_entry_ui`, `output:trial_places_ui`, `effect:_try_step (the button Try of a condition`, `in the Filters panel)`, `effect:_try_step_drop (the column drop's own Try`, `beside the table)`, `effect:_discard`, `effect:_add`, `effect:_track_reason`, `effect:_watch_the_world`
-- **consumes:** `app/modules/restore_gate.py (RestoreGate: the question before a Restore`, `D-1706)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/t3_audit_engine.py (rows_built_elsewhere)`, `app/modules/audit_try.py`, `app/modules/audit_add.py`, `app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial``, `TrialRefused)`, `libs/utils/src/utils/timestamps.py (now_iso)`, `app/modules/audit_places.py (nodes_signature)`, `app/modules/metadata_update.py (stamp: S7`, `the metadata a step was measured on)`, `app/shared/notices.py`, `libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning)`, `app/shared/catalogues.py (action_schemas: the label of a step in a refusal)`
+- **consumes:** `app/modules/restore_gate.py (RestoreGate: the question before a Restore`, `D-1706)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/t3_audit_engine.py (rows_built_elsewhere)`, `app/modules/audit_try.py`, `app/modules/audit_add.py`, `app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial``, `TrialRefused)`, `libs/utils/src/utils/timestamps.py (now_iso)`, `app/modules/audit_places.py (nodes_signature)`, `app/modules/metadata_update.py (stamp: S7`, `the metadata a step was measured on)`, `app/shared/notices.py`, `app/modules/log_wait.py (LogWait: a step waits for its line in the audit log`, `item 577)`, `libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning)`, `app/shared/catalogues.py (action_schemas: the label of a step in a refusal)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0650`, `D-0656`, `D-0662`, `D-0671`, `D-0778`, `D-0780`, `D-0782)`
 
@@ -455,7 +461,7 @@
 
 ## `app/modules/app_versions.py`
 - **Role:** `ref`
-- **provides:** `function:is_release`, `release_field`, `function:git_describe`, `function:current_versions`, `function:app_version`, `function:git_commit`, `function:versions_problem`, `function:versions_words`, `constant:COMPARED`, `constant:UNKNOWN`
+- **provides:** `function:is_release`, `release_field`, `function:git_describe`, `function:has_no_git_history`, `function:uv_lock_file`, `constant:NO_GIT_HISTORY`, `function:runs_in_container`, `function:has_uncommitted_changes`, `constant:UNCOMMITTED_WORDS`, `constant:APPTAINER_VARIABLES`, `function:current_versions`, `function:app_version`, `function:git_commit`, `function:versions_problem`, `function:versions_words`, `constant:COMPARED`, `constant:UNKNOWN`
 - **consumes:** `pyproject.toml (the app version)`, `stdlib (tomllib`, `importlib.metadata`, `subprocess)`, `app/modules/program_run.py`
 - **consumed_by:** `app/modules/session_register.py`, `app/modules/session_manager.py`, `app/modules/audit_log_use.py`, `app/modules/session_import.py`, `app/handlers/export_handlers.py`, `app/handlers/session_handlers.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/knowledge/decision_ledger.md (D-0956`, `D-0961`, `D-0962`, `D-0963)`
@@ -469,15 +475,15 @@
 
 ## `app/modules/audit_log.py`
 - **Role:** `ref`
-- **provides:** `function:check_chain_bytes`, `constant:EVENT_IMPORTED`, `class:AuditLog`, `class:AuditLogError`, `function:step_added_record`, `function:step_removed_record`, `function:render_view`, `function:log_path`, `function:delete_for_session`, `function:size_level`, `function:size_line`, `function:delete_notice`, `constant:EVENTS`, `constant:LIMITS`
+- **provides:** `function:check_chain_bytes`, `constant:EVENT_IMPORTED`, `class:AuditLog`, `class:AuditLogError`, `function:step_added_record`, `function:step_removed_record`, `function:not_done_record`, `function:render_view`, `function:log_path`, `function:delete_for_session`, `function:size_level`, `function:size_line`, `function:delete_notice`, `constant:EVENTS`, `constant:LIMITS`
 - **consumes:** `app/modules/app_root.py (app_folder: the folder of the audit logs)`
 - **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/export_handlers.py`, `app/handlers/session_handlers.py`, `app/tests/test_audit_log.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0673`, `D-0677 to D-0679`, `D-0681`, `D-0683`, `D-0684`, `D-0688`, `D-0689`, `D-0748`, `D-0817`, `D-0928`, `D-0929)`
 
 ## `app/modules/audit_log_use.py`
 - **Role:** `ref`
-- **provides:** `function:entity_id_columns`, `function:log_of`, `function:record_added`, `function:record_removed`, `function:record_restored`, `function:record_export`, `function:warning_of`
-- **consumes:** `app/modules/audit_log.py`, `app/modules/app_root.py (app_folder)`
+- **provides:** `function:entity_id_columns`, `function:log_of`, `function:record_added`, `function:record_removed`, `function:record_not_done`, `class:LogResult`, `function:record_restored`, `function:record_export`, `function:warning_of`
+- **consumes:** `app/modules/audit_log.py`, `app/modules/app_root.py (app_folder)`, `app/modules/session_choice.py (the words of the button of a new session)`
 - **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0679`, `D-0748`, `D-0817)`
 
@@ -518,7 +524,7 @@
 
 ## `app/modules/audit_session_save.py`
 - **Role:** `ref`
-- **provides:** `function:save_audit_session`
+- **provides:** `function:save_audit_session`, `class:SaveRefused`
 - **consumes:** `app/modules/session_manager.py (SessionManager.write_t3_ghost)`, `libs/utils/src/utils/error_notice.py (notice)`, `libs/utils/src/utils/pipeline_error.py (PipelineError)`
 - **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/tests/test_write_t3_ghost_warning.py`, `app/tests/test_session_keys_missing_told.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/knowledge/architecture_decisions.md#ADR-094`, `.claude/knowledge/decision_ledger.md (D-0302`, `D-0314`, `D-0680)`
@@ -539,7 +545,7 @@
 
 ## `app/modules/audit_tiers.py`
 - **Role:** `ref`
-- **provides:** `function:tiers_of`, `function:recipe_lines`, `function:file_audit_lines`, `function:tier_counts`, `function:place_name`, `function:tier_value`
+- **provides:** `function:tiers_of`, `function:recipe_lines`, `function:recipe_groups`, `function:file_audit_lines`, `function:tier_counts`, `function:place_name`, `function:tier_value`
 - **consumes:** `libs/utils/src/utils/recipe_tiers.py (author_steps`, `audit_steps_of`, `collection_body`, `place_parts)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`, `app/modules/place_path.py (path_of`, `plot_path`, `place_text)`, `libs/utils/src/utils/step_words.py (step_words)`, `libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts)`
 - **consumed_by:** `app/handlers/audit_stack.py`, `app/tests/test_audit_tiers.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0779)`
@@ -569,6 +575,13 @@
 - **Role:** `ref`
 - **provides:** `constant:ADD_LABEL`, `constant:TRY_LABEL`, `constant:DISCARD_LABEL`, `constant:FILTER_ADD_LABEL`
 - **consumed_by:** `app/modules/audit_add.py`, `app/modules/audit_try.py`, `app/modules/step_bar.py`, `app/modules/renamed_keys.py`, `app/handlers/trial_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/tests/test_button_words.py`
+
+## `app/modules/changed_elsewhere.py`
+- **Role:** `ref`
+- **provides:** `function:refuse_if_changed`, `constant:CHANGED_WORDS`, `constant:LOAD_ID`
+- **consumes:** `app/modules/session_manager.py (changed_elsewhere`, `not_loaded`, `replaced_by_own_import)`, `app/modules/session_choice.py (the click "Start a new session")`
+- **consumed_by:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/handlers/data_import_handlers.py`, `app/handlers/export_handlers.py`
+- **doc:** `.claude/design/session_register.md`
 
 ## `app/modules/data_analysis_recipe_validator.py`
 - **Role:** `ref`
@@ -648,7 +661,7 @@
 
 ## `app/modules/export_names.py`
 - **Role:** `ref`
-- **provides:** `function:plot_member_names`, `function:place_member_names`, `constant:PLACE_FILE_SUFFIXES`, `function:place_file_name`, `function:plot_picture_member`, `function:plot_picture_error_member`, `function:bundle_label`, `function:folder_names`, `function:plot_file`, `function:figure_id`, `function:render_name`, `constant:LABEL_LIMIT`
+- **provides:** `function:plot_member_names`, `function:place_member_names`, `constant:PLACE_FILE_SUFFIXES`, `function:place_file_name`, `function:plot_picture_member`, `function:plot_picture_error_member`, `function:plot_notes_member`, `function:bundle_label`, `function:folder_names`, `function:plot_file`, `function:figure_id`, `function:render_name`, `constant:LABEL_LIMIT`
 - **consumes:** `libs/utils/src/utils/portable_names.py (file_stem`, `unique_name`, `nfc`, `ascii_token)`
 - **consumed_by:** `app/handlers/export_handlers.py`, `app/modules/name_budget.py`, `app/tests/test_export_names.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1279`, `D-1283`, `D-1286)`
@@ -666,6 +679,13 @@
 - **consumes:** `app/modules/data_analysis_recipe_validator.py (rejected_recipe_text)`
 - **consumed_by:** `app/handlers/export_handlers.py (export_bundle_download)`, `app/tests/test_export_refusal.py`
 - **doc:** `.claude/design/export_specification.md`, `.claude/knowledge/architecture_decisions.md#ADR-094`
+
+## `app/modules/figure_notes.py`
+- **Role:** `ref`
+- **provides:** `class:FigureNotes`, `function:figure_notes`, `function:step_lines`, `function:notes_file_text`, `function:notes_block`, `function:plot_entry_of`
+- **consumes:** `app/modules/audit_steps_table.py (readme_line: the one wording of an audit step)`, `libs/utils/src/utils/entity_words.py (EntityWords)`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/handlers/home_theater.py`, `app/tests/test_figure_notes.py`, `app/tests/test_figure_notes_browser.py`
+- **doc:** `.claude/design/export_specification.md`, `.claude/design/recipe_format_spec.md section 7.7`
 
 ## `app/modules/flat_recipe.py`
 - **Role:** `ref`
@@ -763,6 +783,11 @@
 - **consumes:** `app/modules/qmd_text.py (mermaid_label)`, `libs/utils/src/utils/portable_names.py (ascii_token: the id of a node)`
 - **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_lineage_diagrams.py`
 
+## `app/modules/log_wait.py`
+- **Role:** `ref`
+- **provides:** `class:LogWait`, `constant:TRY_ID`, `constant:CANCEL_ID`
+- **consumed_by:** `app/src/server.py`, `app/handlers/log_wait_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`
+
 ## `app/modules/metadata_update.py`
 - **Role:** `ref`
 - **provides:** `function:metadata_change_line`, `function:check_id_set`, `function:id_set_refusal`, `function:not_complete_words`, `function:reapply`, `function:needs_reapply`, `function:stamp`, `function:card_lines`, `function:result_lines`, `function:set_aside_nodes`, `class:IdSetCheck`, `class:StepOutcome`, `class:ReapplyResult`, `constant:SET_ASIDE`, `constant:REMEASURED`, `constant:MEASURED_ON`
@@ -820,9 +845,9 @@
 
 ## `app/modules/place_samples.py`
 - **Role:** `ref`
-- **provides:** `function:sample_counts`, `function:samples_line`, `function:samples_title`, `class:SampleCounts`
+- **provides:** `function:distinct_count`, `function:sample_counts`, `function:samples_line`, `function:samples_title`, `class:SampleCounts`
 - **consumes:** `app/modules/audit_log_use.py (entity_id_columns)`, `polars`
-- **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/tests/test_place_samples.py`
+- **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/modules/step_counts.py`, `app/tests/test_place_samples.py`
 - **doc:** `.claude/design/spaces/HOME.md section 13`
 
 ## `app/modules/plan_composer.py`
@@ -841,8 +866,8 @@
 
 ## `app/modules/plot_issue_reporter.py`
 - **Role:** `ref`
-- **provides:** `make_issue_reporter() -> report(entry`, `message`, `kind)`, `plot_warning_text(warning)`
-- **consumes:** `shiny.reactive`, `datetime`
+- **provides:** `make_issue_reporter() -> report(entry`, `message`, `kind)`, `plot_warning_text(warning)`, `entry_of_error()`, `without_session_choice()`
+- **consumes:** `shiny.reactive`, `datetime`, `app/modules/recipe_copy.py (SeveralSessions)`, `utils/pipeline_error.py (capture_entry)`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/export_handlers.py (D-0269)`, `app/handlers/session_handlers.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)`
 
@@ -911,6 +936,20 @@
 - **consumed_by:** `app/src/bootloader.py`, `app/handlers/home_theater.py`, `app/handlers/opening_handlers.py`, `app/handlers/id_warning_handlers.py`, `app/handlers/data_import_handlers.py`, `app/handlers/export_handlers.py`, `app/src/server.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`
 
+## `app/modules/recipe_steps_block.py`
+- **Role:** `ref`
+- **provides:** `function:recipe_steps_block`
+- **consumes:** `shiny (ui)`, `app/modules/audit_tiers.py (recipe_groups)`, `app/modules/audit_sections.py (AuditFolds`, `section)`
+- **consumed_by:** `app/handlers/audit_stack.py`, `app/tests/test_recipe_steps_block.py`
+- **doc:** `.claude/design/spaces/HOME.md section 13`
+
+## `app/modules/removal_facts.py`
+- **Role:** `ref`
+- **provides:** `class:FigureFacts`, `function:figure_facts`, `function:facts_of_tables`, `function:no_value_count`, `function:trial_lines`, `function:figure_records`, `function:heading_warning`, `class:Line`
+- **consumes:** `app/modules/audit_readers.py (AGGREGATING_ACTIONS)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`, `libs/utils/src/utils/entity_words.py (EntityWords)`, `libs/utils/src/utils/missing_values.py (na_choice_texts`, `keep_missing)`, `libs/utils/src/utils/filter_values.py (filter_condition)`
+- **consumed_by:** `app/modules/audit_trial.py`, `app/modules/audit_try.py`, `app/handlers/audit_stack.py`, `app/tests/test_removal_facts.py`
+- **doc:** `.claude/design/spaces/HOME.md section 12`
+
 ## `app/modules/report_pdf_layout.py`
 - **Role:** `ref`
 - **provides:** `constant:REPORT_PDF_FILTER`, `constant:REPORT_PDF_FILTER_NAME`
@@ -966,7 +1005,7 @@
 
 ## `app/modules/session_manager.py`
 - **Role:** `ref`
-- **provides:** `method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip`, `used by export_session_zip and by the export bundle)`, `function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash`, `or have none`, `is refused at Restore and at the import of a session zip)`, `function:files_now (S5: the files this view reads now)`, `function:found_on_disk_notice`, `function:found_on_disk_detail`, `function:session_metadata_words`, `function:data_source_of`, `function:session_data_refusal (G1)`, `function:save_data_refusal`, `function:session_metadata_change`, `class:SessionManager (W4a: folder_of`, `new_intake_dir`, `follow_session_data`, `run_of_session`, `session_contents; delete_session deletes the folder)`, `class:DeletedSession`, `typedef:AuditStep`, `function:make_audit_step`, `function:normalise_audit_steps`, `function:extract_primary_keys`, `function:split_key_drops`, `function:key_drop_notice`, `class:SessionImportLimits`, `function:session_import_limits_from (D-0283)`, `function:session_input_id_part`, `function:session_input_id_parts (two listed sessions never share a button)`, `exception:SessionImportRefused`, `exception:SessionIdExists (D-0281)`
+- **provides:** `method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip`, `used by export_session_zip and by the export bundle)`, `function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash`, `or have none`, `is refused at Restore and at the import of a session zip)`, `function:files_now (S5: the files this view reads now)`, `function:found_on_disk_notice`, `function:found_on_disk_detail`, `function:session_metadata_words`, `function:data_source_of`, `function:session_data_refusal (G1)`, `function:save_data_refusal`, `function:session_metadata_change`, `class:SessionManager (W4a: folder_of`, `new_intake_dir`, `follow_session_data`, `run_of_session`, `session_contents; delete_session deletes the folder)`, `class:DeletedSession`, `typedef:AuditStep`, `function:make_audit_step`, `function:normalise_audit_steps`, `function:extract_primary_keys`, `function:split_key_drops`, `function:key_drop_notice`, `class:SessionImportLimits`, `function:session_import_limits_from (D-0283)`, `function:session_input_id_part`, `function:session_input_id_parts (two listed sessions never share a button)`, `exception:SessionImportRefused`, `exception:SessionIdExists (D-0281)`, `method:SessionManager.loaded`, `method:SessionManager.changed_elsewhere (item 665)`
 - **consumes:** `app/modules/session_part.py (write_session_part)`, `app/modules/audit_log.py (log_path: the audit log is carried in the session part`, `D-1318)`, `app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy`, `D-1313)`, `app/modules/session_data.py (take_into_session`, `session_files_of_register`, `prune_intake`, `copies_of_register`, `data_copies`, `put: the copies in a session folder`, `W4a)`, `app/modules/app_root.py (app_folder)`, `app/modules/session_register.py (SESSION_FORMAT_VERSION`, `LegacySessionError`, `session_format_problem and the register functions)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2`, `lazy)`, `libs/utils/src/utils/na_choice.py`, `stdlib (hashlib`, `json`, `re`, `shutil`, `zipfile`, `pathlib`, `datetime`, `uuid)`, `utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1`, `D-1330; batch_hash_of`, `dataset_file_hashes: the one reading of the data files for the keys`, `ADR-101)`, `libs/utils/src/utils/zip_check.py (size_problem)`, `libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2`, `read as the engine runs them`, `D-0250: the warning of a filter on a key)`, `libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place`, `D-0358`, `D-0297)`
 - **consumed_by:** `app/modules/session_part.py (SessionManager`, `files_now`, `data_source_of`, `normalise_audit_steps)`, `app/src/bootloader.py (limits)`, `app/tests/test_session_import_safety.py`, `app/src/server.py`, `app/handlers/home_theater.py`, `app/handlers/audit_stack.py`, `app/handlers/session_handlers.py`, `app/handlers/filter_and_audit_handlers.py (make_audit_step)`, `app/modules/session_import.py (LegacySessionError)`
 - **doc:** `.claude/design/session_register.md`, `.claude/knowledge/architecture_decisions.md#ADR-097`
@@ -980,7 +1019,7 @@
 
 ## `app/modules/session_register.py`
 - **Role:** `ref`
-- **provides:** `function:default_label (one builder of the label: recipe name and session day`, `unique)`, `function:labels_under`, `function:unique_label`, `function:label_tooltip`, `function:recipe_file_words (D-1460: the recipe file named without its absolute path)`, `constant:EVENT_TEMPLATE_KEPT (W7)`, `constant:EVENT_STEPS_REAPPLIED (S7)`, `function:copy_record`, `constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template)`, `function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder)`, `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`
+- **provides:** `function:default_label (one builder of the label: recipe name and session day`, `unique)`, `function:labels_under`, `function:unique_label`, `function:label_tooltip`, `function:recipe_file_words (D-1460: the recipe file named without its absolute path)`, `constant:EVENT_TEMPLATE_KEPT (W7)`, `constant:EVENT_STEPS_REAPPLIED (S7)`, `function:copy_record`, `constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template)`, `function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder)`, `constant:SOURCES`, `constant:EVENT_RESTORE`, `constant:EVENT_EXPORT`, `constant:EVENT_DATA_KEPT`, `constant:EVENT_FOUND_ON_DISK`, `function:source_words`, `function:file_words`, `function:registers_of_recipe`, `function:found_on_disk`, `constant:SESSION_FORMAT_VERSION`, `constant:REGISTER_FILE`, `exception:LegacySessionError`, `exception:RegisterFolderMismatch`, `exception:StaleRegister`, `function:session_format_problem (D-0312)`, `function:new_session_id`, `function:new_register`, `function:read_register`, `function:write_register`, `function:update_register`, `function:find_registers`, `function:main_data_hash_of`, `function:describe_files`, `function:data_problem`, `function:start_audit`, `function:add_event`, `function:change_token`, `function:save_lock`, `constant:SAVE_LOCK_FILE`, `exception:SessionChangedElsewhere (item 665)`
 - **consumes:** `libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files`, `ADR-101)`, `libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)`
 - **consumed_by:** `app/modules/session_manager.py`, `app/modules/audit_session_save.py`, `app/handlers/home_theater.py`, `app/handlers/session_handlers.py`, `app/modules/session_import.py`, `app/tests/test_session_data_records.py`, `app/tests/test_session_register.py`
 - **doc:** `.claude/design/session_register.md`, `.claude/knowledge/decision_ledger.md (D-0312)`
@@ -1012,12 +1051,26 @@
 - **consumed_by:** `app/handlers/step_bar_handlers.py`, `app/handlers/trial_handlers.py`, `app/tests/test_step_bar.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0663`, `D-0672)`
 
+## `app/modules/step_counts.py`
+- **Role:** `ref`
+- **provides:** `function:counts_at`, `function:step_counts`, `function:count_words`, `class:GroupCount`
+- **consumes:** `app/shared/build.py (ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `schemas_of)`, `app/modules/place_samples.py (distinct_count)`, `libs/utils/src/utils/recipe_tiers.py`
+- **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/audit_stack.py`, `app/tests/test_step_counts.py`
+- **doc:** `.claude/design/spaces/HOME.md section 13`
+
 ## `app/modules/step_reach.py`
 - **Role:** `ref`
 - **provides:** `function:readers_of`, `function:offered`, `function:choices`, `function:plot_of_choice`, `function:choice_problem`, `function:plan_for`, `function:reach_sentence`, `function:effective_choice`, `function:chosen_of`, `function:places_of_trial`, `function:recipe_after`, `function:plot_label_of`, `const:ALL`, `const:ONE_PREFIX`, `class:ReachPlan`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`, `libs/utils/src/utils/step_for_one_plot.py (place_for_one_plot`, `with_place_for_one_plot`, `PlacePlan`, `NoPlaceError`, `ITSELF`, `NEW_T2`, `NEW_T3`, `NEW_PLOT_STEPS)`
 - **consumed_by:** `app/handlers/step_bar_handlers.py`, `app/handlers/trial_handlers.py`, `app/modules/step_bar.py`, `app/tests/test_step_reach.py`
 - **doc:** `.claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3.7`, `8.2`, `9.3)`, `.claude/knowledge/decision_ledger.md (D-1456`, `D-1469`, `D-1475`, `D-1514`, `D-1612`, `D-1613)`
+
+## `app/modules/step_text_check.py`
+- **Role:** `ref`
+- **provides:** `function:record_path`, `function:texts_of`, `function:texts_hash`, `function:read_record`, `function:add_state`, `function:can_keep`, `function:unknown_text`, `function:changed_lines`, `function:stop_text`, `function:rebuild_tables`
+- **consumes:** `libs/utils/src/utils/step_texts.py (recipe_texts)`, `libs/utils/src/utils/portable_names.py (ascii_token)`, `app/modules/export_places.py (PlaceReader`, `places_with_files)`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_step_text_export.py`
+- **doc:** `.claude/design/spaces/HOME.md section 24`
 
 ## `app/modules/steps_aside.py`
 - **Role:** `ref`
@@ -1048,7 +1101,7 @@
 ## `app/modules/template_notice.py`
 - **Role:** `ref`
 - **provides:** `class:TemplateNotice`, `class:NewSessionQuestion`, `class:NewSession`, `exception:NewSessionRefused`, `function:check`, `function:differing_parts`, `function:changed_on`, `function:kept_key`, `function:keep_my_copy`, `function:new_session_question`, `function:start_new_session`, `function:notice_lines`, `function:internal_names`, `function:question_lines`
-- **consumes:** `app/modules/recipe_copy.py (import_template`, `template_files`, `FlatCopy`, `CopyError)`, `app/modules/session_register.py (EVENT_TEMPLATE_KEPT`, `add_event via the session manager)`, `app/modules/audit_places.py (place_words)`, `libs/utils/src/utils/timestamps.py`
+- **consumes:** `libs/utils/src/utils/step_texts.py (recipe_texts`, `without_recipe_step_texts)`, `app/modules/recipe_copy.py (import_template`, `template_files`, `FlatCopy`, `CopyError)`, `app/modules/session_register.py (EVENT_TEMPLATE_KEPT`, `add_event via the session manager)`, `app/modules/audit_places.py (place_words)`, `libs/utils/src/utils/timestamps.py`
 - **consumed_by:** `app/handlers/template_notice_handlers.py`, `app/handlers/session_handlers.py`, `app/tests/test_template_notice.py`
 - **doc:** `.claude/design/session_workspace.md (W7)`, `.claude/design/session_register.md (9m)`, `.claude/knowledge/decision_ledger.md (D-0954`, `D-0958`, `D-0979`, `D-0999 (as changed by D-1062)`, `D-1028 (delete part replaced by D-1061)`, `D-1029)`
 
@@ -1093,6 +1146,12 @@
 - **consumed_by:** `app/shared/gate.py`, `app/modules/data_analysis_recipe_validator.py`, `app/modules/gallery_examples.py`, `app/modules/help_registry.py`, `app/src/server.py`, `app/handlers/trial_handlers.py`, `assets/scripts/create_data_analysis_recipe.py`, `app/tests/test_shared_catalogues.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-0238)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.1`, `1.5)`
 
+## `app/shared/drawing_note.py`
+- **Role:** `info`
+- **provides:** `function:announce_drawing`, `function:note_holder`, `constant:NOTE_HOLDER`
+- **consumes:** `shiny.ui`
+- **consumed_by:** `app/src/ui.py`, `app/handlers/home_theater.py`, `app/blueprint/screen.py`, `app/src/www/drawing_sign.js`, `app/tests/test_drawing_note.py`
+
 ## `app/shared/engines.py`
 - **Role:** `info`
 - **provides:** `constant:REGISTRY`, `function:data_entry`, `function:plot_entry`, `class:PlotEngines (render`, `record_of: what the export records of a drawn plot)`
@@ -1124,7 +1183,7 @@
 ## `app/shared/guide_page.py`
 - **Role:** `info`
 - **provides:** `class:GuideView`, `class:NewerGuide`, `function:read_page`, `function:guide_page_ui`, `function:guide_text_html`, `constant:NO_GUIDE`, `constant:WHY_A_GUIDE`
-- **consumes:** `libs/utils/src/utils/recipe_guide.py (guide_name`, `guide_version`, `version_of`, `version_is_number`, `version_notice`, `form_notices`, `outline_of)`, `app/shared/safe_markdown.py`
+- **consumes:** `libs/utils/src/utils/recipe_guide.py (guide_name`, `guide_version`, `version_of`, `version_is_number`, `version_notice`, `form_notices`, `outline_of`, `layers)`, `app/shared/safe_markdown.py`
 - **consumed_by:** `app/modules/recipe_guide_view.py`, `app/handlers/recipe_guide_handlers.py`, `app/blueprint/guide_tab.py`
 - **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`, `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
 
@@ -1207,14 +1266,14 @@
 ## `app/src/server.py`
 - **Role:** `ref`
 - **provides:** `server (Shiny server function)`
-- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.modules.audit_sections (AuditFolds)`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
+- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.notices (make_notifier)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.log_wait_handlers`, `app.modules.log_wait (LogWait: a change waits for its line in the audit log)`, `app.modules.audit_sections (AuditFolds)`, `app.handlers.gallery_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`, `app.testlab.screen and app.testlab.settings (the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-045`, `ADR-003`, `ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)`
 
 ## `app/src/ui.py`
 - **Role:** `ref`
 - **provides:** `app_ui (Shiny UI definition`, `page_fillable layout)`
-- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/testlab/screen.py (testlab_ui: the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`, `app/src/www/guide_window.js (the movable guide window)`, `app/handlers/recipe_guide_handlers.py (guide_window_ui)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/guide_fold.js (the fold of the recipe guide panel)`, `app/src/www/result_lines.js (a new result line stays when the old one is fading)`, `app/src/www/audit_folds.js (the boxes of the right panel of Audit mode)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/keep_click.js (STRIP-CLICK-1: a click made while a control of HOME is drawn again is kept)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`
+- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/testlab/screen.py (testlab_ui: the new TEST_LAB screen`, `gated: test_lab_enabled; TL9a)`, `app/src/www/guide_window.js (the movable guide window)`, `app/handlers/recipe_guide_handlers.py (guide_window_ui)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/guide_fold.js (the fold of the recipe guide panel)`, `app/src/www/result_lines.js (a new result line stays when the old one is fading)`, `app/src/www/audit_folds.js (the boxes of the right panel of Audit mode)`, `app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table`, `D-1415)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`, `app/src/www/keep_click.js (STRIP-CLICK-1: a click made while a control of HOME is drawn again is kept)`, `app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)`, `app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)`, `app/src/www/drawing_sign.js (the sign while a figure is drawn or a click waits)`, `app/shared/drawing_note.py (note_holder; item 657)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
 
@@ -1389,6 +1448,15 @@
 - **consumes:** `app/modules/audit_log.py`, `app/modules/session_manager.py (make_audit_step)`, `app/modules/audit_add.py (stamp_added)`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0679`, `D-0688`, `D-0689)`
 
+## `app/tests/test_audit_log_first.py`
+- **Role:** `info`
+- **consumes:** `app/modules/audit_log.py`, `app/modules/audit_log_use.py`, `app/modules/log_wait.py`, `app/handlers/trial_handlers.py`, `app/tests/test_trial_add_dependencies.py (the harness)`
+
+## `app/tests/test_audit_log_first_browser.py`
+- **Role:** `info`
+- **consumes:** `app/modules/log_wait.py (the question)`, `app/handlers/log_wait_handlers.py`, `app/handlers/trial_handlers.py (the line first)`, `app/tests/test_audit_add_browser.py (the helpers)`
+- **doc:** `.claude/design/spaces/HOME.md section 12`
+
 ## `app/tests/test_audit_one_plot_browser.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (home_plots_area_ui`, `the open plot`, `compare_switch_ui)`, `app/handlers/audit_stack.py (the right panel)`, `app/modules/audit_shown.py (the words)`, `app/handlers/lineage_handlers.py (Show)`, `app/tests/browser_view.py`
@@ -1427,6 +1495,10 @@
 - **Role:** `info`
 - **consumes:** `app/handlers/trial_handlers.py (the panel`, `Discard`, `the ends of a trial)`, `app/handlers/filter_and_audit_handlers.py (the button Try)`, `app/handlers/home_theater.py (the preview`, `the band`, `the badge`, `the figure and Compare read the trial)`, `app/modules/audit_trial.py (the engine)`, `app/modules/audit_try.py (the words)`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0650`, `D-0656`, `D-0662`, `D-0669`, `D-0671`, `D-0302`, `D-0327)`
+
+## `app/tests/test_audit_write_order.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/modules/audit_log.py`, `app/modules/audit_session_save.py`
 
 ## `app/tests/test_blueprint_add_table.py`
 - **Role:** `info`
@@ -1551,6 +1623,14 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/screen_model.py`, `app/shared/gate.py`, `libs/utils/src/utils/recipe_branch.py`, `app/tests/blueprint_recipe_fixture.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
+## `app/tests/test_blueprint_palette_list.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen_model.py (element_controls`, `keys_part`, `save_part)`, `app/blueprint/form_text.py (palette_control)`, `app/shared/engines.py (PlotEngines.palettes)`
+
+## `app/tests/test_blueprint_palette_list_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`, `app/blueprint/screen_model.py (element_controls)`, `app/blueprint/form_text.py (palette_control)`
 
 ## `app/tests/test_blueprint_place_rename_delete.py`
 - **Role:** `info`
@@ -1758,6 +1838,23 @@
 - **consumes:** `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/field_suggest.py`, `libs/ingestion/src/ingestion/ingestor.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
 
+## `app/tests/test_figure_notes.py`
+- **Role:** `info`
+- **provides:** `test:figure_notes`
+- **consumes:** `app/modules/figure_notes.py`, `app/handlers/export_handlers.py (plot_report_lines`, `report_note_lines)`, `app/tests/test_session_part_writer.py (make_session`, `export`, `step)`, `app/tests/test_export_unread_tables.py (Wide)`
+- **consumed_by:** `CI`
+- **doc:** `.claude/design/export_specification.md`
+
+## `app/tests/test_figure_notes_browser.py`
+- **Role:** `info`
+- **provides:** `test:figure_notes_browser`
+- **consumes:** `app/handlers/home_theater.py (plot_notes_<id>)`, `app/modules/figure_notes.py`, `app/tests/tiny_recipe.py`
+- **doc:** `.claude/design/export_specification.md`, `.claude/knowledge/decision_ledger.md (D-1948)`
+
+## `app/tests/test_figure_texts.py`
+- **Role:** `info`
+- **consumes:** `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/recipe_spec.yaml`
+
 ## `app/tests/test_filter_between_both_values.py`
 - **Role:** `info`
 - **consumes:** `app/modules/t3_audit_engine.py (between_ends`, `dialog_value`, `BetweenIncomplete`, `EmptyBox`, `BETWEEN_INCOMPLETE_LINE)`, `app/handlers/filter_and_audit_handlers.py (_filter_add_row`, `filter_add_reason_ui)`, `app/tests/test_shiny_plot_errors.py (staged_app)`, `app/tests/browser_view.py`
@@ -1810,6 +1907,12 @@
 - **Role:** `info`
 - **consumes:** `assets/scripts/gate_baseline.py`, `app/tests/golden/gate_baseline.json`, `app/shared/gate.py`, `app/modules/home_data_check.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-0773`, `D-1117)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (S9)`
+
+## `app/tests/test_guide_layers.py`
+- **Role:** `info`
+- **provides:** `test:guide_layers`
+- **consumes:** `app/shared/guide_page.py`, `app/blueprint/guide_tab.py`, `libs/utils/src/utils/recipe_guide.py`, `testing/recipes/1_test_data_ST22_dummy_readme.md`, `testing/recipes/cgmlst_hamming_readme.md`
+- **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`, `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
 
 ## `app/tests/test_home_drawn_once_browser.py`
 - **Role:** `info`
@@ -2100,6 +2203,31 @@
 - **consumes:** `testing/recipes/*.yaml`, `app/modules/orchestrator.py`, `app/src/bootloader.py`
 - **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md`
 
+## `app/tests/test_removal_facts.py`
+- **Role:** `info`
+- **consumes:** `app/modules/removal_facts.py`
+
+## `app/tests/test_removal_facts_demo.py`
+- **Role:** `info`
+- **consumes:** `app/modules/audit_trial.py (try_step)`, `app/modules/removal_facts.py`, `app/tests/test_audit_view.py (World)`
+
+## `app/tests/test_removal_facts_recipes.py`
+- **Role:** `info`
+- **consumes:** `app/modules/audit_trial.py`, `app/modules/removal_facts.py`
+
+## `app/tests/test_removal_figures_log.py`
+- **Role:** `info`
+- **consumes:** `app/modules/audit_trial.py (figures_between)`, `app/modules/removal_facts.py (figure_records)`, `app/modules/audit_log.py`, `app/modules/audit_log_use.py`, `app/tests/test_audit_view.py (World)`
+
+## `app/tests/test_removal_figures_wiring.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py (figure_field)`, `app/handlers/audit_stack.py (open_recipe figures_now)`, `app/handlers/metadata_update_handlers.py (figures_now)`, `app/handlers/home_theater.py`
+
+## `app/tests/test_removal_notes_browser.py`
+- **Role:** `info`
+- **consumes:** `app/modules/removal_facts.py`, `app/handlers/trial_handlers.py (the box of the trial)`, `app/handlers/audit_stack.py (the "Samples" box)`, `app/tests/test_audit_add_browser.py (the helpers)`
+- **doc:** `.claude/design/spaces/HOME.md section 12`
+
 ## `app/tests/test_removed_applied_step_is_saved.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/audit_stack.py (_handle_delete)`, `app/modules/session_manager.py (SessionManager`, `latest T3 ghost)`, `app/tests/test_session_clicks_once.py (LiveInput)`
@@ -2305,6 +2433,10 @@
 - **consumed_by:** `—`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0782`, `D-0927)`, `.claude/design/spaces/HOME.md`
 
+## `app/tests/test_step_texts_browser.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/audit_stack.py`, `app/modules/recipe_steps_block.py`, `app/handlers/export_handlers.py`, `app/modules/step_text_check.py`
+
 ## `app/tests/test_steps_hash_refusal.py`
 - **Role:** `info`
 - **provides:** `test:steps_hash_refusal`
@@ -2437,10 +2569,18 @@
 - **consumes:** `app/handlers/trial_handlers.py`, `app/modules/audit_add.py`, `app/modules/audit_try.py`, `app/tests/test_trial_panel_dependencies.py (the harness)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0778 to D-0783`, `D-0790`, `D-0815)`
 
+## `app/tests/test_trial_new_session.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/trial_handlers.py`, `app/modules/audit_try.py`, `app/tests/test_trial_add_dependencies.py (the harness)`
+
 ## `app/tests/test_true_error_counts.py`
 - **Role:** `info`
 - **consumes:** `app/shared/build.py`, `libs/utils/src/utils/build_failure.py`, `app/tests/blueprint_recipe_fixture.py`, `app/tests/subprocess_env.py`
 - **doc:** `.claude/rules/rules_verification_testing.md`
+
+## `app/tests/test_unshown_looks.py`
+- **Role:** `info`
+- **consumes:** `libs/utils/src/utils/plot_looks.py`, `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/utils/src/utils/recipe_check.py`, `app/shared/catalogues.py`
 
 ## `app/tests/test_upload_limit.py`
 - **Role:** `info`
@@ -3215,6 +3355,12 @@
 - **consumed_by:** `libs/utils/src/utils/recipe_graph.py (plain_names)`, `libs/utils/src/utils/lineage_walk.py`, `libs/utils/src/utils/step_effects.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/src/utils/key_drop.py`, `libs/utils/tests/lineage_oracle.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0325`, `D-0342)`, `.claude/design/home_stage2_mechanism_spec.md`
 
+## `libs/utils/src/utils/plot_looks.py`
+- **Role:** `ref`
+- **provides:** `function:unshown_looks`
+- **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/false_plot.py`
+- **doc:** `.claude/design/current_limits.md`, `.claude/design/recipe_format_spec.md`
+
 ## `libs/utils/src/utils/plot_render_recipe.py`
 - **Role:** `ref`
 - **provides:** `function:plot_render_recipe`
@@ -3312,9 +3458,9 @@
 
 ## `libs/utils/src/utils/recipe_guide.py`
 - **Role:** `ref`
-- **provides:** `constant:GUIDE_SUFFIX`, `constant:GALLERY_GUIDE`, `constant:VERSION_LINE`, `constant:FIRST_SENTENCE`, `constant:HEADINGS`, `constant:MAX_BYTES`, `class:Guide`, `function:guide_name`, `function:guide_file_of`, `function:find_guide`, `function:read_guide`, `function:guide_from_bytes`, `function:version_of`, `function:version_is_number`, `function:version_notice`, `constant:QUOTE_THE_VERSION`, `function:form_notices`, `function:guide_version`, `class:PlaceOutline`, `function:outline_of`
+- **provides:** `constant:GUIDE_SUFFIX`, `constant:GALLERY_GUIDE`, `constant:VERSION_LINE`, `constant:FIRST_SENTENCE`, `constant:HEADINGS`, `constant:MAX_BYTES`, `constant:DO_HEADING`, `constant:DONT_HEADING`, `constant:DETAILS_HEADING`, `constant:QUICK_WORDS_MAX`, `constant:OTHER_USES_WARNING`, `constant:QUICK_FORM`, `constant:FIGURES_HEADING`, `constant:MORE_HEADING`, `class:Layers`, `function:layers`, `function:quick_words`, `function:writer_advices`, `class:Guide`, `function:guide_name`, `function:guide_file_of`, `function:find_guide`, `function:read_guide`, `function:guide_from_bytes`, `function:version_of`, `function:version_is_number`, `function:version_notice`, `constant:QUOTE_THE_VERSION`, `function:form_notices`, `function:guide_version`, `class:PlaceOutline`, `function:outline_of`, `function:formulas_of`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS`, `plot_entry`, `collection_body)`, `libs/utils/src/utils/step_words.py (step_words)`, `libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts)`, `libs/utils/src/utils/display_names.py (shown_names`, `shown_name)`
-- **consumed_by:** `app/modules/recipe_copy.py`, `app/modules/recipe_guide_view.py`, `app/blueprint/export_service.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/tests/test_recipe_guide.py`, `app/tests/test_example_guide.py`, `app/tests/test_gallery_guides.py`
+- **consumed_by:** `app/modules/recipe_copy.py`, `app/modules/recipe_guide_view.py`, `app/blueprint/export_service.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/tests/test_recipe_guide.py`, `libs/utils/tests/test_recipe_guide_layers.py`, `app/shared/guide_page.py`, `app/blueprint/guide_tab.py`, `app/tests/test_example_guide.py`, `app/tests/test_gallery_guides.py`
 - **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`, `.claude/knowledge/decision_ledger.md (D-1634`, `D-1637`, `D-1638`, `D-1655 to D-1663)`
 
 ## `libs/utils/src/utils/recipe_loader.py`
@@ -3409,6 +3555,12 @@
 - **consumed_by:** `libs/utils/src/utils/recipe_migration.py`, `libs/transformer/tests/test_step_conversion.py`
 - **doc:** `.claude/design/home_evidence/actions_and_polars_2026-11-13.md sections 15`, `25`, `26`
 
+## `libs/utils/src/utils/step_texts.py`
+- **Role:** `ref`
+- **provides:** `function:without_recipe_step_texts`, `constant:TEXT_KEYS`, `class:Group`, `function:step_groups`, `function:without_step_texts`, `function:recipe_texts`
+- **consumes:** `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py (is_audit_step)`
+- **consumed_by:** `libs/utils/src/utils/ui_schema.py`, `libs/utils/src/utils/table_keys.py`, `libs/utils/src/utils/recipe_guide.py`, `app/modules/audit_tiers.py`, `app/modules/step_text_check.py`
+
 ## `libs/utils/src/utils/step_values.py`
 - **Role:** `ref`
 - **provides:** `function:is_formula_text`, `function:formula_text_problems`, `function:filter_formula_text`, `function:float_text`, `function:value_type_problem`, `function:column_value_problems`, `constant:TYPED_VALUES`
@@ -3481,7 +3633,7 @@
 
 ## `libs/utils/src/utils/weight_use.py`
 - **Role:** `ref`
-- **provides:** `function:statistic_of`, `function:ignored_weights`, `constant:READS_WEIGHT`, `constant:CALCULATES_WITHOUT_WEIGHT`, `constant:GEOM_STATISTICS`
+- **provides:** `function:statistic_of`, `function:ignored_weights`, `constant:CANNOT_FOLLOW_WEIGHT`, `constant:READS_WEIGHT`, `constant:CALCULATES_WITHOUT_WEIGHT`, `constant:GEOM_STATISTICS`
 - **consumes:** `libs/utils/src/utils/component_names.py`
 - **consumed_by:** `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/false_plot.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/design/recipe_format_spec.md`
@@ -3554,6 +3706,11 @@
 - **consumes:** `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/field_suggest.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
 
+## `libs/utils/tests/test_recipe_guide_layers.py`
+- **Role:** `ref`
+- **consumes:** `libs/utils/src/utils/recipe_guide.py (layers`, `form_notices`, `writer_advices`, `quick_words)`
+- **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`
+
 ## `libs/utils/tests/test_recipe_uses.py`
 - **Role:** `ref`
 - **provides:** `—`
@@ -3621,8 +3778,8 @@
 ## `libs/viz_factory/src/viz_factory/false_plot.py`
 - **Role:** `plot`
 - **provides:** `function:brewer_type`, `function:groups_without_a_colour`, `class:FalsePlot`, `class:Watch`, `function:weigh_the_trend_line`, `function:rows_without_weight`, `function:refuse_too_few_for_loess`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `libs/utils/src/utils/smooth_weight.py`, `libs/utils/src/utils/weight_use.py`, `plotnine`
-- **consumed_by:** `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot)`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+- **consumes:** `libs/viz_factory/src/viz_factory/label_pairing.py (_columns)`, `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `libs/utils/src/utils/smooth_weight.py`, `libs/utils/src/utils/weight_use.py`, `plotnine`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot)`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/kept_colours.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/design/plot_config_cascade.md`
 
 ## `libs/viz_factory/src/viz_factory/font_check.py`
@@ -3652,11 +3809,18 @@
 - **consumed_by:** `any YAML plot spec using these component names`, `libs/viz_factory/src/viz_factory/viz_factory.py (via registry)`
 - **doc:** `.claude/rules/rules_viz_factory.md`
 
+## `libs/viz_factory/src/viz_factory/kept_colours.py`
+- **Role:** `plot`
+- **provides:** `function:colour_key`, `function:kept_palettes`, `function:keep_in_build`
+- **consumes:** `libs/viz_factory/src/viz_factory/label_pairing.py (_columns)`, `libs/viz_factory/src/viz_factory/false_plot.py (_name_in_marks)`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/plot_size.py`, `libs/viz_factory/tests/test_kept_colours.py`
+- **doc:** `.claude/design/plot_config_cascade.md#52-palettes`
+
 ## `libs/viz_factory/src/viz_factory/label_pairing.py`
 - **Role:** `plot`
 - **provides:** `function:unpaired_labels`, `function:scale_values`
 - **consumes:** `libs/utils/src/utils/component_names.py`
-- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/tests/test_label_pairing.py`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/viz_factory/tests/test_label_pairing.py`
 
 ## `libs/viz_factory/src/viz_factory/old_names.py`
 - **Role:** `plot`
@@ -3669,6 +3833,13 @@
 - **Role:** `plot`
 - **provides:** `function:install_owned_defaults`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/tests/test_default_leak.py`
+
+## `libs/viz_factory/src/viz_factory/palettes.py`
+- **Role:** `plot`
+- **provides:** `const:VIRIDIS_NAMES`, `function:offered_palettes`
+- **consumes:** `libs/viz_factory/src/viz_factory/false_plot.py (brewer_type)`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/shared/engines.py`, `libs/viz_factory/tests/test_offered_palettes.py`
+- **doc:** `.claude/design/plot_config_cascade.md#52-palettes`
 
 ## `libs/viz_factory/src/viz_factory/parameters.py`
 - **Role:** `plot`
@@ -3687,7 +3858,7 @@
 ## `libs/viz_factory/src/viz_factory/plot_size.py`
 - **Role:** `plot`
 - **provides:** `class:GuardedPlot`, `class:TooBig`, `class:Kind`, `constant:KINDS`
-- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/false_plot.py (Watch)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `plotnine`, `mizani`
+- **consumes:** `libs/viz_factory/src/viz_factory/errors.py (Refused)`, `libs/viz_factory/src/viz_factory/false_plot.py (Watch)`, `libs/viz_factory/src/viz_factory/axis_limits.py`, `libs/viz_factory/src/viz_factory/kept_colours.py (keep_in_build)`, `plotnine`, `mizani`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/checked_plot.py`
 - **doc:** `.claude/design/current_limits.md`, `.claude/rules/rules_viz_factory.md`
 
@@ -3815,6 +3986,14 @@
 - **consumes:** `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **doc:** `.claude/design/current_limits.md`
 
+## `libs/viz_factory/tests/test_figure_texts_do_not_draw.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/src/utils/recipe_check.py (plot_keys)`
+
+## `libs/viz_factory/tests/test_groups_without_colour_named.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/false_plot.py (groups_without_a_colour)`, `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`
+
 ## `libs/viz_factory/tests/test_guide_settings_merge.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/guides/core.py`
@@ -3826,6 +4005,10 @@
 ## `libs/viz_factory/tests/test_ignored_settings_table.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`
+
+## `libs/viz_factory/tests/test_kept_colours.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/kept_colours.py`, `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render colours_of)`
 
 ## `libs/viz_factory/tests/test_limits_of_every_component.py`
 - **Role:** `plot`
@@ -3853,6 +4036,10 @@
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`, `libs/viz_factory/src/viz_factory/{guides`, `positions`, `themes}/core.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`
 
+## `libs/viz_factory/tests/test_offered_palettes.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/palettes.py (offered_palettes)`, `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)`
+
 ## `libs/viz_factory/tests/test_offered_parameters_act.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/registry.py (REFUSED_PARAMETERS`, `COMPONENT_SCHEMAS)`
@@ -3860,6 +4047,10 @@
 ## `libs/viz_factory/tests/test_one_error_form.py`
 - **Role:** `plot`
 - **consumes:** `libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render`, `draw_checked`, `show_draw_errors)`, `libs/viz_factory/src/viz_factory/errors.py`
+
+## `libs/viz_factory/tests/test_outside_discrete_limits.py`
+- **Role:** `plot`
+- **consumes:** `libs/viz_factory/src/viz_factory/false_plot.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`
 
 ## `libs/viz_factory/tests/test_own_component_names.py`
 - **Role:** `plot`
