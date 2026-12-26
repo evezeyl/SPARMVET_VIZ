@@ -1,4 +1,4 @@
-Written for recipe version: 0.6
+Written for recipe version: 0.7
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -54,7 +54,7 @@ The test data of this recipe is invented and is not real samples.
 
 ### The steps and places, and what happens there
 
-- **Hamming distances (T1):** a line with no isolate id is removed.
+- **Hamming distances (T1):** a line in which either isolate name is empty is removed.
 - **Pairs with the additional information (T1):** the line of the additional information is put on every pair.
 - **Isolate pairs, one row per unordered pair (T2):** one row per pair.
 - **Isolates, one row per isolate with typed and missing alleles (T2):** each isolate once, taken from both isolate columns of the pairs. An isolate is in this table only when it is in at least one pair.

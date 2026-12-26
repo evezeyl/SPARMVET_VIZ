@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.6'
+  version: '0.7'
 
 data_schemas:
   hamming:
@@ -60,11 +60,11 @@ data_schemas:
         type: Int64
     tier1:
       steps:
-        # Her "if empty row: delete". Only a line with NO isolate id is removed (subset), never a line with one
+        # Her "if empty row: delete". A line that lacks EITHER isolate name is removed (subset), never a line with a
         # missing value elsewhere. Neither real file has such a line, so nothing is removed on the demo data.
         - action: polars_drop_nulls
           ui_label: "Pairs with a missing name are left out"
-          description: "A pair is removed when the name of one of its two isolates is missing. A constant column is added for the next join."
+          description: "A pair is left out when the name of either of its two isolates is empty."
           subset: [isolate1, isolate2]
         # A constant key, because the additional table has no isolate id and a cross join is refused.
         - action: polars_with_columns
@@ -95,7 +95,7 @@ additional_datasets_schemas:
       steps:
         - action: polars_with_columns
           ui_label: "Column for the join"
-          description: "A constant column is added so that this line can be attached to every pair."
+          description: "A helper column is added so that the species and scheme can be attached to every pair. No value changes."
           named_exprs:
             k: pl.lit('x')
 
@@ -175,7 +175,7 @@ joins:
         steps:
           - action: polars_group_by
             ui_label: "Count pairs by distance and missing alleles"
-            description: "Pairs are counted for each distance and number of missing alleles: red for a distance of 7 or less, blue for more, grey when there is no distance."
+            description: "Pairs are counted for each distance and number of missing alleles of the pair: red for a distance of 7 or less, blue for more, grey when there is no distance."
             by: [missing_alleles_pair, hamming]
             maintain_order: true
             named_aggs:

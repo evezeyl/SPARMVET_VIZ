@@ -2,7 +2,7 @@ steps:
   # Starts from the MLST table (one line per sample), so that EVERY sample stays, also one with no ResFinder hit.
   - action: polars_join
     ui_label: "Add hits and drug categories"
-    description: "The resistance hits of each sample are added and each predicted drug gets its category from the drug table; for a drug written 'unknown[...]' the second phenotype column is used."
+    description: "The resistance hits of each sample are added and each predicted drug gets its category from the drug table. Where ResFinder writes 'unknown[...]' (no predicted drug), the column 'CGE predicted phenotype' is read instead; the MDR count does not do this."
     right_ingredient: ResFinder
     'on': [sample_id]
     how: left

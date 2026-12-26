@@ -3,7 +3,7 @@ steps:
   # 1. Start with 'Summary' and filter to Phenotypes ONLY
   - action: modif_filter
     ui_label: "Count the resistance phenotypes"
-    description: "Only the phenotype lines are used, giving one line for each sample. Each predicted phenotype counts 1; 'Susceptible' counts 0; an empty or 'unknown' one is not counted. A sample with none written has no count; one with only 'unknown' ones has 0."
+    description: "Each different predicted drug in the pipeline summary counts 1 for a sample. No identity or overlap limit is used, so it can count drugs the ResFinder tables leave out. 'Susceptible' and names starting with 'unknown' add nothing, so a sample with only these has 0; one with nothing written has no count."
     column: category
     op: eq
     value: phenotype

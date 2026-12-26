@@ -1,4 +1,4 @@
-Written for recipe version: 1.22
+Written for recipe version: 1.23
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -152,7 +152,7 @@ The two heatmaps take another way than the multidrug figures: ResFinder (T1), th
 
 **QC Reads Anchor (T1)** puts the quality of the reads, the quality of the assembly, the main taxon and the metadata on one row per sample. **Quast with metadata (T1)** holds three measures of the assembly (`n50`, `total_length`, `largest_contig`), one row for each sample and measure. **No sample is removed for bad quality anywhere in this recipe.**
 
-**Summary phenotype length fragmentation (T1)** counts the resistance phenotypes of each sample: `Susceptible` counts 0, a value that is empty or starts with `unknown` is not counted, every other phenotype counts 1 (*no justification given*); a sample with no value has no count (not 0).
+**Summary phenotype length fragmentation (T1)** counts the resistance phenotypes of each sample: `Susceptible` counts 0, a value that is empty or starts with `unknown` is not counted, every other phenotype counts 1 (*no justification given*); a sample with no value has no count (not 0). The phenotypes are those of the pipeline summary: **no identity or overlap limit is used here**, so the count can include drugs from hits that the ResFinder tables leave out. A sample with only `unknown` values has the count 0.
 
 #### Where to put your own filter
 
@@ -194,7 +194,7 @@ Phenotype Genome Length Fragmentation cannot be filtered by country, source or y
 | Virulence genes by sequence type | for each sequence type (rows) and each of the 11 virulence genes (columns), the share of the samples of that type with the gene reported (colour), and how many samples (number in the tile). The row name holds n, the number of samples of the type. It answers: does a sequence type always, or very often, carry the same virulence genes? | a gene reported in no sample of a type has **no tile**. A column `None of the 11 preselected genes reported`, when there is one, is not a gene: the sample has no reported result for a listed gene. In the demo data many types have only 1 or 2 samples: 100% of 1 sample says little, read the n. The resistance status of the samples is not in this figure. Samples without a known type are in the row `Non Determined` |
 | ResFinder genes by sequence type | for each sequence type (rows) and gene (columns), one panel per antimicrobial category, the share of the samples of the type with the gene reported (colour) and how many samples (number) | resistance measured in the laboratory. A sample with no reported antimicrobial resistance gene is in the column `No AMR gene reported`, which is not a gene. Disinfectant genes are not in this figure. Read the n |
 | MLST Bar, Year Distribution | the number of samples of each sequence type, and of each year, by country | the samples outside 2023 to 2025 |
-| Phenotype Genome Length Fragmentation | the resistance count of each sample against the length and the fragmentation of its genome, with a straight line | a cause. A sample with only `unknown` values has the count 0, like a susceptible one |
+| Phenotype Genome Length Fragmentation | the resistance count of each sample against the length and the fragmentation of its genome, with a straight line | a cause. A sample with only `unknown` values has the count 0, like a susceptible one. The count uses no identity or overlap limit, unlike the ResFinder tables |
 
 ### What was tried, and more uses to avoid
 

@@ -10,7 +10,7 @@ steps:
   # These are the columns that create the identity of the sample
   - action: polars_unpivot
     ui_label: "One line for each finding"
-    description: "The genes, phenotypes, second phenotypes and plasmids of a sample are put under each other, one line for each name. A name repeated for the same sample is kept once."
+    description: "The genes, predicted phenotypes, CGE predicted phenotypes and plasmids in the pipeline summary (no identity or overlap limit) are listed one name per line. A name repeated within one of these is kept once for the sample."
     'on': [genotype, phenotype, cge_phenotype, plasmid]
     variable_name: category
     value_name: value

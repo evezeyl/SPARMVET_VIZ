@@ -4,7 +4,7 @@ steps:
   # ran and reported no resistance gene. Every line of the file itself is a gene that the tool reported.
   - action: polars_with_columns
     ui_label: "Keep the good hits"
-    description: "A hit counts when identity is above 90 and overlap above 80; a line with no identity or no overlap does not count. A sample with no counting hit keeps one line."
+    description: "A hit counts when identity is above 90 % and overlap above 80 %; a line with no identity or no overlap does not count. A sample with no counting hit keeps one line."
     named_exprs:
       status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('sample line')).otherwise(pl.lit('Detected'))
 

@@ -6,7 +6,7 @@ steps:
   # both, and a gene that is not in the drug table, stays here. A sample whose genes are all biocide genes keeps one line with no gene.
   - action: polars_with_columns
     ui_label: "Antimicrobial resistance genes only"
-    description: "Genes that act only against biocides are left out. A sample with no gene left keeps one line marked 'no reported result'; samples with genes have no extra line any more."
+    description: "Genes that act only against biocides are left out; genes not in the drug table stay. A sample with no gene left keeps one line marked 'no reported result'; samples with genes have no extra line any more."
     comment: "True for a line that holds an antimicrobial resistance gene."
     named_exprs:
       _shown: (pl.col('gene').is_not_null() & (pl.col('gene_kind') != 'biocide')).fill_null(False)

@@ -8,7 +8,7 @@ steps:
   # are those of the reference table (config/references/amr_phenotypes/README.md); a biocide is never counted. A gene predicts resistance, it does not prove it.
   - action: polars_with_columns
     ui_label: "Count the categories and predict multidrug resistance"
-    description: "Each antimicrobial category of a sample is counted once (biocides not counted); sulfonamides and trimethoprim count only together, as one category (one of them alone counts for nothing). Three or more gives 'Yes', a prediction from genes with no susceptibility test (rule adapted from Magiorakos et al. 2012)."
+    description: "Each antimicrobial category of a sample counts once (biocides not); sulfonamides and trimethoprim count only together, as one. Three or more gives 'Yes', else 'No', also without a counting hit or a ResFinder result: 'No' does not mean susceptible. 'unknown[...]' is not counted, even where the CGE column names a drug. Predicted from genes, no susceptibility test (rule adapted from Magiorakos et al. 2012)."
     comment: "The number of detected hits of the sample with a note: no category for the hit, or for one of its drugs (non-detections and drugs that are not in the reference table; shown with the figure, not hidden)."
     named_exprs:
       hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
@@ -48,7 +48,7 @@ steps:
       predicted_mdr: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
   - action: polars_remove
     ui_label: "One line for each sample"
-    description: "Each sample keeps one line; the gene columns show its first hit only."
+    description: "Each sample keeps one line. Gene, drug, category, identity, overlap and the other hit columns show its first hit only; the category counts and the 'Yes' or 'No' are of all its hits."
     comment: "The line of the sample is only needed where no reported hit is left."
     predicates:
     - "pl.col('gene').is_null()"

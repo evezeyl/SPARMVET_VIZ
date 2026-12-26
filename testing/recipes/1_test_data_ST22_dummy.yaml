@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.22'
+  version: '1.23'
 
 # What is counted, in the words of the app, and the table that lists each one once.
 entity: {noun: sample, plural: samples, population: metadata_schema}
@@ -407,7 +407,7 @@ joins:
             n_samples: pl.len()
         - action: polars_with_columns
           ui_label: "Share with its 95% interval"
-          description: "The share of samples predicted 'Yes' is given with its 95% interval (Wilson), rounded to one decimal. The groups are in alphabetical order, not ranked."
+          description: "The share of all samples of the country that are predicted 'Yes' (samples with no ResFinder result included, as 'No'), with its 95% interval (Wilson); the bar text is rounded to one decimal. Countries in alphabetical order, not ranked."
           comment: "n: all samples of the country."
           named_exprs:
             group_n: pl.col('n_samples').sum().over('country')
@@ -450,7 +450,7 @@ joins:
             n_samples: pl.len()
         - action: polars_with_columns
           ui_label: "Share with its 95% interval"
-          description: "The share of samples predicted 'Yes' is given with its 95% interval (Wilson), rounded to one decimal. The groups are in alphabetical order, not ranked."
+          description: "The share of all samples of the source that are predicted 'Yes' (samples with no ResFinder result included, as 'No'), with its 95% interval (Wilson); the bar text is rounded to one decimal. Sources in alphabetical order, not ranked."
           comment: "n: all samples of the source."
           named_exprs:
             group_n: pl.col('n_samples').sum().over('source')
