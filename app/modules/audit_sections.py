@@ -14,7 +14,7 @@ A warning stands in the title of every box that holds it, and the style sheet sh
 Every sentence here is PROVISIONAL.
 
 # @deps
-# provides: class:AuditFolds, function:section, function:warning, function:step_marks, constant:STEP, constant:SAMPLES, constant:ORPHANS, constant:INVENTORY
+# provides: class:AuditFolds, function:section, function:warning, function:step_marks, constant:STEP, constant:SAMPLES, constant:ORPHANS
 # consumes: shiny (ui), app/modules/metadata_update.py (card_lines, SET_ASIDE)
 # consumed_by: app/src/server.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/src/www/audit_folds.js (sends `audit_fold`: {key, open}, the key is data-fold), app/tests/test_audit_sections.py
 # doc: .claude/design/spaces/HOME.md section 13, .claude/design/home_guardrails.md
@@ -31,7 +31,6 @@ from app.modules.metadata_update import SET_ASIDE, card_lines
 STEP = "step"                  # "Step being added"
 SAMPLES = "samples"
 ORPHANS = "orphans"            # "Steps that cannot be placed"
-INVENTORY = "inventory"        # the row conditions of the open figure
 ROW_STEPS = ("filter_row", "exclusion_row")
 
 

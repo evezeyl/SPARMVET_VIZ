@@ -111,8 +111,6 @@ from utils import display_names, portable_names
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller, memory_for
 from app.modules import tables_list
-from utils.filter_words import no_value_words, value_text
-from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
 from app.modules.orchestrator_helpers import accordion_open
@@ -120,7 +118,7 @@ from app.handlers.recipe_guide_handlers import define_recipe_guide_server
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
-from app.modules.audit_sections import INVENTORY, AuditFolds, section, warning
+from app.modules.audit_sections import AuditFolds
 from app.handlers.lineage_handlers import define_server as define_lineage_server
 from app.handlers.step_bar_handlers import define_step_bar_server
 from app.handlers.trial_handlers import define_trial_server
@@ -3525,8 +3523,6 @@ def define_server(input, output, session, *,
                         ui.output_ui("audit_nodes_header_ui"),
                         ui.output_ui("recipe_guide_link_ui"),     # "Read the recipe guide", above the recipe steps (item 638)
                         ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
-                        # PROP-2: effective filter summary (sidebar + T3 nodes)
-                        ui.output_ui("filter_inventory_ui"),
                         ui.output_ui("audit_nodes_tier3"),
                         class_="p-2 spv-scroll-flex",
                     ),
@@ -3607,70 +3603,6 @@ def define_server(input, output, session, *,
             ui.p("—", class_="text-muted p-3 text-center"),
             class_="sidebar-content p-0"
         )
-
-    # ── PROP-2: Filter Inventory Panel ────────────────────────────────────────
-    # The one-line summary of the audit steps (row conditions and exclusions) that reach the active plot, at the top of the right panel. The right panel lists audit steps only (D-1497): the
-    # exploration filters stay in the Filters panel on the left and are not listed here. Read-only, no state writes. Per-step tooltips carry full detail.
-
-    @output
-    @render.ui
-    def filter_inventory_ui():
-        _home_visits.get()     # drawn again when HOME returns from another user space, with the box as it is now (HOME-RETURN-STATE)
-        t3_nodes: list[dict] = []
-        if home_state is not None:
-            active_sub = home_state.get().get("active_plot_subtab", "")
-            t3_nodes = [n for n in _audit_nodes_for(active_sub) if n.get("node_type") in ("filter_row", "exclusion_row")]
-
-        if not t3_nodes:
-            return ui.div()
-
-        _OP = {"eq": "=", "ne": "≠", "gt": ">", "ge": "≥",
-               "lt": "<", "le": "≤", "in": "∈", "not_in": "∉", "between": "↔"}
-
-        def _fmt_val(v) -> str:
-            if isinstance(v, (list, tuple)):
-                items = [value_text(x) for x in v]
-                suffix = f", +{len(items) - 3}" if len(items) > 3 else ""
-                return "{" + ", ".join(items[:3]) + suffix + "}"
-            s = value_text(v)
-            return s if len(s) <= 24 else s[:24] + "…"
-
-        _ROW = (
-            "display:flex;align-items:center;gap:4px;"
-            "font-size:0.75rem;padding:1px 4px;"
-        )
-        _BADGE_T3 = (
-            "font-size:0.65rem;padding:0 3px;border-radius:3px;"
-            "background:#e6f7f5;color:#0b6358;margin-left:auto;white-space:nowrap;"
-        )
-        _MONO = (
-            "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"
-            "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-        )
-
-        rows: list = []
-        for n in t3_nodes:
-            nt  = n.get("node_type", "")
-            p   = n.get("params", {})
-            col = p.get("column", "?")
-            op  = _OP.get(p.get("op", "eq"), p.get("op", "eq"))
-            val = _fmt_val(p.get("value", ""))
-            icon   = "🚫" if nt == "exclusion_row" else "🔍"
-            pk_pfx = "⚠️" if n.get("primary_key_warning") else ""
-            reason = (n.get("reason") or "").strip() or "no reason yet"
-            written_at = _place_words_of(n.get("place") or "")      # the place the step is written at, never a fixed "T3" (walk W2)
-            rows.append(ui.tooltip(
-                ui.div(
-                    ui.span(f"{pk_pfx}{icon} {col} {op} {val} · {no_value_words(na_of(p), col)}", style=_MONO),
-                    ui.span(written_at or "audit", style=_BADGE_T3),
-                    style=_ROW,
-                ),
-                f"Audit step at {written_at or 'an unknown place'} | {col} {op} {val} | {no_value_words(na_of(p), col)} | Reason: {reason}",
-                placement="left",
-            ))
-
-        key_warning = [warning("A condition acts on the primary key")] if any(n.get("primary_key_warning") for n in t3_nodes) else []
-        return section(audit_folds, INVENTORY, "Audit steps: row conditions", *rows, count=len(rows), warnings=key_warning)
 
     _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
 
