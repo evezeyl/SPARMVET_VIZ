@@ -2,7 +2,7 @@
 
 Status: written 2026-11-16 by task DECISION-RULES-1 from the ledger of the review session (`tmpAI/panel/adr/ledger.md`, git-ignored, updated 2026-11-15 23:30) plus her decisions of the agent channel from M139 to M154 of 2026-11-16. **The PATH of this file (`.claude/knowledge/decision_ledger.md`) was proposed (M150 point 5 gave it only as an example) and Eve kept it on 2026-11-16: "8. both defaults." (`D-0158`).**
 
-**Old files:** some lines name files under `.claude/outdated/`. That folder is deleted (`D-2001`); git history is the only archive. Read such a file with `git show 1582817ac:<path>`.
+**Old files:** some lines name files under `.claude/outdated/`. That folder is deleted (`D-2001`); git history is the only archive. Read such a file with `git show 1582817ac:<path>`. A path `tmpAI/X` that is not on disk is read with `git show 1582817ac:.claude/outdated/design/studies/scratch_records_2026-11/X`.
 
 ## What this file is
 
