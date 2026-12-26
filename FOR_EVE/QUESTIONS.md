@@ -1718,3 +1718,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **678 (2026-12-26) The guide in BLUEPRINT goes out of date (question 112).** Her answer: A, a button "Read the guide again". A good way of working with the guide is still needed; how the guide will work is not settled and is hard to judge without trying it herself. READING, flagged: the button is built; the way of working with the guide is provisional until she has tried it in the app.
 
 **679 (2026-12-26) Where "Start a new session" stands (question 116).** Her answer: A, the button is also in the Session panel while a session is open.
+
+**680 (2026-12-26) A figure whose table has no row (question 117).** Her answer: A, the sentence that there is nothing to draw stands at every figure with no row, the empty axes stay. READING, flagged: whether an exported figure carries the sentence too was not answered; asked separately.
