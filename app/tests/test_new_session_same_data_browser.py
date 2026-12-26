@@ -110,6 +110,9 @@ def test_the_note_of_a_restored_session_goes_when_the_view_is_on_a_session_witho
         page.locator("#session_list_new").click()
         page.wait_for_selector("#home_groups_nav .nav-link, #home_mode input[value=audit]:checked", timeout=180_000)
         _no_note(page)
+
+        _session_panel_restore(page, a)      # back to the restored one with no new save: its step is applied again and the band says so
+        expect(page.locator("body")).to_contain_text(APPLIED, timeout=120_000)
     finally:
         for p in list(sm.root.glob("s_*")):
             shutil.rmtree(p)

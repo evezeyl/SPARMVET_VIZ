@@ -371,8 +371,11 @@ def define_data_import_server(input, output, session, *,
             for i, entry in enumerate(pending)
         ]
 
-    def _session_words(recipe_id: str) -> str:
-        """What the upload means for the session, as far as it is true now (PROVISIONAL words): where several sessions hold these data the app opens none and makes none (item 633)."""
+    def _session_words(recipe_id: str, stays: bool) -> str:
+        """What the upload means for the session, as far as it is true now (PROVISIONAL words). `stays`: the view is on a session and the main data do not change (a metadata update, D-0713,
+        or a file of the same bytes): no session is made. Where several sessions hold the new data the app opens none and makes none (item 633)."""
+        if stays:
+            return "The session stays the same one; no new session is made."
         if (session_manager is not None and getattr(session_manager, "writable", False) and not orchestrator.wants_new_session(recipe_id)
                 and several_hold_the_data(session_manager, orchestrator, recipe_id)):
             return "Several sessions already hold this data, so none is opened and none is made: continue one, or start a new one, in the list of sessions."
@@ -420,10 +423,11 @@ def define_data_import_server(input, output, session, *,
         ))
 
     @_notify.as_one_result
-    def _finish(pending: list, candidates: list, verdicts: list | None) -> None:
+    def _finish(pending: list, candidates: list, verdicts: list | None, *, other_data: bool = False) -> None:
         """Keep the files and make the view read them (the old Apply after the check); a refusal or a copy that cannot be made leaves everything as it was."""
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         anchor_dir = bootloader.get_app_folder("tables")
+        stays = not other_data and bool(home_state is not None and home_state.get().get("session_id"))      # asked before the Apply when the main data change (`other_data`)
 
         # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
         # W4a (D-1034): an accepted file is COPIED into the view's intake folder and this view reads it from there; HOME's sync copies it into the session's own folder. The recipe's
@@ -466,7 +470,7 @@ def define_data_import_server(input, output, session, *,
                  f"The copy of {', '.join(repr(n) for n in gone)} is still gone, so what reads it stays empty. Upload the same file again.")
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. {plots} {names}. "
-            f"{_session_words(data_analysis_recipe_id)}" + ("".join(" ⚠️ " + w for w in warnings)),
+            f"{_session_words(data_analysis_recipe_id, stays)}" + ("".join(" ⚠️ " + w for w in warnings)),
             type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
@@ -521,4 +525,4 @@ def define_data_import_server(input, output, session, *,
             _notify(f"⚠️ {refusal}", type="warning", duration=10)
             return
         # checked again: the files are the user's, the recipe may have changed while the dialog was open
-        _finish(asked["pending"], asked["candidates"], None)
+        _finish(asked["pending"], asked["candidates"], None, other_data=True)

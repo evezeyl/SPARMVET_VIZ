@@ -2463,6 +2463,8 @@ def define_server(input, output, session, *,
         n = len({node.get("id") for node in place_nodes(leaving)})
         # the seed pins (`plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
         after = _steps_swap(after, {**cur, "audit_pipeline": leaving}, _steps_set_aside, prev_key, new_key, n)
+        # the save that was restored belongs to the session left: kept, a later Continue of that session would be taken for no restore and the band would not say its steps are applied
+        after = {**after, "t3_ghost_file": None, "t3_ghost_saved_at": None}
         return after, n, prev_recipe
 
     def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str, *, same_data: bool = False) -> None:
