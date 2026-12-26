@@ -1316,17 +1316,17 @@
      "pictures": {
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "00e949b7d3a6dd2bd4d49bb92c2c818a749486bcab4a4b1074f0e21d9cc8020e",
+       "rgba_sha256": "0aee6835880392bc3a16fefd33f077f07cc59bfcd61013340beefc8514d93588",
        "width": 960
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "89e303a3b1f0e1f5aaab0accb1617d7d737e36bcc86c13bc7a35f7fe13bee594",
+       "rgba_sha256": "82e0758e31de1a31f95a81138d3c4d320b44ddbdc22b32cdb21ef798937ddf2f",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "4a056fbfe5baf598e69afa2799be08579a625d156dbcca08c77d0623c82549cf",
+       "rgba_sha256": "90cd7681f0ff781c768d593ffb57f8721100ff123f2907588f8b05f8db7eaefb",
        "width": 960
       }
      }
@@ -1335,17 +1335,17 @@
      "pictures": {
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "00e949b7d3a6dd2bd4d49bb92c2c818a749486bcab4a4b1074f0e21d9cc8020e",
+       "rgba_sha256": "0aee6835880392bc3a16fefd33f077f07cc59bfcd61013340beefc8514d93588",
        "width": 960
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "89e303a3b1f0e1f5aaab0accb1617d7d737e36bcc86c13bc7a35f7fe13bee594",
+       "rgba_sha256": "82e0758e31de1a31f95a81138d3c4d320b44ddbdc22b32cdb21ef798937ddf2f",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "342ebf526af318124ac81ec3d56dc2239426d7f5f6d3d0361e9f21ffdc27eae3",
+       "rgba_sha256": "e19febc0e9bde2169d3b4ad62f9005819aa3144d6a4fd576bb19207321013ee1",
        "width": 960
       }
      }
@@ -1354,17 +1354,17 @@
      "pictures": {
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "b116e95795e0fafcd19257215bdb1444bdcf3c2d010ea32a0a1f7b956c5bd44a",
+       "rgba_sha256": "a6add3bdc87512367616432ac98ebf82f2cdca7005d7b8b2095875750eb19c65",
        "width": 960
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "77816ead4bc33fd7e603ab74d0d16b62aebbbd700aea6082a9ca8ccd74be40ea",
+       "rgba_sha256": "d3cb40250cabd52f08dfc713d6d65b84e6405754730b292f6ef2c5148735adad",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "3407165faaa471a52c3b98b89ca1c0a5ed0705d57b2e9f1e8ce4e66c3311270a",
+       "rgba_sha256": "51fcb042db96645ce8ab3cc5c90b90b9f46c21f1d90ec717703cc359ebde7d0e",
        "width": 960
       }
      }

@@ -2337,7 +2337,7 @@
        "countable:String"
       ],
       "rows": 113,
-      "sha256": "209bd70b7552fca32c1500c633494f3933950674012323872e74f1bbcd3cd2ad"
+      "sha256": "b44e8a676490625d22294b87ff8889987e04d39a0835fd4b37e60bbe132c6e06"
      },
      "ST22_Anchor": {
       "columns": [
@@ -2509,7 +2509,7 @@
        "predicted_mdr:String"
       ],
       "rows": 42,
-      "sha256": "64ae67d8bfb9ba5de32b6342df7626bfdb70aca60542ce44616571a94acce2f1"
+      "sha256": "c225130ad18848478c162b2431ce4ce2efef05504780fd1f4c64da92ae570ef7"
      },
      "plasmid_counts": {
       "columns": [
