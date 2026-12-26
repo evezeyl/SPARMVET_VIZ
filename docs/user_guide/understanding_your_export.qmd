@@ -71,6 +71,8 @@ These are **fingerprints** — mathematical summaries of a file, a set of files,
 
 A figure can leave rows of its table out: a value is empty, or lies outside the axis limits the recipe sets. The report then says so under the figure, with the number of rows and the cause, for example "3 of 20 rows not drawn: outside the axis limits you set. Check the limits in the recipe." A group that is left out whole is named, with its panel when the figure has panels. If the app cannot count the rows, the figure is still saved, the report says so under it, and `effective_run.yaml` holds the reason. A figure with no such sentence leaves no row out. When the recipe tells a layer to ignore missing values (`na_rm: true`), there is no sentence under the figure; the Methods section names the layer instead. The screen does not show these sentences yet.
 
+A figure whose table has no row at all says "This table has no row, so there is nothing to draw.": on the screen under the figure, in the exported picture below the drawing, and in the report. After an audit step it also says that the step left no row. The picture names the step by its column and place only, so that no names of samples travel in it; the report holds the step in full.
+
 ## The fingerprint analogy
 
 Think of a fingerprint as a seal on a letter. If you open the letter and change even one word, then reseal it, a careful reader can tell the seal is different — even if the letter looks the same at a glance.

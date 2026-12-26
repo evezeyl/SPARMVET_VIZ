@@ -7,7 +7,9 @@ The real download generator runs headless, as in `test_export_rows_line.py`.
 # consumes: app/handlers/export_handlers.py, app/shared/plot_rows_line.py, libs/viz_factory/src/viz_factory/checked_plot.py
 # @end_deps
 """
+import contextlib
 import io
+import zipfile
 
 import matplotlib
 import pytest
@@ -15,6 +17,10 @@ import pytest
 matplotlib.use("Agg")
 
 from app.handlers import export_handlers
+from app.tests.audit_export_harness import FLAGS, audit_kwargs
+from app.tests.plot_table_world import KEEP_FROM_2, Tier3World
+from app.tests.test_empty_table_draws import _step
+from app.tests.test_export_download_path import _download_function, _run
 from app.tests.test_export_rows_line import POINTS, _export
 from utils.table_keys import clear_data_analysis_recipe_cache
 from viz_factory.checked_plot import with_sentence_below
@@ -77,3 +83,18 @@ def test_the_sentence_stands_below_the_drawing_and_leaves_the_plot_it_came_from(
     buffer = io.StringIO()
     with_line.save(buffer, format="svg", verbose=False, width=4, height=4)
     assert "nothing to draw" in _texts(buffer.getvalue()).replace("  ", " ")
+
+
+def test_after_an_audit_step_took_every_row_the_picture_names_it_by_column_and_the_report_in_full(tmp_path, monkeypatch):
+    with contextlib.redirect_stdout(io.StringIO()):
+        world = Tier3World(tmp_path, tier2=(KEEP_FROM_2,))
+        clear_data_analysis_recipe_cache()
+        view = world.orch.compute_data_analysis_recipe_keys("tiny")
+        made = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, extra_values=SVG, **audit_kwargs(world, [_step(9)])))
+    z = zipfile.ZipFile(io.BytesIO(made[0]))
+    svg = next(z.read(n).decode() for n in z.namelist() if n.endswith("p_plain.svg"))
+    words = " ".join(_texts(svg).split())
+    assert "nothing to draw" in words and "on the column score" in words, words
+    assert "After the audit step \"" not in words and "9" not in words.split("nothing to draw")[1], words
+    report = " ".join(z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode().split()).replace("\\", "")
+    assert 'After the audit step "' in report and "no row is left" in report

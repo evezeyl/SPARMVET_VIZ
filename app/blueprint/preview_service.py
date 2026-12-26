@@ -129,6 +129,7 @@ class Drawn:
     plot_id: str
     figure: Any
     warnings: tuple = ()
+    lines: tuple = ()      # the sentences to write under the figure (a table with no row)
 
 
 class _Refused(Exception):
@@ -468,8 +469,9 @@ class PreviewService:
             place = self.place_of_plot(loaded.raw, plot_id)
             lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
             found: list = []
-            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found)
-            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found))
+            under: list = []
+            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found, lines_to=under)
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found), tuple(under))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
 

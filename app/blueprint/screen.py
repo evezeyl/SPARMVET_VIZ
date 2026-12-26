@@ -1089,7 +1089,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
-        return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))
+        return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)))
 
     @reactive.effect
     @reactive.event(input.show_recipe)
