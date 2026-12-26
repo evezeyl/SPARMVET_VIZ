@@ -107,7 +107,7 @@ def handle_coord_equal(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "xlim": {"widget": "string", "label": "X limits as [min, max]"},
         "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
-    "description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing.",
+    "description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing. A zoom (xlim, ylim) works here on a plain axis only: on a transformed axis it is refused; write the transformation on the scale and the zoom in plotnine_coord_cartesian.",
     "yaml_example": "layers:\n  - name: plotnine_coord_trans\n    params:\n      x: log10",
 })
 def handle_coord_trans(p: ggplot, spec: Dict[str, Any]) -> ggplot:

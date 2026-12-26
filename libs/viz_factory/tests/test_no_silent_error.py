@@ -199,7 +199,7 @@ def test_the_yaml_example_of_the_component_renders_and_draws(name):
     if any(layer["name"] == "plotnine_geom_bar" for layer in layers):
         mapping = {"x": "g", "fill": "g"}
     if only_geom_text:
-        mapping["label"] = "g"
+        mapping = {"x": "x", "y": "y", "color": "g", "label": "g"}   # a text has no fill: the app refuses one
     VizFactory().render(DF, {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}, "p").draw()
 
 
