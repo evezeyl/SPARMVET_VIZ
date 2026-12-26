@@ -79,42 +79,42 @@ def test_the_names_are_the_groups_that_are_grey_in_the_figure(df, spec):
     grey = grey_names(marks)
     assert grey, "the case must have grey groups"
     assert len(said) == 1, said
-    assert f"own: {len(grey)}. Their name{'s' if len(grey) > 1 else ''}: {quoted(grey[:5])}" in said[0], said[0]
+    assert f"Grey, with no colour of their own: {quoted(grey[:5])}" in said[0] and f"{len(grey)} of its " in said[0], said[0]
 
 
 def test_more_than_five_names_are_cut_and_the_rest_counted():
     marks, said = draw(table(names(12)), bars(palette="three"))
     assert len(grey_names(marks)) == 9
-    assert f"Their names: {quoted(names(12)[3:8])} and 4 more. " in said[0]
+    assert f"of their own: {quoted(names(12)[3:8])} and 4 more. " in said[0]
 
 
 def test_the_names_are_those_of_the_legend():
     labelled = manual(["red"], labels={"t00": "First", "t01": "Second type", "t02": "Third"})
-    assert "Their names: 'Second type', 'Third'." in draw(table(names(3)), bars("fill", labelled))[1][0]
+    assert "of their own: 'Second type', 'Third'." in draw(table(names(3)), bars("fill", labelled))[1][0]
 
 
 def test_a_list_by_name_says_so():
     said = draw(table(names(3)), bars("fill", manual({"t00": "red"})))[1][0]
-    assert "gives colours by name and names none for some of the 3 groups of the column 'g'." in said
+    assert "gives colours by name and names none for 2 of its 3 groups." in said
 
 
 def test_the_rows_with_no_value_are_said_to_have_the_same_grey_only_when_there_are_some():
     with_missing = draw(table(names(5) + [None]), bars(palette="three"))[1][0]
     assert "The rows with no value in 'g' are drawn in the same grey." in with_missing
-    assert "Their names: 't03', 't04'." in with_missing, "a missing value is not a group"
+    assert "of their own: 't03', 't04'." in with_missing, "a missing value is not a group"
     assert "no value in 'g'" not in draw(table(names(5)), bars(palette="three"))[1][0]
 
 
 def test_another_colour_for_a_missing_value_is_named_as_it_is_written():
     said = draw(table(names(3)), bars("fill", manual(["red"], na_value="black")))[1][0]
-    assert "drawn in black, the colour of a missing value" in said and "grey" not in said
+    assert "Drawn in black, with no colour of their own" in said and "Black is also the colour of a missing value" in said and "grey" not in said.lower()
 
 
 def test_a_scale_that_keeps_the_place_of_an_absent_category_counts_the_groups_the_figure_has():
     df = table(names(5)[1:]).with_columns(pl.col("g").cast(pl.Enum(names(5))))
     marks, said = draw(df, bars("fill", manual(["red", "blue", "green"], drop=False)))
     assert grey_names(marks) == ["t03", "t04"]
-    assert "has 3 colours and the column 'g' has 4 groups. Groups with no colour of their own: 2. Their names: 't03', 't04'." in said[0]
+    assert "of their own: 't03', 't04'. Column 'g': 2 of its 4 groups, because " in said[0] and "has 3 colours." in said[0]
 
 
 @pytest.mark.parametrize("spec", [
@@ -152,12 +152,12 @@ def test_a_palette_is_not_named_when_the_plot_draws_a_scale_of_its_own(layer):
     """The palette of plot_defaults is not the list that is drawn: the sentence names the fill scale."""
     plot = VizFactory(palette_registry=THREE).render(table(names(12)), {"plot_defaults": {"palette": "three"}, "plots": {"p": bars("fill", layer)}}, "p")
     said = [warning.problem for warning in plot_warnings(plot) if "no colour of their own" in warning.problem]
-    assert len(said) == 1 and "Plot 'p': the fill scale " in said[0] and "'three'" not in said[0], said
+    assert len(said) == 1 and "the fill scale " in said[0] and "'three'" not in said[0], said
 
 
 def test_a_palette_is_named_when_the_app_added_its_scale():
     _marks, said = draw(table(names(7)), bars(palette="three"))
-    assert "the palette 'three' has 3 colours" in said[0]
+    assert "because the palette 'three' has 3 colours." in said[0]
 
 
 def test_names_with_commas_and_apostrophes_stay_apart_and_a_long_name_is_shortened():
@@ -165,3 +165,9 @@ def test_names_with_commas_and_apostrophes_stay_apart_and_a_long_name_is_shorten
     _marks, said = draw(table(odd), bars(palette="three"))
     assert """'b, c', "d's e", '""" + "f" * 57 + "...'." in said[0], said
     assert "f" * 58 not in said[0]
+
+
+def test_the_groups_are_named_before_anything_else():
+    """The Alerts panel of HOME shows the first lines: the figure and the grey groups stand there, the reason comes after."""
+    _marks, said = draw(table(names(5)), bars(palette="three"))
+    assert said[0].startswith("Plot 'p': Grey, with no colour of their own: 't03', 't04'. "), said[0]

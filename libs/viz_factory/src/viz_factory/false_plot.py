@@ -300,22 +300,24 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
     names = ", ".join(_name_in_marks(labels.get(value, value)) for value in without[:5]) + (f" and {len(without) - 5:,} more" if len(without) > 5 else "")
     what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {look} scale"
     colours = None if kept is not None else trial.palette(len(limits))   # every place of the scale; `shown`: the groups the data has
-    if isinstance(colours, dict):
-        head = f"{what} gives colours by name and names none for some of the {len(shown)} groups of the column '{column}'."
-    else:
-        have = kept[1] if kept is not None else sum(colour is not None for colour in list(colours)[:len(limits)])
-        head = f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {len(shown)} groups."
     one = len(without) == 1
     na = scale.na_value
     hidden = na is None or str(na).lower() == "none"
     colour = None if hidden else "grey" if str(na).lower() == "#7f7f7f" else str(na)
+    # What matters first (which groups, then the column): the Alerts panel of HOME shows only the first lines without scrolling.
+    first = "Not visible" if hidden else colour.capitalize() if colour == "grey" else f"Drawn in {colour}"
+    text = f"{first}, with no colour of their own: {names}. "
+    if isinstance(colours, dict):
+        text += f"Column '{column}': {what} gives colours by name and names none for {len(without)} of its {len(shown)} groups."
+    else:
+        have = kept[1] if kept is not None else sum(colour is not None for colour in list(colours)[:len(limits)])
+        text += f"Column '{column}': {len(without)} of its {len(shown)} groups, because {what} has {have} colour{'' if have == 1 else 's'}."
     if kept is not None:
-        head += " The colours are those of the original figure."
-    text = f"{head} Groups with no colour of their own: {len(without)}. Their name{'' if one else 's'}: {names}. "
+        text += " The colours are those of the original figure."
     if hidden:
-        return text + ("It is not visible." if one else "They are not visible.")
-    text += (f"It is drawn in {colour}, the colour of a missing value." if one else
-             f"They are all drawn in {colour}, the colour of a missing value, so colour does not tell them apart.")
+        return text
+    text += (f" {colour.capitalize()} is also the colour of a missing value." if one else
+             f" {colour.capitalize()} is also the colour of a missing value, and colour does not tell these groups apart.")
     if values.isna().any():
         text += f" The rows with no value in '{column}' are drawn in the same {colour}."
     return text
