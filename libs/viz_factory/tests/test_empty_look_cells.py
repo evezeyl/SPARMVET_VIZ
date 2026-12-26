@@ -89,9 +89,53 @@ def test_a_shape_that_keeps_what_it_says_without_a_width_is_drawn(geom, mapping)
     draw(holed("num", GROUP_A), {**mapping, "size": "num"}, layer(geom, color="black"))
 
 
-def test_a_value_that_the_scale_gives_no_size_is_named_as_the_cause():
-    said = refusal(TABLE, {**BOX, "size": "cat"}, layer("geom_boxplot"), layer("scale_size_manual", values={"p": 1.0, "q": 2.0}))
+@pytest.mark.parametrize("geom, mapping", [("geom_boxplot", BOX), ("geom_violin", BOX), ("geom_crossbar", CROSSBAR)])
+def test_a_value_that_the_scale_gives_no_size_is_named_as_the_cause(geom, mapping):
+    said = refusal(TABLE, {**mapping, "size": "cat"}, layer(geom), layer("scale_size_discrete", limits=["q", "r"]))
     assert "the scale of size gives no size to some values of 'cat'" in said
+
+
+# a scale that names marks says itself what it lacks; one of the two speaks, never both and never none
+SPEAKERS = [("shape", "geom_point", POINT, ["o", "s", "^"]), ("linetype", "geom_line", POINT, ["solid", "dashed", "dotted"]),
+            ("linetype", "geom_boxplot", BOX, ["solid", "dashed", "dotted"]), ("linetype", "geom_crossbar", CROSSBAR, ["solid", "dashed", "dotted"]),
+            ("size", "geom_point", POINT, [1.0, 2.0, 3.0]), ("size", "geom_boxplot", BOX, [1.0, 2.0, 3.0]), ("size", "geom_violin", BOX, [1.0, 2.0, 3.0]),
+            ("size", "geom_crossbar", CROSSBAR, [1.0, 2.0, 3.0]), ("alpha", "geom_point", POINT, [0.3, 0.6, 1.0]), ("alpha", "geom_boxplot", BOX, [0.3, 0.6, 1.0])]
+NAMING = {"by-name": lambda marks: {"values": dict(zip("pqr", marks))}, "a-list": lambda marks: {"values": marks}, "a-long-list": lambda marks: {"values": marks + marks[:1]},
+          "a-short-list": lambda marks: {"values": marks[:2]}, "by-name-with-limits": lambda marks: {"values": marks, "limits": ["p", "q", "r"]},
+          "one-name-less": lambda marks: {"values": dict(zip("pq", marks))}}
+
+
+@pytest.mark.parametrize("given", list(NAMING))
+@pytest.mark.parametrize("look, geom, mapping, marks", SPEAKERS, ids=[f"{c[1]}-{c[0]}" for c in SPEAKERS])
+def test_a_scale_that_names_marks_says_what_it_lacks_or_shows_the_empty_cells(look, geom, mapping, marks, given):
+    params, table, mapped = NAMING[given](marks), holed("cat", GROUP_A), {**mapping, look: "cat"}
+    scale = f"scale_{look}_manual"
+    if not (geom == "geom_line" and look == "size"):
+        try:
+            draw(table, mapped, layer(geom), layer(scale, **params))
+        except VisualizationError as error:
+            said = str(error)
+            assert f"the {look} scale " in said and "it has no value in" not in said, said
+            assert ("'r'" in said) if given == "one-name-less" else "na_value" in said, said   # a value with no name may be told first, on its own
+        else:
+            assert given == "by-name-with-limits" and geom in ("geom_point",), "a figure with an empty cell and no mark for it is refused"
+    if given == "one-name-less":
+        params = {"values": dict(zip("pqr", marks))}
+    draw(table, mapped, layer(geom), layer(scale, **params, na_value=marks[0]))   # the remedy, followed
+
+
+UNNAMING = [("discrete", {}), ("discrete", {"limits": ["q", "r"]}), ("discrete", {"breaks": ["q"]})]
+
+
+@pytest.mark.parametrize("kind, params", UNNAMING, ids=["plain", "limits", "breaks"])
+@pytest.mark.parametrize("look, geom, mapping, marks", SPEAKERS, ids=[f"{c[1]}-{c[0]}" for c in SPEAKERS])
+def test_a_scale_that_names_no_marks_leaves_the_words_about_the_empty_cells(look, geom, mapping, marks, kind, params):
+    table, mapped, scale = holed("cat", GROUP_A), {**mapping, look: "cat"}, f"scale_{look}_{kind}"
+    try:
+        draw(table, mapped, layer(geom), layer(scale, **params))
+    except VisualizationError as error:
+        assert "it has no value in 4 of 12 rows" in str(error), str(error)
+    draw(table, mapped, layer(geom), layer(scale, **params, na_value=marks[0]))   # the remedy, followed
 
 
 def test_a_failure_that_the_empty_cells_do_not_cause_is_not_blamed_on_them():

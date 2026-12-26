@@ -121,7 +121,11 @@ def unshown_in(plot, mapping: dict) -> list:
 
 
 class FalsePlot(Refused):
-    """The plot can be drawn, and would show something the data does not say."""
+    """The plot can be drawn, and would show something the data does not say. `empty_look`: the look whose empty cells the words name."""
+
+    def __init__(self, what: str, fix: str, *, empty_look: Optional[str] = None, **named):
+        self.empty_look = empty_look
+        super().__init__(what, fix, **named)
 
 
 COLOUR_ROLES = ("color", "fill")   # aes() writes `colour` as `color`
@@ -857,7 +861,7 @@ class Watch:
             if not lay.data.loc[drawn, "size"].isna().any():
                 continue
             if table[column].isna().any():
-                raise FalsePlot(*empty_look_words(table, dict(lay.mapping), "size"), layer_index=index)
+                raise FalsePlot(*empty_look_words(table, dict(lay.mapping), "size"), layer_index=index, empty_look="size")
             raise FalsePlot(f"the scale of size gives no size to some values of '{column}': these shapes cannot be drawn correctly",
                             "name every value in the scale of size, or take size out of the mapping of the plot", layer_index=index)
 

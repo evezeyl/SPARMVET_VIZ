@@ -231,7 +231,7 @@ WAYS = [
      lambda case, found: [(case.changed(table={**case.table, found[1]: [1.0 if value is None else value for value in case.table[found[1]]]}), DRAWN)]),
     (r"take size out of the mapping of the plot", lambda case, found: [(without_role(case, "size"), DRAWN)]),
     (r"name every value in the scale of size",
-     lambda case, found: [(case.changed(layers=[case.layers[0], layer("scale_size_manual", values={value: 1.0 for value in case.table[case.mapping["size"]]})]), DRAWN)]),
+     lambda case, found: [(case.changed(layers=[case.layers[0], layer("scale_size_discrete", limits=sorted(set(case.table[case.mapping["size"]])))]), DRAWN)]),
 ]
 
 
@@ -582,7 +582,7 @@ SIZE_GROUPS = {"g": list("aabbcc"), "y": [1.0, 2, 3, 4, 5, 6], "lo": [0.0] * 6, 
 EMPTY_SIZES = [
     (Case({**SIZE_GROUPS, "w": [None, None, 1.0, 1.0, 2.0, 2.0]}, {"x": "g", "y": "y", "ymin": "lo", "ymax": "hi", "size": "w"}, layer("geom_crossbar")),
      "write na_value in the scale of size"),
-    (Case({**SIZE_GROUPS, "w": list("ppqqrr")}, {"x": "g", "y": "y", "size": "w"}, layer("geom_boxplot"), layer("scale_size_manual", values={"p": 1.0, "q": 2.0})),
+    (Case({**SIZE_GROUPS, "w": list("ppqqrr")}, {"x": "g", "y": "y", "size": "w"}, layer("geom_boxplot"), layer("scale_size_discrete", limits=["p", "q"])),
      "name every value in the scale of size"),
 ]
 
