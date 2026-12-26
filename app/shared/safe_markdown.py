@@ -82,6 +82,31 @@ _MARKED_BLOCKS = ("paragraph_open", "heading_open", "tr_open", "list_item_open",
 MARK_CLASS = "spv-guide-here"
 
 
+_LINES, _SPANS = "lines", "mark_spans"
+
+
+def _backticks(state, silent: bool) -> bool:
+    """markdown-it's rule for a code span, which also notes how many line breaks the span holds: they are turned into spaces, so they could not be counted later."""
+    from markdown_it.rules_inline import backtick
+
+    start, before = state.pos, len(state.tokens)
+    done = backtick(state, silent)
+    if done and not silent and len(state.tokens) > before and state.tokens[-1].type == "code_inline":
+        state.tokens[-1].meta = {_LINES: state.src[start:state.pos].count("\n")}
+    return done
+
+
+def _code_inline(renderer, tokens, index, options, env) -> str:
+    """A code span as markdown-it writes it, with the marked parts in `<mark>`; every piece of the text is escaped."""
+    from markdown_it.common.utils import escapeHtml
+
+    token, done, out = tokens[index], 0, []
+    for first, last in token.meta.get(_SPANS, []):
+        out += [escapeHtml(token.content[done:first]), "<mark>", escapeHtml(token.content[first:last]), "</mark>"]
+        done = last
+    return f"<code{renderer.renderAttrs(token)}>{''.join(out)}{escapeHtml(token.content[done:])}</code>"
+
+
 def _mark_line(state) -> None:
     """Frames the smallest block of the text that holds line `env["mark"][0]` (from 1) and marks the word `env["mark"][1]` where that line says it. Only a class and `<mark>` elements are
     added, from constants: nothing of the text becomes markup."""
@@ -103,11 +128,18 @@ def _mark_line(state) -> None:
             break
         if token.type != "inline" or not token.map or not token.children:
             continue
+        seen = sum(1 if child.type in ("softbreak", "hardbreak") else child.meta.get(_LINES, 0) for child in token.children)
+        if seen != token.content.count("\n"):
+            continue      # a line break inside something that is not counted (a link title): the line of a word is not known, so no word is marked (the frame stays)
         at, out = token.map[0], []
         for child in token.children:
             if child.type in ("softbreak", "hardbreak"):
                 at += 1
+            lines = child.meta.get(_LINES, 0)
+            if child.type == "code_inline" and not lines and at == line:
+                child.meta[_SPANS] = word_spans(child.content, word)
             spans = word_spans(child.content, word) if child.type == "text" and at == line else []
+            at += lines
             if not spans:
                 out.append(child)
                 continue
@@ -131,6 +163,8 @@ def _make_renderer() -> Callable[..., str]:
     parser = MarkdownIt("commonmark", {"linkify": True, "html": False})
     parser.enable(["table", "linkify", "strikethrough"])
     parser.core.ruler.push("pictures_as_links", _pictures_as_links)
+    parser.inline.ruler.at("backticks", _backticks)
+    parser.add_render_rule("code_inline", _code_inline)
     parser.core.ruler.push("mark_line", _mark_line)      # last: it reads the text as it will be shown
     try:
         from mdit_py_plugins.tasklists import tasklists_plugin

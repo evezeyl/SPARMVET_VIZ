@@ -889,7 +889,15 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def show_text_tab() -> None:
         bring(f"#{ns('text_body')} :is(pre, textarea)")
 
-    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op, text_opened=show_text_tab)
+    map_asked: reactive.Value[int] = reactive.Value(0)      # a press of the map's "Show in the recipe text": the list is drawn again with the file it asks for
+
+    def show_map_text() -> None:
+        with reactive.isolate():
+            count = map_asked.get()
+        map_asked.set(count + 1)
+        show_text_tab()
+
+    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op, text_opened=show_map_text)
 
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
@@ -1037,6 +1045,12 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         ui.update_navs("centre_tab", selected="Recipe text")
         show_text_tab()
 
+
+    @reactive.effect
+    @reactive.event(input.text_file)
+    def _keep_text_file():
+        text_wanted.set(input.text_file())
+
     @render.ui
     def text_files():
         rev.get()
@@ -1044,7 +1058,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None:
             return ui.div()
         names = [n for n, _ in m.files()]
-        wanted = text_wanted.get()
+        map_asked.get()
+        with reactive.isolate():      # the user's own choice of a file is kept, and is no reason to draw the list again (the list would lose the focus)
+            wanted = text_wanted.get()
         return ui.input_select("text_file", "File", choices=names, selected=wanted if wanted in names else (names[0] if names else None), width="320px")
 
     @render.ui
