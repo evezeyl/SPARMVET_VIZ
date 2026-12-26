@@ -12,7 +12,7 @@ figures lose their caption and remarks in the app and in the export.
 # @deps
 # provides: class:FigureNotes, function:figure_notes, function:figure_audit_line, function:step_lines, function:notes_file_text, function:notes_block, function:facts_block, function:plot_entry_of
 # consumes: app/modules/audit_steps_table.py (readme_line: the one wording of an audit step), app/modules/removal_facts.py (FigureFacts), app/modules/incomplete_removal.py (ROW_STEP_TYPES), libs/utils/src/utils/entity_words.py (EntityWords)
-# consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/tests/test_figure_notes.py, app/tests/test_figure_notes_browser.py
+# consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/tests/test_figure_notes.py, app/tests/test_figure_notes_browser.py, app/tests/test_figure_lines.py
 # doc: .claude/design/export_specification.md, .claude/design/recipe_format_spec.md section 7.7
 # @end_deps
 """

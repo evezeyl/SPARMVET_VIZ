@@ -235,6 +235,8 @@ A filter can be made only on a column of the table viewed (D-0175, D-0196).
 
 **The caption and remarks of a figure (D-1948; built; words and looks PROVISIONAL).** Under the plot, inside the plot panel, without a click: the recipe's `figure_caption`, then its `figure_remarks`, then the app's own remarks, as plain text (`app/modules/figure_notes.py`, the output `plot_notes_<plot id>`). Nothing is shown when there is nothing to say. In Compare there is one block under both panes. It stays when the figure is refused (D-2027). While a step is tried that changes the figure's table, one line says the step is not counted there.
 
+**The lines under a figure (D-1965; built; words and looks PROVISIONAL).** Under each picture, apart from the caption and remarks: the audit steps that change the figure with the entities they removed or left with fewer rows, the rows not drawn with their cause, and the warnings of the drawing. They are computed with the picture, so no line stays from the figure before. In Compare each picture has its own rows and warnings, and the audit line stands under the audited picture only; a trial gets no audit line. A count that cannot be made says why. The export report and the notes file say the same.
+
 ## 6. The Filters panel
 
 One filter form, mounted once, in the left panel, in both modes (D-0893; built). In Exploration it makes exploration filters. In Audit mode the same form stages the condition of an audit step, and its button Try is on the row of the form's buttons, to the right of "+ Add" (D-1490; built, PROVISIONAL); the line that says why Try is off is under that row (section 11). Only the widgets are shared; the two uses behave differently.
