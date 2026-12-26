@@ -24,7 +24,8 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.kept_colours import KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, original_mark
+from viz_factory.kept_colours import (KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, may_colour_by_number, number_ranges, original_mark,
+                                      ranges_differ)
 from viz_factory.palettes import VIRIDIS_NAMES
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, unshown_in
 from viz_factory.errors import CannotAct, layer_label, plot_failure
@@ -585,6 +586,19 @@ class VizFactory:
                 evidence={},
             ))
 
+        # 9a0c. An audited figure whose colour scale of numbers stands for another range than in the original: the same colour means another number. PROVISIONAL words; FOR_EVE question 141 is open.
+        if colours_of is not None and may_colour_by_number(df_pandas, mapping_spec, context.steps):
+            try:
+                differs = self._colour_range_differs(p, colours_of, data_analysis_recipe, plot_id, seed_pin)
+                said = "The colour scale of this figure differs from the original." if differs else None
+            except Exception:   # noqa: BLE001 - an original that cannot be built: said, never guessed
+                logger.warning("the colour scale of the original figure of %s could not be read", plot_id, exc_info=True)
+                said = "The colour scale of the original figure could not be read, so the two cannot be compared."
+            if said:
+                warn(PipelineError(
+                    component="VizFactory", problem=said, location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
+                    who="data_analysis_recipe_author", category="visualization", surface="notification", severity="warning", evidence={}))
+
         # 9a1. Written limits of a look that do not name every value: said (on x or y they are refused at the draw).
         mappings = [mapping_spec] + [step.params["mapping"] for step in context.steps if isinstance(step.params.get("mapping"), dict)]
         for outside in outside_look_limits(df_pandas, mappings, p.scales):
@@ -645,6 +659,22 @@ class VizFactory:
             ))
 
         return p
+
+    def _colour_range_differs(self, p, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin) -> bool:
+        """Whether a colour scale of numbers stands for another range in the figure `p` than in the original one. The original's range is remembered."""
+        mine = number_ranges(p)
+        if not mine:
+            return False
+        table = colours_of() if callable(colours_of) else colours_of
+        if isinstance(table, pl.LazyFrame):
+            table = table.collect()
+        mark = original_mark(table, data_analysis_recipe, plot_id, seed_pin, {"numbers": ""})
+        if mark not in self._colour_keys:
+            self._colour_keys[mark] = number_ranges(self.render(table, data_analysis_recipe, plot_id, seed_pin))
+            while len(self._colour_keys) > KEPT_ORIGINALS:
+                self._colour_keys.popitem(last=False)
+        self._colour_keys.move_to_end(mark)
+        return ranges_differ(mine, self._colour_keys[mark])
 
     def _key_of_original(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> dict:
         """The colours of the categories of the original figure, built once for one original table and one set of settings."""

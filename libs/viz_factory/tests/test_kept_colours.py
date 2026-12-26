@@ -219,3 +219,46 @@ def test_the_colours_of_few_originals_are_kept():
     for i in range(kept.KEPT_ORIGINALS + 3):
         factory._key_of_original(table([f"a{i}", "b"]), {"plots": {"p": bars()}}, "p", None, {"fill": "g"})
     assert len(factory._colour_keys) == kept.KEPT_ORIGINALS
+
+
+# -- a colour scale of numbers (line 5 of the figure lines) ---------------------------------------------------------------------------------------------------------
+DIFFERS = "The colour scale of this figure differs from the original."
+
+
+def numbers(names, values):
+    return pl.DataFrame({"g": names, "y": [1.0] * len(names), "n": values})
+
+
+DOTS = {"mapping": {"x": "g", "y": "y", "color": "n"}, "layers": [{"name": "plotnine_geom_point"}]}
+FULL = numbers(["a", "b", "c"], [1.0, 2.0, 10.0])
+
+
+def test_a_number_colour_scale_with_another_range_is_said():
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=FULL)
+    assert sum(line.endswith(DIFFERS) for line in said) == 1
+
+
+def test_a_number_colour_scale_with_the_same_range_is_not_said():
+    _, said = render(numbers(["a", "c"], [1.0, 10.0]), DOTS, original=FULL)
+    assert not any(line.endswith(DIFFERS) for line in said)
+
+
+def test_a_written_range_of_a_number_colour_scale_is_the_same_in_both():
+    spec = {**DOTS, "layers": [{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_color_gradient", "params": {"limits": [0, 20]}}]}
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), spec, original=FULL)
+    assert not any(line.endswith(DIFFERS) for line in said)
+
+
+def test_a_colour_that_is_a_computed_count_is_compared_too():
+    spec = {"mapping": {"x": "n", "y": "m"}, "layers": [{"name": "plotnine_geom_bin_2d", "params": {"bins": 2}}]}
+    full = numbers(["a"] * 6, [1.0, 1.0, 1.0, 1.0, 1.0, 9.0]).with_columns(m=pl.col("n"))
+    _, said = render(full.slice(4), spec, original=full)
+    assert any(line.endswith(DIFFERS) for line in said)
+
+
+def test_an_original_that_cannot_be_built_is_said_and_nothing_is_guessed():
+    def broken():
+        raise ValueError("no table")
+
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=broken)
+    assert any(line.endswith("could not be read, so the two cannot be compared.") for line in said)
