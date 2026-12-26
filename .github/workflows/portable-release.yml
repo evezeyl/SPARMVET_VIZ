@@ -241,7 +241,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build the image from the release profile (once)
-        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:publish --engine docker
+        run: python assets/scripts/build_portable_release.py --flavour container --out out --image sparmvet-demo:publish --image-ref "$GHCR_IMAGE:$IMAGE_VERSION" --engine docker
 
       - name: Smoke test of the image that will be pushed
         run: python assets/scripts/smoke_release_image.py --image sparmvet-demo:publish --engine docker --work "$RUNNER_TEMP/smoke_publish"

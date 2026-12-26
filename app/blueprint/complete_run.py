@@ -18,7 +18,7 @@ from typing import Callable, Optional, Sequence, Tuple
 
 from app.shared.opening_build import OpeningFailure, OpeningResult
 
-NO_DATA_DO = "Add a data file for each (invented data is enough; Test Lab makes it from a real file)."
+NO_DATA_DO = "Add a data file for each (invented data is enough)."
 NOT_TRIED = "The tables and figures were not tried"
 STEP_SPLIT = "#step:"       # the mark in a tree key before the 0-based number of a step
 MISFIT = "A step and the data it reads do not fit each other: either the step or the data can be wrong."
@@ -44,9 +44,10 @@ def refused_report(text: str) -> RunReport:
     return RunReport(False, f"{NOT_TRIED}: {text}", refused=True)
 
 
-def no_data_report(tables: Sequence[RunLine]) -> RunReport:
+def no_data_report(tables: Sequence[RunLine], *, test_lab_offered: bool = False) -> RunReport:
     n = len(tables)
-    return RunReport(False, f"{NOT_TRIED}: {n} {'table has' if n == 1 else 'tables have'} no usable example data. {NO_DATA_DO}", tuple(tables))
+    do = "Add a data file for each (invented data is enough; Test Lab makes it from a real file)." if test_lab_offered else NO_DATA_DO
+    return RunReport(False, f"{NOT_TRIED}: {n} {'table has' if n == 1 else 'tables have'} no usable example data. {do}", tuple(tables))
 
 
 def with_data_problems(report: RunReport, problems: Sequence[Tuple[str, RunLine]]) -> RunReport:

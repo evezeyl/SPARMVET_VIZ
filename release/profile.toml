@@ -197,7 +197,6 @@ flavour = "source"
 [[file]]
 src = "uv.lock"
 dest = "uv.lock"
-flavour = "source"
 [[file]]
 src = ".python-version"
 dest = ".python-version"
