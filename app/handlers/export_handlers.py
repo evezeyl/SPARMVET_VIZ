@@ -101,7 +101,7 @@ from app.modules.report_theme import REPORT_THEME, REPORT_THEME_NAME
 from app.modules.report_render import render_command, render_timeout
 from app.modules.qmd_text import code as _qc, mermaid_label as _qm, plain as _qp, yaml_string as _qy
 from app.modules.plot_seeds import (
-    export_seed_plan, seed_sources_per_plot,
+    export_seed_plan, seed_caption, seed_sources_per_plot,
     seeds_per_layer_record, seeds_per_plot_record, render_seed_args, with_seed_steps,
 )
 
@@ -1596,9 +1596,9 @@ def define_export_server(input, output, session, *,
                     zf.writestr(f"{bundle_dir}/{_safe_ds_name(_ep.plot_table_of(_graph0, p_id))}/plots/{plot_notes_member(p_id)}", notes_file_text(
                         plot_id=p_id, label=_label, recipe_id=data_analysis_recipe_id, version=(cfg.raw_config.get("info") or {}).get("version"),
                         picture=None if p_id in failed_plots else plot_picture_member(p_id, plot_fmt), refused=failed_plots.get(p_id),
-                        notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, entity=entity_words(cfg.raw_config),
+                        notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, seed_steps=_plot_seed_steps, entity=entity_words(cfg.raw_config),
                         warnings=[row["text"] for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
-                        seeds=[layer.seed for layer in _plot_seeds.get(p_id, ())]))
+                        seed_line=seed_caption(_plot_seeds.get(p_id, ()))))
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──

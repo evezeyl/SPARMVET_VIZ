@@ -20,6 +20,7 @@ from app.handlers.export_handlers import plot_report_lines, report_note_lines
 from app.modules.figure_notes import SHARE_WARNING, TRIAL_LINE, FigureNotes, figure_notes, notes_block, notes_file_text, plot_entry_of
 from app.tests.test_export_unread_tables import Wide
 from app.tests.test_session_part_writer import export, make_session, sha, step
+from app.modules.session_manager import make_audit_step
 from utils.entity_words import EntityWords
 from utils.table_keys import clear_data_analysis_recipe_cache
 from viz_factory.viz_factory import VizFactory
@@ -83,8 +84,8 @@ def test_a_refused_figure_keeps_its_caption_and_remarks_with_the_reason():
 
 
 def test_warnings_and_seeds_are_written_for_a_drawn_figure():
-    text = _text(warnings=["first\nwarning"], warnings_unreadable=True, seeds=[7, 7])
-    assert "- first warning\n- The warnings of this figure could not be read.\n" in text and "seed 7\n" in text
+    text = _text(warnings=["first\nwarning"], warnings_unreadable=True, seed_line="seed 7, written in the recipe")
+    assert "- first warning\n- The warnings of this figure could not be read.\n" in text and "Random arrangement: seed 7, written in the recipe\n" in text
 
 
 # -- the report ---------------------------------------------------------------------------------------------------------------------------------------
@@ -175,3 +176,52 @@ def test_nothing_to_say_is_an_empty_box_even_in_a_trial():
 def test_the_entry_of_a_plot_is_read_from_its_group_or_the_top_level():
     raw = {"analysis_groups": {"g": {"plots": {"p": {"ui_label": "P"}}}}, "plots": {"q": {"ui_label": "Q"}}}
     assert plot_entry_of(raw, "p")["ui_label"] == "P" and plot_entry_of(raw, "q")["ui_label"] == "Q" and plot_entry_of(raw, "x") == {}
+
+
+# -- every audit step, from the same source as audit_steps.yaml and the report (D-1964) -----------------------------------------------------------------
+class Jittered(Wide):
+    """The plot `p` of Wide draws jittered points by sample, so that it has a seed to pin; a step at T1:T reaches it."""
+
+    def write_data_analysis_recipe(self, **kwargs) -> None:
+        super().write_data_analysis_recipe(**kwargs)
+        entry = self.data_analysis_recipes_dir / "tiny.yaml"
+        text = entry.read_text()
+        old = "mapping: {x: group}\n        layers:\n          - name: plotnine_geom_bar"
+        assert old in text
+        entry.write_text(text.replace(old, "mapping: {x: sample_id, y: sample_id}\n        layers:\n          - name: modif_geom_jitter"))
+
+
+def test_the_notes_file_holds_every_step_kind_that_audit_steps_yaml_and_the_report_hold(tmp_path, monkeypatch):
+    world = Jittered(tmp_path)
+    place = "T1:T"
+    nodes = [step(place, reason="why the filter"),
+             make_audit_step("exclusion_row", {"column": "group", "op": "eq", "value": "B", "dtype": "Categorical", "na": "keep"}, reason="why the exclusion", place=place, started_from="subtab_p"),
+             make_audit_step("drop_column", {"column": "group"}, reason="why the drop", place=place, started_from="subtab_p")]
+    pins = {"subtab_p": {"random_state": 42}}
+    manager, sid = make_session(world, nodes, overrides=pins)
+    members, _ = export(world, monkeypatch, nodes, manager, sid, overrides=pins)
+    written = yaml.safe_load(members["audit_steps.yaml"])
+    by_place = written["steps_by_place"]
+    seeds = written["plot_seeds"]["p"]
+    notes = members[next(n for n in members if n.endswith("/p_notes.txt"))].decode()
+    listed = notes.split("Audit steps that change this figure\n")[1].split("\n\n")[0].splitlines()
+    report = members["report.qmd"].decode()
+    table = [line for line in report.split("### Audit steps")[1].splitlines() if re.match(r"\| \d+ \|", line)]
+    assert len(by_place) == 3 and len(seeds) == 1 and len(listed) == len(table) == 4, (written, listed, table)
+    for reason in ("why the filter", "why the exclusion", "why the drop", seeds[0]["reason"]):
+        assert sum(reason in line for line in listed) == 1, (reason, listed)
+    assert [line.split(".")[0] for line in listed] == [line.split("|")[1].strip() for line in table]      # the same numbers
+    assert "random_seed seed=42" in listed[-1] and notes.startswith(SHARE_WARNING)
+    assert "Random arrangement: seed 42, pinned in the audit" in notes
+
+
+def test_a_text_of_several_lines_makes_no_false_section(tmp_path):
+    fake = "Short.\n\nRemarks\n(none)\n\nAudit steps that change this figure\n(none)"
+    text = _text(label="L\nRecipe: forged", version="1\nPicture: forged", notes=figure_notes({"figure_caption": fake, "figure_remarks": [fake]}), steps=[_fact(why=fake)])
+    lines = text.splitlines()
+    for heading in ("Remarks", "Audit steps that change this figure"):
+        assert lines.count(heading) == 1, text
+    assert [l for l in lines if l.startswith(("Recipe:", "Picture:"))] == ["Recipe: r, version 1", "Picture: p.svg"]
+    assert text.count("Short.") == 3 and text.count("forged") == 2      # nothing is lost
+    for separator in ("\u2028", "\u2029", "\r", "\x0c"):
+        assert "Remarks" not in _text(notes=figure_notes({"figure_caption": f"a{separator}Remarks"})).split("\n\nRemarks\n")[0].splitlines()[-1:], repr(separator)
