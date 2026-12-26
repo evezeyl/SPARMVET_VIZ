@@ -115,11 +115,11 @@ CASES = {
         table(x=[1.0, 2, 3], s=[1.0, None, 2]), {"x": "x", "ymin": "x", "ymax": "x", "size": "s"}, [layer("geom_linerange")], "rows",
         {("no_value", ("s",)): [1]}),
     "a line range has no use for the y of the plot": (   # often mapped once for all layers; plotnine draws every range
-        TEN, {**XY, "ymin": "x", "ymax": "cn"}, [layer("geom_linerange")], "rows", {("no_value", ("cn",)): [1]}),
+        TEN, {**XY, "ymin": "x", "ymax": "cn"}, [layer("geom_linerange"), layer("geom_blank")], "rows", {("no_value", ("cn",)): [1]}),
     "a density has no use for the y of the plot": (TEN, XY, [layer("geom_density")], "not_used", {}),
     "a cumulative curve has no use for the y of the plot": (TEN, XY, [layer("stat_ecdf")], "not_used", {}),
     "an infinite y that a line range has no use for": (
-        INFINITE, {**XY, "ymin": "x", "ymax": "x"}, [layer("geom_errorbar")], "rows", {}),
+        INFINITE, {**XY, "ymin": "x", "ymax": "x"}, [layer("geom_errorbar"), layer("geom_blank")], "rows", {}),
     "a tile with an empty width": (
         table(x=[1.0, 2, 3], w=[1.0, None, 1]), {"x": "x", "y": "x", "width": "w"}, [layer("geom_tile")], "rows",
         {("no_value", ("w",)): [1]}),
@@ -337,7 +337,7 @@ def test_an_infinite_value_is_drawn_at_the_edge_and_said_apart():
 
 
 def test_an_infinite_y_that_no_range_uses_is_not_at_an_edge():
-    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"))).layers[0]
+    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"), layer("geom_blank"))).layers[0]
     assert one.at_edge == () and one.losses == ()
 
 

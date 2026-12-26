@@ -45,7 +45,9 @@ def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_t
 
 
 POINTS = "          - name: plotnine_geom_point\n            params: {}\n"
-ONLY_A = "          - name: plotnine_lims\n            params: {x: [s1, s2]}\n"
+# one row lies outside: a number axis (a category left out of the limits of x or y is refused, not counted)
+UP_TO_5 = "          - name: plotnine_lims\n            params: {y: [0, 5]}\n"
+ONE_HIGH = "sample_id\tgroup\ns1\t1\ns2\t2\ns3\t9\n"
 
 
 def test_a_figure_that_draws_every_row_has_no_line(tmp_path, monkeypatch):
@@ -54,7 +56,7 @@ def test_a_figure_that_draws_every_row_has_no_line(tmp_path, monkeypatch):
 
 
 def test_the_sentence_stands_under_the_figure(tmp_path, monkeypatch):
-    report = _report(tmp_path, monkeypatch, POINTS + ONLY_A)
+    report = _report(tmp_path, monkeypatch, POINTS + UP_TO_5, data=ONE_HIGH, group_type="Float64")
     sentence = "1 of 3 rows not drawn: outside the axis limits you set. Check the limits in the recipe."
     assert report.index("![") < report.index(sentence) < report.index("## Data files")
 
@@ -88,7 +90,7 @@ def test_a_failure_of_the_line_keeps_the_picture_and_records_the_reason(tmp_path
         raise RuntimeError("injected")
 
     monkeypatch.setattr(f"app.shared.plot_rows_line.{function}", broken)
-    z = _export(tmp_path, monkeypatch, POINTS + ONLY_A)
+    z = _export(tmp_path, monkeypatch, POINTS + UP_TO_5, data=ONE_HIGH, group_type="Float64")
     assert not any(n.endswith("_ERROR.txt") for n in z.namelist()), z.namelist()
     assert any(n.endswith("/plots/p.png") for n in z.namelist()), z.namelist()
     report = z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()

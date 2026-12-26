@@ -115,7 +115,7 @@ Being built:
 
 To build:
 
-- [ ] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure. Also: removed names never in the picture (650); too long titles and captions are broken into lines (655, see LONG-TEXTS-WRAP-655). The empty-figure sentence in the exported figure and report (680, 681) is built (f0a0b2663, 17ac6e661). Not built.
+- [ ] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure. Also: removed names never in the picture (650); too long titles and captions are broken into lines (655, see LONG-TEXTS-WRAP-655). The empty-figure sentence in the exported figure and report (680, 681) is built (f0a0b2663, 17ac6e661). Not built. The line under a HOME figure must also carry the warnings of items 689 and 690 (grey groups named; a category that is not in the original figure), which HOME shows only in the Alerts panel today.
 - [ ] **AUDIT-LOG-FIRST-577** `[sonnet/high]` (577, D-1992; brief `audit_log_first_577.md`): no line in the audit log, no step; try again or cancel.
 - [ ] **REMOVAL-WARNINGS-628** `[sonnet/high]`: (630 to 632, 650 to 653; brief `removal_warnings_app_628.md`, `removal_notes_build_1226.md`, branch task/removal-notes) names of removed entities in audit steps, report and audit log, not in the figure (650); while trying, how many removed lines had no value and how to keep them (651); one line with the number of entities that stay but lose lines (652); never 'sample', a test watches it (653); the importance of a recipe guide is made stronger.
   - Also what the app says after a removal (630 to 632): under a figure that audit steps changed it, and a warning when a calculated value did not follow. Which of this is built is not checked.
@@ -210,6 +210,7 @@ Words on screen are PROVISIONAL.
 - [ ] **TYPE-WORD-CATEGORICAL** `[sonnet/low]` (found 2026-12-24; D-0057): three texts differ on the old word `categorical`: `recipe_spec.yaml` `renamed_types` maps it to `Categorical` and the migration (`recipe_migration.py`) writes that, which orders the levels by the rows of the file; section 9 of `rules_data_analysis_recipe_structure.md` says it always meant `String`; the checker and reader print three suggestions (`type_suggestions`). Correct the mapping in code and the rule sentence so they say the same.
   - **2026-12-25:** the design and rule texts now give the present answer (1ce79dc1d, af8361f63; merge 8). The mapping in code is unchanged.
 - [ ] **ORPHAN-FINAL-PLOT** `[haiku/low]` (found 2026-12-24): `testing/recipes/stress_test_master/plots/final_plot.yaml` is used by no recipe and still names `geom_bar`; remove it with its line in `app/tests/test_resfinder_abromics_fragment.py`.
+- [ ] **PLOT-WEIGHT-IN-DENSITY-LATER** `[sonnet/medium]` (666, 102.3): a correct weighted density, violin and box calculation, later, if somebody needs it. Refused today.
 
 ## Added 2026-12-24 (answers 426 to 482, ledger D-1840 to D-1897)
 

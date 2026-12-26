@@ -71,15 +71,15 @@ def test_a_text_cut_by_an_unquoted_hash_is_said():
     ("modif_ggtitle", {"title": "t", "subtitle": "x"}, "subtitle"),
 ])
 def test_text_inside_the_picture_is_an_advice_that_names_the_keys(component, params, key):
-    found = [p for p in problems(layer(component, **params)) if p.code == "PS15"]
+    found = [p for p in problems(layer(component, **params)) if p.code == "PS17"]
     assert [p.path.split(".plots.")[-1] for p in found] == [f"p.layers[2].params.{key}"]
     assert found[0].severity == "A" and "figure_caption" in found[0].fix and "figure_remarks" in found[0].fix
 
 
 def test_text_inside_the_picture_from_plot_defaults_is_said_too():
-    assert codes(problems(defaults=[layer("plotnine_labs", caption="x")]), "PS15") == [("PS15", "plot_defaults.layers[1].params.caption")]
+    assert codes(problems(defaults=[layer("plotnine_labs", caption="x")]), "PS17") == [("PS17", "plot_defaults.layers[1].params.caption")]
 
 
 @pytest.mark.parametrize("params", [{"title": "t", "x": "y"}, {"caption": ""}, {"subtitle": None}])
 def test_no_advice_without_a_text_in_the_picture(params):
-    assert codes(problems(layer("plotnine_labs", **params)), "PS15") == []
+    assert codes(problems(layer("plotnine_labs", **params)), "PS17") == []

@@ -250,6 +250,7 @@ class PlotContext:
         self.steps: list[Step] = []
         self.warnings: list = []   # PipelineError of severity warning: the plot draws, the author is told
         self.plot_limits: Optional[dict] = None   # see GuardedPlot
+        self.kept_colours: dict = {}   # {look: {category: colour}} of the original figure (`kept_colours.py`)
         self.in_place = False
         self.shown_as_message = False   # set when the draw failed and the message was drawn in place (see CheckedPlot._build)
         self.on_error: Optional[Callable[[VisualizationError], None]] = None

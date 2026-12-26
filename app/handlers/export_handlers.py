@@ -600,7 +600,8 @@ def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
     if unreadable:
         said.append("> **The warnings of this plot could not be read.**")
-    return [line for one in said for line in (one, "")]
+    # the empty line first: a quote written directly under a line of text is read as more of that text, with its ">" shown
+    return ([""] if said else []) + [line for one in said for line in (one, "")]
 
 
 def _embed_png_provenance(
@@ -1541,8 +1542,11 @@ def define_export_server(input, output, session, *,
                         # lf is the table of the audit copy when an audit step reaches the plot: the same table as HOME's table and plot, and the file of the bundle
 
                         # the seed pin of the plot (Reshuffle) is the only per-plot setting the render reads
+                        # an audited figure keeps the colours of the original (item 690), in the report as in HOME
+                        # read inside the drawing: an original that cannot be read leaves the audited figure in the export, with a warning (item 690)
+                        _original = (lambda p=p_id: _reader.plot(p, audited=False)) if p_id in audited_plots else None
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
-                                                 **render_seed_args(_plot_seeds[p_id]))
+                                                 colours_of=_original, **render_seed_args(_plot_seeds[p_id]))
                         # before anything draws the figure: a drawn plot cannot always be counted
                         # the place is looked up inside the call that catches: the line about a figure never costs the figure
                         rows_lines[p_id] = plot_lines(fig, lambda columns, _p=p_id: place_origins(

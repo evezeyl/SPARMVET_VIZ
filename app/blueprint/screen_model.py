@@ -40,7 +40,7 @@ from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_lines, parse_list, untouched
+from app.blueprint.form_text import Control, coerce_param, element_control, palette_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
@@ -48,6 +48,7 @@ from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, Sc
 from app.blueprint.settings import BlueprintSettings
 from app.shared.file_check import name_refusal
 from app.shared.catalogues import checker_catalogs
+from app.shared.engines import PlotEngines
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import action_names, recipe_branch, recipe_tiers
 from utils.step_texts import HEADING, SENTENCE, TEXT_KEYS
@@ -843,7 +844,10 @@ class ScreenModel(FormParts):
         out: List[Tuple[Any, Optional[Control]]] = []
         for f in form.fields:
             control = None
-            if f.kind in KINDS_EDITED_IN_A_FORM and not (sel.holder == "named_t2" and f.key == "from"):
+            if f.key == "palette" and sel.element in ("plot", "plot_defaults"):
+                engines = self.settings.plot_engines or PlotEngines()
+                control = palette_control(f.value, engines.palettes())
+            elif f.kind in KINDS_EDITED_IN_A_FORM and not (sel.holder == "named_t2" and f.key == "from"):
                 options = f.choices or (choices(f.choices_from, recipe, self.catalogs) if f.choices_from else None) or ()
                 control = element_control(f.kind, f.value, options)
             out.append((f, control))
@@ -881,6 +885,8 @@ class ScreenModel(FormParts):
     def set_value(self, sel: Selection, key: str, kind: str, text: Any, *, change_shared: bool = False) -> Result:
         """Set one key of an element from what the form holds. Only the kinds a text field can hold (`KINDS_EDITED_IN_A_FORM`) are written here; the others are edited as
         steps, fields or in the recipe text. An empty text removes an optional key that is there."""
+        if key == "palette" and sel.element in ("plot", "plot_defaults"):
+            kind = "choice"                                          # a list of the palettes (`palette_control`)
         if kind not in KINDS_EDITED_IN_A_FORM:
             return Refused(f"The key {key} is not edited in a form (it is a {kind}); change it in its own part of the tree or in the recipe text.")
         raw = self.raw()

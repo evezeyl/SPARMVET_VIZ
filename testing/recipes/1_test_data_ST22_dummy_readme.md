@@ -152,7 +152,7 @@ The two heatmaps take another way than the multidrug figures: ResFinder (T1), th
 
 **QC Reads Anchor (T1)** puts the quality of the reads, the quality of the assembly, the main taxon and the metadata on one row per sample. **Quast with metadata (T1)** holds three measures of the assembly (`n50`, `total_length`, `largest_contig`), one row for each sample and measure. **No sample is removed for bad quality anywhere in this recipe.**
 
-**Summary phenotype length fragmentation (T1)** counts the resistance phenotypes of each sample: `Susceptible` counts 0, a value that starts with `unknown` is not counted, every other phenotype counts 1 (*no justification given*).
+**Summary phenotype length fragmentation (T1)** counts the resistance phenotypes of each sample: `Susceptible` counts 0, a value that is empty or starts with `unknown` is not counted, every other phenotype counts 1 (*no justification given*); a sample with no value has no count (not 0).
 
 #### Where to put your own filter
 

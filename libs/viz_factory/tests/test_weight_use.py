@@ -42,7 +42,6 @@ AS_THEY_ARE = [(GV, L("plotnine_geom_col")), (XY, L("plotnine_geom_area")), (XY,
                (XY, L("plotnine_stat_hull")), (XY, L("plotnine_geom_bar", stat="identity"))]
 USES = [({"x": "g"}, L("plotnine_geom_bar")), (X, L("plotnine_geom_histogram", bins=3)), (X, L("plotnine_geom_freqpoly", bins=3)),
         (XY, L("plotnine_geom_bin_2d", bins=3)), ({"x": "g", "y": "g"}, L("plotnine_geom_count")), (X, L("plotnine_geom_dotplot", binwidth=1)),
-        (X, L("plotnine_geom_density")), (GV, L("plotnine_geom_violin")), (GV, L("plotnine_geom_boxplot")),
         (XY, L("plotnine_geom_smooth", method="lm")), ({"x": "g"}, L("plotnine_geom_point", stat="count"))]
 
 
@@ -58,7 +57,31 @@ def test_a_statistic_that_leaves_the_weight_out_is_refused(mapping, layer):
 
 def test_it_is_refused_beside_a_layer_that_uses_the_weight_too():
     with pytest.raises(VisualizationError, match="would be left out"):
-        draw(GV, [L("plotnine_geom_boxplot"), L("plotnine_stat_summary", fun_data="mean_se")])
+        draw(XY, [L("plotnine_geom_smooth", method="lm"), L("plotnine_stat_summary", fun_data="mean_se")])
+
+
+CANNOT_FOLLOW = [(X, L("plotnine_geom_density"), "smoothing"), (GV, L("plotnine_geom_violin"), "smoothing"),
+                 (GV, L("plotnine_geom_boxplot"), "quartiles"), (GV, L("plotnine_stat_boxplot"), "quartiles"),
+                 (GV, L("plotnine_stat_ydensity"), "smoothing"), (X, L("plotnine_stat_density"), "smoothing"),
+                 (X, L("plotnine_geom_histogram", stat="density"), "smoothing")]
+
+
+@pytest.mark.parametrize("mapping,layer,what", CANNOT_FOLLOW, ids=[f"{case[1]['name']}-{case[2]}" for case in CANNOT_FOLLOW])
+def test_a_weight_is_refused_for_a_density_a_violin_and_a_box_figure(mapping, layer, what):
+    """Item 666, part 3: the smoothing and the quartiles do not follow the weight."""
+    with pytest.raises(VisualizationError, match=f"{what}.*not follow the weight.*Fix: repeat the rows in a step.*count or a bar"):
+        draw(mapping, [layer])
+
+
+def test_it_is_refused_beside_a_layer_that_counts_the_weight():
+    with pytest.raises(VisualizationError, match="not follow the weight"):
+        draw(X, [L("plotnine_geom_histogram", bins=3), L("plotnine_geom_density")])
+
+
+def test_the_recipe_check_refuses_it_with_the_same_words():
+    from utils.weight_use import ignored_weights
+    [(index, what, fix)] = list(ignored_weights(["ydensity"], "w"))
+    assert index == 0 and "not follow the weight" in what and "repeat the rows in a step" in fix
 
 
 @pytest.mark.parametrize("mapping,layer", AS_THEY_ARE, ids=_ids(AS_THEY_ARE))
@@ -92,21 +115,3 @@ def test_every_geom_has_the_statistic_that_plotnine_gives_it():
 def test_the_two_lists_of_statistics_are_apart():
     assert not set(READS_WEIGHT) & set(CALCULATES_WITHOUT_WEIGHT)
     assert all(hasattr(plotnine, f"stat_{statistic}") for statistic in READS_WEIGHT + CALCULATES_WITHOUT_WEIGHT)
-
-
-@pytest.mark.parametrize("name,mapping", [("plotnine_geom_density", {"x": "v"}), ("plotnine_geom_violin", {"x": "g", "y": "v"})])
-def test_a_weight_with_decimals_on_a_density_or_a_violin_gives_the_numbers_of_repeated_rows(name, mapping):
-    """Weights 0.5 and 1.5 are 1 and 3 copies of a row. The bandwidth is written: the library takes it from the rows, not from the weights."""
-    table = pl.DataFrame({"g": ["a"] * 6, "v": [1.0, 2.0, 3.0, 4.0, 5.0, 7.0], "w": [0.5, 1.5, 0.5, 1.5, 0.5, 1.5]})
-    repeated = table.select(pl.all().repeat_by((pl.col("w") * 2).cast(pl.Int64)).explode())
-
-    def density(df, weight):
-        layer = {"name": name, "params": {"bw": 0.6}}
-        plot = VizFactory().render(df, {"plots": {"p": {"mapping": {**mapping, **weight}, "layers": [layer]}}}, "p")
-        draw_checked(plot, "p")
-        built = copy.deepcopy(plot)
-        built._build()
-        return built.layers[0].data["density"].to_numpy()
-
-    assert np.allclose(density(table, {"weight": "w"}), density(repeated, {}))
-    assert not np.allclose(density(table, {"weight": "w"}), density(table, {}))
