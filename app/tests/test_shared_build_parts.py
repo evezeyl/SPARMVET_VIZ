@@ -34,7 +34,7 @@ import pytest
 
 import app.modules.orchestrator as orchestrator_module
 import app.modules.plan_composer as plan_composer_module
-import app.modules.opening_build as opening_build_module
+import app.shared.opening_build as opening_build_module
 import app.handlers.opening_handlers as opening_handlers_module
 import app.shared.build as build
 from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, draw_plot, draw_plot_proof, explain_join_failure,

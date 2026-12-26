@@ -38,7 +38,7 @@ from utils import build_failure as utils_build_failure
 from app.shared.failure_kind import MACHINE, RECIPE, RECIPE_FAULT_TYPES, UNKNOWN, failure_kind
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.shared.engines import PlotEngines
-from app.modules.opening_build import opening_signature, run_opening
+from app.shared.opening_build import opening_signature, run_opening
 from app.shared.build import draw_plot_proof
 from app.tests.test_opening_handler import FakeProgress, Opening, real_opening, gate  # noqa: F401  (the fixture too)
 from app.tests.plot_table_world import KEEP_FROM_2, Tier3World
@@ -257,7 +257,7 @@ def test_a_stop_with_a_recipe_problem_found_before_it_tells_both_and_refuses_not
 
 def test_a_stop_through_the_real_gate_leaves_the_recipe_available(gate, tmp_path, monkeypatch):
     run, notes = real_opening(gate, tmp_path, monkeypatch)
-    with mock.patch("app.modules.opening_build.check_store", side_effect=PermissionError(errno.EACCES, "Permission denied")):
+    with mock.patch("app.shared.opening_build.check_store", side_effect=PermissionError(errno.EACCES, "Permission denied")):
         state, version = run()
     assert state["status"] == "error" and version == 0
     assert "tiny" in gate.boot.available_data_analysis_recipes and not gate.boot.rejected_data_analysis_recipes
@@ -353,7 +353,7 @@ def test_a_source_that_cannot_be_read_is_told_once_and_the_table_that_reads_it_i
     """The source T (an item of the plan, as when a plot reads it) lacks a declared column: T fails, and C (joined from T) is NOT built again: it would repeat "Dataset 'T' could not be
     loaded for 'C'" with the same cause. The one problem names T; what lies below it is told in ONE "Not checked" line. MUTATION: a join that is built although its ingredient failed
     gives a second problem for 'C'."""
-    from app.modules.opening_build import TIER1, BuildItem, build_plan
+    from app.shared.opening_build import TIER1, BuildItem, build_plan
     world = Tier3World(tmp_path)
     world.write_data("sample_id\tgroup\ns1\tA\n")
     clear_data_analysis_recipe_cache()

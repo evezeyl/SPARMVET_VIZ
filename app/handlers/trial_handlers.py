@@ -112,6 +112,7 @@ def define_trial_server(input, output, session, *,
       save_session(state)   writes the session file as the old Apply writes it and returns a plain warning when it could not (None when saved or when ghost save is off); None: nothing is saved
       user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
+      home_visits()         the number of returns of HOME from another user space: the panel, the entry and the places are drawn again at a return (`home_return.py`)
     """
     audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # which boxes of the right panel are open (this page's)
     _notify = make_notifier(notification_log, "audit")
@@ -697,9 +698,10 @@ def define_trial_server(input, output, session, *,
     def trial_panel_ui():
         """The answer of Try, the fold-out of the step bar (the CENTRE, D-0778): the three-state words, the condition, the rows the step removes at each place, what the places reach (information) and
         Discard. The reason and "Confirm and add" are in the right panel (`trial_entry_ui`). It reads the trial only (R4)."""
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space (HOME-RETURN-STATE, D-0050)
         if not in_audit():
             return ui.div()
-        safe_input(input, "sidebar_nav", HOME_SPACE)    # the user space: the panel is drawn again when the user comes back to HOME (D-0050); never read by the widgets
         record = trial_state.get()
         if record is None:
             return ui.div()
@@ -744,7 +746,6 @@ def define_trial_server(input, output, session, *,
             home_visits()      # drawn again when HOME returns from another user space, with the box as it is now (HOME-RETURN-STATE)
         if not in_audit():
             return ui.div()
-        safe_input(input, "sidebar_nav", HOME_SPACE)
         record = trial_state.get()
         if record is None or not trial_has_state(record):
             return ui.div()
@@ -773,6 +774,8 @@ def define_trial_server(input, output, session, *,
     def trial_places_ui():
         """One line and one button "Confirm and add" for each pending place; enabled only with a reason, and when it is not, one plain line says why (never a silent grey). An output of its own that reads
         `reason_ok` (an equality-guarded copy of "the reason is not empty"): typing redraws it only when the answer changes, and never the field the user types in (R4)."""
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space: the parent's one draw mounts an empty slot, and an unchanged value would never be sent to it again
         record = trial_state.get()
         if not in_audit() or not trial_has_state(record):
             return ui.div()

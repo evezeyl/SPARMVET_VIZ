@@ -92,7 +92,7 @@ EXTRA_PARAMETERS = [
     ('plotnine_scale_size_discrete', {'range': [2, 12]}),
     ('modif_scale_x_continuous', {'name': 'Adjusted X Axis', 'limits': [0, 10]}),
     ('plotnine_scale_x_datetime', {'name': 'Timeline'}),
-    ('plotnine_scale_x_discrete', {'name': 'Category X', 'labels': ['Alpha', 'Beta', 'Gamma']}),
+    ('plotnine_scale_x_discrete', {'name': 'Category X', 'labels': {'a': 'Alpha', 'b': 'Beta', 'c': 'Gamma'}}),
     ('plotnine_scale_x_log10', {'name': 'Log Scale X'}),
     ('plotnine_scale_x_reverse', {'name': 'Reverse X'}),
     ('modif_scale_y_continuous', {'name': 'Adjusted Y Axis', 'breaks': [0, 25, 50, 75, 100]}),

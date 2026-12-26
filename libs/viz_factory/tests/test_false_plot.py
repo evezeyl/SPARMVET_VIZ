@@ -444,3 +444,24 @@ def test_an_empty_table_and_a_single_row_say_nothing_about_lost_bars(rows):
         draw(make(table, BY_G, BARS, Y_TO_10, layer("scale_x_discrete")))
     except VisualizationError as error:
         assert "leave out" not in str(error) and "no place for" not in str(error)
+
+
+# Every transformation that plotnine takes as the name of an axis: only the plain and the reversed one keep the length of a piece (item 563).
+@pytest.mark.parametrize("how", ["scale", "coordinate"])
+@pytest.mark.parametrize("trans", ["asn", "atanh", "exp", "log", "log10", "log1p", "log2", "logit", "probit", "pseudo_log", "reciprocal", "sqrt", "symlog", "identity", "reverse"])
+def test_a_stack_on_every_transformation_of_the_axis(trans, how):
+    shares = {"g": ["a", "a", "b", "b"], "k": list("uvuv"), "y": [0.2, 0.3, 0.4, 0.5]}
+    plot = make(shares, {"x": "g", "y": "y", "fill": "k"}, BARS, layer("scale_y_continuous", trans=trans) if how == "scale" else layer("coord_trans", y=trans))
+    if trans in ("identity", "reverse"):
+        draw(plot)
+    else:
+        assert "this layer stacks its pieces" in refusal(plot)
+
+
+@pytest.mark.parametrize("geom, mapping, axis, kept, missing", [
+    ("geom_col", {"x": "g", "y": "y"}, "x", ["a"], "('b')"), ("geom_boxplot", {"x": "g", "y": "y"}, "x", ["a"], "'b'"), ("geom_tile", {"x": "g", "y": "k"}, "y", ["u"], "'v'")])
+def test_a_category_left_out_by_the_limits_is_named(geom, mapping, axis, kept, missing):
+    table = {"g": ["a", "a", "b", "b"], "k": list("uvuv"), "y": [0.2, 0.3, 0.4, 0.5]}
+    text = refusal(make(table, mapping, layer(geom), layer(f"scale_{axis}_discrete", limits=kept)))
+    assert f"the limits written for {axis}" in text and missing in text
+

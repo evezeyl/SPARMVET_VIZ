@@ -139,13 +139,12 @@ def test_save_writes_what_the_form_holds_and_nothing_else(page_: Page, draft: Dr
             box.select_option(typed)
         else:
             box.fill(typed)
-    _click_and_say(page, page.locator("#bp-elem_save"), "Saved")
+    _click_and_say(page, page.locator("#bp-elem_save"), "Change ")
     expected = copy.deepcopy(before)
     for name, (_, written) in values.items():
         _at(expected, path)[name] = written
     assert draft.raw() == expected, "the draft differs from the recipe before in more (or less) than what was saved"
-    expect(page.locator("#bp-message_text")).to_contain_text(f"Saved {len(values)} change")
-    _undo(page, draft, texts, times=len(values))
+    _undo(page, draft, texts, times=1)       # one Save is one change, whatever the number of boxes
 
 
 @pytest.mark.parametrize("key,heading", [("info", "Info card"), ("join:C", "Join C"), ("plot:p", "Plot p"), ("group:g", "Group g")])
@@ -317,7 +316,7 @@ def test_the_fields_of_an_empty_table_are_proposed_from_its_file(page_: Page, tm
 
 
 def test_a_column_the_table_lacks_is_marked_in_the_box_and_kept_by_save(page_: Page, tmp_path):
-    """The step sorts by a column that is not there, in an order that is not the order of the table: the box shows it as not in the list, and Save writes nothing."""
+    """The step sorts by a column that is not there, in an order that is not the order of the table: the box marks it as not a column, and Save writes nothing."""
     page = page_
     step = {"action": "polars_sort", "by": ["score", "gone", "sample_id"], "maintain_order": True}
     source = write_source(tmp_path / "unknown", dict(CLEAN, t1=[step]))
@@ -328,7 +327,7 @@ def test_a_column_the_table_lacks_is_marked_in_the_box_and_kept_by_save(page_: P
     _pick(page, "tier:schema:T:tier1", "Tier 1 of table T")
     _step_button(page, 0, "Edit").click()
     expect(page.locator("#bp-step_save")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#bp-right_view")).to_contain_text("gone (not in the list)", timeout=TIMEOUT)
+    expect(page.locator("#bp-right_view")).to_contain_text("gone (not a column here)", timeout=TIMEOUT)
     _wait(page)
     page.click("#bp-step_save")
     expect(page.locator("#bp-step_save")).to_have_count(0, timeout=60_000)
@@ -362,7 +361,7 @@ def test_two_quick_clicks_on_undo_undo_one_or_two_steps_and_redo_brings_every_on
     for key, heading, words in (("info", "Info card", f"card {gap_ms}"), ("table:T", "T", f"table {gap_ms}")):
         _pick(page, key, heading)
         page.locator("#bp-ef_ui_label").fill(words)
-        _click_and_say(page, page.locator("#bp-elem_save"), "Saved")
+        _click_and_say(page, page.locator("#bp-elem_save"), "Change ")
         states.append(draft.texts())
 
     def twice(button: str) -> int:

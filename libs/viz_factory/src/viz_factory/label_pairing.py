@@ -5,11 +5,12 @@ that has no label as it is, and says neither. This module reads the scales of a 
 factory can tell the author. It changes nothing in the plot. It looks at the values of the table the plot is drawn from.
 """
 from utils.component_names import scale_aesthetic
+from utils.scale_labels import yaml_written
 
 SHOWN = 8   # pairs or names written in one message
 
 # @deps
-# provides: function:unpaired_labels
+# provides: function:unpaired_labels, function:scale_values
 # consumes: libs/utils/src/utils/component_names.py
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/tests/test_label_pairing.py
 # @end_deps
@@ -36,6 +37,11 @@ def _values(df, columns: list) -> list:
     return sorted(values, key=str)
 
 
+def scale_values(df, mapping: dict, aesthetic: str) -> list:
+    """The values of the data that the discrete scale of `aesthetic` shows, sorted as plotnine sorts text; empty for numbers and dates."""
+    return _values(df, _columns(aesthetic, mapping, []))
+
+
 def _kind(value) -> str:
     return "true or false" if isinstance(value, bool) else "text" if isinstance(value, str) else "a number"
 
@@ -44,7 +50,9 @@ def _written(value) -> str:
     """A value or a name as a recipe writes it: text in quotes, true/false and numbers bare."""
     if isinstance(value, bool):
         return "true" if value else "false"
-    return repr(value) if isinstance(value, str) else str(value)
+    if not isinstance(value, str):
+        return str(value)
+    return repr(value) if value.isprintable() else yaml_written(value)   # a line break is read by YAML in double quotes only
 
 
 def _hint(name, values: list) -> str:
