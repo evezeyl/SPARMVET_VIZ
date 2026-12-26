@@ -34,9 +34,9 @@ gives the rows of the table as read from its file (the Source view: declared typ
 as text inside one message (each turn of a backend is one call, the app keeps the conversation, design section 7).
 
 # @deps
-# provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, function:mask_folders, function:holds_a_path, constant:OTHER_FOLDER, constant:APP_INSTRUCTIONS_FILE
+# provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, function:mask_folders, function:holds_a_path, function:paths_in, function:recipe_paths, function:talk_paths, function:row_paths, constant:OTHER_FOLDER, constant:APP_INSTRUCTIONS_FILE
 # consumes: libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble, named_details), libs/utils/src/utils/config_loader.py (project_root_of), app/shared/catalogues.py (checker_catalogs), app/shared/build.py (read_plain, schemas_of), app/blueprint/check_service.py (CheckService.build_check), app/blueprint/draft_reader.py (DraftTableReader), app/blueprint/helper_proposal.py (DataRequest), libs/utils/src/utils/recipe_edit.py (include_places, EditRefused)
-# consumed_by: app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_list.py
+# consumed_by: app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_list.py, app/tests/test_blueprint_helper_paths.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.1, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1153)
 # @end_deps
 """
@@ -45,7 +45,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional, Sequence, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
 from app.blueprint.check_service import CheckService
 from app.blueprint.draft_reader import DraftTableReader
@@ -167,6 +167,21 @@ def holds_a_path(text: str) -> bool:
     return bool(_FULL_PATH.search(str(text)))
 
 
+# What follows the sign that made a path: up to a space or a quote; a space belongs to a folder name when a slash comes within a few words after it.
+_PATH_REST = re.compile(r"""(?:[^\s'"`<>|]| (?=[\w(][\w.\-$~()]*(?: [\w(][\w.\-$~()]*){0,2}[\\/]))*""")
+
+
+def paths_in(text: str) -> List[Tuple[int, str]]:
+    """The paths `holds_a_path` sees in the text, each with its line number (from 1). A last name with a space is named up to the space."""
+    found = []
+    for number, line in enumerate(str(text).split("\n"), 1):
+        at = 0
+        while match := _FULL_PATH.search(line, at):
+            at = _PATH_REST.match(line, match.end()).end()
+            found.append((number, line[match.start():at].rstrip(".,;:!?)]}")))
+    return found
+
+
 def mask_folders(text: str, recipe_folders: Sequence[str], other_folders: Sequence[str]) -> str:
     """The text with no folder of this computer: a path inside one of `recipe_folders` (the recipe folder as written and as resolved) is written
     relative to it, with `/`; one of `other_folders` is written as `OTHER_FOLDER`. Capitals, the kind of slash and doubled backslashes make no
@@ -223,9 +238,8 @@ class HelperRequest:
         return f"=== Instructions (system) ===\n{self.system}\n=== Message ===\n{self.user_text}"
 
 
-def recipe_files_text(session: Any) -> str:
-    """The files of the draft recipe, each under its name relative to the session's recipe folder: the recipe file, then the fragments it includes, sorted.
-    The example-data file and the data files are not recipe files and are not part of it. The contact is replaced, line for line (`helper_contact`)."""
+def _recipe_files(session: Any) -> List[Tuple[str, Optional[str], str]]:
+    """The recipe file, then the fragments it includes, sorted: `(name, text to be sent, "")`, or `(name, None, why it is not sent)`."""
     folder = Path(session.recipe_folder)
     files = [Path(session.recipe_file)]
     try:
@@ -233,7 +247,7 @@ def recipe_files_text(session: Any) -> str:
     except EditRefused:
         pass                                              # the recipe file does not read; it is sent as it is, and the check says why
     safe = redact(session.recipe_file)
-    parts = []
+    parts: List[Tuple[str, Optional[str], str]] = []
     for file in files:
         file = file.absolute()
         try:
@@ -241,17 +255,47 @@ def recipe_files_text(session: Any) -> str:
         except ValueError:
             name = file.name
         if file in safe.withheld:
-            parts.append(f"### {name}\n(this file is not sent: it does not read as YAML, so the app cannot leave out the contact)")
+            parts.append((name, None, "(this file is not sent: it does not read as YAML, so the app cannot leave out the contact)"))
             continue
         body = safe.texts.get(file)                       # None: a file that `info` and the contact do not reach, sent as it is
         if body is None:
             try:
                 body = file.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError) as error:
-                parts.append(f"### {name}\n(this file cannot be read: {getattr(error, 'strerror', None) or error})")
+                parts.append((name, None, f"(this file cannot be read: {getattr(error, 'strerror', None) or error})"))
                 continue
-        parts.append(f"### {name}\n```yaml\n{body.rstrip(chr(10))}\n```")
-    return "\n\n".join(parts)
+        parts.append((name, body, ""))
+    return parts
+
+
+def recipe_files_text(session: Any) -> str:
+    """The files of the draft recipe, each under its name relative to the session's recipe folder: the recipe file, then the fragments it includes, sorted.
+    The example-data file and the data files are not recipe files and are not part of it. The contact is replaced, line for line (`helper_contact`)."""
+    return "\n\n".join(f"### {name}\n{why}" if body is None else f"### {name}\n```yaml\n{body.rstrip(chr(10))}\n```"
+                       for name, body, why in _recipe_files(session))
+
+
+# -- the paths that would be sent as written (item 598) ------------------------------------------------------------------------------------------------------
+
+def recipe_paths(session: Any) -> List[Tuple[str, str]]:
+    """The paths the recipe text of a request holds, as `(path, where)`: looked for in the text as it is sent (known folders replaced, lines kept).
+    The problems of the check hold none: a field with a path is replaced whole (`_problems_text`)."""
+    mask = _masker(session)
+    return [(path, f"in the recipe, file {name} line {line}")
+            for name, body, _ in _recipe_files(session) if body is not None for line, path in paths_in(mask(body))]
+
+
+def row_paths(rows: str) -> List[Tuple[str, str]]:
+    """The paths the rows offered to Claude hold, as `(path, where)`; rows go unmasked (the person says Yes to this exact text)."""
+    return [(path, f"in these rows, line {line}") for line, path in paths_in(rows)]
+
+
+def talk_paths(session: Any, message: str, conversation: Sequence[Turn] = ()) -> List[Tuple[str, str]]:
+    """The paths the message and the conversation of a request hold, as `(path, where)`, each once."""
+    mask = _masker(session)
+    texts = [(str(message), "in your message")]
+    texts += [(t.text, "in the conversation, " + ("in your words" if t.role == "person" else "in Claude's words")) for t in conversation]
+    return list(dict.fromkeys((path, where) for text, where in texts for _, path in paths_in(mask(text))))
 
 
 def _problems_text(session: Any) -> str:

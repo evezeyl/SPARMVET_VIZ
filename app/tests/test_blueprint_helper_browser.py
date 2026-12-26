@@ -339,3 +339,24 @@ def test_the_question_box_keeps_what_is_typed_when_it_is_drawn_again(helper: Pag
     page.locator(".spv-bp-node:has-text('Fields')").first.click()
     _wait(page)
     expect(page.locator("#bp-helper_message")).to_have_value("")
+
+
+def test_a_path_in_the_message_is_named_above_ask_and_asking_stays_possible(helper: Page):
+    page = helper
+    _claude(page)
+    page.locator("#bp-helper_on").check()      # the test before may have switched it off (module fixture)
+    _wait(page)
+    if page.locator("#bp-helper_backend").input_value() == "":             # run alone, nothing is chosen yet
+        page.select_option("#bp-helper_backend", "claude_api")
+        _wait(page)
+    warning = page.locator("#bp-helper_path_warning")
+    expect(warning).to_have_count(0)
+    typed = "nothing, about /srv/kari/runs/a.tsv"
+    page.fill("#bp-helper_message", typed)
+    expect(warning).to_contain_text("/srv/kari/runs/a.tsv (in your message)")
+    expect(page.locator("#bp-helper_message")).to_be_focused()                  # the box is not drawn again while typing
+    assert warning.bounding_box()["y"] < page.locator("#bp-helper_ask").bounding_box()["y"]
+    before = len(_requests(page.folder))
+    _ask(page, typed)
+    assert "/srv/kari/runs/a.tsv" in _requests(page.folder)[before]["user_text"]
+    expect(warning).to_contain_text("in the conversation, in your words")

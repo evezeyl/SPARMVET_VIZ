@@ -20,9 +20,9 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence, function:path_warning
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
-# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
+# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_paths.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
 # @end_deps
 """
@@ -35,9 +35,10 @@ import shutil
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 from shiny import reactive, render, ui
+from shiny.types import SilentException
 
 from app.blueprint.check_service import BuildReport, CheckService
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
@@ -45,7 +46,8 @@ from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder,
 from app.blueprint.helper_adapters import AskFailed
 from app.blueprint.helper_contact import MAX_SEARCHED, redact
 from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
-from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
+from app.blueprint.helper_request import (DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data,
+                                          recipe_files_text, recipe_paths, row_paths, talk_paths)
 from app.blueprint.settings import ScreenHooks
 from app.blueprint.typed_values import TextDrafts, resend_after_redraw
 from utils.recipe_edit import Change, EditRefused
@@ -99,6 +101,15 @@ def unread_sentence(session: Any) -> str:
         said.append(f"The contact of the recipe is longer than {MAX_SEARCHED} characters, so the app does not search it: it is not sent, and of each problem "
                     "of the check only its kind and line are sent. Shorten the contact under Info card.")
     return " ".join(said)
+
+
+def path_warning(found: Sequence[Tuple[str, str]], tag: str) -> Any:
+    """The warning that the text to be sent holds paths, each named with its place; None when there is none (item 598, words PROVISIONAL)."""
+    if not found:
+        return None
+    return ui.div(ui.div("The text to be sent holds a path to a folder. It is sent as written, and a folder name can hold the name of a person. "
+                         "Change the text first if it should not be sent."),
+                  ui.tags.ul([ui.tags.li(ui.tags.code(path), f" ({where})") for path, where in found]), class_="spv-bp-warn", id=tag)
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -345,7 +356,29 @@ class HelperPanel:
                           ui.div(unread, class_="spv-bp-warn", id=hooks_id("helper_unread")) if unread else None,
                           ui.input_text_area("helper_message", "What do you want Claude to help with?", value=typed, rows=3, width="100%",
                                              placeholder="for example: keep only the rows with score at least 90"),
+                          ui.output_ui("helper_paths"),
                           ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"), class_="spv-bp-askbox")
+
+        # Paths are named above Ask (item 598), apart from the box, so that typing does not draw the box again.
+        @reactive.calc
+        def _recipe_paths():
+            hooks.rev.get()
+            m = hooks.model()
+            return [] if m is None else recipe_paths(m.session)
+
+        @render.ui
+        def helper_paths():
+            hooks.rev.get()
+            turns = convo.get()
+            m = hooks.model()
+            if not deployment.enabled or not state().usable or m is None:
+                return None
+            try:
+                message = input.helper_message()
+            except SilentException:                  # the box has not reported yet
+                message = ""
+            talk = talk_paths(m.session, (message or "").strip(), turns if owner.get() is m.session else ())
+            return path_warning(_recipe_paths() + talk, hooks_id("helper_path_warning"))
 
         @reactive.extended_task
         async def ask_task(adapter, request):
@@ -510,6 +543,7 @@ class HelperPanel:
                     held = offer.get()
                     parts.append(ui.div(ui.div(held.question, id=hooks_id("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
                                         ui.div(DATA_WARNING, class_="spv-bp-warn", id=hooks_id("helper_warning")),
+                                        path_warning(row_paths(held.text), hooks_id("helper_row_paths")),
                                         ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
                                         ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared"))
                 p = pending.get()
