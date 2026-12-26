@@ -315,7 +315,12 @@ def define_server(input, output, session, *,
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
     def _report_plot_exception(exc, component, location):
-        _report_issue(entry_of_error(exc, component, location), str(exc), "message" if isinstance(exc, NoRowToDraw) else "error")   # an empty table is information
+        no_row = isinstance(exc, NoRowToDraw)
+        # an empty table is information. One entry per figure: without the step that took the rows, whose words change between a tried and an added step and stand at the figure;
+        # the record names the figure, which the sentence at the figure does not have to
+        if no_row:
+            exc = NoRowToDraw(exc.plot_id)
+        _report_issue(entry_of_error(exc, component, location), exc.pipeline_error.problem if no_row else str(exc), "message" if no_row else "error")
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
     _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
