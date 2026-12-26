@@ -50,6 +50,7 @@ from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
+from app.shared.plot_rows_line import place_origins, plot_lines
 from app.shared.build import tier1_path_for
 from typing import Callable
 from utils import recipe_tiers
@@ -564,6 +565,27 @@ def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext
             f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *below, ""]
 
 
+def report_rows_lines(lines: list | None) -> list:
+    """Under the figure in `report.qmd`: how many rows of its table the figure does not draw, and why (the sentences of
+    `app/shared/plot_rows_line.py`, the same as at the figure in the app)."""
+    return [part for line in lines or [] for part in (_qp(line.text), "")]
+
+
+def ignored_missing_lines(all_plots: list) -> list:
+    """One Methods line for each layer of a plot that says `na_rm: true`: nothing under the figure says what it left out (D-1509)."""
+    found = []
+    for p_id, spec in all_plots:
+        for number, layer in enumerate((spec or {}).get("layers") or [], start=1):
+            if not ((layer or {}).get("params") or {}).get("na_rm"):
+                continue
+            name = str(layer.get("name", ""))
+            for prefix in ("plotnine_", "modif_", "step_", "geom_", "stat_"):
+                name = name.removeprefix(prefix)
+            found.append(f"Missing values were ignored on layer {number} ({_qp(name.replace('_', ' '))}) of plot "
+                         f"*{_qp(plot_report_name(spec, p_id))}*, as the recipe says (`na_rm: true`).")
+    return found
+
+
 def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     """The warnings of one plot under its figure in `report.qmd` (D-0269): the figure leaves the app there. PROVISIONAL words."""
     said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
@@ -714,18 +736,24 @@ def _build_methods_section(
             sentence += f" *Reason: {_qp(reason)}*"
         prose_items.append(sentence)
 
-    if not prose_items:
+    ignored = ignored_missing_lines(all_plots)
+    if not prose_items and not ignored:
         return []
 
     lines = ["## Methods", ""]
-    lines.append(
-        "The following data preparation and analyst adjustments were applied "
-        "prior to export:"
-    )
-    lines.append("")
-    for item in prose_items:
+    if prose_items:
+        lines.append(
+            "The following data preparation and analyst adjustments were applied "
+            "prior to export:"
+        )
+        lines.append("")
+        for item in prose_items:
+            lines.append(f"- {item}")
+        lines.append("")
+    for item in ignored:
         lines.append(f"- {item}")
-    lines.append("")
+    if ignored:
+        lines.append("")
     return lines
 
 
@@ -1404,6 +1432,15 @@ def define_export_server(input, output, session, *,
             _plot_warning_rows: dict[str, list[dict]] = {}
             _warnings_unreadable: list[str] = []
             failed_plots: dict[str, str] = {}      # p_id → why it was not drawn (the report says so, no figure link)
+            rows_lines: dict[str, list] = {}       # p_id → the sentences about the rows of its table that the figure does not draw
+            _split_plans: list = []                # the plan of the recipe's columns, made only when an empty value is to be explained
+
+            def _plans_for_split():
+                if not _split_plans:
+                    _split_plans.append(_plans if _plans is not None else compose_plan_book(
+                        orchestrator, data_analysis_recipe_id, load_data_analysis_recipe(orchestrator.recipe_file(data_analysis_recipe_id))))
+                return _split_plans[0]
+
             drawn_records: dict[str, dict] = {}    # p_id → the engine and the theme of the plot as it was drawn (effective_run.yaml, D-0248)
             with temporary_folder() as tmpdir:
                 tmpdir_path = Path(tmpdir)
@@ -1428,6 +1465,8 @@ def define_export_server(input, output, session, *,
                         # the seed pin of the plot (Reshuffle) is the only per-plot setting the render reads
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
                                                  **render_seed_args(_plot_seeds[p_id]))
+                        # before anything draws the figure: a drawn plot cannot always be counted
+                        rows_lines[p_id] = plot_lines(fig, place_origins(cfg.raw_config, _graph0, _plans_for_split, _ep.plot_place(_graph0, p_id)))
                         # the record comes from the plot that was just drawn, by the dispatcher that drew it (D-0248)
                         drawn_records[p_id] = viz_factory.record_of(fig, synthetic_data_analysis_recipe, p_id)
                         # WHY: a failure to read the warnings must not lose the picture; it is named in the bundle
@@ -1912,7 +1951,8 @@ def define_export_server(input, output, session, *,
                     fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
-                                                   report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
+                                                   report_rows_lines(None if p_id in failed_plots else rows_lines.get(p_id))
+                                                   + report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
                                                    + _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
                                                    _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
 

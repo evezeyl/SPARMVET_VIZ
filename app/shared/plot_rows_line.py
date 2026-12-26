@@ -3,7 +3,7 @@
 # @deps
 # provides: function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
-# consumed_by: app/handlers/export_handlers.py, app/tests/test_plot_rows_line.py
+# consumed_by: app/handlers/export_handlers.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1965)
 # @end_deps
 
@@ -14,6 +14,7 @@ the table of the plot. The text names the counted thing "rows"; the words are PR
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Callable, Mapping, Optional, Sequence
 
@@ -21,6 +22,8 @@ from utils.id_completion import resolve_markers
 from utils.lineage_records import CAST, RENAMED, UNCHANGED, UNKNOWN, Start
 from utils.lineage_walk import T1, T2, T3, LineageError, walk
 from viz_factory import rows_not_drawn as rnd
+
+logger = logging.getLogger(__name__)
 
 NOT_COUNTED = "The app could not count the rows that are not drawn in this plot."
 _NAMES_SHOWN = 5
@@ -71,9 +74,14 @@ def _origin(occurrence, markers: Mapping) -> Origin:
 
 
 def place_origins(raw: dict, graph, plans_of: Callable[[], object], place: str) -> Callable[[Sequence[str]], dict]:
-    """The `origins_of` of `plot_lines` for one plot. The plan book is made only when a split is asked for."""
+    """The `origins_of` of `plot_lines` for one plot. The plan book is made only when a split is asked for. When it cannot
+    be made or walked, the app cannot tell what the empty values are: the line then gives the number and no split."""
     def of(columns: Sequence[str]) -> dict:
-        return column_origins(graph, plans_of(), resolve_markers(raw), place, columns)
+        try:
+            return column_origins(graph, plans_of(), resolve_markers(raw), place, columns)
+        except Exception as error:
+            logger.warning("the empty values of a plot could not be explained: %s", error)
+            return {}
     return of
 
 

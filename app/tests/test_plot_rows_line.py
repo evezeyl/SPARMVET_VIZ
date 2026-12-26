@@ -8,9 +8,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 
+from app.modules.gallery_examples import _build
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
+from app.shared.engines import PlotEngines
 from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, plot_lines, sentences
+from assets.scripts import recipe_pictures
 from utils.id_completion import resolve_markers
 from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -99,9 +102,9 @@ def test_a_group_left_out_is_named_and_more_than_five_are_counted():
 
 def test_each_layer_is_named_when_the_layers_lose_different_rows_and_said_once_when_the_same():
     data = {"x": [1.0, 2.0, 3.0], "y": [1.0, None, 3.0], "t": ["a", "b", None]}
-    different = _texts(_plot(data, XY, [_layer("point"), {"name": "plotnine_geom_text", "params": {}, "mapping": {"label": "t"}}]))
+    different = _texts(_plot(data, {**XY, "label": "t"}, [_layer("point"), _layer("text")]))
     assert different == ["Point (layer 1): 1 of 3 rows not drawn: no value in column y.",
-                         "Text (layer 2): 2 of 3 rows not drawn: 1 has no value in column y; 1 has no value in column t."]
+                         "Text (layer 2): 2 of 3 rows not drawn: 1 has no value in column t; 1 has no value in column y."]
     same = _texts(_plot(data, XY, [_layer("point"), _layer("point")]))
     assert same == ["1 of 3 rows not drawn: no value in column y."]
     named = _texts(_plot(data, XY, [_layer("point"), _layer("line")]))
@@ -141,3 +144,31 @@ def test_the_origins_of_the_columns_of_the_demo():
     assert found["identity"] == Origin("step")      # recomputed by a formula
     assert found["sample_id"] == Origin("step")     # the join key comes from every table that was joined on it
     assert found["no_such_column"] == Origin("unknown")
+
+
+def test_the_shipped_figures_have_no_line(tmp_path, monkeypatch):
+    """No figure that ships leaves a row out: every recipe plot and every Gallery example says nothing."""
+    original = PlotEngines.render
+    said, seen = {}, []
+
+    def render_and_ask(self, df, recipe, plot_id, **arguments):
+        plot = original(self, df, recipe, plot_id, **arguments)
+        seen.append(plot_id)
+        lines = plot_lines(plot)
+        if lines:
+            said[plot_id] = [line.text for line in lines]
+        return plot
+
+    monkeypatch.setattr(PlotEngines, "render", render_and_ask)
+    recipes, _ = recipe_pictures.discover([ROOT / folder for folder in recipe_pictures.DEFAULT_RECIPE_DIRS])
+    palettes = recipe_pictures.load_palettes(ROOT / recipe_pictures.DEFAULT_PALETTES)
+    for recipe_id, path in recipes:
+        recipe_pictures.draw_recipe(recipe_id, path, palettes, tmp_path, recipe_pictures.DEFAULT_SIZE, 1)
+    of_recipes = len(seen)
+    for folder in sorted((ROOT / "assets" / "gallery_data").iterdir()):
+        if (folder / "data_analysis_recipe.yaml").is_file():
+            raw, plot_id, table = _build(folder, tmp_path / folder.name)
+            PlotEngines().render(table.lazy(), raw, plot_id)
+    assert said == {}
+    assert of_recipes >= 20 and len(seen) - of_recipes >= 30, (of_recipes, len(seen))   # the plots were really drawn
+    clear_data_analysis_recipe_cache()
