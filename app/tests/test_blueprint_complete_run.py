@@ -11,6 +11,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_complete
 from datetime import date
 
 import pytest
+import yaml
 
 from app.blueprint.screen_model import DATA_LEFT_OUT, STEP_MARK
 from app.shared.opening_build import OpeningResult
@@ -66,7 +67,7 @@ def test_a_table_with_no_example_data_stops_the_export_and_is_named(tmp_path):
     _data_file(model, table).unlink()
     assert table in model.missing_data()
     done, words = _export(model, tmp_path)
-    assert not done and _written(tmp_path) == [] and "no example data" in words and "invented data is enough" in words
+    assert not done and _written(tmp_path) == [] and "no usable example data" in words and "invented data is enough" in words
     assert any(line.key and f"Table {table}" in line.text for line in model.run_report().lines)
     assert "no problem" not in model.opening_words()[0]
 
@@ -113,3 +114,48 @@ def test_the_data_can_be_left_out_and_the_sentence_for_the_guide_is_offered(tmp_
     assert not any(name.endswith(".tsv") or name.endswith(".data.yaml") for name in _written(tmp_path)), _written(tmp_path)
     assert DATA_LEFT_OUT in words
     assert not any(name.endswith("_readme.md") for name in _written(tmp_path)), "no guide is written by the app"
+
+
+def _cast(table, column, metadata=False):
+    def change(raw):
+        body = raw["metadata_schema"] if metadata else raw["data_schemas"][table]
+        body.setdefault("tier1", {"steps": []})["steps"].append({"action": "polars_cast", "columns": [column], "dtype": "Int64"})
+    return change
+
+
+@pytest.mark.parametrize("table, column, key", [("metadata_schema", "country", "tier:schema:metadata_schema:tier1"), ("T", "group", "tier:schema:T:tier1")])
+def test_a_step_that_fails_on_the_values_names_table_tier_step_and_reason(tmp_path, table, column, key):
+    """Review finding 1: the metadata is read only through the join, and HOME's data check sees a failure of the first row; both must name the step, not the data alone."""
+    model = _model(tmp_path, _cast(table, column, metadata=table == "metadata_schema"))
+    done, words = _export(model, tmp_path)
+    assert not done and _written(tmp_path) == [] and "either the step or the data" in words and "not about the recipe" not in words
+    raw = model.raw()
+    steps = (raw["metadata_schema"] if table == "metadata_schema" else raw["data_schemas"][table])["tier1"]["steps"]
+    lines = {line.key: line.text for line in model.run_report().lines}
+    assert f"{key}{STEP_MARK}{len(steps) - 1}" in lines, lines
+    text = lines[f"{key}{STEP_MARK}{len(steps) - 1}"]
+    assert "T1:" in text and "polars_cast" in text and column in text and "conversion" in text
+    assert model.selection(key) is not None
+
+
+@pytest.mark.parametrize("listed, said", [("data/gone.tsv", "is not there"), ("/etc/hostname", "lies outside the folders this app may read")])
+def test_a_listed_file_that_is_missing_or_refused_is_named_with_why(tmp_path, listed, said):
+    model = _model(tmp_path)
+    listing = model.session.recipe_file.with_name(f"{model.session.recipe_file.stem}.data.yaml")
+    raw = yaml.safe_load(listing.read_text(encoding="utf-8"))
+    raw["tables"]["T"] = {"path": listed}
+    listing.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    done, words = _export(model, tmp_path)
+    assert not done and _written(tmp_path) == []
+    lines = [line.text for line in model.run_report().lines if "Table T" in line.text]
+    assert len(lines) == 1 and listed in lines[0] and said in lines[0], lines
+
+
+def test_a_read_fault_is_not_said_as_a_folder_that_cannot_be_written(tmp_path, monkeypatch):
+    model = _model(tmp_path)
+
+    def unreadable():
+        raise PermissionError(13, "Permission denied", "list.data.yaml")
+    monkeypatch.setattr(model, "missing_data", unreadable)
+    done, words = _export(model, tmp_path)
+    assert not done and "could not be read or written" in words and "list.data.yaml" in words and _written(tmp_path) == []

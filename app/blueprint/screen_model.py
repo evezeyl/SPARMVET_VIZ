@@ -38,7 +38,7 @@ from datetime import date
 from app.blueprint import words
 from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
-from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, unread_data_report
+from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_list, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
@@ -343,14 +343,23 @@ class ScreenModel(FormParts):
     def home_says(self) -> HomeVerdict:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
 
-    def missing_data(self) -> Tuple[str, ...]:
-        """The tables read from a file (data, look-up and metadata) that the example data gives no file for (item 670)."""
+    def missing_data(self) -> Dict[str, str]:
+        """{table: why} for the tables read from a file (data, look-up and metadata) with no usable example data (item 670): nothing listed, or the listed file is
+        refused or not there."""
         raw = self.raw() or {}
         tables = [name for section in recipe_tiers.SCHEMA_SECTIONS for name in (raw.get(section) or {})]
         if raw.get(recipe_tiers.METADATA_SCHEMA) is not None:
             tables.append(recipe_tiers.METADATA_SCHEMA)
         entries = DraftTableReader(self.session.recipe_file, self.session.data_folders).entries()
-        return tuple(t for t in tables if (entry := entries.get(t)) is None or not entry.usable)
+        out: Dict[str, str] = {}
+        for table in tables:
+            entry = entries.get(table)
+            if entry is None:
+                out[table] = "no data file is listed for it."
+            elif not entry.usable:
+                named = "" if entry.text in entry.problem else f"the listed file '{entry.text}': "
+                out[table] = f"{named}{entry.problem}."
+        return out
 
     def run_complete(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> RunReport:
         """Every table built and every figure drawn, as HOME does when it opens a recipe. Run once for one state of the recipe and data (a run stopped by the machine
@@ -364,11 +373,13 @@ class ScreenModel(FormParts):
         if verdict.refused:
             report = refused_report("HOME would refuse the recipe.")
         elif missing:
-            report = no_data_report([RunLine(f"Table {t}: no example data.", self._key_of_table(t, 1)) for t in missing])
-        elif verdict.data_problems:
-            report = unread_data_report([RunLine(p.text()) for p in verdict.data_problems])
+            report = no_data_report([RunLine(f"Table {t}: {why}", self._key_of_table(t, 1)) for t, why in missing.items()])
         else:
+            # the run is made also when HOME's data check finds a fault: the run names the table and the step, which the check's sentence does not
             report = report_of(self.preview_service.opening(progress), self._key_of_failure)
+            if verdict.data_problems:
+                report = with_data_problems(report, [(p.table or "", RunLine(f"Table {p.table}: {p.text()}" if p.table else p.text(),
+                                                                              self._key_of_table(p.table, 1) if p.table else "")) for p in verdict.data_problems])
         self._run = (stamp, report)
         return report
 
@@ -416,7 +427,7 @@ class ScreenModel(FormParts):
             return f"{report.summary} Its tables were built and its figures drawn as HOME does when it opens a recipe: no problem.", lines
         n = len(lines)
         return (f"{report.summary} HOME would report {n} problem{'s' if n != 1 else ''}. "
-                "This may be a problem of the data file and not of the recipe: look at the data first."), lines
+                "The recipe or the data file can be wrong."), lines
 
     # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
     def _problem_counts(self, severity: str = "error") -> Dict[str, int]:
@@ -1464,7 +1475,14 @@ class ScreenModel(FormParts):
                         progress: Optional[Callable[[int, int, int, int], None]] = None) -> Tuple[bool, str]:
         """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142) and the complete run of the state that is exported built every
         table and drew every figure (items 669, 670). `with_data` False leaves the data files out (D-1786). Returns (done, the words for the user); nothing is written
-        when not done."""
+        when not done, also when a file cannot be read or written."""
+        try:
+            return self._export_for_home(target_dir, today, with_data=with_data, progress=progress)
+        except OSError as error:
+            return False, f"Not exported: a file could not be read or written ({error}). Nothing was written."
+
+    def _export_for_home(self, target_dir: Union[str, Path], today: date, *, with_data: bool = True,
+                        progress: Optional[Callable[[int, int, int, int], None]] = None) -> Tuple[bool, str]:
         report = self.run_complete(progress)
         if not report.complete and not report.refused:
             return False, f"Not exported for HOME. {report.summary} Nothing was written. Export session keeps or shares unfinished work."
@@ -1479,8 +1497,8 @@ class ScreenModel(FormParts):
                  f"{n_inc} included {'file' if n_inc == 1 else 'files'} and {len(result.data_files)} data {'file' if len(result.data_files) == 1 else 'files'}. "
                  "Move them into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME.")
         if not with_data:
-            words += (" The data files were left out. For the guide (BLUEPRINT does not change it; write it in the details, or at the pointer when there are none): "
-                      f"\"{DATA_LEFT_OUT}\"")
+            words += (" The data files were left out. BLUEPRINT does not change the guide of the recipe: add this sentence to it yourself, in its detailed part, "
+                      f"or, if it has none, where the guide says where to read more: \"{DATA_LEFT_OUT}\"")
         if result.warnings:
             words += " " + " ".join(result.warnings)
         return True, words

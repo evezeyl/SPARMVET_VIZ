@@ -324,7 +324,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         files = m.export_data_files()
         return ui.div(f"Export for HOME. {m.export_id_words(date.today())} The recipe is exported only when every table has example data, every table is built and every "
                       "figure drawn (building, saving and Export session are never stopped). BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.",
-                      ui.div("Data files that will be copied: " + (", ".join(files) if files else "none") + ".", class_="spv-bp-nodenote"), class_="spv-bp-note")
+                      ui.div("The data files are left out: none is copied." if val("export_no_data", False) else "Data files that will be copied: " + (", ".join(files) if files else "none") + ".",
+                             class_="spv-bp-nodenote"), class_="spv-bp-note")
 
     export_ran: reactive.Value[bool] = reactive.Value(False)     # the export box shows the run of the last press
 
@@ -390,11 +391,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             say("Write the folder to export into.")
             changed()
             return
-        try:
-            with _run_progress() as progress:
-                _done, words = m.export_for_home(Path(target).expanduser(), date.today(), with_data=not val("export_no_data", False), progress=progress)
-        except OSError as error:
-            _done, words = False, f"Not exported: the folder could not be written ({error}). Nothing was written."
+        with _run_progress() as progress:
+            _done, words = m.export_for_home(Path(target).expanduser(), date.today(), with_data=not val("export_no_data", False), progress=progress)
         export_ran.set(True)
         say(words)
         changed()

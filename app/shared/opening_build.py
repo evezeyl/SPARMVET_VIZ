@@ -430,8 +430,12 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             else:
                 result.problems.append(_table_problem(raw, item, error))
                 failed_items[item.ident] = item
-                result.failures.append(OpeningFailure("table", item.ident, item.target or item.ident, {TIER1: 1, TIER2: 2, TIER3: 3}[item.kind],
-                                                      _step_of_error(error, item.ident), result.problems[-1]))
+                at = getattr(error, "failed_at", None)
+                if at is not None and at.tier == 1 and at.name != item.ident:      # a table read inside this one (the metadata has no item of its own): the place is there
+                    result.failures.append(OpeningFailure("table", at.name, at.name, 1, at.step, result.problems[-1]))
+                else:
+                    result.failures.append(OpeningFailure("table", item.ident, item.target or item.ident, {TIER1: 1, TIER2: 2, TIER3: 3}[item.kind],
+                                                          _step_of_error(error, item.ident), result.problems[-1]))
             if item.kind == TIER1:
                 failed_tables.add(item.ident)
             elif item.kind in (TIER2, TIER3):
