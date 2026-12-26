@@ -211,8 +211,8 @@ def test_start_a_new_session_on_the_same_data_and_go_back_and_forth(page: Page, 
 
 
 def test_start_a_new_session_from_the_session_panel_while_one_is_open(page: Page, shiny_app: ShinyAppProc):
-    """Item 679: the button of the panel does what the button of the list does. The session left keeps its step; a condition that is being tried (with its reason typed) ends
-    with a sentence; the new session has its own copies of the data. MUTATION: no button in the panel -> fails."""
+    """Item 679: the button of the panel does what the button of the list does. The session left keeps its step; a condition that is being tried keeps
+    its reason and is tried again in the new session, added nowhere; the new session has its own copies of the data. MUTATION: no button in the panel -> fails."""
     from app.modules import session_register as sr
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
@@ -243,8 +243,8 @@ def test_start_a_new_session_from_the_session_panel_while_one_is_open(page: Page
         page.wait_for_function("() => (window.__seenNotices || []).some(t => t.includes('Your earlier session is still in the list'))", timeout=180_000)
         _wait_shiny(page, 120_000)
         said = " ".join(page.evaluate("() => window.__seenNotices"))
-        assert "The trial ended" in said, said
-        expect(page.locator("input[id^=trial_reason_]")).to_have_count(0, timeout=60_000)
+        assert "it is tried again here" in said and "A session was restored" not in said and "applied or removed" not in said, said
+        expect(page.locator("input[id^=trial_reason_]")).to_have_value("a reason not added yet", timeout=60_000)
         _no_note(page)
 
         new_ids = [p.name for p in sm.root.glob("s_*") if p.name != a and (p / sr.REGISTER_FILE).is_file()]
