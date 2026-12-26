@@ -185,7 +185,7 @@ layers:
 - **If you expect more categories later, choose a palette with enough colours.** More than about eight colours are hard to tell apart, above all for colour-blind readers and in grey print: consider panels, or putting small groups together in a step that says so.
 - **Let the colours be given automatically** from the categories found in the data. Do not tie a colour to the name of a category ("blue = pig" fails when there is no pig, and a new category is left grey).
 - **Tie a colour to a name only when that has a defined purpose and is absolutely necessary**, and write that purpose where the reader sees it: in the guide of the recipe, or in a comment beside the colours. A list by name that leaves a category out draws it grey, and the warning names it.
-- **Automatic colours can change between figures.** They follow the categories present, so with other data, or after an audit step removes a category, a category can get the colour that another one had. Read the legend of each figure; do not say "the blue ones" across two figures.
+- **Automatic colours can change between figures.** They follow the categories present, so with other data a category can get the colour that another one had. An audited figure keeps the colours of the original for its categories; a colour scale of numbers does not, its ends follow the values left. Read the legend of each figure; do not say "the blue ones" across two figures.
 
 A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_distiller` (or `plotnine_scale_color_distiller`) with a `palette`. A column of dates or times takes no named palette.
 

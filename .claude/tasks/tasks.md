@@ -57,7 +57,7 @@ Being built:
 
 To build:
 
-- [ ] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure.
+- [ ] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure. The line under a HOME figure must also carry the warnings of items 689 and 690 (grey groups named; a category that is not in the original figure), which HOME shows only in the Alerts panel today.
 - [ ] **AUDIT-LOG-FIRST-577** `[sonnet/high]` (577, D-1992; brief `audit_log_first_577.md`): no line in the audit log, no step; try again or cancel.
 - [ ] **REMOVAL-WARNINGS-628** `[sonnet/high]` (630, 631, 632; brief `removal_warnings_app_628.md`): what the app says after a removal; the importance of a recipe guide is made stronger.
 - [ ] **LOST-SAMPLES-615** `[sonnet/medium after a one-page design]` (615, 618; brief `lost_samples_615.md`): a tried step says which samples no longer count and where, also in the audit log; one way to add a step.

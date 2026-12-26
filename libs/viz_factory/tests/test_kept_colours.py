@@ -1,0 +1,178 @@
+"""The audited figure keeps the colours of the original (item 690): every case reads the colours of the two DRAWN figures.
+
+# @deps
+# consumes: libs/viz_factory/src/viz_factory/kept_colours.py, libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render colours_of)
+# @end_deps
+
+The categories are invented. A bar stands for one category (x and fill are the same column), so the tick under a bar names it.
+"""
+import matplotlib
+import polars as pl
+import pytest
+
+matplotlib.use("Agg")
+
+from matplotlib.collections import PathCollection
+from matplotlib.colors import to_hex
+from viz_factory.checked_plot import draw_checked, plot_warnings
+from viz_factory.viz_factory import VizFactory
+
+GREY = "#7f7f7f"
+REGISTRY = {"five": ["#111111", "#222222", "#333333", "#444444", "#555555"]}
+ELEVEN = ["c01", "c02", "c03", "c04", "c05", "c06", "c07", "c08", "c09", "c10", "c11"]
+
+
+def table(names, **more):
+    return pl.DataFrame({"g": names, "y": [1.0] * len(names), **more})
+
+
+def bars(look="fill", *layers, **more):
+    return {"mapping": {"x": "g", look: "g"}, "layers": [{"name": "plotnine_geom_bar"}, *layers], **more}
+
+
+def manual(values, look="fill", **params):
+    return {"name": f"plotnine_scale_{look}_manual", "params": {"values": values, **params}}
+
+
+def render(df, spec, original=None):
+    plot = VizFactory(palette_registry=REGISTRY).render(df, {"plots": {"p": spec}}, "p", colours_of=original)
+    said = [warning.problem for warning in plot_warnings(plot)]
+    return draw_checked(plot, "p"), said
+
+
+def colours(figure, edge=False):
+    """{tick label: colour} of the bars or points of the figure."""
+    axes = figure.axes[0]
+    ticks = {round(float(at)): label.get_text() for at, label in zip(axes.get_xticks(), axes.get_xticklabels())}
+    found = {}
+    for collection in axes.collections:
+        drawn = [to_hex(colour) for colour in (collection.get_edgecolor() if edge else collection.get_facecolor())]
+        places = [offset[0] for offset in collection.get_offsets()] if isinstance(collection, PathCollection) \
+            else [path.vertices[:-1, 0].mean() for path in collection.get_paths()]
+        found.update({ticks[round(float(x))]: colour for x, colour in zip(places, drawn)})
+    return found
+
+
+def texts(figure):
+    return {text.get_text() for text in figure.findobj(matplotlib.text.Text)}
+
+
+SPECS = {
+    "standard fill": bars(),
+    "standard colour": {"mapping": {"x": "g", "y": "y", "color": "g"}, "layers": [{"name": "plotnine_geom_point"}]},
+    "named palette": bars(palette="Dark2"),
+    "deployment palette": bars(palette="five"),
+    "recipe's own list": bars("fill", manual(["red", "blue", "green", "black", "pink", "gold", "cyan", "navy", "olive", "teal", "plum"])),
+    "viridis": bars(palette="viridis"),
+}
+
+
+@pytest.mark.parametrize("gone", ["c01", "c06", "c11"])
+@pytest.mark.parametrize("name", SPECS)
+def test_every_category_still_there_has_the_colour_of_the_original(name, gone):
+    spec, full, rest = SPECS[name], table(ELEVEN), table([c for c in ELEVEN if c != gone])
+    edge = False
+    before = colours(render(full, spec)[0], edge)
+    figure, _ = render(rest, spec, original=full)
+    after = colours(figure, edge)
+    assert set(after) == set(ELEVEN) - {gone}
+    assert after == {category: before[category] for category in after}
+    assert gone not in texts(figure), "the legend and the axis show only the categories present"
+
+
+def test_without_the_original_the_colours_would_move():
+    full, rest = table(ELEVEN), table(ELEVEN[1:])
+    before, anew = colours(render(full, bars())[0]), colours(render(rest, bars())[0])
+    assert any(anew[c] != before[c] for c in anew)
+
+
+def test_grey_stays_grey_a_coloured_one_never_becomes_grey_and_the_sentence_is_true():
+    full, rest = table(ELEVEN), table([c for c in ELEVEN if c != "c02"])
+    before = colours(render(full, bars(palette="Dark2"))[0])
+    figure, said = render(rest, bars(palette="Dark2"), original=full)
+    after = colours(figure)
+    assert [c for c in after if after[c] == GREY] == ["c09", "c10", "c11"] == [c for c in before if before[c] == GREY]
+    sentence = next(s for s in said if "no colour of their own" in s)
+    assert "has 8 colours and the column 'g' has 10 groups. The colours are those of the original figure." in sentence
+    assert "own: 3. Their names: 'c09', 'c10', 'c11'." in sentence
+
+
+def test_colour_and_fill_of_two_columns_are_both_kept():
+    spec = {"mapping": {"x": "g", "y": "y", "color": "g", "fill": "h"}, "layers": [{"name": "plotnine_geom_point", "params": {"shape": "o", "size": 5}}]}
+    full = table(["a", "b", "c", "d"], h=["k", "l", "m", "n"])
+    rest = full.filter(pl.col("g") != "a")
+    first = render(full, spec)[0]
+    second = render(rest, spec, original=full)[0]
+    for edge in (False, True):
+        before, after = colours(first, edge), colours(second, edge)
+        assert after == {c: before[c] for c in after}
+
+
+@pytest.mark.parametrize("full,spec", [
+    (table(["a", "b", "c", "d", None]), bars()),
+    (table(["a", "b", "c", "d"]).with_columns(pl.col("g").cast(pl.Enum(["d", "b", "a", "c"]))), bars(palette="Dark2")),
+    (table(["a", "b", "c", "d"]), bars("fill", {"name": "plotnine_scale_fill_discrete", "params": {"limits": ["d", "c", "b", "a"]}},
+                                     {"name": "plotnine_scale_x_discrete", "params": {"drop": True}})),
+    (table(["1", "2", "3", "10"]), bars(palette="Dark2")),
+])
+def test_missing_values_an_order_of_the_recipe_fixed_limits_and_numbers_as_text(full, spec):
+    rest = full.slice(1)
+    before = colours(render(full, spec)[0])
+    after = colours(render(rest, spec, original=full)[0])
+    assert after and after == {c: before[c] for c in after}
+
+
+def test_true_and_false_keep_their_colours():
+    full = pl.DataFrame({"g": ["x", "y"], "b": [False, True]})
+    spec = {"mapping": {"x": "g", "fill": "b"}, "layers": [{"name": "plotnine_geom_bar"}]}
+    before = colours(render(full, spec)[0])
+    assert colours(render(full.slice(1), spec, original=full)[0]) == {"y": before["y"]}
+
+
+def test_only_the_colours_change_not_the_order_of_the_bars_the_stack_or_the_panels():
+    full = pl.DataFrame({"x": ["p", "p", "p", "q", "q", "q"], "g": ["a", "b", "c", "a", "b", "c"], "f": ["m", "m", "m", "n", "n", "n"]})
+    rest = full.filter(pl.col("g") != "a")
+    spec = {"mapping": {"x": "x", "fill": "g"}, "layers": [{"name": "plotnine_geom_bar"}, {"name": "plotnine_facet_wrap", "params": {"facets": "~f"}}]}
+    today, kept = render(rest, spec)[0], render(rest, spec, original=full)[0]
+
+    def shapes(figure):
+        return [[path.vertices.round(6).tolist() for c in axes.collections for path in c.get_paths()] for axes in figure.axes]
+
+    assert shapes(today) == shapes(kept)
+
+
+def test_a_category_the_original_does_not_have_gets_a_colour_of_no_original_one_and_it_is_said():
+    full = table(["a", "b", "c"])
+    before = colours(render(full, bars(palette="five"))[0])
+    figure, said = render(table(["b", "c", "Other"]), bars(palette="five"), original=full)
+    after = colours(figure)
+    assert after["b"] == before["b"] and after["c"] == before["c"]
+    assert after["Other"] not in before.values() and after["Other"] != GREY
+    assert any("column 'g': 'Other'. It gets a colour that no category of the original figure has." in s for s in said)
+
+
+def test_when_no_colour_is_left_a_new_category_is_grey_and_it_is_said():
+    full = table(["a", "b", "c", "d", "e"])
+    figure, said = render(table(["b", "c", "zz"]), bars(palette="five"), original=full)
+    assert colours(figure)["zz"] == GREY
+    assert any("'zz'. It has no colour: none of the palette is left." in s for s in said)
+    assert any("own: 1. Their name: 'zz'." in s for s in said)
+
+
+def test_a_list_by_name_is_left_as_it_is():
+    full, spec = table(["a", "b", "c"]), bars("fill", manual({"b": "red", "c": "blue"}))
+    assert colours(render(full.slice(1), spec, original=full)[0]) == {"b": "#ff0000", "c": "#0000ff"}
+
+
+@pytest.mark.parametrize("original", [table(["a"]).clear(), pl.DataFrame({"nothing": [1]})])
+def test_an_original_that_cannot_be_drawn_gives_todays_colours_and_no_error(original):
+    rest = table(["b", "c"])
+    figure, said = render(rest, bars(), original=original)
+    assert colours(figure) == colours(render(rest, bars())[0])
+    assert any("could not be read" in s for s in said)
+
+
+def test_a_scale_of_numbers_is_not_touched():
+    full = table(["a", "b", "c"], n=[1, 5, 9])
+    spec = {"mapping": {"x": "g", "y": "y", "color": "n"}, "layers": [{"name": "plotnine_geom_point"}]}
+    assert colours(render(full.slice(1), spec, original=full)[0]) == colours(render(full.slice(1), spec)[0])

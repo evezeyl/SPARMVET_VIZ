@@ -1129,6 +1129,17 @@ def define_server(input, output, session, *,
                 return audited
         return _original_place_lf(node)
 
+    def _colours_of(plot_id: str, spec: dict):
+        """The original table of the plot when the figure to draw in Audit mode is another one (audit steps or a trial change its table), else None.
+        The factory reads from it the colour of each category, so that the audited figure keeps the colours of the original (item 690)."""
+        if not (_trial_reaches(plot_id) or _plot_table_changed(plot_id)):
+            return None
+        try:
+            return _resolve_active_lf(spec, tier="T3", original=True)
+        except Exception as e:   # the original cannot be read: the figure is drawn, its colours given anew, and the failure is in Alerts
+            _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{plot_id}', mode='colours')")
+            return None
+
     def _identity_of_place(node: str, keys):
         """`stored_table_identity` of the place `node` (`P:` is the place its `from:` names): the table, the Tier 1 file and, for a named T2 or named T3, its own file and footer key.
         The place read is the view name of the identity, not the data choice that led to it: the same table read through two choices has ONE identity (B1: the form is not mounted again)."""
@@ -1299,6 +1310,8 @@ def define_server(input, output, session, *,
             def _report_draw_error(e):
                 _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}')")
 
+            _original = _colours_of(p_id, spec) if in_audit_plot else None
+
             # read now: the figure is drawn after this function has returned
             _nodes = _committed_place_nodes() if in_audit_plot else []
             _why = (_open_recipe_id(), _recipe_plans() if _nodes else None, _trial_reaches(p_id)) if in_audit_plot else None
@@ -1314,7 +1327,7 @@ def define_server(input, output, session, *,
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
                 return show_draw_errors(
-                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
+                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides, colours_of=_original),
                     on_error=_report_draw_error, on_warning=_report_plot_warning, why_no_row=_why_no_row)
             except Exception as e:
                 _report_draw_error(e)
@@ -1353,10 +1366,12 @@ def define_server(input, output, session, *,
             # No audited steps — this is the original plot (the Result)
             # the recipe the plot engine draws from: the same call as the opening's proof of drawing (`utils.plot_render_recipe`)
             synthetic_data_analysis_recipe = plot_render_recipe(cfg.raw_config, p_id, spec)
+            _original = None   # the pane "before this step" shows the audited state: it keeps the colours of the original, as the pane beside it
             try:
                 if _in_audit() and _trial_reaches(p_id) and not _trial_left_original.get():
                     # Compare beside a trial (D-0671): the left pane is "before this step", the audited state as it is now (the applied steps, no trial); the switch shows the original instead
                     lf = _resolve_active_lf(spec, tier="T3")
+                    _original = _colours_of(p_id, spec)
                 else:
                     lf = _resolve_active_lf(spec, tier="T3", original=True)  # original = the Result plot (D-0147): the table the plot reads, no exploration, no audit nodes
             except Exception as e:
@@ -1373,7 +1388,7 @@ def define_server(input, output, session, *,
 
             try:
                 # VIZ-STANDARD-1 V7: a draw error is shown in the plot's place, as in the main plot handler.
-                return show_draw_errors(viz_factory.render(lf, synthetic_data_analysis_recipe, p_id),
+                return show_draw_errors(viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, colours_of=_original),
                                         on_error=_report_cmp_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_cmp_error(e)

@@ -13,6 +13,7 @@ import pytest
 
 matplotlib.use("Agg")
 
+from matplotlib.collections import PathCollection
 from matplotlib.colors import to_hex
 from viz_factory.checked_plot import draw_checked, plot_warnings
 from viz_factory.viz_factory import VizFactory
@@ -37,7 +38,7 @@ def draw(df, spec, registry=THREE):
     marks = {}
     for collection in axes.collections:
         colours = [to_hex(colour) for colour in collection.get_facecolor()]
-        places = [offset[0] for offset in collection.get_offsets()] if len(collection.get_offsets()) == len(colours) \
+        places = [offset[0] for offset in collection.get_offsets()] if isinstance(collection, PathCollection) \
             else [path.vertices[:-1, 0].mean() for path in collection.get_paths()]
         marks.update({ticks[round(float(x))]: colour for x, colour in zip(places, colours)})
     return marks, said
