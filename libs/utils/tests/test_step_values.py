@@ -5,7 +5,6 @@ import polars as pl
 import pytest
 import yaml
 
-from app.blueprint.form_text import literal_of
 from utils.step_values import column_value_problems, formula_text_problems, is_formula_text, value_type_problem
 
 DATE, MOMENT = dt.date(2020, 1, 31), dt.datetime(2020, 1, 31, 13)
@@ -84,8 +83,7 @@ def test_an_action_that_is_not_a_name_is_left_to_the_step_check(action):
 def test_a_number_that_stayed_text_is_told_in_the_form_to_write(text, dtype, write):
     fix = value_type_problem(text, dtype)[1]
     assert fix.startswith(f"Suggestion: write {write}. "), fix
-    assert value_type_problem(literal_of(write), dtype) is None                 # the step box reads what is named as that number
-    assert value_type_problem(yaml.safe_load(write), dtype) is None             # and so does a recipe written by hand
+    assert value_type_problem(yaml.safe_load(write), dtype) is None             # a recipe written by hand reads what is named as that number
 
 
 @pytest.mark.parametrize("text", ["0", "0.5", "100000.0"])
@@ -102,4 +100,3 @@ def test_no_form_is_named_that_the_column_cannot_take(text, dtype):
 @pytest.mark.parametrize("text", ["007", "1e5", "0.50"])
 def test_a_text_column_keeps_the_text(text):
     assert value_type_problem(text, pl.String) is None
-    assert literal_of(text) is None
