@@ -33,21 +33,26 @@ data_schemas:
       gene:
         original_name: Gene
         type: String
+        description: Gene (ResFinder)
       predicted_phenotype:
         original_name: Predicted Phenotype
         type: String
       identity:
         original_name: '%Identity'
         type: Float64
+        description: Identity %
       overlap:
         original_name: '%Overlap'
         type: Float64
+        description: Overlap %
       accession:
         original_name: Accession
         type: String
+        description: NCBI Accession
       cge_predicted_phenotype:
         original_name: CGE Predicted Phenotype
         type: String
+        description: Drugs (second phenotype column)
     tier1:
       steps:
       - action: polars_with_columns
@@ -185,12 +190,15 @@ data_schemas:
       identity:
         original_name: '%Identity'
         type: Float64
+        description: Identity %
       overlap:
         original_name: '%Overlap'
         type: Float64
+        description: Overlap %
       accession:
         original_name: Accession
         type: String
+        description: NCBI Accession
     tier1:
       steps:
       - action: polars_with_columns
@@ -317,11 +325,13 @@ data_schemas:
         type: String
         null_values:
         - N/A
+        description: MLST Scheme
       sequence_type:
         original_name: Sequence Type
         type: String
         null_values:
         - '-'
+        description: MLST Sequence Type
       locus_1:
         original_name: Locus 1
         type: String
@@ -381,12 +391,15 @@ additional_datasets_schemas:
       phenotype_name:
         original_name: Predicted Phenotype
         type: String
+        description: Drug
       amr_class:
         original_name: AMR Category (Class)
         type: String
+        description: Antimicrobial category
       drug_kind:
         original_name: Kind
         type: String
+        description: Antimicrobial or biocide
     tier1:
       steps:
       - action: polars_with_columns
@@ -414,12 +427,15 @@ metadata_schema:
     source:
       original_name: Source
       type: String
+      description: Biological Source
     year:
       original_name: Year
       type: Float64
+      description: Collection Year
     country:
       original_name: Country
       type: String
+      description: Origin Country
   tier1:
     steps: []
 joins:
@@ -471,6 +487,8 @@ joins:
         named_exprs:
           _biocide: (pl.col('drug_kind') == 'biocide').fill_null(False).any().over('_hit')
       - action: polars_with_columns
+        column_descriptions:
+          gene_kind: Gene kind (antimicrobial or biocide)
         comment: The kind of the gene. A gene whose drugs are in neither class is said so and stays with the antimicrobial resistance genes; no gene, no kind (words PROVISIONAL).
         named_exprs:
           gene_kind: pl.when(pl.col('gene').is_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_antimicrobial') & pl.col('_biocide')).then(pl.lit('antimicrobial and biocide')).when(pl.col('_antimicrobial')).then(pl.lit('antimicrobial')).when(pl.col('_biocide')).then(pl.lit('biocide')).otherwise(pl.lit('not in the drug table'))
@@ -629,9 +647,9 @@ joins:
           - predicted_phenotype
           value: gene reported, no phenotype given
         - action: polars_with_columns
-          comment: A gene whose drugs are not in the drug table is said so (words PROVISIONAL).
+          comment: A gene whose drugs are not in the drug table is said so (words PROVISIONAL). A gene with no predicted drug gets nothing added.
           named_exprs:
-            predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
+            predicted_phenotype: pl.when((pl.col('gene_kind') == 'not in the drug table') & (pl.col('predicted_phenotype') != 'gene reported, no phenotype given')).then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
         - action: step_complete
           comment: 'One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays.'
           columns:
@@ -836,6 +854,8 @@ joins:
         named_exprs:
           _unlisted: pl.when(pl.col('category_note') == 'not in the reference table').then(pl.col('_drug').str.strip_chars()).otherwise(pl.lit(None, dtype=pl.String))
       - action: polars_with_columns
+        column_descriptions:
+          countable: Categories of the hit that can be counted (biocides left out)
         comment: The antimicrobial categories of the hit (a biocide is not an antimicrobial), for the count per sample in tier 2.
         named_exprs:
           countable: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('amr_category')).drop_nulls().unique(maintain_order=True).str.join('|').over('_hit')
