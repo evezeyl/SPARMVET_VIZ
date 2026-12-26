@@ -125,10 +125,13 @@ class StepRows:
 @dataclass(frozen=True)
 class Drawn:
     """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it.
-    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have."""
+    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have.
+    `name_advices`: the comparison of the names given to labels and colours with the data (`viz_factory.checked_plot.NameAdvice`, one per scale layer that differs);
+    for the recipe maker only, HOME does not read it."""
     plot_id: str
     figure: Any
     warnings: tuple = ()
+    name_advices: tuple = ()
 
 
 class _Refused(Exception):
@@ -468,8 +471,9 @@ class PreviewService:
             place = self.place_of_plot(loaded.raw, plot_id)
             lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
             found: list = []
-            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found)
-            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found))
+            names: list = []
+            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found, name_advices_to=names)
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found), tuple(names))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
 

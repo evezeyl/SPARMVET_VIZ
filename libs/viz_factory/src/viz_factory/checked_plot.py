@@ -2,7 +2,7 @@
 """A plot that explains its own failure: the plot the factory builds, and the one checked call that draws it (VIZ-STANDARD-1, V7).
 
 # @deps
-# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
+# provides: class:CheckedPlot, class:PlotContext, class:Step, class:NameAdvice, function:plot_name_advices, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
 # consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
@@ -75,6 +75,15 @@ class Step:
     @property
     def where(self) -> str:
         return self.label or layer_label(self.tier, self.layer_no, self.name)
+
+
+@dataclass(frozen=True)
+class NameAdvice:
+    """What the recipe maker is told about the names one scale is given: `layer` as an error names it, its tier and number, the sentence."""
+    layer: str
+    tier: Optional[str]
+    layer_no: Optional[int]
+    text: str
 
 
 _ARITHMETIC = re.compile(r"unsupported operand|not supported for dtype|could not convert string to float|"
@@ -249,6 +258,7 @@ class PlotContext:
         self.mapping = dict(mapping)
         self.steps: list[Step] = []
         self.warnings: list = []   # PipelineError of severity warning: the plot draws, the author is told
+        self.name_advices: list = []   # `NameAdvice`: for the recipe maker only, never part of the warnings
         self.plot_limits: Optional[dict] = None   # see GuardedPlot
         self.kept_colours: dict = {}   # {look: {category: colour}} of the original figure (`kept_colours.py`)
         self.in_place = False
@@ -416,6 +426,12 @@ def draw_checked(plot, plot_id: str = "plot"):
         return plot.draw(show=False)
     except Exception as exc:
         raise _plain_failure(exc, plot_id) from exc
+
+
+def plot_name_advices(plot) -> list:
+    """The full comparison of the names a scale is given with the values of the data (`NameAdvice`), for the recipe maker. Not part of `plot_warnings`."""
+    context = getattr(plot, "_sparmvet", None)
+    return list(context.name_advices) if context is not None else []
 
 
 def plot_warnings(plot) -> list:
