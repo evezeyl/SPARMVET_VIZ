@@ -17,7 +17,7 @@ from viz_factory.label_pairing import gap_scales, gives_names
 from viz_factory.viz_factory import VizFactory, plot_name_advices, plot_warnings
 
 DATA = pl.DataFrame({"g": ["r", "s", "s"], "n": [1, 2, 3]})
-GREY = "with no colour of their own"
+GREY = "Shown in grey, because the list of colours does not name them"
 
 
 def built(*scales, mapping=None, data=DATA):
@@ -122,7 +122,7 @@ def test_the_colour_spelling_and_a_layer_mapping_are_read():
     said = near(scale({"R": "x", "s": "y"}, name="plotnine_scale_colour_discrete"), mapping={"x": "g", "colour": "g"})
     assert len(said) == 1
     full = maker(scale({"R": "x", "s": "y"}, name="plotnine_scale_colour_discrete"), mapping={"x": "g", "colour": "g"})
-    assert len(full) == 1 and "color scale" in full[0]
+    assert len(full) == 1 and "colour scale" in full[0]
 
 
 def test_a_column_of_numbers_is_not_compared():

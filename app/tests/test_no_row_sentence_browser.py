@@ -4,7 +4,7 @@ Run:
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_no_row_sentence_browser.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the output plot_rows_<plot>), app/tests/test_audit_try_browser.py (the fixtures)
+# consumes: app/handlers/home_theater.py (the output plot_facts_<plot>), app/tests/test_audit_try_browser.py (the fixtures)
 # @end_deps
 
 A step is tried that leaves no row in ResFinder: the bar plot of resistance genes per sample shows empty axes, and the line under it says so and why. Before the step the line is not there.
@@ -25,7 +25,7 @@ def test_the_line_under_a_figure_of_no_row_says_so_and_why(ready: Page):
     page = ready
     enter_audit(page)
     show_place(page, f"P:{PLOT}")
-    line = page.locator(f"#plot_rows_{PLOT}")
+    line = page.locator(f"#plot_facts_{PLOT}")
     expect(line).not_to_contain_text(SENTENCE)
     show_place(page, "T1:ResFinder", keep_chosen=False)
     build_condition(page, "identity", "lt", 0.0)

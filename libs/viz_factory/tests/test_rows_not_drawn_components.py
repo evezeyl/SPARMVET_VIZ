@@ -198,6 +198,8 @@ def cases_of(name):
         if aesthetic in known and aesthetic not in mapping:
             grouped = {"group": "g"} if counting.GEOMS[geom] not in ("mark", "rug") else {}
             for value in values:
+                if aesthetic == "size" and value is None and geom in counting._WORDS:
+                    continue   # counted, and a speck stays where the word was, so the picture does change without the row (test_rows_not_drawn.py)
                 yield f"{aesthetic}:{column}={value}", holed(column, value), {**mapping, **grouped, aesthetic: column}
 
 

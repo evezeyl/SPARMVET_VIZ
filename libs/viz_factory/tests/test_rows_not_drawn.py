@@ -746,3 +746,20 @@ def test_a_plain_plotnine_plot_is_counted_too():
 def test_a_copy_of_a_plot_gives_the_same_count():
     plot = make(TEN, XY, layer("geom_line"))
     assert rows_not_drawn(copy.deepcopy(plot)) == rows_not_drawn(plot)
+
+
+@pytest.mark.parametrize("name", ["geom_text", "geom_label"])
+def test_words_whose_size_cell_is_empty_are_counted(name):
+    # plotnine gives such a word no size: the page shows a speck in its place, nothing a reader can read
+    table = TEN.with_columns(size=pl.Series([1.0, 2, None, 1, 2, 1, 2, 1, 2, 1], strict=False), y=pl.col("x"), lab=pl.col("g"))
+    count = rows_not_drawn(make(table, {"x": "x", "y": "y", "label": "lab", "size": "size"}, layer(name)))
+    assert count.known, count.why_unknown
+    assert read_count(count.layers[0]) == {(counting.NO_VALUE, ("size",)): [2]}
+
+    def inked(values, without):
+        shown = values if without is None else values.filter(pl.int_range(pl.len()) != without)
+        return picture(make(shown, {"x": "x", "y": "y", "label": "lab", "size": "size"}, layer(name), layer("theme_void"))).astype(int)
+
+    speck = np.any(inked(table, None) != inked(table, 2), axis=-1).sum()
+    word = np.any(inked(table, None) != inked(table, 1), axis=-1).sum()      # a word of the largest size
+    assert speck < word / 4, (speck, word)   # no letter is there: what is left of the word is not to be read

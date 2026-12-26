@@ -139,7 +139,7 @@ def name_comparison(df, mapping: dict, steps) -> list:
     """`(step, sentence)` for each scale whose names and the values of the data differ, or were not compared because the table holds no value."""
     found = []
     for step, aesthetic, parameter, names, values, shown, unknown, bare in _named(df, mapping, steps):
-        subject = f"the {'labels' if parameter == LABELS else 'colours'} of the {aesthetic} scale"
+        subject = f"the {'labels' if parameter == LABELS else 'colours'} of the {'colour' if aesthetic == 'color' else aesthetic} scale"
         if values is None:
             found.append((step, f"{subject} are given by name and were not compared with the data: the table holds no value to compare."))
             continue

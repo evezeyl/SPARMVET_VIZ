@@ -63,7 +63,7 @@ def test_covers_matches_an_id_and_a_prefix_and_nothing_else():
 def test_the_page_gets_the_list_and_the_value_of_home():
     script = home_return.data_script("Home")
     assert '"home": "Home"' in script and '"data_strip_ui"' in script
-    assert '"modeOutputs": ["plot_cell_", "plot_group_", "plot_rows_"]' in script
+    assert '"modeOutputs": ["plot_cell_", "plot_group_", "plot_facts_"]' in script
     js = (ROOT / "app" / "src" / "www" / "return_state.js").read_text()
     assert "sidebar_nav" in js and "$values" in js
     ui_source = (ROOT / "app" / "src" / "ui.py").read_text()

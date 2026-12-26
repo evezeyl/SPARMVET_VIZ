@@ -61,8 +61,10 @@ from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
 )
-from app.modules.plot_issue_reporter import plot_warning_text
-from app.modules.figure_notes import FigureNotes, figure_notes, notes_file_text
+from app.modules.plot_issue_reporter import figure_sentence, plot_warning_text
+from app.modules.figure_notes import FigureNotes, figure_audit_line, figure_notes, notes_file_text
+from app.modules.audit_trial import figures_and_every
+from app.modules.incomplete_removal import ROW_STEP_TYPES
 from viz_factory.checked_plot import plot_warnings
 from viz_factory.checked_plot import with_sentence_below
 from viz_factory.errors import NoRowToDraw
@@ -604,7 +606,7 @@ def ignored_missing_lines(all_plots: list) -> list:
 
 def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     """The warnings of one plot under its figure in `report.qmd` (D-0269): the figure leaves the app there. PROVISIONAL words."""
-    said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
+    said = [f"> **Warning for this plot.** {_qp(' '.join(figure_sentence(row['problem']).split()))}" for row in rows or []]
     if unreadable:
         said.append("> **The warnings of this plot could not be read.**")
     # the empty line first: a quote written directly under a line of text is read as more of that text, with its ">" shown
@@ -1674,9 +1676,18 @@ def define_export_server(input, output, session, *,
                 for _fact in _step_facts:
                     _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
 
-                # The sentences the app says at a figure, after the recipe's remarks (rows that are not drawn; a refused figure has none)
+                # The sentences the app says at a figure, after the recipe's remarks: the audit steps that change it (items 650, 689; the line of HOME), then the rows that are not drawn (a refused figure has none)
+                _every_figure = None
+                if any(_r["action"] in ROW_STEP_TYPES for _r in _place_records):
+                    _, _every_figure, _figures_why = figures_and_every(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"),
+                                                                       data_analysis_recipe_id, [], _place_nodes_all)
+                    if _figures_why:
+                        logging.getLogger(__name__).warning("what the audit steps take away from the figures could not be computed: %s", _figures_why)
+
                 def _app_remarks(p_id: str) -> list[str]:
-                    return [] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []]
+                    reaching = [_r for _r, _f in zip(_place_records, _step_facts) if p_id in _f["plots"]]
+                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config).short())
+                    return ([said] if said else []) + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
 
                 # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)
                 for p_id, spec in all_plots:
@@ -1685,7 +1696,7 @@ def define_export_server(input, output, session, *,
                         plot_id=p_id, label=_label, recipe_id=data_analysis_recipe_id, version=(cfg.raw_config.get("info") or {}).get("version"),
                         picture=None if p_id in failed_plots else plot_picture_member(p_id, plot_fmt), refused=failed_plots.get(p_id),
                         notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, seed_steps=_plot_seed_steps, entity=entity_words(cfg.raw_config),
-                        warnings=[row["text"] for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
+                        warnings=[figure_sentence(row["problem"]) for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
                         seed_line=seed_caption(_plot_seeds.get(p_id, ()))))
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the

@@ -146,23 +146,32 @@ def _column_words(columns: Sequence[str]) -> str:
     return " and ".join(dict.fromkeys(columns))
 
 
+def _the_columns(columns: Sequence[str]) -> str:
+    """ "the column y", "the columns x and y"."""
+    return f"the column{'s' if len(set(columns)) > 1 else ''} {_column_words(columns)}"
+
+
+def _rows_of(n: int, total: int) -> str:
+    return f"{n} of {total} row{'' if total == 1 else 's'} {_is(n)}"
+
+
 def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
     out: list[Line] = []
     losses = layer.losses
     if losses:
         out.append(_of_losses(layer, total, plot, origins_of))
     for lost in layer.marks_lost:
-        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, ())
+        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, (), lost.marks > 1)
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
         out.append(Line(f"{what}: {cause}.", lost.rows or ()))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
-        out.append(Line(f"{n} of {total} rows {_is(n)} outside the part of the plot that is shown (a zoom written in the recipe). "
+        out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
                         "Check the limits in the recipe.", layer.hidden_by_zoom))
     for loss in layer.partly:
         n = len(loss.rows)
-        out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in column {_column_words(loss.columns)}.",
+        out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in {_the_columns(loss.columns)}.",
                         loss.rows))
     for rows in layer.without_band:
         names, panels = _group_names(layer, plot, rows)
@@ -184,13 +193,13 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
         then = ("the line is broken there" if layer.kind == rnd.GAP else
                 "the area is drawn straight across them" if layer.kind == rnd.ACROSS else
                 f"the curve is calculated without {_is(n, 'it', 'them')}")
-        head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_column_words(losses[0].columns)}: {then}."
+        head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_the_columns(losses[0].columns)}: {then}."
         return Line(" ".join([head, *detail]), rows)
     used = "used" if layer.kind == rnd.NOT_USED else "drawn"
-    head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{n} of {total} rows not {used}"
+    head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{_rows_of(n, total)} not {used}"
     if len(losses) == 1:
         loss = losses[0]
-        tail = _cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows)
+        tail = _cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows, n > 1)
     else:
         tail = "; ".join(_cause_counted(loss, layer, plot) for loss in losses)
     if layer.kind == rnd.NOT_USED and any(loss.cause == rnd.LIMITS for loss in losses):
@@ -201,13 +210,14 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     return Line(" ".join([text, *detail]), rows)
 
 
-def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows) -> str:
-    """What follows "N of M rows not drawn:" when all of them have one cause."""
-    column = _column_words(columns) or _column_words(aesthetics)
+def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows, many: bool) -> str:
+    """What follows "N of M rows are not drawn:" when all of them have one cause. `many`: more than one row or mark is told of."""
+    column = _the_columns(columns or aesthetics)
+    it_is, it_has = ("they are", "they have") if many else ("it is", "it has")
     if cause == rnd.NO_VALUE:
-        return f"no value in column {column}"
+        return f"{it_has} no value in {column}"
     if cause == rnd.LIMITS:
-        return "outside the axis limits you set"
+        return f"{it_is} outside the axis limits you set"
     if cause == rnd.ONE_VALUE:
         names, panels = _group_names(layer, plot, rows)
         if not names:
@@ -219,26 +229,25 @@ def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows) -> str:
             return f"the group {names[0]} has only one value, too few for this shape"
         return f"the groups {_listed(names)} have only one value each, too few for this shape"
     return {
-        rnd.INFINITE: f"column {column} holds an infinite value",
-        rnd.AXIS: f"the axis cannot show the value in column {column}",
-        rnd.NOT_IN_SCALE: f"the scale of the plot has nothing for the value in column {column}",
-        rnd.OUTSIDE_BINS: "outside the bins written in the recipe",
+        rnd.INFINITE: f"{column} {'hold' if len(set(columns or aesthetics)) > 1 else 'holds'} an infinite value",
+        rnd.AXIS: f"the axis cannot show the value in {column}",
+        rnd.NOT_IN_SCALE: f"the scale of the plot has nothing for the value in {column}",
+        rnd.OUTSIDE_BINS: f"{it_is} outside the bins written in the recipe",
         rnd.EMPTY_PANEL: "the panel has no axis range",
-        rnd.ALONE: "no neighbouring value to draw a line to",
+        rnd.ALONE: f"{it_has} no neighbouring value to draw a line to",
     }.get(cause, "the app cannot tell why")
 
 
 def _cause_counted(loss, layer, plot) -> str:
-    """One part of "N of M rows not drawn: 2 ...; 3 ...." """
+    """One part of "N of M rows are not drawn: 2 ...; 3 ...." """
     n = len(loss.rows)
-    column = _column_words(loss.columns) or _column_words(loss.aesthetics)
     if loss.cause == rnd.NO_VALUE:
-        return f"{n} {_is(n, 'has', 'have')} no value in column {column}"
+        return f"{n} {_is(n, 'has', 'have')} no value in {_the_columns(loss.columns or loss.aesthetics)}"
     if loss.cause == rnd.LIMITS:
         return f"{n} {_is(n)} outside the axis limits you set"
     if loss.cause == rnd.ALONE:
         return f"{n} {_is(n, 'has', 'have')} no neighbouring value to draw a line to"
-    return f"{n}: {_cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows)}"
+    return f"{n}: {_cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows, n > 1)}"
 
 
 def _split_detail(losses, plot, origins_of) -> list[str]:

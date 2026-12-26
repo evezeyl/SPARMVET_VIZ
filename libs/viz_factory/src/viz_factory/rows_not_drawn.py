@@ -1002,7 +1002,8 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
         for name in places:
             has_place &= ~no_place[name]
     flat = _flat_at_the_edge(final, at_infinity) if layer.geom in _RECTANGLES else np.zeros(len(final), dtype=bool)
-    no_width = final["size"].isna().to_numpy() if layer.geom in _LINES_ONLY else np.zeros(len(final), dtype=bool)
+    # a word with no size is a speck: plotnine draws no letters for it
+    no_width = final["size"].isna().to_numpy() if layer.geom in _LINES_ONLY | _WORDS else np.zeros(len(final), dtype=bool)
     if layer.geom == "geom_crossbar":
         no_width = no_width & ~_paints(final["fill"])   # its box is still seen when it is filled
     visible = has_place & ~in_empty & ~no_panel & ~flat & ~no_width

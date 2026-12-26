@@ -1,5 +1,5 @@
 # @deps
-# provides: make_issue_reporter() -> report(entry, message, kind), plot_warning_text(warning), entry_of_error(), without_session_choice()
+# provides: make_issue_reporter() -> report(entry, message, kind), plot_warning_text(warning), figure_sentence(problem), entry_of_error(), without_session_choice()
 # consumes: shiny.reactive, datetime, app/modules/recipe_copy.py (SeveralSessions), utils/pipeline_error.py (capture_entry)
 # consumed_by: app/handlers/home_theater.py, app/handlers/export_handlers.py (D-0269), app/handlers/session_handlers.py
 # doc: .claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)
@@ -22,6 +22,7 @@ app features file).
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 from shiny import reactive
@@ -32,6 +33,12 @@ from utils.pipeline_error import capture_entry
 from app.shared.notices import ALERT_CAP, HOME_SPACE, append_line, space_of
 
 from utils.fix_text import fix_label
+
+def figure_sentence(problem: str) -> str:
+    """The words of one plot warning UNDER its figure (HOME, the report, the notes file): without the figure's name, which the reader sees, and without the
+    suggestion for the recipe maker, which the Alerts panel and BLUEPRINT keep."""
+    return re.sub(r"^Plot '[^']*': ", "", problem)
+
 
 def plot_warning_text(warning) -> str:
     """The words of one plot warning, the same in HOME's Alerts panel and in the export bundle (D-0269)."""
