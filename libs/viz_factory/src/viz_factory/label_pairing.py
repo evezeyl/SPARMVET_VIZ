@@ -184,9 +184,10 @@ def _group_order(df, columns: list, present: list) -> list:
 
 
 def gap_scales(df, mapping: dict, steps) -> list:
-    """For each scale of `LOOK_WORDS` that writes its marks and acts: `(index, aesthetic, names, groups, bare, missing)`. `names`: a mapping by value, or a
-    list in the order of the groups; `groups`: in that order; `bare`: the groups with a row in the data and no mark; `missing`: the column holds missing
-    values and the layer writes no `na_value`. Only scales with something left out."""
+    """For each scale of `LOOK_WORDS` that writes its marks and acts: `(index, aesthetic, names, groups, bare, missing, empty)`. `names`: a mapping by
+    value, or a list in the order of the groups; `groups`: in that order; `bare`: the groups with a row in the data and no mark; `missing`: the column holds
+    missing values and the layer writes no `na_value`; `empty`: the groups with no row and no mark (a category the column declares, or a name in `limits`),
+    which plotnine can fail on. Only scales with something left out."""
     acting = {}
     for index, step in enumerate(steps):
         aesthetic = scale_aesthetic(step.name)
@@ -206,17 +207,18 @@ def gap_scales(df, mapping: dict, steps) -> list:
         without = [v for v in shown if v not in names] if isinstance(names, dict) else shown[len(names):]
         bare = [v for v in without if v in values]   # a group with no row loses nothing
         missing = "na_value" not in step.params and any(df[c].isna().any() for c in columns)
-        if bare or missing:
-            found.append((index, aesthetic, names, shown, bare, missing))
+        empty = [v for v in without if v not in values]
+        if bare or missing or empty:
+            found.append((index, aesthetic, names, shown, bare, missing, empty))
     return found
 
 
-def _short_list_words(word: str, given: int, groups: list, bare: list, missing: bool) -> tuple:
+def _short_list_words(word: str, given: int, groups: list, bare: list, missing: bool, empty: list) -> tuple:
     what = []
     ways = []
-    if bare:
+    if bare or empty:
         many = word if given == 1 else f"{word[:-1]}ies" if word.endswith("y") else f"{word}s"
-        what.append(f"gives {given} {many} as a list, and there are {len(groups)} groups, which take them in this order: {_list_of([_written(v) for v in groups])}")
+        what.append(f"gives {given} {many} as a list, and there are {len(groups)} groups, which take them in this order: {_list_of([_written(v) for v in groups])}{_no_row(empty)}")
         ways.append(f"write {len(groups)} under values in this layer, one for each group in that order, or give them by name")
     if missing:
         what.append("has no entry for a missing value (an empty cell of the data)")
@@ -224,19 +226,27 @@ def _short_list_words(word: str, given: int, groups: list, bare: list, missing: 
     return " and ".join(what), "; ".join(ways)
 
 
-def gap_words(aesthetic: str, names, groups: list, bare: list, missing: bool) -> tuple:
+def _no_row(empty: list) -> str:
+    """Says which of the groups no row holds: a reader who looks for them in the data does not find them."""
+    if not empty:
+        return ""
+    return f" (no row holds {_list_of([_written(v) for v in empty])}; the column or the scale still lists {'it' if len(empty) == 1 else 'them'})"
+
+
+def gap_words(aesthetic: str, names, groups: list, bare: list, missing: bool, empty: list = ()) -> tuple:
     """(what, fix) for a figure that is refused because values of the data have no mark under `values` of the scale. PROVISIONAL words."""
     word = LOOK_WORDS[aesthetic][0]
     if not isinstance(names, dict):
-        said, fix = _short_list_words(word, len(names), groups, bare, missing)
+        said, fix = _short_list_words(word, len(names), groups, bare, missing, list(empty))
         return f"the {aesthetic} scale {said}. There is no default {word} for a group, so the figure cannot be drawn", fix
-    left_out = [_written(v) for v in bare] + (["a missing value (an empty cell of the data)"] if missing else [])
+    unnamed = [_written(v) for v in [*bare, *empty]]
+    left_out = unnamed + (["a missing value (an empty cell of the data)"] if missing else [])
     given = [_hint(name, groups) if name not in groups else _written(name) for name in names]
-    what = (f"the {aesthetic} scale gives a {word} by name, and these values of the data have no entry: {_list_of(left_out)}. "
+    what = (f"the {aesthetic} scale gives a {word} by name, and these values of the data have no entry: {_list_of(left_out)}{_no_row(list(empty))}. "
             f"The names the recipe gives: {_list_of(given)}. There is no default {word} for them, so the figure cannot be drawn")
     ways = []
-    if bare:
-        ways.append(f"add an entry under values in this layer for {_list_of([_written(v) for v in bare])}, written as the data writes it")
+    if unnamed:
+        ways.append(f"add an entry under values in this layer for {_list_of(unnamed)}, written as the data writes it")
     if missing:
         ways.append("give the missing values a mark with na_value in this layer, or take those rows out in a step of the recipe")
     return what, "; ".join(ways)
