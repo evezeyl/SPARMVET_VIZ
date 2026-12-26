@@ -8,7 +8,7 @@ A staged recipe (one table of 30 rows, a heading over two steps, a third step un
 In the qa app features:
 
 - Audit mode: the right panel shows each heading and sentence, the steps of a group are in a fold that is closed at first and opens;
-- a change of one sentence only: after a reload the new sentence is in the panel and no stored table was written again; the first press of Export gives only
+- a change of one sentence only, after an export with the old words: after a reload, in a new session (the old one keeps its copy of the template), the new sentence is in the panel and no stored table was written again; the first press of Export gives only
   EXPORT_NOT_CREATED.txt with the old and the new words, a reload between changes nothing, the second press gives the export with the new words.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_step_texts_browser.py -q
@@ -34,6 +34,7 @@ from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of a template and opens none by itself; this module clicks the list by hand (example_data_page.py)
 REPO = Path(__file__).resolve().parents[2]
 WORK = own_run_folder("browser_step_texts")
 OLD = "Scores under five are test runs."
@@ -118,6 +119,14 @@ def _export(page: Page) -> zipfile.ZipFile:
     return zipfile.ZipFile(io.BytesIO(data))
 
 
+def _reopen(page: Page, url: str, button: str) -> None:
+    """The page after a reload: HOME lists the sessions of the template and opens none; `button` is the one the user clicks."""
+    _open_app(page, url)
+    expect(page.locator("#home_session_list")).to_be_visible(timeout=60_000)
+    page.locator(button).click()
+    _wait_shiny(page, 60_000)
+
+
 def _stored() -> dict:
     return {p.name: p.stat().st_mtime_ns for p in (WORK / "user").rglob("*.parquet") if ".again_" not in str(p)}
 
@@ -133,10 +142,11 @@ def test_panel_groups_and_an_export_after_a_changed_sentence(page: Page, staged_
     expect(group.locator("li")).to_have_count(2)
     expect(group.locator("li").first).to_be_visible()
 
+    assert "EXPORT_NOT_CREATED.txt" not in _export(page).namelist(), "the first export of a recipe has nothing to compare with"
     stored = _stored()
     assert stored, "no stored table under the user folder: the test would look at nothing"
     _write_recipe(NEW)
-    _open_app(page, staged_app)
+    _reopen(page, staged_app, "#session_list_new")      # the words of a changed template come with a new session: the old one keeps its own copy of the template
     expect(_panel(page).locator(".spv-step-sentence")).to_have_text([NEW], timeout=60_000)
     assert _stored() == stored, "a change of a sentence only built a table again at the load"
 
@@ -145,7 +155,8 @@ def test_panel_groups_and_an_export_after_a_changed_sentence(page: Page, staged_
     told = first.read("EXPORT_NOT_CREATED.txt").decode()
     assert OLD in told and NEW in told, told
 
-    _open_app(page, staged_app)                       # a reload between the two presses: the texts are not yet exported, the page is new, so it tells them once more
+    _reopen(page, staged_app, "#session_list_continue_0")      # a reload between the two presses: the page is new, so it tells the texts once more
+    expect(_panel(page).locator(".spv-step-sentence")).to_have_text([NEW], timeout=60_000)
     again = _export(page)
     assert again.namelist() == ["EXPORT_NOT_CREATED.txt"]
 
