@@ -10,7 +10,7 @@ import pytest
 from app.blueprint import used_panel
 from app.blueprint.check_service import CheckService
 from app.blueprint.helper_proposal import Proposal, ProposedEdit, Reviewed, apply_reviewed, review
-from app.blueprint.helper_tab import refused_because
+from app.blueprint.helper_tab import check_after, refused_because
 from app.blueprint.helper_ticks import chosen, label, left_over, split
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, T_DATA, quiet, write_source
 from blueprint_arch.draft_session import DraftStore
@@ -40,7 +40,7 @@ def _split(session, *edits):
 
 def _apply(session, parts, take, taken):
     report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
-    reviewed, why = refused_because(session, chosen(parts, take, taken), report, None)
+    reviewed, why = refused_because(session, chosen(parts, take, taken), (report,), None)
     assert reviewed is not None, why
     apply_reviewed(session, reviewed)
     return session.recipe()[0]
@@ -121,7 +121,7 @@ def test_a_ticked_part_the_recipe_check_refuses_is_named_and_not_written(session
     assert [t.path[-1] for t in parts.texts] == ["ui_label"]
     before = session.recipe()[0]
     report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
-    reviewed, why = refused_because(session, chosen(parts, True, set()), report, None)
+    reviewed, why = refused_because(session, chosen(parts, True, set()), (report,), None)
     assert reviewed is None and "[" in why and "ui_label" in why
     assert session.recipe()[0] == before
 
@@ -144,6 +144,36 @@ def test_a_text_that_has_no_place_without_the_changes_is_named(session):
 def test_a_text_of_an_unchanged_element_gets_no_warning(session):
     parts = _split(session, AddKey(("metadata_schema",), "why", "To compare countries."), InsertItem(STEPS, 2, NEW_STEP))
     assert left_over(parts, False, {0}) == [] and left_over(parts, True, set()) == []
+
+
+def test_an_error_of_the_whole_proposal_does_not_stop_a_ticked_part(session):
+    nameless = {"from": "C", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}
+    parts = _split(session, AddKey(("analysis_groups", "g", "plots"), "q", nameless), AddKey(("joins", "C"), "why", "To compare countries."))
+    report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
+    full = check_after(session, review(session, parts.proposal).change, None)
+    assert full.errors and not report.errors
+    reviewed, why = refused_because(session, chosen(parts, True, set()), (report, full), None)
+    assert reviewed is not None, why
+
+
+@pytest.mark.parametrize("edit, warned", [
+    (SetValue(STEPS + (1, "maintain_order"), False), False),
+    (InsertItem(STEPS, 2, NEW_STEP), True),
+    (SetValue(STEPS + (0, "how"), "inner"), True),
+])
+def test_the_reason_of_a_table_is_checked_only_when_its_steps_change(session, edit, warned):
+    parts = _split(session, edit, AddKey(("joins", "C"), "why", "To compare countries."))
+    assert bool(left_over(parts, False, {0})) is warned
+
+
+@pytest.mark.parametrize("edit, warned", [
+    (AddKey(("analysis_groups", "g", "plots", "p"), "theme", "plotnine_theme_bw"), False),
+    (SetValue(("analysis_groups", "g", "plots", "p", "mapping", "x"), "country"), True),
+    (SetValue(("analysis_groups", "g", "plots", "p", "layers", 0, "name"), "plotnine_geom_col"), True),
+])
+def test_the_name_of_a_plot_is_checked_only_when_what_it_shows_changes(session, edit, warned):
+    parts = _split(session, edit, SetValue(("analysis_groups", "g", "plots", "p", "ui_label"), "Counts"))
+    assert bool(left_over(parts, False, {0})) is warned
 
 
 @pytest.mark.parametrize("word, shown", [("", False), ("cutoff", True)])

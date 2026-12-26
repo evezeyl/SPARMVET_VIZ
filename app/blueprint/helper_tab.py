@@ -191,13 +191,13 @@ def check_after(session: Any, change: Change, name_check: Any) -> BuildReport:
         return CheckService(name_check=name_check, data_folders=session.data_folders).build_check(recipe)
 
 
-def refused_because(session: Any, proposal: Proposal, report: BuildReport, name_check: Any) -> Tuple[Optional[Reviewed], str]:
-    """The reviewed change of a ticked part of a proposal, or None and why it is not applied: it cannot be placed, or the check of the result has an error that
-    the draft (`report`) does not have now. Nothing is written."""
+def refused_because(session: Any, proposal: Proposal, known: Sequence[BuildReport], name_check: Any) -> Tuple[Optional[Reviewed], str]:
+    """The reviewed change of a ticked part of a proposal, or None and why it is not applied: it cannot be placed, or leaving items out causes an error of the check,
+    one that no report of `known` has (the draft now, and the whole proposal, which is applied as it is when everything is ticked). Nothing is written. PROVISIONAL."""
     result = review(session, proposal)
     if isinstance(result, NotApplicable):
         return None, result.reason
-    held = {(f.code, f.path, f.message) for f in report.errors}
+    held = {(f.code, f.path, f.message) for report in known for f in report.errors}
     new = [f for f in check_after(session, result.change, name_check).errors if (f.code, f.path, f.message) not in held]
     if new:
         more = f" (and {len(new) - 1} more)" if len(new) > 1 else ""
@@ -540,7 +540,7 @@ class HelperPanel:
                 note(result.contact_kept)
             serial["n"] += 1
             pending.set({"serial": serial["n"], "parts": split(m.session.recipe()[0], result.proposal),
-                         "proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
+                         "proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line, "report": after,
                          "diff": diff_of(result.change, Path(m.session.recipe_folder))})
 
         # -- the person's Yes or No to a request for data --------------------------------------------------------------------------------------------------------
@@ -586,7 +586,7 @@ class HelperPanel:
                     part = chosen(parts, take, taken)
                     if not part.edits:
                         return                               # nothing ticked: the button is off
-                    reviewed, why = refused_because(m.session, part, m.report(), m.settings.name_check)
+                    reviewed, why = refused_because(m.session, part, (m.report(), held["report"]), m.settings.name_check)
                     if reviewed is None:
                         note(f"Not applied: {why}. Nothing was changed. Tick other items, or ask again.")
                         return

@@ -13,7 +13,7 @@ NAME_MAPS and the `labs` layer). The one-page sheet of D-1913 is not built, so t
 
 # @deps
 # provides: class:TextItem, class:Parts, function:split, function:chosen, function:label, function:left_over
-# consumes: libs/utils/src/utils/recipe_edit.py (apply_in_memory, SetValue, AddKey, RemoveKey), libs/utils/src/utils/component_names.py (is_family), app/blueprint/helper_proposal.py (Proposal, ProposedEdit)
+# consumes: libs/utils/src/utils/recipe_edit.py (apply_in_memory, SetValue, AddKey, RemoveKey), libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/old_words.py (step_signature), app/blueprint/helper_proposal.py (Proposal, ProposedEdit)
 # consumed_by: app/blueprint/helper_tab.py, app/tests/test_blueprint_helper_ticks.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 7.2), .claude/knowledge/decision_ledger.md (D-1970)
 # @end_deps
@@ -28,6 +28,7 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from app.blueprint.helper_proposal import Proposal, ProposedEdit
 from utils.component_names import is_family
+from utils.old_words import step_signature
 from utils.recipe_edit import AddKey, RemoveKey, SetValue, apply_in_memory
 
 TEXT_KEYS = ("ui_label", "description", "why", "comment", "subtitle", "figure_caption", "figure_remarks", "meaning")
@@ -249,24 +250,47 @@ def label(parts: Parts, item: TextItem) -> str:
     return f"{text}: removed" if item.new is None else text
 
 
+def _step_list(node: Any, key: Any = None) -> list:
+    """The signatures (`utils.old_words.step_signature`) of every step under `node`, in order."""
+    if isinstance(node, list):
+        if key == "steps":
+            return [step_signature(step) for step in node if isinstance(step, dict)]
+        return [found for value in node for found in _step_list(value)]
+    if not isinstance(node, dict):
+        return []
+    return [found for name, value in node.items() for found in _step_list(value, name)]
+
+
+def _shows(plot: Any) -> Any:
+    """What a plot shows: the table it reads, what stands where, and the shapes drawn; not its theme, labels or settings."""
+    if not isinstance(plot, dict):
+        return plot
+    shapes = [layer.get("name") for layer in plot.get("layers") or () if isinstance(layer, dict) and is_family(str(layer.get("name")), "geom", "stat")]
+    return (plot.get("from"), plot.get("mapping"), shapes)
+
+
 def _under(recipe: Any, holder: Path) -> Any:
-    """What a text of the element at `holder` describes, without texts: the steps under a heading, a plot for the texts of its layers, else the element."""
-    if "layers" in holder:
-        return _bare(_get(recipe, holder[:holder.index("layers")]))
+    """What a text at `holder` describes, as far as it is compared: the steps under a heading; a step; what a plot shows; else the steps under the element (a table,
+    a join, a named place) and what its plots show."""
+    if "plots" in holder[:-1]:
+        return _shows(_get(recipe, holder[:holder.index("plots") + 2]))
     node = _get(recipe, holder)
-    if isinstance(node, dict) and "action" in node and ("ui_label" in node or "description" in node):
-        steps = _get(recipe, holder[:-1])
+    if isinstance(node, dict) and "action" in node:
+        if "ui_label" not in node and "description" not in node:
+            return _bare(node)
         group = [node]
-        for step in steps[holder[-1] + 1:]:
+        for step in _get(recipe, holder[:-1])[holder[-1] + 1:]:
             if isinstance(step, dict) and ("ui_label" in step or "description" in step):
                 break
             group.append(step)
         return _bare(group)
-    return _bare(node)
+    plots = node.get("plots") if isinstance(node, dict) else None
+    return (_step_list(node), [_shows(plot) for plot in plots.values()] if isinstance(plots, dict) else None)
 
 
 def left_over(parts: Parts, take_changes: bool, taken: Collection[int]) -> List[str]:
-    """One plain line for each text that no longer agrees with what will be written (PROVISIONAL reading of D-1970)."""
+    """One plain line for each text that no longer agrees with what will be written (PROVISIONAL reading of D-1970). For the texts of a table, a join, a named place
+    or a plot only a change of its steps (as `utils.old_words` compares them) or of what the plot shows counts (PROVISIONAL), so that the lines stay few."""
     if not parts.changes:
         return []
     lines = []

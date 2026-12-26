@@ -14,7 +14,7 @@ ignored; a number is no part of another number or word ("1990", "T3", "tier 3").
 Pure: resolved recipes (dictionaries) and the guide's text in, plain records out.
 
 # @deps
-# provides: class:Finding, constant:STEPS_CHANGED, function:old_words, function:recipe_mark, function:place_of
+# provides: function:step_signature, class:Finding, constant:STEPS_CHANGED, function:old_words, function:recipe_mark, function:place_of
 # consumes: libs/utils/src/utils/formula_check.py (parse_formula), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_old_words.py
 # doc: .claude/design/spaces/BLUEPRINT.md
@@ -285,6 +285,11 @@ def _values(raw: Any, graph: Optional[RecipeGraph]) -> Tuple[Dict[str, Counter],
     return {n: h.found for n, h in places.items()}, {n: h.at for n, h in places.items()}
 
 
+def step_signature(step: Dict[str, Any]) -> Tuple[str, ...]:
+    """What of a step is compared to say that the steps under a text changed: the action, `op`, the join kind `how` and the handling of missing values `na`."""
+    return tuple(str(step.get(key) or "") for key in ("action", "op", "how", "na"))
+
+
 def _groups(graph: Optional[RecipeGraph]) -> Dict[Tuple[str, str, str], Tuple[Tuple, int]]:
     """{(place, heading, sentence): ((action, `op`, `how`, `na`) of each step under it, the number of its first step)}. A group runs from a step with `ui_label`
     to the next one; a heading written twice in one place with the same sentence is one entry that holds both lists."""
@@ -297,7 +302,7 @@ def _groups(graph: Optional[RecipeGraph]) -> Dict[Tuple[str, str, str], Tuple[Tu
             if isinstance(step.get("ui_label"), str) and step["ui_label"].strip():
                 runs.append(((node_id, step["ui_label"], str(step.get("description") or "")), number, []))
             if runs:
-                runs[-1][2].append(tuple(str(step.get(key) or "") for key in ("action", "op", "how", "na")))
+                runs[-1][2].append(step_signature(step))
         for key, first, under in runs:
             before, number = groups.get(key, ((), first))
             groups[key] = (before + (tuple(under),), number)
