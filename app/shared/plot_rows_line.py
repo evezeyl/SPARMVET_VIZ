@@ -1,7 +1,7 @@
 """The line under a figure: how many rows of its table are not drawn, and why (PLOT-ROWS-NOT-DRAWN, slice S2).
 
 # @deps
-# provides: function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Origin
+# provides: function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1965)
@@ -22,6 +22,7 @@ from utils.id_completion import resolve_markers
 from utils.lineage_records import CAST, RENAMED, UNCHANGED, UNKNOWN, Start
 from utils.lineage_walk import T1, T2, T3, LineageError, walk
 from viz_factory import rows_not_drawn as rnd
+from viz_factory.errors import NO_ROW_SENTENCE
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,16 @@ def place_origins(raw: dict, graph, plans_of: Callable[[], object], place: str) 
             logger.warning("the empty values of a plot could not be explained: %s", error)
             return {}
     return of
+
+
+def has_no_row(plot) -> bool:
+    """Whether the table of the figure has no row (after the filters of the plot). The figure then carries `no_row_line`, never a line about rows not drawn."""
+    return len(plot.data) == 0
+
+
+def no_row_line(reason: str = "") -> Line:
+    """The sentence at a figure whose table has no row; `reason` says which audit step took the rows (`app/modules/no_row_reason.py`)."""
+    return Line(f"{NO_ROW_SENTENCE} {reason}".strip())
 
 
 def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = None) -> list[Line]:

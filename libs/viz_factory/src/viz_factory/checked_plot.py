@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 import numpy as np
-from plotnine import aes, ggplot
+from plotnine import aes, element_text, ggplot, labs, theme
 from utils.component_names import is_family
 from utils.errors import VisualizationError
 
@@ -392,6 +392,16 @@ class CheckedPlot(GuardedPlot):
             ggplot.__init__(self)   # the context (`_sparmvet`) is kept: it is set again below
             self._sparmvet = context
         super()._build()
+
+
+def with_sentence_below(plot, sentence: str, width_inches: float):
+    """A copy of `plot` with `sentence` under the drawing, after the caption of the recipe, wrapped to the width of the picture.
+
+    For a picture that leaves the app: it is used alone, so what the screen says beside the figure is written in it. PROVISIONAL place."""
+    wrapped = textwrap.fill(sentence, max(30, int(width_inches * 13)))   # about 13 characters of 9 pt text to the inch
+    caption = "\n".join(text for text in (plot.labels.caption, wrapped) if text)
+    # the theme of the recipe may hide the caption (theme_void with a blank element): the sentence must stand
+    return plot + labs(caption=caption) + theme(plot_caption=element_text(size=9, ha="left"))
 
 
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:
