@@ -61,7 +61,7 @@ from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
 )
-from app.modules.plot_issue_reporter import plot_warning_text
+from app.modules.plot_issue_reporter import figure_sentence, plot_warning_text
 from app.modules.figure_notes import FigureNotes, figure_audit_line, figure_notes, notes_file_text
 from app.modules.audit_trial import figures_and_every
 from app.modules.incomplete_removal import ROW_STEP_TYPES
@@ -605,7 +605,7 @@ def ignored_missing_lines(all_plots: list) -> list:
 
 def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     """The warnings of one plot under its figure in `report.qmd` (D-0269): the figure leaves the app there. PROVISIONAL words."""
-    said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
+    said = [f"> **Warning for this plot.** {_qp(' '.join(figure_sentence(row['problem']).split()))}" for row in rows or []]
     if unreadable:
         said.append("> **The warnings of this plot could not be read.**")
     # the empty line first: a quote written directly under a line of text is read as more of that text, with its ">" shown
@@ -1687,7 +1687,7 @@ def define_export_server(input, output, session, *,
                         plot_id=p_id, label=_label, recipe_id=data_analysis_recipe_id, version=(cfg.raw_config.get("info") or {}).get("version"),
                         picture=None if p_id in failed_plots else plot_picture_member(p_id, plot_fmt), refused=failed_plots.get(p_id),
                         notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, seed_steps=_plot_seed_steps, entity=entity_words(cfg.raw_config),
-                        warnings=[row["text"] for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
+                        warnings=[figure_sentence(row["problem"]) for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
                         seed_line=seed_caption(_plot_seeds.get(p_id, ()))))
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the

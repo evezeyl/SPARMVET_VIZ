@@ -91,4 +91,4 @@ def test_a_value_outside_the_limits_of_a_look_is_drawn_and_told(look, drawn):
     said = []
     draw(frame(["31+", "missing"]), {"x": "h", "y": "n", look: "c"},
          [L("plotnine_geom_line" if look == "linetype" else "plotnine_geom_point"), L(f"plotnine_scale_{look}_discrete", limits=CLASSES)], said)
-    assert any(f"not in the limits written for {look}" in one.problem and "'missing'" in one.problem and drawn in one.problem for one in said), said
+    assert any(f"not in the limits written for {'colour' if look == 'color' else look}" in one.problem and "'missing'" in one.problem and drawn in one.problem for one in said), said

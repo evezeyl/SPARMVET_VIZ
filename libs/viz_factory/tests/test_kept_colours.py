@@ -94,9 +94,8 @@ def test_grey_stays_grey_a_coloured_one_never_becomes_grey_and_the_sentence_is_t
     figure, said = render(rest, bars(palette="Dark2"), original=full)
     after = colours(figure)
     assert [c for c in after if after[c] == GREY] == ["c09", "c10", "c11"] == [c for c in before if before[c] == GREY]
-    sentence = next(s for s in said if "no colour of their own" in s)
-    assert "has 8 colours. The colours are those of the original figure." in sentence
-    assert "of their own: 'c09', 'c10', 'c11'. Column 'g': 3 of its 10 groups" in sentence
+    sentence = next(s for s in said if "list of colours of the original figure is too short" in s)
+    assert "too short: 'c09', 'c10', 'c11' (column g)." in sentence
 
 
 def test_colour_and_fill_of_two_columns_are_both_kept():
@@ -158,7 +157,7 @@ def test_when_no_colour_is_left_a_new_category_is_grey_and_it_is_said():
     figure, said = render(table(["b", "c", "zz"]), bars(palette="five"), original=full)
     assert colours(figure)["zz"] == GREY
     assert any("'zz'. It has no colour: none of the palette is left." in s for s in said)
-    assert any("of their own: 'zz'." in s for s in said)
+    assert any("of the original figure is too short: 'zz' (column g)." in s for s in said)
 
 
 def test_a_list_by_name_is_left_as_it_is():

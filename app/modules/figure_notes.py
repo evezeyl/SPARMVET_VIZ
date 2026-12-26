@@ -75,18 +75,19 @@ def figure_audit_line(plot_id: str, kinds: Sequence[str], seed_pins: int, every:
     steps = len(kinds) + seed_pins
     if not steps:
         return None
-    said = f"Audit steps that change this figure: {steps}."
+    one = steps == 1
+    said, who = f"{steps} audit step{'' if one else 's'} change{'s' if one else ''} this figure.", "it" if one else "they"
     if not set(kinds) & set(ROW_STEP_TYPES):
-        return f"{said} None of them removes rows."
+        return f"{said} {'It removes no rows' if one else 'None of them removes rows'}."
     facts = next((f for f in every or () if f.plot == plot_id), None)
     if facts is None or facts.why:
         why = NOT_COUNTED_WHY.get(facts.why if facts else "", "the count failed inside the app")
-        return f"{said} The app cannot tell how many {entity.plural} they removed: {why}."
+        return f"{said} The app cannot tell how many {entity.plural} {who} removed: {why}."
     gone, fewer = len(facts.gone), len(facts.fewer)
-    said += f" They removed {gone or 'none'} of {'the ' if not gone else ''}{facts.before} {entity.word(facts.before)}."
+    said += f" {who.capitalize()} removed {gone or 'none'} of {'the ' if not gone else ''}{facts.before} {entity.word(facts.before)}"
     if fewer:
-        said += f" {fewer}{' more' if gone else ''} {'has' if fewer == 1 else 'have'} fewer rows."
-    return said
+        said += f"; {fewer}{' more' if gone else ''} {'has' if fewer == 1 else 'have'} fewer rows"
+    return f"{said}."
 
 
 def _items(lines: Sequence[str], none: str) -> list:

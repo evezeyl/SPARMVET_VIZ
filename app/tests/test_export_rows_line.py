@@ -57,19 +57,19 @@ def test_a_figure_that_draws_every_row_has_no_line(tmp_path, monkeypatch):
 
 def test_the_sentence_stands_under_the_figure(tmp_path, monkeypatch):
     report = _report(tmp_path, monkeypatch, POINTS + UP_TO_5, data=ONE_HIGH, group_type="Float64")
-    sentence = "1 of 3 rows not drawn: outside the axis limits you set. Check the limits in the recipe."
+    sentence = "1 of 3 rows is not drawn: it is outside the axis limits you set. Check the limits in the recipe."
     assert report.index("![") < report.index(sentence) < report.index("## Data files")
 
 
 def test_an_empty_value_of_the_data_is_told_as_empty_in_the_data(tmp_path, monkeypatch):
     report = _report(tmp_path, monkeypatch, POINTS, data="sample_id\tgroup\ns1\t1\ns2\t\ns3\t3\n", group_type="Float64")
-    assert "1 of 3 rows not drawn: no value in column group. 1 is empty in the data." in report
+    assert "1 of 3 rows is not drawn: it has no value in the column group. 1 is empty in the data." in report
 
 
 def test_na_rm_gives_no_sentence_and_one_line_in_methods_without_any_audit_step(tmp_path, monkeypatch):
     report = _report(tmp_path, monkeypatch, "          - name: plotnine_geom_point\n            params: {na_rm: true}\n",
                      data="sample_id\tgroup\ns1\t1\ns2\t\ns3\t3\n", group_type="Float64")
-    assert "rows not drawn" not in report
+    assert "not drawn" not in report
     assert "## Methods" in report
     assert "Missing values were ignored on layer 1 (point) of plot *P*, as the recipe says (`na_rm: true`)." in report
     assert "analyst adjustments" not in report

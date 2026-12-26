@@ -33,26 +33,28 @@ def facts(gone=0, fewer=0, before=20, why=""):
 
 
 @pytest.mark.parametrize("given, said", [
-    (facts(3, 2), "They removed 3 of 20 isolates. 2 more have fewer rows."),
-    (facts(3, 1), "They removed 3 of 20 isolates. 1 more has fewer rows."),
+    (facts(3, 2), "They removed 3 of 20 isolates; 2 more have fewer rows."),
+    (facts(3, 1), "They removed 3 of 20 isolates; 1 more has fewer rows."),
     (facts(3), "They removed 3 of 20 isolates."),
-    (facts(0, 2), "They removed none of the 20 isolates. 2 have fewer rows."),
+    (facts(0, 2), "They removed none of the 20 isolates; 2 have fewer rows."),
     (facts(), "They removed none of the 20 isolates."),
     (facts(1, before=1), "They removed 1 of 1 isolate."),
 ])
 def test_the_line_names_who_is_gone_and_apart_who_has_fewer_rows(given, said):
-    assert figure_audit_line("p", ["filter_row", "drop_column"], 0, given, WORDS) == f"Audit steps that change this figure: 2. {said}"
+    assert figure_audit_line("p", ["filter_row", "drop_column"], 0, given, WORDS) == f"2 audit steps change this figure. {said}"
 
 
 def test_a_count_that_cannot_be_made_says_why_and_gives_no_number():
     for every, why in ((facts(why=ROWS_AFTER), "a later step can take rows out"), (None, "the count failed inside the app"), ([], "the count failed inside the app")):
         line = figure_audit_line("p", ["exclusion_row"], 0, every, WORDS)
-        assert line.startswith("Audit steps that change this figure: 1. The app cannot tell how many isolates they removed: ") and why in line, line
+        assert line.startswith("1 audit step changes this figure. The app cannot tell how many isolates it removed: ") and why in line, line
         assert not re.search(r"removed \d|none of", line)
 
 
 def test_steps_that_remove_no_row_say_so_and_no_step_says_nothing():
-    assert figure_audit_line("p", ["drop_column"], 1, None, WORDS) == "Audit steps that change this figure: 2. None of them removes rows."
+    assert figure_audit_line("p", ["drop_column"], 1, None, WORDS) == "2 audit steps change this figure. None of them removes rows."
+    assert figure_audit_line("p", ["drop_column"], 0, None, WORDS) == "1 audit step changes this figure. It removes no rows."
+    assert figure_audit_line("p", ["filter_row"], 0, facts(1), WORDS) == "1 audit step changes this figure. It removed 1 of 20 isolates."
     assert figure_audit_line("p", [], 0, None, WORDS) is None
 
 
@@ -74,9 +76,9 @@ def test_home_the_report_and_the_notes_file_say_the_same_line_with_numbers_only(
     h = home(tmp_path / "home", monkeypatch, [without_group_a()])
     h.plot("p_table")
     shown = facts_of(h, "plot_facts_p_table")
-    line = re.search(r"Audit steps that change this figure: [^<]+", shown).group(0)
+    line = re.search(r"1 audit step changes this figure\.[^<]+", shown).group(0)
     # the table of the recipe keeps s1 to s4 (score <= 4); group A is s1 and s2
-    assert line == "Audit steps that change this figure: 1. They removed 2 of 4 entities."
+    assert line == "1 audit step changes this figure. It removed 2 of 4 entities."
     report, notes = exported(world_of(tmp_path / "export"), monkeypatch, [without_group_a()])
     assert line in report.replace("\\", ""), report
     assert f"- {line}" in notes, notes
@@ -86,25 +88,25 @@ def test_home_the_report_and_the_notes_file_say_the_same_line_with_numbers_only(
 def test_no_step_no_line_and_a_step_taken_back_leaves_none(tmp_path, monkeypatch):
     h = home(tmp_path, monkeypatch, [without_group_a()])
     h.plot("p_table")
-    assert "Audit steps that change" in facts_of(h, "plot_facts_p_table")
+    assert "changes this figure" in facts_of(h, "plot_facts_p_table")
     with reactive.isolate():
         h.home_state.set({"audit_pipeline": [], "audit_saves_count": 0})      # the bin
     h.plot("p_table")
-    assert "Audit steps that change" not in facts_of(h, "plot_facts_p_table")
+    assert "changes this figure" not in facts_of(h, "plot_facts_p_table")
 
 
 def test_the_original_pane_has_no_audit_line_and_a_trial_has_none_at_all(tmp_path, monkeypatch):
     h = trial_home(tmp_path, monkeypatch)
     h.plot("p_table")
     for output in ("plot_facts_p_table", "plot_facts_p_table_cmp_base"):
-        assert "Audit steps that change" not in facts_of(h, output)
+        assert "changes this figure" not in facts_of(h, output)
 
 
 def test_the_original_pane_of_an_audited_figure_has_no_audit_line(tmp_path, monkeypatch):
     h = home(tmp_path, monkeypatch, [without_group_a()])
     with reactive.isolate():
         h.outputs["plot_group_p_table_cmp_base"]()
-    assert "Audit steps that change" not in facts_of(h, "plot_facts_p_table_cmp_base")
+    assert "changes this figure" not in facts_of(h, "plot_facts_p_table_cmp_base")
 
 
 def test_home_says_under_the_figure_the_rows_not_drawn_and_the_groups_left_grey(tmp_path, monkeypatch):
@@ -121,8 +123,9 @@ def test_home_says_under_the_figure_the_rows_not_drawn_and_the_groups_left_grey(
     with reactive.isolate():
         h.outputs["plot_group_p_table"]()
     said = facts_of(h, "plot_facts_p_table")
-    assert "not drawn" in said and "no value in column gap" in said, said
-    assert "with no colour of their own" in said, said
+    assert "not drawn" in said and "no value in the column gap" in said, said
+    assert "Shown in grey, because the list of colours is too short" in said, said
+    assert "Plot 'p_table'" not in said and "Suggestion" not in said, said
 
 
 def test_the_gallery_keeps_the_sentence_about_rows_not_drawn_beside_the_picture_key_without_changing_the_key(tmp_path, monkeypatch):
@@ -143,7 +146,7 @@ def test_the_gallery_keeps_the_sentence_about_rows_not_drawn_beside_the_picture_
     data.write_text("\n".join([rows[0], "\t".join(first), *rows[2:]]) + "\n")
     said: list = []
     render_example(folder, tmp_path / "work", tmp_path / "p.png", rows_to=said)
-    assert len(said) == 1 and "1 of" in said[0] and f"no value in column {Y_COLUMN}" in said[0], said
+    assert len(said) == 1 and "1 of" in said[0] and f"no value in the column {Y_COLUMN}" in said[0], said
     parts = picture_key_parts(folder)
     write_picture_key(folder, parts, said)
     assert stored_rows_lines(folder) == said and picture_status(folder)[0]

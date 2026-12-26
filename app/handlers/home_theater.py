@@ -309,7 +309,7 @@ def define_server(input, output, session, *,
 
     # A plot's error or warning goes to the Processing issues table and to the Alerts panel, once, after the flush and under
     # reactive.isolate() (a render may not write a reactive value; app/modules/plot_issue_reporter.py). VIZ-STANDARD-1, V7.
-    from app.modules.plot_issue_reporter import entry_of_error, make_issue_reporter, plot_warning_text, without_session_choice
+    from app.modules.plot_issue_reporter import entry_of_error, make_issue_reporter, figure_sentence, plot_warning_text, without_session_choice
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
     def _report_plot_exception(exc, component, location):
@@ -1351,7 +1351,7 @@ def define_server(input, output, session, *,
     def _lines_of(raw: dict, p_id: str, figure) -> tuple:
         """The lines about a figure that come with its drawing: the rows it does not draw (the function of the export), then the warnings of the draw (grey groups, colours)."""
         rows = plot_lines(figure, lambda columns: place_origins(raw, _open_graph(), _recipe_plans, _open_graph().plot_from(p_id))(columns))
-        return tuple(line.text for line in rows) + tuple(plot_warning_text(warning) for warning in plot_warnings(figure))
+        return tuple(line.text for line in rows) + tuple(figure_sentence(warning.problem) for warning in plot_warnings(figure))
 
     def _audit_line_of(p_id: str) -> str | None:
         """The line about the audit steps of the figure `p_id` (`figure_notes.figure_audit_line`, the line of the report)."""

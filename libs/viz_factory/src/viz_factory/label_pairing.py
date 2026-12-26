@@ -104,6 +104,6 @@ def unpaired_labels(df, mapping: dict, steps) -> list:
         if bare:
             parts.append(f"these values have no label and are written as they are: {_list_of([_written(v) for v in bare])}")
         pairs = [f"{_written(v)} -> {str(labels[v])!r}" if v in labels else f"{_written(v)} -> (no label)" for v in shown]
-        sentence = f"the labels of the {aesthetic} scale do not pair with the data: {'; '.join(parts)}. Pairing now: {_list_of(pairs)}."
+        sentence = f"the labels of the {'colour' if aesthetic == 'color' else aesthetic} scale do not pair with the data: {'; '.join(parts)}. Pairing now: {_list_of(pairs)}."
         found.append((step, aesthetic, sentence, [str(n) for n in unknown], [str(v) for v in bare]))
     return found

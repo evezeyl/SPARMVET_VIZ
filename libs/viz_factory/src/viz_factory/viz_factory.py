@@ -570,7 +570,7 @@ class VizFactory:
                     ))
 
         # 9a0b. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
-        for short in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name, resolved["palette_scope"],
+        for short, more in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name, resolved["palette_scope"],
                                              kept={look: (colours, kept_counts[look]) for look, colours in context.kept_colours.items()}):
             warn(PipelineError(
                 component="VizFactory",
@@ -578,7 +578,7 @@ class VizFactory:
                 location=f"VizFactory.render(plot_id='{plot_id}')",
                 fix=("Suggestion: put small groups together in a step of the recipe, or show them in panels or with a second sign (a shape, a label). A "
                      "palette with more colours (Paired and Set3 have 12) or a longer list also works, but so many colours are hard to tell apart for "
-                     "colour-blind readers and in grey print."),
+                     "colour-blind readers and in grey print. " + more).rstrip(),
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",

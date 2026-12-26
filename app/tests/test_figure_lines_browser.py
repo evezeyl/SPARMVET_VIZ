@@ -18,7 +18,7 @@ from app.tests.test_audit_add_browser import ADD, CARDS, REASON, reason_box, rem
 from app.tests.test_audit_try_browser import NEEDS_AUDIT, PLOT, back_to_a_clean_page, ready, tables, world  # noqa: F401
 
 FACTS = f"#plot_facts_{PLOT}"
-LINE = "Audit steps that change this figure"
+LINE = "changes this figure"
 
 
 @NEEDS_AUDIT

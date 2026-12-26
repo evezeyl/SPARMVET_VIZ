@@ -316,7 +316,7 @@ def outside_look_limits(df: pd.DataFrame, mappings: list, scales) -> list:
                     drawn = "drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without)) + ")"
                 count = int(out.sum())
                 line = (f"{_rows(count, len(df))} of '{column}' ({_values_said(df[column][out])}) {'is' if count == 1 else 'are'} not in the limits "
-                        f"written for {look}: {'it is' if count == 1 else 'they are'} {drawn}.")
+                        f"written for {'colour' if look == 'color' else look}: {'it is' if count == 1 else 'they are'} {drawn}.")
                 if line not in said:
                     said.append(line)
     return said
@@ -342,6 +342,8 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, pale
     """What to tell when a discrete colour or fill scale has no colour for some groups of the data (item 689): a palette or a list with fewer
     colours than groups, or a list by name that leaves a value out. plotnine draws those groups in the colour of a missing value without a word.
     The sentence names them as the legend does; nothing is written into the picture. PROVISIONAL words.
+
+    Returns [(sentence, more)].
 
     A copy of the scale is trained with the column and asked for the colour of each value, so the answer is plotnine's own. A value outside the
     written `limits` of the scale is not judged here (its cause is the limits, not the number of colours).
@@ -373,8 +375,8 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, pale
     return said
 
 
-def _without_colour(values: pd.Series, scale, column: str, palette_name, look: str, kept: Optional[tuple] = None) -> Optional[str]:
-    """The sentence for one column on one scale, or None when every value of the data has a colour."""
+def _without_colour(values: pd.Series, scale, column: str, palette_name, look: str, kept: Optional[tuple] = None) -> Optional[tuple]:
+    """(the sentence under the figure, what the recipe maker is told beside it) for one column on one scale; None when every value of the data has a colour."""
     trial = copy.deepcopy(scale)
     trial.na_value = _NO_COLOUR
     if kept is not None:
@@ -392,29 +394,34 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
     breaks = list(trial.get_breaks())
     labels = dict(zip(breaks, trial.get_labels(breaks) or []))
     names = ", ".join(_name_in_marks(labels.get(value, value)) for value in without[:5]) + (f" and {len(without) - 5:,} more" if len(without) > 5 else "")
-    what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {look} scale"
     colours = None if kept is not None else trial.palette(len(limits))   # every place of the scale; `shown`: the groups the data has
-    one = len(without) == 1
     na = scale.na_value
     hidden = na is None or str(na).lower() == "none"
     colour = None if hidden else "grey" if str(na).lower() == "#7f7f7f" else str(na)
-    # What matters first (which groups, then the column): the Alerts panel of HOME shows only the first lines without scrolling.
-    first = "Not visible" if hidden else colour.capitalize() if colour == "grey" else f"Drawn in {colour}"
-    text = f"{first}, with no colour of their own: {names}. "
+    first = "Not shown" if hidden else f"Shown in {colour}"
+    groups = f"{len(shown)} group{'' if len(shown) == 1 else 's'} of the column {column}"
+    more = []
     if isinstance(colours, dict):
-        text += f"Column '{column}': {what} gives colours by name and names none for {len(without)} of its {len(shown)} groups."
+        sentence = f"{first}, because the list of colours does not name them: {names} (no colour for {len(without)} of {groups})."
     else:
         have = kept[1] if kept is not None else sum(colour is not None for colour in list(colours)[:len(limits)])
-        text += f"Column '{column}': {len(without)} of its {len(shown)} groups, because {what} has {have} colour{'' if have == 1 else 's'}."
-    if kept is not None:
-        text += " The colours are those of the original figure."
-    if hidden:
-        return text
-    text += (f" {colour.capitalize()} is also the colour of a missing value." if one else
-             f" {colour.capitalize()} is also the colour of a missing value, and colour does not tell these groups apart.")
-    if values.isna().any():
-        text += f" The rows with no value in '{column}' are drawn in the same {colour}."
-    return text
+        counted = f"{have} colour{'' if have == 1 else 's'}"
+        if kept is not None:    # the groups left out are those the original figure had no colour for
+            sentence = f"{first}, because the list of colours of the original figure is too short: {names} (column {column})."
+            more.append(f"The list has {counted}.")
+        elif have < len(shown):
+            sentence = f"{first}, because the list of colours is too short: {names} ({counted} for {groups})."
+        else:   # values that no row holds take colours too: the groups alone would not explain it
+            sentence = (f"{first}, because the list of colours is too short: {names} "
+                        f"({counted} for {len(limits)} values of the column {column}, {len(shown)} of them in the data).")
+    if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")):
+        more.append(f"The colours are those of the palette '{palette_name}'.")
+    if not hidden:
+        if values.isna().any():     # said under the figure: the reader would take every mark of this colour for one of the named groups
+            sentence += f" The rows with no value in the column {column} are {colour} too."
+        more.append(f"{colour.capitalize()} is also the colour of a missing value"
+                    + ("." if len(without) == 1 else ", and colour does not tell these groups apart."))
+    return sentence, " ".join(more)
 
 
 def _name_in_marks(value, width: int = 60) -> str:
