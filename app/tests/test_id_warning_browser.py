@@ -56,6 +56,12 @@ def tables_missing_entities() -> dict:
     return found
 
 
+def meanings(tables) -> dict:
+    """{table: the sentence the recipe maker wrote for its added lines}, read from the recipe, so that a new wording does not break the test."""
+    raw = g.shipped_recipe_raw()
+    return {t: raw["data_schemas"][t]["completion"]["meaning"] for t in tables}
+
+
 def log_entries() -> list:
     """The entries of THE log of the one session the app opened (S9: the file is named by the session id, not by the recipe)."""
     folder = g.WORK / "user" / "SPARMVET-VIZ_APP" / "logs" / "id_logs"
@@ -96,7 +102,9 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         assert {"ResFinder", "PlasmidFinder"} <= set(missing), missing       # the demo has lines added to both tables
         for table, n in missing.items():
             assert f"{table}: {n} {'sample' if n == 1 else 'samples'} missing in original table. The recipe says: " in text, (table, n, text)
-        assert "no hit, counted as 0" in text, text
+        said = meanings(missing)
+        for table, meaning in said.items():
+            assert f"{table}: {missing[table]} {'sample' if missing[table] == 1 else 'samples'} missing in original table. The recipe says: {meaning}" in text, (table, text)
         assert len(warning.locator("li").all()) == len(missing), text
         assert "Check the ids before you use these results." in text and session_log_name() in text and "Every export holds it" in text
         expect(page.locator("#id_warning_read")).to_have_text("I have read this")
@@ -121,7 +129,8 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         readme = next(z.read(n).decode() for n in names if n.endswith("README.txt"))
         qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
         for body in (readme, qmd):
-            assert "missing in original table" in body and "no hit, counted as 0" in body and "automatic, no user" in body, body[:300]
+            assert "missing in original table" in body and "automatic, no user" in body, body[:300]
+            assert all(meaning in body for meaning in said.values()), body[:3000]
         assert "## The ids of the tables" in qmd and any(n.endswith("id_log.yaml") for n in names)
 
         # the click
