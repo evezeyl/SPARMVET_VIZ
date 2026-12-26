@@ -178,6 +178,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     add_open: reactive.Value[bool] = reactive.Value(False)
     add_rev = reactive.Value(0)
     upload_rev = reactive.Value(0)
+    text_refused: reactive.Value[Optional[tuple]] = reactive.Value(None)        # (draft, file, rev) of an "Apply this text" that was refused
     outside: reactive.Value[Optional[str]] = reactive.Value(None)               # a path whose recipe includes files outside its folder (asked: copy them?)
     confirm_delete: reactive.Value[Optional[str]] = reactive.Value(None)
     export_kind: reactive.Value[str] = reactive.Value("")                       # "" | "home" | "session": which export box is open
@@ -239,6 +240,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
         return False
 
+    drawn_as: Dict[str, Any] = {}      # what a control that writes showed when it was drawn (plain memory, set by renders); compared at the write
+
     def close_step_form() -> None:
         adding.set(False)
         editing.set(None)
@@ -284,6 +287,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None or stage.get() == "start":
             return ui.div(ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
                                  ui.span("Make a recipe: start from your data files, or import a recipe file.", class_="spv-bp-sub"), class_="spv-bp-titles"), class_="spv-bp-bar")
+        drawn_as["history"] = (m, m.history())
         return ui.div(
             ui.div(ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
                           ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"), class_="spv-bp-titles"),
@@ -945,14 +949,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def _undo():
         m = current()
         if m is not None:
-            finish(m.undo())
+            held = drawn_as.get("history")
+            finish(m.undo(held[1] if held and held[0] is m else -1))
 
     @reactive.effect
     @reactive.event(input.redo)
     def _redo():
         m = current()
         if m is not None:
-            finish(m.redo())
+            held = drawn_as.get("history")
+            finish(m.redo(held[1] if held and held[0] is m else -1))
 
     @reactive.effect
     @reactive.event(input.see_why)
@@ -1124,7 +1130,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div()
         text = dict(m.files()).get(name, "")
         if settings.edit_text_enabled and not name.endswith(".data.yaml"):
-            return ui.div(ui.input_text_area("text_edit", None, value=text, rows=22, width="100%", spellcheck="false"),
+            drawn_as["text"] = (m, name, text)
+            return ui.div(ui.output_ui("text_stale"), ui.input_text_area("text_edit", None, value=text, rows=22, width="100%", spellcheck="false"),
                           ui.input_action_button("text_apply", "Apply this text", class_="spv-bp-btn spv-bp-primary"))
         return ui.div(recipe_text_ui(text, id=ns("recipe_text"), class_="spv-bp-pre"),
                       ui.div("The recipe text is read-only here." if not settings.edit_text_enabled else "This file is changed by uploading a data file.", class_="spv-bp-nodenote"))
@@ -1135,7 +1142,32 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         m = current()
         if m is None:
             return
-        finish(m.replace_file(val("text_file", ""), val("text_edit", "")))
+        name, held = val("text_file", ""), drawn_as.get("text")
+        if held is None or held[0] is not m or held[1] != name:
+            finish(Refused(CHANGED_MEANWHILE))
+            return
+        result = m.replace_file(name, val("text_edit", ""), held[2])
+        if isinstance(result, Refused) and result.text == words.TEXT_CHANGED:
+            text_refused.set((m, name, rev.get()))      # nothing is drawn again: what was typed stays in the box
+            return
+        finish(result)
+
+    @render.ui
+    def text_stale():
+        at = text_refused.get()
+        if at is None or at != (model.get(), val("text_file"), rev.get()):
+            return ui.div()
+        return ui.div(ui.div(words.TEXT_CHANGED, class_="spv-bp-note spv-bp-bad", role="alert"),
+                      ui.input_action_button("text_reload", words.TEXT_RELOAD, class_="spv-bp-btn"))
+
+    @reactive.effect
+    @reactive.event(input.text_reload)
+    def _text_reload():
+        m = current()
+        if m is not None:
+            m.session.reread()
+        text_refused.set(None)
+        changed()
 
     alerted: Dict[str, Any] = {"lines": None}      # plain memory of the effect below, never read by a render
 
@@ -1259,7 +1291,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         elif index != held.index:
             editing.set(Held.of(held.key, m.steps(sel), index))
 
-    show_column = used_panel.mount(input, output, session, current=current, shown_sel=shown_sel, rev=rev, changed=changed, ns=ns)
+    show_column = used_panel.mount(input, output, session, current=current, shown_sel=shown_sel, rev=rev, changed=changed, say=say, ns=ns)
 
     # --- tier: the steps, the action choice and its form
     def tier_panel(m: ScreenModel, sel: Selection):
@@ -1465,6 +1497,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if question is None:
                 rows.append(ui.div("This place cannot be deleted here.", class_="spv-bp-note"))
             else:
+                drawn_as["delete"] = (m, sel.key, m.delete_drawn(sel))
                 rows.append(ui.div(question.text, class_="spv-bp-note", id=ns("place_delete_text"), role="alert"))
                 buttons: List[Any] = []
                 if not question.readers:
@@ -1518,10 +1551,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         sel = sel_of(m) if m else None
         if m is None or sel is None:
             return
+        held = drawn_as.get("delete")
+        if held is None or held[0] is not m or held[1] != sel.key:
+            finish(Refused(CHANGED_MEANWHILE))
+            return
 
         def do(both: bool):
             key = m.key_after_delete(sel)
-            result = m.delete_place(sel, rewire=rewire, change_shared=both)
+            result = m.delete_place(sel, rewire=rewire, change_shared=both, drawn=held[2])
             if isinstance(result, Done):
                 pick(key)   # the same path as a click: no form of the old selection stays open
             return result
@@ -1679,6 +1716,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
             out.append(ui.div("A field that is deleted is not imported by HOME. A change of a type changes how HOME reads that column.", class_="spv-bp-nodenote"))
         out.extend(panels.field_view(m, sel))
+        drawn_as["data"] = (m, sel.ident, m.listed_data(sel.ident))
         out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv"]))
         return ui.div(*out)
 
@@ -1754,7 +1792,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         with open(f["datapath"], "rb") as handle:
             data = handle.read()
-        finish(m.add_data_file(sel.ident, f["name"], data))
+        held = drawn_as.get("data")
+        if held is None or held[0] is not m or held[1] != sel.ident:
+            finish(Refused(CHANGED_MEANWHILE))
+            return
+        finish(m.add_data_file(sel.ident, f["name"], data, held[2]))
 
     # --- the other elements: a generated form of the keys a text field can hold
     def element_panel(m: ScreenModel, sel: Selection, heading: bool = True):

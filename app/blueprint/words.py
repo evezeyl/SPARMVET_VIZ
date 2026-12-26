@@ -112,3 +112,7 @@ GUIDE_AT = "Framed below: line {line} of the guide, which still says {word}."
 GUIDE_AT_GONE = "That sentence is no longer in the list, so nothing is framed."
 GUIDE_UNREAD = "The places and steps of the recipe cannot be listed, and its version not compared: the recipe does not read as it is now."
 OLD_UNREADABLE = "The list of texts that may be old cannot be made: {why}"
+
+# "Apply this text" when the file changed since the box was drawn (PROVISIONAL)
+TEXT_CHANGED = "This file was changed meanwhile. Nothing was changed. What you typed is still in the box: copy what you need, then press \"Show the file as it is now\"."
+TEXT_RELOAD = "Show the file as it is now (drops what you typed)"

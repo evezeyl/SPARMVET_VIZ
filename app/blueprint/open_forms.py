@@ -52,7 +52,7 @@ class Held:
         return places[self.rank] if len(places) == self.alike else None
 
 
-def _value_at(raw: Any, path: Sequence[Any]) -> list:
+def value_at(raw: Any, path: Sequence[Any]) -> list:
     """[True, the value written at `path`], or [False] when nothing is written there (not the same as an empty value)."""
     value = raw
     for part in path:
@@ -64,7 +64,7 @@ def _value_at(raw: Any, path: Sequence[Any]) -> list:
 
 
 def is_there(raw: Any, path: Sequence[Any]) -> bool:
-    return _value_at(raw, path)[0]
+    return value_at(raw, path)[0]
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ class Drawn:
 
     @classmethod
     def of(cls, raw: Any, paths: Sequence[Sequence[Any]]) -> "Drawn":
-        return cls(tuple(tuple(path) for path in paths), mark([_value_at(raw, path) for path in paths]))
+        return cls(tuple(tuple(path) for path in paths), mark([value_at(raw, path) for path in paths]))
 
 
-__all__ = ["CHANGED_MEANWHILE", "Drawn", "Held", "is_there", "mark"]
+__all__ = ["CHANGED_MEANWHILE", "Drawn", "Held", "is_there", "mark", "value_at"]
