@@ -43,7 +43,7 @@ def test_nothing_shown_and_a_stale_node_give_no_places(graph):
 
 
 def test_a_named_place_is_named_by_its_ui_label_and_a_tier_1_by_its_tier(graph, raw):
-    assert place_name(graph, raw, "T1:T") == "Tier 1"
+    assert place_name(graph, raw, "T1:T") == "T1: Table T"
     assert place_name(graph, raw, "T2:t2a") == "T2: Group A only"
     assert place_name(graph, raw, "T3:t3a") == "T3: First three of A"
 

@@ -653,7 +653,7 @@ def test_a_step_on_a_plot_says_where_it_was_written(ready: Page):
     assert mine.locator(".spv-audit-place").count() == 1 and "Written at" in mine.inner_text()
     tiers = page.locator("#audit_tier_boxes > details.spv-sec")       # D-0779: one box for each place on the path of the place shown: the tier 1 of the table, its named T2, the named T3
     expect(tiers).to_have_count(3)
-    expect(tiers.nth(0)).to_contain_text("Tier 1")
+    expect(tiers.nth(0)).to_contain_text("T1: ")
     expect(tiers.nth(1)).to_contain_text("T2: Resistance gene hits")
     expect(tiers.nth(2)).to_contain_text("T3: Gene hits, an empty gene shown as")
     assert "Written at" in tiers.nth(2).inner_text() and "Written at" not in tiers.nth(0).inner_text(), "the step written at the named T3 is listed under that place"

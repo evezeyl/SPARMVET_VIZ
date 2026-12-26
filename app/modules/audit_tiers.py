@@ -12,11 +12,11 @@ T3 (`place_path.path_of`: a table has several named places, so "the tier 2 of a 
 An audit step is listed under its PLACE (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`): a step written above the item shown (a place the shown one is built from) is listed under its own place, and its
 card says where it is written.
 
-PROVISIONAL (the builder's words and choices; the owner reads them): the titles of the places ("Tier 1", "T2: <ui_label>", "T3: <ui_label>"), that a step
+PROVISIONAL (the builder's words and choices; the owner reads them): the titles of the places ("T1: <table>", "T2: <ui_label>", "T3: <ui_label>"), that a step
 of a place above the shown one is listed under that place.
 
 # @deps
-# provides: function:tiers_of, function:recipe_lines, function:file_audit_lines, function:tier_counts, function:place_name, function:tier_value, constant:TIER1_NAME
+# provides: function:tiers_of, function:recipe_lines, function:file_audit_lines, function:tier_counts, function:place_name, function:tier_value
 # consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, audit_steps_of, collection_body, place_parts), libs/utils/src/utils/recipe_graph.py (RecipeGraph), app/modules/place_path.py (path_of, plot_path, place_text), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts)
 # consumed_by: app/handlers/audit_stack.py, app/tests/test_audit_tiers.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0779)
@@ -32,7 +32,6 @@ from utils.recipe_graph import RecipeGraph
 from utils.recipe_uses import RecipeUses
 from utils.step_words import Known, step_words
 
-TIER1_NAME = "Tier 1"      # PROVISIONAL: the title of the tier 1 of a table; a named place is titled by its own name (`place_name`)
 
 
 def tiers_of(graph: RecipeGraph, shown_table_place: str, plot_id: str) -> Tuple[Optional[str], Tuple[str, ...]]:
@@ -51,8 +50,8 @@ def tiers_of(graph: RecipeGraph, shown_table_place: str, plot_id: str) -> Tuple[
 
 
 def place_name(graph: RecipeGraph, raw: Any, place: str) -> str:
-    """The name of a place in the right panel: "Tier 1" for the tier 1 of a table, "T2: <ui_label>" or "T3: <ui_label>" for a named place (`place_path.place_text`)."""
-    return TIER1_NAME if graph.node(place).kind == "T1" else place_path.place_text(graph, raw, place)
+    """The name of a place in the right panel: "T1: <table>", "T2: <ui_label>" or "T3: <ui_label>" (`utils.place_names.place_name` inside the panel: the table of a named place is around it)."""
+    return place_path.place_text_with_table(graph, raw, place, table=False)
 
 
 def tier_counts(recipe_count: int, audit_count: int) -> str:

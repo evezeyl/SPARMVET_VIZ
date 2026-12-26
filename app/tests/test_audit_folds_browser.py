@@ -1,7 +1,7 @@
 """The foldable boxes of the right panel of HOME in Audit mode, in the browser (items 495, 578, 581 to 584, 637): folded at the start, opened by the event that changed them, the folds kept, a
 warning on the title of a folded box, the keyboard, and no overflow at the widths of the panel.
 
-Mutations seen failing: B1 the style sheet hides every warning of a title; B2 `section` forgets the folds (every box drawn closed); B3 `filter_inventory_ui` and the others are not on the list
+Mutations seen failing: B1 the style sheet hides every warning of a title; B2 `section` forgets the folds (every box drawn closed); B3 the outputs of the panel are not on the list
 of the outputs drawn again on a return to HOME.
 
 # @deps
@@ -51,7 +51,7 @@ def test_every_box_is_folded_at_the_start_and_the_guide_line_is_there(ready: Pag
     assert open_keys(page) == []
     expect(page.locator(f"{PANEL} details[data-fold='step']")).to_have_count(0)          # "Step being added" only while a step is tried
     expect(page.locator("#recipe_guide_link_ui")).to_contain_text("guide")
-    expect(page.locator(f"{TIER} > summary")).to_contain_text("Tier 1")
+    expect(page.locator(f"{TIER} > summary")).to_contain_text("T1: ResFinder")
     expect(page.locator(f"{TIER} > summary .spv-sec-sub")).to_contain_text("audit")
     expect(page.locator(f"{TIER} > summary .spv-sec-sub")).to_be_visible()
 
