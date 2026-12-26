@@ -77,6 +77,7 @@ def test_a_folded_box_keeps_its_warning_in_the_title_and_stays_folded(ready: Pag
     warning = page.locator(f"{SAMPLES} > summary .spv-sec-warn").first
     expect(warning).to_be_visible()
     expect(warning).to_contain_text(f"! Removed {WORDS.noun} still in 8 figures; may still be counted in 5 others")
+    expect(page.locator(f"{SAMPLES} > summary")).to_contain_text(f"! 1 {WORDS.noun} no longer counted in 4 figures")
     before = open_keys(page)
     show_place(page, "T1:FastP", keep_chosen=False)          # another table
     wait_shiny(page)
@@ -130,3 +131,11 @@ def test_nothing_runs_out_of_the_panel_at_a_narrow_or_wide_width(ready: Page, wi
         return [...side.querySelectorAll('details, summary, .spv-sec-warn, .audit-node-tier3, .spv-audit-incomplete, .spv-audit-samples')]
           .filter(e => e.offsetParent && (e.getBoundingClientRect().right > right || e.scrollWidth > e.clientWidth + 1)).map(e => e.className); }""")
     assert out == [], out
+    page.locator(f"{SAMPLES} > summary").click()      # folded: what remains in figures and what is gone are both said whole in the title
+    expect(page.locator(SAMPLES)).not_to_have_attribute("open", "")
+    warnings = page.locator(f"{SAMPLES} > summary .spv-sec-warn")
+    expect(warnings.first).to_contain_text(f"still in 8 figures; may still be counted in 5 others")
+    expect(warnings.filter(has_text="no longer counted in 4 figures")).to_be_visible()
+    cut = warnings.evaluate_all("(found, right) => found.filter(e => !e.offsetParent || e.getBoundingClientRect().right > right || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent)",
+                                page.locator("#audit_sidebar").bounding_box()["x"] + page.locator("#audit_sidebar").bounding_box()["width"] + 1)
+    assert cut == [], cut
