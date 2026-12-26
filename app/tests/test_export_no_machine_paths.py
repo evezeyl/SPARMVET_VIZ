@@ -10,7 +10,9 @@ from unittest import mock
 import polars as pl
 import pytest
 
-from app.handlers.export_handlers import blocked_export_zip, bundle_text, clean_refusal
+from app.handlers.export_handlers import _BYTE_FOR_BYTE_ENDINGS, _CLEANED_ENDINGS, blocked_export_zip, clean_refusal
+from app.modules.session_part import SESSION_PART_DIR
+from app.shared.machine_text import bundle_text
 from app.modules.export_fault import reader_reason
 from app.modules.session_register import SessionFileRefused, read_register
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
@@ -182,3 +184,17 @@ def test_the_download_cleans_a_refusal_that_was_written_elsewhere(tmp_path, monk
     monkeypatch.setattr("app.handlers.export_handlers.blocked_export_notice", lambda *a, **k: f"the file {tmp_path}/scratch/x.tsv changed")
     chunk = _run(function)[0]
     assert _texts_of(chunk)["EXPORT_NOT_CREATED.txt"] == "the file x.tsv changed"
+
+
+def test_every_member_the_app_writes_has_a_rule(tmp_path, monkeypatch):
+    """A member is byte for byte or is cleaned text. A new kind (a binary with an unknown ending would stop the export) is seen here, not by a user."""
+    chunks = [_export(World(tmp_path / fmt), monkeypatch, extra_values={"export_plot_format": fmt}) for fmt in ("png", "svg", "pdf")]
+    world = world_of(tmp_path / "audit")
+    chunks.append(_export(world, monkeypatch, flags=FLAGS, **audit_kwargs(world, [step("T1:T")])))
+    failing = World(tmp_path / "fail")
+    monkeypatch.setattr(failing.orch, "materialize_tier1", mock.Mock(side_effect=ValueError("no table")))
+    monkeypatch.setattr("app.handlers.export_handlers.lineage_of_recipe", mock.Mock(side_effect=ValueError("no lineage")))
+    chunks.append(_export(failing, monkeypatch))
+    names = [n for chunk in chunks for n in zipfile.ZipFile(io.BytesIO(chunk)).namelist()]
+    unruled = [n for n in names if f"/{SESSION_PART_DIR}/" not in n and not n.endswith(_BYTE_FOR_BYTE_ENDINGS + _CLEANED_ENDINGS) and not n.endswith("audit_log.md")]
+    assert not unruled, unruled

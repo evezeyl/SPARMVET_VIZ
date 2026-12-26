@@ -47,6 +47,7 @@ from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.no_row_reason import why_no_row
+from app.shared.machine_text import bundle_text
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_notes_member, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
@@ -58,7 +59,6 @@ from typing import Callable
 from utils import recipe_tiers
 from utils.error_notice import notice, what_failed
 from utils.strict_yaml import dump_plain
-from utils.machine_paths import without_machine_paths
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
@@ -496,18 +496,6 @@ def blocked_export_notice(changes: list[str], view_keys, current_keys, during_bu
     return "\n".join(lines)
 
 
-def bundle_text(bootloader) -> Callable[[object], str]:
-    """How a text that names a fault is written in a bundle, which is given to others: a path of the project is written from the project, any other folder of this computer by its last name
-    (`utils.machine_paths`). The full path stays in the log of the app."""
-    app_folder = Path(__file__).resolve().parents[2]
-    project = [p for p in (app_folder, getattr(bootloader, "project_root", None)) if p]
-    others = [Path.home(), tempfile.gettempdir(), Path.cwd(), *getattr(bootloader, "allowed_data_folders", ())]
-    if hasattr(bootloader, "get_location"):
-        others.append(bootloader.get_location("user_data"))
-    others = [o for o in others if o and os.path.realpath(os.fspath(o)) not in {os.path.realpath(os.fspath(p)) for p in project}]
-    return lambda text: without_machine_paths(str(text), inside=project, outside=others)
-
-
 def clean_refusal(data: bytes, shown: Callable[[object], str]) -> bytes:
     """A zip that holds only `EXPORT_NOT_CREATED.txt` (a refused export) with its text written as `shown`; any other bytes as they are."""
     if not data.startswith(b"PK"):
@@ -815,6 +803,8 @@ def _build_methods_section(
 # The members of a bundle that travel byte for byte: the data, the pictures, the records of what was done (audit steps and log, lineage of the recipe) and the rendered report,
 # made from the already cleaned report.qmd. The session part and the guide of the recipe are named where they are written. Every other text file is written by the app and is cleaned.
 _BYTE_FOR_BYTE_ENDINGS = (".tsv", ".png", ".svg", ".pdf", ".docx", ".html", ".jsonl", ".json", "audit_log.md", "audit_steps.yaml")
+# The text files the app writes, which are cleaned. Every member has one of these endings or one above (a test holds it): a new kind of file gets its rule first.
+_CLEANED_ENDINGS = (".txt", ".yaml", ".qmd", ".lua", ".scss")
 
 
 def _strings_in(value) -> list[str]:

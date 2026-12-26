@@ -53,6 +53,7 @@ import html as _html
 import json
 import secrets
 from pathlib import Path
+import logging
 from types import SimpleNamespace
 from typing import Callable, NamedTuple, Optional
 
@@ -123,6 +124,8 @@ from viz_factory.errors import NoRowToDraw
 from viz_factory.checked_plot import can_be_drawn
 from viz_factory.viz_factory import show_draw_errors
 from app.modules.no_row_reason import why_no_row
+from app.modules.trial_guard import TRIAL_REASON
+from app.shared.machine_text import bundle_text
 from app.shared.plot_rows_line import has_no_row, no_row_line
 
 from app.modules.t3_audit_engine import (
@@ -328,14 +331,23 @@ def define_server(input, output, session, *,
     # reactive.isolate() (a render may not write a reactive value; app/modules/plot_issue_reporter.py). VIZ-STANDARD-1, V7.
     from app.modules.plot_issue_reporter import entry_of_error, make_issue_reporter, figure_sentence, plot_warning_text, without_session_choice
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
+    _shown_text = bundle_text(bootloader)      # for the error texts stored with the audit (they go into a bundle)
 
-    def _report_plot_exception(exc, component, location):
+    def _found_in() -> tuple:
+        """(session, data, recipe) of what is open: tells an entry of one of them apart from the same words about another."""
+        with reactive.isolate():
+            keys = _data_analysis_recipe_keys()
+            session_id = (home_state.get().get("session_id") or "") if home_state is not None else ""
+        return session_id, keys.data_batch_hash, keys.data_analysis_recipe_sha256
+
+    def _report_plot_exception(exc, component, location, reason="", scope=None):
+        """`reason` and `scope` are those of an empty table: the step that took the rows, in words that are the same for a tried and an added step, and the session, data and recipe
+        it was found in (one entry per figure, reason and scope)."""
         no_row = isinstance(exc, NoRowToDraw)
-        # an empty table is information. One entry per figure: without the step that took the rows, whose words change between a tried and an added step and stand at the figure;
-        # the record names the figure, which the sentence at the figure does not have to
+        # an empty table is information. The record names the figure, which the sentence at the figure does not have to
         if no_row:
-            exc = NoRowToDraw(exc.plot_id)
-        _report_issue(entry_of_error(exc, component, location), exc.pipeline_error.problem if no_row else str(exc), "message" if no_row else "error")
+            exc = NoRowToDraw(exc.plot_id, reason)
+        _report_issue(entry_of_error(exc, component, location), exc.pipeline_error.problem if no_row else str(exc), "message" if no_row else "error", scope if no_row else None)
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
     _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
@@ -1412,7 +1424,7 @@ def define_server(input, output, session, *,
             if isinstance(warning, SaveRefused):            # item 665
                 if logged is not None:
                     said = record_not_done(bootloader.get_location("user_data"), hs, _open_recipe_id(), [node], place_words=lambda n: f"the plot {p_id}", initials=about["initials"],
-                                           not_done=NOT_ADDED if seed is not None else NOT_REMOVED, why=str(warning))
+                                           not_done=NOT_ADDED if seed is not None else NOT_REMOVED, why=str(warning), shown=_shown_text)
                     if not said.written:
                         _notify(f"{said.message} The log holds a line for a seed change that was NOT made.", type="error", duration=None)
                 _refuses_changed()
@@ -1569,7 +1581,8 @@ def define_server(input, output, session, *,
             # the same seeds as the comparison reference pane, the gallery, Blueprint and the export.
 
             def _report_draw_error(e):
-                _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}')")
+                reason, scope = _empty_table_of() if isinstance(e, NoRowToDraw) else ("", None)
+                _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}')", reason, scope)
 
             _original = _colours_of(p_id, spec) if in_audit_plot else None
 
@@ -1582,6 +1595,18 @@ def define_server(input, output, session, *,
                     return ""
                 recipe_id, plans, tried = _why
                 return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans, tried=bool(tried))
+
+            # for the Alerts entry of an empty table: the steps in force AND the one being tried are one list, so the words are the same before and after it is added
+            _record = trial_state.get() if _why is not None and _why[2] else None
+            # a tried step has no reason yet and the audit copy applies no step without one (the trial gives a placeholder the same way)
+            _asked = _nodes + [{**n, "reason": n.get("reason") or TRIAL_REASON} for n in _record.nodes] if _record is not None else _nodes
+
+            def _empty_table_of():
+                """(the step that took the rows, in words; where it was found)."""
+                if _why is None:
+                    return "", None
+                recipe_id, plans, _tried = _why
+                return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _asked, plans), _found_in()
 
             try:
                 plot = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides, colours_of=_original)
@@ -1675,7 +1700,8 @@ def define_server(input, output, session, *,
             # SEED-HOLDS-1: the original pane draws with the same seeds as the audited plot (recipe numbers, the factory's
             # seed); an audit pin is a change the user made and is not applied here.
             def _report_cmp_error(e):
-                _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}', mode='cmp_base')")
+                empty = isinstance(e, NoRowToDraw)
+                _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}', mode='cmp_base')", before_trial() if empty and before_trial else "", _found_in() if empty else None)
 
             try:
                 plot = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, colours_of=_original)
@@ -4179,14 +4205,17 @@ def define_server(input, output, session, *,
             key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, nodes_signature(applied), nodes_signature(tried))
             if key not in _removal_memo:
                 found = figures_and_every(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans())
-                if found[0] is None:
-                    return found      # not kept: a table that could not be read is read again
+                if found[0] is None:      # not kept: a table that could not be read is read again. The reason is written in the log of the audit and the export: no folder of this computer
+                    if found[2]:
+                        logging.getLogger(__name__).warning("What a step takes from the figures could not be computed: %s", found[2])
+                    return found[0], found[1], _shown_text(found[2]) if found[2] else found[2]
                 if len(_removal_memo) >= 8:
                     _removal_memo.clear()
                 _removal_memo[key] = found
             return _removal_memo[key]
         except Exception as exc:      # noqa: BLE001 - told where it is asked (the panel, the record of the log); nothing else is stopped by it
-            return None, None, f"{type(exc).__name__}: {exc}"
+            logging.getLogger(__name__).warning("What a step takes from the figures could not be computed", exc_info=exc)
+            return None, None, _shown_text(f"{type(exc).__name__}: {exc}")
 
     def _removal_now():
         """The figures with the steps in force against the original recipe. A set-aside step does not run, so it takes nothing away."""
@@ -4212,6 +4241,7 @@ def define_server(input, output, session, *,
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the reason, Confirm and add, the discard and the ends of a trial are here) ──
     define_trial_server(
         input, output, session,
+        shown=_shown_text,
         log_wait=log_wait,
         trial_state=trial_state,
         trial_left_original=_trial_left_original,
@@ -4251,6 +4281,7 @@ def define_server(input, output, session, *,
 
     define_metadata_update_server(
         input, output, session,
+        shown=_shown_text,
         home_state=home_state,
         session_manager=session_manager,
         orchestrator=orchestrator,

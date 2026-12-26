@@ -37,8 +37,12 @@ If deleted: a metadata update is not checked against the ids of the session and 
 """
 from __future__ import annotations
 
+import logging
+
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, Optional, Sequence, Tuple, Union
+
+from app.shared.machine_text import bundle_text
 
 SET_ASIDE = "set_aside"            # on a node: the step cannot run on the metadata now read; it is not applied (D-0715)
 REMEASURED = "remeasured"          # on a node: the rows at its place, measured again after a metadata update
@@ -211,17 +215,25 @@ def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAns
     return ReapplyResult(kept, outcomes, version, metadata_sha256 or "")
 
 
-def trial_try_step(trial, recipe_id: str, plans=None, id_columns: Sequence[str] = ()) -> Callable[[List[dict], dict], TryAnswer]:
+def trial_try_step(trial, recipe_id: str, plans=None, id_columns: Sequence[str] = (), shown: Optional[Callable[[object], str]] = None) -> Callable[[List[dict], dict], TryAnswer]:
     """The `try_step` of `reapply` made from the engine of "Try" (`audit_trial.PlaceTrial`, duck-typed here so that this file stays pure): the node tried on top of the steps
     before it, its rows at its place before and after and the sample ids that lost all their rows (`trial.removed_ids` with the entity id columns `id_columns`), exactly as "Try"
     measured them when it was added, on the data now read; the engine's plain sentence when it cannot run. A column drop removes no row, so no sample: no ids are asked for it."""
+    clean = shown or bundle_text()      # the reasons are stored with the steps and go into a bundle: no folder of this computer (the app's log keeps the full text)
+
+    def told(text: object) -> str:
+        said = clean(text)
+        if said != str(text):
+            logging.getLogger(__name__).warning("A step could not be measured again: %s", text)
+        return said
+
     def run(applied: List[dict], node: dict) -> TryAnswer:
         try:
             result = trial.try_step(recipe_id, applied, [node], plans)
         except Exception as exc:  # noqa: BLE001 - a table the step needs cannot be built on the new data (a recipe step fails on it): the step cannot run, the reason is said
-            return f"{exc}"
+            return told(exc)
         if result.error:
-            return result.error
+            return told(result.error)
         effect = next((e for e in result.effects if e.place == node.get("place")), None)
         if effect is None:
             return "the app could not measure this step at its place."
@@ -230,7 +242,7 @@ def trial_try_step(trial, recipe_id: str, plans=None, id_columns: Sequence[str] 
             try:
                 removed = trial.removed_ids(str(node["place"]), list(id_columns))
             except Exception as exc:  # noqa: BLE001 - the rows are measured; the samples cannot be counted and the row says why
-                removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
+                removed = {"column": None, "ids": None, "distinct": None, "why": told(f"not computed: {exc}")}
         return int(effect.rows_before), int(effect.rows_after), removed
     return run
 
