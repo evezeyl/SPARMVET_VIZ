@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.19'
+  version: '1.20'
 
 # What is counted, in the words of the app, and the table that lists each one once.
 entity: {noun: sample, plural: samples, population: metadata_schema}
