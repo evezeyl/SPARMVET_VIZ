@@ -1224,6 +1224,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_group_{_bid(p_id)}")
         @render.plot(alt=f"Plot: {p_id}")
         def _group_plot_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             # Find the spec for this p_id across all groups
@@ -1320,6 +1321,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
         @render.plot(alt=f"Baseline: {p_id}")
         def _cmp_baseline_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             spec = None
@@ -1558,6 +1560,7 @@ def define_server(input, output, session, *,
         @render.ui
         def _plot_cell_ui():
             _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
+            home_mode.get()        # drawn again at every change of mode: the page forgot the last draw (`home_return.MODE_OUTPUTS`)
             _picked_holder = _pick_holder()
             if _picked_holder:
                 # D-1397, D-1413, D-1416: a table is picked in the Tables section: the plot area draws no plot; it lists the plots built from the table, or says there is none. The table is in the Data Preview below.
@@ -3227,11 +3230,11 @@ def define_server(input, output, session, *,
                 _active_space.set(now)
                 if now == frame_widths.HOME:
                     _home_visits.set(_home_visits.get() + 1)
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
 
     # What the last draw of the left sidebar held (plain memory of the render, not a reactive value: nothing reads it reactively)
     _left_drawn = {"space": None, "existing": None}
-    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
-        open_recipe["home_visits"] = _home_visits.get
     # The panels of HOME that were open when the user left it, kept for the return: `(the panels that existed, the panels that were open)` (HOME-RETURN-STATE; it replaces the fixed list at a
     # return, D-0502). Plain memory of the render, written only when another user space is drawn after HOME, read when HOME is drawn after another space.
     _left_memory: dict = {}
@@ -3707,9 +3710,6 @@ def define_server(input, output, session, *,
             open=False,
         )
 
-    # ── The opening of the recipe (D-0326): build, store, draw once ────────────
-    if recipe_gate_version is not None:
-        define_opening_server(
     def _register_alerts(output_id: str, space: str) -> None:
         @output(id=output_id, suspend_when_hidden=False)      # part of the left panel, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
         @render.ui
@@ -3720,6 +3720,9 @@ def define_server(input, output, session, *,
     for space_key, space in (("blueprint", BLUEPRINT_SPACE), ("gallery", "gallery"), ("test_lab", "test_lab")):      # (the key of the sidebar, the space tag of the lines)
         _register_alerts(f"notification_log_{space_key}_ui", space)
 
+    # ── The opening of the recipe (D-0326): build, store, draw once ────────────
+    if recipe_gate_version is not None:
+        define_opening_server(
             input, output, session,
             bootloader=bootloader,
             orchestrator=orchestrator,
@@ -3758,10 +3761,10 @@ def define_server(input, output, session, *,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
+        home_visits=_home_visits.get,
         session_manager=session_manager,
     )
 
-        home_visits=_home_visits.get,
     # ── 22-D: Session panel Panel ────────────────────────────────────────
     # session_management_ui + _handle_session_import + _handle_session_actions
     # + _restore_session moved to app/handlers/session_handlers.py
@@ -3870,10 +3873,10 @@ def define_server(input, output, session, *,
         user_data=lambda: bootloader.get_location("user_data"),
         initials_state=audit_initials,
         restore_gate=_restore_gate,
+        home_visits=_home_visits.get,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──
-        home_visits=_home_visits.get,
     def _step_words(node: dict) -> str:
         return f"drop the column {(node.get('params') or {}).get('column')}" if node.get("node_type") == "drop_column" else audit_try.stage_sentence(node.get("params") or {})
 

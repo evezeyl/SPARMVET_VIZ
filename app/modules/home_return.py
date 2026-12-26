@@ -1,6 +1,6 @@
 """
 @deps
-provides: constant:RETURN_OUTPUTS, function:covers, function:script_tags
+provides: constant:RETURN_OUTPUTS, constant:MODE_OUTPUTS, function:covers, function:script_tags
 consumes: none
 consumed_by: app/src/ui.py, app/tests/test_home_return_state.py
 doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules, .claude/rules/ui_implementation_contract.md#14
@@ -47,6 +47,13 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "trial_entry_ui",
 )
 
+# The plots, forgotten by the page at a change of mode too: the plot is mounted again, and the browser would first show its copy of the last draw, the figure of the OTHER mode under the new
+# one's name. Each of them reads the mode, so the app draws it again. Prefixes, as above.
+MODE_OUTPUTS: Tuple[str, ...] = (
+    "plot_cell_",
+    "plot_group_",
+)
+
 
 def covers(output_id: str) -> bool:
     """True when `output_id` is one of the outputs the page forgets when HOME is left (an exact id, or a prefix that ends with an underscore)."""
@@ -55,4 +62,4 @@ def covers(output_id: str) -> bool:
 
 def data_script(home_value: str) -> str:
     """The inline script that hands the list and the value of the nav that means HOME to `return_state.js`."""
-    return f"window.__spvReturn = {json.dumps({'outputs': list(RETURN_OUTPUTS), 'home': home_value})};"
+    return f"window.__spvReturn = {json.dumps({'outputs': list(RETURN_OUTPUTS), 'modeOutputs': list(MODE_OUTPUTS), 'home': home_value})};"
