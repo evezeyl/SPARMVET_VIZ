@@ -124,6 +124,7 @@ def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(de
     _wait(page)
     expect(page.locator("a[data-value='Recipe text'].active")).to_be_visible()
     expect(page.locator("#bp-text_file")).to_have_value(re.compile(r"\.yaml$"), timeout=15000)
+    expect(page.locator("#bp-centre_tab")).to_be_in_viewport(timeout=10000)      # the tab is below the map: opening it brings it into view
 
 
 def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_page: Page):
