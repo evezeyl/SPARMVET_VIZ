@@ -53,6 +53,7 @@ def test_every_box_is_folded_at_the_start_and_the_guide_line_is_there(ready: Pag
     expect(page.locator("#recipe_guide_link_ui")).to_contain_text("guide")
     expect(page.locator(f"{TIER} > summary")).to_contain_text("Tier 1")
     expect(page.locator(f"{TIER} > summary .spv-sec-sub")).to_contain_text("audit")
+    expect(page.locator(f"{TIER} > summary .spv-sec-sub")).to_be_visible()
 
 
 def test_an_added_step_opens_its_box_and_the_samples_note(ready: Page):
@@ -61,6 +62,8 @@ def test_an_added_step_opens_its_box_and_the_samples_note(ready: Page):
     show_place(page, "T1:ResFinder")
     for box in (TIER, AUDIT_PART, SAMPLES):
         expect(page.locator(box)).to_have_attribute("open", "", timeout=30_000)
+    for box in (TIER, SAMPLES):      # open: the numbers are said inside the box, not on its title too
+        expect(page.locator(f"{box} > summary .spv-sec-sub")).to_be_hidden()
     expect(page.locator(f"{PANEL} details[data-fold='audit_tier_T1_ResFinder:recipe']")).not_to_have_attribute("open", "")
     expect(page.locator(f"{SAMPLES} .spv-audit-samples")).to_contain_text("42 before, 41 after", timeout=30_000)
     expect(page.locator(f"{SAMPLES} > summary .spv-sec-warn").first).to_be_hidden()      # open: the warned thing is in sight

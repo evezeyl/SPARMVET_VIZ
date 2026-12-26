@@ -1699,6 +1699,7 @@ summary.spv-sec-head:focus-visible { outline: 2px solid #345beb; outline-offset:
 .spv-sec-warn-red { background: #ffe0e0; color: #d62828; border-left: 3px solid #d62828; }
 .spv-sec-warn-teal { background: #fff3cd; color: #0b6358; border-left: 3px solid #0b6358; }
 details[open] > summary.spv-sec-head > .spv-sec-warn { display: none; }
+details[open] > summary.spv-sec-head .spv-sec-sub { display: none; }      /* the open box says its numbers inside: not twice */
 .spv-sec > .spv-sec-body, .spv-sec-part > .spv-sec-body { padding: 4px 6px 6px 6px; }
 .spv-sec > .spv-sec-body:has(> .spv-sec-part) { padding: 0; }      /* the parts of a tier reach the edges of their box */
 .spv-sec-recipe { margin: 0; padding-left: 1.4rem; font-size: 0.8rem; }
