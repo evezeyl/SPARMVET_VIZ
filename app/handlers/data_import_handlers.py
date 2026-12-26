@@ -37,6 +37,7 @@ from pathlib import Path
 from shiny import reactive, render, ui
 
 from app.handlers.recipe_gate_handlers import view_data_status
+from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
@@ -428,6 +429,10 @@ def define_data_import_server(input, output, session, *,
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         anchor_dir = bootloader.get_app_folder("tables")
         stays = not other_data and bool(home_state is not None and home_state.get().get("session_id"))      # asked before the Apply when the main data change (`other_data`)
+
+        # item 665: a metadata update of a session that was changed somewhere else is not taken (the files stay listed, to be applied after the newest state is loaded)
+        if stays and refuse_if_changed(session_manager, home_state.get().get("session_id") or ""):
+            return
 
         # The check is the ingestion's own read of each file, for its dataset (app/modules/data_import_check.py); every file is checked before any is kept.
         # W4a (D-1034): an accepted file is COPIED into the view's intake folder and this view reads it from there; HOME's sync copies it into the session's own folder. The recipe's

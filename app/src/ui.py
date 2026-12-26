@@ -7,6 +7,7 @@
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/result_lines.js (a new result line stays when the old one is fading), app/src/www/audit_folds.js (the boxes of the right panel of Audit mode), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
 # consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/keep_click.js (STRIP-CLICK-1: a click made while a control of HOME is drawn again is kept), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
 # consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)
+# consumes: app/src/www/drawing_sign.js (the sign while a figure is drawn or a click waits), app/shared/drawing_note.py (note_holder; item 657)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
 # @end_deps
@@ -17,6 +18,7 @@ from app.src.bootloader import bootloader
 from app.handlers.recipe_guide_handlers import guide_window_ui
 from app.modules.panel_of_space import only_in_space
 from app.modules import frame_widths, home_return
+from app.shared.drawing_note import note_holder
 
 print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
 # 1. System Aesthetics (ADR-027, ADR-030)
@@ -206,6 +208,8 @@ app_ui = ui.page_fillable(
         ui.tags.script(src=_versioned("/keep_click.js")),
         # HOME keeps what the user looks at when she switches between Exploration and Audit: the block at the top of the view stays at the same distance from the top (HOME-AUDIT-ENTRY-MOVE part 1, D-1488)
         ui.tags.script(src=_versioned("/scroll_keep.js")),
+        # while a figure is drawn or a click waits, the page says so with the time passed (item 657)
+        ui.tags.script(src=_versioned("/drawing_sign.js")),
     ),
 
     # Optional deployment banner: logo, ui_label and description from branding.banner of the deployment file
@@ -227,6 +231,8 @@ app_ui = ui.page_fillable(
     )] if bootloader.get_ui_banner() else []),
 
     panel_widths_data(),
+
+    note_holder(),     # the notes of a draw that is about to start (app/shared/drawing_note.py), read by drawing_sign.js
 
     guide_window_ui(),     # the window of "Open larger" of the recipe guide: in the shell, so that no redraw of an output removes it (item 321)
 

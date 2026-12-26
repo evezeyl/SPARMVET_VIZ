@@ -182,7 +182,7 @@ def test_ids_that_differ_only_in_the_nordic_letters_get_their_own_folders(tmp_pa
         text = z.read(next(n for n in z.namelist() if n.endswith(f"/{tid}/T1.tsv"))).decode("utf-8")
         own = [line for line in text.splitlines() if line.endswith("\tfalse")]                   # a line the table has; the others are lines completed from the other tables
         assert [line.split("\t")[0] for line in own] == [f"s{number}a", f"s{number}b", f"s{number}c"], "each folder holds the data of its own table"
-    plots = [n for n in z.namelist() if "/plots/" in n]
+    plots = [n for n in z.namelist() if "/plots/" in n and not n.endswith("_notes.txt")]      # the pictures; each also has its notes file
     assert len(plots) == 3 and len({p.split("/")[1] for p in plots}) == 3, plots
 
 

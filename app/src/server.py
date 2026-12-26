@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.log_wait_handlers, app.modules.log_wait (LogWait: a change waits for its line in the audit log), app.modules.audit_sections (AuditFolds), app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20), app.testlab.screen and app.testlab.settings (the new TEST_LAB screen, gated: test_lab_enabled; TL9a)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -222,9 +222,15 @@ def server(input, output, session):
     from app.handlers.home_theater import define_server as _define_home_theater_server
     from app.modules.audit_sections import AuditFolds
     audit_folds = AuditFolds()      # which boxes of the right panel of Audit mode are open: this page's, never saved in the session (item 583)
+    from app.handlers.log_wait_handlers import define_log_wait_server
+    from app.modules.log_wait import LogWait
+    log_wait = LogWait()      # the one change of this page that waits for the audit log (item 577); the audit entry, the bin and the Reshuffle share it
+    if bootloader.is_enabled("t3_sandbox_enabled"):
+        define_log_wait_server(input, output, session, log_wait=log_wait)
     open_recipe = {}          # the graph and the recipe of the places of the open mode: HOME fills it, the audit panel reads it (D-1514, D-1612)
     _define_home_theater_server(
         input, output, session,
+        log_wait=log_wait,
         bootloader=bootloader,
         dev_studio=dev_studio,
         orchestrator=orchestrator,
@@ -269,6 +275,7 @@ def server(input, output, session):
             audit_initials=audit_initials,
             open_recipe=open_recipe,
             audit_folds=audit_folds,
+            log_wait=log_wait,
         )
 
     from app.shared.notices import make_source_alert

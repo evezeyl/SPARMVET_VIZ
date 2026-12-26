@@ -115,11 +115,11 @@ CASES = {
         table(x=[1.0, 2, 3], s=[1.0, None, 2]), {"x": "x", "ymin": "x", "ymax": "x", "size": "s"}, [layer("geom_linerange")], "rows",
         {("no_value", ("s",)): [1]}),
     "a line range has no use for the y of the plot": (   # often mapped once for all layers; plotnine draws every range
-        TEN, {**XY, "ymin": "x", "ymax": "cn"}, [layer("geom_linerange")], "rows", {("no_value", ("cn",)): [1]}),
+        TEN, {**XY, "ymin": "x", "ymax": "cn"}, [layer("geom_linerange"), layer("geom_blank")], "rows", {("no_value", ("cn",)): [1]}),
     "a density has no use for the y of the plot": (TEN, XY, [layer("geom_density")], "not_used", {}),
     "a cumulative curve has no use for the y of the plot": (TEN, XY, [layer("stat_ecdf")], "not_used", {}),
     "an infinite y that a line range has no use for": (
-        INFINITE, {**XY, "ymin": "x", "ymax": "x"}, [layer("geom_errorbar")], "rows", {}),
+        INFINITE, {**XY, "ymin": "x", "ymax": "x"}, [layer("geom_errorbar"), layer("geom_blank")], "rows", {}),
     "a tile with an empty width": (
         table(x=[1.0, 2, 3], w=[1.0, None, 1]), {"x": "x", "y": "x", "width": "w"}, [layer("geom_tile")], "rows",
         {("no_value", ("w",)): [1]}),
@@ -337,7 +337,7 @@ def test_an_infinite_value_is_drawn_at_the_edge_and_said_apart():
 
 
 def test_an_infinite_y_that_no_range_uses_is_not_at_an_edge():
-    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"))).layers[0]
+    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"), layer("geom_blank"))).layers[0]
     assert one.at_edge == () and one.losses == ()
 
 
@@ -575,14 +575,16 @@ def test_a_statistic_that_was_not_studied_is_not_counted(monkeypatch):
     assert "stat_bin" in unknown(make(TEN, {"x": "y"}, layer("geom_histogram", bins=5)))
 
 
-def test_a_build_that_fails_is_not_counted(monkeypatch):
+def test_a_build_that_fails_is_not_counted(monkeypatch, caplog):
     from plotnine.layer import layer as plotnine_layer
 
     def broken(self, layout):
         raise RuntimeError("the inside of plotnine changed")
 
     monkeypatch.setattr(plotnine_layer, "compute_position", broken)
-    assert "the inside of plotnine changed" in rows_not_drawn(make(TEN, XY, layer("geom_point"))).why_unknown
+    why = rows_not_drawn(make(TEN, XY, layer("geom_point"))).why_unknown
+    assert "RuntimeError" in why and "the inside of plotnine changed" not in why      # the reason goes into an export
+    assert "the inside of plotnine changed" in caplog.text
 
 
 # every place the count watches, and how a new plotnine could pass it by: the class calls its own method, not the copy's

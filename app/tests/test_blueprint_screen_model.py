@@ -18,6 +18,7 @@ from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore
 
+from app.blueprint.form_text import as_browser
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 
 
@@ -393,3 +394,20 @@ def test_the_format_of_a_date_is_written_and_removed_and_the_check_line_follows(
     assert isinstance(change(lambda both: model.set_field_format(sel, name, "", change_shared=both)), Done) and of()["format"] is None
     assert isinstance(model.set_field_format(sel, name, ""), Refused)                  # nothing to remove
     assert isinstance(model.set_field_format(sel, "no_such_field", "%Y-%m-%d"), Refused)
+
+
+def test_the_heading_and_sentence_boxes_of_a_step_write_the_two_keys_and_leave_an_untouched_step_alone(model):
+    """Item 579: the form holds a box for each; typed text is written, an emptied box removes the key, an untouched form changes nothing."""
+    sel = _first_tier(model)
+    model.add_step(sel, {"action": "polars_head", "n": 5})
+    index = len(model.steps(sel)) - 1
+    _, _, controls = model.step_controls(sel, "polars_head", index)
+    assert {"ui_label", "description", "comment"} <= set(controls)
+    untouched_step = model.step_from_form(sel, "polars_head", index, {k: as_browser(c) for k, c in controls.items()})
+    assert untouched_step == model.steps(sel)[index]
+    made = model.step_from_form(sel, "polars_head", index, {"ui_label": " Keep the first ", "description": "Only five."})
+    assert isinstance(model.replace_step(sel, index, made), Done)
+    assert model.steps(sel)[index] == {"action": "polars_head", "n": 5, "ui_label": "Keep the first", "description": "Only five."}
+    made = model.step_from_form(sel, "polars_head", index, {"description": ""})
+    assert "description" not in made and made["ui_label"] == "Keep the first"
+    assert build_step("polars_head", {}, heading="H", sentence=" ", params={}) == {"action": "polars_head", "ui_label": "H"}

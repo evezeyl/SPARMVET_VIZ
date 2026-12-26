@@ -10,7 +10,7 @@ console and returned (`IdCheckRun.log_text`), so that the export and a warning c
 
 # @deps
 # provides: function:run_id_checks, function:write_id_log, function:id_log_folder, function:export_log_text, class:IdCheckRun
-# consumes: app/modules/app_root.py (app_folder), app/modules/orchestrator.py (id_report), libs/utils/src/utils/id_completion.py (report_lines), libs/utils/src/utils/id_log.py (build_entry, write_entry, read_log, entry_text, log_path)
+# consumes: app/modules/app_root.py (app_folder), app/modules/orchestrator.py (id_report), libs/utils/src/utils/id_completion.py (report_lines), libs/utils/src/utils/id_log.py (build_entry, write_entry, read_log, entry_text, log_path), libs/utils/src/utils/entity_words.py
 # consumed_by: app/handlers/opening_handlers.py, app/handlers/export_handlers.py, app/modules/id_warning.py, app/tests/test_id_checks_log.py
 # doc: .claude/knowledge/decision_ledger.md (D-0575, D-0576, D-0581, D-0582, D-0592), .claude/rules/rules_data_analysis_recipe_structure.md#11
 # @end_deps
@@ -22,6 +22,7 @@ from typing import Any, Optional
 import yaml
 
 from app.modules.app_root import app_folder
+from utils.entity_words import EntityWords, entity_words
 from utils.id_completion import IdReport, report_lines
 from utils.strict_yaml import dump_plain
 from utils.id_log import AUTOMATIC, CHECKS, LogOutcome, build_entry, entry_text, log_path, read_log, write_entry
@@ -38,6 +39,7 @@ class IdCheckRun:
     outcome: Optional[LogOutcome]
     error: Optional[str] = None
     text: Optional[str] = None      # the entry in plain words made when the checks ran, before the session is known (S9); the outcome's own text replaces it once the log is written
+    words: EntityWords = EntityWords()      # the recipe's word for what is counted, for the lines of the warning and of the export
 
     @property
     def log_text(self) -> Optional[str]:
@@ -65,7 +67,8 @@ def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data:
         report = orchestrator.id_report(recipe_id, raw)
         if report is None:
             return IdCheckRun(None, (), None)
-        run = IdCheckRun(report, tuple(report_lines(report)), None, text=entry_text(build_entry(report, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=when)))
+        run = IdCheckRun(report, tuple(report_lines(report)), None, text=entry_text(build_entry(report, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=when)),
+                         words=entity_words(raw))
         if session_id is None:
             return run
         return write_id_log(run, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, user_data, session_id, when)

@@ -36,6 +36,8 @@ PYTHONPATH=. .venv/bin/python -m pytest libs/ingestion/tests -q
 
 ```bash
 PYTHONPATH=. .venv/bin/python libs/ingestion/tests/debug_ingestor.py \
-  --yaml testing/recipes/<data analysis recipe>.yaml \
-  --data <path to the folder containing the raw TSV files>
+  --yaml testing/recipes/1_test_data_ST22_dummy.yaml
 ```
+
+The files are those the example-data file of the recipe lists; `--base` names the folder their paths are relative to
+(default: the folder of the recipe).

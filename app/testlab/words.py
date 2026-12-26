@@ -421,7 +421,7 @@ def lost_partner(value: str, table: str, lines: Sequence[int], was: Sequence[str
         text.append(f"Before the decisions on the items, `{then}` was also in {' and '.join(files)}.")
     if asked:
         who = "; ".join(f"{_and_list(list(ids))} of {other}" for other, ids in asked.items())
-        text.append(f"Before the decisions on the items it was asked together with {who} (a guess that they are the same sample).")
+        text.append(f"Before the decisions on the items it was asked together with {who} (a guess that they are the same entity).")
     for (other, then), now in moved.items():
         there = [v for v in now if v]
         text.append(f"`{then}` of {other} is now written {_and_list(there)}." if there else f"The line of `{then}` in {other} is removed.")
@@ -936,32 +936,32 @@ def similar_stop(unmatched: Sequence[tuple], ids: int, candidates: int, cap: int
 
 
 def merge_problem(value: str, files: Sequence[str]) -> str:
-    """A typed value, or a suggestion, that is already the id of another sample (PROVISIONAL, a question for Eve): which id, in which files, and that the samples become ONE."""
+    """A typed value, or a suggestion, that is already the id of another entity (PROVISIONAL, a question for Eve): which id, in which files, and that the entities become ONE."""
     listed = files[0] if len(files) == 1 else ", ".join(files[:-1]) + " and " + files[-1]
-    return (f"`{value}` is already an id in {listed}. Using it makes the samples you are changing and the sample that already has this id ONE sample in every file. "
-            f"Make them one sample, or go back and nothing is decided.")
+    return (f"`{value}` is already an id in {listed}. Using it makes the entities you are changing and the entity that already has this id ONE entity in every file. "
+            f"Make them one entity, or go back and nothing is decided.")
 
 
-def _the_samples(count: int) -> str:
-    return "the two samples" if count == 2 else f"the {count} samples"
+def _the_entities(count: int) -> str:
+    return "the two entities" if count == 2 else f"the {count} entities"
 
 
 def merge_rows_same(table: str, count: int = 2) -> str:
-    return f"{table}: the rows of {_the_samples(count)} are identical."
+    return f"{table}: the rows of {_the_entities(count)} are identical."
 
 
 def merge_rows_differ(table: str, columns: Sequence[str], count: int = 2) -> str:
-    return f"{table}: the rows of {_the_samples(count)} differ in {', '.join(columns)}."
+    return f"{table}: the rows of {_the_entities(count)} differ in {', '.join(columns)}."
 
 
 def merge_rows_apart(table: str, rows: int, count: int = 2) -> str:
-    """Several rows for a sample: no column is named (which row goes with which is not known), the rows that are not held by every sample are counted."""
+    """Several rows for an entity: no column is named (which row goes with which is not known), the rows that are not held by every entity are counted."""
     only = "only in one of them" if count == 2 else "not in all of them"
-    return f"{table}: the rows of {_the_samples(count)} differ: {_n(rows, 'row')} {'is' if rows == 1 else 'are'} {only}."
+    return f"{table}: the rows of {_the_entities(count)} differ: {_n(rows, 'row')} {'is' if rows == 1 else 'are'} {only}."
 
 
 def merge_rows_one_side(table: str) -> str:
-    return f"{table}: only one of the samples has rows in this file, so no row is doubled there."
+    return f"{table}: only one of the entities has rows in this file, so no row is doubled there."
 
 
 MERGE_WARNING = ("If the rows differ, the merge gives two rows for one id with values that disagree: nothing tells which row is right, so check them before you accept.")
@@ -972,10 +972,10 @@ MERGE_LOOKUP = "In a table with no id column nothing is merged."
 
 def merge_confirmed(ordinal: int, number: int, value: str, files: Sequence[str], rows: Sequence[str] = ()) -> str:
     seen = (" Rows: " + " ".join(rows)) if rows else ""
-    return f"{decision_ref(ordinal, number)}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the samples become one.{seen}"
+    return f"{decision_ref(ordinal, number)}: the value `{value}` was already an id in {', '.join(files)}; the user confirmed that the entities become one.{seen}"
 
 STALE = "That is no longer open."
-QUESTION_MAKE_ONE = "Make them one sample"      # PROVISIONAL words
+QUESTION_MAKE_ONE = "Make them one entity"      # PROVISIONAL words
 QUESTION_GO_BACK = "Go back"
 QUESTION_CLOSED = "Nothing was decided."
 STEP_NAMES = {"files": "1 Files: convert the format", "automatic": "2 Automatic", "inside": "3 Inside values", "items": "4 Items: decide each problem", "write": "6 Write"}

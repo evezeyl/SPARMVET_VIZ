@@ -53,7 +53,7 @@ Boundaries of single modules. No test of the import boundary guards them, so the
 
 - `modules/session_import.py` is the ONE reader of every import: all checks first, then all or nothing. `modules/session_part.py` is the ONE writer of the session part of a zip.
 - `modules/data_import_check.py`: a file is accepted only if the ingestion reads it; all files or none.
-- `modules/audit_log_use.py` never stops a step; `modules/audit_readers.py` informs and refuses nothing.
+- `modules/audit_log_use.py`: a step is added, removed or pinned only after its line is on the disk (item 577); the app waits and asks, it does not go on without the line. The records of an export, a metadata update, an import, a restore and of steps set aside warn and go on. `modules/audit_readers.py` informs and refuses nothing.
 - `modules/export_audit_check.py`: a failed step is told by name, a fault of the machine is raised as it is.
 - `modules/page_connection.py` keeps the page of the user connected while the app works for a long time (without it the user sees a grey page that never comes back).
 - `blueprint/screen.py` draws and routes clicks only, no rule of its own; `blueprint/screen_model.py` makes each change as ONE undoable edit.

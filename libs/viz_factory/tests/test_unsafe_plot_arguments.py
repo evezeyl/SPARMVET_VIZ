@@ -45,8 +45,9 @@ def test_rc_and_fname_of_the_matplotlib_theme_are_refused_and_not_offered(name, 
 
 
 def test_the_matplotlib_theme_itself_still_draws():
-    drawn(layer("plotnine_theme_matplotlib"))
-    drawn(layer("plotnine_theme_matplotlib", use_defaults=True))
+    # with a text layer: the mapping ties `v` to label, and a figure of points alone shows no label (it is refused for that)
+    drawn(layer("plotnine_geom_text"), layer("plotnine_theme_matplotlib"))
+    drawn(layer("plotnine_geom_text"), layer("plotnine_theme_matplotlib", use_defaults=True))
 
 
 @pytest.mark.parametrize("component", ["plotnine_geom_text", "plotnine_geom_label"])

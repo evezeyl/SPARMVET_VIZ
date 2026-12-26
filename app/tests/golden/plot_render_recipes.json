@@ -3380,7 +3380,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "hamming_scatter": {
-     "description": "One point for each (missing alleles of the pair, hamming) value; the size is the number of pairs at that point. hamming is a raw count over the loci called in both isolates (missing loci are ignored). Pairs share isolates, so they are not independent: no p-value, correlation or line should be read from this plot. A pair that includes an isolate that lost many alleles shows a lower distance partly because fewer loci are compared. The number of isolates and pairs is in the data preview.\n",
+     "description": "One point for each (missing alleles of the pair, hamming) value; the size is the number of pairs at that point. hamming is a raw count over the loci called in both isolates (missing loci are ignored). Pairs share isolates, so they are not independent: no p-value, correlation or line should be read from this plot. A pair that includes an isolate that lost many alleles shows a lower distance partly because fewer loci are compared. The number of isolates and pairs is in the data preview. A pair with no distance is not drawn; in the table it is grey (not known), never red or blue.\n",
      "from": "pairs_per_hamming_missing",
      "layers": [
       {
@@ -3421,7 +3421,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "missing_alleles_categories": {
-     "description": "Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown as an empty place. An isolate with no count would be in the category \"missing\" (not drawn here).\n",
+     "description": "Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown as an empty place. An isolate with no count is in the category \"missing\" (grey, last): its number of missing alleles is not known, which is not the same as none.\n",
      "from": "isolates_per_missing_category",
      "layers": [
       {
@@ -3446,7 +3446,8 @@
          "0-10",
          "11-20",
          "21-30",
-         "31+"
+         "31+",
+         "missing"
         ]
        }
       },
@@ -3477,7 +3478,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "pct_typed": {
-     "description": "Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are comparable between schemes of different size, counts are not. One isolate far from the others stretches the axis.\n",
+     "description": "Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are comparable between schemes of different size, counts are not. One isolate far from the others stretches the axis. An isolate with no percentage is not drawn; in the table it is grey (not known), never the colour of a poor result.\n",
      "from": "percent_typed",
      "layers": [
       {
@@ -3530,30 +3531,52 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "plot_a_phenotype_bar": {
-     "description": "Bars count the rows of the joined table for each antibiotic (mic_id), coloured by predicted phenotype; the joined table repeats every antibiotic test once per resistance gene row of its sample, so a sample with more genes weighs more.",
-     "from": "gene_family_named",
+     "description": "Only results with a clinical cut-off (CLSI) are drawn; each such test is counted once. Share of each result, NI (not interpretable) included; n beside the antibiotic is the number of tests drawn.",
+     "from": "results_per_antibiotic",
      "layers": [
       {
-       "name": "plotnine_geom_bar",
+       "name": "plotnine_geom_col",
+       "params": {}
+      },
+      {
+       "name": "modif_position_fill",
+       "params": {}
+      },
+      {
+       "name": "plotnine_coord_flip",
        "params": {}
       },
       {
        "name": "plotnine_labs",
        "params": {
-        "title": "Phenotypic Resistance per Antibiotic"
+        "fill": "Test result",
+        "subtitle": "NI = not interpretable",
+        "title": "Test results per antibiotic: clinical cut-off results only",
+        "x": "Antibiotic",
+        "y": "Share of the tests"
+       }
+      },
+      {
+       "name": "plotnine_theme",
+       "params": {
+        "figure_size": [
+         9,
+         8
+        ]
        }
       }
      ],
      "mapping": {
-      "fill": "predicted_phenotype",
-      "x": "mic_id"
+      "fill": "test_result",
+      "x": "antibiotic_n",
+      "y": "tests"
      },
      "taxonomy": {
       "difficulty": "Beginner",
       "family": "Distribution",
       "pattern": "2 Categorical"
      },
-     "ui_label": "Plot A Phenotype Bar"
+     "ui_label": "Test results per antibiotic (clinical cut-off)"
     }
    }
   },
@@ -3564,30 +3587,59 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "plot_b_genotype_bar": {
-     "description": "Bars count the rows of the joined table for each host animal, coloured by gene family; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more.",
-     "from": "gene_family_named",
+     "description": "Share of the tested samples of each host with at least one reported gene; the text in a tile is samples with / tested samples of the host. Plasmid replicons are not counted. An empty tile means no reported result.",
+     "from": "family_by_host",
      "layers": [
       {
-       "name": "plotnine_geom_bar",
+       "name": "plotnine_geom_tile",
        "params": {}
+      },
+      {
+       "name": "plotnine_geom_text",
+       "params": {
+        "color": "black",
+        "size": 7
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_gradient",
+       "params": {
+        "high": "#4a90d9",
+        "low": "#f0f0f0"
+       }
       },
       {
        "name": "plotnine_labs",
        "params": {
-        "title": "Resistance Gene Families by Host"
+        "fill": "% of samples",
+        "subtitle": "Empty tile: no sample of this host has a reported gene of this family",
+        "title": "Samples with each gene family, by host",
+        "x": "Host",
+        "y": ""
+       }
+      },
+      {
+       "name": "plotnine_theme",
+       "params": {
+        "figure_size": [
+         9,
+         11
+        ]
        }
       }
      ],
      "mapping": {
-      "fill": "gene_name_family",
-      "x": "host_animal_common"
+      "fill": "percent",
+      "label": "shown",
+      "x": "host_animal_common",
+      "y": "hit"
      },
      "taxonomy": {
       "difficulty": "Beginner",
       "family": "Distribution",
       "pattern": "2 Categorical"
      },
-     "ui_label": "Plot B Genotype Bar"
+     "ui_label": "Samples with each gene family, by host"
     }
    }
   },
@@ -3598,30 +3650,59 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "plot_c_resistance_class": {
-     "description": "Bars count the rows of the joined table for each resistance class, coloured by host animal; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more.",
-     "from": "gene_family_named",
+     "description": "Share of the tested samples of each host with at least one reported gene; the text in a tile is samples with / tested samples of the host. Plasmid replicons are not counted. An empty tile means no reported result.",
+     "from": "class_by_host",
      "layers": [
       {
-       "name": "plotnine_geom_bar",
+       "name": "plotnine_geom_tile",
        "params": {}
+      },
+      {
+       "name": "plotnine_geom_text",
+       "params": {
+        "color": "black",
+        "size": 7
+       }
+      },
+      {
+       "name": "plotnine_scale_fill_gradient",
+       "params": {
+        "high": "#4a90d9",
+        "low": "#f0f0f0"
+       }
       },
       {
        "name": "plotnine_labs",
        "params": {
-        "title": "Resistance Class by Host Animal"
+        "fill": "% of samples",
+        "subtitle": "Empty tile: no sample of this host has a reported gene of this class",
+        "title": "Samples with a gene of each class, by host",
+        "x": "Host",
+        "y": ""
+       }
+      },
+      {
+       "name": "plotnine_theme",
+       "params": {
+        "figure_size": [
+         9,
+         7
+        ]
        }
       }
      ],
      "mapping": {
-      "fill": "host_animal_common",
-      "x": "resistance_class"
+      "fill": "percent",
+      "label": "shown",
+      "x": "host_animal_common",
+      "y": "hit"
      },
      "taxonomy": {
       "difficulty": "Beginner",
       "family": "Distribution",
       "pattern": "2 Categorical"
      },
-     "ui_label": "Plot C Resistance Class"
+     "ui_label": "Samples with a gene of each class, by host"
     }
    }
   }
