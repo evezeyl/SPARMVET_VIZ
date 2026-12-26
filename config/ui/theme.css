@@ -1726,5 +1726,5 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 /* ── 53. Explanations of columns: the marked column name and the one box of its text (items 645, 649; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a to 1e, 2, 3) ──── */
 .spv-colnote { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 .spv-colnote:focus-visible { outline: 2px solid #345beb; }
-.spv-colnote-tip { position: fixed; z-index: 2000; max-width: 360px; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; background: #ffffff; color: #1a1a1a;
+.spv-colnote-tip { position: fixed; z-index: 2000; max-width: 360px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; overflow-wrap: anywhere; background: #ffffff; color: #1a1a1a;
   border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 6px 8px; font-size: 0.75rem; font-weight: 400; text-align: left; }

@@ -107,3 +107,37 @@ def test_the_tab_key_reaches_a_column_name_and_shows_its_explanation(page: Page,
     expect(page.locator("#spv-colnote-tip")).to_contain_text(SENTENCE)
     page.keyboard.press("Escape")
     expect(page.locator("#spv-colnote-tip")).to_be_hidden()
+
+
+def test_a_text_higher_than_the_box_can_be_read_to_its_end_with_the_mouse_and_with_the_keyboard(page: Page):
+    """The script and the style sheet of the app on a page of their own (no app is started): a long explanation scrolls."""
+    note = "&#10;".join(f"line {i}" for i in range(1, 121))
+    page.set_viewport_size({"width": 900, "height": 600})
+    page.set_content(f'<div style="height:2000px"><p><span tabindex="0" class="spv-colnote" data-column-note="{note}">score</span></p></div>')
+    page.add_style_tag(path=str(REPO / "config" / "ui" / "theme.css"))
+    page.add_script_tag(path=str(REPO / "app" / "src" / "www" / "column_notes.js"))
+    name, tip = page.locator(".spv-colnote"), page.locator("#spv-colnote-tip")
+    top = "() => document.getElementById('spv-colnote-tip').scrollTop"
+    at_end = "() => { const b = document.getElementById('spv-colnote-tip'); return Math.ceil(b.scrollTop + b.clientHeight) >= b.scrollHeight; }"
+
+    name.focus()
+    expect(tip).to_be_visible()
+    assert page.evaluate("() => { const b = document.getElementById('spv-colnote-tip'); return b.scrollHeight > b.clientHeight; }")
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate(top) > 0
+    page.keyboard.press("End")
+    assert page.evaluate(at_end) and page.evaluate("() => window.scrollY") == 0, "the box scrolls, not the page"
+    page.keyboard.press("Home")
+    assert page.evaluate(top) == 0
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    name.blur()
+
+    name.hover()
+    tip.hover()
+    page.mouse.wheel(0, 5000)
+    page.wait_for_function(at_end)
+    expect(tip).to_be_visible()
+    page.mouse.move(880, 5)
+    expect(tip).to_be_hidden()
+
