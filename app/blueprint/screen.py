@@ -39,12 +39,13 @@ from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, Sc
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
-from app.blueprint.form_text import LIST_HELP, Control
+from app.blueprint.form_text import LIST_HELP, Control, param_control
 from app.shared.recipe_text_view import recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
+from utils.recipe_uses import RIGHT_TABLE_PARAMS
 
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
@@ -57,9 +58,10 @@ def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
         return ui.input_text_area(ns_id, label, value=control.shown, rows=rows, width="100%")
     if control.widget == "text":
         return ui.input_text(ns_id, label, value=control.shown, width="100%")
-    make = ui.input_selectize if control.widget == "selectize" else ui.input_select
     selected = list(control.shown) if control.multi else control.shown
-    return make(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%")
+    if control.widget == "selectize":
+        return ui.input_selectize(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%", options={"create": control.typed})
+    return ui.input_select(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%")
 
 
 def _esc(value: Any) -> str:
@@ -1274,6 +1276,26 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("step_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
         return ui.div(*out)
+
+    @reactive.effect
+    @reactive.event(input.sp_right_ingredient)
+    def _right_table_chosen():
+        # the columns of the table that is joined in: offered in the boxes that read it (`right_on`, `by_right`); what is chosen in them stays (R4: the boxes are not drawn again)
+        m = model.get()
+        sel = sel_of(m) if m else None
+        action = chosen_action.get()
+        if m is None or sel is None or sel.kind != "tier" or not action:
+            return
+        chosen = str(input.sp_right_ingredient() or "")
+        form, _, controls = m.step_controls(sel, action, editing.get())
+        for f in form.fields:
+            if f.key in RIGHT_TABLE_PARAMS and controls[f.key].widget == "selectize":
+                known = m.right_columns(sel, chosen or None)
+                held = val(f"sp_{f.key}", ())
+                held = [held] if isinstance(held, str) else list(held or ())
+                offered = param_control(f.widget, f.multi, held if f.multi else (held[0] if held else None), columns=known.names, complete=known.complete)
+                if offered.widget == "selectize":
+                    ui.update_selectize(f"sp_{f.key}", choices=offered.choices, selected=held)
 
     @reactive.effect
     @reactive.event(input.step_action)

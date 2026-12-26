@@ -10,9 +10,9 @@ comes after is found by name only. A list that misses something without a word l
 Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engine, no data. What a step does to the names is read from `utils.step_effects` (one place for action names).
 
 # @deps
-# provides: method:RecipeUses.step_facts, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
+# provides: method:RecipeUses.step_facts, method:RecipeUses.columns_before, method:RecipeUses.columns_of, constant:RIGHT_TABLE_PARAMS, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
 # consumes: libs/utils/src/utils/action_names.py (JOIN_ASOF), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
-# consumed_by: app/blueprint/used_lists.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
+# consumed_by: app/blueprint/used_lists.py, app/blueprint/screen_model.py, libs/utils/tests/test_column_offers.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
@@ -205,6 +205,11 @@ def _plain_names(value) -> Tuple[str, ...]:
     return tuple(names) if all(isinstance(n, str) and n != "*" and not is_pattern(n) for n in names) else ()
 
 
+# Parameters of a step that name columns of the table it joins in (`right_ingredient`), not of its own table. A new join action with a column parameter must say which table it reads
+# (test_column_offers.py).
+RIGHT_TABLE_PARAMS = ("right_on", "by_right")
+
+
 class RecipeUses:
     """The uses of every column and place of one recipe (a resolved recipe). `problem` is a sentence when the recipe cannot be read as connected places; then nothing is listed."""
 
@@ -232,6 +237,20 @@ class RecipeUses:
             return
         for node_id in self.graph.nodes():
             self._walk(node_id)
+
+    # ------------------------------------------------------------------ the columns at a point
+    def columns_before(self, node_id: str, index: int) -> Optional[Known]:
+        """The columns of the table before step `index` (from 0; the number of steps: after the last) of a place (`T1:x`, `T2:x`, `T3:x`), by the names the recipe declares.
+        `complete` False: there may be columns the recipe does not name. None when the recipe has no such place."""
+        facts = self._facts.get(node_id)
+        if facts is None or node_id not in self._end or index < 0:
+            return None
+        return facts[index] if index < len(facts) else self._end[node_id].known()
+
+    def columns_of(self, table_id: str) -> Optional[Known]:
+        """The declared columns at the end of the tier 1 of a table or a joined table; None when the recipe has none of that name."""
+        end = self._end.get(f"T1:{table_id}")
+        return None if end is None else end.known()
 
     # ------------------------------------------------------------------ identities
     def _new(self, name: str) -> int:

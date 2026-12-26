@@ -19,13 +19,16 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from utils.plan_book import is_pattern
 from utils.strict_yaml import dump_plain
 
 EMPTY_TOKEN = "(empty cell)"              # words PROVISIONAL
 NOT_SET = "(not set)"                     # words PROVISIONAL
 NOT_IN_LIST = "(not in the list)"      # words PROVISIONAL
+NOT_A_COLUMN = "(not a column here)"                   # words PROVISIONAL: the app knows every column and this is none
+UNKNOWN_COLUMN = "(the app cannot know this column)"   # words PROVISIONAL: the columns come from the data, or a step the app cannot follow
 LIST_HELP = (f"Values are separated by commas. {EMPTY_TOKEN} stands for an empty cell. "
              "Put a value with a comma, or with spaces at its ends, between double quotes.")
 
@@ -39,6 +42,7 @@ class Control:
     read: str
     choices: Optional[Dict[str, str]] = None
     multi: bool = False
+    typed: bool = False         # a value that is not in the list can be typed
 
 
 def _needs_quotes(text: str) -> bool:
@@ -113,10 +117,16 @@ def _text(shown: str, read: str = "text") -> Control:
     return Control("textarea" if "\n" in shown else "text", shown, read)
 
 
-def _labels(held: Sequence[str], offered: Sequence[str]) -> Dict[str, str]:
-    """{value: label} of a list: the values the recipe holds first (the browser returns them in the order of the list), each one the list does not offer marked."""
+def _labels(held: Sequence[str], offered: Sequence[str], mark: str = NOT_IN_LIST, accepted: Callable[[str], bool] = lambda v: False) -> Dict[str, str]:
+    """{value: label} of a list: the values the recipe holds first (the browser returns them in the order of the list), each one the list does not offer marked, unless it is
+    `accepted` without being in the list."""
     every = list(dict.fromkeys(list(held) + list(offered)))
-    return {v: v if v in offered else f"{v} {NOT_IN_LIST}" for v in every}
+    return {v: v if v in offered or accepted(v) else f"{v} {mark}" for v in every}
+
+
+def _not_a_name(value: str) -> bool:
+    """A value that is no column name and that the check takes as written: all columns, a column pattern or a formula."""
+    return value == "*" or is_pattern(value) or "pl." in value
 
 
 def _select(shown: str, options: Sequence[str]) -> Control:
@@ -149,8 +159,9 @@ def element_control(kind: str, value: Any, options: Sequence[Any] = ()) -> Optio
     return _text(shown)
 
 
-def param_control(widget: str, multi: bool, value: Any, options: Sequence[Any] = (), columns: Sequence[str] = ()) -> Control:
-    """The control of one parameter of a step, from its registry widget and the value the step holds (None: not written)."""
+def param_control(widget: str, multi: bool, value: Any, options: Sequence[Any] = (), columns: Sequence[str] = (), *, complete: bool = True) -> Control:
+    """The control of one parameter of a step, from its registry widget and the value the step holds (None: not written). `columns`: the columns of the table before the step;
+    `complete`: the app knows all of them (else a value that is not among them may be right, and the mark says that the app cannot know it)."""
     words = isinstance(value, list) and all(isinstance(v, str) for v in value)
     picked = ([value] if isinstance(value, str) else list(value)) if (isinstance(value, str) or words) else None
     if multi and picked and "" in picked:
@@ -168,10 +179,10 @@ def param_control(widget: str, multi: bool, value: Any, options: Sequence[Any] =
     elif widget == "column_selector" and columns:
         if value is None or (picked is not None and (multi or isinstance(value, str))):
             chosen = list(dict.fromkeys(picked or []))
-            labels = _labels(chosen, list(columns))
+            labels = _labels(chosen, list(columns), NOT_A_COLUMN if complete else UNKNOWN_COLUMN, _not_a_name)
             if multi:
-                return Control("selectize", tuple(chosen), "choice", labels, True)
-            return Control("selectize", chosen[0] if chosen else "", "choice", {"": NOT_SET} | labels)
+                return Control("selectize", tuple(chosen), "choice", labels, True, typed=True)
+            return Control("selectize", chosen[0] if chosen else "", "choice", {"": NOT_SET} | labels, typed=True)
     if value is None:
         return Control("text", "", "param")
     number = isinstance(value, (int, float)) and not isinstance(value, bool)

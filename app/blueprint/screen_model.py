@@ -54,6 +54,8 @@ from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertIte
                                delete_field, prefill_input_fields, same_recipe, set_field_format, set_field_scale, set_field_type)
 from utils.recipe_check import actions_at, spec
 from utils.recipe_forms import Form, choices, form_of, place_actions, place_engine, step_form
+from utils.recipe_uses import RIGHT_TABLE_PARAMS, RecipeUses, whole_table_actions
+from utils.step_words import Known
 
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
@@ -582,6 +584,47 @@ class ScreenModel:
             return tuple(name for name, _ in shown.before.columns)
         return ()
 
+    def _declared(self) -> RecipeUses:
+        return self._kept("uses", lambda: RecipeUses(self.raw(), whole_table_actions(self.catalogs.get("actions") or {})))
+
+    def columns_of_table(self, table_id: str) -> Known:
+        """The columns at the end of the tier 1 of a table or a joined table: the preview's when it can be built, else those the recipe declares."""
+        shown = self.preview_service.preview(Place(table_id, 1, None))
+        if isinstance(shown, Preview):
+            return Known(tuple(name for name, _ in shown.columns), True)
+        return self._declared().columns_of(table_id) or Known((), False)
+
+    def columns_for_step(self, sel: Selection, index: Optional[int]) -> Known:
+        """The columns a step at `index` of this tier reads (None: a new step, at the end): those of the table BEFORE it. The preview's when the steps before it can be built on
+        the data, else those the recipe declares (`utils.recipe_uses`); `complete` False when there may be columns neither can name."""
+        place = self.graph_place(sel)
+        if place is None:
+            return Known((), False)
+        count = len(self.steps(sel))
+        at = count if index is None or index > count else index
+        shown = self.preview(sel, at)
+        if isinstance(shown, Preview):
+            return Known(tuple(name for name, _ in shown.columns), True)
+        if sel.holder == "join" and at == 0:      # before the first step of a join there is only its first table
+            body = self._at(self.raw(), sel.path)
+            first = recipe_tiers.join_from(body) if isinstance(body, dict) else []
+            if first:
+                return self.columns_of_table(first[0])
+        uses = self._declared()
+        known = uses.columns_before(place, at) or uses.columns_before(f"PS:{sel.ident}", at)      # a named place "steps for this plot" is a node of its own kind
+        return known or Known((), False)
+
+    def right_columns(self, sel: Selection, table_id: Optional[str]) -> Known:
+        """The columns of the table a join step brings in (`right_on`, `by_right`). Before that table is chosen: the columns of every other table, none of them certain."""
+        if table_id:
+            return self.columns_of_table(table_id)
+        raw = self.raw()
+        names: List[str] = []
+        for section, _ in self._table_items(raw):
+            if section[-1] != sel.ident:
+                names += [n for n in self.columns_of_table(section[-1]).names if n not in names]
+        return Known(tuple(names), False)
+
     def _tier_edit_for_new(self, sel: Selection, step: dict, index: Optional[int]):
         raw = self.raw()
         body = self._at(raw, sel.path)
@@ -643,11 +686,19 @@ class ScreenModel:
         if existing is not None and existing.get("action") != action:
             existing = None
         form = self.step_form_of(sel, action, existing)
-        columns = self.columns_here(sel)
+        columns = right = None
         controls: Dict[str, Control] = {}
         for f in form.fields:
             if f.kind == "param":
-                controls[f.key] = param_control(f.widget, f.multi, f.value, f.choices or (), columns)
+                known = Known((), False)
+                if f.widget == "column_selector":
+                    if f.key in RIGHT_TABLE_PARAMS:
+                        right = right or self.right_columns(sel, (existing or {}).get("right_ingredient"))
+                        known = right
+                    else:
+                        columns = columns or self.columns_for_step(sel, index)
+                        known = columns
+                controls[f.key] = param_control(f.widget, f.multi, f.value, f.choices or (), known.names, complete=known.complete)
             elif f.key == "comment":
                 text = str(f.value or "")
                 controls[f.key] = Control("textarea" if "\n" in text else "text", text, "text")
