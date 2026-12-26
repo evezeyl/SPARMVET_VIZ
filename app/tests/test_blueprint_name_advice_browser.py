@@ -35,8 +35,7 @@ def test_the_plot_shows_the_comparison_of_the_names(page: Page, screen_app, tmp_
     page.click("#bp-import_recipe")
     page.fill("#bp-import_path", str(recipe))
     page.click("#bp-do_import")
-    expect(page.locator(".spv-bp-tree")).to_contain_text("P", timeout=30000)
-    page.click(".spv-bp-node:has-text('P') >> nth=-1", timeout=30000)
+    page.locator("button.spv-bp-node").filter(has=page.locator("span:text-is('p')")).click(timeout=30000)      # the tree line of the plot `p`
     page.click("a[data-value='Plot']")
     note = page.locator("#bp-plot_note [data-part='name advice']")
     expect(note).to_contain_text("layer 2 (plotnine_scale_x_discrete)", timeout=60000)
