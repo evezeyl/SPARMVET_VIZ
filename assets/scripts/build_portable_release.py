@@ -551,12 +551,9 @@ def app_version(root: Path = ROOT) -> str:
 
 
 def write_connect_version_file(root: Path = ROOT) -> None:
-    """VERSION.txt of a Posit Connect bundle (assets/scripts/bundle_connect.sh): the app folder that is uploaded has no git history, so it says its release and commit like a zip does.
-    A VERSION.txt that is already there is kept in a folder without git (it is a release); in a git checkout it is a left-over that would be uploaded with a stale commit."""
-    target = root / "VERSION.txt"
-    if target.exists():
-        if (root / ".git").exists():
-            raise BuildError("A VERSION.txt is already in this git checkout, probably left by an interrupted run. Remove it and run again.")
+    """VERSION.txt of a Posit Connect bundle (assets/scripts/bundle_connect.sh): the folder on the server has no git history, so it says its release and commit like a zip does.
+    In a git checkout the app never reads it (app_versions.is_release), so one left by an interrupted run is harmless and is written anew; a VERSION.txt of a folder without git is kept (it is a release)."""
+    if (root / "VERSION.txt").exists() and not (root / ".git").exists():
         return
     commit = git_short(root) if (root / ".git").exists() else "nogit"      # never the commit of a repository around the folder
     write_version_file(root, release=f"sparmvet-connect-{app_version(root)}-{commit}", app_version=app_version(root), git_commit=commit,

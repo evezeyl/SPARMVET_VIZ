@@ -203,7 +203,7 @@ def first_session_flow(url: str, audit: bool, screenshot: Path, export: bool = F
             if audit:
                 add_audit_step(page)
             if export:
-                export_and_check_report(page, formats, collected)
+                export_and_check_report(page, formats, collected, in_container=True)
             check_nothing_external(page)
         finally:
             browser.close()

@@ -277,6 +277,16 @@ def build_export_provenance(
         except Exception as exc:
             _missing("the release version (git describe)", exc)
 
+    # A commit alone would be a false record of a checkout with changes of its own. Information, not a failure.
+    if not no_history and not _app_versions.is_release() and versions["git_commit"] != _app_versions.UNKNOWN:
+        try:
+            if _app_versions.has_uncommitted_changes():
+                git_commit += _app_versions.UNCOMMITTED_WORDS
+                if release_version != NOT_RECORDED:
+                    release_version += _app_versions.UNCOMMITTED_WORDS
+        except Exception as exc:
+            _missing("whether the app had changes that are not in the commit", exc)
+
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
     sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}
     try:
@@ -351,10 +361,10 @@ def build_export_provenance(
     # D-1330: the ONE hash of the audit steps, the one a save writes and a restore checks: `audit_pipeline` and `plot_overrides` as the session file stores them.
     audit_steps_sha256 = audit_steps_hash(audit_pipeline, plot_overrides)
 
-    # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): a containerized run is identified by the usual Docker/Podman/OCI markers.
+    # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): Docker, Podman, Apptainer (`app_versions.runs_in_container`).
     # SPARMVET_IMAGE_REF is set by the image build, not by the app (the name and tag given to the build; a digest is the only real pin and is not known then).
     # uv.lock is in a checkout and in every build of a release. A value that should be there and is not is listed: an empty field is never silent (item 465).
-    containerized = Path("/.dockerenv").exists() or bool(os.environ.get("container"))
+    containerized = _app_versions.runs_in_container(os.environ)
     image_ref = (os.environ.get("SPARMVET_IMAGE_REF") or None) if containerized else None
     if containerized and image_ref is None:
         _missing("the name of the container image", "the image does not say it (SPARMVET_IMAGE_REF)")

@@ -5,6 +5,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_release_versions.p
 import hashlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from app.handlers.export_handlers import NOT_RECORDED
 from app.modules import app_versions, session_import
 from app.tests.test_cache_chain import World
 from app.tests.test_export_errors_visible import _bundle
@@ -167,12 +169,21 @@ def test_the_smoke_check_fails_on_a_version_that_is_not_there(tmp_path, monkeypa
     assert len(problems) == 1 and problems[0].startswith(named), problems
 
 
-def test_the_smoke_check_accepts_an_empty_image_name_only_when_the_export_lists_it(tmp_path, monkeypatch):
+def test_the_smoke_check_of_an_image_needs_the_container_and_its_name(tmp_path, monkeypatch):
     bundle = _bundle(World(tmp_path), [], monkeypatch)
-    silent = _rewritten(bundle, containerized=True, image_ref=None)
-    assert smoke.version_problems(silent) == ["image_ref is empty and the export does not say so"]
-    told = _rewritten(bundle, containerized=True, image_ref=None, not_recorded=[{"detail": "the name of the container image", "why": "x"}])
-    assert smoke.version_problems(told) == []
+    good = _rewritten(bundle, containerized=True, image_ref="example/app:1.0")
+    assert smoke.version_problems(good, in_container=True) == []
+    listed = _rewritten(bundle, containerized=True, image_ref=None, not_recorded=[{"detail": "the name of the container image", "why": "x"}])
+    assert smoke.version_problems(listed, in_container=True) == ["image_ref is empty"]
+    unseen = _rewritten(bundle, containerized=False, image_ref="example/app:1.0")
+    assert smoke.version_problems(unseen, in_container=True) == ["containerized is not true, though the app runs in a container"]
+    assert smoke.version_problems(listed) == [], "a zip is not asked for an image"
+
+
+def test_the_image_smoke_tests_ask_for_the_container():
+    scripts = ROOT / "assets" / "scripts"
+    assert "export_and_check_report(page, formats, collected, in_container=True)" in (scripts / "smoke_release_image.py").read_text(encoding="utf-8")
+    assert "export_and_check_report(page, in_container=True)" in (scripts / "smoke_release_apptainer.py").read_text(encoding="utf-8")
 
 
 def test_the_smoke_check_fails_without_the_record():
@@ -188,7 +199,7 @@ def test_the_smoke_test_knows_the_words_of_the_app():
 
 def test_the_smoke_test_of_an_export_runs_the_check():
     import inspect
-    assert "version_problems(bundle)" in inspect.getsource(smoke.export_and_check_report)
+    assert "version_problems(bundle, in_container)" in inspect.getsource(smoke.export_and_check_report)
 
 
 # ---- Posit Connect ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -221,18 +232,12 @@ def test_the_connect_bundle_uploads_a_version_file_and_removes_it(tmp_path, monk
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
     subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "one"], cwd=tree, check=True)
     commit = build.git_short(tree)
+    (tree / "VERSION.txt").write_text("git_commit: left-over\n", encoding="utf-8")      # an interrupted run left it
     done = _deploy(tree)
     assert done.returncode == 0, done.stdout + done.stderr
     uploaded = (tree.parent / "uploaded.txt").read_text(encoding="utf-8")
     assert f"git_commit: {commit}\n" in uploaded and f"release: sparmvet-connect-{build.app_version()}-{commit}\n" in uploaded
     assert not (tree / "VERSION.txt").exists(), "a VERSION.txt left in a checkout would be taken for the commit of later code"
-
-
-def test_a_left_over_version_file_in_a_checkout_stops_the_connect_bundle(tmp_path):
-    (tmp_path / ".git").mkdir()
-    (tmp_path / "VERSION.txt").write_text("git_commit: old\n", encoding="utf-8")
-    with pytest.raises(build.BuildError, match="already in this git checkout"):
-        build.write_connect_version_file(tmp_path)
 
 
 def test_a_connect_bundle_of_a_folder_without_git_keeps_its_version_file_or_says_nogit(tmp_path):
@@ -242,3 +247,91 @@ def test_a_connect_bundle_of_a_folder_without_git_keeps_its_version_file_or_says
     (tmp_path / "VERSION.txt").write_text("git_commit: kept\n", encoding="utf-8")
     build.write_connect_version_file(tmp_path)
     assert (tmp_path / "VERSION.txt").read_text(encoding="utf-8") == "git_commit: kept\n"
+
+
+# ---- Apptainer --------------------------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("variable", ["APPTAINER_CONTAINER", "SINGULARITY_CONTAINER"])
+def test_apptainer_is_a_container_and_a_missing_image_name_is_listed(monkeypatch, variable):
+    monkeypatch.delenv("container", raising=False)
+    monkeypatch.delenv("SPARMVET_IMAGE_REF", raising=False)
+    monkeypatch.setenv(variable, "/x/image.sif")
+    prov = _prov()
+    assert prov["containerized"] is True and _details(prov) == ["the name of the container image"]
+    monkeypatch.setenv("SPARMVET_IMAGE_REF", "example/app:1.0")
+    assert _prov()["image_ref"] == "example/app:1.0"
+
+
+def test_the_start_of_the_image_and_the_export_read_the_same_apptainer_variables():
+    text = (ROOT / "release" / "container_start.py").read_text(encoding="utf-8")
+    body = text[text.index("def runs_in_apptainer"):].split("\n\n\n")[0]
+    assert set(re.findall(r'env\.get\("([A-Z_]+)"\)', body)) == set(app_versions.APPTAINER_VARIABLES)
+
+
+# ---- a VERSION.txt in a checkout, another repository around the app, changes not committed ----------------------------------------------------------------------
+
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+
+
+@pytest.fixture
+def checkout(tmp_path, monkeypatch):
+    """A checkout of its own that stands for the app folder: one committed file in each code folder and one outside them."""
+    folder = tmp_path / "checkout"
+    folder.mkdir()
+    for name in ("app/a.py", "libs/b.py", "config/c.yaml", "docs/d.md"):
+        (folder / name).parent.mkdir(exist_ok=True)
+        (folder / name).write_text("one\n", encoding="utf-8")
+    shutil.copy(ROOT / "pyproject.toml", folder)
+    (folder / "uv.lock").write_text("lock\n", encoding="utf-8")
+    for args in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "one"], ["tag", "v1"]):
+        subprocess.run(GIT + args, cwd=folder, check=True)
+    monkeypatch.setattr(app_versions, "_ROOT", folder)
+    app_versions.git_commit.cache_clear()
+    yield folder
+    app_versions.git_commit.cache_clear()
+
+
+def test_a_checkout_never_believes_a_version_file(checkout):
+    (checkout / "VERSION.txt").write_text("release: old\ngit_commit: 0000000\n", encoding="utf-8")
+    prov = _prov()
+    assert prov["release_version"] == "v1" and prov["git_commit"] == build.git_short(checkout) and prov["not_recorded"] == []
+
+
+def test_a_clean_checkout_says_the_commit_and_nothing_about_changes(checkout):
+    (checkout / "docs" / "d.md").write_text("two\n", encoding="utf-8")      # outside the code folders
+    (checkout / "app" / "new.py").write_text("x\n", encoding="utf-8")       # not tracked
+    prov = _prov()
+    assert prov["git_commit"] == build.git_short(checkout) and prov["release_version"] == "v1" and prov["problems"] == []
+
+
+@pytest.mark.parametrize("name", ["app/a.py", "libs/b.py", "config/c.yaml"])
+def test_changes_that_are_not_committed_are_said(checkout, name):
+    (checkout / name).write_text("two\n", encoding="utf-8")
+    prov = _prov()
+    assert prov["git_commit"] == build.git_short(checkout) + app_versions.UNCOMMITTED_WORDS
+    assert prov["release_version"] == "v1" + app_versions.UNCOMMITTED_WORDS
+    assert prov["not_recorded"] == [] and prov["problems"] == [], "information, not a failure"
+
+
+def test_a_question_about_changes_that_git_cannot_answer_is_listed(checkout, monkeypatch):
+    monkeypatch.setattr(app_versions, "has_uncommitted_changes", lambda: (_ for _ in ()).throw(OSError("x")))
+    assert _details(_prov()) == ["whether the app had changes that are not in the commit"]
+
+
+@pytest.mark.parametrize("broken", ["empty folder", "bad file"])
+def test_a_broken_git_inside_another_repository_never_gives_the_outer_commit(tmp_path, monkeypatch, broken):
+    outer = _repo_with_tag(tmp_path / "outer", "outer-tag")
+    root = outer / "app-copy"
+    root.mkdir()
+    if broken == "empty folder":
+        (root / ".git").mkdir()
+    else:
+        (root / ".git").write_text("gitdir: nowhere\n", encoding="utf-8")
+    monkeypatch.setattr(app_versions, "_ROOT", root)
+    app_versions.git_commit.cache_clear()
+    try:
+        prov = _prov()
+    finally:
+        app_versions.git_commit.cache_clear()
+    assert prov["git_commit"] == app_versions.UNKNOWN and prov["release_version"] == NOT_RECORDED
+    assert {"the git commit of the app", "the release version (git describe)"} <= set(_details(prov))
