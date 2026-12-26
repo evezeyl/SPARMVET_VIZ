@@ -47,6 +47,7 @@ from app.blueprint.typed_values import TypedValues, resend_after_redraw
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
+from utils.entity_words import entity_words
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
 from utils.recipe_uses import RIGHT_TABLE_PARAMS
 
@@ -807,7 +808,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         rev.get()
         m = current()
         choices = {KIND_DATA: "A data table", KIND_ADDITIONAL: "Additional data (a look-up table)"}
-        note = "The metadata describes the samples of the other tables: join it with a left join from a data table in tier 1, and the recipe needs another table."
+        counted = entity_words(m.raw() if m is not None else None).plural        # the word of the open recipe
+        note = f"The metadata describes the {counted} of the other tables: join it with a left join from a data table in tier 1, and the recipe needs another table."
         if m is not None and m.has_metadata():
             note = "This recipe already has a metadata table: a recipe has only one, so the metadata is not offered."
         else:
