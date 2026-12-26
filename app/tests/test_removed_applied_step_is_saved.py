@@ -42,7 +42,7 @@ async def _flush(times=4):
 
 
 class Screen:
-    def __init__(self, tmp_path, monkeypatch, ghost_save=True, writable=True):
+    def __init__(self, tmp_path, monkeypatch, ghost_save=True, writable=True, **server):
         self.notes = []
         monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
         monkeypatch.setattr(ui, "notification_show", lambda message, **kw: self.notes.append((kw.get("type"), str(message))))
@@ -60,7 +60,7 @@ class Screen:
         audit_stack.define_server(self.input, lambda fn: fn, SimpleNamespace(),
                                   active_cfg=lambda: SimpleNamespace(raw_config={}),
                                   active_collection_id=lambda: "x", home_mode=reactive.Value("audit"), home_state=self.state, session_manager=self.manager,
-                                  notification_log=reactive.Value([]), bootloader=bootloader)
+                                  notification_log=reactive.Value([]), bootloader=bootloader, **server)
 
     def files(self):
         return sorted((self.manager.session_dir(KEY)).glob("audits/*/audit_*.json"))

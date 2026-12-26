@@ -35,7 +35,7 @@ N = 30
 _rng = np.random.RandomState(1)
 TABLE = pl.DataFrame({
     "x": _rng.rand(N) * 100, "y": _rng.rand(N) * 100, "v": _rng.rand(N) * 100, "s": _rng.rand(N),
-    "g": ["a", "b", "c"] * 10, "Year": [2018 + i % 4 for i in range(N)], "Country": ["N", "S"] * 15,
+    "g": ["a", "b", "c"] * 10, "cat": ["cat_a", "cat_b", "cat_c"] * 10, "lvl": ["low", "medium", "high"] * 10, "Year": [2018 + i % 4 for i in range(N)], "Country": ["N", "S"] * 15,
     "d": [dt.date(2020, 1, 1) + dt.timedelta(days=10 * i) for i in range(N)],
     "dtm": [dt.datetime(2020, 1, 1) + dt.timedelta(days=10 * i) for i in range(N)],
     "td": [dt.timedelta(days=i) for i in range(N)],
@@ -60,7 +60,8 @@ def shape_of(name, layers):
     name = plotnine_name_of(name)   # the shape depends on the plotnine object, never on the prefix of the component name
     names = [plotnine_name_of(layer["name"]) for layer in layers]
     geom = next((n for n in names if is_family(n, "geom", "stat")), None)
-    base = None if geom else "plotnine_geom_point"
+    # a line shows a line type, a point does not
+    base = None if geom else "plotnine_geom_line" if "linetype" in name else "plotnine_geom_point"
     mapping = {"x": "x", "y": "y"}
     focus = geom or name
     if focus in ("geom_bar", "stat_count") or name.startswith("position_") and focus in ("geom_bar", "stat_count"):
@@ -73,6 +74,8 @@ def shape_of(name, layers):
         mapping = {"x": "x", "y": "y", "ymin": "lo", "ymax": "hi"}
         if focus == "geom_crossbar":
             mapping["x"] = "g"
+        elif focus in ("geom_errorbar", "geom_linerange", "geom_ribbon"):
+            del mapping["y"]   # they do not draw it
     elif focus == "geom_errorbarh":
         mapping = {"y": "g", "xmin": "xlo", "xmax": "xhi"}
     elif focus == "geom_rect":
@@ -107,7 +110,7 @@ def shape_of(name, layers):
             mapping = {**mapping, kind: column}
         elif name.startswith(("scale_x_", "scale_y_")):
             axis = name[6]
-            column = {"date": "d", "datetime": "dtm", "timedelta": "td", "discrete": "g"}.get(name.split("_")[-1])
+            column = {"date": "d", "datetime": "dtm", "timedelta": "td", "discrete": {"x": "cat", "y": "lvl"}[axis]}.get(name.split("_")[-1])   # the examples name these categories
             if column:
                 mapping = {**mapping, axis: column}
             elif name.split("_")[-1] in ("log10", "sqrt", "symlog", "reverse", "continuous"):

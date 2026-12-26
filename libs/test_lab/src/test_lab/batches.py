@@ -1044,7 +1044,7 @@ def analyse(combined: Combined) -> Analysis:
     looks = []
     for g in groups:
         members = tuple(LookalikeMember(m.value, vv.spelled(m.value), tuple(sorted({b for (_, b) in where[m.value]}, key=lambda b: rank[b])), tuple(places[m.value])) for m in g.members)
-        looks.append(Lookalike(g.id, g.kind, g.strength, SAME if g.strength == vv.STRONG else CHECK, members, vv.group_sentence(g, "sample")))
+        looks.append(Lookalike(g.id, g.kind, g.strength, SAME if g.strength == vv.STRONG else CHECK, members, vv.group_sentence(g, "entity")))
     return Analysis(tuple(repeated), tuple(looks), skipped, tuple(no_id), one_type)
 
 

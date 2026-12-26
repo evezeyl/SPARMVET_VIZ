@@ -1,7 +1,7 @@
 """The line under a figure: how many rows of its table are not drawn, and why (PLOT-ROWS-NOT-DRAWN, slice S2).
 
 # @deps
-# provides: function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Origin
+# provides: function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1965)
@@ -22,6 +22,7 @@ from utils.id_completion import resolve_markers
 from utils.lineage_records import CAST, RENAMED, UNCHANGED, UNKNOWN, Start
 from utils.lineage_walk import T1, T2, T3, LineageError, walk
 from viz_factory import rows_not_drawn as rnd
+from viz_factory.errors import NO_ROW_SENTENCE
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ class Line:
     """One sentence, or one group of sentences, under a figure, and the rows (positions in the plot's table) it is about."""
     text: str
     rows: tuple[int, ...] = ()
-    why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record
+    why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -86,6 +87,16 @@ def place_origins(raw: dict, graph, plans_of: Callable[[], object], place: str) 
     return of
 
 
+def has_no_row(plot) -> bool:
+    """Whether the table of the figure has no row (after the filters of the plot). The figure then carries `no_row_line`, never a line about rows not drawn."""
+    return len(plot.data) == 0
+
+
+def no_row_line(reason: str = "") -> Line:
+    """The sentence at a figure whose table has no row; `reason` says which audit step took the rows (`app/modules/no_row_reason.py`)."""
+    return Line(f"{NO_ROW_SENTENCE} {reason}".strip())
+
+
 def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = None) -> list[Line]:
     """The lines under the figure of `plot` (what `VizFactory.render` returned). Ask BEFORE the plot is drawn.
 
@@ -97,7 +108,7 @@ def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = Non
         return sentences(rnd.rows_not_drawn(plot), plot, origins_of)
     except Exception as error:
         logger.warning("the rows that a plot does not draw could not be counted", exc_info=True)
-        return [Line(f"{NOT_COUNTED} Reason: the count failed inside the app.", why_not_counted=f"{type(error).__name__}: {error}")]
+        return [Line(f"{NOT_COUNTED} Reason: the count failed inside the app.", why_not_counted=type(error).__name__)]
 
 
 def sentences(count, plot, origins_of=None) -> list[Line]:
@@ -135,23 +146,32 @@ def _column_words(columns: Sequence[str]) -> str:
     return " and ".join(dict.fromkeys(columns))
 
 
+def _the_columns(columns: Sequence[str]) -> str:
+    """ "the column y", "the columns x and y"."""
+    return f"the column{'s' if len(set(columns)) > 1 else ''} {_column_words(columns)}"
+
+
+def _rows_of(n: int, total: int) -> str:
+    return f"{n} of {total} row{'' if total == 1 else 's'} {_is(n)}"
+
+
 def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
     out: list[Line] = []
     losses = layer.losses
     if losses:
         out.append(_of_losses(layer, total, plot, origins_of))
     for lost in layer.marks_lost:
-        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, ())
+        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, (), lost.marks > 1)
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
         out.append(Line(f"{what}: {cause}.", lost.rows or ()))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
-        out.append(Line(f"{n} of {total} rows {_is(n)} outside the part of the plot that is shown (a zoom written in the recipe). "
+        out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
                         "Check the limits in the recipe.", layer.hidden_by_zoom))
     for loss in layer.partly:
         n = len(loss.rows)
-        out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in column {_column_words(loss.columns)}.",
+        out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in {_the_columns(loss.columns)}.",
                         loss.rows))
     for rows in layer.without_band:
         names, panels = _group_names(layer, plot, rows)
@@ -173,13 +193,13 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
         then = ("the line is broken there" if layer.kind == rnd.GAP else
                 "the area is drawn straight across them" if layer.kind == rnd.ACROSS else
                 f"the curve is calculated without {_is(n, 'it', 'them')}")
-        head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_column_words(losses[0].columns)}: {then}."
+        head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_the_columns(losses[0].columns)}: {then}."
         return Line(" ".join([head, *detail]), rows)
     used = "used" if layer.kind == rnd.NOT_USED else "drawn"
-    head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{n} of {total} rows not {used}"
+    head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{_rows_of(n, total)} not {used}"
     if len(losses) == 1:
         loss = losses[0]
-        tail = _cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows)
+        tail = _cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows, n > 1)
     else:
         tail = "; ".join(_cause_counted(loss, layer, plot) for loss in losses)
     if layer.kind == rnd.NOT_USED and any(loss.cause == rnd.LIMITS for loss in losses):
@@ -190,13 +210,14 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     return Line(" ".join([text, *detail]), rows)
 
 
-def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows) -> str:
-    """What follows "N of M rows not drawn:" when all of them have one cause."""
-    column = _column_words(columns) or _column_words(aesthetics)
+def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows, many: bool) -> str:
+    """What follows "N of M rows are not drawn:" when all of them have one cause. `many`: more than one row or mark is told of."""
+    column = _the_columns(columns or aesthetics)
+    it_is, it_has = ("they are", "they have") if many else ("it is", "it has")
     if cause == rnd.NO_VALUE:
-        return f"no value in column {column}"
+        return f"{it_has} no value in {column}"
     if cause == rnd.LIMITS:
-        return "outside the axis limits you set"
+        return f"{it_is} outside the axis limits you set"
     if cause == rnd.ONE_VALUE:
         names, panels = _group_names(layer, plot, rows)
         if not names:
@@ -208,26 +229,25 @@ def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows) -> str:
             return f"the group {names[0]} has only one value, too few for this shape"
         return f"the groups {_listed(names)} have only one value each, too few for this shape"
     return {
-        rnd.INFINITE: f"column {column} holds an infinite value",
-        rnd.AXIS: f"the axis cannot show the value in column {column}",
-        rnd.NOT_IN_SCALE: f"the scale of the plot has nothing for the value in column {column}",
-        rnd.OUTSIDE_BINS: "outside the bins written in the recipe",
+        rnd.INFINITE: f"{column} {'hold' if len(set(columns or aesthetics)) > 1 else 'holds'} an infinite value",
+        rnd.AXIS: f"the axis cannot show the value in {column}",
+        rnd.NOT_IN_SCALE: f"the scale of the plot has nothing for the value in {column}",
+        rnd.OUTSIDE_BINS: f"{it_is} outside the bins written in the recipe",
         rnd.EMPTY_PANEL: "the panel has no axis range",
-        rnd.ALONE: "no neighbouring value to draw a line to",
+        rnd.ALONE: f"{it_has} no neighbouring value to draw a line to",
     }.get(cause, "the app cannot tell why")
 
 
 def _cause_counted(loss, layer, plot) -> str:
-    """One part of "N of M rows not drawn: 2 ...; 3 ...." """
+    """One part of "N of M rows are not drawn: 2 ...; 3 ...." """
     n = len(loss.rows)
-    column = _column_words(loss.columns) or _column_words(loss.aesthetics)
     if loss.cause == rnd.NO_VALUE:
-        return f"{n} {_is(n, 'has', 'have')} no value in column {column}"
+        return f"{n} {_is(n, 'has', 'have')} no value in {_the_columns(loss.columns or loss.aesthetics)}"
     if loss.cause == rnd.LIMITS:
         return f"{n} {_is(n)} outside the axis limits you set"
     if loss.cause == rnd.ALONE:
         return f"{n} {_is(n, 'has', 'have')} no neighbouring value to draw a line to"
-    return f"{n}: {_cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows)}"
+    return f"{n}: {_cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows, n > 1)}"
 
 
 def _split_detail(losses, plot, origins_of) -> list[str]:

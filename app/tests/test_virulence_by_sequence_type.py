@@ -31,7 +31,7 @@ from utils.config_loader import ConfigManager
 from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import plot_entries
 from utils.table_keys import clear_data_analysis_recipe_cache
-from viz_factory.checked_plot import plot_warnings
+from viz_factory.checked_plot import plot_name_advices, plot_warnings
 from viz_factory.viz_factory import VizFactory
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -256,7 +256,8 @@ def test_the_axis_writes_the_long_name_on_three_lines_and_nothing_is_told_about_
     """The column with no listed gene is read on the axis as three lines; every gene is written as the data writes it; the plot engine has nothing to say about labels."""
     raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
     plot = VizFactory().render(table_no_listed_gene.lazy(), plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT]), PLOT)
-    assert not [w.problem for w in plot_warnings(plot) if "do not pair" in w.problem]
+    assert not [w.problem for w in plot_warnings(plot) if "but the data writes" in w.problem]
+    assert plot_name_advices(plot) == []
     figure = plot.draw()
     written = [t.get_text() for axis in figure.axes for t in axis.get_xticklabels()]
     assert NO_GENE.replace(" preselected genes", "\npreselected\ngenes") in written and NO_GENE not in written

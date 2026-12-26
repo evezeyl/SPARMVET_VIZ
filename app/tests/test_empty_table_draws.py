@@ -28,6 +28,7 @@ from app.tests.test_export_download_path import _download_function, _run  # noqa
 from app.modules.gallery_examples import _build, stage_example  # noqa: E402
 from app.modules.orchestrator import DataOrchestrator  # noqa: E402
 from app.shared.engines import PlotEngines  # noqa: E402
+from app.shared.plot_rows_line import has_no_row  # noqa: E402
 from assets.scripts import recipe_pictures  # noqa: E402
 from utils.audit_copy import add_step, start_audit  # noqa: E402
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe  # noqa: E402
@@ -73,6 +74,7 @@ def test_a_gallery_figure_of_an_empty_table_is_drawn(example, tmp_path):
             assert str(stopped.value) == NO_ROW_SENTENCE
         else:
             _draw(empty, case, plot_id)
+            assert has_no_row(PlotEngines().render(empty.lazy(), case, plot_id)), "the figure of no row would get no sentence under it"
 
 
 @pytest.mark.parametrize("example, role", [("bar_simple", "fill"), ("stacked_bar", "fill"), ("point_simple", "color")])
@@ -108,8 +110,12 @@ FACETED_SHIPPED_PLOTS = {
 def test_every_shipped_figure_of_an_empty_table_is_drawn(tmp_path, monkeypatch):
     original = PlotEngines.render
 
+    kept = []       # whether each figure of no row is told from a figure with rows, which is what puts the sentence under it
+
     def render_no_row(self, df, recipe, plot_id, **arguments):
-        return original(self, df.head(0), recipe, plot_id, **arguments)
+        plot = original(self, df.head(0), recipe, plot_id, **arguments)
+        kept.append(has_no_row(plot))
+        return plot
 
     monkeypatch.setattr(PlotEngines, "render", render_no_row)
     recipes, _ = recipe_pictures.discover([ROOT / folder for folder in recipe_pictures.DEFAULT_RECIPE_DIRS])
@@ -122,6 +128,7 @@ def test_every_shipped_figure_of_an_empty_table_is_drawn(tmp_path, monkeypatch):
             elif record["status"] == "error":   # "rejected" is HOME's gate on the recipe itself, not the drawing
                 failed[record["plot"]] = record["error"]
     assert drawn, "no shipped figure was drawn (a test of nothing otherwise)"
+    assert kept and all(kept)
     assert set(failed) == FACETED_SHIPPED_PLOTS, failed
     assert all(error.endswith(NO_ROW_SENTENCE) for error in failed.values()), failed
 

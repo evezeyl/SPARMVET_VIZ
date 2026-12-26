@@ -13,7 +13,7 @@ Pure: resolved recipes (dictionaries) and the guide's text in, plain records out
 
 # @deps
 # provides: class:Finding, function:old_words, function:recipe_mark, function:place_of
-# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
+# consumes: libs/utils/src/utils/formula_check.py (parse_formula), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_old_words.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
@@ -31,13 +31,14 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 from utils import recipe_tiers
 from utils.component_names import is_family
+from utils.formula_check import parse_formula
 from utils.word_spans import word_spans
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
 NUMBER, WORD = "number", "word"
 
 # Arguments that say how a step works or why, not what it is limited to or called.
-_NOT_A_VALUE = {"action", "comment", "description", "why", "how", "op", "na", "dtype", "keep", "maintain_order", "descending", "nulls_last", "closed", "coalesce", "validate", "strategy",
+_NOT_A_VALUE = {"action", "comment", "ui_label", "description", "why", "how", "op", "na", "dtype", "keep", "maintain_order", "descending", "nulls_last", "closed", "coalesce", "validate", "strategy",
                 "method", "interpolation", "engine", "data_engine", "aggregate_function", "relationship", "join_nulls", "suffix"}
 _NOT_SEARCHED = (0, 1)
 _WHOLE = "*"                                       # the place of a recipe that cannot be read as places
@@ -158,9 +159,8 @@ def _number(value: float) -> str:
 def _read_formula(text: str) -> Optional[Tuple[Tuple[Tuple[float, str], ...], Tuple[str, ...]]]:
     """((number, what it stands in), ...) and the texts of one formula, None when it does not parse. What a number stands in is the nearest comparison or call around it with every number
     blanked, and which of its numbers it is. The same formula is read in every state of a recipe, so it is read once."""
-    try:
-        tree = ast.parse(text.strip(), mode="eval")
-    except (SyntaxError, ValueError, RecursionError):
+    tree = parse_formula(text)          # beyond the limits of the recipe check (a draft may hold such a formula) it is searched as plain text
+    if isinstance(tree, list):
         return None
     constants: List[Tuple[ast.Constant, Any]] = []
     around: List[Tuple[ast.AST, List[ast.Constant]]] = []
@@ -333,7 +333,7 @@ def _texts(raw: Any, graph: Optional[RecipeGraph]) -> Iterable[Tuple[str, str, s
         for field, text in _own(body):
             yield node_id, field, text, ()
         for number, step in enumerate(node.steps, start=1):
-            for field, text in _own(step, ("comment", "why", "description")):
+            for field, text in _own(step, ("ui_label", "comment", "why", "description")):
                 yield node_id, f"step {number}, {field}", text, ()
         labels = body.get("labels") if isinstance(body, Mapping) else None
         yield from ((node_id, f"display name of {name}", text, ()) for name, text in (labels if isinstance(labels, Mapping) else {}).items() if isinstance(text, str))

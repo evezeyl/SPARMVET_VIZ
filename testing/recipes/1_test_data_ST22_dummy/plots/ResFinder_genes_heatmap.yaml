@@ -51,21 +51,41 @@ layers:
       name: element_blank
     strip_background:
       name: element_blank
-# The colours follow the order of the table's categories: "no reported result" (white), "no AMR gene reported" (grey), then the drugs from Z to A;
-# the legend is shown in reverse, so it reads the drugs from A to Z, then "no AMR gene reported", then "no reported result".
-# Data with more than 14 drugs needs more colours here (plotnine refuses the figure otherwise).
+# Every colour is given by NAME, never by place: white and grey say that there is no result, so they must be the same whatever is in
+# the data (a step can leave no white cell, and an upload can have no grey column). The drugs named are the 14 antimicrobials of the drug
+# table shipped with the recipe, written in small letters as the ResFinder file writes them. Any other value (another drug, one added to that
+# table, another spelling, several drugs in one cell) is navy blue and named in the legend.
 - name: modif_guide_legend
   params:
     mapping: fill
     reverse: true
 - name: plotnine_scale_fill_manual
   params:
-    values: ['#FFFFFF', '#BBBBBB', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000', '#882255', '#117733', '#88CCEE', '#AA4499', '#999933', '#661100', '#888888']
+    values:
+      'no reported result': '#FFFFFF'
+      'no AMR gene reported': '#BBBBBB'
+      amoxicillin: '#CC79A7'
+      ampicillin: '#000000'
+      cephalothin: '#882255'
+      piperacillin: '#117733'
+      ticarcillin: '#88CCEE'
+      gentamicin: '#0072B2'
+      streptomycin: '#009E73'
+      spectinomycin: '#F0E442'
+      kanamycin: '#999933'
+      doxycycline: '#D55E00'
+      tetracycline: '#AA4499'
+      sulfamethoxazole: '#56B4E9'
+      sulfisoxazole: '#661100'
+      trimethoprim: '#E69F00'
+      'gene reported, no phenotype given': '#DDCC77'
+    # any value that is not named above: never white and never grey
+    na_value: '#0000A0'
 - name: plotnine_labs
   params:
     title: Antimicrobial resistance genes in each sample, coloured by predicted drug
     fill: Predicted drug
-    caption: "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample."
+    caption: "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample.\nNavy blue: a predicted drug with no colour of its own in this figure; two such drugs look the same."
 mapping:
   x: gene
   y: sample_id

@@ -44,6 +44,8 @@ NOT_SECRETS = frozenset({
     ("app/tests/test_testlab_write_fault.py", "/somewhere/of/the/app/out_3/data.tsv"),
     ("app/tests/test_hygiene_check.py", "hunter2-planted-secret"),
     ("app/tests/test_typed_key_stays_out_browser.py", "PLANTED"),
+    # the invented key of a stand-in upload: an earlier commit holds it (the file no longer does), and the push check reads the lines of every commit
+    ("app/tests/test_release_versions.py", "placeholder"),
 })
 SKIPPED = ("app/src/www/vendor/",)                     # third-party JavaScript, minified
 SETTINGS_SUFFIXES = (".yaml", ".yml", ".env", ".ini", ".cfg", ".conf", ".toml", ".sh", ".bat", ".cmd", ".ps1", ".properties", "Dockerfile")

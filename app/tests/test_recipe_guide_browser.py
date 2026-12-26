@@ -261,3 +261,26 @@ def test_the_card_is_drawn_once_when_home_comes_back(browser: Browser, tmp_path,
             assert not g.server_errors(log)
         finally:
             page.close()
+
+
+def test_the_details_of_a_guide_are_folded_and_open_on_a_click(browser: Browser, tmp_path, monkeypatch):
+    """Items 692, 693: the quick guide is read without a click, the details after one."""
+    real = g.stage
+
+    def stage(*args, **kwargs):
+        deployment = real(*args, **kwargs)
+        (g.WORK / "recipes" / f"{g.STAGE}_readme.md").write_text(
+            "## The question this recipe answers\n\nQuick words.\n\n## Do not do\n\nThat.\n\n## Details\n\nLong words.\n", encoding="utf-8")
+        return deployment
+    monkeypatch.setattr(g, "stage", stage)
+    with g.running_app(tmp_path) as (url, log):
+        page, _asked = _open(browser, url)
+        try:
+            page.locator("#btn_recipe_guide").click()
+            card = page.locator(CARD)
+            expect(card.get_by_text("Quick words.")).to_be_visible(timeout=30_000)
+            expect(card.get_by_text("Long words.")).not_to_be_visible()
+            card.locator(".spv-guide-details > summary").click()
+            expect(card.get_by_text("Long words.")).to_be_visible()
+        finally:
+            page.close()

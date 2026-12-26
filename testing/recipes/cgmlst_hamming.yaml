@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.3'
+  version: '0.5'
 
 data_schemas:
   hamming:
@@ -188,11 +188,13 @@ joins:
             maintain_order: true
             named_aggs:
               n_pairs: pl.len()
-          # Red for a hamming distance of 7 or less, blue for the others (the limit 7 is the recipe maker's choice).
+          # Red for a hamming distance of 7 or less, blue for the others (the limit 7 is the recipe maker's choice), grey for
+          # a pair with no distance: it is not known, so it is neither.
           - action: polars_with_columns
             named_exprs:
               point_colour: >-
-                pl.when(pl.col('hamming') <= 7).then(pl.lit('#d62828'))
+                pl.when(pl.col('hamming').is_null()).then(pl.lit('#6c757d'))
+                .when(pl.col('hamming') <= 7).then(pl.lit('#d62828'))
                 .otherwise(pl.lit('#345beb'))
       isolates_per_missing_category:
         ui_label: "Isolates per category of missing alleles"
@@ -212,13 +214,15 @@ joins:
             named_aggs:
               n_isolates: pl.len()
           # The colour of each bar, written as a column so that the plot reads it as it is (scale_fill_identity).
-          # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories.
+          # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories. A colour is tied to a
+          # category here because it has a meaning (green good, red poor, grey not known): the classes are made by this recipe.
           - action: polars_with_columns
             named_exprs:
               bar_colour: >-
                 pl.when(pl.col('category') == '0-10').then(pl.lit('#2e9e5b'))
                 .when(pl.col('category') == '11-20').then(pl.lit('#a8d672'))
                 .when(pl.col('category') == '21-30').then(pl.lit('#f28e2b'))
+                .when(pl.col('category') == 'missing').then(pl.lit('#6c757d'))
                 .otherwise(pl.lit('#d62828'))
       percent_typed:
         ui_label: "Percent of the scheme typed, one row per isolate"
@@ -227,11 +231,13 @@ joins:
           - action: polars_with_columns
             named_exprs:
               pct_typed: pl.col('typed_alleles_isolate') / pl.col('scheme_size') * 100
-          # Green from 95 % typed, orange from 90 % up to 95 %, red below 90 % (the limits are the recipe maker's choice).
+          # Green from 95 % typed, orange from 90 % up to 95 %, red below 90 % (the limits are the recipe maker's choice),
+          # grey for an isolate with no percentage.
           - action: polars_with_columns
             named_exprs:
               bar_colour: >-
-                pl.when(pl.col('pct_typed') >= 95).then(pl.lit('#2e9e5b'))
+                pl.when(pl.col('pct_typed').is_null() | pl.col('pct_typed').is_nan()).then(pl.lit('#6c757d'))
+                .when(pl.col('pct_typed') >= 95).then(pl.lit('#2e9e5b'))
                 .when(pl.col('pct_typed') >= 90).then(pl.lit('#f28e2b'))
                 .otherwise(pl.lit('#d62828'))
 
@@ -248,7 +254,8 @@ analysis_groups:
         description: >
           Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or
           more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown
-          as an empty place. An isolate with no count would be in the category "missing" (not drawn here).
+          as an empty place. An isolate with no count is in the category "missing" (grey, last): its number of
+          missing alleles is not known, which is not the same as none.
         from: isolates_per_missing_category
         mapping:
           x: category
@@ -265,7 +272,7 @@ analysis_groups:
               va: bottom
           - name: plotnine_scale_x_discrete
             params:
-              limits: ['0-10', '11-20', '21-30', '31+']
+              limits: ['0-10', '11-20', '21-30', '31+', 'missing']
               drop: false
           - name: plotnine_labs
             params:
@@ -279,7 +286,8 @@ analysis_groups:
           Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all
           isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are
           comparable between schemes of different size, counts are not. One isolate far from the others
-          stretches the axis.
+          stretches the axis. An isolate with no percentage is not drawn; in the table it is grey (not known), never
+          the colour of a poor result.
         from: percent_typed
         mapping:
           x: pct_typed
@@ -315,7 +323,8 @@ analysis_groups:
           that point. hamming is a raw count over the loci called in both isolates (missing loci are ignored).
           Pairs share isolates, so they are not independent: no p-value, correlation or line should be read
           from this plot. A pair that includes an isolate that lost many alleles shows a lower distance
-          partly because fewer loci are compared. The number of isolates and pairs is in the data preview.
+          partly because fewer loci are compared. The number of isolates and pairs is in the data preview. A pair
+          with no distance is not drawn; in the table it is grey (not known), never red or blue.
         from: pairs_per_hamming_missing
         mapping:
           x: missing_alleles_pair

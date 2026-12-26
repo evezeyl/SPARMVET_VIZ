@@ -387,11 +387,17 @@ layers:
 
 ---
 
+### Names of labels and colours
+
+When a scale of a plot gives `labels` or colour `values` by name, BLUEPRINT holds them against the data of the plot and writes an "i" under the figure and under the list of layers. It names the layer, the names that fit no value of the data, and the values without a name. When the figure cannot be drawn from its data, it says that the names were not compared. HOME and the export do not show this list: they warn only when a name is almost a value of the data (capitals, spaces at the ends or doubled, or the same text in another kind, such as `"1"` for the number 1). So a real misspelling in `labels` is told only to you. A misspelled colour name is also told in HOME: the value it was meant for is drawn grey, and a grey line under the figure says so to everybody.
+
+Shapes, line types, sizes and transparencies have no default for a group that is left out. When a layer of the figure draws with one of them, and a group of the data has no entry (by name) or the list is shorter than the number of groups, the figure is not drawn, and the message names what is left out. This also holds where the figure could be drawn without the group, for example a line or an error bar without its width. A list is given to the groups in their order: the order of the categories of an `Enum` or `Categorical` column, otherwise sorted (text by character, `false` before `true`, numbers by size). The message names the groups in that order. A category that the column declares and no row holds can need an entry too: the figure can fail without it, and the message then names it. An empty cell of the data is no fault of the recipe: it is not refused for itself, but plotnine cannot draw some of these figures, and then the message says so.
+
 ## The guide of your recipe
 
 A guide is the text that tells the reader of the figures what the recipe is for, what it does not show and where their own filter belongs. You write it outside the app. The app finds it by the name of the file, beside the recipe file; the tab **Guide** (or the button **?Recipe guide**) tells you that name.
 
-The tab shows the page a user of the recipe reads in HOME. It is read only, and it shows the copy your draft holds, made when you imported the recipe: after you change the file, or write a first guide, import the recipe again (this makes a new draft).
+The tab shows the page a user of the recipe reads in HOME. It is read only, and it shows the copy your draft holds. After you change the guide file, or write a first one, press **Read the guide again**: the draft takes the new text and your changes of the recipe stay. A draft that came from a session file, or a new recipe, has no such button, because there is no file on this computer to read.
 
 When you change a limit, the list "These texts still say what the recipe no longer has" also names sentences of the guide. **Open** shows the tab Guide with that sentence framed.
 

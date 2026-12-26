@@ -62,7 +62,9 @@ CUT_OFF = {"plotnine_geom_dotplot", "plotnine_stat_bindot"}
 NO_BUILD = {"plotnine_scale_linetype_manual": "'float' object is not iterable"}
 # One value that is empty or infinite takes other rows away with it: the rows stacked on an infinite one, the whole
 # density, the whole raster on an uneven grid. Those rows have a value, so their cause is "other".
-SPOILED_BY_ANOTHER_ROW = {"plotnine_geom_col", "plotnine_geom_density_2d", "plotnine_stat_density_2d", "plotnine_geom_raster"}
+# The examples of the line type scales draw lines: a line type splits the line, and a part with one row left is no line.
+SPOILED_BY_ANOTHER_ROW = {"plotnine_geom_col", "plotnine_geom_density_2d", "plotnine_stat_density_2d", "plotnine_geom_raster",
+                          "plotnine_scale_linetype", "plotnine_scale_linetype_discrete", "plotnine_scale_linetype_identity"}
 
 
 # they change the words and the look of the page, and never touch the data of a layer: nothing to compare
@@ -196,6 +198,8 @@ def cases_of(name):
         if aesthetic in known and aesthetic not in mapping:
             grouped = {"group": "g"} if counting.GEOMS[geom] not in ("mark", "rug") else {}
             for value in values:
+                if aesthetic == "size" and value is None and geom in counting._WORDS:
+                    continue   # counted, and a speck stays where the word was, so the picture does change without the row (test_rows_not_drawn.py)
                 yield f"{aesthetic}:{column}={value}", holed(column, value), {**mapping, **grouped, aesthetic: column}
 
 

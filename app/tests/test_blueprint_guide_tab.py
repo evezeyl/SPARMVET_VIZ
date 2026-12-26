@@ -7,11 +7,17 @@
 """
 import html
 import re
+import shutil
+
+import pytest
 
 from app.blueprint import guide_tab, used_lists, words
+from app.blueprint.screen_model import ScreenModel
+from app.blueprint.settings import BlueprintSettings
 from app.shared.guide_page import NO_GUIDE, WHY_A_GUIDE
 from app.shared.safe_markdown import plain_markdown_html
-from app.tests.test_blueprint_used_lists import _raise_limit, model  # noqa: F401 - `model` is a fixture
+from app.tests.test_blueprint_used_lists import RECIPE, _raise_limit, model  # noqa: F401 - `model` is a fixture
+from blueprint_arch.draft_session import DraftStore
 from utils.recipe_guide import find_guide, guide_name
 
 HERE = "spv-guide-here"
@@ -32,7 +38,8 @@ def test_the_tab_says_the_file_name_and_shows_the_guide_without_a_path(model):
     markup, framed = _text(model)
     name = guide_name(model.session.recipe_id)
     assert not framed and HERE not in markup and name in markup
-    assert html.escape(words.GUIDE_HOW.format(name=name), quote=False) in markup and words.GUIDE_COPY in markup
+    copy = words.GUIDE_COPY.format(file=model.session.guide_origin())
+    assert html.escape(words.GUIDE_HOW.format(name=name), quote=False) in markup and html.escape(copy, quote=False) in markup
     assert str(model.session.folder) not in markup and words.GUIDE_AS_HOME in markup
 
 
@@ -56,13 +63,62 @@ def test_after_an_edit_the_list_and_the_tab_agree(model):
     assert not framed and HERE not in markup and words.GUIDE_AT_GONE in markup
 
 
-def test_without_a_guide_the_tab_says_so_why_it_matters_and_the_name_it_needs(model):
+def test_without_a_guide_the_tab_says_so_what_to_write_and_where(model):
     find_guide(model.session.recipe_file).unlink()
     markup, framed = _text(model)
     name = guide_name(model.session.recipe_id)
-    assert not framed and NO_GUIDE in markup and WHY_A_GUIDE in markup
-    assert words.GUIDE_ADD.format(name=name).split(",")[0] in markup and name in markup and words.GUIDE_COPY not in markup
+    assert not framed and NO_GUIDE not in markup and WHY_A_GUIDE not in markup
+    assert "To write one, make a text file named " + name in markup and str(model.session.guide_origin()) in markup
+    assert "This is the copy this draft holds" not in markup
     assert "The places and steps, read from the recipe" in markup
+
+
+def _with_button(model):
+    return str(guide_tab.guide_tab_ui(model, button="read_guide_again", said="SAID")[0])
+
+
+def test_the_button_is_offered_with_a_place_to_read_from_and_what_happened_is_said(model):
+    markup = _with_button(model)
+    assert words.GUIDE_AGAIN in markup and 'id="read_guide_again"' in markup and "SAID" in markup
+
+
+@pytest.mark.parametrize("card, why", [({"imported_session": {}}, words.NO_ORIGIN_SESSION), ({}, words.NO_ORIGIN_HERE)])
+def test_without_a_place_there_is_no_button_and_one_line_says_why(model, card, why):
+    model.session.card.pop("imported_from")
+    model.session.card.update(card)
+    markup = _with_button(model)
+    assert 'id="read_guide_again"' not in markup
+    assert html.escape(words.GUIDE_NO_ORIGIN.format(why=why), quote=False) in markup
+    find_guide(model.session.recipe_file).unlink()
+    without = _with_button(model)
+    assert html.escape(why[0].upper() + why[1:], quote=False) in without and words.GUIDE_PUT_IMPORT in html.unescape(without)
+
+
+def test_read_again_says_what_happened_and_the_list_follows(tmp_path):
+    hers = tmp_path / "hers"
+    hers.mkdir()
+    for name in (RECIPE.name, RECIPE.stem + "_readme.md"):
+        shutil.copy(RECIPE.parent / name, hers / name)
+    shutil.copytree(RECIPE.parent / RECIPE.stem, hers / RECIPE.stem)
+    session = DraftStore(tmp_path / "sessions").import_recipe(hers / RECIPE.name, name="t").session
+    model = ScreenModel(session, BlueprintSettings(folder=tmp_path / "sessions"))
+    guide = hers / (RECIPE.stem + "_readme.md")
+    assert guide_tab.read_again(model) == words.GUIDE_SAME.format(file=guide)
+    _raise_limit(model)
+    before = [t for t in used_lists.old_texts(model).texts if t.in_guide]
+    assert before
+    changed = model.raw()
+    text = guide.read_text(encoding="utf-8")
+    guide.write_text(re.sub(r"(?<![\w.])90(?![\w]|[.,]\d)", "95", text), encoding="utf-8")
+    assert guide_tab.read_again(model) == words.GUIDE_READ.format(file=guide)
+    assert not [t for t in used_lists.old_texts(model).texts if t.in_guide]
+    assert model.raw() == changed, "the changes of the recipe stay"
+    assert "95" in _text(model)[0]
+    guide.write_bytes(b"")
+    said = guide_tab.read_again(model)
+    assert "was not read again" in said and said.endswith(words.GUIDE_KEPT)
+    guide.unlink()
+    assert guide_tab.read_again(model) == f"{words.GUIDE_GONE.format(file=guide)} {words.GUIDE_KEPT}"
 
 
 def test_the_frame_falls_on_the_line_in_every_kind_of_block():

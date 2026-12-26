@@ -40,8 +40,13 @@ def _calls(path: str):
 def test_a_screen_shows_a_draw_error_in_the_plots_place(path):
     calls = _calls(path)
     assert calls, f"{path} no longer draws a factory plot: update this test"
+    source = (ROOT / path).read_text()
     for i, lines in calls:
-        assert "show_draw_errors(" in " ".join(lines[max(0, i - 2): i + 1]), f"{path}:{i + 1} draws a plot without show_draw_errors"
+        if "show_draw_errors(" in " ".join(lines[max(0, i - 2): i + 1]):
+            continue
+        # WHY: HOME keeps the plot built (`_Built`) and one function hands it to the screen; the property is that this one goes through show_draw_errors
+        assert "return _Built(plot=plot" in " ".join(lines[i: i + 8]) and "show_draw_errors(built.plot" in source, \
+            f"{path}:{i + 1} draws a plot without show_draw_errors"
 
 
 @pytest.mark.parametrize("path", FILES)
@@ -52,10 +57,11 @@ def test_a_file_is_saved_from_the_checked_plot(path):
         assigned = re.match(r"\s*(\w+)\s*=\s*" + CALL.pattern, lines[i])
         assert assigned, f"{path}:{i + 1} does not keep the rendered plot in a variable"
         name = assigned.group(1)
-        # WHY: other steps (the warnings of D-0269) may stand between render and save, so the window is 25 lines and the
-        # property is that the SAME variable is saved: `<name>.save(`
-        window = " ".join(lines[i: i + 25])
-        assert f"{name}.save(" in window, f"{path}:{i + 1} renders a plot and does not save it with {name}.save"
+        # WHY: other steps (the warnings of D-0269, the line about rows) may stand between render and save, so the window is 45 lines and the
+        # property is that the SAME plot is saved: `<name>.save(`, or the copy of it that carries the sentence of an empty figure
+        window = " ".join(lines[i: i + 45])
+        saved = [name] + re.findall(rf"(\w+) = (?:{name}\b|with_sentence_below\({name},)", window)
+        assert any(f"{other}.save(" in window for other in saved), f"{path}:{i + 1} renders a plot and does not save it"
 
 
 def test_a_gallery_example_that_cannot_be_drawn_fails_in_the_one_form_and_leaves_no_picture(tmp_path, monkeypatch):

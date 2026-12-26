@@ -24,6 +24,7 @@ The zip holds one folder, named with the date, the time and the label you typed.
 | `<table>/T1_audited.tsv`, `T2_<id>_audited.tsv`, `T3_<id>_audited.tsv` | The same table with your audit steps applied, beside the original. Only for a place an audit step reaches. |
 | `<table>/PS_<id>_audited.tsv` | The place "steps for this plot", made by the audit for a step meant for one plot only. It has no original. |
 | `<table>/plots/<plot>.png` (or `.svg`, `.pdf`) | One picture per plot. A plot has no table file of its own: the README and the report say which place it reads and which file is its table. |
+| `<table>/plots/<plot>_notes.txt` | Beside each picture: its caption and remarks (from the recipe and from the app) and the audit steps that change it, with their reasons. A picture you copy alone does not carry this text: copy it too. Check the file before you share it, because it holds the reasons you wrote. |
 | `<table>/..._ERROR.txt` | In place of a table or a picture that could not be written: the reason. The rest is made. |
 | `README.txt` | What was exported, with which settings, and what each table file is. |
 | `report.qmd` and `report.html`, `report.pdf` or `report.docx` | The report. When the report cannot be rendered you get `report.qmd` and `report_RENDER_FAILED.txt` that says why. `report_pdf_layout.lua` helps the PDF layout. `report_theme.scss` keeps `report.html` from loading a font from another computer. |
@@ -69,7 +70,11 @@ These are **fingerprints** — mathematical summaries of a file, a set of files,
 
 ## Rows that a figure does not draw
 
-A figure can leave rows of its table out: a value is empty, or lies outside the axis limits the recipe sets. The report then says so under the figure, with the number of rows and the cause, for example "3 of 20 rows not drawn: outside the axis limits you set. Check the limits in the recipe." A group that is left out whole is named, with its panel when the figure has panels. If the app cannot count the rows, the figure is still saved, the report says so under it, and `effective_run.yaml` holds the reason. A figure with no such sentence leaves no row out. When the recipe tells a layer to ignore missing values (`na_rm: true`), there is no sentence under the figure; the Methods section names the layer instead. The screen does not show these sentences yet.
+A figure can leave rows of its table out: a value is empty, or lies outside the axis limits the recipe sets. The report then says so under the figure, with the number of rows and the cause, for example "3 of 20 rows are not drawn: they are outside the axis limits you set. Check the limits in the recipe." A group that is left out whole is named, with its panel when the figure has panels. If the app cannot count the rows, the figure is still saved, the report says so under it, and `effective_run.yaml` holds the reason. A figure with no such sentence leaves no row out. When the recipe tells a layer to ignore missing values (`na_rm: true`), there is no sentence under the figure; the Methods section names the layer instead. HOME shows the same sentences under the figure.
+
+Under a figure that an audit step reaches, the app also says how many audit steps change it and, for steps that remove rows, how many of your entities they removed from the figure and how many have fewer rows (in the recipe's own word for them, else "entities"). If the app cannot count this, it says why. In **Compare**, each picture has its own sentences about rows and warnings; the sentence about the audit steps stands under the audited picture only. A trial that is not added gets no such sentence. The Gallery shows the sentence about rows not drawn under the preview picture.
+
+A figure whose table has no row at all says "This table has no row, so there is nothing to draw.": on the screen under the figure, in the exported picture below the drawing, and in the report. After an audit step it also says that the step left no row. The picture names the step by its column and place only, so that no names of entities travel in it; the report holds the step in full.
 
 ## The fingerprint analogy
 
@@ -133,7 +138,9 @@ The **Tier 1 key** is made for each table. It is built from the processing rules
 
 ### 5. engine_fingerprint and git_commit — "Which version of the software produced this?"
 
-`engine_fingerprint` summarises the installed package versions (Polars, Plotnine, etc.) and `git_commit` records the exact commit of SPARMVET_VIZ itself that generated the bundle. `release_version`, `containerized` and `image_ref` record whether this ran from a tagged release or a container, and which one.
+`engine_fingerprint` summarises the installed package versions (Polars, Plotnine, etc.) and `git_commit` records the exact commit of SPARMVET_VIZ itself that generated the bundle. `release_version`, `containerized` and `image_ref` record whether this ran from a release or a container, and which one.
+
+A release has no git history: it takes `git_commit` and `release_version` from the file `VERSION.txt` that the build wrote, and this is normal. A copy of the app that is neither a release nor a git checkout writes `not a release, no git history` in both places. In a git checkout where files of `app/`, `libs/` or `config/` differ from the commit (changed, or new and not ignored by git), both say so (`with changes in app/, libs/ or config/ that are not in this commit`): the commit alone does not describe the software that made the export. A container image built with the build script records its name and tag in `image_ref` (a tag can be moved to other bytes later; it is not a digest). When a detail that should be there cannot be read, the export is still made, and `README.txt`, the report and `effective_run.yaml` (`not_recorded`) name it.
 
 **What it guarantees:** Two exports with identical `data_analysis_recipe_sha256`, `data_batch_hash` and `audit_steps_sha256` but **different** `engine_fingerprint`/`git_commit` were produced by the same recipe, the same data and the same audit decisions, run through two different versions of the software. If the plots differ, the difference came from the software, not from your analysis choices — useful if a bug was found and fixed between two runs, and you need to show a reviewer that the change in results is not a change in your reasoning.
 

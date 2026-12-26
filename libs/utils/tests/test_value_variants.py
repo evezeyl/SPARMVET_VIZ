@@ -16,7 +16,8 @@ import polars as pl
 import pytest
 
 from utils import value_variants as vv
-from utils.value_variants import (HOME_KINDS, KINDS, RULES_VERSION, Group, Member, cleaned, group_sentence, spelled, variant_groups)
+from utils.value_variants import (
+    near_miss, HOME_KINDS, KINDS, RULES_VERSION, Group, Member, cleaned, group_sentence, spelled, variant_groups)
 
 ZW = "\u200b"
 NBSP = "\u00a0"
@@ -460,3 +461,12 @@ def test_capitals_rule_uses_lower_not_casefold_d1201():
     for a, b in [("Straße", "STRASSE"), ("ﬁle", "FILE")]:
         assert variant_groups({a: [("a", 1)], b: [("b", 2)]}, kinds=(vv.CAPITALS,)) == []
     assert len(variant_groups({"S1": [("a", 1)], "s1": [("b", 2)]}, kinds=(vv.CAPITALS,))) == 1
+
+
+@pytest.mark.parametrize("name, value, near", [
+    ("Resistant", "resistant", True), ("a ", "a", True), ("a  b", "a b", True), ("A\u00a0B", "a b", True), ("a\u200b", "a", True),
+    ("a", "a", False), ("a_b", "a b", False), ("ab", "a b", False), ("S01", "S1", False), ("", " ", False),
+])
+def test_a_near_miss_is_capitals_and_spaces_only(name, value, near):
+    """Item 610: the names of a legend that are almost a value of the data."""
+    assert near_miss(name, value) is near and near_miss(value, name) is near

@@ -277,7 +277,7 @@ class TestEntryKeysAreIgnoredNotRefused:
         plot = spec()["elements"]["plot"]
         assert set(entry_keys) | set(content_keys) == set(plot["required"]) | set(plot["optional"])
         assert not set(entry_keys) & set(content_keys)
-        assert {"ui_label", "description", "comment", "taxonomy", "plot_engine", "why", "from"} == set(entry_keys)
+        assert {"ui_label", "description", "figure_caption", "figure_remarks", "comment", "taxonomy", "plot_engine", "why", "from"} == set(entry_keys)      # figure_*: D-1961 to D-1963
         assert "title" not in entry_keys and "title" not in content_keys
 
     def test_the_entry_keys_survive_a_round_trip_through_the_normaliser(self):

@@ -1,0 +1,24 @@
+ui_label: "gene family: samples with at least one gene, by host"
+from: genes_by_sample
+steps:
+  # n of a host is taken before any line is left out, so a sample with no gene stays in it. A plasmid replicon is not a resistance gene
+  # and is not counted here; it stays in the table of genes.
+  - action: polars_with_columns
+    named_exprs:
+      samples_of_host: "pl.col('sample_id').n_unique().over('host_animal_common')"
+      hit: "pl.when(pl.col('gene').is_null() | (pl.col('gene_type') == 'plasmid').fill_null(False)).then(None).otherwise(pl.coalesce(pl.col('gene_name_family'), pl.lit('family not stated')))"
+  - action: polars_drop_nulls
+    subset: [hit]
+  - action: polars_unique
+    subset: [sample_id, hit]
+    keep: first
+    maintain_order: true
+  - action: polars_group_by
+    by: [host_animal_common, hit, samples_of_host]
+    maintain_order: true
+    named_aggs:
+      samples_with: "pl.len()"
+  - action: polars_with_columns
+    named_exprs:
+      percent: "pl.col('samples_with') / pl.col('samples_of_host') * 100"
+      shown: "pl.col('samples_with').cast(pl.String) + '/' + pl.col('samples_of_host').cast(pl.String)"

@@ -43,11 +43,11 @@ def building_flow(work: Path) -> dict:
     # the recipe HOME opens, with one advice (S12); the same recipe is edited and exported the same way
     valid_folder = work / "valid" / "recipe"
     valid_folder.mkdir(parents=True)
-    (work / "valid" / "elsewhere").mkdir()
-    (work / "valid" / "elsewhere" / "x.tsv").write_text("sample_id\tvalue\ns1\t1.5\ns2\t2.5\n", encoding="utf-8")
+    (valid_folder / "elsewhere").mkdir()
+    (valid_folder / "elsewhere" / "x.tsv").write_text("sample_id\tvalue\ns1\t1.5\ns2\t2.5\n", encoding="utf-8")
     recipe = minimal_recipe("d")
     valid = quiet(DraftStore(work / "app" / "blueprint").import_recipe,
-                  write_recipe(valid_folder / "d.yaml", recipe, data={next(iter(recipe["data_schemas"])): "../elsewhere/x.tsv"})).session
+                  write_recipe(valid_folder / "d.yaml", recipe, data={next(iter(recipe["data_schemas"])): "elsewhere/x.tsv"})).session
     valid.apply(SetValue(("info", "ui_label"), "A new label"))
     exported = export_for_home(valid.recipe_file, work / "exports", DAY, check=check)
     assert isinstance(exported, Exported), exported

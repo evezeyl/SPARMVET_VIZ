@@ -1,7 +1,7 @@
 """What a written list of categories does with a category it does not hold, drawn once for each case.
 
 The good practice page, the Claude helper and current_limits.md say these three things. A sentence there that is not
-true makes a scientist rely on a warning that does not come.
+true makes a scientist rely on a warning that does not come. On x and y the plot is refused.
 """
 import contextlib
 import io
@@ -34,32 +34,26 @@ def draw(mapping, layers):
     return plot.layers[0].data, said
 
 
-@pytest.mark.parametrize("geom", ["geom_col", "geom_tile", "geom_boxplot", "geom_violin"])
-def test_a_bar_or_a_calculated_shape_is_refused_and_the_category_is_named(geom):
+@pytest.mark.parametrize("geom, more", [("geom_col", {}), ("geom_tile", {}), ("geom_boxplot", {}), ("geom_violin", {}), ("geom_point", {}),
+                                        ("geom_line", {"group": "r"}), ("geom_text", {"label": "r"})])
+def test_on_an_axis_the_plot_is_refused_and_the_category_is_named(geom, more):
     with pytest.raises(Exception) as refusal:
-        draw({"x": "g", "y": "y"}, [(geom, {}), SHORT_AXIS])
+        draw({"x": "g", "y": "y", **more}, [(geom, {}), SHORT_AXIS])
     assert "'c'" in str(refusal.value)
-
-
-@pytest.mark.parametrize("geom, more", [("geom_point", {}), ("geom_line", {"group": "r"}), ("geom_text", {"label": "r"})])
-def test_points_lines_and_text_leave_the_category_out_without_a_word(geom, more):
-    data, said = draw({"x": "g", "y": "y", **more}, [(geom, {}), SHORT_AXIS])
-    assert int(data["x"].notna().sum()) == 4  # the two rows of "c" are not there
-    assert said == []
 
 
 @pytest.mark.parametrize("geom, role", [("geom_point", "color"), ("geom_line", "color"), ("geom_point", "fill"),
                                         ("geom_col", "fill"), ("geom_boxplot", "fill")])
-def test_a_legend_colours_the_category_grey_like_a_missing_value_without_a_word(geom, role):
+def test_a_legend_colours_the_category_grey_like_a_missing_value_and_says_so(geom, role):
     data, said = draw({"x": "g", "y": "y", role: "r"},
                       [(geom, {}), (f"scale_{role}_discrete", {"limits": ["p", "q"]})])
     assert GREY in set(data[role])
-    assert said == []
+    assert any("'r'" in one and "grey" in one for one in said), said
 
 
-@pytest.mark.parametrize("page", ["docs/user_guide/good_practice_recipes.qmd", "config/ui/agents/recipe_agent.md"])
-def test_the_page_and_the_helper_say_the_three_cases(page):
-    text = " ".join((ROOT / page).read_text(encoding="utf-8").split())
-    assert "calculated shapes" in text
-    assert "without a word" in text
+@pytest.mark.parametrize("doc", ["docs/user_guide/good_practice_recipes.qmd", "config/ui/agents/recipe_agent.md"])
+def test_the_page_and_the_helper_say_the_cases(doc):
+    text = " ".join((ROOT / doc).read_text(encoding="utf-8").split())
+    assert "refuse" in text
     assert "grey like a missing value" in text
+    assert "without a word" not in text.split("fix the list of categories")[1].split("Leave room")[0]

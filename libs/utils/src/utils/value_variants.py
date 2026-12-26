@@ -30,8 +30,8 @@ is empty (nothing but invisible characters and spaces) is not grouped, as a miss
 `RULES_VERSION` number; the length of the group id (10 hex characters).
 
 # @deps
-# provides: function:variant_groups, function:similar_pairs, function:differ_only_in_numbers, function:numbers_typing_error, function:numbers_pair_suggested, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
-# consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/utils/src/utils/id_completion.py, libs/utils/tests/test_value_variants.py, libs/utils/tests/test_lookalike_kinds.py
+# provides: function:variant_groups, function:similar_pairs, function:differ_only_in_numbers, function:numbers_typing_error, function:numbers_pair_suggested, function:near_miss, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
+# consumed_by: libs/viz_factory/src/viz_factory/label_pairing.py, libs/test_lab/src/test_lab/cleaning.py, libs/utils/src/utils/id_completion.py, libs/utils/tests/test_value_variants.py, libs/utils/tests/test_lookalike_kinds.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md (6.1), .claude/knowledge/decision_ledger.md (D-1161)
 # @end_deps
 """
@@ -408,6 +408,20 @@ def lookalike_groups(where: Mapping[str, Iterable[Place]], tables: Collection[st
 def section_of(kind: str) -> str:
     """The section of HOME's warning a kind is shown in: Sure, Likely, Possible check, Similar spelling or Excel date."""
     return SECTIONS[kind]
+
+
+# ---- a name that is almost a value (item 610)
+
+_SPACE_RUN = re.compile(" {2,}")
+
+
+def near_miss(name: str, value: str) -> bool:
+    """True when `name` is not `value` and differs from it only in capitals, in spaces at the ends or doubled spaces (and in what cannot be seen: an
+    invisible character, an unusual space, the other Unicode form). The key is the one of the kind `CAPITALS`, with runs of spaces counted as one."""
+    if name == value:
+        return False
+    first, second = (_SPACE_RUN.sub(" ", _capitals_key(v)) for v in (name, value))
+    return bool(first) and first == second
 
 
 # ---- what is shown

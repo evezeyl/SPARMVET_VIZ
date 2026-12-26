@@ -53,7 +53,7 @@ from typing import Any, Callable, Optional
 import polars as pl
 
 from app.blueprint.draft_reader import DraftTableReader
-from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
+from app.shared.build import (rows_of, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
                               explain_tier3_failure, draw_plot, draw_plot_proof, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
                               tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.shared.engines import PlotEngines
@@ -125,10 +125,14 @@ class StepRows:
 @dataclass(frozen=True)
 class Drawn:
     """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it.
-    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have."""
+    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have.
+    `name_advices`: the comparison of the names given to labels and colours with the data (`viz_factory.checked_plot.NameAdvice`, one per scale layer that differs);
+    for the recipe maker only, HOME does not read it."""
     plot_id: str
     figure: Any
     warnings: tuple = ()
+    lines: tuple = ()      # the sentences to write under the figure (a table with no row)
+    name_advices: tuple = ()
 
 
 class _Refused(Exception):
@@ -456,20 +460,24 @@ class PreviewService:
             rows.append((k, tier.actions[k - 1] if k else None, n))
         return StepRows(place, tuple(rows))
 
-    def draw(self, plot_id: str) -> Drawn | PreviewFailed:
-        """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure."""
+    def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Drawn | PreviewFailed:
+        """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure.
+        `before_draw(name, rows)`: called once the plot is built and before it is drawn, with the `ui_label` of the plot entry and the rows of its table (item 657)."""
         with self.reader.look():
-            return self._draw(plot_id)
+            return self._draw(plot_id, before_draw)
 
-    def _draw(self, plot_id: str) -> Drawn | PreviewFailed:
+    def _draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Drawn | PreviewFailed:
         place = Place(plot_id, 1)
         try:
             loaded, keys = self._state()
             place = self.place_of_plot(loaded.raw, plot_id)
             lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
             found: list = []
-            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found)
-            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found))
+            under: list = []
+            names: list = []
+            hook = None if before_draw is None else lambda plot: before_draw(plot_entries(loaded.raw)[plot_id].get("ui_label"), rows_of(plot))
+            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found, lines_to=under, name_advices_to=names, before_draw=hook)
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found), lines=tuple(under), name_advices=tuple(names))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
 

@@ -16,7 +16,7 @@ PROVISIONAL (the builder's words and choices; the owner reads them): the titles 
 of a place above the shown one is listed under that place.
 
 # @deps
-# provides: function:tiers_of, function:recipe_lines, function:file_audit_lines, function:tier_counts, function:place_name, function:tier_value
+# provides: function:tiers_of, function:recipe_lines, function:recipe_groups, function:file_audit_lines, function:tier_counts, function:place_name, function:tier_value
 # consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, audit_steps_of, collection_body, place_parts), libs/utils/src/utils/recipe_graph.py (RecipeGraph), app/modules/place_path.py (path_of, plot_path, place_text), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts)
 # consumed_by: app/handlers/audit_stack.py, app/tests/test_audit_tiers.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0779)
@@ -29,7 +29,9 @@ from typing import Any, List, Optional, Tuple
 from app.modules import place_path
 from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraph
+from utils.recipe_guide import formulas_of
 from utils.recipe_uses import RecipeUses
+from utils.step_texts import Group, step_groups
 from utils.step_words import Known, step_words
 
 
@@ -90,6 +92,13 @@ def recipe_lines(raw: dict, place: str) -> List[str]:
     The recipe's own steps are the steps WITHOUT an audit id (D-1280): an audit step is a plain step of the same list that carries one (`recipe_tiers.is_audit_step`), so the two are told apart by
     the id, never by the list they are in."""
     return _lines(_own_and_audit(raw, place)[0], _facts_of(raw, place)[0])
+
+
+def recipe_groups(raw: dict, place: str) -> List[Tuple[Group, List[Tuple[str, List[str]]]]]:
+    """The recipe's own steps of one place by group (`utils.step_texts`): each group with (line, formulas) of its steps, in order. The lines are those of `recipe_lines`."""
+    steps = _own_and_audit(raw, place)[0]
+    lines = recipe_lines(raw, place)
+    return [(g, [(lines[i], formulas_of(steps[i])) for i in range(g.start, g.end)]) for g in step_groups(steps)]
 
 
 def file_audit_lines(raw: dict, place: str) -> List[str]:

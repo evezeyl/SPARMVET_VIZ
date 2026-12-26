@@ -1,6 +1,16 @@
-# Handoff: active state (last update 2026-12-25, records pass of answers 527 to 639)
+# Handoff: active state (last update 2026-12-26, records after merge 12)
 
-## OPEN STATE 2026-12-25
+## OPEN STATE 2026-12-26 (evening)
+
+The LIVE state is the coordinator's note in `tmpAI/coordinator/` (main checkout): read it first.
+
+- Merge 12 is in `dev` (0d25087a2); merge 11 came with it.
+- Merge 13 (`task/merge-13`, with corrections on `task/merge-13-fixes`) is in its tests; the whole gate runs again on its final head. Then merge to `dev`, then the whole browser list on `dev`.
+- Merge 14 (`task/merge-14`) is being collected.
+- The records after merge 12 are on `task/records-1226`; the records of items 642 to 698 are already in merge 13 and merge 14.
+- Waiting for Eve: questions 124.1 (the form of the decision records), 130 and 131 to 144 (`tmpAI/agent_channel.md`, `FOR_EVE/QUESTIONS.md`). The pattern search screen (`task/pattern-guess`) is held until 130.
+
+## Earlier: open state 2026-12-25 (partly overtaken by the block above)
 
 The LIVE state is the coordinator's note in `tmpAI/coordinator/` (main checkout): read it first.
 

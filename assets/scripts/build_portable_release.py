@@ -550,6 +550,17 @@ def app_version(root: Path = ROOT) -> str:
         return str(tomllib.load(handle)["project"]["version"])
 
 
+def write_connect_version_file(root: Path = ROOT) -> None:
+    """VERSION.txt of a Posit Connect bundle (assets/scripts/bundle_connect.sh): the folder on the server has no git history, so it says its release and commit like a zip does.
+    In a git checkout the app never reads it (app_versions.is_release), so one left by an interrupted run is harmless and is written anew; a VERSION.txt of a folder without git, or of a release build (it names a flavour), is kept."""
+    target = root / "VERSION.txt"
+    if target.exists() and (not (root / ".git").exists() or re.search(r"^flavour: (full|source|container)\s*$", target.read_text(encoding="utf-8", errors="replace"), re.M)):
+        return
+    commit = git_short(root) if (root / ".git").exists() else "nogit"      # never the commit of a repository around the folder
+    write_version_file(root, release=f"sparmvet-connect-{app_version(root)}-{commit}", app_version=app_version(root), git_commit=commit,
+                       python="chosen by Posit Connect", platform="Posit Connect (libraries from requirements-connect.txt)")
+
+
 def find_engine(wanted: Optional[str]) -> str:
     """The program that builds an image: the one asked for, else podman, else docker; a plain error when none is installed."""
     for candidate in ([wanted] if wanted else ["podman", "docker"]):
@@ -565,7 +576,7 @@ def build_image(stage: Path, args: argparse.Namespace, version: str, commit: str
         return stage
     engine = find_engine(args.engine)
     try:
-        subprocess.run([engine, "build", "-t", args.image, "--build-arg", f"APP_VERSION={version}", "--build-arg", f"GIT_COMMIT={commit}", str(stage)], check=True)
+        subprocess.run([engine, "build", "-t", args.image, "--build-arg", f"APP_VERSION={version}", "--build-arg", f"GIT_COMMIT={commit}", "--build-arg", f"IMAGE_REF={args.image_ref or args.image}", str(stage)], check=True)
     except subprocess.CalledProcessError as error:
         raise BuildError(f"`{engine} build` failed (exit {error.returncode}); read its output above. The build context stays in {stage}.") from error
     print(f"built the image {args.image} with {engine}")
@@ -585,6 +596,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--no-precompile", action="store_true", help="do not pre-compile the libraries (a build on another platform cannot)")
     parser.add_argument("--keep-stage", action="store_true", help="keep the work folder (the unzipped release) next to the zip")
     parser.add_argument("--image", default=None, metavar="NAME:TAG", help="container flavour only: build the image with this name and tag (for example sparmvet-demo:0.1.0)")
+    parser.add_argument("--image-ref", default=None, metavar="NAME:TAG", help="container flavour only: the name the image is published under, which its exports record (default: --image)")
     parser.add_argument("--engine", choices=("podman", "docker"), default=None, help="container flavour only: the program that builds the image (default: podman if found, else docker)")
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -638,7 +650,7 @@ def build(args: argparse.Namespace) -> Path:
     chromium_pin = chromium_install.load_pin(ROOT / "release" / chromium_install.PIN_NAME)
     chromium_text = (chromium_install.describe(chromium_pin, target) if args.flavour in ("full", "container")
                      else f"{chromium_install.describe(chromium_pin, 'windows')} or {chromium_install.describe(chromium_pin, 'linux')}, fetched at the first start")
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text, latex=tex_text, browser=chromium_text)
+    write_version_file(stage, release=name, flavour=args.flavour, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text, latex=tex_text, browser=chromium_text)
     refuse_build_machine_paths(stage)
     if args.flavour == "source" or (args.flavour == "full" and target == "windows"):      # the zips a Windows computer unpacks; Linux has no such limit (the pre-compiled files of the Linux Python are longer)
         refuse_long_paths(stage, folder)

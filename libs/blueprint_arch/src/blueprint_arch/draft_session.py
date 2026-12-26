@@ -30,7 +30,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 `recipe/data/` for the data copies, the folder `imported/` for an include that left the recipe's folder, every sentence.
 
 # @deps
-# provides: constant:IMPORT_LIMITS, class:ImportLimits, class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
+# provides: constant:IMPORT_LIMITS, class:ImportLimits, class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, class:EarlierRecipes, class:GuideRead, constant:SCAFFOLD_PREFIX, constant:SESSION_FORMAT
 # consumes: libs/utils/src/utils/links.py (files_below), libs/utils/src/utils/zip_check.py, libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py, app/blueprint/preview_service.py, app/blueprint/helper_proposal.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
@@ -45,6 +45,8 @@ import posixpath
 import re
 import secrets
 import shutil
+import tempfile
+import time
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -63,7 +65,7 @@ from utils.recipe_check import RECIPE_ID_FORM, spec
 from utils import recipe_branch, zip_check
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
-from utils.recipe_guide import find_guide, guide_name, read_guide
+from utils.recipe_guide import find_guide, guide_file_of, guide_name, read_guide
 from utils.recipe_loader import RecipeReadCache, load_recipe
 from utils.strict_yaml import dump_plain, load_strict
 from utils.timestamps import now_iso
@@ -73,6 +75,8 @@ CARD = "session.yaml"
 RECIPE_DIR = "recipe"
 JOURNAL_DIR = "journal"
 PREVIEW_DIR = "preview"
+EARLIER_CHANGES_READ = 200        # PROVISIONAL: the list "these texts still say ..." compares this many of the newest changes
+EARLIER_SECONDS = 5.0             # PROVISIONAL: after this time no further earlier state is read for the first time (it is at the next change)
 DATA_DIR = "data"                 # inside recipe/: the example-data file names `data/<file>` (D-1148)
 STATES_DIR = "read-states"                # in the session folder: earlier states of the recipe already read (a copy that only saves time)
 OUTSIDE_DIR = "imported"          # inside recipe/: a file the original included from outside its folder
@@ -81,11 +85,21 @@ _KEPT_TEXT = re.compile(r"journal/texts/[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
+class EarlierRecipes:
+    """The earlier states of a draft: `original` before its first change (None when there is no change or it does not read), `states` before each of the `compared` newest of its `changes`."""
+    original: Optional[dict]
+    states: Tuple[dict, ...]
+    compared: int
+    changes: int
+
+
+@dataclass(frozen=True)
 class ImportLimits:
     """How large a session file may be before it is refused. The caller may hand in its own numbers."""
     max_zip_bytes: int
     max_unpacked_bytes: int
     max_members: int
+    max_changes: int = 10_000           # changes in its edit history; PROVISIONAL, far above what editing by hand makes
 
 
 # PROVISIONAL: the two sizes are the ones HOME's import starts with (D-0972, D-0973); the count is the builder's
@@ -135,6 +149,18 @@ class OutsideIncludes(SessionRefused):
         listed = "; ".join(f"{name} (read at {where})" for name, where in files)
         super().__init__(f"The recipe includes {len(files)} file(s) outside its own folder: {listed}. They cannot be copied at the same place. "
                          "Import again and choose to copy them into the draft (each include line then reads the copy), or cancel. Nothing was written.")
+
+
+SCAFFOLD_PREFIX = "bp_scaffold_"      # the scratch folder a new recipe is written in before it is imported: it is gone after, so it is not a place to read from
+
+
+@dataclass(frozen=True)
+class GuideRead:
+    """What "read the guide again" did. `outcome`: "read" (the draft's copy is now the file's text), "same" (the file reads as the copy), "gone" (no guide file is there)
+    or "problem" (there is one that cannot be used; `problem` says why). In the last two the draft keeps its copy. `file`: the guide file that was looked for."""
+    outcome: str
+    file: Path
+    problem: str = ""
 
 
 @dataclass(frozen=True)
@@ -252,6 +278,42 @@ class DraftSession:
         """The cache of the included files read (its counters say how many were parsed and how many reused)."""
         return self._cache
 
+    def recipe_origin(self) -> Optional[Path]:
+        """The recipe file on this computer that this draft was imported from, as the app recorded it in the card. None when there is none: a new recipe, or a draft from a
+        session file (the path of the computer it came from is never taken in, `import_session`)."""
+        came = self.card.get("imported_from")
+        written = came.get("path") if isinstance(came, dict) else None
+        if not isinstance(written, str) or not os.path.isabs(written):
+            return None
+        origin = Path(written)
+        if origin.name != f"{self.recipe_id}.yaml":
+            return None
+        if origin.is_relative_to(tempfile.gettempdir()) and any(part.startswith(SCAFFOLD_PREFIX) for part in origin.parts):
+            return None                 # a new recipe made before the card left the scratch path out
+        return origin
+
+    def guide_origin(self) -> Optional[Path]:
+        """The guide file beside the recipe file this draft was imported from (there or not), None when the draft has no such place."""
+        origin = self.recipe_origin()
+        return None if origin is None else find_guide(origin) or guide_file_of(origin)
+
+    def reread_guide(self) -> GuideRead:
+        """Replace the draft's copy of the guide by the guide as it is now where the recipe came from: found, read and limited as at the import. Only the draft's copy is
+        written; nothing is written where it is read."""
+        file = self.guide_origin()
+        if file is None:
+            raise SessionRefused("This draft records no place on this computer to read the guide from. Nothing was changed.")
+        guide = read_guide(find_guide(self.recipe_origin()))
+        if guide is None:
+            return GuideRead("gone", file)
+        if guide.problem:
+            return GuideRead("problem", file, guide.problem)
+        copy = self.recipe_folder / guide_name(self.recipe_id)
+        if copy.is_file() and copy.read_bytes() == guide.data:
+            return GuideRead("same", file)
+        _write_atomic(copy, guide.data)
+        return GuideRead("read", file)
+
     def recipe(self) -> Tuple[Optional[dict], list]:
         """The recipe as it reads now (a dictionary, or None when the main file does not read) and the problems of reading it.
         Derived from the text; an include may not leave the recipe's folder (T11 names it)."""
@@ -367,42 +429,89 @@ class DraftSession:
         except (OSError, TypeError, ValueError, RecursionError):
             return                  # the copy only saves time
 
-    def earlier_recipes(self) -> List[dict]:
-        """The recipe as it read before each change in force, oldest first, rebuilt from the texts the journal kept. An earlier state never changes, so each is read once and kept, in memory
-        and in the session's folder `read-states` (never exported): a new change costs one read, also after the session was closed. The files are rebuilt in a folder of its own inside the session, removed at once; a state that does not read without a problem is left out. The list
-        "these texts still say ..." compares them with the recipe as it is now. A damaged journal raises `EditRefused`."""
+    def earlier(self) -> "EarlierRecipes":
+        """The recipe as it read before each of the newest changes in force, oldest first, rebuilt from the texts the journal kept. The list "these texts still say ..." compares them with the
+        recipe as it is now.
+
+        At most `EARLIER_CHANGES_READ` changes are compared, and no state is read for the first time after `EARLIER_SECONDS` (one is always read, so that the next call goes further):
+        `compared` says how many newest changes it was. A state is known by the content of the recipe's files, so equal texts are one state, read once and kept in memory and in the
+        session's folder `read-states` (never exported). The files are rebuilt in a folder of its own inside the session, removed at once; a state that does not read without a problem is left
+        out. A damaged journal raises `EditRefused`."""
         changes = self.journal.changes()
-        running, keys = hashlib.sha256(), []
-        for change in changes:            # a state is fixed by the changes up to and including the one that follows it
-            running.update(json.dumps([change["n"], change["time"], change["files"]], sort_keys=True).encode("utf-8"))
-            keys.append(running.hexdigest())
-        for key in keys:
-            if key not in self._states:
-                held = self._kept_state(key)
-                if held is not None:
-                    self._states[key] = held
-        missing = [i for i, key in enumerate(keys) if key not in self._states]
-        if missing:
-            made = self.folder / "earlier-states"          # always the same path, so that the read cache knows the unchanged files again
-            shutil.rmtree(made, ignore_errors=True)
-            try:
-                shutil.copytree(self.recipe_folder, made, ignore=lambda folder, names: [DATA_DIR] if Path(folder) == self.recipe_folder else [])
-                main = made / self.recipe_file.relative_to(self.recipe_folder)
-                for number in range(len(changes) - 1, missing[0] - 1, -1):
-                    for rel, (before, _) in changes[number]["files"].items():
-                        target = made / rel
-                        if before is None:
-                            target.unlink(missing_ok=True)
-                        else:
-                            target.parent.mkdir(parents=True, exist_ok=True)
-                            target.write_bytes(self.journal.kept_text(before))
-                    if keys[number] not in self._states:
-                        recipe, problems = load_recipe(main, include_root=made, cache=self._states_cache)
-                        self._states[keys[number]] = recipe if isinstance(recipe, dict) and not problems else None
-                        self._keep_state(keys[number], self._states[keys[number]])
-            finally:
+        total = len(changes)
+        if not total:
+            return EarlierRecipes(None, (), 0, 0)
+        first = max(0, total - EARLIER_CHANGES_READ)
+        now = {rel: _sha(path.read_bytes()) for rel, path in self._text_files()}
+        keys: Dict[int, str] = {}                       # change number (from 0) -> the state before it
+        for number in range(total - 1, -1, -1):
+            for rel, (before, _) in changes[number]["files"].items():
+                if rel.endswith(".md"):
+                    continue
+                if before is None:
+                    now.pop(rel, None)
+                else:
+                    now[rel] = before
+            if number >= first or number == 0:
+                keys[number] = _sha(json.dumps(sorted(now.items())).encode("utf-8"))
+        for key in set(keys.values()) - set(self._states):
+            held = self._kept_state(key)
+            if held is not None:
+                self._states[key] = held
+        made = self.folder / "earlier-states"          # always the same path, so that the read cache knows the unchanged files again
+        deadline = time.monotonic() + EARLIER_SECONDS
+        applied = total                                # the folder `made` holds the recipe as it was before the change of this number
+        read = 0
+
+        def load(number: int) -> None:
+            nonlocal applied, read
+            if applied == total:
                 shutil.rmtree(made, ignore_errors=True)
-        return [self._states[key] for key in keys if self._states[key] is not None]
+                shutil.copytree(self.recipe_folder, made, ignore=lambda folder, names: [DATA_DIR] if Path(folder) == self.recipe_folder else [])
+            while applied > number:
+                applied -= 1
+                for rel, (before, _) in changes[applied]["files"].items():
+                    target = made / rel
+                    if before is None:
+                        target.unlink(missing_ok=True)
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(self.journal.kept_text(before))
+            recipe, problems = load_recipe(made / self.recipe_file.relative_to(self.recipe_folder), include_root=made, cache=self._states_cache)
+            self._states[keys[number]] = recipe if isinstance(recipe, dict) and not problems else None
+            self._keep_state(keys[number], self._states[keys[number]])
+            read += 1
+
+        oldest = total                                 # the oldest change that is compared
+        try:
+            for number in range(total - 1, first - 1, -1):
+                if keys[number] not in self._states:
+                    if read and time.monotonic() >= deadline:
+                        break
+                    load(number)
+                oldest = number
+            if keys[0] not in self._states:
+                load(0)
+        finally:
+            shutil.rmtree(made, ignore_errors=True)
+        self._drop_kept_states(set(keys.values()))
+        states = tuple(self._states[keys[n]] for n in range(oldest, total) if self._states[keys[n]] is not None)
+        return EarlierRecipes(self._states[keys[0]], states, total - oldest, total)
+
+    def _text_files(self) -> List[Tuple[str, Path]]:
+        """(name, path) of the files a recipe can be read from: every file of its folder but its data and its guide."""
+        found = []
+        for path in self.recipe_folder.rglob("*"):
+            rel = path.relative_to(self.recipe_folder)
+            if rel.parts[0] != DATA_DIR and path.suffix != ".md" and path.is_file():
+                found.append((rel.as_posix(), path))
+        return found
+
+    def _drop_kept_states(self, wanted: set) -> None:
+        """A kept state that no compared change leads to is removed, so that the folder does not grow with the history."""
+        for path in (self.folder / STATES_DIR).glob("*.json"):
+            if path.stem not in wanted:
+                path.unlink(missing_ok=True)
 
     def changes(self) -> List[dict]:
         return self.journal.changes()
@@ -541,9 +650,11 @@ class DraftStore:
         imported from is not touched. The question to the user (with the session's name) is the screen's."""
         shutil.rmtree(self._folder(session_id))
 
-    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False, data_folders: Sequence[Path] = ()) -> ImportResult:
+    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False, data_folders: Sequence[Path] = (),
+                      record_origin: bool = True) -> ImportResult:
         """A new session with a copy of the recipe file `source` and of every file it includes, at the same relative paths, and
         of its guide, its example-data file and the data files it lists (design 6.3). Nothing is ever written next to `source`.
+        `record_origin=False`: `source` is a scratch file of the app (a new recipe), so the card records nothing about it.
 
         An include that leaves the recipe's folder is refused (`OutsideIncludes`, nothing written) unless `copy_outside`: the file
         is then copied into `imported/` of the draft and the include line reads the copy (each such line is told in the notes;
@@ -594,7 +705,8 @@ class DraftStore:
             notes += self._copy_guide(source, recipe_id, recipe_folder)
             notes += self._copy_example_data(source, recipe_id, recipe_folder, data_folders)
             card = self._card(sid, (name or recipe_id).strip() or recipe_id, recipe_id)
-            card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
+            if record_origin:
+                card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
             return ImportResult(self._finish(tmp, card), tuple(notes))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -790,9 +902,12 @@ class DraftStore:
                         notes.append(f"The file {rel} is listed by the session but is not in the session file.")
                 recipe_folder = tmp / RECIPE_DIR
                 try:
-                    Journal(recipe_folder, tmp / JOURNAL_DIR).check(texts=True)
+                    events = Journal(recipe_folder, tmp / JOURNAL_DIR).check(texts=True)
                 except EditRefused as error:
                     raise refused(f"its edit history cannot be used. {error.reason.replace(' Nothing was changed.', '')}")
+                made_changes = sum(1 for e in events if e["event"] == "change")
+                if made_changes > limits.max_changes:
+                    raise refused(f"its edit history holds {made_changes} changes; at most {limits.max_changes} are accepted")
                 try:
                     outside = _outside_include(tmp)
                 except _Unchecked as unread:

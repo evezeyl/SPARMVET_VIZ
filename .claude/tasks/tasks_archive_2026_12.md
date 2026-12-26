@@ -889,3 +889,23 @@ Done tasks checked against code and records on 2026-12-24; item text unchanged, 
   - **Closed 2026-12-24:** `app/tests/test_no_decision_numbers_in_user_text.py`, `test_no_decision_numbers_in_user_words.py` (04164e311).
 - [x] **HOME-425-PICTURES** `[Eve]` (425 d and e, not decided): she judges the note about the removed sample and the 'shown' mark on the lineage map.
   - **Closed 2026-12-24:** answered by item 427 (D-1841): the map is good; the note is improved after the merge.
+
+## Closed 2026-12-26 (merge 12)
+
+- [x] **RIGHT-PANEL-578-584**: (578, 581 to 584, 637, 638, 643, 648, 653) built and merged (19564fa1c: 5767b47ee, b1b54a5b7, 704462408, b6f4c0200, 0c8b6b988, 41cf6fe66): one box per tier with folds, the first box 'T1: <table>', no separate top box of row conditions, 'No audit step yet', the recipe's `entity` word. Open rest: RIGHT-PANEL-WISHES-CHECK.
+  - **Closed 2026-12-26:** built and merged with merge 12 (0d25087a2).
+- [x] **NEW-SESSION-AND-GUIDE-TAB-633** `[sonnet/medium]`: (633, 634, 636) built with merge 12 (a83024071, 86d84b336, ecfa2bdcd). Left: 'Start a new session' also in the Session panel while a session is open (679, TWO-TABS-665-679); button 'Read the guide again' in BLUEPRINT (678, GUIDE-RELOAD-678).
+  - **Closed 2026-12-26:** built and merged with merge 12 (0d25087a2).
+- [x] **FORMULA-WRITTEN-AS-TEXT** `[sonnet/medium]`: (660, brief `silent_steps_660.md`) built and merged (5c987b801: 18c485331, 9c09df73d, 303d00cd4): a formula as text, or a value of another type than the column, is refused by the check and at run; BLUEPRINT names the step and it is corrected there. Open rest: WHOLE-STEP-PROBLEM-IN-FORM.
+  - **Closed 2026-12-26:** built and merged with merge 12 (0d25087a2).
+- [x] **DEMO-ANSWERS-528-532** `[sonnet/high]`: (528, 529, 531, 532, 629, 642; brief `demo_answers_528_532.md`) with DEMO-FIGURES-483-518, on task/demo-data. Merge (642) after the guide says that its counts come from the demo data; she reviews the guide before the next deployment (it may be too long).
+  - Also still holds: merged only after the fault of 628 is fixed (D-2044) and with Eve's yes.
+  - **Closed 2026-12-26:** merged with merge 12 (task/demo-data); her review of the guide is DEMO-GUIDE-REVIEW-642.
+- [x] **DEMO-FIGURES-483-518** `[sonnet/medium]` (483, 486, 492, 499, 500, 513, 514, 518; D-1900, D-1901, D-1907, D-1914, D-1915, D-1928, D-1929, D-1933): the new demo figures, the count named predicted multidrug resistance, the disinfectant plot, the guide and the white-cell words. Built on task/demo-data, not merged. The penicillin and cephalosporin check against the standard (492) is reported before any change. Merge (642) with the guide clarification; 'entity' word (643, 653); the demo recipe gets the `entity` section if its things are samples.
+  - **Closed 2026-12-26:** merged with merge 12 (task/demo-data).
+- [x] **BLUEPRINT-FORMS-464** `[sonnet/high]` (464, D-1878): the forms offer what is needed to write a recipe. Brief `tmpAI/briefs/blueprint_forms_464.md`.
+  - **Stage 1 BUILT 2026-12-26** (branch `task/blueprint-forms`, not merged): columns before each step, typed values, the whole map for chained joins (605, 606), "See why" draws the figures (624). Stage 2 (the missing forms) built the same day on the same branch: field keys and new fields, source, completion, engine, join from and labels, mapping, layers, Gallery axes, absent sections. No form yet for the Gallery submission keys and some plot keys (`current_limits.md`).
+  - **Closed 2026-12-26:** both stages merged with merge 12 (079eb6e13, 3373de8b3); what has no form is in `current_limits.md`; two windows on one recipe: TWO-BLUEPRINT-WINDOWS.
+- [x] **FILE-CLEAN-UP-586** `[sonnet/medium]`: (551, 586, 587, 589, 627, 644; brief `cleanup_586_589.md`) the archive folder and the old check reports are deleted with merge 12 (e7b685d86: 407199bec, 61d41e20d). Left: line 64 of CLAUDE.md after the folder is gone from dev (644); finished studies: OLD-STUDIES-CLEAN.
+  - The order of item 627 holds.
+  - **Closed 2026-12-26:** done with merge 12 (e7b685d86); line 64 of CLAUDE.md is CLAUDE-MD-ARCHIVE-LINE-644.
