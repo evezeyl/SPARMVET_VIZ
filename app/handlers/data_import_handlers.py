@@ -77,7 +77,8 @@ def define_data_import_server(input, output, session, *,
                               session_manager=None,
                               update_report=None,
                               recipe_run_version=None,
-                              areas_epoch=None):
+                              areas_epoch=None,
+                              home_visits=None):
     """Register the Data Import panel render handler.
 
     Parameters
@@ -229,11 +230,17 @@ def define_data_import_server(input, output, session, *,
 
     # ── Assignment table (dynamic — reacts to uploads and validation state) ──
 
+    # HOME comes back as it was (HOME-RETURN-STATE, D-0938): the table picked for a waiting file and not applied is a choice only the browser holds. It is taken up again on a
+    # return only, and only for the list that was on the page (the same files in the same places, for the same recipe)
+    _drawn_waiting: dict = {}
+
     @output
     @render.ui
     def data_import_assignment_ui():
         pending = _import_pending.get()
+        visits = home_visits() if home_visits else 0
         if not pending:
+            _drawn_waiting.clear()
             return ui.div()
 
         active_cfg()  # subscribe to recipe switches
@@ -243,11 +250,18 @@ def define_data_import_server(input, output, session, *,
         schemas = orchestrator.dataset_schemas(recipe_id) if recipe_id else {}
         ds_ids = _offered_tables(schemas)
         ds_choices = {d: d for d in ds_ids}
+        waiting = (recipe_id, tuple((e["name"], e.get("tmp_path")) for e in pending))
+        returned = _drawn_waiting.get("visits") not in (None, visits) and _drawn_waiting.get("waiting") == waiting
+        _drawn_waiting.update(visits=visits, waiting=waiting)
 
         rows = []
         for i, entry in enumerate(pending):
             fname = entry["name"]
             error = entry.get("error", "")
+            picked = entry.get("ds_id", "")
+            if returned:
+                with reactive.isolate():
+                    picked = safe_input(input, f"data_import_assign_{i}", picked)
             rows.append(
                 ui.div(
                     ui.div(
@@ -255,7 +269,7 @@ def define_data_import_server(input, output, session, *,
                         ui.input_select(
                             f"data_import_assign_{i}", label=None,
                             choices={"": "— select dataset —", **ds_choices},
-                            selected=entry.get("ds_id", "") if entry.get("ds_id", "") in ds_choices else "",
+                            selected=picked if picked in ds_choices else "",
                         ),
                         import_error_block(error) if error else ui.div(),
                         class_="flex-grow-1",

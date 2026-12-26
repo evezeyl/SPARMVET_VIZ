@@ -44,6 +44,7 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "filter_op_ui",
     "filter_value_ui",
     "filter_na_ui",
+    "data_import_assignment_ui",
     "audit_nodes_tier3",
     "trial_entry_ui",
 )
