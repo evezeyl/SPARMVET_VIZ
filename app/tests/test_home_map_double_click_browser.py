@@ -57,6 +57,13 @@ def _enter_audit(page: Page) -> None:
     _open_panel(page)
     _clear_choice(page)
     wait_shiny(page)
+    _zoom_out(page)
+
+
+def _zoom_out(page: Page) -> None:
+    """The demo's map is taller than its box: a dot below the box is out of the view (nothing covers it). As a person does, zoom out until the dots of these tests are in view."""
+    for _ in range(2):
+        page.locator("#lineage_root .spv-lin-zoom[aria-label^='Zoom out']").click()
 
 
 def _settle(page: Page) -> None:

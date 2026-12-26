@@ -162,9 +162,10 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     reason_box(page).press("Tab")
     expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
     page.locator(ADD).first.click()                                                     # ONE place
-    wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=30_000)
+    # the line stays some seconds and the page can compute longer than that: it is read BEFORE waiting for the quiet page (as in `browser_view.add_to_pipeline`)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
     expect(page.locator("#shiny-notification-panel")).to_contain_text("recomputed on the new state", timeout=30_000)
+    wait_shiny(page, 60_000)
     expect(entry).to_contain_text("written at 1 of 2 places")
     expect(page.locator(ADD), "the other place is still pending").to_have_count(1, timeout=15_000)
     assert reason_box(page).count() == 0 and REASON in entry.inner_text(), "the reason is locked: the same at every place"

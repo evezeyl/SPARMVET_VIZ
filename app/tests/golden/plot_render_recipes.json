@@ -2972,6 +2972,7 @@
        "name": "plotnine_geom_text",
        "params": {
         "color": "white",
+        "na_rm": true,
         "size": 7
        }
       },
@@ -3195,6 +3196,7 @@
        "name": "plotnine_geom_text",
        "params": {
         "color": "white",
+        "na_rm": true,
         "size": 7
        }
       },
