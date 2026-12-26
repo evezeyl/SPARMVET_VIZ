@@ -252,7 +252,8 @@ def define_server(input, output, session, *,
     @reactive.event(input.audit_incomplete_open)
     def _remember_open_place_list():
         told = input.audit_incomplete_open()
-        (_open_place_lists.add if told.get("open") else _open_place_lists.discard)(told.get("key"))
+        if isinstance(told, dict) and told.get("key"):      # the value comes from the page: anything else says nothing
+            (_open_place_lists.add if told.get("open") else _open_place_lists.discard)(told["key"])
 
     @reactive.effect
     @reactive.event(input.audit_fold)
