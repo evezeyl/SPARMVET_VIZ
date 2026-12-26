@@ -20,9 +20,9 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence, function:path_warning, function:path_keys, function:file_paths, function:offer_box
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
-# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
+# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_paths.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
 # @end_deps
 """
@@ -30,14 +30,17 @@ from __future__ import annotations
 
 import asyncio
 import difflib
+import hashlib
+import json
 import re
 import shutil
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Sequence, Tuple
 
 from shiny import reactive, render, ui
+from shiny.types import SilentException
 
 from app.blueprint.check_service import BuildReport, CheckService
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
@@ -45,7 +48,9 @@ from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder,
 from app.blueprint.helper_adapters import AskFailed
 from app.blueprint.helper_contact import MAX_SEARCHED, redact
 from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
-from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
+from app.blueprint.helper_request import (DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data,
+                                          problem_paths, recipe_files_text,
+                                          recipe_paths, row_paths, talk_paths)
 from app.blueprint.settings import ScreenHooks
 from app.blueprint.typed_values import TextDrafts, resend_after_redraw
 from utils.recipe_edit import Change, EditRefused
@@ -99,6 +104,35 @@ def unread_sentence(session: Any) -> str:
         said.append(f"The contact of the recipe is longer than {MAX_SEARCHED} characters, so the app does not search it: it is not sent, and of each problem "
                     "of the check only its kind and line are sent. Shorten the contact under Info card.")
     return " ".join(said)
+
+
+def file_paths(session: Any) -> List[Tuple[str, str]]:
+    """The paths the parts of a request that are read from the draft hold: the recipe text and the problems of the check."""
+    return recipe_paths(session) + problem_paths(session)
+
+
+def offer_box(held: Any, ident: Callable[[str], str]) -> Any:
+    """The question about rows: the rows that would be sent, the warnings and the two buttons."""
+    return ui.div(ui.div(held.question, id=ident("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
+                  ui.div(DATA_WARNING, class_="spv-bp-warn", id=ident("helper_warning")),
+                  path_warning(row_paths(held.text), ident("helper_row_paths")),
+                  ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
+                  ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared")
+
+
+def path_keys(found: Sequence[Tuple[str, str]]) -> List[str]:
+    """One key for each path named: what the page reports back once the warning stands on it (no text of the person goes into the script)."""
+    return list(dict.fromkeys(hashlib.sha256(path.encode("utf-8", "replace")).hexdigest() for path, _ in found))
+
+
+def path_warning(found: Sequence[Tuple[str, str]], tag: str) -> Any:
+    """The warning that the text to be sent holds paths, each named with its place; None when there is none (item 598, words PROVISIONAL)."""
+    if not found:
+        return None
+    return ui.div(ui.div("The text to be sent holds a path to a folder. It is sent as written, and a folder name can hold the name of a person. "
+                         "Change the text first if it should not be sent. Each is shown from its start to the closing quote or the end of the line, "
+                         "so more than the path may be shown."),
+                  ui.tags.ul([ui.tags.li(ui.tags.code(path), f" ({where})") for path, where in found]), class_="spv-bp-warn", id=tag)
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:
@@ -345,7 +379,40 @@ class HelperPanel:
                           ui.div(unread, class_="spv-bp-warn", id=hooks_id("helper_unread")) if unread else None,
                           ui.input_text_area("helper_message", "What do you want Claude to help with?", value=typed, rows=3, width="100%",
                                              placeholder="for example: keep only the rows with score at least 90"),
+                          ui.output_ui("helper_paths"),
                           ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"), class_="spv-bp-askbox")
+
+        # Paths are named above Ask (item 598), apart from the box, so that typing does not draw the box again.
+        seen_paths: set = set()                      # the keys of the paths the page has reported as shown
+
+        @reactive.effect
+        def _paths_seen():
+            seen_paths.update(input.helper_paths_seen() or ())
+
+        @reactive.calc
+        def _file_paths():
+            hooks.rev.get()
+            m = hooks.model()
+            return [] if m is None else file_paths(m.session)
+
+        def _sent_paths(m: Any, message: str) -> list:
+            return _file_paths() + talk_paths(m.session, message, convo.get() if owner.get() is m.session else ())
+
+        @render.ui
+        def helper_paths():
+            hooks.rev.get()
+            m = hooks.model()
+            if not deployment.enabled or not state().usable or m is None:
+                return None
+            try:
+                message = input.helper_message()
+            except SilentException:                  # the box has not reported yet
+                message = ""
+            found = _sent_paths(m, (message or "").strip())
+            if not found:
+                return None
+            report = f"Shiny.setInputValue({json.dumps(hooks_id('helper_paths_seen'))}, {json.dumps(path_keys(found))});"
+            return ui.div(path_warning(found, hooks_id("helper_path_warning")), ui.tags.script(ui.HTML(report)))
 
         @reactive.extended_task
         async def ask_task(adapter, request):
@@ -382,6 +449,13 @@ class HelperPanel:
             if not message:
                 note("Write what you want help with first. Nothing was sent.")
                 return
+            m = hooks.model()
+            if m is not None:                        # a path the page has not shown yet: show it first, the next press sends (item 598)
+                if input.helper_paths_seen.is_set():
+                    seen_paths.update(input.helper_paths_seen() or ())
+                if any(key not in seen_paths for key in path_keys(_sent_paths(m, message))):
+                    note("Nothing was sent yet: the text holds a path, named above Ask Claude. Press Ask Claude again to send it as written.")
+                    return
             start(message)
 
         @reactive.effect
@@ -507,11 +581,7 @@ class HelperPanel:
                 for turn in convo.get():
                     parts.append(ui.div(ui.span("You: " if turn.role == "person" else "Claude: ", class_="spv-bp-h"), ui.span(turn.text), class_="spv-bp-helper-turn"))
                 if offer.get() is not None:
-                    held = offer.get()
-                    parts.append(ui.div(ui.div(held.question, id=hooks_id("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
-                                        ui.div(DATA_WARNING, class_="spv-bp-warn", id=hooks_id("helper_warning")),
-                                        ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
-                                        ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared"))
+                    parts.append(offer_box(offer.get(), hooks_id))
                 p = pending.get()
                 if p is not None and p["session"] is m.session:
                     parts.append(_proposal_box(p))

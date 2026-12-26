@@ -44,12 +44,12 @@ def _requests(folder: Path) -> list:
     return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
 
 
-def _new_recipe(browser, url: str, tmp_path_factory, name: str) -> Page:
+def _new_recipe(browser, url: str, tmp_path_factory, name: str, table: str = "") -> Page:
     page = browser.new_page()
     page.goto(url)
     page.wait_for_selector("#bp-start_new")
     data = tmp_path_factory.mktemp("bphelper") / "isolates.tsv"
-    data.write_text(ISOLATES, encoding="utf-8")
+    data.write_text(table or ISOLATES, encoding="utf-8")
     page.click("#bp-start_new")
     _wait(page)
     page.fill("#bp-new_id", name)
@@ -339,3 +339,65 @@ def test_the_question_box_keeps_what_is_typed_when_it_is_drawn_again(helper: Pag
     page.locator(".spv-bp-node:has-text('Fields')").first.click()
     _wait(page)
     expect(page.locator("#bp-helper_message")).to_have_value("")
+
+
+def _claude_on(page: Page) -> None:
+    _claude(page)
+    page.locator("#bp-helper_on").check()      # the test before may have switched it off (module fixture)
+    _wait(page)
+    if page.locator("#bp-helper_backend").input_value() == "":             # run alone, nothing is chosen yet
+        page.select_option("#bp-helper_backend", "claude_api")
+        _wait(page)
+
+
+def test_a_path_pasted_and_asked_at_once_is_named_first_and_sent_by_the_next_press(helper: Page):
+    page = helper
+    _claude_on(page)
+    warning = page.locator("#bp-helper_path_warning")
+    expect(warning).to_have_count(0)
+    before = len(_requests(page.folder))
+    typed = "nothing, about /srv/Kari Nordmann"
+    page.fill("#bp-helper_message", typed)
+    page.click("#bp-helper_ask")                                            # at once: the warning is not on the page yet
+    _wait(page)
+    expect(warning).to_contain_text("/srv/Kari Nordmann (in your message)")
+    expect(page.locator("#bp-helper_note")).to_contain_text("Nothing was sent yet")
+    assert len(_requests(page.folder)) == before
+    assert warning.bounding_box()["y"] < page.locator("#bp-helper_ask").bounding_box()["y"]
+    page.click("#bp-helper_ask")
+    _wait(page)
+    assert len(_requests(page.folder)) == before + 1 and "/srv/Kari Nordmann" in _requests(page.folder)[-1]["user_text"]
+    expect(warning).to_contain_text("in the conversation, in your words")
+    _ask(page, "nothing more")                                              # the paths have been shown: one press sends
+    assert len(_requests(page.folder)) == before + 2
+
+
+def test_a_path_that_was_seen_before_ask_is_sent_by_one_press(helper: Page):
+    page = helper
+    _claude_on(page)
+    before = len(_requests(page.folder))
+    page.fill("#bp-helper_message", "nothing, about /srv/Seen Before")
+    expect(page.locator("#bp-helper_path_warning")).to_contain_text("/srv/Seen Before (in your message)")
+    expect(page.locator("#bp-helper_message")).to_be_focused()              # the box is not drawn again while typing
+    page.click("#bp-helper_ask")
+    _wait(page)
+    assert len(_requests(page.folder)) == before + 1
+
+
+def test_paths_in_the_recipe_and_in_offered_rows_are_named(browser, tmp_path_factory):
+    folder, generator, proc = _run("both")
+    try:
+        rows = "isolate\tpicked\tweight\tcode\n" + "".join(f"{i:03d}\t2024-01-02\t1.5\t/srv/Kari Rows/{i}\n" for i in range(1, 6))
+        page = _new_recipe(browser, proc.url, tmp_path_factory, "paths", rows)
+        recipe = next(folder.rglob("paths.yaml"))
+        recipe.write_text(recipe.read_text(encoding="utf-8") + "# made from /srv/Kari Recipe\n", encoding="utf-8")
+        _claude_on(page)
+        expect(page.locator("#bp-helper_path_warning")).to_contain_text("/srv/Kari Recipe (in the recipe, file paths.yaml line")
+        page.fill("#bp-helper_message", "show me data")
+        expect(page.locator("#bp-helper_path_warning")).to_contain_text("Kari Recipe")
+        _ask(page, "show me data")
+        expect(page.locator("#bp-helper_row_paths")).to_contain_text("/srv/Kari Rows/1", timeout=20000)
+        expect(page.locator("#bp-helper_row_paths")).to_contain_text("in these rows, line")
+        page.close()
+    finally:
+        generator.close()

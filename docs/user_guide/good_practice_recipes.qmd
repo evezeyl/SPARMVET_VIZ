@@ -148,6 +148,17 @@ They break the lineage, or make it uncertain. What the code and the decisions na
 
 ## Axes
 
+An axis that counts things (isolates, samples, genes) shows whole numbers, for any number of them: there is no half an isolate. Write it on that axis, as the cgMLST recipe does; `expand` keeps the bars standing on 0:
+
+```yaml
+layers:
+  - name: plotnine_geom_bar
+  - name: modif_scale_y_continuous
+    params:
+      breaks_integer: true
+      expand: [0, 0, 0.05, 0]
+```
+
 Leave the limits of a number axis out of the recipe, so that the axis follows the data. New data can go past a limit that fitted the old data. The app then refuses the plot when it would be false:
 
 - a bar is lost: a missing bar reads as zero;
