@@ -281,6 +281,21 @@ def test_layers_are_added_ordered_given_arguments_and_removed(model):
     assert isinstance(model.remove_layer(sel, 99), Refused)
 
 
+@pytest.mark.parametrize("typed", ["abc", "'0.5'", "true"])
+def test_an_argument_that_takes_a_number_says_when_it_holds_none(model, typed):
+    sel = _the_plot(model)
+    model.add_layer(sel, "plotnine_geom_point")
+    n = len(model.layers_of(sel)) - 1
+    part = _part(model, sel, "layer", layer=n)
+    assert not any(row.problems for row in part.rows)
+    assert isinstance(model.save_part(part, _got(part, **{"arg.alpha": typed})), Done)          # never blocked: it is written, and said
+    said = next(row for row in _part(model, sel, "layer", layer=n).rows if row.name == "arg.alpha").problems
+    assert any("not a number" in problem for problem in said), said
+    part = _part(model, sel, "layer", layer=n)
+    model.save_part(part, _got(part, **{"arg.alpha": "0.5"}))
+    assert not next(row for row in _part(model, sel, "layer", layer=n).rows if row.name == "arg.alpha").problems
+
+
 def test_the_gallery_axes_are_offered_for_a_gallery_recipe_only(model):
     sel = _the_plot(model)
     assert "taxonomy" not in {p.ident for p in model.parts(sel)}

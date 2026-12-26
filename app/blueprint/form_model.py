@@ -315,9 +315,12 @@ class FormParts:
         rows = []
         for f in form.fields:
             control = param_control(f.widget, f.multi, f.value, f.choices or (), columns.names if f.widget == "column_selector" else (), complete=columns.complete)
+            problems = _problem_texts(f.problems)
+            if f.widget == "number" and isinstance(f.value, (str, bool)):
+                problems += (f"{f.value!r} is not a number: {f.key} of {name} takes a number (written as text it stays text).",)
             rows.append(Row(f"arg.{f.key}", f.label + (" (required)" if f.required else ""), base + ("params", f.key), control,
                             lambda got, c=control, w=f.widget, m=f.multi: (lambda v: REMOVE if v is None else v)(param_value(c, w, m, got)),
-                            help=f.help, problems=_problem_texts(f.problems)))
+                            help=f.help, problems=problems))
         comment = element_control("long_text", held.get("comment"))
         if comment is not None:
             rows.append(Row("layer.comment", "comment", base + ("comment",), comment, lambda got, c=comment: element_value("text", c, got)))
