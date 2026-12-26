@@ -172,6 +172,58 @@ def test_the_notice_names_the_template_the_day_and_the_parts_that_differ(world):
     assert tn.differing_parts({"a": 1, "z": 1}, {"a": 1}) == [("z", "z")], "a part only the copy has also differs"
 
 
+# -- headings and sentences of steps (item 579, item 649): words only are not said as a change of a table -----------------------
+
+def _head_step(path: Path, n: int, heading: str, sentence: str = "Why.") -> None:
+    """The table `Quality_metrics` keeps its first `n` rows, in a step with this heading and sentence."""
+    text = path.read_text(encoding="utf-8")
+    start = text.index(f"  {TABLE}:")
+    match = re.compile(r"    tier1: \{steps: \[[^\n]*\]\}").search(text, start)
+    step = f"{{action: polars_head, n: {n}, ui_label: {heading}, description: {sentence}}}"
+    path.write_text(text[:match.start()] + f"    tier1: {{steps: [{step}]}}" + text[match.end():], encoding="utf-8")
+    clear_data_analysis_recipe_cache()
+
+
+@pytest.fixture
+def headed_world(tmp_path):
+    """`world`, but the session's own copy already holds a step with a heading."""
+    recipes = tmp_path / "recipes"
+    template = _template(recipes)
+    _head_step(template, 3, "Keep three")
+    manager = SessionManager(tmp_path / "user")
+    view = _view(recipes, manager)
+    register = _sync(view, manager)
+    return SimpleNamespace(tmp=tmp_path, recipes=recipes, template=template, manager=manager, view=view, register=register, sid=register["session_id"])
+
+
+@pytest.mark.parametrize("heading,sentence", [("Keep a few", "Why."), ("Keep three", "Another why.")])
+def test_when_only_a_heading_or_sentence_changed_no_data_table_is_said_to_differ(headed_world, heading, sentence):
+    _head_step(headed_world.template, 3, heading, sentence)
+    notice = _notice(headed_world)
+    assert notice.parts == () and notice.texts_changed and notice.can_start_new
+    said = " ".join(tn.notice_lines(notice, sessions_offered=True))
+    assert "Only headings or sentences of recipe steps differ: no table and no figure changes." in said, said
+    assert "Parts that differ" not in said and "data tables" not in said and "written differently" not in said, said
+    assert "'Keep my copy' keeps the old words" in said and "shows the new ones" in said, said
+    assert tn.internal_names(notice) == []
+
+
+def test_when_a_step_and_its_heading_changed_both_are_said(headed_world):
+    _head_step(headed_world.template, 2, "Keep two")
+    notice = _notice(headed_world)
+    assert [k for k, _ in notice.parts] == ["data_schemas"] and notice.texts_changed
+    said = " ".join(tn.notice_lines(notice, sessions_offered=True))
+    assert "Parts that differ: the data tables." in said and "Headings or sentences of recipe steps changed too." in said, said
+    assert "no table and no figure changes" not in said
+
+
+def test_when_no_heading_or_sentence_changed_the_notice_says_nothing_of_them(headed_world):
+    _head_step(headed_world.template, 2, "Keep three")
+    notice = _notice(headed_world)
+    assert notice.parts and not notice.texts_changed
+    assert "eading" not in " ".join(tn.notice_lines(notice, sessions_offered=True))
+
+
 # -- Keep my copy ---------------------------------------------------------------------------------------------------------------
 
 def test_keep_my_copy_writes_one_event_and_changes_nothing_else(world):

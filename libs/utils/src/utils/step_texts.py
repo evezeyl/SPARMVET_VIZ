@@ -4,7 +4,7 @@ A group runs from a step with `ui_label` to the next one, inside one step list. 
 (D-2050, D-2063).
 
 # @deps
-# provides: constant:TEXT_KEYS, class:Group, function:step_groups, function:without_step_texts, function:recipe_texts
+# provides: function:without_recipe_step_texts, constant:TEXT_KEYS, class:Group, function:step_groups, function:without_step_texts, function:recipe_texts
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (is_audit_step)
 # consumed_by: libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/table_keys.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, app/modules/step_text_check.py
 # @end_deps
@@ -50,6 +50,15 @@ def without_step_texts(steps: Any) -> Any:
     if not isinstance(steps, list):
         return steps
     return [{k: v for k, v in step.items() if k not in TEXT_KEYS} if isinstance(step, dict) else step for step in steps]
+
+
+def without_recipe_step_texts(raw: Any) -> Any:
+    """A whole flat recipe without the headings and sentences of the steps in it: two recipes equal in this form differ in words for the reader only, and no table and no figure differs."""
+    if isinstance(raw, dict):
+        return {k: without_step_texts(v) if k == "steps" and isinstance(v, list) else without_recipe_step_texts(v) for k, v in raw.items()}
+    if isinstance(raw, list):
+        return [without_recipe_step_texts(item) for item in raw]
+    return raw
 
 
 def recipe_texts(raw: Any) -> Dict[str, List[Tuple[str, str]]]:
