@@ -6,7 +6,7 @@ A step (added, removed, the pinned seed of a Reshuffle) is made only when its li
 
 # @deps
 # provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_not_done, class:LogResult, function:record_restored, function:record_export, function:warning_of
-# consumes: app/modules/audit_log.py, app/modules/app_root.py (app_folder)
+# consumes: app/modules/audit_log.py, app/modules/app_root.py (app_folder), app/modules/session_choice.py (the words of the button of a new session)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0679, D-0748, D-0817)
 # @end_deps
@@ -19,6 +19,7 @@ from typing import Any, Callable, List, Mapping, NamedTuple, Optional, Sequence,
 from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
+from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
 
 
 
@@ -43,7 +44,8 @@ class LogResult(NamedTuple):
     damaged: bool = False      # the file is cut or was changed: trying again cannot work
 
 
-DAMAGED_WORDS = "The audit log of this session is damaged, so no step can be added or removed in this session. A new session on the same data works."      # PROVISIONAL words
+DAMAGED_WORDS = ("The audit log of this session is damaged, so no step can be added or removed in this session. "      # PROVISIONAL words; the button is the one of the Session panel
+                 f'Use "{NEW_WORDS_NO_UPLOAD}" in the Session panel: the new session uses the same data and starts with none of the added steps.')
 
 
 def _plain(error: BaseException) -> str:

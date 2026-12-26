@@ -96,8 +96,13 @@ def check_chain_bytes(data: bytes, scratch: Path) -> List[Dict[str, Any]]:
     Raises `AuditLogError` (naming the line) for a line that is not a record, a broken chain or a changed record; also for bytes that are not UTF-8."""
     path = Path(scratch) / "carried.audit_log.jsonl"
     path.write_bytes(data)
+    return AuditLog(path).read()
+
+
+def _text(raw: bytes) -> str:
+    """The text of a log. Bytes that are no UTF-8 (a write cut inside a letter, a file saved in another encoding) are damage: trying again cannot work."""
     try:
-        return AuditLog(path).read()
+        return raw.decode("utf-8")
     except UnicodeDecodeError as error:
         raise AuditLogDamaged(f"The audit log is not readable text ({error}). The log is not used as it is; nothing was changed in it.") from error
 
@@ -146,7 +151,7 @@ class AuditLog:
             raw = self.path.read_bytes()
         except FileNotFoundError:
             return []
-        return [line for line in raw.decode("utf-8", errors="strict").split("\n") if line.strip()]
+        return [line for line in _text(raw).split("\n") if line.strip()]
 
     def read(self) -> List[Dict[str, Any]]:
         """Every record in the order written. `AuditLogError` (naming the line) for a line that is not a record, a broken chain, or a record whose hash does not match."""
@@ -199,7 +204,7 @@ class AuditLog:
             try:
                 handle.seek(0)
                 content = handle.read()
-                lines = [line for line in content.decode("utf-8").split("\n") if line.strip()]
+                lines = [line for line in _text(content).split("\n") if line.strip()]
                 last: Dict[str, Any] = {}
                 if lines:
                     try:

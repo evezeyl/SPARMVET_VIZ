@@ -77,13 +77,28 @@ def test_a_damaged_log_is_said_as_damaged_and_nothing_to_try_again_is_offered(tm
     log.path.write_text(text[:-20] if harm == "cut" else text.replace("identity < 99", "identity < 98"))
     result = _write(tmp_path, [_node("dec2")])
     assert not result.written and result.damaged
-    assert result.message.startswith("The audit log of this session is damaged, so no step can be added or removed in this session. A new session on the same data works.")
+    assert result.message.startswith("The audit log of this session is damaged, so no step can be added or removed in this session. Use \"Start a new session\" in the Session panel: the new session uses the same data and starts with none of the added steps.")
     shown = []
     monkeypatch.setattr("app.modules.log_wait.ui.modal_show", shown.append)
     wait = LogWait()
     wait.ask(result.message, lambda: shown.append("retried"), damaged=result.damaged)
     page = str(shown[0])
     assert "damaged" in page and "Try again" not in page and "free space" not in page and wait.take() is None
+
+
+def test_a_log_cut_inside_a_letter_is_damaged_too(tmp_path):
+    """A write that was cut inside å leaves bytes that are no text: trying again can never work, so it is said as damaged."""
+    assert _write(tmp_path, [_node()]).written
+    log = _log(tmp_path)
+    log.path.write_bytes(log.path.read_bytes() + '{"who":"å'.encode("utf-8")[:-1])
+    before = log.path.read_bytes()
+    result = _write(tmp_path, [_node("dec2")])
+    assert not result.written and result.damaged and result.message.startswith("The audit log of this session is damaged")
+    with pytest.raises(L.AuditLogDamaged):
+        log.read()
+    with pytest.raises(L.AuditLogDamaged):
+        log.append(L.EVENT_RESTORED, {"session_id": SESSION})
+    assert log.path.read_bytes() == before, "nothing is added to it and nothing repaired"
 
 
 def test_a_log_that_another_program_holds_is_not_called_damaged(tmp_path, monkeypatch):
