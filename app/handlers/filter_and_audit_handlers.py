@@ -678,7 +678,8 @@ def define_filter_audit_server(input, output, session, *,
         _form_reset.get()
         _lf, types, _disc = _dialog_table_now()
         dtype = types.get(_selected_column(types))
-        if kind_of(dtype) != "int":
+        # `has a value` has no box: what was typed for another operator stays in the page's state and is not read
+        if kind_of(dtype) != "int" or safe_input(input, "fb_op", None) == HAS_VALUE:
             return ui.div(id="fb_whole_number_line")
         for box in ("fb_value", "fb_value_lo", "fb_value_hi"):
             raw = safe_input(input, box, None)
