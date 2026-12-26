@@ -158,3 +158,13 @@ def test_the_data_import_dialog_names_no_session_when_several_hold_the_data(two)
     assert impact.several == 2 and impact.reopens is None
     assert dis.dialog_title(impact) == "Several sessions already hold this data"
     assert any("opens none of them" in line for line in dis.dialog_lines(impact))
+
+
+def test_a_template_that_was_left_is_on_no_session(tmp_path):
+    """Back on a template, files loaded there are not quietly taken for the session the view was on before: with several on those data the app asks."""
+    from app.modules.orchestrator import DataOrchestrator
+    orch = DataOrchestrator(tmp_path)
+    orch.use_session("left", "s_left")
+    orch.use_session("chosen", "s_chosen")
+    orch.forget_chosen(keep="chosen")
+    assert orch.session_of("left") is None and orch.session_of("chosen") == "s_chosen"

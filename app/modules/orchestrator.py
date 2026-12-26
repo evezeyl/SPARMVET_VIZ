@@ -351,9 +351,11 @@ class DataOrchestrator:
         return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._new_session_chosen
 
     def forget_chosen(self, keep: str | None = None) -> None:
-        """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again."""
+        """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again. The view is on no session of a template it left
+        (item 633): files loaded there later are not quietly taken for the session of before."""
         self._new_session_chosen = {r for r in self._new_session_chosen if r == keep}
         self._wants_new = {r for r in self._wants_new if r == keep}
+        self._on_session = {r: s for r, s in self._on_session.items() if r == keep}
 
     def forget_declined(self, keep: str | None = None) -> None:
         """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""
