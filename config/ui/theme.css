@@ -1487,6 +1487,11 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-table tbody tr:nth-child(even) { background: #f8fafc; }
 .spv-bp-pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; max-height: 60vh; overflow: auto; }
 .spv-bp-typesel { height: 26px; padding: 0 6px; font-size: 0.75rem; }
+select.spv-bp-typesel { padding-right: 22px; background-position: right 6px center; background-size: 10px 8px; }   /* the arrow keeps a place of its own */
+.spv-bp-layerbuttons { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 6px 0; }   /* the four buttons of a layer, one line of their own */
+.spv-bp-boxrow { display: flex; align-items: flex-end; gap: 8px; }   /* a box and the button that removes it */
+.spv-bp-boxrow > .shiny-input-container { flex: 1 1 0; min-width: 0; }
+.spv-bp-boxrow > .spv-bp-btn { margin-bottom: 1rem; white-space: nowrap; }   /* level with the box: a box has this margin under it */
 
 /* ── 38. BLUEPRINT screen: the map of the data in the central panel, a foldable block above the tabs (BP-S19, BP-MAP-CENTRE, D-1385; design 3 and 8.1; PROVISIONAL; existing tokens only) ──── */
 /* The map is HOME's panel (section 29) in single mode (`data-single="1"`): the list, the drag handles and the list of chosen places are hidden here (the tree is the list, one place is selected). */

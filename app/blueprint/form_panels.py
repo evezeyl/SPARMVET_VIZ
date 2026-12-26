@@ -68,14 +68,17 @@ class FormPanels:
             if row.control is None:
                 out.append(ui.div(ui.strong(row.label + ": "), row.text, class_="spv-bp-nodenote"))
             else:
-                out.append(self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident))
+                drawn = self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident)
+                if row.remove:                                      # the button that removes it stands beside it
+                    drawn = ui.div(drawn, _button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}), class_="spv-bp-boxrow")
+                out.append(drawn)
                 if row.control.read == "list":
                     out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             if row.help:
                 out.append(ui.div(row.help, class_="spv-bp-nodenote"))
             for problem in row.problems:
                 out.append(ui.div(problem, class_="spv-bp-note spv-bp-bad"))
-            if row.remove:
+            if row.remove and row.control is None:
                 out.append(_button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}))
         if any(row.control is not None for row in part.rows):
             out.append(ui.div(ui.tags.button("Save", type="button", class_="spv-bp-btn spv-bp-primary", onclick=_click(self.ns("part_save"), part.ident),
@@ -113,8 +116,8 @@ class FormPanels:
             said = ", ".join(f"{k}: {v}" for k, v in args.items())
             buttons = [_button("Arguments", self.ns("layer_act"), {"act": "open", "i": i}), _button("Up", self.ns("layer_act"), {"act": "up", "i": i}),
                        _button("Down", self.ns("layer_act"), {"act": "down", "i": i}), _button("Remove", self.ns("layer_act"), {"act": "remove", "i": i})]
-            out.append(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote"), *buttons,
-                              class_="spv-bp-row", **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
+            out.append(ui.div(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote")),
+                              ui.div(*buttons, class_="spv-bp-layerbuttons"), **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:
             out.append(ui.div("No layer yet.", class_="spv-bp-nodenote"))
         new_id = self.box_id(sel, "layers", "new")
