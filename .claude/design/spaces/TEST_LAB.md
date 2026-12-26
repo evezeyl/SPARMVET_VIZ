@@ -466,7 +466,7 @@ D-1175 retires three pieces of duplicate code; D-1187 keeps every function, each
 |---|---|---|---|
 | the command line of the dummy-data tool | `aqua_synthesizer.py` `main` (`:365`) and its helpers (used only by `main`) | `test_lab.dummy`, callable from a script | TL7 green |
 | the Excel extractor | `extractor.py` (74 lines) and `tests/test_extractor.py`; no caller in `app/` | `test_lab.reading` (Excel) | TL4 green (built) |
-| the step that changes all ids of a column at once | `generate_transformation`, `apply_recode_step`, `recipe_steps` (`recipe_steps.py:100`), `IdTransformation`; `app/tests/test_id_cleaning_steps_reach_a_recipe.py`, which asserts the behaviour D-1175 retires | ids corrected in the copy; what changed is `id_changes.tsv`, why is `decisions.yaml` | TL5b green (built) |
+| the step that changes all ids of a column at once | `generate_transformation`, `apply_recode_step`, `recipe_steps` (`recipe_steps.py:100`), `IdTransformation`; `test_id_cleaning_steps_reach_a_recipe.py` (removed), which asserted the behaviour D-1175 retires | ids corrected in the copy; what changed is `id_changes.tsv`, why is `decisions.yaml` | TL5b green (built) |
 
 ### 12.2 Replaced inside TEST_LAB (DECIDED D-1187), the parts that are not matching
 

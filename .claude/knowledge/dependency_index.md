@@ -3548,7 +3548,7 @@
 - **Role:** `ref`
 - **provides:** `method:RecipeUses.step_facts`, `method:RecipeUses.columns_before`, `method:RecipeUses.columns_of`, `constant:RIGHT_TABLE_PARAMS`, `class:RecipeUses`, `class:ColumnUses`, `class:Use`, `class:PlaceReader`, `function:formula_refs`, `function:whole_table_actions`, `constant:MADE`, `constant:NAME`, `constant:FORMULA`, `constant:PATTERN`, `constant:ALL`, `constant:KEY`, `constant:FIGURE`, `constant:LABEL`, `constant:WRITTEN`
 - **consumes:** `libs/utils/src/utils/action_names.py (JOIN_ASOF)`, `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/step_effects.py (flow_of`, `names_read`, `written_names`, `ALL_COLUMNS_WHEN_ABSENT`, `FORMULA_PARAMS`, `NAMED_READS`, `VALUE_OR_FORMULA_PARAMS)`, `libs/utils/src/utils/join_keys.py (key_columns`, `suffix_of)`, `libs/utils/src/utils/plan_book.py (is_pattern)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/plot_text_check.py (facet_variables)`, `libs/utils/src/utils/step_words.py (Known)`
-- **consumed_by:** `app/blueprint/used_lists.py`, `app/blueprint/screen_model.py`, `libs/utils/tests/test_column_offers.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/recipe_guide.py`, `app/modules/audit_tiers.py`, `libs/utils/tests/test_recipe_uses.py`
+- **consumed_by:** `app/blueprint/used_lists.py`, `app/blueprint/screen_model.py`, `app/tests/test_blueprint_column_offers.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/recipe_guide.py`, `app/modules/audit_tiers.py`, `libs/utils/tests/test_recipe_uses.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`
 
 ## `libs/utils/src/utils/remove_from_all.py`
