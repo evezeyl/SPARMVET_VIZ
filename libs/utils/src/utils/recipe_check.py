@@ -1927,6 +1927,7 @@ class _Check:
             self.weight_use(mapping["weight"], layers, path)
         if isinstance(mapping, dict):
             self.unshown(mapping, layers, path)
+            self.numbers_on_categories(mapping, layers, plot.get("from"), path)
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
             self.add("PS06", f"{path}.mapping.facet_by", f"the facet variable {shown} is not a plain column name",
@@ -1977,23 +1978,46 @@ class _Check:
             if not isinstance(name, str) or not (is_family(name, "geom") or is_family(name, "stat")):
                 continue
             params = layer["params"] if isinstance(layer.get("params"), dict) else {}
-            if params.get("inherit_aes") is False:
-                continue
             drawn = plotnine_name_of(name)
             entry = catalog["objects"].get(drawn)
             if entry is None:
                 return
+            if params.get("inherit_aes", entry["inherits"]) is False:
+                continue
             family, other = ("geom", "stat") if is_family(drawn, "geom") else ("stat", "geom")
             written = params.get(other) if isinstance(params.get(other), str) else entry[other]
             with_it = catalog["objects"].get(f"{other}_{str(written).split(f'{other}_')[-1]}")
             if with_it is None:
                 return
-            taken |= entry["takes"] | with_it["takes"]
+            stat = drawn if family == "stat" else f"stat_{str(written).split('stat_')[-1]}"
+            replaced = catalog["replaced"].get(stat, set()) if not (stat == "stat_bindot" and params.get("binaxis") == "y") else set()
+            taken |= (entry["takes"] | with_it["takes"]) - replaced
             shapes.append(drawn if family == "geom" else f"geom_{str(written).split('geom_')[-1]}")
         if not shapes:
             return
         for look, what, fix in unshown_looks(mapping, taken, catalog["known"], ", ".join(dict.fromkeys(shapes))):
             self.add("PS15", f"{path}.mapping.{look}", what, fix)
+
+    def numbers_on_categories(self, mapping: dict, layers: Any, source: Any, path: str) -> None:
+        """PS16: a list of categories written as the limits of x or y, for a column of numbers. Judged when the plot reads a source table, whose
+        types are declared; the draw judges every figure."""
+        types = self._types_after_tier1(source)
+        if types is None:
+            return
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        for layer in [*(everywhere if isinstance(everywhere, list) else []), *(layers if isinstance(layers, list) else [])]:
+            name = layer.get("name") if isinstance(layer, dict) else None
+            axis = scale_aesthetic(name) if isinstance(name, str) else None
+            if axis not in ("x", "y") or not plotnine_name_of(name).endswith("discrete"):
+                continue
+            params = layer.get("params")
+            column = mapping.get(axis)
+            dtype = types[0].get(column) if isinstance(column, str) else None
+            if isinstance(params, dict) and isinstance(params.get("limits"), list) and dtype is not None and dtype.is_numeric():
+                self.add("PS16", f"{path}.mapping.{axis}", f"the limits written for {axis} name categories, and the column '{column}' holds numbers: "
+                         "each number would stand at the place with that number, under the name of another value",
+                         "make the column text, or ordered categories, in a step of the recipe, or take the limits out")
 
     def weight_use(self, column: Any, layers: Any, path: str) -> None:
         """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""

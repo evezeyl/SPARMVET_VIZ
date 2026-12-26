@@ -92,6 +92,17 @@ def looks_taken(*parts) -> set:
     return taken
 
 
+# A statistic that writes the width of each mark itself: a width tied to a column is lost on the way (measured on plotnine, `test_unshown_looks.py`).
+_WRITES_ITS_WIDTH = ("stat_count", "stat_boxplot")
+
+
+def looks_replaced(stat, params: dict) -> set:
+    """The looks that the statistic `stat` (name) writes over, so that a column tied to them shows nothing. `params`: the settings of the layer."""
+    if stat in _WRITES_ITS_WIDTH or (stat == "stat_bindot" and params.get("binaxis", "x") == "x"):
+        return {"width"}
+    return set()
+
+
 def known_looks() -> set:
     """Every look that plotnine has: its aesthetics, and what a geom takes beside them (`ha`, `fontweight` ...)."""
     import plotnine
@@ -104,7 +115,7 @@ def unshown_in(plot, mapping: dict) -> list:
     layers = [lay for lay in plot.layers if lay.inherit_aes]
     if not layers:
         return []
-    taken = set().union(*(looks_taken(lay.geom, lay.stat, lay.position) for lay in layers))
+    taken = set().union(*(looks_taken(lay.geom, lay.stat, lay.position) - looks_replaced(type(lay.stat).__name__, lay.stat.params) for lay in layers))
     shapes = ", ".join(dict.fromkeys(type(lay.geom).__name__ for lay in layers))
     return list(unshown_looks(mapping, taken, known_looks(), shapes))
 
@@ -729,8 +740,17 @@ class Watch:
             for index, lay in enumerate(layers):
                 for ae in (ae for ae in scale.aesthetics if ae in lay.data):
                     values = lay.data[ae]
+                    if values.dtype.kind in "iuf":
+                        # A column of numbers is not placed by the list: each number stands at the place with that number. A layer with its own
+                        # positions (a reference line, `annotate`) does not take the mapping of the plot and writes places on purpose.
+                        if ae == axis and lay.inherit_aes and isinstance(lay.mapping.get(ae), str):
+                            raise FalsePlot(f"the limits written for {axis} ({_first(limits)}) name categories, and the column '{lay.mapping[ae]}' holds numbers: "
+                                            "plotnine would put each number at the place with that number, under the name of another value",
+                                            "make the column text, or ordered categories, in a step of the recipe, or take the limits out",
+                                            asked_by=lambda name, params, axis=axis: _writes_limits(name, params, axis))
+                        continue
                     if values.dtype.kind not in "ObUS":
-                        continue   # a number on a discrete axis is a position, not a category
+                        continue
                     out = _not_named(values, limits)
                     if not out.any():
                         continue

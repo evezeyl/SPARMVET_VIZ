@@ -24,8 +24,9 @@ from typing import Any, Iterator, Optional, Tuple
 from utils.component_names import is_family, plotnine_name_of
 
 READS_WEIGHT = ("bin", "bin_2d", "bindot", "count", "quantile", "smooth", "sum")   # quantile is refused by its own rule
-# the statistic -> what of its picture does not follow the weight
-CANNOT_FOLLOW_WEIGHT = {"boxplot": "the quartiles of the box", "density": "the smoothing of the curve", "ydensity": "the smoothing of the violin"}
+# the statistic -> what of its picture does not follow the weight, with its verb
+CANNOT_FOLLOW_WEIGHT = {"boxplot": "the quartiles of the box do not follow", "density": "the smoothing of the curve does not follow",
+                        "ydensity": "the smoothing of the violin does not follow"}
 CALCULATES_WITHOUT_WEIGHT = ("density_2d", "ecdf", "ellipse", "pointdensity", "qq", "qq_line", "sina", "summary", "summary_bin")
 # the statistic a geom of plotnine computes when none is written; a geom that is not named draws the rows as they are (`identity`)
 GEOM_STATISTICS = {"bar": "count", "bin2d": "bin_2d", "bin_2d": "bin_2d", "boxplot": "boxplot", "count": "sum", "density": "density",
@@ -57,7 +58,7 @@ def ignored_weights(layers: list, column: Any) -> Iterator[Tuple[int, str, str]]
     used = any(statistic in READS_WEIGHT for statistic in layers)
     for index, statistic in enumerate(layers):
         if statistic in CANNOT_FOLLOW_WEIGHT:
-            yield (index, f"the weight '{column}' is refused here: {CANNOT_FOLLOW_WEIGHT[statistic]} does not follow the weight, so the figure would not show "
+            yield (index, f"the weight '{column}' is refused here: {CANNOT_FOLLOW_WEIGHT[statistic]} the weight, so the figure would not show "
                           "what the weighted rows give",
                    "repeat the rows in a step of the recipe (a row with weight 3 written 3 times) and take weight out of the mapping of the plot, "
                    "or draw a count or a bar")

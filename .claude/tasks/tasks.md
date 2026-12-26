@@ -142,6 +142,7 @@ Words on screen are PROVISIONAL.
 - [ ] **TYPE-WORD-CATEGORICAL** `[sonnet/low]` (found 2026-12-24; D-0057): three texts differ on the old word `categorical`: `recipe_spec.yaml` `renamed_types` maps it to `Categorical` and the migration (`recipe_migration.py`) writes that, which orders the levels by the rows of the file; section 9 of `rules_data_analysis_recipe_structure.md` says it always meant `String`; the checker and reader print three suggestions (`type_suggestions`). Correct the mapping in code and the rule sentence so they say the same.
   - **2026-12-25:** the design and rule texts now give the present answer (1ce79dc1d, af8361f63; merge 8). The mapping in code is unchanged.
 - [ ] **ORPHAN-FINAL-PLOT** `[haiku/low]` (found 2026-12-24): `testing/recipes/stress_test_master/plots/final_plot.yaml` is used by no recipe and still names `geom_bar`; remove it with its line in `app/tests/test_resfinder_abromics_fragment.py`.
+- [ ] **PLOT-WEIGHT-IN-DENSITY-LATER** `[sonnet/medium]` (666, 102.3): a correct weighted density, violin and box calculation, later, if somebody needs it. Refused today.
 
 ## Added 2026-12-24 (answers 426 to 482, ledger D-1840 to D-1897)
 
