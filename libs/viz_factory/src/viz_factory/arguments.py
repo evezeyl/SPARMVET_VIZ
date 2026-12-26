@@ -85,6 +85,12 @@ def unknown_arguments(name: str, names: Iterable[str]) -> list:
     return [n for n in names if n not in allowed]
 
 
+def aesthetic_names() -> tuple:
+    """The names a plot's `mapping:` can give a column to, read from plotnine."""
+    from plotnine.mapping.aes import ALL_AESTHETICS
+    return tuple(sorted(ALL_AESTHETICS))
+
+
 def argument_catalog() -> dict:
     """{component: sorted argument names, or None when free-form}: plain data for the recipe checker."""
     catalog = {}

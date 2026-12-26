@@ -206,7 +206,7 @@ def test_every_reader_reads_the_kept_copy_and_the_users_file_is_unchanged(demo_u
     """HOME (the Source view, a table, a plot's table), the export (`get_source_files`), the opening, the audit run: one file, the copy. Before S5 each read the recipe's file.
     The victim's rows are gone from the upload; the completion of the ids gives the victim back ONE line (D-0613), so the test compares whole tables, not ids."""
     from app.modules.audit_run import run_audit
-    from app.modules.opening_build import run_opening
+    from app.shared.opening_build import run_opening
     from utils.audit_copy import start_audit
     d = demo_upload
     orch, victim, root = d["orch"], d["victim"], d["root"]

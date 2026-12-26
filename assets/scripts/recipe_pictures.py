@@ -257,7 +257,7 @@ def draw_recipe(recipe_id: str, path: Path, palettes: Optional[dict], out: Path,
         except BaseException as error:  # noqa: BLE001 - a recipe that cannot load is part of the record
             return [failure("", "", "error", "load: " + short(error))]
         # the tables, in the order the app's opening builds them (`opening_build.plan_places`: tier 1, named T2, named T3, then the plots); a table that fails is told on the plots below it
-        from app.modules.opening_build import PLOT, TIER1, TIER2, TIER3, build_plan
+        from app.shared.opening_build import PLOT, TIER1, TIER2, TIER3, build_plan
         from app.shared.build import tier1_path_for
         failed: dict = {}
         plot_tables: dict = {}

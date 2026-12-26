@@ -80,7 +80,7 @@ def test_redo_writes_the_change_again(page_: Page, tmp_path):
     expect(page.locator("#bp-right_view h5").first).to_have_text("Info card", timeout=TIMEOUT)
     _wait(page)
     page.fill("#bp-ef_ui_label", "Renamed card")
-    _say(page, page.locator("#bp-elem_save"), "Save")
+    _say(page, page.locator("#bp-elem_save"), "Change info card.")
     changed = (session / "recipe" / "messy.yaml").read_bytes()
     assert changed != before and _recipe(session)["info"]["ui_label"] == "Renamed card"
     _say(page, page.locator("#bp-undo"), "Undone")

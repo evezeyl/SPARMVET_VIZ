@@ -25,7 +25,7 @@ import pytest
 import yaml
 
 from app.modules import plan_composer
-from app.modules.opening_build import plan_places
+from app.shared.opening_build import plan_places
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose, compose_plan_book, composition_order
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier1_path_for, tier2_parts, tier3_parts
