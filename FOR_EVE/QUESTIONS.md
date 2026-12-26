@@ -1724,3 +1724,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **681 (2026-12-26) The exported figure with no row (question 117, second part).** Her answer: yes, the exported figure and the report carry the sentence too. READING, flagged: with the step that removed every row, where an audit step did it.
 
 **682 (2026-12-26) A figure for plasmid replicons (question 121, part 1).** Her answer: B, no figure of their own; the replicons stay in the gene table, visible and exported.
+
+**683 (2026-12-26) The results marked "iq" in the figshare figure (question 121, part 2).** Her answer: B, the figure shows only the results with a clinical cut-off; the "iq" results stay in the table, and the guide says why. It replaces the two panels of item 673. READING, flagged: the figure itself says that it shows only the results with a clinical cut-off, and the export keeps all results.
