@@ -3469,7 +3469,7 @@ def define_server(input, output, session, *,
                 # config at the same time (ui_reachability_map.md §5), same reasoning as
                 # F-26/Processing Issues: the right sidebar doesn't exist at all in
                 # pipeline-static/pipeline-exploration-simple.
-                ui.output_ui("notification_log_panel_ui") if include_notification_log else ui.div(),
+                (ui.output_ui("notification_log_panel_ui") if workspace_key == "home" else ui.output_ui(f"notification_log_{workspace_key}_ui")) if include_notification_log else ui.div(),
                 # items 638, 639: "?Recipe" and "?Recipe guide", above the Info panel and outside the accordion, so that they are there when Info is folded
                 ui.output_ui("recipe_line_ui") if workspace_key == "home" else None,
                 ui.accordion(
@@ -3565,7 +3565,7 @@ def define_server(input, output, session, *,
             for slot in sidebar_cfg.panels:
                 ptype = slot.get("type", "")
                 if ptype == "notification_log":
-                    parts.append(ui.output_ui("notification_log_panel_ui"))
+                    parts.append(ui.output_ui("notification_log_panel_ui" if workspace_key == "home" else f"notification_log_{workspace_key}_ui"))
                     continue
                 if not is_panel_active(ptype, bootloader):
                     continue
@@ -3674,24 +3674,19 @@ def define_server(input, output, session, *,
             style="padding:2px 0 4px;border-bottom:1px solid #e9ecef;",
         )
 
-    _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
-
     # ── UX-NOTIF-1: Persistent Alert Log ──────────────────────────────────────
-    @output(suspend_when_hidden=False)      # part of the left panel of every user space, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
-    @render.ui
-    def notification_log_panel_ui():
-        """Render the last-20 notifications as a collapsible accordion in the left sidebar,
-        between Navigation and the panel accordion (moved from the right sidebar 2026-11-08 —
-        Eve: the right sidebar doesn't exist at all in pipeline-static/pipeline-exploration-simple,
-        see ui_reachability_map.md §5)."""
+    # One output for each user space, each with the lines of its space. Why not one output that reads the open space: its new value reached the panel of the space being left, and the
+    # panel of the space being entered was then given that value and, a moment later, drawn again (DRAWN-TWICE). HOME's keeps the plain name.
+    def _alerts_panel(space: str):
+        """The last-20 notifications of `space` as a collapsible accordion in the left sidebar, between Navigation and the panel accordion (moved from the right sidebar 2026-11-08 -
+        Eve: the right sidebar doesn't exist at all in pipeline-static/pipeline-exploration-simple, see ui_reachability_map.md section 5)."""
         _type_color = {
             "success": "#10a395",
             "warning": "#ca6f00",
             "error": "#dc3545",
             "message": "#345beb",
         }
-        # Each user space shows only its own lines (D-1412): the space is the open `sidebar_nav`; a BLUEPRINT line with a place is a button there (D-1407).
-        space = _ALERT_SPACE_OF_NAV.get(safe_input(input, "sidebar_nav", frame_widths.HOME), HOME_SPACE)
+        # Each user space shows only its own lines (D-1412); a BLUEPRINT line with a place is a button there (D-1407).
         entries = lines_of_space(notification_log.get(), space) if notification_log is not None else []
         count = len(entries)
         rows = []
@@ -3715,6 +3710,16 @@ def define_server(input, output, session, *,
     # ── The opening of the recipe (D-0326): build, store, draw once ────────────
     if recipe_gate_version is not None:
         define_opening_server(
+    def _register_alerts(output_id: str, space: str) -> None:
+        @output(id=output_id, suspend_when_hidden=False)      # part of the left panel, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
+        @render.ui
+        def _alerts_ui():
+            return _alerts_panel(space)
+
+    _register_alerts("notification_log_panel_ui", HOME_SPACE)
+    for space_key, space in (("blueprint", BLUEPRINT_SPACE), ("gallery", "gallery"), ("test_lab", "test_lab")):      # (the key of the sidebar, the space tag of the lines)
+        _register_alerts(f"notification_log_{space_key}_ui", space)
+
             input, output, session,
             bootloader=bootloader,
             orchestrator=orchestrator,
@@ -3756,12 +3761,12 @@ def define_server(input, output, session, *,
         session_manager=session_manager,
     )
 
+        home_visits=_home_visits.get,
     # ── 22-D: Session panel Panel ────────────────────────────────────────
     # session_management_ui + _handle_session_import + _handle_session_actions
     # + _restore_session moved to app/handlers/session_handlers.py
     # (Phase 24-B, ADR-051). Imported at module top.
     from app.modules.restore_gate import RestoreGate
-        home_visits=_home_visits.get,
     _restore_gate = RestoreGate()      # D-1706: the trial handlers register their question, the Restore asks it
     define_session_server(
         input, output, session,
@@ -3868,12 +3873,12 @@ def define_server(input, output, session, *,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──
+        home_visits=_home_visits.get,
     def _step_words(node: dict) -> str:
         return f"drop the column {(node.get('params') or {}).get('column')}" if node.get("node_type") == "drop_column" else audit_try.stage_sentence(node.get("params") or {})
 
     define_metadata_update_server(
         input, output, session,
-        home_visits=_home_visits.get,
         home_state=home_state,
         session_manager=session_manager,
         orchestrator=orchestrator,
