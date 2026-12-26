@@ -91,6 +91,17 @@ def looks_taken(*parts) -> set:
     return taken
 
 
+# A statistic that writes the width of each mark itself: a width tied to a column is lost on the way (measured on plotnine, `test_unshown_looks.py`).
+_WRITES_ITS_WIDTH = ("stat_count", "stat_boxplot")
+
+
+def looks_replaced(stat, params: dict) -> set:
+    """The looks that the statistic `stat` (name) writes over, so that a column tied to them shows nothing. `params`: the settings of the layer."""
+    if stat in _WRITES_ITS_WIDTH or (stat == "stat_bindot" and params.get("binaxis", "x") == "x"):
+        return {"width"}
+    return set()
+
+
 def known_looks() -> set:
     """Every look that plotnine has: its aesthetics, and what a geom takes beside them (`ha`, `fontweight` ...)."""
     import plotnine
@@ -103,7 +114,7 @@ def unshown_in(plot, mapping: dict) -> list:
     layers = [lay for lay in plot.layers if lay.inherit_aes]
     if not layers:
         return []
-    taken = set().union(*(looks_taken(lay.geom, lay.stat, lay.position) for lay in layers))
+    taken = set().union(*(looks_taken(lay.geom, lay.stat, lay.position) - looks_replaced(type(lay.stat).__name__, lay.stat.params) for lay in layers))
     shapes = ", ".join(dict.fromkeys(type(lay.geom).__name__ for lay in layers))
     return list(unshown_looks(mapping, taken, known_looks(), shapes))
 

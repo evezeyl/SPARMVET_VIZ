@@ -1989,7 +1989,9 @@ class _Check:
             with_it = catalog["objects"].get(f"{other}_{str(written).split(f'{other}_')[-1]}")
             if with_it is None:
                 return
-            taken |= entry["takes"] | with_it["takes"]
+            stat = drawn if family == "stat" else f"stat_{str(written).split('stat_')[-1]}"
+            replaced = catalog["replaced"].get(stat, set()) if not (stat == "stat_bindot" and params.get("binaxis") == "y") else set()
+            taken |= (entry["takes"] | with_it["takes"]) - replaced
             shapes.append(drawn if family == "geom" else f"geom_{str(written).split('geom_')[-1]}")
         if not shapes:
             return

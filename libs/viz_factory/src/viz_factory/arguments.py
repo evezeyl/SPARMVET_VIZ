@@ -96,7 +96,7 @@ def look_catalog() -> dict:
     "objects": {name: {"takes": looks, "stat" or "geom": what it is drawn with when the layer writes none,
     "inherits": whether a layer of it takes the mapping of the plot when the recipe does not say (not the reference lines)}}}."""
     import plotnine
-    from viz_factory.false_plot import known_looks, looks_taken
+    from viz_factory.false_plot import known_looks, looks_replaced, looks_taken
 
     objects = {}
     for name in dir(plotnine):
@@ -109,7 +109,8 @@ def look_catalog() -> dict:
         default = params.get(other)
         objects[name] = {"takes": looks_taken(found), other: default if isinstance(default, str) or default is None else default.__name__,
                          "inherits": params.get("inherit_aes", True)}
-    return {"known": known_looks(), "objects": objects}
+    replaced = {name: looks_replaced(name, {}) for name in objects if name.startswith("stat_")}
+    return {"known": known_looks(), "objects": objects, "replaced": {name: looks for name, looks in replaced.items() if looks}}
 
 
 def argument_catalog() -> dict:

@@ -8,6 +8,7 @@
 import io
 
 import matplotlib
+import plotnine
 import polars as pl
 import pytest
 
@@ -141,3 +142,32 @@ def test_a_list_of_categories_for_text_and_a_reference_line_at_a_number_are_not_
     found, _ = limits_of("t", ["3", "2", "4"])
     assert found == []
     draw({"x": "g"}, [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=["b", "a"]), L("plotnine_geom_vline", xintercept=1.5)])
+
+
+@pytest.mark.parametrize("mapping,layer", [({"x": "g", "width": "n"}, L("plotnine_geom_bar")),
+                                          ({"x": "g", "y": "v", "width": "v"}, L("plotnine_geom_boxplot")),
+                                          ({"x": "v", "width": "v"}, L("plotnine_geom_dotplot"))], ids=["counts", "boxplot", "dots along x"])
+def test_a_width_that_the_statistic_writes_over_is_refused_by_draw_and_check(mapping, layer):
+    with pytest.raises(VisualizationError, match="no layer of this figure shows width"):
+        draw(mapping, [layer])
+    assert [p for p in checked(mapping, [layer]) if "shows width" in p.message]
+
+
+@pytest.mark.parametrize("mapping,layer", [({"x": "g", "y": "v", "width": "v"}, L("plotnine_geom_violin")),
+                                          ({"x": "g", "y": "v", "width": "v"}, L("plotnine_geom_dotplot", binaxis="y"))], ids=["violin", "dots along y"])
+def test_a_width_that_is_used_is_not_refused(mapping, layer):
+    draw(mapping, [layer])
+    assert checked(mapping, [layer]) == []
+
+
+@pytest.mark.parametrize("layer,mapped", [("geom_bar", {"x": "g"}), ("geom_boxplot", {"x": "g", "y": "v"})], ids=["counts", "boxplot"])
+def test_plotnine_still_writes_over_a_mapped_width(layer, mapped):
+    """The reason of the rule, asked of plotnine itself: the marks are as wide with a width column as without it."""
+    frame = DF.to_pandas().assign(narrow=0.2)
+    edges = []
+    for extra in ({}, {"width": "narrow"}):
+        built = plotnine.ggplot(frame, plotnine.aes(**mapped, **extra)) + getattr(plotnine, layer)()
+        built._build()
+        data = built.layers[0].data
+        edges.append((list(data["xmin"]), list(data["xmax"])))
+    assert edges[0] == edges[1]
