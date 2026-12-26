@@ -266,9 +266,8 @@ def define_server(input, output, session, *,
     def _follow_audit_changes():
         """A box opens on the event that changed it (a step added, set aside, removed, restored), and another recipe or main data starts folded. Never a redraw, never a change of the table shown."""
         state = home_state.get()
-        session_id = str(state.get("session_id") or "")
-        recipe = "" if session_id else str((active_cfg().raw_config or {}).get("id") or "")
-        folds.follow((session_id, recipe), state.get("audit_pipeline") or [])
+        scope = (str(state.get("session_id") or ""), str((active_cfg().raw_config or {}).get("id") or ""), str(state.get("data_batch_hash") or ""))
+        folds.follow(scope, state.get("audit_pipeline") or [])
 
     def _graph_of_open_recipe():
         """The recipe graph of the open recipe, kept while the recipe is the same object; None when it cannot be drawn (the card then says nothing of the place's reach)."""

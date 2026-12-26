@@ -29,7 +29,7 @@ def _opened(folds):
     return {k for k in ("tier", audit_part("tier"), SAMPLES, ORPHANS) if folds.is_open(k)}
 
 
-def _started(nodes=(), scope=("s1", "")):
+def _started(nodes=(), scope=("s1", "demo", "h1")):
     folds = AuditFolds()
     folds.follow(scope, list(nodes))
     _draw(folds, nodes)
@@ -42,19 +42,19 @@ def test_every_box_is_folded_at_the_start_also_when_the_view_already_holds_steps
 
 def test_a_step_added_opens_its_tier_its_audit_steps_and_the_samples_note_once():
     folds = _started()
-    folds.follow(("s1", ""), [_node()])
+    folds.follow(("s1", "demo", "h1"), [_node()])
     _draw(folds, [_node()], note="Removed samples still in 1 figure")
     assert _opened(folds) == {"tier", audit_part("tier"), SAMPLES}
     for key in ("tier", audit_part("tier"), SAMPLES):
         folds.set(key, False)                              # the user folds them
-    folds.follow(("s1", ""), [_node()])                    # a redraw, a change of table or of mode: nothing changed
+    folds.follow(("s1", "demo", "h1"), [_node()])                    # a redraw, a change of table or of mode: nothing changed
     _draw(folds, [_node()], note="Removed samples still in 1 figure")
     assert _opened(folds) == set()
 
 
 def test_a_step_added_that_leaves_no_note_keeps_the_samples_folded():
     folds = _started()
-    folds.follow(("s1", ""), [_node()])
+    folds.follow(("s1", "demo", "h1"), [_node()])
     _draw(folds, [_node()])
     assert SAMPLES not in _opened(folds)
 
@@ -65,7 +65,7 @@ def test_a_removed_step_opens_the_samples_only_when_the_note_is_another_one():
         folds = _started(nodes)
         folds.draw_samples("note a")
         folds.set(SAMPLES, False)
-        folds.follow(("s1", ""), nodes[:1])
+        folds.follow(("s1", "demo", "h1"), nodes[:1])
         _draw(folds, nodes[:1], note=note_after)
         assert folds.is_open(SAMPLES) is expected, note_after
         assert not folds.is_open("tier")                   # the step that stays did not change
@@ -74,27 +74,49 @@ def test_a_removed_step_opens_the_samples_only_when_the_note_is_another_one():
 def test_a_step_that_is_set_aside_by_a_metadata_update_opens_its_box_again():
     folds = _started([_node()])
     aside = _node(**{SET_ASIDE: {"reason": "the column is gone"}})
-    folds.follow(("s1", ""), [aside])
+    folds.follow(("s1", "demo", "h1"), [aside])
     _draw(folds, [aside])
     assert audit_part("tier") in _opened(folds)
 
 
 def test_another_recipe_or_other_data_starts_folded_and_a_session_record_is_not_another_view():
-    folds = _started(scope=("", "recipe_a"))
-    folds.follow(("", "recipe_a"), [_node()])
+    folds = _started(scope=("", "recipe_a", "h1"))
+    folds.follow(("", "recipe_a", "h1"), [_node()])
     _draw(folds, [_node()])
     folds.set(ORPHANS, True)
-    folds.follow(("s1", ""), [_node()])                    # the same view got its session record
+    folds.follow(("s1", "recipe_a", "h1"), [_node()])                # the same view got its session record
     assert {"tier", ORPHANS} <= _opened(folds)
-    folds.follow(("s2", ""), [_node("other")])
+    folds.follow(("s2", "demo", "h1"), [_node("other")])
     _draw(folds, [_node("other")], note="n")
     assert _opened(folds) == set()
 
 
+def test_coming_back_to_a_recipe_with_steps_opens_nothing():
+    """The way back passes through a view with no session and no steps; the session that then appears is an opening, not an event of the user."""
+    for first in (("", "demo", ""), ("", "demo", "h1")):
+        folds = _started(scope=("s2", "other", "h2"))
+        folds.follow(first, [])
+        folds.follow(("s1", "demo", "h1"), [_node()])
+        _draw(folds, [_node()], note="Removed sample still in 1 figure")
+        assert _opened(folds) == set(), first
+
+
+def test_folds_made_without_a_session_are_dropped_when_other_data_gets_its_session():
+    for scope in (("s1", "demo", "h2"), ("s1", "other", "h1")):
+        folds = _started(scope=("", "demo", "h1"))
+        folds.set(SAMPLES, True)
+        folds.follow(scope, [])
+        assert _opened(folds) == set(), scope
+    folds = _started(scope=("", "demo", "h1"))
+    folds.set(SAMPLES, True)
+    folds.follow(("", "demo", "h2"), [])                              # other data, still no session
+    assert _opened(folds) == set()
+
+
 def test_a_restore_opens_the_boxes_that_hold_the_restored_steps():
-    folds = _started(scope=("", "recipe_a"))
+    folds = _started(scope=("", "recipe_a", "h1"))
     folds.restored()
-    folds.follow(("s9", ""), [_node()])
+    folds.follow(("s9", "recipe_a", "h1"), [_node()])
     _draw(folds, [_node()], note="n")
     assert _opened(folds) == {"tier", audit_part("tier"), SAMPLES}
 

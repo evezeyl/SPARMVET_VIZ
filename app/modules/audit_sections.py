@@ -56,7 +56,7 @@ class AuditFolds:
         self._fresh: set = set()                  # (step, place) changed by an event and not drawn yet: its card opens the boxes it is drawn in
         self._samples: Optional[str] = None       # "note" (open if there is a note) or "changed" (only if the note is not the one last drawn)
         self._note = ""
-        self._last: Optional[Tuple[Tuple[str, str], dict]] = None
+        self._last: Optional[Tuple[Tuple[str, str, str], dict]] = None
         self._restoring = False
 
     def is_open(self, key: str) -> bool:
@@ -69,21 +69,29 @@ class AuditFolds:
         """A Restore is about to put the steps of a session in the view: every one of them counts as changed."""
         self._restoring = True
 
-    def follow(self, scope: Tuple[str, str], nodes: Iterable[Dict[str, Any]]) -> None:
-        """The audit steps of the view as they are now. `scope`: (session id, recipe id when there is no session): another one starts again with every box folded, and what it holds is no change."""
+    def follow(self, scope: Tuple[str, str, str], nodes: Iterable[Dict[str, Any]]) -> None:
+        """The audit steps of the view as they are now. `scope`: (session id, recipe id, hash of the main data; "" when not known). Another view starts again with every box folded, and what it
+        holds is no change. The same view: the same session; or, without a session, the same recipe and data. A view that gets its session record keeps its folds when recipe and data are the
+        same, and what it holds then is no change: it is the OPENING of the session (a step the user added before the record was already seen)."""
         now = step_marks(nodes)
         restoring, self._restoring = self._restoring, False
         previous_scope, previous = self._last if self._last is not None else (None, None)
         self._last = (scope, now)
-        # a view that had no session record and now has one is the same view
-        other = previous_scope is not None and previous_scope != scope and not (not previous_scope[0] and scope[0])
+        other, opening = False, False
+        if previous_scope is not None:
+            (old_session, *old_view), (session, *view) = previous_scope, scope
+            opening = not old_session and bool(session)
+            if old_session or opening:
+                other = session != old_session and not (opening and view == old_view and bool(view[1]))
+            else:
+                other = view != old_view
         if other:
             self._open.clear()
             self._fresh.clear()
             self._samples, self._note = None, ""
         if restoring:
             previous = {}
-        elif other or previous is None:
+        elif other or opening or previous is None:
             return
         changed = {key for key, mark in now.items() if key not in previous or previous[key][:2] != mark[:2]}
         removed_rows = any(mark[2] for key, mark in previous.items() if key not in now)
