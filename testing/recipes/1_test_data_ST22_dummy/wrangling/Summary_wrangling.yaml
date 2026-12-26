@@ -9,6 +9,8 @@ steps:
   # NOTE Creating a long format of all those columns
   # These are the columns that create the identity of the sample
   - action: polars_unpivot
+    ui_label: "One line for each finding"
+    description: "The genes, phenotypes, second phenotypes and plasmids of a sample are put under each other, one line for each name. A name repeated for the same sample is kept once."
     'on': [genotype, phenotype, cge_phenotype, plasmid]
     variable_name: category
     value_name: value

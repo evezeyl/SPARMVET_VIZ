@@ -3,6 +3,8 @@ why: "Counts DIFFERENT samples (never rows: a sample can have several rows), aga
 from: Virulence_by_ST
 steps:
   - action: polars_with_columns
+    ui_label: "Samples of each sequence type"
+    description: "The number of samples of each sequence type is noted, before any line is removed."
     comment: "All the different samples of the sequence type (the denominator), counted before any step removes a row."
     named_exprs:
       samples_in_sequence_type: pl.col('sample_id').n_unique().over('sequence_type')
@@ -13,6 +15,8 @@ steps:
       sequence_type_label: pl.col('sequence_type') + pl.lit(' (n=') + pl.col('samples_in_sequence_type').cast(pl.String) + pl.lit(')')
 
   - action: polars_with_columns
+    ui_label: "Samples with no listed gene"
+    description: "Lines of genes not on the list are removed. A sample with none of the listed genes stays, as 'None of the 11 preselected genes reported'."
     comment: "Whether the sample has at least one gene of the list: a gene that is not on the list is an empty row, which only matters for a sample with no listed gene at all."
     named_exprs:
       sample_has_listed_gene: pl.col('Selected_Virulence_Genes').is_not_null().any().over('sample_id')
@@ -34,6 +38,8 @@ steps:
     value: "None of the 11 preselected genes reported"
 
   - action: polars_group_by
+    ui_label: "Share for each sequence type and gene"
+    description: "Different samples are counted and given as a percentage of all samples of the sequence type."
     by: [sequence_type, sequence_type_label, samples_in_sequence_type, Selected_Virulence_Genes, after_the_genes]
     maintain_order: true
     named_aggs:
@@ -48,6 +54,8 @@ steps:
       tile_count_label: pl.col('samples_with_gene').cast(pl.String)
 
   - action: polars_with_columns
+    ui_label: "Order"
+    description: "In the figure, the row 'Non Determined' is at the bottom; above it, the sequence types with the most samples are at the top."
     comment: "Puts the samples of an unknown sequence type apart, so that their row can be drawn under all the types. 'Non Determined' is not a sequence type: it is the value the MLST table writes for an unknown or empty one (MLST_wrangling.yaml); change it here too if it changes there."
     named_exprs:
       sequence_type_is_known: (pl.col('sequence_type') != 'Non Determined').cast(pl.Int8)

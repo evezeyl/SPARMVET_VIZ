@@ -1,4 +1,4 @@
-Written for recipe version: 0.5
+Written for recipe version: 0.6
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 

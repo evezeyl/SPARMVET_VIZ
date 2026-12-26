@@ -2,6 +2,8 @@ steps:
   # RELATIONAL ANCHOR: QC Reads
   # Combines reads metrics (FastP), assembly metrics (Quast), and taxonomy (Bracken) with metadata.
   - action: polars_join
+    ui_label: "Bring the quality results together"
+    description: "Assembly results, the main species found and the metadata are added to each sample of the read quality table. Every one of those samples stays."
     right_ingredient: Quast
     'on': [sample_id]
     how: left

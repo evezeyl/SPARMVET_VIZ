@@ -1,5 +1,7 @@
 steps:
   - action: polars_with_columns
+    ui_label: "Drug names made to match"
+    description: "Spaces around a drug name are removed and it is written in small letters, so that it matches the ResFinder names."
     comment: "The drug name as a join key: no spaces around it, lower case, so Ampicillin of this table matches ampicillin of ResFinder."
     named_exprs:
       phenotype_key: pl.col('phenotype_name').str.strip_chars().str.to_lowercase()

@@ -5,6 +5,8 @@ steps:
   # Biocide genes (disinfectant and stress-tolerance genes) are not antimicrobial resistance genes: they have their own table and plot. A gene that is
   # both, and a gene that is not in the drug table, stays here. A sample whose genes are all biocide genes keeps one line with no gene.
   - action: polars_with_columns
+    ui_label: "Antimicrobial resistance genes only"
+    description: "Genes that act only against biocides are left out. A sample with no gene left keeps one line marked 'no reported result'; samples with genes have no extra line any more."
     comment: "True for a line that holds an antimicrobial resistance gene."
     named_exprs:
       _shown: (pl.col('gene').is_not_null() & (pl.col('gene_kind') != 'biocide')).fill_null(False)
@@ -53,6 +55,8 @@ steps:
 
   # Calculate total gene count per sample for sorting purposes. A line with no gene is not a gene, so such a sample has 0 genes, not 1.
   - action: polars_with_columns
+    ui_label: "Count the genes of each sample"
+    description: "The number of genes of each sample is added; samples with most genes come first. A line without a gene counts as no gene."
     named_exprs:
       total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])
 

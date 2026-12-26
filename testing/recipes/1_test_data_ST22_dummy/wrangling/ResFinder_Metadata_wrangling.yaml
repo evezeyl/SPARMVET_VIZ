@@ -3,6 +3,8 @@ steps:
   # holds one line for every sample that the metadata or a result file names (the app adds the lines that are lacking), and the hits come in by a left join.
   # The list of samples is taken as the samples that were tested for resistance and for plasmids. A sample stays when a step removes its hits at the table of the tool.
   - action: polars_select
+    ui_label: "Start from the list of samples"
+    description: "Each sample is listed once, taken from the typing table. A line with no sample name is left out."
     comment: "The list of samples: the sample and whether the app added it to the typing table."
     exprs: [sample_id, MLST_not_in_original_data]
   - action: polars_drop_nulls
@@ -14,6 +16,8 @@ steps:
     keep: first
     maintain_order: true
   - action: polars_join
+    ui_label: "Add the resistance hits"
+    description: "The hits and the source, year and country are added to each sample. A sample with no hit keeps one line marked 'sample line'."
     comment: "The resistance genes of each sample (left join: every sample stays, also one with no line left)."
     right_ingredient: ResFinder
     'on': [sample_id]
@@ -34,6 +38,8 @@ steps:
   # One cell of `predicted_phenotype` can name several drugs, separated by a comma with or without spaces ("drug a, drug b"): every drug is looked up on a line of its own, and the lines of a hit are put
   # together again below, so the table keeps one line per hit (the same split as in ResFinder_gene_kinds).
   - action: polars_with_row_index
+    ui_label: "Category of each drug"
+    description: "The category of each predicted drug is taken from the drug table, several drugs of one gene one by one."
     comment: "A number for each line of the joined table, to put the drugs of a hit together again."
     name: _hit
   - action: polars_with_columns
@@ -61,6 +67,8 @@ steps:
   - action: polars_drop
     columns: [_drug_key, phenotype_name]
   - action: polars_with_columns
+    ui_label: "One line for each hit, with notes"
+    description: "A note says why a hit has no category: 'non-detection' for a drug written 'unknown[...]', or 'not in the reference table'. The categories that can be counted leave biocides out."
     comment: "Why a drug of a detected hit has no category (visible, never hidden): a value unknown[...] is a NON-DETECTION (ResFinder found a marker but predicts no antibiotic: never a drug, never counted); another drug that is not in the reference table is told so."
     named_exprs:
       category_note: "pl.when(pl.col('status') != 'Detected').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_not_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_drug').str.starts_with('unknown[')).then(pl.lit('non-detection')).otherwise(pl.lit('not in the reference table'))"

@@ -2,6 +2,8 @@ steps:
   # Assembly steps: Correlations & Specialization (Optimized Stage-Wise)
   # 1. Start with 'Summary' and filter to Phenotypes ONLY
   - action: modif_filter
+    ui_label: "Count the resistance phenotypes"
+    description: "Each predicted phenotype counts 1; 'Susceptible' counts 0; an empty or 'unknown' one is not counted. A sample with none written has no count; one with only 'unknown' ones has 0."
     column: category
     op: eq
     value: phenotype
@@ -23,6 +25,8 @@ steps:
 
   # 4. Join with Quality Metrics from the mirror table
   - action: polars_join
+    ui_label: "Add the assembly measures"
+    description: "Genome length, N50 and the number of contigs above 300 bp are added, one line for each."
     right_ingredient: Summary_quality
     'on': [sample_id]
     how: left

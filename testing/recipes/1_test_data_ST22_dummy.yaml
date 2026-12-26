@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.21'
+  version: '1.22'
 
 # What is counted, in the words of the app, and the table that lists each one once.
 entity: {noun: sample, plural: samples, population: metadata_schema}
@@ -195,6 +195,8 @@ additional_datasets_schemas:
         # A column that says "this gene is on the list": a left join with this table gives it the value true for a gene on the list and empty for a gene that is not,
         # which is how Virulence_by_ST keeps every sample (ST22_Anchor and AR1 mark the genes the same way and keep a sample without a listed gene).
         - action: polars_with_columns
+          ui_label: "Mark the listed genes"
+          description: "Every gene of the APEC/STEC list is marked, so that a later step can keep only these."
           named_exprs:
             on_the_list: pl.lit(True)
 
@@ -261,6 +263,8 @@ joins:
         # sits under the category "no AMR gene" on the gene axis, not under an empty gene.
         # Only this plot's table changes: the tables it is read from (and their status) stay as they are.
         - action: polars_fill_null
+          ui_label: "Words in the empty cells"
+          description: "A sample with no gene reads 'no AMR gene reported'; a gene without a predicted drug reads 'gene reported, no phenotype given'; for a gene whose predicted drugs are not in the drug table, '(not in the drug table)' is added."
           columns: [gene]
           value: no AMR gene reported
         - action: polars_with_columns
@@ -276,6 +280,8 @@ joins:
           named_exprs:
             predicted_phenotype: pl.when((pl.col('gene_kind') == 'not in the drug table') & (pl.col('predicted_phenotype') != 'gene reported, no phenotype given')).then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
         - action: step_complete
+          ui_label: "One cell for every sample and gene"
+          description: "A line is added for each sample and gene that had none, with the sample's source, year and country, so that the heatmap has a cell for it. The column of the samples with no gene gets no cell for a sample that has one."
           comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
           columns: [sample_id, gene]
           new_column: _added
@@ -297,6 +303,8 @@ joins:
           comment: "The mark of the added lines was only for the fill."
           columns: [_added]
         - action: polars_fill_null
+          ui_label: "Cells with no result, and order"
+          description: "An added cell reads 'no reported result'. The lines are ordered so that the legend and the figure read the same way every time."
           comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [predicted_phenotype]
           value: no reported result
@@ -320,6 +328,8 @@ joins:
         from: disinfectant_hits
         steps:
         - action: polars_fill_null
+          ui_label: "Words in the empty cells"
+          description: "A sample with no gene reads 'no disinfectant gene reported'; the others read 'gene reported'."
           comment: "A sample with none of these genes reported has its tile under the category 'no disinfectant gene reported' (words PROVISIONAL)."
           columns: [gene]
           value: no disinfectant gene reported
@@ -327,6 +337,8 @@ joins:
           named_exprs:
             gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene reported').then(pl.lit('no disinfectant gene reported')).otherwise(pl.lit('gene reported'))
         - action: step_complete
+          ui_label: "One cell for every sample and gene"
+          description: "A line is added for each sample and gene that had none, with the sample's source, year and country, so that the heatmap has a cell for it. The column of the samples with no gene gets no cell for a sample that has one."
           comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
           columns: [sample_id, gene]
           new_column: _added
@@ -347,6 +359,8 @@ joins:
           comment: "The mark of the added lines was only for the fill."
           columns: [_added]
         - action: polars_fill_null
+          ui_label: "Cells with no result, and order"
+          description: "An added cell reads 'no reported result'. The lines are ordered so that the legend and the figure read the same way every time."
           comment: "A sample without the gene: said in the legend as an empty (white) cell."
           columns: [gene_finding]
           value: no reported result
@@ -382,6 +396,8 @@ joins:
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
+          ui_label: "Count the samples of each country"
+          description: "Samples are counted for each country and predicted multidrug resistance; a missing one reads 'no country'."
           comment: "A sample with no country in the metadata is not hidden: it is its own group, told as no country (the metadata file is not changed)."
           columns: [country]
           value: no country
@@ -392,6 +408,8 @@ joins:
           named_aggs:
             n_samples: pl.len()
         - action: polars_with_columns
+          ui_label: "Share with its 95% interval"
+          description: "The share of samples predicted 'Yes' is given with its 95% interval (Wilson), rounded to one decimal. The groups are in alphabetical order, not ranked."
           comment: "n: all samples of the country."
           named_exprs:
             group_n: pl.col('n_samples').sum().over('country')
@@ -421,6 +439,8 @@ joins:
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
+          ui_label: "Count the samples of each source"
+          description: "Samples are counted for each source and predicted multidrug resistance; a missing one reads 'no source'."
           comment: "A sample with no source in the metadata is not hidden: it is its own group, told as no source (the metadata file is not changed)."
           columns: [source]
           value: no source
@@ -431,6 +451,8 @@ joins:
           named_aggs:
             n_samples: pl.len()
         - action: polars_with_columns
+          ui_label: "Share with its 95% interval"
+          description: "The share of samples predicted 'Yes' is given with its 95% interval (Wilson), rounded to one decimal. The groups are in alphabetical order, not ranked."
           comment: "n: all samples of the source."
           named_exprs:
             group_n: pl.col('n_samples').sum().over('source')
@@ -466,6 +488,8 @@ joins:
         from: PlasmidFinder_with_metadata
         steps:
         - action: polars_remove
+          ui_label: "Prepare the count"
+          description: "A sample with no plasmid reads 'no plasmid reported', a missing country 'no country', and the number of samples of each country is noted."
           comment: "The line of the sample is only needed where no reported hit is left."
           predicates:
           - "pl.col('plasmid_name').is_null()"
@@ -483,6 +507,8 @@ joins:
           named_exprs:
             country_n: pl.col('sample_id').n_unique().over('country')
         - action: polars_group_by
+          ui_label: "Count the samples with each plasmid type"
+          description: "Different samples are counted for each country and plasmid type; a type not reported in a country has 0."
           comment: "The number of samples of each country in which the plasmid type is reported."
           by: [country, country_n, plasmid_name]
           maintain_order: true
@@ -500,6 +526,8 @@ joins:
           columns: [n_samples]
           value: 0
         - action: polars_with_columns
+          ui_label: "Names and order"
+          description: "Each country is named with its number of samples and the lines are put in order."
           comment: "The panel title: the country and its number of samples."
           named_exprs:
             country_label: pl.format('{} ({} samples)', pl.col('country'), pl.col('country_n'))
@@ -513,6 +541,8 @@ joins:
         from: plasmid_counts
         steps:
         - action: polars_with_columns
+          ui_label: "Share of the samples of each country"
+          description: "The number of samples with each plasmid type is divided by all samples of the country and given as a percentage."
           comment: "The legend text: the country and the number of its samples."
           named_exprs:
             country_label: pl.format('{} (n={})', pl.col('country'), pl.col('country_n'))
@@ -557,6 +587,8 @@ joins:
         from: hits_by_virulence_count
         steps:
         - action: polars_unique
+          ui_label: "One line for each sample and gene"
+          description: "A gene found twice in a sample counts once. A sample with no listed gene keeps one line. Samples with most genes come first."
           comment: "One row per sample and gene: a gene with two hits in a sample is counted once."
           subset: [sample_id, Selected_Virulence_Genes]
           keep: first
@@ -591,6 +623,8 @@ joins:
         from: gene_share_by_st
         steps:
         - action: step_complete
+          ui_label: "A cell for every type and gene"
+          description: "Missing combinations are added so that the heatmap has a cell for them; an added cell has no count."
           comment: "One line for every sequence type and every gene: a combination that does not exist gets a new line, so that its cell is drawn. Every column stays."
           columns: [sequence_type_label, Selected_Virulence_Genes]
         - action: polars_with_columns
