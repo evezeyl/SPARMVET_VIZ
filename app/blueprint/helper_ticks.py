@@ -6,14 +6,16 @@ losing the rest. This module splits a reviewed proposal into these two kinds and
 review and the same one change as any other (`helper_proposal.review`, `apply_reviewed`). Nothing is written here and Shiny is not used.
 
 How. The recipe before and after the proposal are compared in memory; a text that differs is one item. The changes are everything else. With the changes
-taken, an unticked text is put back as it was; without them, a ticked text is written on the recipe as it is, when its place exists there.
+taken, the edits of the proposal are made with the unticked texts left out of them from the start (never written and put back: that would rewrite the file);
+without them, a ticked text is written on the recipe as it is, when its place exists there. The texts of a figure are those `utils.plot_settings.text_params`
+names, the labels of the plot and the titles of its `guides` block.
 
 PROVISIONAL (the builder's; the owner has not seen them): every tick is on at the start; every sentence; which keys of a recipe are texts (TEXT_KEYS,
-NAME_MAPS and the `labs` layer). The one-page sheet of D-1913 is not built, so there are no sheet lines.
+NAME_MAPS and the texts of a figure). The one-page sheet of D-1913 is not built, so there are no sheet lines.
 
 # @deps
 # provides: class:TextItem, class:Parts, function:split, function:chosen, function:label, function:left_over
-# consumes: libs/utils/src/utils/recipe_edit.py (apply_in_memory, SetValue, AddKey, RemoveKey), libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/old_words.py (step_signature), app/blueprint/helper_proposal.py (Proposal, ProposedEdit)
+# consumes: libs/utils/src/utils/recipe_edit.py (apply_in_memory and the edits), libs/utils/src/utils/plot_settings.py (text_params), libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/old_words.py (step_signature), app/blueprint/helper_proposal.py (Proposal, ProposedEdit)
 # consumed_by: app/blueprint/helper_tab.py, app/tests/test_blueprint_helper_ticks.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 7.2), .claude/knowledge/decision_ledger.md (D-1970)
 # @end_deps
@@ -27,9 +29,10 @@ from difflib import SequenceMatcher
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from app.blueprint.helper_proposal import Proposal, ProposedEdit
-from utils.component_names import is_family
+from utils.component_names import is_family, plotnine_name_of
 from utils.old_words import step_signature
-from utils.recipe_edit import AddKey, RemoveKey, SetValue, apply_in_memory
+from utils.plot_settings import text_params
+from utils.recipe_edit import AddKey, InsertItem, MoveItem, RemoveItem, RemoveKey, SetValue, apply_in_memory
 
 TEXT_KEYS = ("ui_label", "description", "why", "comment", "subtitle", "figure_caption", "figure_remarks", "meaning")
 NAME_MAPS = ("column_descriptions", "labels")          # {column: a text}: each entry is a text of its own
@@ -47,6 +50,11 @@ class TextItem:
     before_path: Optional[Path]
     old: Any
     new: Any
+    slot: Path                       # the end of `path` below the element that holds the text
+
+    @property
+    def holder(self) -> Path:
+        return self.path[:-len(self.slot)]
 
 
 @dataclass(frozen=True)
@@ -62,9 +70,16 @@ def _is_text(value: Any) -> bool:
     return isinstance(value, str) or (isinstance(value, list) and all(isinstance(v, str) for v in value))
 
 
-def _is_labs(node: dict) -> bool:
+def _layer_texts(node: dict) -> Tuple[str, ...]:
     name = node.get("name")
-    return isinstance(name, str) and isinstance(node.get("params"), dict) and is_family(name, "labs")
+    return text_params(name, node["params"]) if isinstance(name, str) and isinstance(node.get("params"), dict) else ()
+
+
+def _guide_titles(node: dict) -> Dict[Path, Any]:
+    """The titles of the `guides` block of a plot."""
+    guides = node.get("guides")
+    return {("guides", aesthetic, "title"): guide["title"] for aesthetic, guide in (guides.items() if isinstance(guides, dict) else ())
+            if isinstance(guide, dict) and _is_text(guide.get("title"))}
 
 
 def _slots(node: dict) -> Dict[Path, Any]:
@@ -73,8 +88,8 @@ def _slots(node: dict) -> Dict[Path, Any]:
     for name in NAME_MAPS:
         if isinstance(node.get(name), dict):
             found.update({(name, key): value for key, value in node[name].items() if _is_text(value)})
-    if _is_labs(node):
-        found.update({("params", key): value for key, value in node["params"].items() if _is_text(value)})
+    found.update({("params", key): node["params"][key] for key in _layer_texts(node)})
+    found.update(_guide_titles(node))
     return found
 
 
@@ -86,10 +101,12 @@ def _bare(node: Any) -> Any:
         return node
     out = {}
     for key, value in node.items():
-        if key in TEXT_KEYS and _is_text(value):
+        if (key in TEXT_KEYS and _is_text(value)) or key in NAME_MAPS:
             continue
-        if key in NAME_MAPS or (key == "params" and _is_labs(node)):
-            continue
+        if key == "params" and isinstance(value, dict):
+            value = {k: v for k, v in value.items() if k not in _layer_texts(node)}
+        elif key == "guides" and isinstance(value, dict):
+            value = {a: {k: v for k, v in g.items() if k != "title"} if isinstance(g, dict) else g for a, g in value.items()}
         out[key] = value if key in _NAMES else _bare(value)
     return out
 
@@ -143,16 +160,12 @@ def _compare(before: Any, after: Any, path: Path, before_path: Optional[Path], o
     now, then = _slots(after), _slots(held) if held is not None else {}
     for slot in list(now) + [s for s in then if s not in now]:
         if now.get(slot) != then.get(slot):
-            out.append(TextItem(path + slot, None if held is None else before_path, then.get(slot), now.get(slot)))
+            out.append(TextItem(path + slot, None if held is None else before_path, then.get(slot), now.get(slot), slot))
     for key, value in after.items():
-        if key in NAME_MAPS or key in _NAMES or (key == "params" and _is_labs(after)) or (key in TEXT_KEYS and _is_text(value)):
+        if key in NAME_MAPS or key in _NAMES or key == "guides" or (key == "params" and _layer_texts(after)) or (key in TEXT_KEYS and _is_text(value)):
             continue
         inner = held.get(key) if held is not None else None
         _compare(inner, value, path + (key,), None if inner is None else before_path + (key,), out)
-
-
-def _slot_length(path: Path) -> int:
-    return 2 if len(path) > 1 and path[-2] in NAME_MAPS + ("params",) else 1
 
 
 def _get(value: Any, path: Path) -> Any:
@@ -180,7 +193,7 @@ def _write(recipe: Any, holder: Path, slot: Path, value: Any) -> List[Any]:
                 edits.append(RemoveKey(full[:-1]))                      # no empty mapping is left behind
     elif _holds(recipe, full):
         edits.append(SetValue(full, value))
-    elif len(slot) == 2 and not _holds(recipe, full[:-1]):
+    elif len(slot) == 2 and slot[0] in NAME_MAPS and not _holds(recipe, full[:-1]):
         edits.append(AddKey(holder, slot[0], {slot[1]: value}))
     else:
         edits.append(AddKey(full[:-1], full[-1], value))
@@ -199,12 +212,85 @@ def split(recipe: Any, proposal: Proposal) -> Parts:
     _compare(before, after, (), (), texts)
     bare = copy.deepcopy(after)
     for item in texts:                                                  # the proposal with every text put back
-        cut = len(item.path) - _slot_length(item.path)
-        if item.before_path is None:
-            _write(bare, item.path[:cut], item.path[cut:], None)
-        else:
-            _write(bare, item.path[:cut], item.path[cut:], item.old)
+        _write(bare, item.holder, item.slot, None if item.before_path is None else item.old)
     return Parts(proposal, before, after, tuple(texts), bare != before)
+
+
+def _slot_of(recipe: Any, path: Path) -> Optional[Tuple[Path, Path]]:
+    """(element, slot) when `path` of `recipe` is one text, else None."""
+    for size in (1, 2, 3):
+        if size <= len(path) and _holds(recipe, path[:-size]):
+            node = _get(recipe, path[:-size])
+            if isinstance(node, dict) and path[-size:] in _slots(node):
+                return path[:-size], path[-size:]
+    return None
+
+
+def _forward(recipe: Any, after: Any, path: Path) -> Optional[Path]:
+    """Where the element at `path` of `recipe` (the proposal half made) stands in `after` (the proposal made), else None."""
+    out: Path = ()
+    for part in path:
+        if isinstance(recipe, list):
+            position = _pairs(after, recipe).get(part)
+        else:
+            position = part if isinstance(after, dict) and part in after else None
+        if position is None:
+            return None
+        recipe, after, out = recipe[part], after[position], out + (position,)
+    return out
+
+
+def _diff(old: Any, new: Any, path: Path) -> List[Any]:
+    """The smallest edits that make `old`, which stands at `path`, into `new`; what is equal is not written again."""
+    if type(old) is type(new) and old == new:
+        return []
+    if isinstance(old, dict) and isinstance(new, dict):
+        edits: List[Any] = [RemoveKey(path + (key,)) for key in old if key not in new]
+        for key, value in new.items():
+            edits += _diff(old[key], value, path + (key,)) if key in old else [AddKey(path, key, value)]
+        return edits
+    if isinstance(old, list) and isinstance(new, list):
+        pairs = _pairs(old, new)
+        order = [pairs[j] for j in sorted(pairs)]
+        if order == sorted(order):
+            edits = [RemoveItem(path, i) for i in reversed(range(len(old))) if i not in order]
+            edits += [InsertItem(path, j, value) for j, value in enumerate(new) if j not in pairs]
+            for j in sorted(pairs):
+                edits += _diff(old[pairs[j]], new[j], path + (j,))
+            return edits
+    return [SetValue(path, new)]
+
+
+def _leave_out(mine: Any, full: Any, full_next: Any, edit: Any, after: Any, left: Collection[Path]) -> List[Any]:
+    """`edit` without the texts of `left` (paths in `after`): none, itself, or the smaller edits that do the rest. `mine` is the recipe as made so far without them,
+    `full` and `full_next` the recipe before and after this edit with everything."""
+    path = tuple(edit.path)
+    target = path + (edit.key,) if isinstance(edit, AddKey) else path
+    seen = full if isinstance(edit, RemoveKey) else full_next
+    found = _slot_of(seen, target)
+    if found is not None:                                              # the edit writes one text
+        holder, slot = found
+        final = _forward(seen, after, holder)
+        if final is not None and final + slot in left:
+            return []
+        if _holds(mine, target if isinstance(edit, (SetValue, InsertItem, RemoveItem, MoveItem, RemoveKey)) else target[:-1]):
+            return [edit]
+        return _write(copy.deepcopy(mine), holder, slot, _get(full_next, target) if _holds(full_next, target) else None)
+    made = apply_in_memory(mine, [edit])
+    texts: List[TextItem] = []
+    _compare(mine, made, (), (), texts)
+    bad = [item for item in texts if (at := _forward(full_next, after, item.holder)) is not None and at + item.slot in left]
+    if not bad:
+        return [edit]
+    wanted = copy.deepcopy(made)
+    for item in bad:
+        _write(wanted, item.holder, item.slot, item.old)
+    if isinstance(edit, AddKey):
+        return [AddKey(path, edit.key, _get(wanted, target), edit.before)] if _holds(wanted, target) else []
+    if isinstance(edit, InsertItem):
+        return [InsertItem(path, edit.index, _get(wanted, path + (edit.index,)))]
+    where = path[:-1] if isinstance(edit, RemoveKey) else path
+    return _diff(_get(mine, where), _get(wanted, where), where)
 
 
 def chosen(parts: Parts, take_changes: bool, taken: Collection[int]) -> Proposal:
@@ -212,37 +298,43 @@ def chosen(parts: Parts, take_changes: bool, taken: Collection[int]) -> Proposal
     left out when they are not taken."""
     edits: List[ProposedEdit] = []
     if parts.changes and take_changes:
-        edits = list(parts.proposal.edits)
-        recipe = copy.deepcopy(parts.after)
-        for n, item in enumerate(parts.texts):
-            if n not in taken:
-                cut = len(item.path) - _slot_length(item.path)
-                old = None if item.before_path is None else item.old
-                edits += [ProposedEdit(e, "a text that was not ticked stays as it is") for e in _write(recipe, item.path[:cut], item.path[cut:], old)]
+        left = {item.path for n, item in enumerate(parts.texts) if n not in taken}
+        full, mine = copy.deepcopy(parts.before), copy.deepcopy(parts.before)
+        for item in parts.proposal.edits:
+            full_next = apply_in_memory(full, [item.edit])
+            kept = _leave_out(mine, full, full_next, item.edit, parts.after, left) if left else [item.edit]
+            mine = apply_in_memory(mine, kept)
+            full = full_next
+            edits += [ProposedEdit(edit, item.why) for edit in kept]
     else:
         recipe = copy.deepcopy(parts.before)
         for n, item in enumerate(parts.texts):
             if n in taken and item.before_path is not None:
-                slot = item.path[len(item.path) - _slot_length(item.path):]
-                edits += [ProposedEdit(e, label(parts, item)) for e in _write(recipe, item.before_path, slot, item.new)]
+                edits += [ProposedEdit(e, label(parts, item)) for e in _write(recipe, item.before_path, item.slot, item.new)]
     return replace(parts.proposal, edits=tuple(edits))
 
 
 def label(parts: Parts, item: TextItem) -> str:
     """Where the text stands and what it is, in words."""
     words, last = [], None
-    size = _slot_length(item.path)
-    for part in item.path[:-size]:
+    for part in item.holder:
         if isinstance(part, int):
             words.append(f"{'layer' if last == 'layers' else 'step' if last == 'steps' else 'item'} {part + 1}")
         elif part not in ("analysis_groups", "data_schemas", "additional_datasets_schemas", "joins", "plots", "steps", "layers", "wrangling"):
             words.append(str(part))
         last = part
-    holder = _get(parts.after, item.path[:-size])
+    holder = _get(parts.after, item.holder)
     step = isinstance(holder, dict) and "action" in holder
     key = item.path[-1]
-    if size == 2:
-        what = {"column_descriptions": f"explanation of column {key}", "labels": f"display name of column {key}"}.get(item.path[-2], f"figure text {key}")
+    if item.slot[0] == "column_descriptions":
+        what = f"explanation of column {key}"
+    elif item.slot[0] == "labels":
+        what = f"display name of column {key}"
+    elif item.slot[0] == "guides":
+        what = f"title of the {item.slot[1]} legend"
+    elif item.slot[0] == "params":
+        component = plotnine_name_of(str(holder.get("name")))
+        what = f"figure text {key}" if component == "labs" else f"{key} of {component}"
     else:
         what = {"ui_label": "heading" if step else "name", "description": "sentence" if step else "description", "why": "reason", "comment": "note",
                 "figure_caption": "figure caption", "figure_remarks": "remarks under the figure", "meaning": "meaning of the marker"}.get(key, str(key))
@@ -288,21 +380,20 @@ def _under(recipe: Any, holder: Path) -> Any:
     return (_step_list(node), [_shows(plot) for plot in plots.values()] if isinstance(plots, dict) else None)
 
 
-def left_over(parts: Parts, take_changes: bool, taken: Collection[int]) -> List[str]:
-    """One plain line for each text that no longer agrees with what will be written (PROVISIONAL reading of D-1970). For the texts of a table, a join, a named place
+def left_over(parts: Parts, take_changes: bool, taken: Collection[int]) -> Dict[int, str]:
+    """{number of the text: one plain line} for each text that no longer agrees with what will be written (PROVISIONAL reading of D-1970). For the texts of a table, a join, a named place
     or a plot only a change of its steps (as `utils.old_words` compares them) or of what the plot shows counts (PROVISIONAL), so that the lines stay few."""
     if not parts.changes:
-        return []
-    lines = []
+        return {}
+    lines: Dict[int, str] = {}
     for n, item in enumerate(parts.texts):
-        size = _slot_length(item.path)
-        differs = item.before_path is None or _under(parts.before, item.before_path) != _under(parts.after, item.path[:-size])
+        differs = item.before_path is None or _under(parts.before, item.before_path) != _under(parts.after, item.holder)
         name = label(parts, item)
         if not take_changes and n in taken:
             if item.before_path is None:
-                lines.append(f"Left out: {name} has no place without the changes to the recipe.")
+                lines[n] = f"Left out: {name} has no place without the changes to the recipe."
             elif differs:
-                lines.append(f"Check: {name} was written for the changed recipe and may not be true without the changes.")
+                lines[n] = f"Check: {name} was written for the changed recipe and may not be true without the changes."
         elif take_changes and n not in taken and differs and item.old is not None:
-            lines.append(f"Not taken: {name}. The old text stays and may still describe the recipe as it was before these changes.")
+            lines[n] = f"Not taken: {name}. The old text stays and may still describe the recipe as it was before these changes."
     return lines

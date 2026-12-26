@@ -6,11 +6,12 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_helper_t
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from app.blueprint import used_panel
 from app.blueprint.check_service import CheckService
 from app.blueprint.helper_proposal import Proposal, ProposedEdit, Reviewed, apply_reviewed, review
-from app.blueprint.helper_tab import check_after, refused_because
+from app.blueprint.helper_tab import check_after, refused_because, ticked_change
 from app.blueprint.helper_ticks import chosen, label, left_over, split
 from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, T_DATA, quiet, write_source
 from blueprint_arch.draft_session import DraftStore
@@ -130,20 +131,20 @@ def test_the_panel_says_what_no_longer_agrees(session):
     parts = _split(session, AddKey(STEPS + (0,), "description", "Rows are sorted."), InsertItem(STEPS, 2, NEW_STEP))
     session.commit(session.change(AddKey(STEPS + (0,), "description", "Old sentence.")))
     parts = _split(session, SetValue(STEPS + (0, "description"), "Group C is left out."), InsertItem(STEPS, 2, NEW_STEP))
-    assert left_over(parts, True, {0}) == []
-    assert left_over(parts, True, set()) == ["Not taken: C, tier1, step 1, sentence. The old text stays and may still describe the recipe as it was before these changes."]
-    assert left_over(parts, False, {0}) == ["Check: C, tier1, step 1, sentence was written for the changed recipe and may not be true without the changes."]
+    assert left_over(parts, True, {0}) == {}
+    assert list(left_over(parts, True, set()).values()) == ["Not taken: C, tier1, step 1, sentence. The old text stays and may still describe the recipe as it was before these changes."]
+    assert list(left_over(parts, False, {0}).values()) == ["Check: C, tier1, step 1, sentence was written for the changed recipe and may not be true without the changes."]
 
 
 def test_a_text_that_has_no_place_without_the_changes_is_named(session):
     parts = _split(session, InsertItem(STEPS, 2, {**NEW_STEP, "ui_label": "Group C is left out"}))
-    assert left_over(parts, False, {0}) == ["Left out: C, tier1, step 3, heading has no place without the changes to the recipe."]
+    assert list(left_over(parts, False, {0}).values()) == ["Left out: C, tier1, step 3, heading has no place without the changes to the recipe."]
     assert chosen(parts, False, {0}).edits == ()
 
 
 def test_a_text_of_an_unchanged_element_gets_no_warning(session):
     parts = _split(session, AddKey(("metadata_schema",), "why", "To compare countries."), InsertItem(STEPS, 2, NEW_STEP))
-    assert left_over(parts, False, {0}) == [] and left_over(parts, True, set()) == []
+    assert left_over(parts, False, {0}) == {} and left_over(parts, True, set()) == {}
 
 
 def test_an_error_of_the_whole_proposal_does_not_stop_a_ticked_part(session):
@@ -174,6 +175,86 @@ def test_the_reason_of_a_table_is_checked_only_when_its_steps_change(session, ed
 def test_the_name_of_a_plot_is_checked_only_when_what_it_shows_changes(session, edit, warned):
     parts = _split(session, edit, SetValue(("analysis_groups", "g", "plots", "p", "ui_label"), "Counts"))
     assert bool(left_over(parts, False, {0})) is warned
+
+
+# -- an unticked text is not written at all: the bytes of the files --------------------------------------------------------------------------------------
+
+def _rewrite(session, old, new):
+    text = session.recipe_file.read_text()
+    assert text.count(old) == 1, old
+    session.recipe_file.write_text(text.replace(old, new))
+    session.reread()
+
+
+def _written(session, parts, take, taken):
+    before = {p.relative_to(session.folder).as_posix(): p.read_text() for p in session.folder.rglob("*.yaml")}
+    _apply(session, parts, take, taken)
+    after = {p.relative_to(session.folder).as_posix(): p.read_text() for p in session.folder.rglob("*.yaml")}
+    return before, after
+
+
+@pytest.mark.parametrize("lines", [
+    "info:\n  ui_label: Messy\n  description: 'A quoted one.'\n",
+    'info:\n  ui_label: Messy\n  description: >-\n    A folded one,\n    on two lines.\n',
+    "info:\n  ui_label: Messy\n  description: Plain.   # why it is so\n",
+])
+@pytest.mark.parametrize("edit", ["set", "whole block", "removed"])
+def test_an_unticked_text_is_not_written_again(session, lines, edit):
+    _rewrite(session, "info: {ui_label: Messy}\n", lines)
+    path = ("info", "description")
+    one = {"set": SetValue(path, "Another."), "removed": RemoveKey(path),
+           "whole block": SetValue(("info",), {"ui_label": "Messy", "description": "Another."})}[edit]
+    parts = _split(session, one, InsertItem(STEPS, 2, NEW_STEP))
+    assert [t.slot for t in parts.texts] == [("description",)]
+    before, after = _written(session, parts, True, set())
+    main = session.recipe_file.relative_to(session.folder).as_posix()
+    assert lines in after[main] and after[main] != before[main] and len(_steps(session.recipe()[0])) == 3
+
+
+def test_an_unticked_text_in_a_shared_file_gives_no_copy(session):
+    folder = session.recipe_folder
+    plot = session.recipe()[0]["analysis_groups"]["g"]["plots"]["p"]
+    text = session.recipe_file.read_text()
+    start = text.index("      p:\n")
+    session.recipe_file.write_text(text[:start] + "      p: !include plots/p.yaml\n      q: !include plots/p.yaml\n")
+    (folder / "plots").mkdir(exist_ok=True)
+    (folder / "plots" / "p.yaml").write_text("ui_label: 'P'   # shared\n" + yaml.safe_dump({k: v for k, v in plot.items() if k != "ui_label"}))
+    session.reread()
+    parts = _split(session, SetValue(("analysis_groups", "g", "plots", "p", "ui_label"), "Counts"), InsertItem(STEPS, 2, NEW_STEP))
+    before, after = _written(session, parts, True, set())
+    shared = (folder / "plots" / "p.yaml").relative_to(session.folder).as_posix()
+    assert set(after) == set(before) and after[shared] == before[shared]
+
+
+def test_an_unticked_heading_of_a_new_step_is_not_in_the_step(session):
+    parts = _split(session, InsertItem(STEPS, 2, {**NEW_STEP, "ui_label": "Group C is left out"}), SetValue(STEPS + (0, "ui_label"), "New heading"))
+    after = _apply(session, parts, True, set())
+    assert _steps(after)[2] == NEW_STEP and _steps(after)[0]["ui_label"] == "Metadata is added"
+
+
+# -- the texts of a figure -------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("name, params, key", [
+    ("plotnine_labs", {"x": "Group"}, "x"), ("plotnine_labs", {"caption": "A caption."}, "caption"), ("plotnine_ggtitle", {"subtitle": "Under."}, "subtitle"),
+    ("plotnine_xlab", {"label": "Group"}, "label"), ("plotnine_scale_fill_brewer", {"name": "Legend"}, "name"), ("plotnine_annotate", {"geom": "text", "label": "n=6"}, "label"),
+])
+def test_a_text_of_a_figure_has_its_own_tick(session, name, params, key):
+    layers = ("analysis_groups", "g", "plots", "p", "layers")
+    parts = _split(session, InsertItem(layers, 1, {"name": name, "params": params}))
+    assert [t.slot for t in parts.texts] == [("params", key)] and parts.changes
+    assert chosen(parts, True, set()).edits[0].edit.value["params"] == {k: v for k, v in params.items() if k != key}
+
+
+# -- the draft changed since the proposal ----------------------------------------------------------------------------------------------------------------
+
+def test_ticks_of_a_proposal_are_not_applied_to_a_draft_that_changed_since(session):
+    proposal = _proposal(InsertItem(STEPS, 2, NEW_STEP), AddKey(("joins", "C"), "why", "To compare countries."))
+    whole = review(session, proposal)
+    parts = split(session.recipe()[0], whole.proposal)
+    report = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file)
+    session.commit(session.change(RemoveItem(STEPS, 0)))
+    reviewed, why, gone = ticked_change(session, parts, whole, report, True, set(), report, None)
+    assert reviewed is None and gone and "changed since" in why
 
 
 @pytest.mark.parametrize("word, shown", [("", False), ("cutoff", True)])
