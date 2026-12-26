@@ -168,4 +168,8 @@ def test_the_warning_of_the_closed_box_counts_the_lost_ids_and_the_figures():
     assert R.heading_warning([a], SAMPLE) == "2 samples no longer counted in 1 figure"
     assert R.heading_warning([a, R.FigureFacts("r", "sample_id", 4, 2, ("b", "c"))], SAMPLE) == "2 samples no longer counted in 2 figures"
     assert R.heading_warning([a, b], SAMPLE) == "samples no longer counted in 2 figures", "different ids: no one number is true"
-    assert R.heading_warning([R.FigureFacts("p", "sample_id", 4, 4, (), ("a",)), R.FigureFacts("q", why=R.NO_ID)], SAMPLE) is None, "lines lost and cannot tell: no id is said to be gone"
+    assert R.heading_warning([R.FigureFacts("p", "sample_id", 4, 4, (), ("a",)), R.FigureFacts("q", why=R.NO_ID)], SAMPLE) == "cannot tell for 1 figure", "lines lost and cannot tell: no id is said to be gone, and the silence is not 'nothing changed'"
+    assert R.heading_warning([R.FigureFacts("p", "sample_id", 4, 4)], SAMPLE) is None
+    unknown = [R.FigureFacts("q", why=R.NO_ID), R.FigureFacts("s", why=R.ROWS_AFTER)]
+    assert R.heading_warning(unknown, SAMPLE) == "cannot tell for 2 figures"
+    assert R.heading_warning([a, *unknown], SAMPLE) == "2 samples no longer counted in 1 figure; cannot tell for 2 figures"

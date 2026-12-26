@@ -14,6 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import Page, expect
 
+from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
 from app.tests.browser_view import wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_audit_add_browser import (ADD, CARDS, REASON, reason_box, remove_every_step, try_at_resfinder)
@@ -70,4 +71,43 @@ def test_a_log_that_cannot_be_written_asks_and_adds_the_step_only_after_try_agai
         assert added_lines() == before + 1, "one line for the one step, none for the tries that failed"
     finally:
         set_writable(folder, True)
+        remove_every_step(page)
+
+
+@NEEDS_AUDIT
+def test_a_damaged_log_names_start_a_new_session_and_a_step_can_be_added_there(ready: Page, tables):
+    """The walk: a log that is cut, the notice, the button it names in the Session panel, the step tried again in the new session and added there, in a log of its own."""
+    page = ready
+    try:
+        try_at_resfinder(page, tables)
+        reason_box(page).fill(REASON)
+        reason_box(page).press("Tab")
+        wait_shiny(page)
+        page.locator(ADD).click()                                   # the log of this session exists now
+        expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=60_000)
+        log = max(log_folder().glob("*.audit_log.jsonl"), key=lambda p: p.stat().st_mtime_ns)      # the one the add just wrote
+        before = set(log_folder().glob("*.audit_log.jsonl"))
+        log.write_bytes(log.read_bytes()[:-20])                     # cut inside its last line
+        page.locator("button[id^=t3_delete_]").first.click()                             # a removal needs a line too
+        modal = page.locator(MODAL)
+        expect(modal).to_contain_text("The audit log is damaged", timeout=30_000)
+        expect(modal).to_contain_text(f'Use "{NEW_WORDS_NO_UPLOAD}" in the Session panel')
+        page.locator("#log_wait_cancel").click()
+        expect(modal).to_have_count(0, timeout=15_000)
+        page.locator("#nav_accordion .accordion-button").filter(has_text="Session").first.click()
+        wait_shiny(page)
+        button = page.locator("#session_panel_new")
+        expect(button).to_have_text(NEW_WORDS_NO_UPLOAD)
+        button.click()
+        wait_shiny(page, 120_000)
+        expect(page.locator(CARDS)).not_to_contain_text("Written at T1: ResFinder", timeout=60_000)
+        try_at_resfinder(page, tables)
+        reason_box(page).fill(REASON)
+        reason_box(page).press("Tab")
+        wait_shiny(page)
+        page.locator(ADD).click()
+        expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=60_000)
+        new = set(log_folder().glob("*.audit_log.jsonl")) - before
+        assert len(new) == 1 and "step_added" in new.pop().read_text(encoding="utf-8"), "the new session has a log of its own"
+    finally:
         remove_every_step(page)

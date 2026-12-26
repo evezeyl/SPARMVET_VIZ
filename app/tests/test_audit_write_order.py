@@ -11,17 +11,21 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_write_order.
 # @deps
 # consumes: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/modules/audit_log.py, app/modules/audit_session_save.py,
 #           app/tests/test_trial_add_dependencies.py, app/tests/test_audit_bin_check.py, app/tests/test_reshuffle_audit_only.py (the harnesses)
+#           app/tests/test_session_panel_dependencies.py (the Session panel)
 # @end_deps
 """
 from unittest import mock
 
 from shiny import reactive
 
-from app.handlers import audit_stack, home_theater
+from app.handlers import audit_stack, home_theater, session_handlers
 from app.modules import audit_log as L
+from app.modules.audit_log_use import DAMAGED_WORDS, record_added
+from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
 from app.modules.audit_session_save import SaveRefused
 from app.tests import test_audit_bin_check as B
 from app.tests import test_reshuffle_audit_only as R
+from app.tests import test_session_panel_dependencies as P
 from app.tests import test_trial_add_dependencies as T
 from app.tests.test_trial_panel_dependencies import _flush, _peek
 
@@ -169,3 +173,36 @@ def test_a_pin_whose_save_is_refused_is_not_shown_and_its_line_is_taken_back(tmp
     pinned, lines, saved = _pin(tmp_path, monkeypatch, answer=REFUSED)
     assert saved, "the harness saves (ghost save on)"
     assert not pinned and lines == ["added", L.NOT_ADDED]
+
+
+# ── A damaged log: the button its notice names ──
+
+def _write(folder, session_id):
+    return record_added(folder, {"session_id": session_id}, "r", [{"id": "d1", "node_type": "filter_row", "place": "T1:T", "params": {}, "reason": "why"}],
+                        what_words=lambda n: "x", place_words="Table", initials="")
+
+
+def test_the_button_a_damaged_log_names_is_in_the_session_panel_and_its_session_has_a_log_of_its_own(monkeypatch, tmp_path):
+    assert _write(tmp_path, SESSION).written
+    damaged = next(tmp_path.rglob("*.audit_log.jsonl"))
+    damaged.write_text(damaged.read_text()[:-20])
+    said = _write(tmp_path, SESSION)
+    assert said.damaged and said.message.startswith(DAMAGED_WORDS) and f'Use "{NEW_WORDS_NO_UPLOAD}" in the Session panel' in said.message
+
+    found = {}
+    monkeypatch.setattr(P.render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
+    monkeypatch.setattr(P.render, "download", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(session_handlers, "bootloader", mock.Mock(is_enabled=lambda flag: True, get_default_data_analysis_recipe=lambda: "r"))
+    live = P.LiveInput()
+    for name in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
+        live.set(name, None)
+    session_handlers.define_session_server(
+        live, lambda fn: found.setdefault(fn.__name__, fn), mock.Mock(on_flushed=lambda fn, once=True: fn()), session_manager=P._Manager(), current_app_features=None,
+        home_state=reactive.Value({**P.BASE, "session_id": SESSION}), notification_log=reactive.Value([]), session_processing_issues=reactive.Value([]), safe_input=lambda i, k, d: d)
+    _flush()
+    with reactive.isolate():
+        panel = str(found["session_management_ui"]())
+    assert 'id="session_panel_new"' in panel and f">{NEW_WORDS_NO_UPLOAD}</button>" in panel, "the words of the notice are the words of the button"
+
+    assert _write(tmp_path, "s_20261202T090000_abcdef").written, "the new session writes a log of its own"
+    assert len(list(tmp_path.rglob("*.audit_log.jsonl"))) == 2
