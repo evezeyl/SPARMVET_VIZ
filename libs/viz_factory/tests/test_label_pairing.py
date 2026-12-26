@@ -390,3 +390,46 @@ def test_a_category_that_the_figure_does_not_need_is_not_named_beside_a_group_wi
     with pytest.raises(VisualizationError) as caught:
         of_an_enum("size", {"a": 2}, ["a", "never", "b"], geom="plotnine_geom_line")
     assert "have no entry: 'b'." in str(caught.value)
+
+
+def two_scales(shape_column, shape_values, size_values={"a": 2, "b": 3}):
+    """A size on a line that declares a category "never" (it needs no mark), written before a shape scale on points."""
+    frame = pl.DataFrame({**XY, "g": pl.Series(["a", "a", "b", "b"], dtype=pl.Enum(["a", "never", "b"])), "h": shape_column})
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", "size": "g", "shape": "h", "group": "one"}, "layers": [
+        {"name": "plotnine_geom_line", "params": {}},
+        {"name": "plotnine_geom_point", "params": {"size": 3}},   # the points take no size from the data: only the line does
+        {"name": "plotnine_scale_size_manual", "params": {"values": size_values}},
+        {"name": "plotnine_scale_shape_manual", "params": {"values": shape_values}}]}}}
+    with pytest.raises(VisualizationError) as caught:
+        VizFactory().render(frame.with_columns(one=pl.lit("o")), recipe, "p").draw()
+    return str(caught.value)
+
+
+@pytest.mark.parametrize("column, said_of_shape", [
+    (["u", "u", "v", None], "have no entry: a missing value"),
+    (pl.Series(["u", "u", "v", "v"], dtype=pl.Enum(["u", "gone", "v"])), "have no entry: 'gone'"),
+])
+def test_a_scale_that_is_not_the_cause_is_not_blamed(column, said_of_shape):
+    said = two_scales(column, {"u": "o", "v": "s"})
+    assert "layer 4 (plotnine_scale_shape_manual): the shape scale" in said and said_of_shape in said
+    assert "size scale" not in said and "'never'" not in said
+
+
+def test_two_scales_at_fault_are_both_named():
+    said = two_scales(pl.Series(["u", "u", "v", "v"], dtype=pl.Enum(["u", "gone", "v"])), {"u": "o", "v": "s"}, size_values={"a": 2})
+    assert "no entry: 'b'" in said and "no entry: 'gone'" in said and "Also, in layer 4" in said
+    assert "for 'b'" in said and "for 'gone'" in said
+
+
+@pytest.mark.parametrize("levels", [["a", "b"], ["a", "never", "b"], ["a", "b", "never"]])
+@pytest.mark.parametrize("data", [["a", "a", "b", "b"], ["a", "a", "b", None]])
+@pytest.mark.parametrize("given", ["a by name", "both by name", "one in a list", "two in a list"])
+def test_no_message_of_this_kind_has_an_empty_name_or_an_empty_advice(levels, data, given):
+    for look, marks in FOUR_LOOKS:
+        values = {"a by name": {"a": marks[0]}, "both by name": {"a": marks[0], "b": marks[1]}, "one in a list": marks[:1], "two in a list": marks[:2]}[given]
+        try:
+            of_an_enum(look, values, levels, data=data)
+        except VisualizationError as error:
+            said = str(error)
+            assert ": ." not in said and "Fix: ." not in said and "''" not in said and " ( " not in said, said
+            assert "plotnine refused it" not in said, said

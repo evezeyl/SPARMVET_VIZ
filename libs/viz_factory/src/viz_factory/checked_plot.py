@@ -324,27 +324,25 @@ class PlotContext:
 
     def refuse_unmarked(self, layers) -> None:
         """Refuse a figure that a layer would draw without the groups that have no shape, line type, size or transparency, also when plotnine draws it: the
-        rows of such a group vanish without a word. A missing value of the data is not refused here: it is no fault of the recipe."""
-        gaps = [gap for gap in gap_scales(self.df, self.mapping, self.steps) if gap[4]]
-        if not gaps:
-            return
-        used = used_looks(layers, self.mapping)
-        for index, aesthetic, names, groups, bare, _missing, empty in gaps:
-            if aesthetic in used:
-                # name a category with no row only when the figure fails without its mark too, so that one message says all that is to be written
-                needed = empty if empty and self._draws_with_marks(False, False) is False and self._draws_with_marks(True, False) else []
-                raise plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, False, needed), layer=self.steps[index].where)
+        rows of such a group vanish without a word. A missing value of the data is not refused here for itself: it is no fault of the recipe."""
+        gaps = gap_scales(self.df, self.mapping, self.steps)
+        used = used_looks(layers, self.mapping) if any(gap[4] for gap in gaps) else set()
+        unmarked = [(index, aesthetic, names, groups, bare, False, []) for index, aesthetic, names, groups, bare, _, _ in gaps if bare and aesthetic in used]
+        if unmarked:
+            # where the figure fails for more than these groups, one message names all that is to be written
+            raise self._gap_refusal(self._gap_causes(gaps, used) or unmarked)
 
-    def _draws_with_marks(self, with_empty: bool, with_missing: bool) -> Optional[bool]:
-        """Whether the figure draws once the groups left out get a mark (those with rows always; those with no row, and the missing values, as asked)."""
+    def _draws_with_marks(self, gaps: list, without: Optional[tuple] = None) -> Optional[bool]:
+        """Whether the figure draws once every group left out, and the missing values, get a mark; `without` = (number of the gap, "bare", "missing" or
+        "empty") leaves that one part unmarked."""
         trial = copy.copy(self)
         trial.steps = list(self.steps)
-        for index, aesthetic, names, _groups, bare, missing, empty in gap_scales(self.df, self.mapping, self.steps):
+        for number, (index, aesthetic, names, _groups, bare, missing, empty) in enumerate(gaps):
             mark = LOOK_WORDS[aesthetic][1]
-            added = [*bare, *(empty if with_empty else [])]
+            added = [*(bare if without != (number, "bare") else []), *(empty if without != (number, "empty") else [])]
             more = {**names, **dict.fromkeys(added, mark)} if isinstance(names, dict) else [*names, *[mark] * len(added)]
             params = dict(self.steps[index].params, values=more)
-            if with_missing and missing:
+            if missing and without != (number, "missing"):
                 params["na_value"] = mark
             trial.steps[index] = replace(trial.steps[index], params=params)
         try:
@@ -354,20 +352,38 @@ class PlotContext:
         except Exception:
             return False
 
+    def _gap_causes(self, gaps: list, used: set = frozenset()) -> list:
+        """The gaps of `gap_scales` cut down to what is a cause: a part is one when the figure fails without its mark while everything else has one, and the
+        groups with rows of a look that a layer draws always are. Empty when the figure fails even with every mark: something else is wrong then."""
+        if not self._draws_with_marks(gaps):
+            return []
+        causes = []
+        for number, (index, aesthetic, names, groups, bare, missing, empty) in enumerate(gaps):
+            def fails(part: str, number: int = number) -> bool:
+                return self._draws_with_marks(gaps, (number, part)) is False
+
+            bare = bare if bare and (aesthetic in used or fails("bare")) else []
+            missing = bool(missing and fails("missing"))
+            empty = empty if empty and fails("empty") else []
+            if bare or missing or empty:
+                causes.append((index, aesthetic, names, groups, bare, missing, empty))
+        return causes
+
+    def _gap_refusal(self, causes: list, evidence: Optional[dict] = None) -> VisualizationError:
+        """One refusal that names every cause, at the layer of the first."""
+        said = [(self.steps[index].where, *gap_words(aesthetic, names, groups, bare, missing, empty))
+                for index, aesthetic, names, groups, bare, missing, empty in causes]
+        (where, what, fix), more = said[0], said[1:]
+        what += "".join(f". Also, in {other}: {text}" for other, text, _ in more)
+        fix += "".join(f"; in {other}, {text}" for other, _, text in more)
+        return plot_failure(self.plot_id, what, fix, layer=where, evidence=evidence)
+
     def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
-        """The plain refusal when the shapes, line types, sizes or transparencies written (by name, or as a list) leave groups of the data out. Said only when
-        the figure does draw once those groups get a mark: any other failure is explained as before."""
+        """The plain refusal when shapes, line types, sizes or transparencies left out are why the figure does not draw; any other failure is explained as
+        before."""
         gaps = gap_scales(self.df, self.mapping, self.steps)
-        if not gaps:
-            return None
-        for with_empty, with_missing in ((False, False), (False, True), (True, False), (True, True)):
-            if not self._draws_with_marks(with_empty, with_missing):
-                continue
-            index, aesthetic, names, groups, bare, missing, empty = gaps[0]
-            missing = missing and with_missing
-            return plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, missing, empty if with_empty else []), layer=self.steps[index].where,
-                                evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
-        return None
+        causes = self._gap_causes(gaps) if gaps else []
+        return self._gap_refusal(causes, {"error_type": type(exc).__name__, "error_detail": str(exc)[:200]}) if causes else None
 
     def explain_draw(self, exc: BaseException) -> VisualizationError:
         if len(self.df) == 0 and not isinstance(exc, VisualizationError):   # nothing to draw: a layer or a parameter is not the cause
