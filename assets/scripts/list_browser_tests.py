@@ -12,13 +12,14 @@ run must hold exactly those files. Three builders once guessed the list by hand 
 reading every `test_*.py` with `ast` (nothing is imported or run), and prints the same answer to everyone.
 
 A file is a BROWSER file when any of these holds:
-  1. a function (a test or a fixture) takes one of the arguments `page`, `shiny_app`, `browser`, `context` (an annotation must name a Playwright or Shiny type:
-     `page: Path` is a file);
-  2. it imports `playwright`;
+  1. a test or a fixture of it asks for the fixture `page`, `shiny_app`, `browser` or `context` (an annotation must name a Playwright or Shiny type: `page: Path` is a
+     file). The same word elsewhere asks for nothing: an argument of a plain function, a name given by `parametrize` (not `indirect`), and a name for which the file has a
+     fixture of its own that asks for no browser (a stand-in);
+  2. it takes a browser inside a function: `import playwright`, `importorskip` or `import_module` of it, or `getfixturevalue` / `usefixtures` of a name of rule 1;
   3. it calls `create_app_fixture`;
   4. one level of helpers: it imports a browser fixture by name (`shiny_app`, `page`, ...) or imports, from another file of the project (a helper such as `browser_view` or `gate_stage`, `conftest`, or another test file),
      a function that takes one of those arguments, or imports such a helper module and calls `module.function(...)` of it.
-A file that only contains the WORD "page" in a string or a comment is not a browser file: only arguments, imports and calls count.
+A string or a comment that only holds the word "page" or "playwright" does not count, and `find_spec("playwright")` only asks whether the library is there.
 Every other test file is HEADLESS.
 
 Usage:
@@ -57,15 +58,75 @@ def _is_browser_type(annotation: Optional[ast.expr]) -> bool:
     return any(word in text for word in ("Page", "Browser", "Context", "ShinyAppProc"))
 
 
+def _arguments(node) -> List[ast.arg]:
+    return node.args.posonlyargs + node.args.args + node.args.kwonlyargs
+
+
+def _browser_arguments(node) -> Set[str]:
+    return {x.arg for x in _arguments(node) if x.arg in BROWSER_ARGS and _is_browser_type(x.annotation)}
+
+
+def _functions(tree: ast.Module) -> list:
+    return [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+
+
 def _browser_functions(tree: ast.Module) -> Set[str]:
-    """Names of the functions of a module that take a browser argument."""
-    found = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            a = node.args
-            if any(x.arg in BROWSER_ARGS and _is_browser_type(x.annotation) for x in a.posonlyargs + a.args + a.kwonlyargs):
-                found.add(node.name)
-    return found
+    """Names of the functions of a module that take a browser argument: what a file that imports one of them gets."""
+    return {node.name for node in _functions(tree) if _browser_arguments(node)}
+
+
+def _decorator_name(decorator: ast.expr) -> str:
+    target = decorator.func if isinstance(decorator, ast.Call) else decorator
+    return target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
+
+
+def _parametrized(node) -> Set[str]:
+    """The argument names that `parametrize` gives values to: they are values, not fixtures, except those named by `indirect`."""
+    given: Set[str] = set()
+    for d in node.decorator_list:
+        if not (isinstance(d, ast.Call) and _decorator_name(d) == "parametrize" and d.args):
+            continue
+        first = d.args[0]
+        if isinstance(first, ast.Constant):
+            names = {n.strip() for n in str(first.value).split(",")}
+        else:
+            names = {e.value for e in getattr(first, "elts", []) if isinstance(e, ast.Constant)}
+        for k in d.keywords:
+            if k.arg == "indirect":
+                if isinstance(k.value, ast.Constant) and k.value.value:
+                    names = set()
+                else:
+                    names -= {e.value for e in getattr(k.value, "elts", []) if isinstance(e, ast.Constant)}
+        given |= names
+    return given
+
+
+def _asked_by_tests(tree: ast.Module) -> Optional[str]:
+    """The first browser fixture a test or a fixture of the module asks for, as `name (function)`, or None."""
+    functions = _functions(tree)
+    fixtures = [n for n in functions if any(_decorator_name(d) == "fixture" for d in n.decorator_list)]
+    # a fixture of the file takes the place of the one of the same name outside it; asking for its own name goes outward again
+    stand_ins = {n.name for n in fixtures if n.name in BROWSER_ARGS and not _browser_arguments(n)}
+    for node in functions:
+        if not (node.name.startswith("test") or node in fixtures):
+            continue
+        asked = _browser_arguments(node) - _parametrized(node)
+        asked -= stand_ins - ({node.name} if node in fixtures else set())
+        if asked:
+            return f"{sorted(asked)[0]} ({node.name})"
+    return None
+
+
+def _takes_a_browser_inside(node: ast.Call, name: Optional[str]) -> Optional[str]:
+    """`importorskip("playwright...")`, `import_module("playwright...")`, `getfixturevalue("page")`, `usefixtures("page")`."""
+    texts = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    if name in ("importorskip", "import_module") and any(t.split(".")[0] == "playwright" for t in texts):
+        return "it imports playwright"
+    if name in ("getfixturevalue", "usefixtures"):
+        for t in texts:
+            if t in BROWSER_ARGS:
+                return f"it asks for the fixture {t} by name"
+    return None
 
 
 def _module_file(module: str, level: int, here: Path, root: Path) -> Optional[Path]:
@@ -110,9 +171,9 @@ class Classifier:
         tree = self.tree(path)
         if tree is None:
             return None
-        direct = self.funcs(path)
+        direct = _asked_by_tests(tree)
         if direct:
-            return f"a function takes a browser argument ({sorted(direct)[0]})"
+            return f"it asks for the browser fixture {direct}"
         helper_modules: Dict[str, Path] = {}      # local name -> helper file (`import x as y`, `from pkg import module`)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -142,6 +203,9 @@ class Classifier:
             name = f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else None)
             if name == "create_app_fixture":
                 return "it calls create_app_fixture"
+            inside = _takes_a_browser_inside(node, name)
+            if inside:
+                return inside
             if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in helper_modules:
                 if f.attr in self.funcs(helper_modules[f.value.id]):
                     return f"it calls {f.value.id}.{f.attr}, which takes a browser argument"
