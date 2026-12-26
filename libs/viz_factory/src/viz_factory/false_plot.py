@@ -297,7 +297,7 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
         return None
     breaks = list(trial.get_breaks())
     labels = dict(zip(breaks, trial.get_labels(breaks) or []))
-    names = ", ".join(_named(labels.get(value, value)) for value in without[:5]) + (f" and {len(without) - 5:,} more" if len(without) > 5 else "")
+    names = ", ".join(_name_in_marks(labels.get(value, value)) for value in without[:5]) + (f" and {len(without) - 5:,} more" if len(without) > 5 else "")
     what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {look} scale"
     colours = None if kept is not None else trial.palette(len(limits))   # every place of the scale; `shown`: the groups the data has
     if isinstance(colours, dict):
@@ -321,7 +321,7 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
     return text
 
 
-def _named(value, width: int = 60) -> str:
+def _name_in_marks(value, width: int = 60) -> str:
     """A name in quotation marks, a long one shortened. `repr` takes the other marks for a name with an apostrophe, so two names never run together."""
     text = str(value)
     return repr(text if len(text) <= width else text[:width - 3] + "...")

@@ -3,7 +3,7 @@
 
 # @deps
 # provides: function:colour_key, function:kept_palettes, function:keep_in_build
-# consumes: libs/viz_factory/src/viz_factory/label_pairing.py (_columns), libs/viz_factory/src/viz_factory/false_plot.py (_named)
+# consumes: libs/viz_factory/src/viz_factory/label_pairing.py (_columns), libs/viz_factory/src/viz_factory/false_plot.py (_name_in_marks)
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/plot_size.py, libs/viz_factory/tests/test_kept_colours.py
 # doc: .claude/design/plot_config_cascade.md#52-palettes
 # @end_deps
@@ -21,7 +21,7 @@ from typing import Optional
 
 import pandas as pd
 from matplotlib.colors import to_rgb
-from viz_factory.false_plot import _named
+from viz_factory.false_plot import _name_in_marks
 from viz_factory.label_pairing import _columns
 
 LOOKS = ("fill", "color")
@@ -112,7 +112,7 @@ def kept_palettes(key: dict, df: pd.DataFrame, columns: dict) -> tuple:
             if not values:
                 continue
             one = len(values) == 1
-            names = ", ".join(_named(value) for value in values[:5]) + (f" and {len(values) - 5:,} more" if len(values) > 5 else "")
+            names = ", ".join(_name_in_marks(value) for value in values[:5]) + (f" and {len(values) - 5:,} more" if len(values) > 5 else "")
             line = f"Not in the original figure, in the column '{column}': {names}. {'It ' if one else 'They '}{what[0 if one else 1]}."
             if line not in said:
                 said.append(line)
