@@ -68,7 +68,17 @@ def test_the_record_holds_every_component_once():
     assert {name for name, entry in BEFORE.items() if entry["sha256"] is None} == NOT_DRAWN
 
 
-@pytest.mark.parametrize("old", sorted(set(BEFORE) - NOT_DRAWN))
+# The recorded recipe writes limits that name no value of its data: the record shows values drawn where they do not belong. Refused now.
+REFUSED_ON_PURPOSE = {"scale_x_discrete", "scale_y_discrete"}
+
+
+@pytest.mark.parametrize("old", sorted(REFUSED_ON_PURPOSE))
+def test_a_recorded_recipe_whose_limits_name_no_value_is_refused(old):
+    with pytest.raises(Exception, match="name every category in the limits"):
+        pixels(renamed(BEFORE[old]["recipe"]))
+
+
+@pytest.mark.parametrize("old", sorted(set(BEFORE) - NOT_DRAWN - REFUSED_ON_PURPOSE))
 def test_a_renamed_component_draws_the_same_picture_as_before(old):
     expected = CHANGED_ON_PURPOSE.get(old, BEFORE[old]["sha256"])
     assert pixels(renamed(BEFORE[old]["recipe"])) == expected, f"{old} -> {OLD_TO_NEW[old]} draws another picture"

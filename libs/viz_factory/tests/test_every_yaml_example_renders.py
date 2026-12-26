@@ -35,7 +35,7 @@ N = 30
 _rng = np.random.RandomState(1)
 TABLE = pl.DataFrame({
     "x": _rng.rand(N) * 100, "y": _rng.rand(N) * 100, "v": _rng.rand(N) * 100, "s": _rng.rand(N),
-    "g": ["a", "b", "c"] * 10, "Year": [2018 + i % 4 for i in range(N)], "Country": ["N", "S"] * 15,
+    "g": ["a", "b", "c"] * 10, "cat": ["cat_a", "cat_b", "cat_c"] * 10, "lvl": ["low", "medium", "high"] * 10, "Year": [2018 + i % 4 for i in range(N)], "Country": ["N", "S"] * 15,
     "d": [dt.date(2020, 1, 1) + dt.timedelta(days=10 * i) for i in range(N)],
     "dtm": [dt.datetime(2020, 1, 1) + dt.timedelta(days=10 * i) for i in range(N)],
     "td": [dt.timedelta(days=i) for i in range(N)],
@@ -107,7 +107,7 @@ def shape_of(name, layers):
             mapping = {**mapping, kind: column}
         elif name.startswith(("scale_x_", "scale_y_")):
             axis = name[6]
-            column = {"date": "d", "datetime": "dtm", "timedelta": "td", "discrete": "g"}.get(name.split("_")[-1])
+            column = {"date": "d", "datetime": "dtm", "timedelta": "td", "discrete": {"x": "cat", "y": "lvl"}[axis]}.get(name.split("_")[-1])   # the examples name these categories
             if column:
                 mapping = {**mapping, axis: column}
             elif name.split("_")[-1] in ("log10", "sqrt", "symlog", "reverse", "continuous"):

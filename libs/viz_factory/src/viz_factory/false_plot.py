@@ -674,8 +674,8 @@ class Watch:
                     rows = f"{_rows(int(out.sum()), len(values))} of " + (f"'{column}'" if isinstance(column, str) else f"the values of {ae}")
                     raise FalsePlot(f"the limits written for {axis} ({_first(limits)}) leave out {rows} ({_values_said(values[out])}): plotnine would "
                                     "draw them at the place of another value, on top of what is there, or not at all",
-                                    f"name every category in the limits of {axis}, or take the limits out of the recipe, or remove these rows in a "
-                                    "step of the recipe", layer_index=index, asked_by=lambda name, params, axis=axis: _writes_limits(name, params, axis))
+                                    f"name every category in the limits of {axis}, or take them out of the recipe"
+                                    + (_FILTER if out.sum() < len(values) else ""), asked_by=lambda name, params, axis=axis: _writes_limits(name, params, axis))
 
     def computed(self, layers, scales) -> None:
         """After the statistics: a count of 0 on a log axis is a line to the edge. A bar of 0 is no bar."""
