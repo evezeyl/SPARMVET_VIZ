@@ -330,7 +330,7 @@ Code task candidates (the design is written above as the rule; the code file:lin
 | No. | Difference | Where |
 |---|---|---|
 | C1 | `audit_steps.yaml` is written at the bundle root, the design (this page) says `data_analysis_recipes/audit_steps.yaml` | `app/handlers/export_handlers.py:1753` |
-| C3 | RESOLVED: the original recipe is in the session part (ES-2), no audit recipe file exists, so there is no hash of it (D-0333 replaced, C14). The explanatory line of D-0389 is the README paragraph "The session (session/<session id>/)" (built, ES-5) | `export_handlers.py` (README) |
+| C3 | RESOLVED: the original recipe is in the session part (ES-2), no audit recipe file exists, so there is no hash of it (D-0333 replaced, C14). The line of D-0389 that said to upload the recipe again is gone (FOR_EVE item 697): a bundle is imported as it is, and the README paragraph "The session (session/<session id>/)" says so (built, ES-5); the recipe stays in the export | `export_handlers.py` (README) |
 | C4 | The two-list form of the audit recipe is replaced by one form (D-1280): built 2026-12-12; the choices D-1280 leaves open are PROVISIONAL (questions 198 to 202) | task AUDIT-ONE-FORM (built); HOME.md sections 8, 11, 13 |
 | C5 | The report structure `# Results` / `# Technical` (D-0491) and tables as results exported by name (D-0485, D-0490) are not built; the `<id>_audit.data.yaml` listing (D-1051) is closed (nothing to write) | `export_handlers.py` (the report text); current limits |
 | C6 | The register and the export show the metadata's path for a table that shares its file (D-1056) | `current_limits.md` row 18 |
