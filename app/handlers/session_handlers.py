@@ -20,6 +20,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
+from app.shared import dialogs
 from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
@@ -441,7 +442,7 @@ def define_session_server(input, output, session, *,
         except SessionIdExists as exc:
             _waiting_import["zip"] = zip_bytes
             _waiting_import["expect"] = expect
-            ui.modal_show(ui.modal(
+            ui.modal_show(dialogs.modal(
                 ui.p("A session with this key already exists. Replace it, keep both, or cancel?"),
                 ui.p(f"Key: {exc.session_id}"),
                 ui.p("Replace: the stored session is replaced by the imported one. Keep both: the imported one is stored "
@@ -788,7 +789,7 @@ def define_session_server(input, output, session, *,
             copies = session_manager.session_contents([sk])
         except Exception:      # noqa: BLE001 - the list is information
             copies = None
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
             ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
@@ -860,7 +861,7 @@ def define_session_server(input, output, session, *,
             mapping = orchestrator.session_files(recipe_id)
             question = template_notice.new_session_question(session_manager, sk, mapping)
             lines = template_notice.question_lines(question, sessions_offered=bootloader.is_enabled("session_management_enabled"))
-            ui.modal_show(ui.modal(
+            ui.modal_show(dialogs.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
                 ui.p(lines[2], id="template_new_session_data"),
@@ -915,7 +916,7 @@ def define_session_server(input, output, session, *,
             copies = session_manager.session_contents([x["session_id"] for x in listed])
         except Exception:      # noqa: BLE001 - information only
             copies = None
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
             ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
             ui.p(NEWER_DELETED_WORDS, class_="spv-changed-elsewhere") if any(_holds_newer(x["session_id"]) for x in listed) else None,

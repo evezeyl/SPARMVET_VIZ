@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from shiny import ui
+from app.shared import dialogs
 
 TRY_ID = "log_wait_retry"
 CANCEL_ID = "log_wait_cancel"
@@ -30,11 +31,11 @@ class LogWait:
         """`damaged`: the log of the session cannot take a line, ever: nothing waits and no "Try again" is offered."""
         if damaged:
             self._retry = None
-            ui.modal_show(ui.modal(ui.p(problem), ui.p("Nothing was changed."), title=DAMAGED_TITLE, easy_close=False,
+            ui.modal_show(dialogs.modal(ui.p(problem), ui.p("Nothing was changed."), title=DAMAGED_TITLE, easy_close=False,
                                    footer=ui.input_action_button(CANCEL_ID, "Close", class_="btn-outline-secondary")))
             return
         self._retry = retry
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p(problem), ui.p(NOTHING_CHANGED), ui.p(ADVICE),
             title=TITLE, easy_close=False,
             footer=ui.TagList(ui.input_action_button(CANCEL_ID, "Cancel", class_="btn-outline-secondary"), ui.input_action_button(TRY_ID, "Try again", class_="btn-primary"))))
