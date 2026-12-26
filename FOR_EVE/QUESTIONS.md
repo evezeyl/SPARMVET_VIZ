@@ -1654,3 +1654,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **646 (2026-12-26) The texts written in the two removed name keys (question 105, follows 603).** Her answer: A, remove the keys, but first move the informative texts into the new explanations.
 
 **647 (2026-12-26) Sessions saved earlier (question 105, part 2).** Her answer: old sessions do not matter, the app is still in development: they are just removed, and what must work is that the new recipes can be uploaded and new sessions made. READING, flagged: no exception for the two keys inside old sessions (option B); old-format sessions are removed under the standing permit (D-1499).
+
+**648 (2026-12-26) The new right panel of the Audit mode (question 110).** Her answer: A, merge it with the three corrections: the first box is named like the others ("T1: <table>"); the separate top box of row conditions goes and its warning stands at the tier of the step; the old words about T3 adjustments become "No audit step yet".
