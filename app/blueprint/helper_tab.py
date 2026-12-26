@@ -569,7 +569,7 @@ class HelperPanel:
                 if p is None or p["serial"] != number:
                     return None
                 line = left_over(p["parts"], *ticks(p)).get(n)
-                return ui.div(line, class_="spv-bp-warn") if line else None
+                return ui.div(line, class_="spv-bp-tickline") if line else None
 
             body.__name__ = f"helper_line_{number}_{n}"
             render.ui(body)
