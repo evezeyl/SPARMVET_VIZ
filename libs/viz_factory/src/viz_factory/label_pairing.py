@@ -3,7 +3,8 @@
 A scale that takes `labels` or colour `values` as a mapping `{value: text or colour}` ignores a name that no value has, and says neither. A right figure can hold
 such names (a list written for the data of every month), so two things are read from a built plot, for two readers:
 
-- `near_misses`: a name that is ALMOST a value of the data that got no name (`utils.value_variants.near_miss`). Told to everybody (HOME, the export).
+- `near_misses`: a name that is ALMOST a value of the data that got no name (`utils.value_variants.near_miss`), or the same written text in another kind
+  (`"1"` for 1, `"True"` for true; PROVISIONAL). Told to everybody (HOME, the export).
 - `name_comparison`: the full comparison, names that fit no value and values without a name. For the recipe maker (BLUEPRINT) only.
 
 Nothing is changed in the plot. The values are those of the table the plot is drawn from. A column of numbers or dates is not compared.
@@ -15,11 +16,13 @@ from utils.value_variants import near_miss
 SHOWN = 8   # pairs or names written in one message
 LABELS, COLOURS = "labels", "values"   # the parameter of a scale that holds names
 COLOUR_LOOKS = ("fill", "color")
+# the looks that have no colour for a value left out: plotnine cannot draw it (the word of one mark, and a value to try with)
+LOOK_WORDS = {"shape": ("shape", "o"), "linetype": ("line type", "solid"), "size": ("size", 1), "alpha": ("transparency", 1.0)}
 
 # @deps
-# provides: function:near_misses, function:name_comparison, function:gives_names, function:scale_values
+# provides: function:near_misses, function:gap_scales, function:gap_words, constant:LOOK_WORDS, function:name_comparison, function:gives_names, function:scale_values
 # consumes: libs/utils/src/utils/component_names.py, libs/utils/src/utils/scale_labels.py, libs/utils/src/utils/value_variants.py
-# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/tests/test_label_pairing.py
+# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/tests/test_label_pairing.py
 # @end_deps
 
 
@@ -65,7 +68,7 @@ def _written(value) -> str:
 def _hint(name, values: list) -> str:
     """The unused name, and why it is unused when a value looks the same: other capitals or spaces, or another kind of value (text, number, true/false)."""
     shown = _written(name)
-    same = [v for v in values if str(v).casefold() == str(name).casefold() or (isinstance(v, str) and isinstance(name, str) and near_miss(name, v))]
+    same = [v for v in values if str(v).casefold() == str(name).casefold() or near_miss(str(name), str(v))]
     if not same:
         return shown
     value = same[0]
@@ -109,16 +112,26 @@ def _named(df, mapping: dict, steps):
             yield step, aesthetic, parameter, names, values, shown, unknown, bare
 
 
+def _almost(name, value) -> bool:
+    """A name that reads as the value but is not it: other capitals or spaces, or the same text in another kind (one of the two is text). A number is held
+    as it is written, so `"1"` is not almost 1.0."""
+    if not (isinstance(name, str) or isinstance(value, str)):
+        return False
+    return (_kind(name) != _kind(value) and str(name) == str(value)) or near_miss(str(name), str(value))
+
+
 def near_misses(df, mapping: dict, steps) -> list:
     """`(step, aesthetic, parameter, name, value)` for each name that no value has and that is almost a value of the data that got no name of its own.
     A value that has its name is not reported, so a list that writes one name in two ways says nothing when the data hold one of them."""
     return [(step, aesthetic, parameter, name, value)
             for step, aesthetic, parameter, _names, _values_, _shown, unknown, bare in _named(df, mapping, steps)
-            for name in unknown for value in bare if isinstance(name, str) and isinstance(value, str) and near_miss(name, value)]
+            for name in unknown for value in bare if _almost(name, value)]
 
 
 def near_miss_sentence(parameter: str, name: str, value: str) -> str:
     what, unused = ("a label", "the label") if parameter == LABELS else ("a colour", "that colour")
+    if _kind(name) != _kind(value):
+        return f"the recipe gives {what} for {_hint(name, [value])}: {unused} is not used."
     return f"the recipe gives {what} for {_written(name)} but the data writes {_written(value)}: {unused} is not used."
 
 
@@ -157,3 +170,43 @@ def gives_names(layers) -> list:
         if aesthetic and any(isinstance(layer["params"].get(p), dict) and layer["params"][p] for p in parameters):
             found.append(name)
     return found
+
+
+def gap_scales(df, mapping: dict, steps) -> list:
+    """For each scale of `LOOK_WORDS` that gives its marks by name and acts: `(index, aesthetic, names, values, bare, missing)`. `values`: of the data;
+    `bare`: those without a name; `missing`: the column holds missing values and the layer writes no `na_value`. Only scales with something left out."""
+    acting = {}
+    for index, step in enumerate(steps):
+        aesthetic = scale_aesthetic(step.name)
+        if aesthetic:
+            acting[aesthetic] = (index, step)
+    found = []
+    for aesthetic, (index, step) in acting.items():
+        names = step.params.get(COLOURS)
+        if aesthetic not in LOOK_WORDS or not step.name.endswith("_manual") or not isinstance(names, dict) or not names:
+            continue
+        columns = _columns(aesthetic, mapping, steps)
+        values = _values(df, columns)
+        if not values:
+            continue
+        limits = step.params.get("limits")
+        bare = [v for v in (list(limits) if isinstance(limits, (list, tuple)) else values) if v not in names]
+        missing = "na_value" not in step.params and any(df[c].isna().any() for c in columns)
+        if bare or missing:
+            found.append((index, aesthetic, names, values, bare, missing))
+    return found
+
+
+def gap_words(aesthetic: str, names: dict, values: list, bare: list, missing: bool) -> tuple:
+    """(what, fix) for a figure that is refused because values of the data have no entry under `values` of the scale. PROVISIONAL words."""
+    word = LOOK_WORDS[aesthetic][0]
+    left_out = [_written(v) for v in bare] + (["a missing value (an empty cell of the data)"] if missing else [])
+    given = [_hint(name, values) if name not in values else _written(name) for name in names]
+    what = (f"the {aesthetic} scale gives a {word} by name, and these values of the data have no entry: {_list_of(left_out)}. "
+            f"The names the recipe gives: {_list_of(given)}. A {word} has no stand-in, so the figure cannot be drawn")
+    ways = []
+    if bare:
+        ways.append(f"add an entry under values in this layer for {_list_of([_written(v) for v in bare])}, written as the data writes it")
+    if missing:
+        ways.append("give the missing values a mark with na_value in this layer, or take those rows out in a step of the recipe")
+    return what, "; ".join(ways)

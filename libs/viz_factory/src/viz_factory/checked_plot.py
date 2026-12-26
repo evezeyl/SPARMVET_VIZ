@@ -31,7 +31,7 @@ import difflib
 import re
 import textwrap
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -41,6 +41,7 @@ from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
 from viz_factory.false_plot import FalsePlot
+from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words
 from viz_factory.plot_size import GuardedPlot, TooBig
 
 
@@ -321,6 +322,37 @@ class PlotContext:
         return plot_failure(self.plot_id, refused.what, refused.fix, layer=step.where if step else None,
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
+    def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
+        """The plain refusal when a shape, line type, size or transparency given by name leaves values of the data out. Said only when the figure does draw
+        once those values get a mark: any other failure is explained as before."""
+        gaps = gap_scales(self.df, self.mapping, self.steps)
+        if not gaps:
+            return None
+        for with_missing in (False, True):
+            filled = []
+            for index, aesthetic, names, _values, bare, missing in gaps:
+                mark = LOOK_WORDS[aesthetic][1]
+                params = dict(self.steps[index].params, values={**names, **dict.fromkeys(bare, mark)})
+                if with_missing and missing:
+                    params["na_value"] = mark
+                filled.append((index, params))
+            trial = copy.copy(self)
+            trial.steps = list(self.steps)
+            for index, params in filled:
+                trial.steps[index] = replace(trial.steps[index], params=params)
+            try:
+                drawn = _drawable(trial.build(len(trial.steps)))
+            except TooBig:
+                raise
+            except Exception:
+                continue
+            if drawn:
+                index, aesthetic, names, values, bare, missing = gaps[0]
+                missing = missing and with_missing
+                return plot_failure(self.plot_id, *gap_words(aesthetic, names, values, bare, missing), layer=self.steps[index].where,
+                                    evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        return None
+
     def explain_draw(self, exc: BaseException) -> VisualizationError:
         if len(self.df) == 0 and not isinstance(exc, VisualizationError):   # nothing to draw: a layer or a parameter is not the cause
             return NoRowToDraw(self.plot_id)
@@ -334,6 +366,9 @@ class PlotContext:
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
             return plot_failure(self.plot_id, *_NO_VIOLIN_WORDS, layer=violin.where,
                                 evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        gap = self._scale_gap(exc)
+        if gap is not None:
+            return gap
         try:
             found = self.locate()
         except TooBig as refused:

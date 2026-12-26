@@ -9,6 +9,7 @@ from decimal import Decimal
 import polars as pl
 import pytest
 
+from utils.errors import VisualizationError
 from viz_factory.label_pairing import gives_names
 from viz_factory.viz_factory import VizFactory, plot_name_advices, plot_warnings
 
@@ -144,19 +145,69 @@ def test_the_layers_that_give_names_are_found():
 
 @pytest.mark.parametrize("column, labels, said", [
     ([True, False], {"True": "Yes"}, "'True' (it is text and the data hold true or false: write it true)"),
-    (["1", "2"], {1: "one"}, "name 1 (it is a number and the data hold text: write it '1')"),
-    (["1.5", "2.5"], {1.5: "x"}, "name 1.5 (it is a number and the data hold text: write it '1.5')"),
+    ([True, False], {"true": "Yes"}, "'true' (it is text and the data hold true or false: write it true)"),
+    (["1", "2"], {1: "one"}, "1 (it is a number and the data hold text: write it '1')"),
+    (["1.5", "2.5"], {1.5: "x"}, "1.5 (it is a number and the data hold text: write it '1.5')"),
     ([Decimal("1.5"), Decimal("2.5")], {"1.5": "x"}, "'1.5' (it is text and the data hold a number: write it 1.5)"),
     ([Decimal("0.1"), Decimal("0.2")], {"0.1": "x"}, "turn the column into text"),
 ])
-def test_a_name_of_another_kind_than_the_value_is_said_so(column, labels, said):
+def test_the_same_text_in_another_kind_is_a_near_miss(column, labels, said):
     kw = {"mapping": {"x": "g"}, "data": pl.DataFrame({"g": column})}
-    assert home(scale(labels, name="plotnine_scale_x_discrete"), **kw) == []          # another kind of value is no near-miss
+    [line] = home(scale(labels, name="plotnine_scale_x_discrete"), **kw)
+    assert said in line and line.endswith("the label is not used.")
     found = maker(scale(labels, name="plotnine_scale_x_discrete"), **kw)
     assert len(found) == 1 and said in found[0]
-    assert "the data writes" not in found[0]
+
+
+@pytest.mark.parametrize("column, labels", [
+    (["1", "2"], {1.0: "one"}),                       # 1.0 is written otherwise than "1"
+    (["1.0", "2.0"], {1: "one"}),
+    (["1", None], {"None": "x", "nan": "y"}),         # a missing value has no name to be almost
+    (["true", None], {"true": "Yes"}),
+])
+def test_numbers_written_otherwise_and_missing_values_give_no_line(column, labels):
+    kw = {"mapping": {"x": "g"}, "data": pl.DataFrame({"g": column})}
+    assert home(scale(labels, name="plotnine_scale_x_discrete"), **kw) == []
 
 
 @pytest.mark.parametrize("column, labels", [([True, False], {True: "Yes", False: "No"}), ([Decimal("1.5")], {1.5: "x"})])
 def test_names_of_the_kind_of_the_values_say_nothing(column, labels):
     assert maker(scale(labels, name="plotnine_scale_x_discrete"), mapping={"x": "g"}, data=pl.DataFrame({"g": column})) == []
+
+
+LOOKS = [("shape", "plotnine_geom_point", ["o", "s"], "shape"), ("linetype", "plotnine_geom_line", ["solid", "dashed"], "line type"),
+         ("size", "plotnine_geom_point", [2, 4], "size"), ("alpha", "plotnine_geom_point", [0.4, 1.0], "transparency")]
+XY = {"x": [1, 2, 3, 4], "y": [1, 2, 3, 4]}
+
+
+def refused(look, geom, values, column, **params):
+    scaled = {"name": f"plotnine_scale_{look}_manual", "params": {"values": values, **params}}
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", look: "g"}, "layers": [{"name": geom, "params": {}}, scaled]}}}
+    with pytest.raises(VisualizationError) as caught:
+        VizFactory().render(pl.DataFrame({**XY, "g": column}), recipe, "p").draw()
+    return str(caught.value)
+
+
+@pytest.mark.parametrize("look, geom, marks, word", LOOKS)
+def test_a_value_with_no_entry_is_refused_in_plain_words(look, geom, marks, word):
+    said = refused(look, geom, dict(zip(["a", "b"], marks)), ["a", "b", "c", "c"])
+    assert f"layer 2 (plotnine_scale_{look}_manual)" in said
+    assert f"the {look} scale gives a {word} by name, and these values of the data have no entry: 'c'. The names the recipe gives: 'a', 'b'." in said
+    assert "Fix: add an entry under values in this layer for 'c', written as the data writes it." in said
+
+
+@pytest.mark.parametrize("look, geom, marks, word", LOOKS)
+def test_a_missing_value_with_no_entry_is_refused_in_plain_words(look, geom, marks, word):
+    said = refused(look, geom, dict(zip(["a", "b"], marks)), ["a", "b", None, "b"])
+    assert "have no entry: a missing value (an empty cell of the data)." in said
+    assert "na_value" in said and "add an entry" not in said
+
+
+def test_names_of_another_kind_are_said_in_the_refusal():
+    said = refused("shape", "plotnine_geom_point", {"True": "o", "False": "s"}, [True, False, True, False])
+    assert "'True' (it is text and the data hold true or false: write it true)" in said
+
+
+def test_a_failure_that_the_names_do_not_cause_is_not_blamed_on_them():
+    said = refused("shape", "plotnine_geom_point", {"a": "no such mark"}, ["a", "a", "b", "b"])
+    assert "have no entry" not in said
