@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Optional, Sequence, Tuple
 
 from shiny import ui
@@ -86,8 +87,11 @@ def without_relative_links(html: str) -> str:
     return _ANCHOR.sub(lambda m: m.group(0) if not _HAS_HREF.search(m.group(1)) or _KEPT_HREF.search(m.group(1)) else m.group(2), html)
 
 
+@lru_cache(maxsize=16)
 def guide_text_html(text: str, *, mark: Optional[Tuple[int, str]] = None) -> str:
-    """The author's text as page markup. `mark`: (line of the file, from 1; a word) to frame the part of the text written on that line and to mark the word in it."""
+    """The author's text as page markup. `mark`: (line of the file, from 1; a word) to frame the part of the text written on that line and to mark the word in it.
+
+    The markup of a text is worked out once and kept (the last 16 texts): the page is drawn again at every change of the recipe, and a guide may be long."""
     return without_relative_links(external_links_new_tab(plain_markdown_html(text, mark=mark)))
 
 

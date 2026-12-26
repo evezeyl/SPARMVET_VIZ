@@ -22,6 +22,28 @@ from shiny import ui
 from utils.word_spans import word_spans
 
 _WEB_ADDRESS = re.compile(r"^(https?:)?//", re.IGNORECASE)
+# PROVISIONAL. The search for bare web addresses in running text takes a time that grows with the square of the length of one paragraph, so a paragraph (a heading, a table cell) longer than
+# this many characters is drawn without it. A link written as `[words](address)` or `<address>` is a link whatever the length.
+SEARCHED_PARAGRAPH = 5_000
+
+
+def _search_short_texts(state) -> None:
+    """markdown-it's rule that finds bare addresses, run on the texts that are short enough only."""
+    from markdown_it.rules_core import linkify
+
+    every = state.tokens
+    state.tokens = [t for t in every if t.type != "inline" or len(t.content) <= SEARCHED_PARAGRAPH]
+    try:
+        linkify(state)
+    finally:
+        state.tokens = every
+
+
+def _search_at_the_colon(state, silent: bool) -> bool:
+    """markdown-it's inline rule for a bare address with a scheme, in texts that are short enough only."""
+    from markdown_it.rules_inline import linkify
+
+    return False if len(state.src) > SEARCHED_PARAGRAPH else linkify(state, silent)
 
 
 def _alt_text(token) -> str:
@@ -162,6 +184,8 @@ def _make_renderer() -> Callable[..., str]:
 
     parser = MarkdownIt("commonmark", {"linkify": True, "html": False})
     parser.enable(["table", "linkify", "strikethrough"])
+    parser.core.ruler.at("linkify", _search_short_texts)
+    parser.inline.ruler.at("linkify", _search_at_the_colon)
     parser.core.ruler.push("pictures_as_links", _pictures_as_links)
     parser.inline.ruler.at("backticks", _backticks)
     parser.add_render_rule("code_inline", _code_inline)
