@@ -20,6 +20,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
+from app.modules.changed_elsewhere import LOAD_ID, NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
@@ -553,6 +554,10 @@ def define_session_server(input, output, session, *,
                 "No active session yet — assemble data first.",
                 type="warning", duration=5,
             )
+            yield b""
+            return
+        if refuse_if_changed(session_manager, sk, NOT_EXPORTED_WORDS):      # item 665: what this page shows is not what the zip would hold
+            _notify("❌ " + NOT_EXPORTED_WORDS, type="error", duration=None)
             yield b""
             return
         try:
@@ -1094,6 +1099,15 @@ def define_session_server(input, output, session, *,
                 return None
         return run, wanted, current_files
 
+    @reactive.Effect
+    @reactive.event(input[LOAD_ID])
+    def _load_newest():
+        """Item 665: read the open session again, as it is on disk now."""
+        ui.modal_remove()
+        session_id = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
+        if session_id:
+            _restore_session(session_id, newest=True)
+
     _pending_own_copy: reactive.Value = reactive.Value(None)      # (session id, recipe id) of a Restore waiting for the selector to reach the session's own copy (D-1252)
 
     def _open_on_own_copy(ghost: dict, session_id: str, saved_id: str, ask=None) -> None:
@@ -1148,8 +1162,9 @@ def define_session_server(input, output, session, *,
             _restore_session(pending[0])
 
     @_notify.as_one_result
-    def _restore_session(session_id: str, ask=None) -> None:
-        """Run T1/T2 restore + open T3 ghost picker notification. `ask()` (D-1706) is called once every check has passed; True: the Restore stops here, nothing switched."""
+    def _restore_session(session_id: str, ask=None, newest: bool = False) -> None:
+        """Run T1/T2 restore + open T3 ghost picker notification. `ask()` (D-1706) is called once every check has passed; True: the Restore stops here, nothing switched.
+        `newest` (item 665, "Load the newest state"): the metadata the session holds now is read, also when it was changed after the newest save."""
         if session_manager is None or home_state is None:
             return
 
@@ -1181,6 +1196,9 @@ def define_session_server(input, output, session, *,
         except LegacySessionError as exc:
             _notify(f"❌ {exc}", type="error", duration=12)
             return
+
+        if newest and t3_ghosts:
+            t3_ghosts = [{**t3_ghosts[0], "metadata_version": ghost.get("current_metadata_version")}, *t3_ghosts[1:]]
 
         # W1 (D-0956, D-0961, D-0962): a session made with another app, polars or plotnine version is refused, nothing applied; the user deletes it (no conversion). The commit is never compared.
         # A session with no versions recorded (made before W1) is refused the same way (W8, question 66 option b).
@@ -1285,6 +1303,7 @@ def define_session_server(input, output, session, *,
             }
             if steps_restored is not None:
                 steps_restored()      # the boxes of the right panel that hold these steps open (item 495)
+            session_manager.loaded(ghost)      # item 665: this page holds the session as it is on disk now
             home_state.set(new_state)
             _view_is_on(recipe_id, session_id)
             saved_log = latest.get("notification_log", [])
@@ -1309,6 +1328,7 @@ def define_session_server(input, output, session, *,
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
             # item 633: another session may hold the same data, so the data alone do not move the view: say which session is meant and let HOME's sync follow (it sets the steps of the session left aside)
             moved = (state.get("session_id") or "") not in ("", session_id)
+            session_manager.loaded(ghost)
             _view_is_on(recipe_id, session_id)
             if state.get("session_id") != session_id and data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)

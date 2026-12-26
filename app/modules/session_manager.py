@@ -543,6 +543,27 @@ class SessionManager:
         self.write_error: OSError | None = None
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
+        self._seen: dict[str, tuple] = {}      # item 665: per session, what THIS page holds of it (`session_register.change_token`); the app makes one manager per page
+
+    def loaded(self, register: dict) -> None:
+        """This page holds the session as `register` says it (a Restore put its steps and metadata in the view)."""
+        self._seen[register["session_id"]] = sr.change_token(register)
+
+    def changed_elsewhere(self, session_id: str) -> bool:
+        """True when the session on disk holds another newest save or other metadata than this page holds: somebody else wrote it. False for a session this page never loaded,
+        and for one that is gone or unreadable (the write then says what is wrong)."""
+        held = self._seen.get(session_id)
+        if held is None:
+            return False
+        try:
+            register = sr.read_register(self.root / session_id)
+        except Exception:      # noqa: BLE001 - not a change to tell: the write reads the record again and reports it
+            return False
+        return register is not None and sr.change_token(register) != held
+
+    def _refuse_changed(self, session_id: str) -> None:
+        if self.changed_elsewhere(session_id):
+            raise sr.SessionChangedElsewhere(f"The session {session_id} was changed somewhere else since this page loaded it.")
 
     def _probe_writable(self) -> bool:
         """True when the sessions folder can be made and a file written in it (a real write: mkdir alone passes on a read-only folder).
@@ -742,8 +763,11 @@ class SessionManager:
                 shutil.rmtree(folder, ignore_errors=True)
                 raise
             self.created_register = True
+            self.loaded(written)
             self._look_for_changed_files(written, prefer, source, intake, files)
             return written
+
+        self._seen.setdefault(register["session_id"], sr.change_token(register))      # item 665: the first look of this page; later ones keep what it holds
 
         held = session_data.take_into_session(self.folder_of(register["session_id"]), intake, files)      # W4a: an upload of this session is copied into its own folder
 
@@ -754,7 +778,10 @@ class SessionManager:
         version_before = register.get("current_metadata_version")
         events_before = len(register.get("events") or [])
         if change(json.loads(json.dumps(register))):
-            register, _ = sr.update_register(self.root / register["session_id"], change)
+            with sr.save_lock(self.root):
+                self._refuse_changed(register["session_id"])      # a page that holds older metadata does not write them back
+                register, _ = sr.update_register(self.root / register["session_id"], change)
+                self.loaded(register)
             # D-1017: the change of the metadata is told and written to the audit log by the caller, never silent
             new_events = (register.get("events") or [])[events_before:]
             self.metadata_change = next((e for e in reversed(new_events) if e.get("kind") == "metadata_update"), None) \
@@ -816,7 +843,9 @@ class SessionManager:
         recipe_sha256: str = "",
         from_reshuffle: bool = False,
     ) -> Path:
-        """Write a timestamped save of the audit steps, `audits/<audit id>/audit_<time>.json`, into the session, in the ACTIVE audit of its register.
+        """Raises `session_register.SessionChangedElsewhere`, writing nothing, when the session was changed somewhere else since this page loaded it (item 665).
+
+        Write a timestamped save of the audit steps, `audits/<audit id>/audit_<time>.json`, into the session, in the ACTIVE audit of its register.
 
         The destination is the register id and the audit id, never a hash: no recipe or data key can send steps to another session (S1, M721 point 1). The audit is started when the session
         has none (it carries `audit_of`, the link to its original session, and the main data hash and metadata version it is made on, M727). The steps are ONE flat list `audit_pipeline` in
@@ -829,60 +858,63 @@ class SessionManager:
         """
         if not self.writable:
             return None
-        folder = self.root / session_id
-        register = sr.read_register(folder, f"Session {session_id}")
-        if register is None:
-            raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
-        replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
-        steps = normalise_audit_steps(audit_steps or [])
-        refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
-        ts = now_timestamp()
-        _overrides = plot_overrides or {}
-        audit = sr.current_audit(register)
-        audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
-        rel = f"{sr.AUDITS_DIR}/{audit_id}/audit_{ts}.json"
-        ghost = {
-            "session_id": session_id,
-            "audit_id": audit_id,
-            "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
-            "data_analysis_recipe_sha256": recipe_sha256 or register.get("data_analysis_recipe_sha256", ""),
-            "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
-            # S7: the metadata version the steps of this save were applied and measured on (a Restore reads that version again); optional fields, the format number does not change
-            "metadata_version": register.get("current_metadata_version"),
-            "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
-            "saved_at": timestamps.now_iso(),
-            "versions": av.current_versions(),      # W1 (D-0961): the software this save was made with; Restore refuses another app, polars or plotnine version
-            # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
-            "schema_version": SESSION_FORMAT_VERSION,
-            "audit_pipeline": steps,
-            "plot_overrides": _overrides,
-            "notification_log": notification_log or [],
-            # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d, D-1330): a fingerprint of this save's own audit content, by the one function `utils.table_keys.audit_steps_hash`
-            # that export and restore call too, so a save, an export and a restore of the same session agree.
-            "audit_steps_sha256": audit_steps_hash(steps, _overrides),
-        }
-        if from_reshuffle:
-            ghost["from_reshuffle"] = True      # optional field (D-1337): the format number does not change; no reader or hash looks at it
-        path = folder / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(ghost, indent=2), encoding="utf-8")
+        with sr.save_lock(self.root):
+            folder = self.root / session_id
+            register = sr.read_register(folder, f"Session {session_id}")
+            if register is None:
+                raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
+            self._refuse_changed(session_id)      # item 665: never over what another tab or app wrote
+            replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
+            steps = normalise_audit_steps(audit_steps or [])
+            refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
+            ts = now_timestamp()
+            _overrides = plot_overrides or {}
+            audit = sr.current_audit(register)
+            audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
+            rel = f"{sr.AUDITS_DIR}/{audit_id}/audit_{ts}.json"
+            ghost = {
+                "session_id": session_id,
+                "audit_id": audit_id,
+                "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
+                "data_analysis_recipe_sha256": recipe_sha256 or register.get("data_analysis_recipe_sha256", ""),
+                "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
+                # S7: the metadata version the steps of this save were applied and measured on (a Restore reads that version again); optional fields, the format number does not change
+                "metadata_version": register.get("current_metadata_version"),
+                "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
+                "saved_at": timestamps.now_iso(),
+                "versions": av.current_versions(),      # W1 (D-0961): the software this save was made with; Restore refuses another app, polars or plotnine version
+                # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
+                "schema_version": SESSION_FORMAT_VERSION,
+                "audit_pipeline": steps,
+                "plot_overrides": _overrides,
+                "notification_log": notification_log or [],
+                # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d, D-1330): a fingerprint of this save's own audit content, by the one function `utils.table_keys.audit_steps_hash`
+                # that export and restore call too, so a save, an export and a restore of the same session agree.
+                "audit_steps_sha256": audit_steps_hash(steps, _overrides),
+            }
+            if from_reshuffle:
+                ghost["from_reshuffle"] = True      # optional field (D-1337): the format number does not change; no reader or hash looks at it
+            path = folder / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(ghost, indent=2), encoding="utf-8")
 
-        def change(reg: dict) -> None:
-            current = sr.current_audit(reg) or sr.start_audit(reg)
-            if current["id"] != audit_id:
-                raise sr.StaleRegister(f"The active audit of the session {session_id} changed while it was saved.")
-            if replaced and replaced != rel and replaced in current["saves"]:
-                current["saves"].remove(replaced)
-            if rel not in current["saves"]:
-                current["saves"].append(rel)
-        try:
-            sr.update_register(folder, change)
-        except BaseException:
-            path.unlink(missing_ok=True)      # a save that the register does not name is not left behind
-            raise
-        if replaced and replaced != rel:
-            (folder / replaced).unlink(missing_ok=True)      # the register no longer names it
-        return path
+            def change(reg: dict) -> None:
+                current = sr.current_audit(reg) or sr.start_audit(reg)
+                if current["id"] != audit_id:
+                    raise sr.StaleRegister(f"The active audit of the session {session_id} changed while it was saved.")
+                if replaced and replaced != rel and replaced in current["saves"]:
+                    current["saves"].remove(replaced)
+                if rel not in current["saves"]:
+                    current["saves"].append(rel)
+            try:
+                written, _ = sr.update_register(folder, change)
+            except BaseException:
+                path.unlink(missing_ok=True)      # a save that the register does not name is not left behind
+                raise
+            self.loaded(written)
+            if replaced and replaced != rel:
+                (folder / replaced).unlink(missing_ok=True)      # the register no longer names it
+            return path
 
     @staticmethod
     def _newest_reshuffle_save(folder: Path, register: dict) -> str | None:

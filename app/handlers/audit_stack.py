@@ -45,6 +45,7 @@ from utils.step_for_one_plot import with_places_for_plots
 from utils.place_names import place_name as shown_place
 from app.modules.audit_places import effective_place, nodes_reaching_node, plots_below
 from app.modules.audit_session_save import save_audit_session
+from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.audit_shown import table_shown_in_panel
 from app.modules import incomplete_removal
 
@@ -239,6 +240,9 @@ def define_server(input, output, session, *,
     check_audit_steps = lambda steps: open_recipe["check"](steps)      # noqa: E731 (read when asked: HOME fills the handle after this function ran)
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+
+    def refuses_changed() -> bool:
+        return refuse_if_changed(session_manager, (home_state.get() or {}).get("session_id") or "")
     _reader_fault = reader_fault_for(session, notification_log, session_processing_issues)      # a reader answers "nothing" for a recipe that cannot be opened; any other fault is told (D-0050)
     _ghost_save_enabled = (
         bootloader.get_automation_setting("ghost_save", "enabled")
@@ -614,6 +618,9 @@ def define_server(input, output, session, *,
 
         if not to_delete:
             return
+        with reactive.isolate():
+            if refuses_changed():      # item 665: the list on this page is older than the session: nothing is removed
+                return
 
         gone = {(str(n.get("id")), str(n.get("place"))) for n in to_delete}
         new_steps = [n for n in steps if (str(n.get("id")), str(n.get("place"))) not in gone]

@@ -234,6 +234,8 @@ Nothing is restored or loaded by itself. When you choose a template, the app lis
 
 **Start a new session** always makes an empty session, also on the recipe and data of an earlier one: no audit step, no removed sample. The message says "New session. Your earlier session is still in the list." To see that list again, choose another recipe and then this one (or reload the page). The list tells sessions apart by the date and the number of audit steps; you can continue any of them. While a session is open, the same button **Start a new session** is at the top of the **Session** panel; the session you leave stays in the list with its steps. If you are still trying a step and the session you leave holds audit steps, the trial ends with a message and the reason you typed is not kept. When the data now loaded belongs to several sessions and you have not chosen one (for example after an upload of that data), the app opens none and shows the list.
 
+**The same session in two tabs** (or in two copies of the app on one folder): no tab saves over what the other wrote. When you add or remove a step, pin or unpin a seed, update the metadata or export in the older tab, the app says that the session was changed somewhere else and offers **Load the newest state**. A step you are trying keeps its condition and reason and is tried again on the newest state; look at it, then add it.
+
 A session made from example data whose files have changed since (or are no longer there) says **Made with earlier example data** in the list. Continuing it runs on its own copy of the data, so it gives the same result as before. You can also open the **Session** panel in the left sidebar and press **Restore** on a session.
 
 The panel has these actions (the words are as built):

@@ -314,6 +314,8 @@ BLUEPRINT uses the same verbs as HOME: new, rename, restore, export, import, del
 
 A reader never builds a session folder path itself: it asks `SessionManager.folder_of`, and the file a view runs comes from `DataOrchestrator.recipe_file` (`test_recipe_file_authority.py`). Every reader of the data asks `locate_dataset_file`. These module names are as the sources state them; their code was not read in this consolidation.
 
+**A session open twice (item 665).** Problem: a second tab saved its older list over the first tab's step, without a word. It protects: no step is lost unseen. One `SessionManager` per page holds what that page loaded of each session: the current audit, its newest save and the metadata version (`session_register.change_token`; no clock, no new field in the register, so older sessions need nothing). The check and the write are one action under one operating system lock (`save_lock`, the file `sessions/.save.lock`); the writers `write_t3_ghost` and the metadata change of `ensure_register` raise `SessionChangedElsewhere` and write nothing. Before that, the bin, "Confirm and add", the Reshuffle pin and its removal, a metadata update and both exports ask (`app/modules/changed_elsewhere.py`) and offer "Load the newest state" (a Restore of the newest save with the metadata the session holds now; a step being tried is tried again). A name, an event and a record of use do not count as a change. Not covered: a folder on a network drive shared by several computers, where the lock holds only if the file system passes locks on.
+
 ## 16. Build state
 
 | Slice | What | State |

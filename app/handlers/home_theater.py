@@ -126,6 +126,8 @@ from app.handlers.lineage_handlers import define_server as define_lineage_server
 from app.handlers.step_bar_handlers import define_step_bar_server
 from app.handlers.trial_handlers import define_trial_server
 from app.modules.audit_session_save import save_audit_session
+from app.modules import changed_elsewhere
+from app.modules.session_register import SessionChangedElsewhere
 from app.handlers.data_import_handlers import define_data_import_server
 from app.handlers.metadata_update_handlers import define_metadata_update_server
 
@@ -1188,6 +1190,12 @@ def define_server(input, output, session, *,
         disc_y = {y_col} if y_col and "plotnine_scale_y_discrete" in layer_names else set()
         return disc_x, disc_y
 
+    def _refuses_changed(words: str = changed_elsewhere.CHANGED_WORDS) -> bool:
+        """Item 665: True when the session was changed somewhere else since this page loaded it (the question is put on the page): the caller writes and gives out nothing."""
+        with reactive.isolate():
+            session_id = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
+        return changed_elsewhere.refuse_if_changed(session_manager, session_id, words)
+
     def _save_pins_of_session() -> None:
         """D-1337 (Eve's answer to question 224): a Reshuffle or the removal of a pin saves the session, so that the newest save holds the pins and an export made after it
         is not refused by the steps check (ES-2, C4). Repeated clicks do not pile up saved versions: the save replaces the newest save when that one was a Reshuffle's too
@@ -1474,6 +1482,8 @@ def define_server(input, output, session, *,
                 return
             if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Reshuffle'"):
                 return
+            if _refuses_changed():      # item 665
+                return
             new_seed = secrets.randbits(31)
             hs = home_state.get()
             overrides = dict(hs.get("plot_overrides", {}))
@@ -1518,6 +1528,8 @@ def define_server(input, output, session, *,
                     "reload the page (F5) and click again", exc), type="error", duration=10)
                 return
             if not clicked or not _click_is_for_what_is_open(clicked, p_id, "'Remove the pinned seed'"):
+                return
+            if _refuses_changed():      # item 665
                 return
             hs = home_state.get()
             overrides = dict(hs.get("plot_overrides", {}))
@@ -2744,7 +2756,10 @@ def define_server(input, output, session, *,
                     if cur.get("data_batch_hash") == new_dbh and _steps_recipe["id"] in (None, data_analysis_recipe_id):
                         new_session_id = cur.get("session_id") or ""
                     from app.modules.session_manager import DuplicateSessions as _DuplicateSessions
-                    if isinstance(exc, _DuplicateSessions):
+                    if isinstance(exc, SessionChangedElsewhere):      # item 665: this page reads older metadata than the session holds: they are not written back
+                        with reactive.isolate():
+                            _refuses_changed()
+                    elif isinstance(exc, _DuplicateSessions):
                         # D-1325, D-1339: several sessions on this data (identical or not). Not a disk error: the line of the exception says what to do, with no suffix about the folder. It is the result line of the
                         # session panel (one fixed id), so the Restore of one of the sessions replaces it (rules: "Result lines of the panels")
                         _tell_provenance_failure("record", "⚠️ " + str(exc), _notify_session)
@@ -3851,6 +3866,7 @@ def define_server(input, output, session, *,
         restore_gate=_restore_gate,
         audit_folds=audit_folds,
         home_visits=_home_visits.get,
+        refuses_changed=_refuses_changed,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──

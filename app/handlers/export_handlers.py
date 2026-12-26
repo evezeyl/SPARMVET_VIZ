@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
@@ -1080,6 +1081,12 @@ def define_export_server(input, output, session, *,
     async def export_bundle_download():
         """The export, with the one plain line (D-1553) for a scratch folder that cannot be written: the user gets the notification and a zip that says the export was not made,
         never a failed download with no message, and never a wrong cause."""
+        with reactive.isolate():
+            _session = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
+            if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS):      # item 665: the bundle would hold the older steps of this page
+                _notify("\u274c " + NOT_EXPORTED_WORDS, type="error", duration=None)
+                yield blocked_export_zip(NOT_EXPORTED_WORDS)
+                return
         try:
             async for _chunk in _export_bundle_body():
                 yield _chunk

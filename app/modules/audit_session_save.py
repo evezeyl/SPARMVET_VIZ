@@ -18,6 +18,8 @@ PROVISIONAL (the builder's words): every sentence of the warnings.
 from __future__ import annotations
 
 from app.shared.notices import HOME_SPACE, lines_of_space
+from app.modules.changed_elsewhere import CHANGED_WORDS
+from app.modules.session_register import SessionChangedElsewhere
 from app.modules.trial_guard import TrialStepRefused
 from utils.error_notice import notice
 from utils.pipeline_error import PipelineError
@@ -52,6 +54,8 @@ def save_audit_session(state: dict, session_manager, notif_log: list | None = No
             recipe_sha256=state.get("data_analysis_recipe_sha256") or "",
             from_reshuffle=from_reshuffle,      # D-1337: the save of a Reshuffle replaces the newest save when that one is a Reshuffle's too
         )
+    except SessionChangedElsewhere:      # item 665: somebody else wrote between the check and this save
+        return "⚠️ " + CHANGED_WORDS
     except TrialStepRefused as refused:      # trial slice T0: not a problem of the folder; say what it is
         return "⚠️ " + str(refused)
     except Exception as exc:

@@ -56,6 +56,7 @@ from typing import Callable, Optional
 
 from shiny import reactive, render, ui
 
+from app.modules.changed_elsewhere import LOAD_ID
 from app.modules.metadata_update import stamp as stamp_measured
 from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
@@ -89,7 +90,7 @@ def define_trial_server(input, output, session, *,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
                         get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None,
-                        restore_gate=None, audit_folds=None, home_visits=None):
+                        restore_gate=None, audit_folds=None, home_visits=None, refuses_changed=lambda: False):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -113,6 +114,7 @@ def define_trial_server(input, output, session, *,
       save_session(state)   writes the session file as the old Apply writes it and returns a plain warning when it could not (None when saved or when ghost save is off); None: nothing is saved
       user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
+      refuses_changed()     True when the session was changed somewhere else (the question is then on the page): nothing is added
       home_visits()         the number of returns of HOME from another user space: the panel, the entry and the places are drawn again at a return (`home_return.py`)
     """
     audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # which boxes of the right panel are open (this page's)
@@ -622,6 +624,8 @@ def define_trial_server(input, output, session, *,
         if cause:
             _end(cause)
             return
+        if refuses_changed():      # item 665: nothing is added; the trial and the typed reason stay
+            return
         applied = list(committed_nodes())
         here = [n for n in record.nodes if n.get("place") == place]
         if not here:
@@ -692,6 +696,27 @@ def define_trial_server(input, output, session, *,
         if trial_state.get() is not None:
             _notify(f"The trial of the {len(remaining_places)} pending {'place' if len(remaining_places) == 1 else 'places'} was recomputed on the new state: the rows below are counted after the step written at {place_name(place)}.",
                     type="message", duration=8)
+
+    # ── "Load the newest state" (item 665): the step being tried is held while the session is read again, then tried on the new state ───────────────────
+    _again = reactive.Value(None)
+
+    @reactive.Effect(priority=10)      # before the Restore of the session handlers, which ends any trial
+    @reactive.event(input[LOAD_ID])
+    def _hold_trial():
+        record = trial_state.get()
+        if record is not None and trial_has_state(record):
+            _again.set(record)
+            _end(None)
+
+    @reactive.Effect(priority=-10)     # after the view follows the session read again
+    def _try_held_again():
+        record = _again.get()
+        if record is None:
+            return
+        with reactive.isolate():
+            _again.set(None)
+            if in_audit():
+                _compute(record.kind, record.places, list(record.nodes), record.condition, _world_now(record), record.intended, record.reach_line, record.notes)
 
     # ── The centre: the answer of Try, the places and what they reach ───────────────────────────────────────────────────────────────────────────────
     @output
