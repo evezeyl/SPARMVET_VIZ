@@ -13,8 +13,10 @@ from app.handlers import audit_stack
 from app.modules.audit_sections import recipe_part
 from app.modules.audit_tiers import tier_value
 from app.modules.step_counts import GroupCount, count_words, counts_at, step_counts
+from app.shared.build import join_parts, schemas_of
 from app.tests.home_harness import ViewWorld
 from app.tests.test_audit_bin_check import OTHER, setup
+from utils import recipe_tiers
 from utils.entity_words import EntityWords
 from utils.step_texts import Group, step_groups
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -147,3 +149,25 @@ def test_the_counts_of_a_named_place_are_those_of_its_own_stretches_on_the_table
     read = pl.DataFrame({"sample_id": ["s1", "s2", "s3", "s4"], "group": ["A", "A", "B", "B"], "score": [1, 2, 3, 4], "site": ["x", "x", "y", "y"]})
     counted, fault = counts_at("T2:j_t2", step_groups(raw["joins"]["J"]["tier2"]["j_t2"]["steps"]), raw, "tiny", world.orch, {"T1:J": read.lazy()}.__getitem__, ["sample_id"])
     assert fault is None and counted == {0: GroupCount(4, 3, 4, 3)}
+
+
+def test_a_join_that_grows_is_counted_each_step_run_once_and_a_failed_step_ends_the_counting(tmp_path):
+    """The join meets two lines for one sample: rows grow, the samples do not. The next group starts from the joined table; the steps are never assembled twice."""
+    world = Headed(tmp_path)
+    raw = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml").raw
+    join = raw["joins"]["J"]["tier1"]["steps"][0]
+    keep = {"ui_label": "Keep low", "action": "modif_filter", "column": "score", "op": "le", "value": 1, "na": "remove"}
+    broken = {"ui_label": "No such column", "action": "modif_filter", "column": "nothing", "op": "le", "value": 1, "na": "remove"}
+    raw["joins"]["J"]["tier1"]["steps"] = [join, keep, broken]
+    assert recipe_tiers.join_from(raw["joins"]["J"]) == ["T", "M"]
+    tables = {"T1:T": pl.DataFrame({"sample_id": ["s1", "s2"], "group": ["A", "B"], "score": [1, 2]}).lazy(),
+              "T1:M": pl.DataFrame({"sample_id": ["s1", "s1", "s2"], "site": ["x", "y", "y"]}).lazy()}
+    engine = join_parts("tiny", raw, "J", raw["joins"]["J"], {name[3:]: table for name, table in tables.items()}, schemas_of(raw)).engine
+    ran, assemble = [], engine.assembler.assemble
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(engine.assembler, "assemble", lambda self, steps: ran.append(len(steps)) or assemble(self, steps))
+        counted, fault = counts_at("T1:J", step_groups(raw["joins"]["J"]["tier1"]["steps"]), raw, "tiny", world.orch, tables.__getitem__, ["sample_id"])
+    assert counted[0] == GroupCount(2, 3, 2, 2)
+    assert counted[1] == GroupCount(3, 2, 2, 1)
+    assert counted[2] == GroupCount(2, None, 1, None) and fault is not None and count_words(counted[2], FARMS, True) == "not counted"
+    assert ran == [1, 1, 1], "a step was assembled again"

@@ -349,12 +349,13 @@ def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate
 class JoinParts:
     """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (as written, an audit step included), the ingredient ids in the order
     written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
-    what it checked; a reader that assembles several prefixes asks for one each time)."""
+    what it checked; a reader that assembles several prefixes asks for one each time). `new_assembler(so_far)` starts from `so_far`, the table an earlier
+    stretch of the steps gave, in the place of the base; the right tables stay the ingredients."""
     engine: Any
     steps: list
     ingredient_ids: list
     assembler: Any
-    new_assembler: Callable[[], Any]
+    new_assembler: Callable[..., Any]
 
 
 def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict) -> JoinParts:
@@ -377,7 +378,12 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
 
     # A step that names an ingredient the join does not hold fails in the assembler; no step is skipped.
     assembler = engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id)
-    return JoinParts(engine, steps, ingredient_ids, assembler, lambda: engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id))
+
+    def new_assembler(so_far=None):
+        tables = assembly_ingredients if so_far is None else {"the steps before": so_far, **assembly_ingredients}
+        return engine.assembler(tables, recipe_id=recipe_id, join_id=collection_id)
+
+    return JoinParts(engine, steps, ingredient_ids, assembler, new_assembler)
 
 
 def _place_body(raw: dict, place_id: str, tier: str, what: str) -> tuple[str, dict]:

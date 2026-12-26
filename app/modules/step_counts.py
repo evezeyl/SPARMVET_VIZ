@@ -71,11 +71,11 @@ def _runner(place: str, raw: dict, recipe_id: str, orchestrator: Any, table_of: 
     kind, _, name = place.partition(":")
     if kind == "T1":
         schemas = schemas_of(raw)
-        if name not in schemas:      # a joined table: the assembler builds a prefix from the base table each time
+        if name not in schemas:      # a joined table: each stretch of its steps is assembled on the table the stretch before gave
             ingredients = {t: table_of(f"T1:{t}") for t in recipe_tiers.join_from(recipe_tiers.collection_body(raw, name))}
             parts = join_parts(recipe_id, raw, name, recipe_tiers.collection_body(raw, name), ingredients, schemas)
-            base = ingredients[parts.ingredient_ids[0]]
-            return lambda k: base if k == 0 else parts.new_assembler().assemble(copy.deepcopy(parts.steps[:k]))
+            return _stretches(ingredients[parts.ingredient_ids[0]],
+                              lambda table, i, k: parts.new_assembler(table if i else None).assemble(copy.deepcopy(parts.steps[i:k])))
         start, engine, steps = ingredient_parts(name, schemas[name], raw, orchestrator.locator(recipe_id), orchestrator.read_memo)
     else:
         if kind == "T2":
@@ -85,12 +85,18 @@ def _runner(place: str, raw: dict, recipe_id: str, orchestrator: Any, table_of: 
             _, source, engine, steps = tier3_parts(recipe_id, raw, name)
         held = recipe_tiers.named_place_index(raw).get(source)
         start = table_of(f"{'T2' if held[0] == 'tier2' else 'T3'}:{source}" if held else f"T1:{source}")
-    done = {"k": 0, "table": start}
+    return _stretches(start, lambda table, i, k: engine.wrangler().run(table, copy.deepcopy(steps[i:k])))
+
+
+def _stretches(start: Any, run: Callable[[Any, int, int], Any]) -> Callable[[int], Any]:
+    """`table_at` for `step_counts`: the steps i to k of a place run on the table after step i, which is held in memory, so that each step and the read of the source run once.
+    `run(table, i, k)`: the lazy table after the steps i to k."""
+    done = {"k": 0, "table": None}
 
     def table_at(k: int):
-        if k > done["k"]:      # only the steps of this stretch run, on the table counted before
-            done["table"] = engine.wrangler().run(done["table"], copy.deepcopy(steps[done["k"]:k])).collect().lazy()
-            done["k"] = k
+        if done["table"] is None or k > done["k"]:
+            table = run(start if done["table"] is None else done["table"], done["k"], k) if k > done["k"] else start
+            done.update(k=k, table=table.collect().lazy())
         return done["table"]
 
     return table_at
