@@ -19,6 +19,7 @@ steps:
   - action: polars_unnest
     columns: [_split_parts]
   - action: polars_rename
+    column_descriptions: {VF_gene: "Gene (VirulenceFinder)", VF_protein: "Protein (VirulenceFinder)"}
     mapping:
       field_0: VF_gene
       field_1: VF_protein

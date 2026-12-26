@@ -69,6 +69,7 @@ steps:
     named_exprs:
       _unlisted: pl.when(pl.col('category_note') == 'not in the reference table').then(pl.col('_drug').str.strip_chars()).otherwise(pl.lit(None, dtype=pl.String))
   - action: polars_with_columns
+    column_descriptions: {countable: "Categories of the hit that can be counted (biocides left out)"}
     comment: "The antimicrobial categories of the hit (a biocide is not an antimicrobial), for the count per sample in tier 2."
     named_exprs:
       countable: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('amr_category')).drop_nulls().unique(maintain_order=True).str.join('|').over('_hit')

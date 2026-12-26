@@ -1,13 +1,12 @@
 sample_id:
   original_name: "sample_id"
   type: String
-  ui_label: "Sample ID"
   is_entity_id: true
 serotype:
   original_name: "serotypefinder_serotype"
   type: String
-  ui_label: "Serotype (Finder)"
+  description: "Serotype (Finder)"
 virulence_raw:
   original_name: "virulence_finder_virulencegenes_proteinname"
   type: String
-  ui_label: "Raw Virulence Hit"
+  description: "Raw Virulence Hit"
