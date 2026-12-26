@@ -26,6 +26,16 @@ Before the release: **ARGS-REFUSE-RC-FNAME-1** (a recipe can pass `fname` and `r
 To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date values), **VIZ-NOT-ADDABLE-15-1** (theme and position layers lost silently). Parts are built in task/merge-1224c (see the two tasks).
 
 
+## Added 2026-12-26 (items 685 to 695, ledger D-2099 to D-2109)
+
+Status as of the coordinator's note of 2026-12-26.
+
+- [ ] **PATTERN-STEPS-AND-SAVED-RULE-686** `[opus/high design, then sonnet/high]` (686 to 688): correction of ids in copies of the files, several steps, a remove mode, an optional saved rule. Design ready (`tmpAI/briefs/pattern_steps_design_686.md`), waits for question 130. She sees it before it is built.
+- [ ] **GREY-CATEGORIES-NAMED-689** `[sonnet/medium]` (689): grey categories are named in the sentence beside the figure. Built on task/palettes (004800b5a), in review. In HOME the sentence stands in Alerts until the figure remarks (533) put a line under the figure.
+- [ ] **KEEP-COLOURS-690** `[sonnet/medium]` (690): the audited figure keeps the colours of the original; the legend shows the categories present. In work on task/palettes. Brief `tmpAI/briefs/keep_colours_690.md`.
+- [ ] **COORDINATOR-USAGE-691** `[sonnet/medium]` (691): measure where the coordinator's usage goes; no guard patch before. In work (task/usage-check; report `tmpAI/reports/usage_691.md`).
+- [ ] **GUIDE-LAYERS-692** `[sonnet/high]` (692 to 694): a recipe guide in two layers, 'Do not do' right after the question, what was tried in the details. In work on task/guide-layers. Brief `tmpAI/briefs/guide_two_layers_693.md`.
+
 ## Added 2026-12-26 (items 642 to 684, ledger D-2056 to D-2098; and findings)
 
 Words on screen are PROVISIONAL. Briefs are in `tmpAI/briefs/`. Built with merge 12 (19564fa1c): 643, 648, 653 (RIGHT-PANEL-578-584), 660 (FORMULA-WRITTEN-AS-TEXT), 680 and 681 (f0a0b2663, 17ac6e661). Items with their line elsewhere in this list: 644 (the line of the demo branch), 645 to 647 (COLUMN-EXPLANATIONS-318), 649 (STEPS-IN-WORDS-579), 650 to 652 (REMOVAL-WARNINGS-628), 658 (TESTLAB-LARGE-FILES-MEASURE), 659 (RECIPE-MAKER-ADVICE-562), 661 (DECISION-RECORDS-IN-FORCE-DECIDED), 667 (RECIPE-COMMENTS-667), 684 (TASK-REVIEW-SECOND-684).
@@ -37,6 +47,7 @@ Words on screen are PROVISIONAL. Briefs are in `tmpAI/briefs/`. Built with merge
 - [ ] **DRAWING-SIGN-657** `[sonnet/medium]` (657): while a large figure is drawn: a moving sign, a sentence and the time passed (no percentage), checked to keep moving. Brief `tmpAI/briefs/drawing_sign_build_657.md`.
 - [ ] **DECISION-HISTORY-FILE-662** `[sonnet/medium]` (662, 664): one history file in the repository that agents are refused to read without her yes; tested first; the settings lines come to her. Brief `tmpAI/briefs/history_file_662.md`.
 - [ ] **DECISION-RECORDS-SAMPLE-663** `[sonnet/medium]` (663): one topic of the decisions in the new form, general decisions above, before converting all. Brief `tmpAI/briefs/decision_records_sample_663.md`.
+  - 695 (D-2109): the new sentence on when the app refuses replaces that of D-0015; to go into the sample page with the rest of item 124.
 - [ ] **TWO-TABS-665-679** `[sonnet/high]` (665, 679): a second tab never saves over a newer session state (says so, offers the newest, keeps condition and reason); 'Start a new session' also in the Session panel. Brief `tmpAI/briefs/two_tabs_665.md`, branch task/two-tabs.
 - [ ] **BLUEPRINT-COMPLETE-RUN-668** `[opus/high plan]` (668, 669, 670): previews of figures and tables, a test that HOME can read the recipe, a complete run with HOME's code; no export of a recipe that fails in HOME or lacks example data. Brief `tmpAI/briefs/blueprint_complete_run_668.md`.
 - [ ] **GUIDE-STUDY-671** `[sonnet/high]` (670, 671, 675, 677): a guide template and a testing procedure for recipe guides, to her before a rule. Brief `tmpAI/briefs/guide_study_671.md`.
@@ -63,6 +74,7 @@ Small findings of merge 12:
 - [ ] **FIXED-WORD-SAMPLE-20-TEXTS** `[sonnet/low]`: the fixed word 'sample' is left in 20 texts of BLUEPRINT, TEST_LAB and the step help (653). Protects: the app does not call the user's entities by a wrong word. Source: `tmpAI/reports/item653_still_to_do_a3782.md`.
 - [ ] **MISSING-CLASS-OUTSIDE-AXIS-LIMITS** `[sonnet/medium]`: a value outside the written limits of an axis (in work, branch task/refuse-unshown), and the class 'missing' of the cgMLST figure drawn on the '31+' bar. Protects: a figure never shows a value in a wrong class without a word. Source: `tmpAI/reports/palettes_676.md`.
 - [ ] **PALETTE-TOO-FEW-COLOURS** `[sonnet/low]`: a palette with too few colours: the warning names the grey categories; the grey of over the limit equals the grey of a missing value; 'nan' stands in the legend (waits for question 127). Protects: two different things do not look the same. Source: `tmpAI/reports/palettes_676.md`.
+  - 2026-12-26: question 127 is answered (689: GREY-CATEGORIES-NAMED-689; 690: KEEP-COLOURS-690). The other two points are not covered by these answers.
 - [ ] **ENTITY-WORD-TITLE-AND-HOVER** `[haiku/low]`: the title function of `entity_words` turns 'mRNA' into 'MRNA'; cut words in the removal notes have no hover text. Protects: the recipe's word is shown as written and can be read in full. Source: `tmpAI/reports/review_right_panel_last.md`.
 - [ ] **UML-ROW-CONDITIONS-LIST** `[haiku/low]`: check in `docs/UML/app.mdj` that the removed second list of row conditions of the audit panel is gone. Protects: the model shows the app as it is. Source: `tmpAI/reports/review_right_panel_last.md`.
 
@@ -159,6 +171,7 @@ Words on screen are PROVISIONAL.
 - [ ] **HELPER-LOCAL-ONLY-506** `[sonnet/high]` (506, 512, D-1921, D-1927): the route through a Claude plan only on the user's own computer, off with a reason otherwise; in a container always off. Not on dev.
 - [ ] **GUARD-HOLES-490** `[sonnet/medium]` (490, D-1905): close the holes of the coordinator guard, allow notes to the scratch and memory folders, one test per case. Patch `tmpAI/reports/guard_490.patch`, not applied to the live hook.
   - **Changed by 585 (D-2000):** no new permission for notes; the aim is to save quota, not to block the coordinator; also a usage check both can read, and a word when to start a new coordinator session.
+  - 2026-12-26 (691): no guard patch is applied; the usage of the coordinator is measured first (COORDINATOR-USAGE-691).
 - [ ] **MAINTENANCE-TOOLS-491** `[sonnet/medium]` (491, D-1906): study of tools for building and maintaining the app, one table for Eve; she decides before a tool is added. Brief `tmpAI/briefs/maintenance_tools_491.md`.
 - [ ] **VERSION-UPDATES** `[sonnet/medium]` (491, D-1906; trigger: a release is prepared, so the retest covers it): regular version updates of packages; how a fix from a pull request on `main` reaches `dev`.
 - [ ] **TESTS-ON-GITHUB** (491, D-1906; hers, learning goals CI-01 and CI-02): the tests run on GitHub.
@@ -226,6 +239,7 @@ Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unle
   - **Note:** the line above that says not built is history.**
 - [ ] **RIGHT-PANEL-OFF-STUDY-474** `[opus/high]` (474, D-1888): study, later, nothing to build: does switching off a right panel (ADR-073) still have a purpose in the app as it is now.
 - [ ] **PATTERN-GUESS-475** `[sonnet/high]` (475, D-1889): a screen of its own in TEST_LAB for the pattern guess; pictures to her before the merge; the old function stays until then. Brief `tmpAI/briefs/pattern_guess_475.md`. Not built.
+  - 2026-12-26: built on task/pattern-guess (7bee55712: ids before and after as a download, no recipe step, 686, 687), not merged: held until the pattern corrects ids in copies of the files (688).
 - [x] **TESTLAB-REUPLOAD-471** `[sonnet/high]` (471, D-1885; FIRST of the lab build, it can give files made from the wrong data): reproduce in every upload box, correct the cause in one place, add tests that fail today. Brief `tmpAI/briefs/old_files_471.md`.
   - **Done:** c9d9c225f, 8e84cf5bc; merged into dev with merge 5 (ea6903763).
 - [x] **TESTLAB-CONVERT-470** `[sonnet/medium]` (470, D-1884): what 'Prepare and check files' writes is read back by the app, cell by cell. In brief `tmpAI/briefs/lab_download_469.md`.
