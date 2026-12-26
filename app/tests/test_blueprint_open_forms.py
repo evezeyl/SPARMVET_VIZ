@@ -27,11 +27,14 @@ def test_an_element_is_found_where_it_is_now_or_not_at_all(now, expected):
     assert Held.of("k", [A, B, C], 1).found(now) == expected
 
 
-def test_twins_stay_at_their_number_and_are_lost_when_one_of_them_goes():
+def test_of_two_alike_elements_the_form_stays_on_the_same_one():
     held = Held.of("k", [A, B, B], 2)
     assert held.found([A, B, B]) == 2
     assert held.found([A, B]) is None, "which of the two was taken away is not known"
-    assert held.found([B, A, B]) == 2 and held.found([B, B, A]) is None
+    assert held.found([B, A, B]) == 2 and held.found([B, B, A]) == 1
+    first = Held.of("k", [B, B], 0)
+    assert first.found([A, B, B]) == 1, "a step put above two equal steps must not move the form to the other one"
+    assert Held.of("k", [B, B], 1).found([A, B, B]) == 2
 
 
 def test_the_order_of_the_keys_does_not_matter_and_a_number_outside_holds_nothing():
