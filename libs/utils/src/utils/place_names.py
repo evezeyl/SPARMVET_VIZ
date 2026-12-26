@@ -12,7 +12,7 @@ A node the recipe does not have, or one that is not a place (a plot `P:`, a sour
 # @deps
 # provides: function:place_name, function:place_namer
 # consumes: libs/utils/src/utils/display_names.py (shown_names, shown_name), libs/utils/src/utils/recipe_tiers.py (collection_bodies_in_order, named_place_index), libs/utils/src/utils/audit_place_id.py
-# consumed_by: app/modules/place_path.py, app/shared/build.py, app/modules/ (audit_places, audit_run, audit_trial, audit_log_use, opening_build, orchestrator, export_places, session_manager, template_notice), app/handlers/, libs/utils/src/utils/key_drop.py, libs/utils/src/utils/audit_copy.py
+# consumed_by: app/modules/place_path.py, app/shared/build.py, app/modules/ (audit_places, audit_run, audit_trial, audit_log_use, orchestrator, export_places, session_manager, template_notice), app/shared/opening_build.py, app/handlers/, libs/utils/src/utils/key_drop.py, libs/utils/src/utils/audit_copy.py
 # @end_deps
 """
 from __future__ import annotations
