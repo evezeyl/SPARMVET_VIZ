@@ -343,7 +343,9 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 
 Rules of these boxes: a box left as it is writes nothing; a box emptied takes its key away (never writes false); one Save is one change that Undo takes back; the recipe text keeps its comments and order. A column list offers only what a step makes or a table declares, never a name that a step only reads. The joined table of a join step is chosen from the tables of the recipe. A recipe counts as a Gallery example for the axes when a plot already has `taxonomy` or `info` holds `submission_date` or `source_url` (the builder's reading, to be decided).
 
-No form yet (edit the recipe text): `info.submission_date` and `info.source_url`, so a new Gallery example and its axes cannot be made by the forms; `facet_by` of a plot when it is not written in the mapping, `palette`, `labels`, `guides`, `filters` of a plot (section 2.3); an empty list written as `[]` in a key of a field. Proof: `app/tests/test_blueprint_rebuild_from_forms.py` writes a shipped Gallery table and plot again through the form objects and compares the two.
+No form yet (edit the recipe text): `info.submission_date` and `info.source_url`, so a new Gallery example and its axes cannot be made by the forms; `facet_by` of a plot when it is not written in the mapping, `labels`, `guides`, `filters` of a plot (section 2.3); an empty list written as `[]` in a key of a field. Proof: `app/tests/test_blueprint_rebuild_from_forms.py` writes a shipped Gallery table and plot again through the form objects and compares the two.
+
+`palette` of a plot and of `plot_defaults` is a list of the palettes a recipe can name, each with its number of colours (item 676; `plot_config_cascade.md` section 5.2). A name that is not in the list is kept and marked.
 
 ### 2.3 What is missing so that BLUEPRINT adds no rule of its own (verified unless marked)
 

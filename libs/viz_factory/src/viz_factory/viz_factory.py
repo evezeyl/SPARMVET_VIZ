@@ -22,6 +22,7 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
+from viz_factory.palettes import VIRIDIS_NAMES
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
 from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
@@ -618,7 +619,7 @@ class VizFactory:
             return p
 
         deployment_colors = self._palette_registry.get(palette_name)
-        viridis = not deployment_colors and palette_name in {"viridis", "plasma", "magma", "inferno", "cividis"}
+        viridis = not deployment_colors and palette_name in VIRIDIS_NAMES
         kind = None if deployment_colors or viridis else brewer_type(palette_name)
         if deployment_colors or viridis or kind:
             colour_key = "color" if "color" in mapping_spec else "colour"

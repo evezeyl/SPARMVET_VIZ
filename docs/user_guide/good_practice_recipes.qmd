@@ -180,7 +180,12 @@ layers:
 
 ## Colours
 
-`palette` takes a palette of your deployment, a ColorBrewer name (for example `Set1`, `Dark2`, `Blues`, `RdBu`) or a viridis name. Count your groups: `Set1` has 9 colours, `Set2`, `Dark2` and `Accent` have 8, `Paired` and `Set3` have 12. When the column has more groups than the palette has colours, the app draws the figure and warns you: the groups left over are all grey, like a missing value, and colour does not tell them apart.
+`palette` takes a palette of your deployment, a ColorBrewer name (for example `Set1`, `Dark2`, `Blues`, `RdBu`) or a viridis name. Count your groups: `Set1` has 9 colours, `Set2`, `Dark2` and `Accent` have 8, `Paired` and `Set3` have 12. BLUEPRINT offers the palettes of your deployment and the built-in ones as a list, each with its number of colours. When the column has more groups than the palette has colours, the app draws the figure and warns you, with the names of the groups left over: they are all grey, like a missing value, and colour does not tell them apart. Nothing is written into the picture, so send the text of the warning with a picture you pass on.
+
+- **If you expect more categories later, choose a palette with enough colours.** More than about eight colours are hard to tell apart, above all for colour-blind readers and in grey print: consider panels, or putting small groups together in a step that says so.
+- **Let the colours be given automatically** from the categories found in the data. Do not tie a colour to the name of a category ("blue = pig" fails when there is no pig, and a new category is left grey).
+- **Tie a colour to a name only when that has a defined purpose and is absolutely necessary**, and write that purpose where the reader sees it: in the guide of the recipe, or in a comment beside the colours. A list by name that leaves a category out draws it grey, and the warning names it.
+- **Automatic colours can change between figures.** They follow the categories present, so with other data, or after an audit step removes a category, a category can get the colour that another one had. Read the legend of each figure; do not say "the blue ones" across two figures.
 
 A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_distiller` (or `plotnine_scale_color_distiller`) with a `palette`. A column of dates or times takes no named palette.
 

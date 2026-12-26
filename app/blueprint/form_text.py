@@ -176,6 +176,18 @@ def _plain_scalar(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+def palette_control(value: Any, palettes: Sequence[Tuple[str, Optional[int]]]) -> Optional[Control]:
+    """The list of the palettes for the key `palette`, each with its number of colours. A name that is not in the list stays as written."""
+    if isinstance(value, (list, dict)):
+        return None
+    shown = _plain_scalar(value)
+    labels = {"": NOT_SET} | {name: f"{name} (continuous, no fixed number of colours)" if count is None
+                             else f"{name} ({count} colour{'' if count == 1 else 's'})" for name, count in palettes}
+    if shown not in labels:
+        labels[shown] = f"{shown} {NOT_IN_LIST}"
+    return Control("select", shown, "choice", labels)
+
+
 def element_control(kind: str, value: Any, options: Sequence[Any] = ()) -> Optional[Control]:
     """The control of one key of an element, or None when the value cannot be edited in a box (a list or a mapping where a text is expected)."""
     if kind == "text_list":
