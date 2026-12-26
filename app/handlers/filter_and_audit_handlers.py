@@ -364,6 +364,7 @@ def define_filter_audit_server(input, output, session, *,
     _form_reset = reactive.Value(0)
     _form_seen: dict = {}
     _value_visit_seen: dict = {}   # the count of returns of HOME at the last draw of the value box (D-0993)
+    _na_visit_seen: dict = {}
 
     def _form_is_fresh(output_name: str) -> bool:
         gen = _form_reset.get()
@@ -784,8 +785,16 @@ def define_filter_audit_server(input, output, session, *,
         """
         op = safe_input(input, "fb_op", "eq")
         label, help_ = na_choice_texts(OP_WORDS.get(op, (op, op))[1])
+        ticked = default_na(op) == "keep"
+        # HOME-RETURN-STATE: on a return from another user space the tick is drawn again as the user left it
+        if home_visits is not None:
+            visits = home_visits()
+            if _na_visit_seen.get("n") not in (None, visits):
+                with reactive.isolate():
+                    ticked = bool(safe_input(input, "fb_na", ticked))
+            _na_visit_seen["n"] = visits
         return ui.div(
-            ui.input_checkbox("fb_na", label, value=default_na(op) == "keep"),
+            ui.input_checkbox("fb_na", label, value=ticked),
             ui.tags.small(help_, class_="text-muted d-block spv-text-meta"),
             class_="mt-1 px-1",
         )
