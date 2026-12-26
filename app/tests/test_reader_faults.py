@@ -642,6 +642,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('trial_handlers.py', 'trial._follow_made_place', 'RECIPE_CANNOT_OPEN'): 1,
     ('trial_handlers.py', 'trial._reach_choice', 'RECIPE_CANNOT_OPEN'): 1,
     ('trial_handlers.py', 'trial._show', 'RECIPE_CANNOT_OPEN'): 1,
+    ('trial_handlers.py', 'trial._try_in_the_new_session', 'TOLD_BY_THE_TABLE'): 1,
     ('trial_handlers.py', 'trial._world_now', 'RECIPE_CANNOT_OPEN'): 1,
     ('trial_handlers.py', 'trial._world_now', 'TOLD_BY_THE_TABLE'): 1,
     ('trial_handlers.py', 'trial.trial_panel_ui', 'RECIPE_CANNOT_OPEN'): 1,

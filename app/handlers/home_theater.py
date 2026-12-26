@@ -297,17 +297,32 @@ def define_server(input, output, session, *,
 
     # A plot's error or warning goes to the Processing issues table and to the Alerts panel, once, after the flush and under
     # reactive.isolate() (a render may not write a reactive value; app/modules/plot_issue_reporter.py). VIZ-STANDARD-1, V7.
-    from app.modules.plot_issue_reporter import make_issue_reporter, plot_warning_text
+    from app.modules.plot_issue_reporter import entry_of_error, make_issue_reporter, plot_warning_text, without_session_choice
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
     def _report_plot_exception(exc, component, location):
-        _report_issue(capture_entry(exc, component, location), str(exc), "message" if isinstance(exc, NoRowToDraw) else "error")   # an empty table is information
+        _report_issue(entry_of_error(exc, component, location), str(exc), "message" if isinstance(exc, NoRowToDraw) else "error")   # an empty table is information
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
     _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
 
     def _report_plot_warning(warning):
         _report_issue(warning.with_timestamp().to_audit_row(), plot_warning_text(warning), "warning")
+
+    _issues_session = {"id": ""}
+
+    @reactive.Effect
+    def _drop_issues_that_waited_for_a_session():
+        """A session is chosen or a new one started: the entry that named the sessions to choose from is no longer true. Other entries stay; the Alerts panel keeps every message."""
+        session_id = (home_state.get().get("session_id") or "") if home_state is not None else ""
+        changed, _issues_session["id"] = session_id != _issues_session["id"], session_id
+        if not (session_id and changed) or session_processing_issues is None:
+            return
+        with reactive.isolate():
+            current = session_processing_issues.get()
+            left = without_session_choice(current)
+            if len(left) != len(current):
+                session_processing_issues.set(left)
 
     # ── Phase 21-B: Dynamic plot handlers for analysis_groups ─────────────────
     # Enumerate all plot IDs at server init time so Shiny can register each
