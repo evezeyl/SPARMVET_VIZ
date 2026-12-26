@@ -4,6 +4,7 @@ What is shown is read from the drawn figure: points at many known values, and wh
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_zoom_refused.py -q
 """
+import datetime as dt
 import itertools
 
 import matplotlib.pyplot as plt
@@ -19,7 +20,9 @@ VALUES = np.sort(np.concatenate([np.geomspace(0.01, 1e6, 1500), np.linspace(0.05
 DATA = pl.DataFrame({"v": VALUES, "k": np.ones(len(VALUES))})
 
 SCALES = {"plain": None, "log10": ("plotnine_scale_{a}_log10", {}), "sqrt": ("plotnine_scale_{a}_sqrt", {}), "reverse": ("plotnine_scale_{a}_reverse", {}),
-          "trans: log2": ("modif_scale_{a}_continuous", {"trans": "log2"})}
+          "trans: log2": ("modif_scale_{a}_continuous", {"trans": "log2"}),
+          "lims reversed": ("plotnine_lims", {"{a}": [2e6, 0]}), "lims": ("plotnine_lims", {"{a}": [0, 2e6]}),
+          "limits reversed": ("modif_scale_{a}_continuous", {"limits": [2e6, 0]})}
 COORDS = {"cartesian": ("plotnine_coord_cartesian", {}), "flip": ("plotnine_coord_flip", {}), "trans": ("plotnine_coord_trans", {}),
           "trans log10": ("plotnine_coord_trans", {"{a}": "log10"}), "trans sqrt": ("plotnine_coord_trans", {"{a}": "sqrt"}),
           "trans reverse": ("plotnine_coord_trans", {"{a}": "reverse"}), "fixed": ("plotnine_coord_fixed", {"ratio": 1e-6})}
@@ -29,7 +32,7 @@ CASES = list(itertools.product(("x", "y"), SCALES, COORDS, ((2, 20), (20, 2))))
 def layers_of(axis, scale, coord, ends):
     found = [{"name": "plotnine_geom_point"}]
     if SCALES[scale]:
-        found.append({"name": SCALES[scale][0].format(a=axis), "params": SCALES[scale][1]})
+        found.append({"name": SCALES[scale][0].format(a=axis), "params": {key.format(a=axis): value for key, value in SCALES[scale][1].items()}})
     name, params = COORDS[coord]
     found.append({"name": name, "params": {**{key.format(a=axis): value for key, value in params.items()}, f"{axis}lim": list(ends)}})
     return found
@@ -98,3 +101,43 @@ def test_only_the_last_coordinate_and_scale_count():
 
 def test_a_zoom_with_one_free_end_on_a_reversed_axis_is_left_as_it_is():
     assert zoom_refusals([{"name": "plotnine_scale_y_reverse"}, {"name": "plotnine_coord_cartesian", "params": {"ylim": [2, None]}}]) == []
+
+
+@pytest.mark.parametrize("axis, scale, coord, ends", list(itertools.product(("x", "y"), SCALES, COORDS, ((2, None), (None, 20)))))
+def test_a_zoom_with_one_free_end_is_refused_or_shows_numbers(axis, scale, coord, ends):
+    try:
+        figure = draw(axis, layers_of(axis, scale, coord, ends))
+    except VisualizationError as refusal:
+        assert "has a free end" in str(refusal) or zoom_refusals(layers_of(axis, scale, coord, ends)), str(refusal)
+        return
+    inside, ticks = shown(figure, axis, coord == "flip")
+    assert ticks >= 2 and len(inside), "an axis without numbers, or an empty one"
+
+
+DAYS = pl.DataFrame({"d": [dt.date(2020, 1, 1) + dt.timedelta(days=n) for n in range(200)], "k": [1.0] * 200})
+
+
+def draw_days(ends):
+    layers = [{"name": "plotnine_geom_point"}, {"name": "plotnine_coord_cartesian", "params": {"ylim": list(ends)}}]
+    return VizFactory().render(DAYS, {"plots": {"p": {"mapping": {"x": "k", "y": "d"}, "layers": layers}}}, "p").draw()
+
+
+def test_a_zoom_on_dates_is_judged_like_one_on_numbers():
+    ends = (dt.date(2020, 2, 1), dt.date(2020, 3, 1))
+    figure = draw_days(ends)
+    assert [t for t in figure.axes[0].get_yticklabels() if t.get_text()]
+    plt.close(figure)
+    with pytest.raises(VisualizationError, match=r"ylim: \[2020-02-01, 2020-03-01\]"):
+        draw_days(ends[::-1])
+
+
+def test_the_scale_of_the_plot_decides_the_direction_not_the_names_of_the_layers():
+    reversed_axis = [{"name": "plotnine_geom_point"}, {"name": "plotnine_lims", "params": {"y": [2e6, 0]}}]
+    zoom = {"name": "plotnine_coord_cartesian", "params": {"ylim": [20, 2]}}
+    assert zoom_refusals([*reversed_axis, zoom], {"y": None})   # what the drawing passes wins over the layers
+    assert not zoom_refusals([*reversed_axis, zoom])
+
+
+def test_a_free_end_on_a_transformed_axis_is_told_in_plain_words():
+    with pytest.raises(VisualizationError, match=r"ylim \[2, null\] has a free end"):
+        draw("y", layers_of("y", "log10", "cartesian", (2, None)))

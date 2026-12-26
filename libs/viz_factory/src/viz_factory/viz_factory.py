@@ -1,4 +1,5 @@
 # engine: python-plotnine+python-polars (draws with plotnine; takes a Polars table and hands plotnine a pandas copy)
+import numpy as np
 import pandas as pd
 import polars as pl
 from plotnine import ggplot, aes
@@ -125,6 +126,23 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
         if text:
             raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1][:1].upper() + text[1][1:], layer=where,
                                evidence={key: value})
+
+
+def _transformation_of(trans) -> Optional[str]:
+    """None for a plain axis; "reverse" for one that runs from the high value to the low one; else the name of the transformation."""
+    try:
+        one, two = trans.transform(np.array([1.0, 2.0]))
+        if one > two:
+            return "reverse"
+    except (TypeError, ValueError, AttributeError):   # a transformation of dates or durations takes no plain number: it runs upwards
+        return None
+    name = type(trans).__name__.removesuffix("_trans")
+    return None if name == "identity" else name
+
+
+def _built_transformations(p) -> dict:
+    """{axis: transformation} of each position scale that the plot holds; an axis without one is not in it."""
+    return {axis: _transformation_of(getattr(scale, "_trans", None)) for scale in p.scales for axis in ("x", "y") if axis in scale.aesthetics}
 
 
 def _refuse_label_list(layer_name: str, params: dict, df, mapping: dict, plot_id: str, where: str) -> None:
@@ -417,10 +435,6 @@ class VizFactory:
 
         # 7. Apply resolved layers sequentially. The element_text layers (axis-text overrides, L3 and above) go last.
         deferred: list = []
-        for place, _key, what, fix in zoom_refusals(resolved["layers"])[:1]:
-            layer_spec = resolved["layers"][place]
-            raise plot_failure(plot_id, f"{layer_spec['name']}: {what}", fix[:1].upper() + fix[1:],
-                               layer=layer_label(layer_spec.get("_tier"), layer_spec.get("_layer_no"), str(layer_spec["name"])), evidence=layer_spec.get("params"))
         for layer_spec in resolved["layers"]:
             layer_name = layer_spec.get("name")
             tier, number = layer_spec.get("_tier"), layer_spec.get("_layer_no")
@@ -464,6 +478,12 @@ class VizFactory:
             p = apply(p, step)
         if deferred:
             print(f"Applied axis text overrides: {[s.params.get('target') for s in deferred]}")
+
+        # A zoom is judged against the direction and the transformation of the scales the layers have just made, whichever layer made them.
+        for place, _key, what, fix in zoom_refusals(resolved["layers"], _built_transformations(p))[:1]:
+            layer_spec = resolved["layers"][place]
+            raise plot_failure(plot_id, f"{layer_spec['name']}: {what}", fix[:1].upper() + fix[1:],
+                               layer=layer_label(layer_spec.get("_tier"), layer_spec.get("_layer_no"), str(layer_spec["name"])), evidence=layer_spec.get("params"))
 
         # 8. Apply flat labels / guides blocks (backwards-compat with spec-level dicts).
         # In typical data analysis recipes these come from a labs layer; the flat keys are legacy.
