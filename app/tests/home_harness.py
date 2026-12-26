@@ -180,6 +180,7 @@ class Home:
             self.drawn_kw[plot_id] = kw
             return "figure"
         factory.render.side_effect = draw
+        self.factory = factory
         self._output = output
         self.bootloader = bootloader
         self.open_recipe = {}          # the handle HOME publishes to the audit panel (`audit_stack`): its graph, recipe and check

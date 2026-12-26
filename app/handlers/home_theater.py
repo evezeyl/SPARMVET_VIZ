@@ -54,6 +54,7 @@ import json
 import secrets
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Callable, NamedTuple, Optional
 
 import polars as pl
 from shiny.types import SilentException
@@ -102,8 +103,10 @@ from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.errors import NoRowToDraw
+from viz_factory.checked_plot import can_be_drawn
 from viz_factory.viz_factory import show_draw_errors
 from app.modules.no_row_reason import why_no_row
+from app.shared.plot_rows_line import has_no_row, no_row_line
 
 from app.modules.t3_audit_engine import (
     _apply_filter_rows, rows_built_on, source_table_identity, stored_table_identity,
@@ -133,6 +136,15 @@ from app.handlers.metadata_update_handlers import define_metadata_update_server
 # avoid a circular import (main.py imports server, which imports this module).
 _DOCS_AVAILABLE = (Path(__file__).parent.parent.parent / "docs" / "_site").exists()
 _GITHUB_REPO_URL = "https://github.com/evezeyl/SPARMVET_VIZ"
+class _Built(NamedTuple):
+    """The figure of a plot before it is drawn: `plot` (what `viz_factory.render` returned), or `failed` (the title and the words of the figure that says why there
+    is none). `why_no_row` says which audit step took every row of the table."""
+    plot: object = None
+    failed: tuple = ()
+    on_error: Optional[Callable] = None
+    why_no_row: Optional[Callable] = None
+
+
 # D-1097: the documentation is linked twice. The copy that ships with the app is linked RELATIVELY (no leading slash), so the link works behind a reverse proxy or under a path
 # of a server; the online documentation (GitHub Pages) is linked as well, also when the app has no copy of its own.
 _DOCS_BUNDLED_HREF = "docs/index.html"
@@ -1220,14 +1232,31 @@ def define_server(input, output, session, *,
                 f"Click again on the plot shown now.", type="warning", duration=12)      # PROVISIONAL words
         return False
 
+    def _figure_of(built):
+        """What `render.plot` is handed for a `_Built`: the plot that explains its own draw errors, or the figure that says why there is none."""
+        if built is None:
+            return None
+        if built.plot is None:
+            return error_figure(*built.failed)
+        # VIZ-STANDARD-1 V7: plotnine draws after the handler returns; `show_draw_errors` draws the one-form message in the place of the plot and
+        # reports it to the alerts panel. The plot itself is drawn once, by Shiny.
+        return show_draw_errors(built.plot, on_error=built.on_error, on_warning=_report_plot_warning, why_no_row=built.why_no_row)
+
+    def _under_figure(built, p_id: str):
+        """The sentence under a figure whose table has no row (question 117 A): the empty axes stay as they are. Nothing when the figure cannot be drawn at all: it then
+        holds the sentence itself, and it is said once."""
+        if built is None or built.plot is None or not has_no_row(built.plot) or not can_be_drawn(built.plot, p_id):
+            return ui.div()
+        reason = built.why_no_row() if built.why_no_row is not None else ""
+        return ui.div(no_row_line(reason).text, class_="spv-view-note")
+
     def _make_group_plot_handler(p_id: str):
-        """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
+        """Factory: the outputs plot_group_{p_id} (the figure) and plot_rows_{p_id} (the sentence under it), built from one figure."""
         this_subtab = f"subtab_{p_id}"
 
-        @output(id=f"plot_group_{_bid(p_id)}")
-        @render.plot(alt=f"Plot: {p_id}")
-        def _group_plot_handler():
-            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+        @reactive.Calc
+        def _built_plot():
+            """The figure before it is drawn (`_Built`), or None for a plot the recipe no longer names."""
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             # Find the spec for this p_id across all groups
@@ -1272,7 +1301,7 @@ def define_server(input, output, session, *,
             except AUDIT_ERRORS as e:
                 # a step that cannot run is shown in the plot's place and in the Alerts panel, never skipped (D-0102)
                 _report_plot_exception(e, "T3Audit", f"audit steps of plot '{p_id}'")
-                return error_figure("Audit step error", readable_error(e))
+                return _Built(failed=("Audit step error", readable_error(e)))
             except Exception as e:
                 # ADR-094: data materialization (ingestion/assembly) failures get the same
                 # session_processing_issues capture the VizFactory render path already has
@@ -1282,7 +1311,7 @@ def define_server(input, output, session, *,
                 # kwarg, PIPELINE-ERROR-WIRE-2) when the exception has one; falls back to the
                 # exception's own message otherwise — same as before this change.
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}')")
-                return error_figure("Data error", readable_error(e))
+                return _Built(failed=("Data error", readable_error(e)))
 
             # VIZFAC-T3-OVERRIDE-1: Extract the per-plot override from home_state (the Reshuffle pin; the render reads nothing else of it, D-1304). D-0341: only the audited plot of
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
@@ -1310,15 +1339,23 @@ def define_server(input, output, session, *,
                 return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans, tried=bool(tried))
 
             try:
-                # VIZ-STANDARD-1 V7: plotnine draws after this function returns, so a draw error used to escape the
-                # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
-                # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
-                return show_draw_errors(
-                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
-                    on_error=_report_draw_error, on_warning=_report_plot_warning, why_no_row=_why_no_row)
+                plot = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides)
             except Exception as e:
                 _report_draw_error(e)
-                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
+                return _Built(failed=("Render error", plot_error_line(cfg.raw_config, p_id, e)))
+            return _Built(plot=plot, on_error=_report_draw_error, why_no_row=_why_no_row)
+
+        @output(id=f"plot_group_{_bid(p_id)}")
+        @render.plot(alt=f"Plot: {p_id}")
+        def _group_plot_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+            return _figure_of(_built_plot())
+
+        @output(id=f"plot_rows_{_bid(p_id)}")
+        @render.ui
+        def _plot_rows_ui():
+            home_mode.get()      # as the figure above it
+            return _under_figure(_built_plot(), p_id)
 
         return _group_plot_handler
 
@@ -1330,11 +1367,9 @@ def define_server(input, output, session, *,
     # Identical to the regular handlers but skips all T3 audit nodes: always the plot's own table,
     # so the user can see what the audited steps did.
     def _make_cmp_baseline_handler(p_id: str):
-        """Factory: renders plot_group_{p_id}_cmp_base WITHOUT audited steps (the original plot of Compare)."""
-        @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
-        @render.plot(alt=f"Baseline: {p_id}")
-        def _cmp_baseline_handler():
-            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+        """Factory: the left pane of Compare, plot_group_{p_id}_cmp_base and the sentence under it: WITHOUT audited steps (the original plot), or beside a trial the steps already added."""
+        @reactive.Calc
+        def _built_original():
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             spec = None
@@ -1353,10 +1388,15 @@ def define_server(input, output, session, *,
             # No audited steps — this is the original plot (the Result)
             # the recipe the plot engine draws from: the same call as the opening's proof of drawing (`utils.plot_render_recipe`)
             synthetic_data_analysis_recipe = plot_render_recipe(cfg.raw_config, p_id, spec)
+            before_trial = None      # what took the rows, when this pane holds the audit steps already added (beside a trial)
             try:
                 if _in_audit() and _trial_reaches(p_id) and not _trial_left_original.get():
                     # Compare beside a trial (D-0671): the left pane is "before this step", the audited state as it is now (the applied steps, no trial); the switch shows the original instead
                     lf = _resolve_active_lf(spec, tier="T3")
+                    nodes, plans, recipe_id = _committed_place_nodes(), _recipe_plans(), _open_recipe_id()
+
+                    def before_trial():
+                        return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, nodes, plans)
                 else:
                     lf = _resolve_active_lf(spec, tier="T3", original=True)  # original = the Result plot (D-0147): the table the plot reads, no exploration, no audit nodes
             except Exception as e:
@@ -1364,7 +1404,7 @@ def define_server(input, output, session, *,
                 # capture at all) — the comparison-mode twin of _group_plot_handler's
                 # already-fixed first except block, previously missed.
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}', mode='cmp_base')")
-                return error_figure("Data error", readable_error(e))
+                return _Built(failed=("Data error", readable_error(e)))
 
             # SEED-HOLDS-1: the original pane draws with the same seeds as the audited plot (recipe numbers, the factory's
             # seed); an audit pin is a change the user made and is not applied here.
@@ -1372,12 +1412,23 @@ def define_server(input, output, session, *,
                 _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}', mode='cmp_base')")
 
             try:
-                # VIZ-STANDARD-1 V7: a draw error is shown in the plot's place, as in the main plot handler.
-                return show_draw_errors(viz_factory.render(lf, synthetic_data_analysis_recipe, p_id),
-                                        on_error=_report_cmp_error, on_warning=_report_plot_warning)
+                plot = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id)
             except Exception as e:
                 _report_cmp_error(e)
-                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
+                return _Built(failed=("Render error", plot_error_line(cfg.raw_config, p_id, e)))
+            return _Built(plot=plot, on_error=_report_cmp_error, why_no_row=before_trial)
+
+        @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
+        @render.plot(alt=f"Baseline: {p_id}")
+        def _cmp_baseline_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+            return _figure_of(_built_original())
+
+        @output(id=f"plot_rows_{_bid(p_id)}_cmp_base")
+        @render.ui
+        def _cmp_rows_ui():
+            home_mode.get()      # as the figure above it
+            return _under_figure(_built_original(), p_id)
 
         return _cmp_baseline_handler
 
@@ -1597,10 +1648,12 @@ def define_server(input, output, session, *,
                     ui.div(
                         ui.output_ui(f"plot_cmp_left_label_{_bid(p_id)}"),
                         ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px"),
+                        ui.output_ui(f"plot_rows_{_bid(p_id)}_cmp_base"),
                     ),
                     ui.div(
                         ui.output_ui(f"plot_cmp_label_{_bid(p_id)}"),
                         ui.output_plot(f"plot_group_{_bid(p_id)}", height="440px"),
+                        ui.output_ui(f"plot_rows_{_bid(p_id)}"),
                     ),
                     col_widths=[6, 6],
                     class_="spv-compare-panes",
@@ -1614,6 +1667,7 @@ def define_server(input, output, session, *,
                     ),
                     ui.output_ui(f"plot_seed_{_bid(p_id)}"),
                     ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px"),
+                    ui.output_ui(f"plot_rows_{_bid(p_id)}"),
                 )
 
             return ui.accordion(
@@ -1949,6 +2003,7 @@ def define_server(input, output, session, *,
                         ui.nav_panel(
                             tab_label,
                             ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px"),
+                            ui.output_ui(f"plot_rows_{_bid(p_id)}"),
                             value=f"subtab_{p_id}"
                         )
                     )
