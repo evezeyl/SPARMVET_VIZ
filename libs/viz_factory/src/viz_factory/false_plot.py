@@ -38,7 +38,6 @@ from __future__ import annotations
 
 import datetime
 import copy
-import importlib
 import warnings
 from typing import Iterator, Optional
 
@@ -46,6 +45,7 @@ import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.plot_looks import unshown_looks
 from utils.weight_use import ignored_weights
 from viz_factory.label_pairing import _columns
 from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
@@ -73,6 +73,40 @@ ONE_PIECE = {"geom_area": "the area", "geom_ribbon": "the ribbon", "geom_density
 MARKS = {"geom_tile": "tile", "geom_raster": "cell", "geom_rect": "rectangle", "geom_bin_2d": "cell", "geom_errorbar": "error bar", "geom_errorbarh": "error bar",
          "geom_crossbar": "crossbar", "geom_linerange": "line range", "geom_pointrange": "point range", "geom_segment": "segment", "geom_spoke": "segment",
          "geom_boxplot": "boxplot"}
+
+
+def looks_taken(*parts) -> set:
+    """The looks that these geoms, statistics and positions of plotnine (classes or objects) say they take."""
+    taken: set = set()
+    for part in parts:
+        for of in ("DEFAULT_AES", "REQUIRED_AES", "NON_MISSING_AES"):
+            taken |= set(getattr(part, of, ()) or ())
+        # geom_blank shows nothing and widens an axis to the values it is given; geom_rug reads x, y or both. Neither says so in its looks.
+        if getattr(part, "__name__", type(part).__name__) in ("geom_blank", "geom_rug"):
+            taken |= _POSITIONS
+        # A geom with a setting `width` or `height` (a bar, a box, an error bar) takes a column of that name from the data too. Where the geom
+        # moves its points at random (jitter), the setting is the size of the movement and no column is read.
+        params = getattr(part, "DEFAULT_PARAMS", {})
+        if params.get("position") != "jitter":
+            taken |= {"width", "height"} & set(params)
+    return taken
+
+
+def known_looks() -> set:
+    """Every look that plotnine has: its aesthetics, and what a geom takes beside them (`ha`, `fontweight` ...)."""
+    import plotnine
+    from plotnine.mapping.aes import ALL_AESTHETICS
+    return set(ALL_AESTHETICS).union(*(looks_taken(getattr(plotnine, name)) for name in dir(plotnine) if name.split("_")[0] in ("geom", "stat")))
+
+
+def unshown_in(plot, mapping: dict) -> list:
+    """(look, what, fix) for the looks of the mapping of the plot that no layer of it can show (`utils.plot_looks`)."""
+    layers = [lay for lay in plot.layers if lay.inherit_aes]
+    if not layers:
+        return []
+    taken = set().union(*(looks_taken(lay.geom, lay.stat, lay.position) for lay in layers))
+    shapes = ", ".join(dict.fromkeys(type(lay.geom).__name__ for lay in layers))
+    return list(unshown_looks(mapping, taken, known_looks(), shapes))
 
 
 class FalsePlot(Refused):
@@ -228,6 +262,55 @@ def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> list:
     return said
 
 
+def _written_categories(scales):
+    """The discrete scales for which the recipe writes a list of limits, with that list."""
+    from plotnine.scales.scale_discrete import scale_discrete
+    for scale in scales:
+        if isinstance(scale, scale_discrete) and "identity" not in type(scale).__name__ and isinstance(scale.limits, (list, tuple)):
+            yield scale, list(scale.limits)
+
+
+def _not_named(values: pd.Series, limits: list):
+    """Which of the values the limits do not name. No value is named only by an empty entry of the limits."""
+    empty = values.isna().to_numpy()
+    named = values.isin(limits).to_numpy() & ~empty
+    if any(pd.api.types.is_scalar(one) and pd.isna(one) for one in limits):
+        named |= empty
+    return ~named
+
+
+def _values_said(values: pd.Series) -> str:
+    said = list(dict.fromkeys("no value" if pd.isna(value) else str(value) for value in values))
+    return _first(said) if said != ["no value"] else "no value"
+
+
+def outside_look_limits(df: pd.DataFrame, mappings: list, scales) -> list:
+    """What to tell when the written limits of a colour, fill, shape or another look do not name every value: the axis places stay right,
+    but the rows are drawn as a missing value or not at all. PROVISIONAL words."""
+    said = []
+    for scale, limits in _written_categories(scales):
+        if scale.aesthetics[0] in ("x", "y"):
+            continue
+        for ae in scale.aesthetics:
+            look = ae.replace("colour", "color")
+            columns = [m[key] for m in mappings for key in m if key.replace("colour", "color") == look]
+            for column in dict.fromkeys(c for c in columns if isinstance(c, str) and c in df.columns):
+                out = _not_named(df[column], limits)
+                if not out.any():
+                    continue
+                without = getattr(scale, "na_value", None)
+                if look not in COLOUR_ROLES or without is None or str(without).lower() == "none":
+                    drawn = "not drawn"
+                else:
+                    drawn = "drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without)) + ")"
+                count = int(out.sum())
+                line = (f"{_rows(count, len(df))} of '{column}' ({_values_said(df[column][out])}) {'is' if count == 1 else 'are'} not in the limits "
+                        f"written for {look}: {'it is' if count == 1 else 'they are'} {drawn}.")
+                if line not in said:
+                    said.append(line)
+    return said
+
+
 def brewer_type(name) -> Optional[str]:
     """The kind of a ColorBrewer palette ('seq', 'qual' or 'div'), None for a name that is none: plotnine finds a name only with its kind."""
     from mizani.palettes import brewer_pal
@@ -327,26 +410,6 @@ def _name_in_marks(value, width: int = 60) -> str:
     """A name in quotation marks, a long one shortened. `repr` takes the other marks for a name with an apostrophe, so two names never run together."""
     text = str(value)
     return repr(text if len(text) <= width else text[:width - 3] + "...")
-
-
-def install_weight_copies() -> None:
-    """Densities and violins with a weight that is not a whole number: plotnine hands statsmodels a read-only view of the column, and statsmodels
-    divides it in place ("output array is read-only"). The library gets an array of its own; the numbers are not changed otherwise."""
-    # the modules: `plotnine.stats` holds the classes of the same names
-    stat_density = importlib.import_module("plotnine.stats.stat_density")
-    stat_ydensity = importlib.import_module("plotnine.stats.stat_ydensity")
-    original = stat_density.compute_density
-    if getattr(original, "_copies_weight", False):
-        return
-
-    def compute_density(x, weight, range, params):   # noqa: A002 - plotnine's own parameter names
-        return original(x, None if weight is None else np.array(weight, dtype=float), range, params)
-
-    compute_density._copies_weight = True
-    stat_density.compute_density = compute_density
-    stat_ydensity.compute_density = compute_density
-
-
 def weigh_the_trend_line(lay) -> None:
     """Makes one smooth layer of one plot use its mapped weight as it is told to the user; the library is not changed.
 
@@ -645,6 +708,7 @@ class Watch:
         self.coloured = {index: {role: _groups_holding(lay.data, role) for role in COLOUR_ROLES if role in lay.mapping}
                          for index, lay in enumerate(layers)}
         self.texts = {(index, role) for index, lay in enumerate(layers) for role in COLOUR_ROLES if role in lay.data and _holds_text(lay.data[role])}
+        self.outside_limits(layers, scales)
         transform()
         for index, (lay, columns) in enumerate(zip(layers, before)):
             found = _NoPlace(index, lay)
@@ -653,6 +717,29 @@ class Watch:
             found.refuse()
             if _is_bar(lay) or _shape(lay) or _calculated_shape(lay):
                 self.placed[index] = lay.data[[ae for ae in lay.data if ae in _POSITIONS]].copy()
+
+    @staticmethod
+    def outside_limits(layers, scales) -> None:
+        """A value that the written limits of a discrete x or y do not name: plotnine gives it the place with the number of rows as its number,
+        so it is drawn at the place of another value (on top of its bar), or not at all. Which of the two depends only on how many rows there are."""
+        for scale, limits in _written_categories(scales):
+            axis = scale.aesthetics[0]
+            if axis not in ("x", "y"):
+                continue
+            for index, lay in enumerate(layers):
+                for ae in (ae for ae in scale.aesthetics if ae in lay.data):
+                    values = lay.data[ae]
+                    if values.dtype.kind not in "ObUS":
+                        continue   # a number on a discrete axis is a position, not a category
+                    out = _not_named(values, limits)
+                    if not out.any():
+                        continue
+                    column = lay.mapping.get(ae)
+                    rows = f"{_rows(int(out.sum()), len(values))} of " + (f"'{column}'" if isinstance(column, str) else f"the values of {ae}")
+                    raise FalsePlot(f"the limits written for {axis} ({_first(limits)}) leave out {rows} ({_values_said(values[out])}): plotnine would "
+                                    "draw them at the place of another value, on top of what is there, or not at all",
+                                    f"name every category in the limits of {axis}, or take them out of the recipe"
+                                    + (_FILTER if out.sum() < len(values) else ""), asked_by=lambda name, params, axis=axis: _writes_limits(name, params, axis))
 
     def computed(self, layers, scales) -> None:
         """After the statistics: a count of 0 on a log axis is a line to the edge. A bar of 0 is no bar."""

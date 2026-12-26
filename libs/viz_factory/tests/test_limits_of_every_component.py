@@ -20,9 +20,10 @@ from viz_factory.rows_not_drawn import rows_not_drawn
 from viz_factory.viz_factory import VizFactory, draw_checked
 
 BARS, CALCULATED, CUT = "refused, a bar is lost", "refused, calculated without some rows", "refused, a shape is cut"
+CATEGORY = "refused, a category is left out"   # every component: plotnine would draw it at another place (on a category axis)
 COUNTED, UNKNOWN, WHOLE = "drawn, the lost rows are counted", "drawn, the count is not known", "drawn, nothing is lost"
 # The first words found in the refusal say which rule it was.
-WORDS = {"without them": CALCULATED, "a bar that": BARS, "the bars do not show": BARS, "whole when one of its ends is past a limit": CUT, "would not be whole": CUT}
+WORDS = {"at the place of another value": CATEGORY, "without them": CALCULATED, "a bar that": BARS, "the bars do not show": BARS, "whole when one of its ends is past a limit": CUT, "would not be whole": CUT}
 
 # (limits on x, limits on y) -> the components
 GROUPS = {
@@ -58,8 +59,6 @@ def recipe_with_limits(name, axis, cut):
     """The example of the component, with limits that cut a tenth or a fifth of the axis at the upper end, the lower end or both (or a category there)."""
     recipe = recipe_of(name)
     plot = recipe["plots"]["p"]
-    if name.endswith(("geom_errorbar", "geom_linerange", "geom_ribbon")):
-        del plot["mapping"]["y"]   # they do not need it, and it would stretch the axis far beyond their ends
     plot["layers"] = [one for one in plot["layers"] if is_family(one["name"], "geom", "stat", "position")]
     free = copy.deepcopy(VizFactory().render(TABLE, recipe, "p"))
     free._build()
@@ -91,7 +90,9 @@ def what_happens(name, axis, cut):
 @pytest.mark.parametrize("cut", ["upper", "lower", "both"])
 def test_what_limits_do_to_every_geom_and_statistic(name, cut):
     assert name in EXPECTED, f"{name} has no line in this table: run what_happens('{name}', 'x', 'upper') and for 'y', look at the pictures, and add it"
-    assert (what_happens(name, "x", cut), what_happens(name, "y", cut)) == EXPECTED[name]
+    expected = tuple(CATEGORY if recipe_with_limits(name, axis, cut)["plots"]["p"]["layers"][-1]["name"].endswith("discrete") else what
+                     for axis, what in zip("xy", EXPECTED[name]))
+    assert (what_happens(name, "x", cut), what_happens(name, "y", cut)) == expected
 
 
 def test_an_ellipse_whose_line_alone_is_cut_is_drawn_and_counted():

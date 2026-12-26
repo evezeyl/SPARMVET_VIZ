@@ -1,0 +1,100 @@
+"""A column tied to a look that no layer of the figure can show is refused, by the recipe check and by the draw
+(item 666, question 102 part 1). What a layer can show is what its geom, statistic and position of plotnine say they take.
+
+# @deps
+# consumes: libs/utils/src/utils/plot_looks.py, libs/viz_factory/src/viz_factory/false_plot.py, libs/utils/src/utils/recipe_check.py, app/shared/catalogues.py
+# @end_deps
+"""
+import io
+
+import matplotlib
+import polars as pl
+import pytest
+
+matplotlib.use("Agg")
+
+from app.shared.catalogues import checker_catalogs
+from utils.errors import VisualizationError
+from utils.recipe_check import check_recipe
+from viz_factory.checked_plot import draw_checked
+from viz_factory.viz_factory import VizFactory
+
+DF = pl.DataFrame({"g": ["a", "a", "b", "b"], "x": [1.0, 2, 3, 4], "v": [1.0, 3, 2, 5], "n": [0.0, 45, 90, 135]})
+
+
+def L(component, **params):
+    return {"name": component, "params": params}
+
+
+def draw(mapping, layers, defaults=None):
+    recipe = {"plots": {"p": {"mapping": mapping, "layers": layers}}, "plot_defaults": defaults or {}}
+    draw_checked(VizFactory().render(DF, recipe, "p"), "p").savefig(io.BytesIO(), format="png")
+
+
+def checked(mapping, layers, defaults=None) -> list:
+    """The problems of code PS15 that the recipe check gives for one plot with `mapping` and `layers`."""
+    recipe = {
+        "info": {"ui_label": "T"},
+        "data_schemas": {"T": {"input_fields": {name: {"type": "String"} for name in DF.columns}, "tier1": {"steps": []}}},
+        "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "T", "mapping": mapping, "layers": layers}}}},
+    }
+    if defaults:
+        recipe["plot_defaults"] = defaults
+    return [problem for problem in check_recipe(recipe, catalogs=checker_catalogs()).problems if problem.code == "PS15"]
+
+
+REFUSED = [({"x": "g", "angle": "n"}, [L("plotnine_geom_bar")], "angle"),
+           ({"x": "x", "y": "v", "shape": "g"}, [L("plotnine_geom_line")], "shape"),
+           ({"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point")], "label"),
+           ({"x": "x", "y": "v", "size": "n"}, [L("plotnine_geom_blank")], "size"),
+           ({"x": "x", "y": "v", "xmin": "n"}, [L("plotnine_geom_point")], "xmin"),
+           ({"x": "x", "y": "v", "width": "n"}, [L("plotnine_geom_jitter", random_state=1)], "width")]
+MISSPELLED = [({"x": "x", "y": "v", "colr": "g"}, "colr", "color"), ({"x": "x", "y": "v", "shap": "g"}, "shap", "shape")]
+DRAWN = [({"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point"), L("plotnine_geom_text")]),
+         ({"x": "x", "y": "v", "angle": "n", "label": "g"}, [L("plotnine_geom_text")]),
+         ({"x": "x", "y": "v", "colour": "g"}, [L("plotnine_geom_point")]),
+         ({"x": "x", "y": "v", "color": "g", "group": "g"}, [L("plotnine_geom_line")]),
+         ({"x": "g", "weight": "n"}, [L("plotnine_geom_bar")]),
+         ({"x": "x", "y": "v", "size": "n"}, [L("plotnine_geom_line"), L("plotnine_geom_point")]),
+         ({"x": "g", "size": "g"}, [L("plotnine_stat_count", geom="point")]),
+         ({"x": "g", "lower": "v", "upper": "v", "middle": "v", "ymin": "v", "ymax": "v"}, [L("plotnine_geom_boxplot", stat="identity")]),
+         ({"sample": "v"}, [L("plotnine_geom_qq")]),
+         ({"x": "g", "y": "v", "width": "v"}, [L("plotnine_geom_col")]),
+         ({"x": "x", "ymin": "v", "ymax": "n", "width": "v"}, [L("plotnine_geom_errorbar")]),
+         ({"x": "x", "y": "v", "facet_by": "g"}, [L("plotnine_geom_point")])]
+
+
+@pytest.mark.parametrize("mapping,layers,look", REFUSED, ids=[case[2] for case in REFUSED])
+def test_a_look_no_layer_shows_is_refused_by_draw_and_check(mapping, layers, look):
+    with pytest.raises(VisualizationError, match=f"no layer of this figure shows {look}.*Fix: Take {look} out of the mapping"):
+        draw(mapping, layers)
+    [problem] = checked(mapping, layers)
+    assert problem.severity == "E" and problem.path.endswith(f"mapping.{look}")
+    assert f"no layer of this figure shows {look}" in problem.message
+
+
+@pytest.mark.parametrize("mapping,look,meant", MISSPELLED, ids=[case[1] for case in MISSPELLED])
+def test_a_misspelled_look_is_refused_and_the_name_is_offered(mapping, look, meant):
+    with pytest.raises(VisualizationError, match=f"'{look}' is not a look that a figure has.*Fix: Write {meant}"):
+        draw(mapping, [L("plotnine_geom_point")])
+    [problem] = checked(mapping, [L("plotnine_geom_point")])
+    assert meant in problem.fix
+
+
+@pytest.mark.parametrize("mapping,layers", DRAWN, ids=[str(number) for number in range(len(DRAWN))])
+def test_a_look_that_a_layer_takes_is_not_refused(mapping, layers):
+    draw(mapping, layers)
+    assert checked(mapping, layers) == []
+
+
+def test_a_layer_of_the_plot_defaults_counts():
+    mapping, own, shared = {"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point")], {"layers": [L("plotnine_geom_text")]}
+    draw(mapping, own, shared)
+    assert checked(mapping, own, shared) == []
+
+
+def test_a_layer_that_does_not_take_the_mapping_of_the_plot_does_not_count():
+    mapping, layers = {"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point"), L("plotnine_geom_text", inherit_aes=False, x=1, y=1, label="hi")]
+    with pytest.raises(VisualizationError, match="no layer of this figure shows label"):
+        draw(mapping, layers)
+    assert len(checked(mapping, layers)) == 1

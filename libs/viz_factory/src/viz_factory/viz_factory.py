@@ -24,7 +24,7 @@ from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
 from viz_factory.kept_colours import colour_key, discrete_columns, kept_palettes
 from viz_factory.palettes import VIRIDIS_NAMES
-from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
+from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, unshown_in
 from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
 from utils.errors import VisualizationError
@@ -45,7 +45,6 @@ import difflib
 
 # The order of the groups of a plot (the stack of a bar, the missing values last) is the same in every process (D-1299; group_order.py).
 install_deterministic_groups()
-install_weight_copies()   # a density or a violin takes a weight with decimals (false_plot.py)
 install_owned_defaults()   # no layer shares the dict or list default of its plotnine class (own_defaults.py)
 
 # Default seed of every random plot component (jitter). With a fixed default the same data and the
@@ -489,6 +488,10 @@ class VizFactory:
         if deferred:
             print(f"Applied axis text overrides: {[s.params.get('target') for s in deferred]}")
 
+        # A column tied to a look that no layer can show: the writer would believe the figure shows it.
+        for look, what, fix in unshown_in(p, mapping_spec)[:1]:
+            raise plot_failure(plot_id, what, fix[:1].upper() + fix[1:], evidence={"aesthetic": look, "column": mapping_spec[look]})
+
         # A zoom is judged against the direction and the transformation of the scales the layers have just made, whichever layer made them.
         for place, _key, what, fix in zoom_refusals(resolved["layers"], _built_transformations(p))[:1]:
             layer_spec = resolved["layers"][place]
@@ -572,6 +575,21 @@ class VizFactory:
                 fix=("Suggestion: put small groups together in a step of the recipe, or show them in panels or with a second sign (a shape, a label). A "
                      "palette with more colours (Paired and Set3 have 12) or a longer list also works, but so many colours are hard to tell apart for "
                      "colour-blind readers and in grey print."),
+                who="data_analysis_recipe_author",
+                category="visualization",
+                surface="notification",
+                severity="warning",
+                evidence={},
+            ))
+
+        # 9a1. Written limits of a look that do not name every value: said (on x or y they are refused at the draw).
+        mappings = [mapping_spec] + [step.params["mapping"] for step in context.steps if isinstance(step.params.get("mapping"), dict)]
+        for outside in outside_look_limits(df_pandas, mappings, p.scales):
+            warn(PipelineError(
+                component="VizFactory",
+                problem=outside,
+                location=f"VizFactory.render(plot_id='{plot_id}')",
+                fix="Suggestion: name these values in the limits, take the limits out of the recipe, or remove the rows in a step of the recipe.",
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",

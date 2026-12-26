@@ -191,7 +191,7 @@ A column of numbers takes `palette: viridis`, or a layer `plotnine_scale_fill_di
 
 ## Weights
 
-A column tied to `weight` counts in counts, histograms, densities, violins, boxplots and trend lines of the methods `lm` and `loess`. Quantile lines and the other methods of a trend line take no weight. A mean with error bars, an ECDF, a Q-Q plot, an ellipse, density contours, sina points and points coloured by density are calculated without a weight, so the app refuses the plot. It also refuses a weight that no layer uses, for example on points or columns alone. To show weighted numbers there, calculate them in a step of the table (for example the sum of value times weight and the sum of weight for each group) and plot the result without `weight`.
+A column tied to `weight` counts in counts, histograms and trend lines of the methods `lm` and `loess`. A density, a violin and a box figure are refused with a weight: their curve or quartiles would not follow it (repeat the rows in a step, or draw a count or a bar). Quantile lines and the other methods of a trend line take no weight. A mean with error bars, an ECDF, a Q-Q plot, an ellipse, density contours, sina points and points coloured by density are calculated without a weight, so the app refuses the plot. It also refuses a weight that no layer uses, for example on points or columns alone. To show weighted numbers there, calculate them in a step of the table (for example the sum of value times weight and the sum of weight for each group) and plot the result without `weight`.
 
 ## Keep the lineage simple
 
@@ -221,7 +221,7 @@ For the usual standard error, compute it in a step of the recipe (the standard d
 The app cannot block every problem that new data can bring. Thinking about them is part of building a recipe that others use.
 
 - **Say what the recipe can be used for.** Think about the data it was made on: which columns, which categories, how many rows per group, which range of numbers. Write in the guide what a reader must not use the recipe for.
-- **Do not fix the list of categories unless you need it.** When the data hold a category that a written list (`limits`) does not hold, what happens depends on what is drawn. On an axis, bars, tiles and calculated shapes (a boxplot, a violin) are refused and the category is named; points, lines and text leave it out without a word. In a legend (colour or fill) it is grey like a missing value, without a word. Without a list the figure follows the data. Write one only for an order or a choice that has a meaning, and say in the guide why.
+- **Do not fix the list of categories unless you need it.** When the data hold a category that a written list (`limits`) does not hold, it cannot be shown where it belongs. On an axis the app refuses the plot and names the category. In a legend it is drawn grey like a missing value (colour, fill) or not at all (shape, line type), and the app says so. Without a list the figure follows the data. Write one only for an order or a choice that has a meaning, and say in the guide why.
 - **Leave room for error bars.** A bar of 100 % with an error bar goes past 100. Limits of 0 to 100 then cut the error bar, and the app refuses the plot. Write no upper limit (`limits: [0, null]`), or a limit with room.
 
 ## Write a guide for the reader
