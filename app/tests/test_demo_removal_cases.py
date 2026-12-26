@@ -216,9 +216,9 @@ PLACES_WITH = {"predicted_phenotype": [p for p in PLACES["R"] if p != "T1:ResFin
                "countable": CATEGORY_PLACES, "status": ["T1:ResFinder", "T1:ResFinder_genes", "T1:ResFinder_with_metadata"]}
 
 # (case, place, figure): the line of "Do not do" in the guide that names the use. Every other figure is true.
-ONE_TABLE = "Remove a sample of bad quality at one table only"
-LIMIT = 'Add a condition and leave the box "Keep the rows with no value in this column" unticked'
-ONE_ROW = "Put a condition on a column of the first hit"
+ONE_TABLE = "Remove a bad sample at one table only"
+LIMIT = "Leave the box unticked for a condition on a gene, plasmid, drug"
+ONE_ROW = "Filter on a gene, drug or category at"
 STATUS = "Keep only some values of `status`"
 REMOVE_EMPTY = "identity 95 or more, empty values removed"
 KNOWN_FALSE = {
@@ -405,6 +405,61 @@ def test_a_sample_removed_at_every_table_leaves_every_figure(app, tool, figures)
     assert {f: faults_of(f, t, hits, samples, "T1:") for f, t in tables.items()} == {f: [] for f in figures}
 
 
+# (the row of "Do" in the guide, the case that tries it, the place): each row was run and gives true figures (item 694). The removal of a sample and the choice of a country have their own tests.
+DO_ROWS = [("remove a gene or plasmid type", "R", "gene sul1", "T1:ResFinder"),
+           ("remove a gene or plasmid type", "Q", "a common gene", "T1:PlasmidFinder"),
+           ("keep only one or two genes or plasmid types", "R", KEEP_ONE + "ticked", "T1:ResFinder"),
+           ("keep only one or two genes or plasmid types", "R", KEEP_TWO + "ticked", "T1:ResFinder"),
+           ("keep only one or two genes or plasmid types", "Q", KEEP_ONE + "ticked", "T1:PlasmidFinder"),
+           ("use a stricter identity", "R", "identity 95 or more, empty values kept", "T1:ResFinder"),
+           ("use a stricter identity", "Q", "identity 95 or more, empty values kept", "T1:PlasmidFinder")]
+
+
+def test_every_row_of_do_is_a_case_that_gives_true_figures():
+    table = GUIDE.read_text(encoding="utf-8").split("## Do\n")[1].split("## Do not do")[0]
+    ran = {(tool, name, place) for tool, name, _steps, place in ALL_CASES}
+    for row, tool, name, place in DO_ROWS:
+        assert f"\n| {row} |" in table and (tool, name, place) in ran, (row, name, place)
+        assert not [key for key in KNOWN_FALSE if key[:2] == (name, place)], (row, name, place)
+    named = {row for row, *_ in DO_ROWS} | {"remove a sample (bad quality)", "keep one country (multidrug, plasmid figures)"}
+    assert {line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| ") and not line.startswith("| To |")} == named
+
+
+@pytest.mark.parametrize("tool,place,figures", [("R", "T1:ResFinder_with_metadata", ["predicted_mdr_by_country", "predicted_mdr_by_source"]),
+                                                ("Q", "T1:PlasmidFinder_with_metadata", ["plasmid_by_country"])])
+def test_one_country_kept_at_the_joined_table_gives_the_figures_of_that_country(app, tool, place, figures):
+    there = frozenset(s for s in SAMPLES if COUNTRY[s] == "Germany")
+    tables = app.figures([(place, "country", "eq", "Germany", "remove")], figures)
+    hits = [h for h in HITS[tool] if h["sample"] in there]
+    assert 0 < len(there) < len(SAMPLES)
+    for figure, table in tables.items():
+        if figure == "plasmid_by_country":
+            assert set(table["country"]) == {"Germany"} and set(table["country_n"]) == {len(there)}
+            for r in table.to_dicts():
+                if r["n_samples"] is not None and not r["plasmid_name"].startswith("no plasmid"):
+                    assert r["n_samples"] == len({h["sample"] for h in hits if h["gene"] == r["plasmid_name"]}), r
+        else:
+            group, of = ("country", COUNTRY) if figure.endswith("country") else ("source", SOURCE)
+            yes = predicted_mdr(hits)
+            said = defaultdict(lambda: [0, 0])
+            for r in table.to_dicts():
+                said[r[group]][0] += r["n_samples"]
+                said[r[group]][1] += r["n_samples"] if r["predicted_mdr"] == "Yes" else 0
+            true = {g: [sum(1 for s in there if of[s] == g), sum(1 for s in there & yes if of[s] == g)] for g in {of[s] for s in there}}
+            assert dict(said) == true
+
+
+def test_a_sample_removed_at_every_table_of_the_guide_is_in_no_figure_of_the_other_kinds(app):
+    [(column, operator, value, empty)] = dict(_cases("R"))["a sample"]
+    figures = ["qc_reads_horizontal_barplot", "assembly_quality_dotplot", "miaou", "virulence_bar", "mlst_bar", "year_distribution", "phenotype_genome_length_fragmentation"]
+    before = app.figures([], figures)
+    after = app.figures([(f"T1:{t}", column, operator, value, empty) for t in TOOL_TABLES], figures)
+    assert [f for f in figures if value in set(before[f]["sample_id"])], "the sample is in figures before"
+    assert not [f for f in figures if value in set(after[f]["sample_id"])]
+    row = GUIDE.read_text(encoding="utf-8").split("| remove a sample (bad quality) |")[1].split("\n")[0]
+    assert not [t for t in TOOL_TABLES if t.replace("_", " ") not in row]
+
+
 def _columns_empty_on_the_sample_lines(app: App) -> tuple[set, set, set]:
     """Read from the built tables: the columns that are empty on every line that stands for a sample and filled on a line of a hit
     (all tables; those of the table of one row per sample; those that hold an empty text there, which is a value that the box does not keep)."""
@@ -440,8 +495,8 @@ def test_the_guide_names_every_column_that_is_empty_on_the_sample_lines(app):
         [line] = [x for x in lines if x.startswith(start)]
         return line
 
-    for start, columns in (("**Where to remove hits so that n stays.**", found), (f"| {LIMIT}", found), (f"| {ONE_ROW}", one_row),
-                           (f"| {STATUS}", {"status"})):
+    # the quick guide names no column it need not (item 693): the columns stand once, in the details
+    for start, columns in (("**Where to remove hits so that n stays.**", found), ("- **The first hit.**", one_row), ("- **`status`.**", {"status"})):
         missing = sorted(c for c in columns if f"`{c}`" not in warning(start))
         assert not missing, (start, missing)
     # the words of the operators are those of the screen
@@ -449,7 +504,7 @@ def test_the_guide_names_every_column_that_is_empty_on_the_sample_lines(app):
 
 
 def test_every_known_false_use_is_a_line_of_the_guide_and_a_case_of_the_table():
-    table = GUIDE.read_text(encoding="utf-8").split("## 5. Do not do")[1]
+    table = GUIDE.read_text(encoding="utf-8").split("## Do not do")[1].split("**Warning.**")[0]
     for line in set(KNOWN_FALSE.values()):
         assert f"\n| {line}" in table, line
     cases = {(name, place) for _t, name, _s, place in ALL_CASES}
