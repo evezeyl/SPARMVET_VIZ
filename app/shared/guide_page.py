@@ -5,7 +5,7 @@ A guide is text from somebody else: it reaches the page only through `app/shared
 It is read only; nothing here writes a guide. Every sentence is PROVISIONAL.
 
 # @deps
-# provides: class:GuideView, class:NewerGuide, function:read_page, function:guide_page_ui, function:guide_text_html, function:without_relative_links, constant:NO_GUIDE, constant:WHY_A_GUIDE
+# provides: class:GuideView, class:NewerGuide, function:read_page, function:guide_page_ui, function:guide_text_html, constant:NO_GUIDE, constant:WHY_A_GUIDE
 # consumes: libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_is_number, version_notice, form_notices, outline_of), app/shared/safe_markdown.py
 # consumed_by: app/modules/recipe_guide_view.py, app/handlers/recipe_guide_handlers.py, app/blueprint/guide_tab.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/spaces/BLUEPRINT.md (the tab Guide)
@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Optional, Sequence, Tuple
 
 from shiny import ui
 
-from app.shared.safe_markdown import external_links_new_tab, plain_markdown_html
+from app.shared.safe_markdown import plain_markdown_html
 from utils import recipe_guide
 
 NO_GUIDE = "The author of this recipe wrote no guide, so there is no text that explains it."
@@ -27,9 +28,6 @@ WHY_A_GUIDE = ("Without a guide, you have no overall explanation by the author: 
                "Reasons written at single steps are shown below, when there are any. Do not rely on a figure before you know these: ask whoever wrote the recipe.")      # item 631, PROVISIONAL words
 _OUTLINE_FAILED = "The places and steps of the recipe cannot be listed here ({why})."
 
-_ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
-_HAS_HREF = re.compile(r"\bhref\s*=", re.IGNORECASE)
-_KEPT_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:(?:https?:)?//|#|mailto:)""", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -81,14 +79,12 @@ def read_page(recipe_id: str, guide: Optional[recipe_guide.Guide], raw: Any, *, 
     return GuideView(recipe_id, recipe_guide.guide_name(recipe_id), guide.text if guide else "", guide.data if guide else b"", guide is None, tuple(notices), outline, failed)
 
 
-def without_relative_links(html: str) -> str:
-    """A link of a guide that is not a web address, a mail address or a place in the page leads nowhere in the app (the guide is one text in a page, not a folder of files): it is shown as its text, with no link."""
-    return _ANCHOR.sub(lambda m: m.group(0) if not _HAS_HREF.search(m.group(1)) or _KEPT_HREF.search(m.group(1)) else m.group(2), html)
-
-
+@lru_cache(maxsize=16)
 def guide_text_html(text: str, *, mark: Optional[Tuple[int, str]] = None) -> str:
-    """The author's text as page markup. `mark`: (line of the file, from 1; a word) to frame the part of the text written on that line and to mark the word in it."""
-    return without_relative_links(external_links_new_tab(plain_markdown_html(text, mark=mark)))
+    """The author's text as page markup. `mark`: (line of the file, from 1; a word) to frame the part of the text written on that line and to mark the word in it.
+
+    The markup of a text is worked out once and kept (the last 16 texts): the page is drawn again at every change of the recipe, and a guide may be long."""
+    return plain_markdown_html(text, mark=mark)
 
 
 def _place_ui(place):

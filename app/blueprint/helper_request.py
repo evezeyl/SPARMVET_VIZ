@@ -263,7 +263,7 @@ def _problems_text(session: Any) -> str:
         masked = safe.clean(mask(text))
         return NOT_SENT_WORDS if holds_a_path(masked) else masked
 
-    if safe.withheld:                                     # a message may quote the file that is not sent
+    if safe.withheld or safe.too_long:                    # a message may quote what is not sent, or a part of the contact that was not searched
         lines = []
         for f in report.findings:                         # the kind of the problem and its lines only
             at = ", ".join(dict.fromkeys(re.findall(r"\bline \d+", f.message)))

@@ -13,7 +13,7 @@ Pure: resolved recipes (dictionaries) and the guide's text in, plain records out
 
 # @deps
 # provides: class:Finding, function:old_words, function:recipe_mark, function:place_of
-# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
+# consumes: libs/utils/src/utils/formula_check.py (parse_formula), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_old_words.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
@@ -31,6 +31,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 from utils import recipe_tiers
 from utils.component_names import is_family
+from utils.formula_check import parse_formula
 from utils.word_spans import word_spans
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
@@ -158,9 +159,8 @@ def _number(value: float) -> str:
 def _read_formula(text: str) -> Optional[Tuple[Tuple[Tuple[float, str], ...], Tuple[str, ...]]]:
     """((number, what it stands in), ...) and the texts of one formula, None when it does not parse. What a number stands in is the nearest comparison or call around it with every number
     blanked, and which of its numbers it is. The same formula is read in every state of a recipe, so it is read once."""
-    try:
-        tree = ast.parse(text.strip(), mode="eval")
-    except (SyntaxError, ValueError, RecursionError):
+    tree = parse_formula(text)          # beyond the limits of the recipe check (a draft may hold such a formula) it is searched as plain text
+    if isinstance(tree, list):
         return None
     constants: List[Tuple[ast.Constant, Any]] = []
     around: List[Tuple[ast.AST, List[ast.Constant]]] = []

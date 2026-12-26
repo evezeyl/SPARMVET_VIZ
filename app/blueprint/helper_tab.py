@@ -43,7 +43,7 @@ from app.blueprint.check_service import BuildReport, CheckService
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
                                          key_holder, load_preferences, make_adapter, save_preferences, status)
 from app.blueprint.helper_adapters import AskFailed
-from app.blueprint.helper_contact import redact
+from app.blueprint.helper_contact import MAX_SEARCHED, redact
 from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
 from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
 from app.blueprint.settings import ScreenHooks
@@ -85,13 +85,19 @@ def before_sending_sentence(session: Any, backend: Optional[str], problems: int)
 
 
 def unread_sentence(session: Any) -> str:
-    """The words when a recipe file is not sent because it does not read as YAML and may hold the contact; empty otherwise (PROVISIONAL words)."""
+    """The words when a recipe file is not sent because it does not read as YAML and may hold the contact, and when the contact is too long to be searched;
+    empty otherwise (PROVISIONAL words)."""
     folder = Path(session.recipe_folder)
-    names = sorted(file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name for file in redact(session.recipe_file).withheld)
-    if not names:
-        return ""
-    return (f"{', '.join(names)} cannot be read as YAML, so Claude does not get it: correct the line named in the problems of the check, "
-            "then ask again.")
+    safe = redact(session.recipe_file)
+    names = sorted(file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name for file in safe.withheld)
+    said = []
+    if names:
+        said.append(f"{', '.join(names)} cannot be read as YAML, so Claude does not get it: correct the line named in the problems of the check, "
+                    "then ask again.")
+    if safe.too_long:
+        said.append(f"The contact of the recipe is longer than {MAX_SEARCHED} characters, so the app does not search it: it is not sent, and of each problem "
+                    "of the check only its kind and line are sent. Shorten the contact under Info card.")
+    return " ".join(said)
 
 
 def own_copy_sentence(shared_file: str, new_file: str) -> str:

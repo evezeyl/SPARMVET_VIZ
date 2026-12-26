@@ -78,6 +78,7 @@ COLUMN_CHOICE = "A column"
 COLUMN_NOT_CHOSEN = "Choose..."
 HOW_A_COLUMN_IS_USED = {"name": "", "formula": "in a formula", "pattern": "by a column pattern", "all": "the step takes every column", "key": "join key", "figure": "drawn", "label": "display name", "written": "written again"}
 OLD_TITLE = "These texts still say what the recipe no longer has"
+OLD_COMPARED = "Compared with the last {n} changes (of {total}); what only an older state of the recipe said is not listed."
 OLD_EXPLAIN = "The recipe was changed. Read each text: change it, or say that it is right. Nothing is changed for you."
 OLD_SAYS = "says {word}"
 OLD_NOT_SEARCHED = "Not searched: a one-digit number in the guide, and a name or category that still stands somewhere else in the recipe."
