@@ -742,7 +742,7 @@ class _Check:
                 continue
             code = "FD03" if key in ("is_primary_key", "is_entity_key") else "FD04" if key == "source_name" else "FD01"
             if key in renamed:
-                self.add(code, f"{path}.{key}", f"{key} was renamed", renamed[key])
+                self.add(code, f"{path}.{key}", f"{key} was {'removed' if renamed[key].startswith('removed') else 'renamed'}", renamed[key])
             else:
                 close = difflib.get_close_matches(str(key), list(known), n=1, cutoff=0.6)
                 self.add(code, f"{path}.{key}", f"{key} is not a field property", f"write {close[0]}" if close else "remove it")
@@ -1487,9 +1487,6 @@ class _Check:
             first = self.declared_fields(ingredient_ids[0]) if ingredient_ids else None
             if first is not None:
                 self.filter_value_problems(tiers, [(ingredient_ids[0], first)], joins=True)
-            labels = join.get("labels")
-            if labels is not None and not (isinstance(labels, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items())):
-                self.add("J06", f"{path}.labels", "labels maps a column to a display text", "write labels: {column: text}")
             self.join_columns(join, path, ingredient_ids)
 
     def tier2_unseen_by_joins(self, raw: dict) -> None:

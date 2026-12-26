@@ -342,8 +342,6 @@ def _texts(raw: Any, graph: Optional[RecipeGraph]) -> Iterable[Tuple[str, str, s
             for name, text in (explained.items() if isinstance(explained, Mapping) else []):
                 if isinstance(text, str) and text.strip():
                     yield node_id, f"step {number}, explanation of {name}", text, ()
-        labels = body.get("labels") if isinstance(body, Mapping) else None
-        yield from ((node_id, f"display name of {name}", text, ()) for name, text in (labels if isinstance(labels, Mapping) else {}).items() if isinstance(text, str))
     groups = raw.get("analysis_groups")
     for gid, group in (groups.items() if isinstance(groups, Mapping) else []):
         held = tuple(group.get("plots") or ()) if isinstance(group, Mapping) else ()

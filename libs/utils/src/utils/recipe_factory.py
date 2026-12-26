@@ -112,8 +112,7 @@ def _named_places_into(holder: Dict[str, Any], tier2: Any, tier3: Any) -> None:
 
 
 def minimal_join(from_tables: Iterable[str], tier1: Iterable[dict], *, label: Optional[str] = None,
-                 tier2: Optional[Mapping[str, Mapping[str, Any]]] = None, tier3: Optional[Mapping[str, Mapping[str, Any]]] = None,
-                 labels: Optional[Mapping[str, str]] = None) -> dict:
+                 tier2: Optional[Mapping[str, Mapping[str, Any]]] = None, tier3: Optional[Mapping[str, Mapping[str, Any]]] = None) -> dict:
     """One join, written `from: [A, B, ...]` (D-1454). `from_tables` are source table ids, the first is the base; `tier1` are its steps, in order.
 
     `label` is the table ids joined by " + " unless given. `tier2` and `tier3` are the named places of the joined table (see `minimal_schema`).
@@ -125,8 +124,6 @@ def minimal_join(from_tables: Iterable[str], tier1: Iterable[dict], *, label: Op
         "tier1": {"steps": copy.deepcopy(list(tier1))},
     }
     _named_places_into(join, tier2, tier3)
-    if labels is not None:
-        join["labels"] = dict(labels)
     return join
 
 

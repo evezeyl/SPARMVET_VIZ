@@ -11,8 +11,8 @@ What it writes, rule by rule (the checker `check_recipe_file` is the judge; a re
   b. The plot entry has no `spec:` (D-0237). Its content is written in the entry; a plot whose spec was in its own file
      (`spec: !include plots/p.yaml`) becomes `p: !include plots/p.yaml` and that file holds the WHOLE entry (D-0252). Key order
      written: plot_engine (if there), ui_label, description, comment, taxonomy, the content, tier3.
-  c. Names (D-0253, D-0410, D-0468). `label` becomes `ui_label` at groups, plot entries, `info`, tables, joins and the entries of
-     `input_fields`.
+  c. Names (D-0253, D-0410, D-0468). `label` becomes `ui_label` at groups, plot entries, `info`, tables and joins. A `label` of an input
+     field is left as it is: a field has no display name, and the recipe check says what to write.
   d. The old `title:` of a plot content (D-0253, D-0255, D-0258; PROVISIONAL reading of the coordinator, not objected to): the text
      is written as the `title` argument of the plot's `labs` layer (added when there is none; set when there is one: today the root
      title is applied after the layers and wins over a labs title, so the picture stays the same). The entry gets no other key for it:
@@ -677,7 +677,7 @@ class _Unit:
         self.event("label", path, where, f"{old} -> {new}")
 
     def names(self, path: Path) -> None:
-        """label -> ui_label at groups, `info`, tables, joins and the entries of `input_fields` (D-0253, D-0410, D-0468)."""
+        """label -> ui_label at groups, `info`, tables and joins (D-0253, D-0410, D-0468). An input field has no display name: the recipe check says what to write."""
         path = Path(os.path.realpath(path))
         root = _compose(self.texts[path])
         groups = _find(root, "analysis_groups")
@@ -690,19 +690,6 @@ class _Unit:
             self.rename_key(path, name.split("."), "label", "ui_label", name)
         for name in joins:
             self.rename_key(path, name.split("."), "label", "ui_label", name)
-        for name in schemas:
-            node = self._element(_compose(self.texts[path]), name)
-            fields = _find(node, "input_fields") if node is not None else None
-            if fields is None:
-                continue
-            if _is_include(fields[1]):
-                target = Path(os.path.realpath(path.parent / fields[1].value))
-                if target.is_file():
-                    for slug in [k.value for k, _ in _pairs(_compose(self.read(target)))]:
-                        self.rename_key(target, [slug], "label", "ui_label", f"{fields[1].value}.{slug}")
-            elif isinstance(fields[1], yaml.MappingNode):
-                for slug in [k.value for k, _ in _pairs(fields[1])]:
-                    self.rename_key(path, name.split(".") + ["input_fields", slug], "label", "ui_label", f"{name}.input_fields.{slug}")
 
     @staticmethod
     def _schemas(root) -> List[str]:

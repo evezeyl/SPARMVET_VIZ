@@ -199,9 +199,9 @@ def table_definition_for_key(body: Any) -> Any:
 
     Today: everything written under it, except the headings and sentences of its steps and the explanations of its columns (words for the reader, D-2050, D-2063, item 649), its named places (`tier2` and `tier3`: each is the `s2` or `s3` part of its own key, never of T1 or of a joined table that
     reads this table, D-1473) and the data engine written on its tier 1 (the effective engine is an argument of the key, D-0240), and the audit steps of its tier 1
-    (the audit part `a1`, never the definition: a copy with no audit step has the keys of its original). The `labels` and descriptions of a table
-    or join stay IN: this is the owner's open point (a label change rebuilds the table, which is safe and wasteful). To take labels
-    out, remove them HERE and nowhere else; the property test of `app/tests/test_table_keys.py` then has to learn that they are
+    (the audit part `a1`, never the definition: a copy with no audit step has the keys of its original). The description of a table
+    or join stays IN: this is the owner's open point (a change of it rebuilds the table, which is safe and wasteful). To take it
+    out, remove it HERE and nowhere else; the property test of `app/tests/test_table_keys.py` then has to learn that they are
     not an input. It waits for the owner's decision."""
     if not isinstance(body, dict):
         return body

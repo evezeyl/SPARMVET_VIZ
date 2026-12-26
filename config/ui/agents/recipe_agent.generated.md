@@ -8,8 +8,8 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - entity: required noun (text), plural (text), population (choice); optional -
 - schema: required ui_label (text), source (element source), null_values (text_list), strip (bool), input_fields (elements field), tier1 (element tier); optional why (text), description (long_text), comment (long_text), tier2 (elements named_t2), tier3 (elements named_t3), completion (completion)
 - source: required type (choice); optional -; types: local_tsv, local_parquet
-- field: required type (choice); optional ui_label (text), description (long_text), categories (text_list), precision (whole_number), scale (whole_number), format (text), time_unit (text), time_zone (text), original_name (text), is_entity_id (bool), null_values (text_list), strip (bool)
-- join: required ui_label (text), from (table_list), tier1 (element tier); optional why (text), description (long_text), comment (long_text), labels (mapping), tier2 (elements named_t2), tier3 (elements named_t3)
+- field: required type (choice); optional description (long_text), categories (text_list), precision (whole_number), scale (whole_number), format (text), time_unit (text), time_zone (text), original_name (text), is_entity_id (bool), null_values (text_list), strip (bool)
+- join: required ui_label (text), from (table_list), tier1 (element tier); optional why (text), description (long_text), comment (long_text), tier2 (elements named_t2), tier3 (elements named_t3)
 - named_t2: required ui_label (text), from (choice), steps (steps); optional why (text), description (long_text), data_engine (choice)
 - named_t3: required ui_label (text), from (choice), steps (steps); optional why (text), description (long_text), data_engine (choice)
 - group: required ui_label (text), plots (elements plot); optional description (long_text), comment (long_text)

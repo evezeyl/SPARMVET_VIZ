@@ -257,14 +257,12 @@ joins:
     ui_label: "ResFinder with metadata"
     from: [ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1: !include 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml
-    labels:
-      Year: "Year of sampling"
 ```
 
 - `from` is a **list of table ids**; the first is the base table.
 - `tier1` (required) is written in the join, as in a table: a mapping with `steps` (and an optional `data_engine`). `tier2` and `tier3` hold named places. Each tier may be inline or `!include`-ed on its own.
 - The published columns are the last step of `tier1` (a plain `polars_select` or `polars_drop`). There is no `final_contract`.
-- `labels` is a `{column: text}` mapping of display names (display only).
+- A column keeps the name the step that makes it gives it: there are no display names. `column_descriptions` on that step says what the column means.
 
 ---
 

@@ -101,8 +101,8 @@ U_BLOCK = """  U:
     strip: false
     completion: {marker: U_not_in_original_data, meaning: no result for this entity}
     input_fields:
-      sample_id: {original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}
-      group: {original_name: group, type: String, ui_label: Group}
+      sample_id: {original_name: sample_id, type: String, is_entity_id: true}
+      group: {original_name: group, type: String}
     tier1: {steps: [""" + BAD + """]}
 """
 
@@ -269,8 +269,8 @@ def table_world(root, kind, bad=True):
     world = world_of(root, False)
     recipe = world.data_analysis_recipes_dir / "tiny.yaml"
     text = recipe.read_text()
-    fields = ("    input_fields:\n      sample_id: {original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}\n"
-              "      note: {original_name: note, type: String, ui_label: Note}\n")
+    fields = ("    input_fields:\n      sample_id: {original_name: sample_id, type: String, is_entity_id: true}\n"
+              "      note: {original_name: note, type: String}\n")
     body = (f"    source: {{type: local_tsv}}\n    null_values: []\n    strip: false\n    completion: {{marker: L_not_in_original_data, meaning: no row}}\n{fields}"
             f"    tier1: {{steps: [{BAD if bad else ''}]}}\n")
     block = ("additional_datasets_schemas:\n  L:\n" + body) if kind == "lookup" else ("metadata_schema:\n  ui_label: Metadata\n" + "".join(l[2:] + "\n" for l in body.splitlines()))

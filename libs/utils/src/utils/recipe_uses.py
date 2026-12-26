@@ -1,7 +1,7 @@
 """Where a column or a place of a data analysis recipe is used: the "used in ..." list of BLUEPRINT (items 536 and 553).
 
 A list that informs and decides nothing. It reads names: the arguments of a step that hold column names, the names INSIDE formulas (marked "in a formula", item 553; HOME's judgement of a drop
-does not read them, D-1640), the keys of a join, the mapping and facets of a figure and the display names. A column is followed from where it enters (a data file, or the step that makes it)
+does not read them, D-1640), the keys of a join, the mapping and facets of a figure and the display names of a plot. A column is followed from where it enters (a data file, or the step that makes it)
 through renames, joins and every place built from it, so that a same-named column of another table is another column.
 
 What it cannot follow it says: a step whose effect on the column names it cannot tell (a pivot, an unnest, a step it does not know) leaves a note with every column alive there, and what
@@ -258,8 +258,6 @@ class RecipeUses:
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
         self._end: Dict[str, _Table] = {}
         self._lazy: Dict[Tuple[str, str], int] = {}
-        self._unseen: Dict[str, List[str]] = {}                                 # per node, labelled names of a table whose columns are not all known
-        self._claimed: Set[Tuple[str, str]] = set()                             # (table, name) that a step visibly makes
         self._facts: Dict[str, List[Known]] = {}                                # per node, the columns before each step of its list
         try:
             self.graph = build_graph(raw)
@@ -351,8 +349,6 @@ class RecipeUses:
                 before, known = table, len(self._parent)
                 table = self._step(node_id, scope, number, step, table)
                 self._record(node_id, number, step, before, table, known)
-        if node.kind == "T1":
-            self._labels(node_id, scope, table, recipe_tiers.collection_body(self.raw, node.name))
         self._end[node_id] = table
 
     def _record(self, node_id: str, number: int, step: Mapping, before: _Table, after: _Table, known: int) -> None:
@@ -425,19 +421,6 @@ class RecipeUses:
             table.names[marker] = self._new(marker)
         return table
 
-    def _labels(self, node_id: str, scope: str, table: _Table, body: Any) -> None:
-        labels = body.get("labels") if isinstance(body, Mapping) else None
-        for name in map(str, labels if isinstance(labels, Mapping) else []):
-            if name in table.names or any(name.endswith(s) and name[: -len(s)] in right.names for s, right in table.suffixed):
-                ident = self._get(table, scope, name)
-            else:                                                              # a later step makes it: kept apart, so that no step is told the column exists
-                ident = self._lazy.get((scope, name))
-                if ident is None:
-                    ident = self._lazy[(scope, name)] = self._new(name)
-                if table.open:                                                  # it may be there already (a pivot, a file with no fields): offered, not told
-                    self._unseen.setdefault(node_id, []).append(name)
-            self._use(ident, Use(node_id, None, "", LABEL, name))
-
     def _step(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> _Table:
         action = step.get("action") if isinstance(step.get("action"), str) else ""
         if not action:
@@ -462,7 +445,6 @@ class RecipeUses:
             for old, new in flow.renamed:
                 after.names[new] = moved[old]
                 after.only_read.discard(new)
-                self._claimed.add((scope, new))
                 if (scope, new) in self._lazy:
                     self._union(self._lazy[(scope, new)], moved[old])
                 self._named.setdefault(new, set()).add(moved[old])
@@ -476,7 +458,6 @@ class RecipeUses:
             old = table.names.get(name)
             if old is None:
                 after.names[name] = self._new(name)
-                self._claimed.add((scope, name))
                 if (scope, name) in self._lazy:
                     self._union(self._lazy[(scope, name)], after.names[name])
                 self._made.append((after.names[name], Use(node_id, number, action, MADE, name)))
@@ -685,9 +666,7 @@ class RecipeUses:
         table = self._end.get(node_id)
         if table is None:
             return ()
-        node = self.graph.node(node_id)
-        unseen = [n for n in self._unseen.get(node_id, ()) if n not in table.names and (node.table or node.name, n) not in self._claimed]
-        return (*table.names, *unseen)
+        return tuple(table.names)
 
     def column(self, node_id: str, name: str) -> ColumnUses:
         """Where the column `name` of the place `node_id` is used."""

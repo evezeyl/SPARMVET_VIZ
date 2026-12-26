@@ -130,7 +130,7 @@ def test_no_column_is_an_id_by_its_name(tmp_path):
     fields, pk = fs.suggest_input_fields(f)
     assert list(fields) == ["sample_id", "id", "isolate_id"]
     assert all("is_entity_id" not in field for field in fields.values())
-    assert fields["sample_id"] == {"type": "String", "ui_label": "Sample Id", "original_name": "Sample ID"}
+    assert fields["sample_id"] == {"type": "String", "original_name": "Sample ID"}
     assert pk == ["sample_id", "id", "isolate_id"]                                      # unique columns are candidates, nothing more
 
 
@@ -186,6 +186,7 @@ def test_the_suggestion_equals_what_test_lab_made_before_the_move_except_the_rul
     for key, now in fields.items():
         before = dict(expected["fields"][key])
         before.pop("is_entity_id", None)                      # no id by name (D-1181)
+        before.pop("ui_label", None)                          # a field has no display name (item 646)
         assert {k: v for k, v in now.items() if k not in ("type", "format")} == {k: v for k, v in before.items() if k != "type"}
         assert now.get("format") == ("%Y-%m-%d" if now["type"] == "Date" else None), (name, key)      # item 409: a proposed date states its format
         if now["type"] == before["type"]:

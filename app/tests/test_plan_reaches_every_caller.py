@@ -59,10 +59,10 @@ data_schemas:
     strip: false
     completion: {{marker: A_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      country: {{original_name: country, type: String, ui_label: Country}}
-      val: {{original_name: val, type: Float64, ui_label: Val}}
-      note: {{original_name: note, type: String, ui_label: Note}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      country: {{original_name: country, type: String}}
+      val: {{original_name: val, type: Float64}}
+      note: {{original_name: note, type: String}}
     tier1: {{steps: [{json.dumps(FILL)}]}}
   B:
     ui_label: Table B
@@ -71,8 +71,8 @@ data_schemas:
     strip: false
     completion: {{marker: B_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      lab: {{original_name: lab, type: String, ui_label: Lab}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      lab: {{original_name: lab, type: String}}
     tier1: {{steps: []}}
 joins:
   J:

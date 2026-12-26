@@ -50,8 +50,8 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{type: String, ui_label: Sample, is_entity_id: true}}
-      country: {{type: String, ui_label: Country}}
+      sample_id: {{type: String, is_entity_id: true}}
+      country: {{type: String}}
     tier1: {{steps: []}}
   U:
     source: {{type: local_tsv, path: {u_path}}}
@@ -59,8 +59,8 @@ data_schemas:
     strip: false
     completion: {{marker: U_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      id: {{type: String, ui_label: Id, is_entity_id: true}}
-      value: {{type: Float64, ui_label: Value}}
+      id: {{type: String, is_entity_id: true}}
+      value: {{type: Float64}}
     tier1: {{steps: []}}
 metadata_schema:
   source: {{type: local_tsv, path: {m_path}}}
@@ -68,8 +68,8 @@ metadata_schema:
   strip: false
   completion: {{marker: M_not_in_original_data, meaning: no result for this entity}}
   input_fields:
-    sample_id: {{type: String, ui_label: Sample, is_entity_id: true}}
-    species: {{type: String, ui_label: Species}}
+    sample_id: {{type: String, is_entity_id: true}}
+    species: {{type: String}}
   tier1: {{steps: []}}
 analysis_groups:
   g:

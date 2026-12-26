@@ -158,8 +158,6 @@ joins:
           maintain_order: left_right
         - action: polars_select
           exprs: [sample_id, gene, Country, Year]
-    labels:
-      Year: "Year of sampling"
 ```
 
 Key points:
@@ -167,7 +165,7 @@ Key points:
 - `from` is a **list of table ids**; the first is the base table.
 - `tier1` is written in the join the same way as in a table: a mapping with `steps` (and an optional `data_engine`); `tier2` and `tier3` hold named places. `on` is always a list, and `maintain_order` is written: the order of rows is part of the data analysis recipe.
 - The published columns are the last step of `tier1`: a plain `polars_select` (or `polars_drop`). Columns that are not selected are dropped; the order of the list is the order of the columns. There is no `final_contract`.
-- `labels` maps a column name to the display name shown in the audit dialog and as plot titles. It is display only.
+- A column has one name, the one the step that makes it gives it (there are no display names); `column_descriptions` on that step says what it means.
 - A non-key column present in both tables of a join is an error (Polars would silently rename one to `name_right`): rename or drop one first.
 - Each tier may be `!include`-ed from a separate file for large pipelines (`tier1: !include path/to/file.yaml`, the file holds `steps`).
 
@@ -216,4 +214,4 @@ sample_id:
 
 - **YAML Reserved Words**: The word `on` is a reserved boolean in YAML. Always quote it as a key: `'on': [sample_id]`, or use `left_on`/`right_on`.
 - **Numeric text columns**: Columns containing numeric-looking text (e.g. `"90.5"`) are read as numbers when the field declares `type: Float64` (or another numeric Polars type). A text the type cannot read stops the load and names the value.
-- **No `final_contract` or `output_fields`**: the columns a table publishes are the last step of its tier 1 (`polars_select` or `polars_drop`); display names of computed columns go in the `labels` mapping of the join.
+- **No `final_contract` or `output_fields`**: the columns a table publishes are the last step of its tier 1 (`polars_select` or `polars_drop`); what a computed column means is written in `column_descriptions` on the step that makes it.

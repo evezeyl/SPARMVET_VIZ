@@ -487,7 +487,6 @@ Suppose you have a working recipe and want to add a bar chart of resistance coun
 | `data_schema` | One source file — describes its columns and cleaning |
 | `input_fields` | The columns you declare for ingestion (must match TSV headers) |
 | `wrangling` | Cleaning and transformation steps (`tier1` of a table; named places in `tier2` and `tier3`) |
-| `labels` | On a join: the display name of columns, shown in the audit dialog and as plot titles |
 | `joins` | A named joined table assembled from multiple data schemas |
 | `steps` | The list of join and derivation steps of `tier1` (or of a named place); in a joined table the last step of `tier1` publishes the columns |
 | `from` | Where a table, a named place or a plot reads its data: a list of table ids for a join, one id for the others |

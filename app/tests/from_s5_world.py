@@ -46,9 +46,9 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: String, ui_label: Group}}
-      score: {{original_name: score, type: Int64, ui_label: Score}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      group: {{original_name: group, type: String}}
+      score: {{original_name: score, type: Int64}}
     tier1: {{steps: [{json.dumps({"action": "modif_filter", "column": "score", "op": "le", "value": 4, "na": "remove"})}]}}
   M:
     ui_label: Table M
@@ -57,8 +57,8 @@ data_schemas:
     strip: false
     completion: {{marker: M_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      site: {{original_name: site, type: String, ui_label: Site}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      site: {{original_name: site, type: String}}
     tier1: {{steps: []}}
 joins:
   J:

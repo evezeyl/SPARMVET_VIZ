@@ -42,9 +42,9 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: Sample ID, type: String, ui_label: Sample, is_entity_id: true}}
-      country: {{original_name: Country, type: String, ui_label: Country}}
-      year: {{original_name: Year, type: Int64, ui_label: Year}}
+      sample_id: {{original_name: Sample ID, type: String, is_entity_id: true}}
+      country: {{original_name: Country, type: String}}
+      year: {{original_name: Year, type: Int64}}
     tier1: {{steps: []}}
   U:
     source: {{type: local_tsv, path: {u_path}}}
@@ -52,8 +52,8 @@ data_schemas:
     strip: false
     completion: {{marker: U_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      id: {{type: String, ui_label: Id, is_entity_id: true}}
-      value: {{type: Float64, ui_label: Value}}
+      id: {{type: String, is_entity_id: true}}
+      value: {{type: Float64}}
     tier1: {{steps: []}}
   W:
     source: {{type: {w_type}, path: {w_path}}}
@@ -61,7 +61,7 @@ data_schemas:
     strip: false
     completion: {{marker: W_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      id: {{type: String, ui_label: Id, is_entity_id: true}}
+      id: {{type: String, is_entity_id: true}}
     tier1: {{steps: []}}
 {extra}analysis_groups:
   g:
@@ -87,8 +87,8 @@ SHARED = """  S:
     null_values: []
     strip: false
     input_fields:
-      id: {{type: String, ui_label: Id}}
-      value: {{type: Int64, ui_label: Value}}
+      id: {{type: String}}
+      value: {{type: Int64}}
     tier1: {{steps: []}}
 """
 

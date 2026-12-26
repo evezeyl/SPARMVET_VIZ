@@ -95,7 +95,6 @@ joins:
       steps:
         - {action: polars_join, right_ingredient: Quality, 'on': [sample_id], how: left, maintain_order: left_right}
         - {action: polars_select, exprs: [sample_id, reads, country]}   # the published columns, in this order
-    labels: {reads: Number of reads}   # display names of columns, shown in the audit dialog
     tier2:                             # the named places of tier 2, each with its id; each reads the tier 1 of this table
       reads_per_country:
         ui_label: Reads per country
@@ -169,8 +168,8 @@ Each line: the decision, why in a few words, and the ledger line(s) (`.claude/kn
 | DEC19 | **J08 is an error with a guidance message:** a non-key column present in both tables of a join (silently renamed `name_right` by Polars) refuses the recipe; the message names both tables and the column and says how to rename or drop one | a silent rename gives a wrong column | D-0034, D-0183 |
 | DEC20 | **The schema-level `info` block, `category` and `sub_category` are dropped**; the recipe-level `info` stays free-form (project, contact, any key) and is shown by HOME | nothing displays them | D-0034 |
 | DEC21 | **Plot-spec metadata:** the gallery classification is the `taxonomy` key on the plot entry (gallery), not part of a pipeline plot spec; `description` is on the plot entry; a note goes in `comment` | "do not confound" gallery and pipeline | D-0034 |
-| DEC22 | **NOT a rule: replaced.** The default of a plot axis and legend title from the field `label` does not stand: the text of a figure is written only in the `labs` layer (D-0253) and the `ui_label` of a field is for table views (D-0360); not built, and not to be built | the figure text has one place | D-0034, D-0360, D-0253 |
-| DEC23 | **`final_contract` and the schema `output_fields` are removed.** The published columns of a collection are the last step of its tier 1, a plain `polars_select` (or `polars_drop`), so every column change is a visible step and the column order is the order of the list. Display names of computed columns go in a `labels: {column: text}` mapping on the collection (display only, in no data key; the dialog resolves a label as the collection's `labels`, then the input field's `label`, then nothing). ADR-013/014 are superseded | "not transparent"; one mechanism; the hashes of the tables do not change; closes #86 by removal | D-0034 |
+| DEC22 | **NOT a rule: replaced.** The default of a plot axis and legend title from the field `label` does not stand: the text of a figure is written only in the `labs` layer (D-0253). The `ui_label` of a field for table views (D-0360) is removed: a field has no display name (item 646) | the figure text has one place | D-0034, D-0360, D-0253 |
+| DEC23 | **`final_contract` and the schema `output_fields` are removed.** The published columns of a collection are the last step of its tier 1, a plain `polars_select` (or `polars_drop`), so every column change is a visible step and the column order is the order of the list. A column has one name, the one its step gives it: there are no display names (the `labels` mapping and the field `ui_label` are removed, item 646); what a column means is the `description` of a field or the `column_descriptions` of the step that makes it. ADR-013/014 are superseded | "not transparent"; one mechanism; the hashes of the tables do not change; closes #86 by removal | D-0034 |
 | DEC24 | **Strict import:** only the `input_fields` that are written are read; a declared column missing from the file fails; `original_name` matches exactly; the import reports "N file columns are not declared and were not imported". Built (commit `9bfdaf4c`) | `input_fields` becomes the typed list of what the app reads | D-0034 |
 | DEC25 | **`original_name`** stays on input fields (the exact header in the file); it has no meaning elsewhere | the ingestor renames to the slug, recipes use plain names | D-0034 |
 | DEC26 | **The id-first rule is a recommendation to the recipe maker**, done by steps in the recipe. Nothing in code enforces or verifies it; the recipe must work without assuming the id is the first column. Ingestion imposes no declared column order; a recipe that needs an order writes a step. The audit's own refusal to drop a key (old UI contract 12g.3, now `spaces/HOME.md` sections 8, 11, 13) is a rule of the audit and stays | no hidden rule inside an action | D-0034 |
@@ -225,7 +224,7 @@ Decision 2026-11-15 (Eve), CATEGORICAL-MIGRATION-1 (ledger D-0057): the shipped 
 | DEC55 | **Dead keys are removed.** A recipe key that does nothing is removed from the structure (D-0220). The four `plot_defaults` keys `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation` are removed; the checker refuses each with a tombstone text (PD02); the font, the legend position and the panel spacing are set through a theme layer; the automatic axis-text adjustment has no switch of its own (an `element_text` layer overrides it for an axis). Themes are code (D-0256: a named theme is a registered component, no theme folder, no theme file). A recipe or a plot that names no theme gets plotnine's own default (plotnine's `theme_gray`): the built-in bw theme injection is removed, and the migration wrote the bw theme (today `modif_theme_bw`) once in the `plot_defaults` of every shipped recipe and gallery bundle that had a plot with no complete theme of its own (35 files, listed by the tool), so the pictures stay the same (D-0258) | a key that does nothing is dead code; nothing changes silently | D-0220, D-0241, D-0242, D-0256, D-0258 |
 | DEC56 | **The export record** `effective_run.yaml` holds the engine per table tier and per plot, the library versions of the engines used, and the theme as applied per plot (component names and values) | in a Publication export the recipe is not in the bundle, so this record is the only place the engine is written | D-0248 |
 | DEC57 | **Format 1 was amended before its first release, on 2026-11-17, by decision of Eve; there is no format 2.** Every place of the format is changed in the same pass (spec, checker and messages, renamed-keys refusal, the rewrite tool, the shipped recipes, templates, gallery bundles, tests, docs, rules) and one migration run rewrote every recipe and bundle (`assets/scripts/migrate_recipe_engine_keys.py`) | "we are still in development so no problem - ensure all changes are propagated" (D-0236) | D-0236, D-0255 |
-| DEC58 | **One name key, `ui_label`, everywhere (the names pass, built 2026-11-23).** `ui_label` is the name of the recipe (`info.ui_label`, optional, an advice when missing: the file name is shown), of a table, a join, an input field, a group and a plot entry (D-0410, D-0468). `ui_title` is removed from groups and plot entries: the export report uses the same `ui_label` as HOME and is built by group (the group `ui_label` a `##` heading, the plot `ui_label` a `###`), and nothing invents a name (no `description` as a tab, no plot id in title case; D-0409, D-0484). The old `info.label`, `info.name`, `info.display_name`, `info.ui_title` and the old `label` and `ui_title` of the other elements are refused with the new name. `info.subtitle` stays a free key of `info`, which the HOME banner does not read (D-0482). The format number stays 1 (D-0469) | one word for one thing; what the user saw in HOME is what the export shows | D-0409, D-0410, D-0468, D-0469, D-0482, D-0484 |
+| DEC58 | **One name key, `ui_label`, everywhere (the names pass, built 2026-11-23).** `ui_label` is the name of the recipe (`info.ui_label`, optional, an advice when missing: the file name is shown), of a table, a join, a group and a plot entry (D-0410, D-0468; an input field and the columns of a join have no display name, item 646). `ui_title` is removed from groups and plot entries: the export report uses the same `ui_label` as HOME and is built by group (the group `ui_label` a `##` heading, the plot `ui_label` a `###`), and nothing invents a name (no `description` as a tab, no plot id in title case; D-0409, D-0484). The old `info.label`, `info.name`, `info.display_name`, `info.ui_title` and the old `label` and `ui_title` of the other elements are refused with the new name. `info.subtitle` stays a free key of `info`, which the HOME banner does not read (D-0482). The format number stays 1 (D-0469) | one word for one thing; what the user saw in HOME is what the export shows | D-0409, D-0410, D-0468, D-0469, D-0482, D-0484 |
 
 **The `from:` change, 2026-12-18 and 2026-12-19** (decisions of Eve; format 1 again, no format 2, D-1525; one migration of every recipe, `assets/scripts/migrate_from_keyword.py`, D-1517; D-1524 requires that every recipe gives the same values, hashes, row order and pictures as before, checked by tests):
 
@@ -377,7 +376,7 @@ Each container-form check generates the corrected text from what it found. The s
 
 | Found | The message shows (generated) |
 |---|---|
-| `final_contract: ...` or `output_fields: ...` | removed: end the step list with `{action: polars_select, exprs: [sample_id, value_col]}` (the columns in this order); display names go in `labels` |
+| `final_contract: ...` or `output_fields: ...` | removed: end the step list with `{action: polars_select, exprs: [sample_id, value_col]}` (the columns in this order) |
 | `steps: [{action: polars_join, ...}]` (a flat list) or the container `steps: {tier1: [...]}` in a join | `tier1: {steps: [{action: polars_join, ...}]}` |
 | `output_fields: []`, `wrangling: []` or the container `wrangling: {tier1: ...}` on a schema | `tier1: {steps: []}` |
 | `tier1: [...]` (a tier written as a list) | `tier1: {steps: [...]}` |
@@ -472,7 +471,6 @@ The three sections share one id space; a repeated id is refused: S02 for two sch
 | `format` | R for `Date`, `Datetime`, `Time` | how the text is written in the file, for example `%Y-%m-%d` or `%d/%m/%Y` (item 409, Eve 2026-12-23; FD07). Nothing is guessed: the reader refuses a date column without it. A format that can never give the year, month and day (a Time: the hour and minute) is refused. `%y` (two digits, read as 1970 to 2069) is allowed when written. Reading also refuses a date that `time_unit: ns` cannot hold (outside 1677 to 2262; it was read as another date) and a number too large for a Float column (`1e400`; `inf` written as text is read as before). Reading refuses a year before 1000 that the text does not write with four digits (`03/04/24` under `%Y` would be the year 24). |
 | `time_unit`, `time_zone` | o | for `Datetime` |
 | `original_name` | o | the column name in the file when it differs (exact match); shown in Blueprint |
-| `ui_label` | o | the name of the column shown to the user (default: the slug); was `label` (D-0468) |
 | `is_entity_id` | o | `is_entity_id: true` marks the column that identifies the entity (on the demo, the sample). It is the column used to join a table with the metadata and to find the entity's rows, for example to remove an entity from the analysis. If its values are unique in the table, it is also the key of the table: one row per entity. If its values repeat, the table has several rows per entity (a long table, for example one row per sample and gene). The column then refers to the entity, and a row is identified by the entity id together with the other columns that distinguish the rows. (D-0562, D-0567; renamed from `is_entity_key` on 2026-11-23, refused with the new name) |
 | `null_values`, `strip` | o | override of the schema's setting for this column |
 
@@ -563,9 +561,8 @@ Rules. (1) A place id is an id of the one name space of the recipe: tables, join
 | `from` | R | list of source table ids, at least one; **the first is the base**, the others are joined onto it, so the order changes the rows (D-1454). Only source tables (D-0344): a joined table or a named place there is F05; a name written twice is J04; missing: F01; the old `ingredients` is F02 |
 | `tier1` | R | the first tier (7.5, DEC50): `data_engine` (optional) and `steps`; the last step of `tier1` is the published columns (`polars_select` or `polars_drop`, DEC23) |
 | `tier2`, `tier3` | o | the named places of the joined table (7.5.2); built whether a plot reads them or not (D-1365) |
-| `labels` | o | mapping `column -> display text` (DEC23). **DECIDED (Eve, item 301, 2026-12-21; the ledger line comes later):** a source table takes no `labels`: it shows the original column names (the check refuses `labels` on a source table, S01, as built). The display names belong to the app and are written on a joined table; they hold in ALL its tiers (T1, T2 and T3, named places included). A named place takes no `labels` of its own (J07): it uses those of its joined table. Purpose: a source table is shown as the file has it, so the user can match it to the file; a display name is the app's, one list per joined table, the same wherever that table or a place made from it is seen (reformulated from her answer, not her words). **Built differs:** the check accepts `labels` as written, but no screen or export reads it yet, so no tier shows a display name today (section 21). The earlier DEC23 wording that `labels` goes "on the collection", "which includes a schema plotted directly", is replaced by this decision |
 
-`output_fields`, `final_contract` or `info` on a join are refused (the message names `polars_select`, `labels` and `description`), and so is the container `steps` (removed 2026-11-17: write `tier1`, `tier2` and `tier3` directly in the join). Each `right_ingredient` (the join step's own key, kept) is one of the tables of the join's `from:` (J05); `on`, or `left_on` with `right_on`, names the key (not both). The orchestrator's silent fallbacks go: an unknown collection falls back to the first join (`orchestrator.py:198-206`) and a join without tables uses all schemas (`orchestrator.py:224`; line numbers of 2026-11-13, not re-read).
+`output_fields`, `final_contract`, `labels` or `info` on a join are refused (the message names `polars_select`, the step that names a column, and `description`), and so is the container `steps` (removed 2026-11-17: write `tier1`, `tier2` and `tier3` directly in the join). Each `right_ingredient` (the join step's own key, kept) is one of the tables of the join's `from:` (J05); `on`, or `left_on` with `right_on`, names the key (not both). The orchestrator's silent fallbacks go: an unknown collection falls back to the first join (`orchestrator.py:198-206`) and a join without tables uses all schemas (`orchestrator.py:224`; line numbers of 2026-11-13, not re-read).
 
 ### 7.7 Analysis group and plot entry
 
@@ -719,10 +716,10 @@ data_schemas:
     null_values: []
     strip: true
     input_fields:
-      id: {type: String, ui_label: Record}
-      species: {type: String, ui_label: Species}
-      amr_class: {type: String, ui_label: Antimicrobial class}
-      value: {type: Float64, ui_label: Value}
+      id: {type: String}
+      species: {type: String}
+      amr_class: {type: String, description: Antimicrobial class}
+      value: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
   theme: modif_theme_bw                 # written by the migration: the pictures are the same as before (D-0258)
@@ -858,7 +855,6 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | D01 | A | a `description` (info, schema, join, group or plot) with more `(` than `)`: probably cut where an unquoted ` #` started a YAML comment (RECIPE-FIXES-1, 2026-11-16) | put the text in quotes |
 | J04 | E | the `from:` of a joined table is not a list of text, is empty, or names a table twice (a missing `from:` is F01, an unknown name F03, a name of another kind F05) | |
 | J05 | E | `right_ingredient` not a table of the join's `from:`; `on` and `left_on` both or neither | list it in `from:` |
-| J06 | E | `labels` not a mapping of text to text | |
 | J07 | E | the same rules as S06 for a join (`tier1` required); the old container `steps` of a join (removed 2026-11-17) | `tier1: {steps: [...]}`; the rewrite tool |
 | J08 | E | a column name in both tables of a join step, not a join key: the engine renames the second `name_right` silently (needs the recipe graph) | the message names both tables and the column; rename or drop one before the join (`polars_rename`, `polars_drop`) |
 | J09 | E | the declared types of the two join keys differ (CHECKER-JOIN-KEYS-1, 2026-11-14; silent when the type of a key cannot be known from the declarations) | declare the same type for the key in both tables; a `polars_cast` before the join changes only the left table |
@@ -941,7 +937,7 @@ Refused at once; the message names the new form. Mechanism (the old-to-new table
 | step | `percentile` | removed |
 | step | `how` on `join_filter` | `join_filter` is removed; `polars_join` with `how: semi` or `inner` |
 | join | `info` (sentence) | `description` |
-| join | `output_fields`, `final_contract` | the last step of `tier1.steps`; display names in `labels` |
+| join | `output_fields`, `final_contract` | the last step of `tier1.steps` |
 | join | `recipe` | `tier1` (a mapping with `steps`) |
 | join | ingredient as a bare id | refused like every `ingredients` (below) |
 | plot entry | `info` (sentence) | `description` |
@@ -960,7 +956,9 @@ Refused at once; the message names the new form. Mechanism (the old-to-new table
 | any tier | `tier1: [...]` (a list) | `tier1: {steps: [...]}` |
 | plot entry | `spec: {...}` (also `spec: !include f`) | the content in the entry; `p: !include f` with the whole entry in the file |
 | group, plot entry | `label`, `ui_title` | `ui_label` (the one name: tab, lists and report); `ui_title` is removed (D-0409) |
-| schema, join, input field | `label` | `ui_label` (D-0468) |
+| schema, join | `label` | `ui_label` (D-0468) |
+| input field | `label`, `ui_label` | removed (item 646): a field has no display name; rename the field key (the file header goes in `original_name`) or write `description` |
+| join | `labels` | removed (item 646): give the column its short name in the step that makes it |
 | plot entry | `title` (root of the plot content) | removed: the figure title is written in the `labs` layer; the report name is the `ui_label` |
 | `plot_defaults` | `default_font_family`, `facet_panel_spacing`, `legend_position`, `optimisation` | removed (tombstone PD02); a theme layer sets font, legend and spacing |
 | (no key) | the built-in bw theme of a plot with no theme | the bw theme written once in `plot_defaults` by the tool (today `theme: modif_theme_bw`), listed; without a theme the plot is drawn with plotnine's own default |
