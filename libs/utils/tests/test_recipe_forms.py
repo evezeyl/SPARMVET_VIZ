@@ -244,7 +244,7 @@ def test_layer_form_reads_the_registry_entry():
 # -- kinds: what a form can show, and the round trip through the text edit ----------------------------------------------
 
 SAMPLES = {"text": "a name", "long_text": "line one\nline two", "bool": False, "whole_number": 7, "choice": "A",
-           "text_list": ["NA", "-"], "mapping": {"x": "col"}, "element": {"ui_label": "x"}, "elements": {"a": {"type": "String"}},
+           "text_list": ["NA", "-"], "line_list": ["One, two.", "Three."], "mapping": {"x": "col"}, "element": {"ui_label": "x"}, "elements": {"a": {"type": "String"}},
            "element_list": [{"name": "plotnine_geom_bar"}], "table_list": ["A", "B"],
            "steps": [{"action": "act_any", "col": "x"}], "params": {"width": 0.5}, "taxonomy": {"family": "Ranking"},
            "completion": {"marker": "A_not_in_original_data", "meaning": "m"}, "fixed": 1, "free": ["a", {"b": 1}]}

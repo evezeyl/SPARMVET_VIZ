@@ -18,7 +18,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from app.blueprint.form_text import NOT_SET, Control, element_control, param_control, param_value, parse_list, untouched
+from app.blueprint.form_text import NOT_SET, Control, element_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.preview_service import Place, Preview
 from utils import recipe_tiers
 from utils.recipe_check import spec
@@ -69,8 +69,8 @@ def element_value(kind: str, control: Control, got: Any, *, required: bool = Fal
     """The value a changed box of a key of an element stands for, by the kind of the key."""
     if control.multi:
         return list(got or ()) if (got or required) else REMOVE
-    if control.read == "list":
-        items = parse_list(str(got or ""))
+    if control.read in ("list", "lines"):
+        items = (parse_list if control.read == "list" else parse_lines)(str(got or ""))
         return items if (items or required) else REMOVE
     text = "" if got is None else got
     if text == "":
