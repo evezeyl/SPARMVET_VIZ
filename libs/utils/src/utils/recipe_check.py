@@ -60,6 +60,7 @@ from utils import audit_place_id, id_completion, join_keys, key_drop, portable_n
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
+from utils.step_texts import TEXT_KEYS
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
@@ -1283,6 +1284,21 @@ class _Check:
             if problem:
                 self.add("ST08", f"{where}.columns", problem, "use a row filter or a removal by key instead")
 
+    def step_text_rules(self, step: dict, where: str) -> None:
+        """The heading (`ui_label`) and the sentence (`description`) of a group of steps (item 579): words for the reader, on the recipe's own steps only."""
+        given = [key for key in TEXT_KEYS if key in step]
+        if not given:
+            return
+        if recipe_tiers.is_audit_step(step):
+            self.add("ST08", f"{where}.{given[0]}", "an audit step holds no heading and no sentence; its reason is written in comment", f"remove {', '.join(given)}")
+            return
+        for key in given:
+            if not isinstance(step[key], str) or not step[key].strip():
+                self.add("ST24", f"{where}.{key}", f"{key} is a text that is not empty", f"write the text, or remove {key}")
+        if "description" in step and "ui_label" not in step:
+            self.add("ST25", f"{where}.description", "a sentence stands under a heading; this step has a description and no ui_label",
+                     "add ui_label: <heading> to this step, or move the sentence to the step that has the heading")
+
     def steps(self, steps: list, path: str, tier: str, engine: Any = None) -> None:
         """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, the one
         of a session; D-1280, D-1290); an audit id in any other profile is refused (AU05), and any other `id` is refused (the app writes ids, an author never does)."""
@@ -1313,6 +1329,7 @@ class _Check:
                 last_audit = (index, step.get("id"))
             if "comment" in step and not isinstance(step["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
+            self.step_text_rules(step, where)
             for code, message, fix in step_place_problems(step.get("action"), tier, engine, self.catalogs):   # ST05, EN03, EN02: one rule with `actions_at`
                 self.add(code, where, message, fix)
             name = step["action"]
