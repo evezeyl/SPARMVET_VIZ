@@ -3,6 +3,7 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_step_counts.py -q
 """
 import html as html_module
+import logging
 import re
 
 import polars as pl
@@ -10,6 +11,7 @@ import pytest
 from shiny import reactive
 
 from app.handlers import audit_stack
+from app.modules import plot_issue_reporter, step_counts as step_counts_module
 from app.modules.audit_sections import recipe_part
 from app.modules.audit_tiers import tier_value
 from app.modules.step_counts import GroupCount, count_words, counts_at, step_counts
@@ -171,3 +173,35 @@ def test_a_join_that_grows_is_counted_each_step_run_once_and_a_failed_step_ends_
     assert counted[1] == GroupCount(3, 2, 2, 1)
     assert counted[2] == GroupCount(2, None, 1, None) and fault is not None and count_words(counted[2], FARMS, True) == "not counted"
     assert ran == [1, 1, 1], "a step was assembled again"
+
+
+NOTE = "The counts are of the recipe steps, before the audit steps of this place."
+
+
+def test_a_place_with_an_audit_step_says_its_counts_are_before_it_and_one_without_does_not(headed, monkeypatch):
+    home, clicks = _panel_setup(headed, monkeypatch, [OTHER])      # the audit step is at T1:T
+    _panel(home, "T1:J")
+    for place in ("T1:J", "T1:T"):
+        _open(home, clicks, place)
+    panel = _panel(home, "T1:J")      # the boxes of the path: the join first, then the table it reads
+    assert len(_counts(panel)) == 2 and panel.count(NOTE) == 1
+    assert panel.index(NOTE) > panel.index(_counts(panel)[0]), "the note is in the box of the table, not of the join"
+
+
+@pytest.mark.parametrize("fault", [pl.exceptions.ComputeError("the step cannot be run"), pl.exceptions.ColumnNotFoundError("nothing")])
+def test_a_count_not_given_for_a_recipe_or_data_fault_is_told_in_one_line_and_logged_once(headed, monkeypatch, caplog, fault):
+    told = []
+    monkeypatch.setattr(plot_issue_reporter, "make_issue_reporter", lambda *_: (lambda entry, message, kind="error": told.append((message, kind))))
+    monkeypatch.setattr(step_counts_module, "counts_at", lambda place, groups, *_: ({}, fault))
+    home, clicks = _panel_setup(headed, monkeypatch, [])
+    _panel(home, "T1:T")
+    _open(home, clicks, "T1:T")
+    with caplog.at_level(logging.ERROR, logger="app.modules.reader_fault"):
+        for _draw in range(3):
+            assert _counts(_panel(home, "T1:T")) == ["not counted"]
+    logged = [r for r in caplog.records if "audit_stack.step_counts" in r.getMessage()]
+    assert len(logged) == 1, logged
+    lines = {m for m, _ in told}
+    assert len(lines) == 1 and all(kind == "warning" for _, kind in told), told
+    line = lines.pop()
+    assert "Recipe steps of" in line and type(fault).__name__ in line and "Fault in the app" not in line, line

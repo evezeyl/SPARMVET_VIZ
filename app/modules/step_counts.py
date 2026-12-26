@@ -2,7 +2,8 @@
 
 The steps of the place are run on the table the place reads, with the build's own parts (`app/shared/build.py`), and the table is looked at where a group begins and where it ends:
 its rows, and the different values of the recipe's entity id column. In Audit mode the table read is the audited one, so audit steps written upstream are counted. A count that cannot
-be taken is said as "not counted" (a step fails, a table cannot be read) or "not known" (the entity id column is not in the table there): no number is made up. Nothing is stored.
+be taken is said as "not counted" (a step fails, a table cannot be read) or "not known" (the entity id column is not in the table there): no number is made up. This module stores nothing; the
+table of another place that it reads is asked of the view, which builds and stores one that is not stored yet, as when the user looks at it.
 
 Pure: no Shiny, no file of its own.
 
@@ -26,6 +27,12 @@ from utils.entity_words import EntityWords
 from utils.step_texts import Group
 
 NOT_COUNTED = "not counted"
+BEFORE_AUDIT_STEPS = "The counts are of the recipe steps, before the audit steps of this place."      # PROVISIONAL words
+
+
+def not_counted_line(place: str) -> str:
+    """The line of the Alerts panel when a step of the recipe or a table keeps the counts from being given (PROVISIONAL words)."""
+    return f"The counts beside the Recipe steps of {place} are not all given: a step could not be run or a table could not be read."
 
 
 @dataclass(frozen=True)

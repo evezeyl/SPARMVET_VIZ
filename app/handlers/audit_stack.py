@@ -36,7 +36,7 @@ from app.modules.audit_add import decisions, note_line, removal_notice, several_
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
 from app.modules.place_samples import samples_line, samples_title
-from app.modules.step_counts import NOT_COUNTED, count_words
+from app.modules.step_counts import BEFORE_AUDIT_STEPS, NOT_COUNTED, count_words, not_counted_line
 from utils.entity_words import entity_words
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
@@ -217,7 +217,8 @@ def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dic
         lines = recipe_lines(raw, place)
         cards = cards_by_place.get(place, [])
         in_file = file_audit_lines(raw if file_raw is None else file_raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
-        recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place, None if counts_of is None else counts_of(place, key))
+        recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place, None if counts_of is None else counts_of(place, key),
+                                         counts_note=BEFORE_AUDIT_STEPS if cards or in_file else "")
         audit_body = [ui.div(line, class_="audit-node-tier3") for line in in_file] + list(cards) or [ui.div("No audit step here yet.", class_="text-muted spv-text-sm")]
         warns = warns_by_place.get(place, [])
         boxes.append(section(folds, key, place_name(graph, raw, place),
@@ -268,7 +269,10 @@ def define_server(input, output, session, *,
             except Exception as exc:      # any fault: the counts are said as not counted and the fault is told just below
                 counted, has_ids, fault = {}, False, exc
             if fault is not None:
-                _reader_fault(fault, "audit_stack.step_counts", "the counts beside the recipe steps are not given", TOLD_BY_THE_TABLE)
+                graph = _graph_of_open_recipe()
+                name = place if graph is None else place_name(graph, _raw_of_open_recipe(), place)
+                _reader_fault(fault, "audit_stack.step_counts", "the counts beside the recipe steps are not given", TOLD_BY_THE_TABLE,
+                              expected_line=not_counted_line(name))
             entity = entity_words(active_cfg().raw_config).short()
             return {g.start: count_words(counted[g.start], entity, has_ids) if g.start in counted else NOT_COUNTED for g in groups if g.heading}
         return ask
