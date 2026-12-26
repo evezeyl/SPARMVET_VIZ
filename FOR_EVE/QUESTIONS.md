@@ -1720,3 +1720,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **679 (2026-12-26) Where "Start a new session" stands (question 116).** Her answer: A, the button is also in the Session panel while a session is open.
 
 **680 (2026-12-26) A figure whose table has no row (question 117).** Her answer: A, the sentence that there is nothing to draw stands at every figure with no row, the empty axes stay. READING, flagged: whether an exported figure carries the sentence too was not answered; asked separately.
+
+**681 (2026-12-26) The exported figure with no row (question 117, second part).** Her answer: yes, the exported figure and the report carry the sentence too. READING, flagged: with the step that removed every row, where an audit step did it.
