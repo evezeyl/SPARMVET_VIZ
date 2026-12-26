@@ -421,6 +421,46 @@ def test_the_audit_cards_tell_a_fault_of_the_graph_and_the_bin_a_click_that_cann
     assert [r[0]["location"] for r in reports] == ["audit_stack._handle_delete"]
 
 
+# ---- the explanations of the columns (they read the recipe only, no table: nothing else would tell an engine error here)
+
+def _fail(error):
+    raise error
+
+
+def _fault_in_the_notes(monkeypatch, make):
+    """`_column_notes_of_recipe`: the words of the recipe cannot be made."""
+    monkeypatch.setattr(home_theater, "column_notes", lambda raw: _fail(make()))
+
+
+def _fault_after_the_notes(monkeypatch, make):
+    """`_shown_column_notes`: the notes are made, taking those of the table shown fails."""
+    class Notes(dict):
+        def get(self, *args):
+            _fail(make())
+    monkeypatch.setattr(home_theater, "column_notes", lambda raw: Notes())
+
+
+NOTE_READERS = [pytest.param(_fault_in_the_notes, "_column_notes_of_recipe", id="notes-of-the-recipe"),
+                pytest.param(_fault_after_the_notes, "_shown_column_notes", id="notes-of-the-table-shown")]
+
+
+@pytest.mark.parametrize("inject, where", NOTE_READERS)
+@pytest.mark.parametrize("make, told, said", [
+    pytest.param(lambda: CopyError("x"), 0, "", id="recipe-cannot-be-opened"),
+    pytest.param(lambda: FileNotFoundError("gone.tsv"), 1, "A file or the machine failed, not your recipe", id="missing-file"),
+    pytest.param(lambda: pl.exceptions.ComputeError("engine"), 1, "Fault in the app, not in your recipe", id="engine-error"),
+    pytest.param(lambda: ValueError("boom"), 1, "Fault in the app, not in your recipe", id="fault-of-the-app"),
+])
+def test_the_column_explanations_are_left_out_and_a_fault_is_told(tmp_path, monkeypatch, reports, inject, where, make, told, said):
+    home = _home(tmp_path, monkeypatch, subtab="subtab_p_join")
+    inject(monkeypatch, make)
+    with reactive.isolate():
+        drawn = home.outputs["home_column_notes_ui"]()
+    assert drawn.attrs["data-column-notes"] == "{}"
+    assert [r[0]["location"] for r in reports] == [where] * told, reports
+    assert all(said in r[1] and "explanations of the columns" in r[1] for r in reports), reports
+
+
 # ---- the structure: a wide catch needs its reason
 
 READER_HANDLERS = ["home_theater.py", "trial_handlers.py", "step_bar_handlers.py", "lineage_handlers.py", "audit_stack.py", "filter_and_audit_handlers.py", "opening_handlers.py",
@@ -606,6 +646,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('home_theater.py', '_chooser_key', '()'): 2,
     ('home_theater.py', '_chooser_key', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_chooser_key', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_column_notes_of_recipe', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_columns_at_place', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_current_view_key', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_held_files_ui', 'RECIPE_CANNOT_OPEN'): 1,
@@ -617,6 +658,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('home_theater.py', '_plot_reads', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_plot_table_changed', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_shown_columns', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_shown_column_notes', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_sync_anchor_path', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_sync_session_provenance', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_track_held_plot', 'RECIPE_CANNOT_OPEN'): 1,
