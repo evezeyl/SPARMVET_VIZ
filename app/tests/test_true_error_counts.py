@@ -16,15 +16,18 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
+import polars as pl
 import pytest
 
 from app.blueprint.preview_service import Place, PreviewFailed, PreviewService
+from app.modules.audit_run import AuditRunError, _Run
 from app.modules.app_root import FOLDERS
 from app.tests.blueprint_recipe_fixture import CLEAN, JOIN_META, KEEP_ALL, write_source
 from app.tests.subprocess_env import REPO, app_env
 from blueprint_arch.draft_session import DraftStore
-from utils.build_failure import NO_NUMBER
+from utils.build_failure import NO_NUMBER, text_without_counts, without_counts
 
 ROWS = 6000
 CAST_GROUP = {"action": "polars_cast", "columns": ["group"], "dtype": "Int64"}
@@ -32,6 +35,7 @@ NOT_THE_FIRST = {"action": "modif_filter", "column": "sample_id", "op": "ne", "v
 TWO_COLUMNS = {"action": "polars_cast", "columns": ["country", "group"], "dtype": "Int64"}
 AS_DATE = {"action": "polars_with_columns", "named_exprs": {"day": "pl.col('group').str.to_date('%Y-%m-%d')"}}
 AS_ENUM = {"action": "polars_with_columns", "named_exprs": {"kind": "pl.col('group').cast(pl.Enum(['x1']))"}}
+AS_INTEGER = {"action": "polars_with_columns", "named_exprs": {"number": "pl.col('group').str.to_integer()"}}
 AGGREGATE = {"action": "polars_group_by", "by": ["sample_id"], "maintain_order": True, "named_aggs": {"g": "pl.col('group').cast(pl.Int64).sum()"}}
 
 KEPT = ROWS - 1                  # NOT_THE_FIRST removes s0, whose `group` is a number
@@ -45,6 +49,7 @@ CASES = {
     "two columns that do not fit": (dict(CLEAN, c1=[JOIN_META, NOT_THE_FIRST, TWO_COLUMNS]), Place("C", 1), (KEPT, KEPT), "country"),
     "a date from text": (dict(CLEAN, t1=[NOT_THE_FIRST, AS_DATE]), Place("T", 1), (KEPT, KEPT), "group"),
     "an Enum": (dict(CLEAN, t1=[NOT_THE_FIRST, AS_ENUM]), Place("T", 1), (KEPT, KEPT), "group"),
+    "a whole number from text": (dict(CLEAN, t1=[NOT_THE_FIRST, AS_INTEGER]), Place("T", 1), (WRONG, None), None),
     "a group_by": (dict(CLEAN, t1=[NOT_THE_FIRST, AGGREGATE]), Place("T", 1), None, "group"),
 }
 
@@ -100,10 +105,44 @@ def at_threads(request, tmp_path_factory):
 def test_the_sentence_names_the_count_over_the_whole_column(at_threads, case):
     _steps, _place, count, column = CASES[case]
     for text in at_threads[case]:
-        assert f"failed in column '{column}'" in text, text
-        if count is None:
+        if column is not None:
+            assert f"failed in column '{column}'" in text, text
+        if count is not None and count[1] is None:            # Polars gives this count with no total
+            assert f"for {count[0]} value(s)" in text, text
+        elif count is None:
             assert NO_NUMBER in text and not re.search(r"\d+ out of \d+", text), text
         else:
             assert f"for {count[0]} out of {count[1]} values" in text, text
     home, preview, home_again, preview_again = at_threads[case]
     assert (home, preview) == (home_again, preview_again)
+
+
+# Every sentence of the installed Polars (1.40.1) that holds a count of values: a failed conversion with a column, one without, and a failed reading of whole numbers.
+COUNT_SENTENCES = [
+    "conversion from `str` to `i64` failed in column 'group' for 33333 out of 50000 values: [\"a1\", \"a2\"]\n\nYou might want to try:\n- setting `strict=False`",
+    "conversion from `str` to `i64` failed for 33333 out of 50000 values: [\"a1\", \"a2\"]",
+    "strict integer parsing failed for 33333 value(s): [\"a1\", \"a2\"]; error message for the first shown value: 'invalid digit found in string' (consider non-strict parsing)",
+]
+
+
+@pytest.mark.parametrize("sentence", COUNT_SENTENCES)
+def test_no_count_and_no_value_is_left_of_any_sentence_of_polars(sentence):
+    for said in (str(without_counts(pl.exceptions.InvalidOperationError(sentence))), text_without_counts(sentence)):
+        assert NO_NUMBER in said and not re.search(r"33333|50000|a1|value\(s\)", said), said
+
+
+@pytest.mark.parametrize("expression", [pl.col("g").cast(pl.Int64), pl.col("g").str.to_integer(), pl.col("g").str.to_date("%Y-%m-%d"),
+                                        pl.col("g").str.to_datetime("%Y-%m-%d"), pl.col("g").cast(pl.Enum(["x1"]))], ids=["cast", "to_integer", "to_date", "to_datetime", "enum"])
+def test_no_count_is_left_of_what_polars_itself_raises(expression):
+    with pytest.raises(pl.exceptions.PolarsError) as raised:
+        pl.DataFrame({"g": ["a1", "a2", "a3"]}).with_columns(expression.alias("out"))
+    assert re.search(r"3 (out of|value)", str(raised.value)), raised.value          # it does count: there is something to remove
+    said = str(without_counts(raised.value))
+    assert NO_NUMBER in said and "a1" not in said and not re.search(r"\d+ (out of|value)", said), said
+
+
+def test_the_audit_run_words_a_raw_engine_error_without_the_count_of_a_piece():
+    run = SimpleNamespace(audit_raw={}, fails_without_audit=lambda attempt: False)
+    with pytest.raises(AuditRunError) as raised:
+        _Run.refuse(run, pl.exceptions.InvalidOperationError(COUNT_SENTENCES[2]), [], None)
+    assert NO_NUMBER in str(raised.value) and "33333" not in str(raised.value), str(raised.value)

@@ -90,7 +90,8 @@ def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) 
 # of threads and from run to run. A failed step is therefore run once more on its input collected into one piece (only after a failure), and that error is worded. A count
 # is quoted only when Polars counted as many values as the table has rows. A step that aggregates by group or by window never has one: Polars counts one part of the
 # groups there, which changes with the size of the table and the number of threads, so the sentence of such a step gives no number on any machine.
-_COUNTED = re.compile(r" for \d+ out of (\d+) values?\b.*", re.DOTALL)
+# The forms in which Polars (1.40.1) gives a count of failing values: "for N out of M values" and "for N value(s)". The count and all that follows it (the values) go.
+_COUNTED = re.compile(r" for \d+ (?:out of (?P<rows>\d+) values?\b|value\(s\)).*", re.DOTALL)
 _AGGREGATING = frozenset({GROUP_BY, GROUP_BY_DYNAMIC, ROLLING})
 NO_NUMBER = " for some values (the app could not count them in the whole column, so no number and no value is given)"
 
@@ -108,9 +109,10 @@ def text_without_counts(text: str) -> str:
 
 
 def _of_the_whole_column(error: BaseException, rows: int) -> BaseException:
-    """`error` as it is when the count it quotes is over `rows` values, else without the count and the values."""
+    """`error` as it is when the count it quotes is over `rows` values, else without the count and the values. A count that gives no total ("N value(s)") cannot
+    be checked so: it is kept, as the table of the run that gave it is in one piece."""
     counted = _COUNTED.search(str(error))
-    return error if counted is None or int(counted.group(1)) == rows else without_counts(error)
+    return error if counted is None or counted.group("rows") is None or int(counted.group("rows")) == rows else without_counts(error)
 
 
 def _one_column_at_a_time(step: Any, names: Sequence[str]) -> list:
