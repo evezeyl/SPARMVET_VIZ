@@ -4,7 +4,7 @@ One app, one walk: the opening's bar gets the time passed; a mode change draws a
 click waits is told so; releasing takes both away; a click no part of the app reads leaves no waiting line; the export's bar gets the time passed.
 
 MUTATIONS it is made to see: no note from the server (no sign), no `shiny:idle` handling (the sign stays), waiting started by any input without a click or
-never cleared by the server's messages, no clock beside the bar, no bar in the export.
+never cleared by the server's messages, no clock beside the bar, no bar in the export, a sign wide enough to reach a notification.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_drawing_sign_browser.py -q
 """
@@ -26,6 +26,29 @@ DRAWING = re.compile(r"Drawing the figure '.+' \(from [\d,]+ rows\)\. A large fi
 BAR = ".shiny-progress-notification .spv-bar-clock"
 PICTURES = os.environ.get("SPARMVET_TEST_PICTURES")      # a folder that gets a picture of the two signs; unset: none
 MODE_AUDIT = "#home_mode label:has(input[value=audit])"
+
+
+def _box(page: Page, selector: str) -> dict:
+    box = page.locator(selector).first.bounding_box()
+    assert box and box["height"] > 0, f"{selector} is not on the screen, so nothing would be checked"
+    return box
+
+
+def assert_sign_covers_nothing(page: Page) -> None:
+    """The sign's box does not meet the warning about the ids nor a notification, at a wide and at a narrow window."""
+    page.evaluate("() => window.Shiny.notifications.show({html: 'A notification of the app', id: 'spv-test-note', duration: null})")
+    for width, height in ((1100, 720), (1280, 720)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(1500)      # the sign's own clock ticks once a second; after a change of size it is read again
+        sign = _box(page, SIGN)
+        assert sign["x"] >= 0 and sign["x"] + sign["width"] <= width and sign["y"] + sign["height"] <= height, (width, sign)
+        for selector in ("#id_warning_ui > *", "#shiny-notification-spv-test-note"):
+            other = _box(page, selector)
+            apart = (sign["x"] + sign["width"] <= other["x"] or other["x"] + other["width"] <= sign["x"]
+                     or sign["y"] + sign["height"] <= other["y"] or other["y"] + other["height"] <= sign["y"])
+            assert apart, (width, selector, sign, other)
+    page.evaluate("() => window.Shiny.notifications.remove('spv-test-note')")
+    expect(page.locator("#shiny-notification-spv-test-note")).to_have_count(0)      # gone before a picture is taken
 
 
 @pytest.fixture(scope="module")
@@ -63,11 +86,13 @@ def test_the_page_says_what_is_being_drawn_and_that_a_click_waits(page: Page, br
         expect(page.locator(SIGN)).to_contain_text(DRAWING, timeout=150_000)
         assert page.locator(SIGN).get_attribute("role") == "status"
         assert page.locator(f"{SIGN} .spv-draw-time").first.get_attribute("aria-hidden") == "true"
+        assert_sign_covers_nothing(page)
         if PICTURES:
             page.screenshot(path=str(Path(PICTURES) / "home_while_a_figure_is_drawn.png"))
 
         other.locator(MODE_AUDIT).first.click()
         expect(other.locator(SIGN)).to_contain_text(re.compile(r"The app is busy\. Your click is waiting \(\d+ s\)\."), timeout=150_000)
+        assert_sign_covers_nothing(other)
         if PICTURES:
             other.screenshot(path=str(Path(PICTURES) / "other_page_click_waits.png"))
 
@@ -84,8 +109,8 @@ def test_the_page_says_what_is_being_drawn_and_that_a_click_waits(page: Page, br
         expect(page.locator(SIGN)).to_be_hidden()
 
         # the export draws every figure: its own bar with the time passed
+        open_left_panel(page, "Reproducibility bundle", "#export_bundle_download")      # opened before the hold: a figure drawn again after the changes of size would block it
         hold.touch()
-        open_left_panel(page, "Reproducibility bundle", "#export_bundle_download")
         with page.expect_download(timeout=150_000) as download:
             page.locator("#export_bundle_download:not(.export-not-ready)").click(timeout=150_000)
             expect(page.locator(BAR)).to_contain_text(re.compile(r"Time passed: \d+ s"), timeout=150_000)
