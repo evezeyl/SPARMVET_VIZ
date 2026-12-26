@@ -4,7 +4,7 @@ from: ResFinder_by_ST
 steps:
   - action: polars_remove
     ui_label: "Samples of each sequence type"
-    description: "The number of samples of each type is noted; a sample with no antimicrobial resistance gene reads 'No AMR gene reported'."
+    description: "The extra line of a sample that has genes is removed and the number of samples of each type is noted; a sample with no antimicrobial resistance gene reads 'No AMR gene reported'."
     comment: "The line of the sample is only needed where no reported hit is left."
     predicates:
     - "pl.col('gene').is_null()"

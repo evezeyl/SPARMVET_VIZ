@@ -489,7 +489,7 @@ joins:
         steps:
         - action: polars_remove
           ui_label: "Prepare the count"
-          description: "A sample with no plasmid reads 'no plasmid reported', a missing country 'no country', and the number of samples of each country is noted."
+          description: "The extra line of a sample that has plasmids is removed. A sample with no plasmid reads 'no plasmid reported', a missing country 'no country', and the number of samples of each country is noted."
           comment: "The line of the sample is only needed where no reported hit is left."
           predicates:
           - "pl.col('plasmid_name').is_null()"
