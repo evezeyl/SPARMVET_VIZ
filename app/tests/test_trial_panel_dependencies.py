@@ -62,7 +62,7 @@ def _world(monkeypatch, trial=None, save_session=None, committed=None, extra_inp
         pending_filters=pending, safe_input=lambda i, k, d: (lambda v: d if v is LiveInput.MISSING else v)(live._value(k).get()),
         recipe_id=lambda: "r", recipe_keys=lambda: ("a", "b"), open_graph=lambda: None, lineage_calc=lambda: (None, "x"), recipe_plans=lambda: None,
         shown_place=lambda: "T3:p", committed_nodes=(committed if committed is not None else (lambda: [])), columns_at=lambda p: None, place_name=lambda n: f"name of {n}", get_trial=lambda: trial,
-        notification_log=reactive.Value([]), save_session=save_session)
+        notification_log=reactive.Value([]), save_session=save_session, figure_field=lambda applied, tried, facts=None: None)
     kwargs.update(overrides)
     trial_handlers.define_trial_server(live, output, SimpleNamespace(on_ended=lambda fn: None), **kwargs)
     return SimpleNamespace(found=found, notes=notes, live=live, pending=pending, home_state=home_state, trial_state=trial_state, mode=mode, trial=trial)

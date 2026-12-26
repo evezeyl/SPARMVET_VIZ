@@ -97,15 +97,12 @@
     "original_name": "%Overlap"
    },
    "accession": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Accession",
     "original_name": "Accession"
    }
   },
-  "pk": [
-   "identity",
-   "overlap"
-  ],
+  "pk": [],
   "names": {
    "sample_id": "sample_id",
    "Plasmid": "plasmid",
@@ -123,7 +120,7 @@
     "is_entity_id": true
    },
    "gene": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Gene",
     "original_name": "Gene"
    },
@@ -131,6 +128,11 @@
     "type": "String",
     "ui_label": "Predicted Phenotype",
     "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
    },
    "identity": {
     "type": "String",
@@ -153,6 +155,7 @@
    "sample_id": "sample_id",
    "Gene": "gene",
    "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
    "%Identity": "identity",
    "%Overlap": "overlap",
    "Accession": "accession"
@@ -214,14 +217,12 @@
     "original_name": "%Overlap"
    },
    "accession": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Accession",
     "original_name": "Accession"
    }
   },
-  "pk": [
-   "overlap"
-  ],
+  "pk": [],
   "names": {
    "sample_id": "sample_id",
    "Plasmid": "plasmid",
@@ -248,6 +249,11 @@
     "ui_label": "Predicted Phenotype",
     "original_name": "Predicted Phenotype"
    },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
    "identity": {
     "type": "Float64",
     "ui_label": "%Identity",
@@ -264,14 +270,12 @@
     "original_name": "Accession"
    }
   },
-  "pk": [
-   "identity",
-   "overlap"
-  ],
+  "pk": [],
   "names": {
    "sample_id": "sample_id",
    "Gene": "gene",
    "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
    "%Identity": "identity",
    "%Overlap": "overlap",
    "Accession": "accession"
@@ -1425,6 +1429,7 @@
    "proportion_3",
    "count_4",
    "proportion_4",
+   "count_5",
    "proportion_5"
   ],
   "names": {
@@ -1655,108 +1660,108 @@
  },
  "assets/test_uploads/FastP_error_no_header.tsv": {
   "fields": {
-   "32557144": {
+   "20305804": {
     "type": "Int64",
-    "ui_label": "32557144",
-    "original_name": "32557144"
+    "ui_label": "20305804",
+    "original_name": "20305804"
    },
-   "3196007": {
+   "2424787": {
     "type": "Int64",
-    "ui_label": "3196007",
-    "original_name": "3196007"
+    "ui_label": "2424787",
+    "original_name": "2424787"
    },
-   "936595500": {
+   "717736952": {
     "type": "Int64",
-    "ui_label": "936595500",
-    "original_name": "936595500"
+    "ui_label": "717736952",
+    "original_name": "717736952"
    },
-   "0_9129054561685199": {
+   "0_94517": {
     "type": "Float64",
-    "ui_label": "0.9129054561685199",
-    "original_name": "0.9129054561685199"
+    "ui_label": "0.94517",
+    "original_name": "0.94517"
    },
-   "0_7719735161401967": {
+   "0_783149": {
     "type": "Float64",
-    "ui_label": "0.7719735161401967",
-    "original_name": "0.7719735161401967"
+    "ui_label": "0.783149",
+    "original_name": "0.783149"
    },
-   "0_5019958720835264": {
+   "0_504725": {
     "type": "Float64",
-    "ui_label": "0.5019958720835264",
-    "original_name": "0.5019958720835264"
+    "ui_label": "0.504725",
+    "original_name": "0.504725"
    },
-   "0_011540463184764958": {
+   "0_003646": {
     "type": "Float64",
-    "ui_label": "0.011540463184764958",
-    "original_name": "0.011540463184764958"
+    "ui_label": "0.003646",
+    "original_name": "0.003646"
    },
-   "1007469": {
+   "2217709": {
     "type": "Int64",
-    "ui_label": "1007469",
-    "original_name": "1007469"
+    "ui_label": "2217709",
+    "original_name": "2217709"
    },
-   "280951": {
+   "207078": {
     "type": "Int64",
-    "ui_label": "280951",
-    "original_name": "280951"
+    "ui_label": "207078",
+    "original_name": "207078"
    },
-   "993396": {
+   "2215026": {
     "type": "Int64",
-    "ui_label": "993396",
-    "original_name": "993396"
+    "ui_label": "2215026",
+    "original_name": "2215026"
    },
-   "711682134": {
+   "623890377": {
     "type": "Int64",
-    "ui_label": "711682134",
-    "original_name": "711682134"
+    "ui_label": "623890377",
+    "original_name": "623890377"
    },
-   "0_8473347407212886": {
+   "0_803197": {
     "type": "Float64",
-    "ui_label": "0.8473347407212886",
-    "original_name": "0.8473347407212886"
+    "ui_label": "0.803197",
+    "original_name": "0.803197"
    },
-   "0_5053499058370123": {
+   "0_504033": {
     "type": "Float64",
-    "ui_label": "0.5053499058370123",
-    "original_name": "0.5053499058370123"
+    "ui_label": "0.504033",
+    "original_name": "0.504033"
    },
-   "0_9571840764060648": {
+   "0_913493": {
     "type": "Float64",
-    "ui_label": "0.9571840764060648",
-    "original_name": "0.9571840764060648"
+    "ui_label": "0.913493",
+    "original_name": "0.913493"
    }
   },
   "pk": [
-   "32557144",
-   "3196007",
-   "936595500",
-   "0_9129054561685199",
-   "0_7719735161401967",
-   "0_5019958720835264",
-   "0_011540463184764958",
-   "1007469",
-   "280951",
-   "993396",
-   "711682134",
-   "0_8473347407212886",
-   "0_5053499058370123",
-   "0_9571840764060648"
+   "20305804",
+   "2424787",
+   "717736952",
+   "0_94517",
+   "0_783149",
+   "0_504725",
+   "0_003646",
+   "2217709",
+   "207078",
+   "2215026",
+   "623890377",
+   "0_803197",
+   "0_504033",
+   "0_913493"
   ],
   "names": {
-   "32557144": "32557144",
-   "3196007": "3196007",
-   "936595500": "936595500",
-   "0.9129054561685199": "0_9129054561685199",
-   "0.7719735161401967": "0_7719735161401967",
-   "0.5019958720835264": "0_5019958720835264",
-   "0.011540463184764958": "0_011540463184764958",
-   "1007469": "1007469",
-   "280951": "280951",
-   "993396": "993396",
-   "711682134": "711682134",
-   "0.8473347407212886": "0_8473347407212886",
-   "0.5053499058370123": "0_5053499058370123",
-   "0.9571840764060648": "0_9571840764060648"
+   "20305804": "20305804",
+   "2424787": "2424787",
+   "717736952": "717736952",
+   "0.94517": "0_94517",
+   "0.783149": "0_783149",
+   "0.504725": "0_504725",
+   "0.003646": "0_003646",
+   "2217709": "2217709",
+   "207078": "207078",
+   "2215026": "2215026",
+   "623890377": "623890377",
+   "0.803197": "0_803197",
+   "0.504033": "0_504033",
+   "0.913493": "0_913493"
   }
  },
  "assets/test_uploads/FastP_error_wrong_delimiter.tsv": {
@@ -2111,6 +2116,11 @@
     "ui_label": "Amr Category (Class)",
     "original_name": "AMR Category (Class)"
    },
+   "kind": {
+    "type": "Categorical",
+    "ui_label": "Kind",
+    "original_name": "Kind"
+   },
    "typical_resistance_genes": {
     "type": "Categorical",
     "ui_label": "Typical Resistance Genes",
@@ -2123,6 +2133,7 @@
   "names": {
    "Predicted Phenotype": "predicted_phenotype",
    "AMR Category (Class)": "amr_category__class",
+   "Kind": "kind",
    "Typical Resistance Genes": "typical_resistance_genes"
   }
  },
@@ -5695,6 +5706,7 @@
    "proportion_3",
    "count_4",
    "proportion_4",
+   "count_5",
    "proportion_5"
   ],
   "names": {
@@ -5714,91 +5726,6 @@
    "taxon_5": "taxon_5",
    "count_5": "count_5",
    "proportion_5": "proportion_5"
-  }
- },
- "testing/data/1_test_data_ST22_dummy/test_data_Detailed_Summary_20260307_105756.tsv": {
-  "fields": {
-   "sample_id": {
-    "type": "Int64",
-    "ui_label": "Sample Id",
-    "original_name": "sample_id",
-    "is_entity_id": true
-   },
-   "data": {
-    "type": "String",
-    "ui_label": "Data",
-    "original_name": "Data"
-   },
-   "data_type": {
-    "type": "Categorical",
-    "ui_label": "Data Type",
-    "original_name": "Data Type"
-   },
-   "predicted_phenotype": {
-    "type": "Categorical",
-    "ui_label": "Predicted Phenotype",
-    "original_name": "Predicted Phenotype"
-   },
-   "cge_predicted_phenotype": {
-    "type": "Categorical",
-    "ui_label": "Cge Predicted Phenotype",
-    "original_name": "CGE Predicted Phenotype"
-   },
-   "identity": {
-    "type": "Float64",
-    "ui_label": "%Identity",
-    "original_name": "%Identity"
-   },
-   "overlap": {
-    "type": "Float64",
-    "ui_label": "%Overlap",
-    "original_name": "%Overlap"
-   },
-   "hsp_length_total_length": {
-    "type": "String",
-    "ui_label": "Hsp Length/Total Length",
-    "original_name": "HSP Length/Total Length"
-   },
-   "contig": {
-    "type": "String",
-    "ui_label": "Contig",
-    "original_name": "Contig"
-   },
-   "start": {
-    "type": "Int64",
-    "ui_label": "Start",
-    "original_name": "Start"
-   },
-   "end": {
-    "type": "Int64",
-    "ui_label": "End",
-    "original_name": "End"
-   },
-   "accession": {
-    "type": "String",
-    "ui_label": "Accession",
-    "original_name": "Accession"
-   }
-  },
-  "pk": [
-   "identity",
-   "overlap",
-   "start",
-   "end"
-  ],
-  "names": {
-   "sample_id": "sample_id",
-   "Data": "data",
-   "Data Type": "data_type",
-   "Predicted Phenotype": "predicted_phenotype",
-   "CGE Predicted Phenotype": "cge_predicted_phenotype",
-   "%Identity": "identity",
-   "%Overlap": "overlap",
-   "HSP Length/Total Length": "hsp_length_total_length",
-   "Contig": "contig",
-   "Start": "start",
-   "End": "end",
-   "Accession": "accession"
   }
  },
  "testing/data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv": {
@@ -5932,12 +5859,12 @@
     "original_name": "Locus 1"
    },
    "locus_2": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Locus 2",
     "original_name": "Locus 2"
    },
    "locus_3": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Locus 3",
     "original_name": "Locus 3"
    },
@@ -6022,14 +5949,12 @@
     "original_name": "End"
    },
    "accession": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Accession",
     "original_name": "Accession"
    }
   },
   "pk": [
-   "identity",
-   "overlap",
    "start",
    "end"
   ],
@@ -6264,10 +6189,8 @@
    "n50",
    "total_length",
    "largest_contig",
-   "gc_percent",
-   "mapped",
+   "assembly",
    "n90",
-   "properly_paired",
    "total_length____0_bp",
    "total_length____1000_bp",
    "aun",
@@ -6359,11 +6282,6 @@
     "ui_label": "Accession",
     "original_name": "Accession"
    },
-   "sequence": {
-    "type": "String",
-    "ui_label": "Sequence",
-    "original_name": "Sequence"
-   },
    "cge_notes": {
     "type": "Categorical",
     "ui_label": "Cge Notes",
@@ -6371,8 +6289,6 @@
    }
   },
   "pk": [
-   "identity",
-   "overlap",
    "start",
    "end"
   ],
@@ -6388,7 +6304,6 @@
    "Start": "start",
    "End": "end",
    "Accession": "accession",
-   "Sequence": "sequence",
    "CGE Notes": "cge_notes"
   }
  },
@@ -6411,17 +6326,17 @@
     "original_name": "Detected main taxon"
    },
    "genotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Genotype",
     "original_name": "Genotype"
    },
    "predicted_phenotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Predicted Phenotype",
     "original_name": "Predicted Phenotype"
    },
    "cge_predicted_phenotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Cge Predicted Phenotype",
     "original_name": "CGE Predicted Phenotype"
    },
@@ -6571,6 +6486,11 @@
     "ui_label": "Amr Category (Class)",
     "original_name": "AMR Category (Class)"
    },
+   "kind": {
+    "type": "Categorical",
+    "ui_label": "Kind",
+    "original_name": "Kind"
+   },
    "typical_resistance_genes": {
     "type": "Categorical",
     "ui_label": "Typical Resistance Genes",
@@ -6583,6 +6503,7 @@
   "names": {
    "Predicted Phenotype": "predicted_phenotype",
    "AMR Category (Class)": "amr_category__class",
+   "Kind": "kind",
    "Typical Resistance Genes": "typical_resistance_genes"
   }
  },
@@ -6713,6 +6634,7 @@
    "proportion_3",
    "count_4",
    "proportion_4",
+   "count_5",
    "proportion_5"
   ],
   "names": {
@@ -6865,12 +6787,12 @@
     "original_name": "Locus 1"
    },
    "locus_2": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Locus 2",
     "original_name": "Locus 2"
    },
    "locus_3": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Locus 3",
     "original_name": "Locus 3"
    },
@@ -6955,14 +6877,12 @@
     "original_name": "End"
    },
    "accession": {
-    "type": "String",
+    "type": "Categorical",
     "ui_label": "Accession",
     "original_name": "Accession"
    }
   },
   "pk": [
-   "identity",
-   "overlap",
    "start",
    "end"
   ],
@@ -7265,10 +7185,8 @@
    "n50",
    "total_length",
    "largest_contig",
-   "gc_percent",
-   "mapped",
+   "assembly",
    "n90",
-   "properly_paired",
    "total_length____0_bp",
    "total_length____1000_bp",
    "aun",
@@ -7360,11 +7278,6 @@
     "ui_label": "Accession",
     "original_name": "Accession"
    },
-   "sequence": {
-    "type": "String",
-    "ui_label": "Sequence",
-    "original_name": "Sequence"
-   },
    "cge_notes": {
     "type": "Categorical",
     "ui_label": "Cge Notes",
@@ -7372,8 +7285,6 @@
    }
   },
   "pk": [
-   "identity",
-   "overlap",
    "start",
    "end"
   ],
@@ -7389,7 +7300,6 @@
    "Start": "start",
    "End": "end",
    "Accession": "accession",
-   "Sequence": "sequence",
    "CGE Notes": "cge_notes"
   }
  },
@@ -7412,17 +7322,17 @@
     "original_name": "Detected main taxon"
    },
    "genotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Genotype",
     "original_name": "Genotype"
    },
    "predicted_phenotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Predicted Phenotype",
     "original_name": "Predicted Phenotype"
    },
    "cge_predicted_phenotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Cge Predicted Phenotype",
     "original_name": "CGE Predicted Phenotype"
    },
@@ -7502,17 +7412,17 @@
     "original_name": "Detected main taxon"
    },
    "genotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Genotype",
     "original_name": "Genotype"
    },
    "predicted_phenotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Predicted Phenotype",
     "original_name": "Predicted Phenotype"
    },
    "cge_predicted_phenotype": {
-    "type": "Categorical",
+    "type": "String",
     "ui_label": "Cge Predicted Phenotype",
     "original_name": "CGE Predicted Phenotype"
    },

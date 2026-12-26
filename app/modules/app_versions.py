@@ -1,5 +1,5 @@
 # @deps
-# provides: function:is_release, release_field, function:git_describe, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# provides: function:is_release, release_field, function:git_describe, function:has_no_git_history, function:uv_lock_file, constant:NO_GIT_HISTORY, function:runs_in_container, function:has_uncommitted_changes, constant:UNCOMMITTED_WORDS, constant:APPTAINER_VARIABLES, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
 # consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess), app/modules/program_run.py
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/session_import.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
@@ -25,6 +25,15 @@ from typing import Dict, Mapping, Optional
 from app.modules.program_run import run_group
 
 UNKNOWN = "unknown"
+# PROVISIONAL words (item 465): what an export writes for the commit and the release of a copy of the app that is no release and no git checkout.
+NO_GIT_HISTORY = "not a release, no git history"
+# PROVISIONAL words: added to the commit and the release name of an export when the checkout had changes that the commit does not hold.
+UNCOMMITTED_WORDS = ", with changes in app/, libs/ or config/ that are not in this commit"
+BUILD_FLAVOURS = ("full", "source", "container")      # what `flavour:` of the VERSION.txt of a release build says; the VERSION.txt of bundle_connect.sh says none
+CODE_FOLDERS = ("app", "libs", "config")      # where a change not committed changes what the app does
+# Apptainer (and Singularity, its older name) sets one of these in every container; it sets neither `/.dockerenv` nor `container`. release/container_start.py reads the same two
+# (it cannot import the app, which is not on its path before launch.py; a test holds the two equal).
+APPTAINER_VARIABLES = ("APPTAINER_CONTAINER", "SINGULARITY_CONTAINER")
 # PROVISIONAL: how long `git describe` is waited for; an export records that it could not be read, and never waits without an end.
 GIT_DESCRIBE_SECONDS = 30
 COMPARED = ("app", "polars", "plotnine")       # the keys whose difference refuses a session (D-0961); `git_commit` is recorded, never compared
@@ -53,9 +62,24 @@ def _package_version(package: str) -> str:
         return UNKNOWN
 
 
+def _version_line(key: str) -> Optional[str]:
+    """The value of `key` in the `VERSION.txt` at the root of the app as written, or None when the file or the line is not there."""
+    try:
+        for line in (_ROOT / RELEASE_FILE).read_text(encoding="utf-8").splitlines():
+            name, sep, value = line.partition(":")
+            if sep and name.strip() == key:
+                return value.strip()
+    except (OSError, UnicodeDecodeError):
+        pass
+    return None
+
+
 def is_release() -> bool:
-    """True when `VERSION.txt` is at the root of the app: this is a release, not a checkout, and any git repository around it is not the app's."""
-    return (_ROOT / RELEASE_FILE).exists()
+    """True when `VERSION.txt` at the root of the app is the one of a release build (it names a build flavour): then it stays the release, also when somebody made a git history of their own in the
+    folder, whose commit is not the app's. A `VERSION.txt` without a flavour counts only where there is no `.git`: one left in a checkout would state the commit of older code."""
+    if not (_ROOT / RELEASE_FILE).exists():
+        return False
+    return _version_line("flavour") in BUILD_FLAVOURS or not (_ROOT / ".git").exists()
 
 
 def git_checkout_root() -> Optional[Path]:
@@ -63,17 +87,47 @@ def git_checkout_root() -> Optional[Path]:
     return _ROOT if (_ROOT / ".git").exists() else None
 
 
+def has_no_git_history() -> bool:
+    """True for a copy of the app that is neither a release (no `VERSION.txt`) nor a git checkout (no `.git`): there is no commit and no release name to read, which is no fault (item 465)."""
+    return not is_release() and git_checkout_root() is None
+
+
+def uv_lock_file() -> Path:
+    """The `uv.lock` at the root of the app: the list of the locked libraries. A checkout and every build of a release hold it."""
+    return _ROOT / "uv.lock"
+
+
 def release_field(key: str) -> str:
     """One value of `VERSION.txt` at the root of the app, which the release build writes (`assets/scripts/build_portable_release.py`); `unknown` when the file or the value is not there
-    (a checkout has no such file) or says `nogit` (a release built without git)."""
-    try:
-        for line in (_ROOT / RELEASE_FILE).read_text(encoding="utf-8").splitlines():
-            name, sep, value = line.partition(":")
-            if sep and name.strip() == key:
-                return value.strip() if value.strip() not in ("", "nogit") else UNKNOWN
-    except (OSError, UnicodeDecodeError):
-        pass
-    return UNKNOWN
+    (see `is_release`) or says `nogit` (a release built without git)."""
+    value = _version_line(key) if is_release() else None
+    return UNKNOWN if value in (None, "", "nogit") else value
+
+
+def runs_in_container(env: Mapping) -> bool:
+    """True when the app runs in a container. Our own image says so itself (`flavour: container` of its VERSION.txt), whatever program runs it. The traces of a container program (Docker
+    `/.dockerenv`, Podman and others that set `container`, Apptainer or Singularity) are the second sign, for a zip that somebody runs in a container of their own."""
+    if release_field("flavour") == "container":
+        return True
+    return Path("/.dockerenv").exists() or any(env.get(name) for name in ("container",) + APPTAINER_VARIABLES)
+
+
+def _git_says(folder: Path, *arguments: str) -> str:
+    done = run_group(["git", "--no-optional-locks", *arguments], cwd=str(folder), encoding="utf-8", timeout=GIT_DESCRIBE_SECONDS)
+    done.check_returncode()
+    return done.stdout.strip()
+
+
+def _refuse_another_repository(folder: Path) -> None:
+    """Raise unless `folder` is the top of its own git repository: with an empty or broken `.git`, git walks up and answers for a repository around the folder, which is not the app's."""
+    if not Path(_git_says(folder, "rev-parse", "--show-toplevel")).samefile(folder):
+        raise RuntimeError("git answers for a repository around the folder of the app")
+
+
+def has_uncommitted_changes() -> bool:
+    """True when app/, libs/ or config/ differ from the commit of the checkout: a tracked file changed, or a new file git does not ignore. Raises when git cannot say it. Asked at each export: the files of config/ are read while the app runs."""
+    _refuse_another_repository(_ROOT)
+    return bool(_git_says(_ROOT, "status", "--porcelain", "--untracked-files=normal", "--", *CODE_FOLDERS))
 
 
 @lru_cache(maxsize=1)
@@ -86,6 +140,7 @@ def git_commit() -> str:
     if app_folder is None:
         return UNKNOWN
     try:
+        _refuse_another_repository(app_folder)
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(app_folder), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
         return out or UNKNOWN
     except Exception:       # noqa: BLE001
@@ -94,6 +149,7 @@ def git_commit() -> str:
 
 def git_describe(app_folder: Path) -> str:
     """The release name git gives the checkout `app_folder` (its tag, else the commit), for the export. Raises when git cannot say it in time."""
+    _refuse_another_repository(app_folder)
     done = run_group(["git", "describe", "--tags", "--always"], cwd=str(app_folder), encoding="utf-8", timeout=GIT_DESCRIBE_SECONDS)
     done.check_returncode()
     return done.stdout.strip()

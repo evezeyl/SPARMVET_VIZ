@@ -575,14 +575,16 @@ def test_a_statistic_that_was_not_studied_is_not_counted(monkeypatch):
     assert "stat_bin" in unknown(make(TEN, {"x": "y"}, layer("geom_histogram", bins=5)))
 
 
-def test_a_build_that_fails_is_not_counted(monkeypatch):
+def test_a_build_that_fails_is_not_counted(monkeypatch, caplog):
     from plotnine.layer import layer as plotnine_layer
 
     def broken(self, layout):
         raise RuntimeError("the inside of plotnine changed")
 
     monkeypatch.setattr(plotnine_layer, "compute_position", broken)
-    assert "the inside of plotnine changed" in rows_not_drawn(make(TEN, XY, layer("geom_point"))).why_unknown
+    why = rows_not_drawn(make(TEN, XY, layer("geom_point"))).why_unknown
+    assert "RuntimeError" in why and "the inside of plotnine changed" not in why      # the reason goes into an export
+    assert "the inside of plotnine changed" in caplog.text
 
 
 # every place the count watches, and how a new plotnine could pass it by: the class calls its own method, not the copy's

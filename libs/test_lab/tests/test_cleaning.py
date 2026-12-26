@@ -336,7 +336,7 @@ def test_a_similar_spelling_is_a_suggestion_with_its_risk_and_never_a_group_or_a
     assert (pair.ratio, pair.differ_by_one) == (0.75, True)
     assert pair.first.missing_from == ("a.tsv",) and pair.second.missing_from == ("b.tsv",)
     assert by[("Saab", "Saac")].second.missing_from == ()                                            # Saac is in every file: only Saab can be the misspelling
-    assert "may be two different samples" in similar_sentence(pair) and "a guess" in similar_sentence(pair)
+    assert "may be two different entities" in similar_sentence(pair) and "a guess" in similar_sentence(pair)
     assert f.groups == () and {i.category for i in f.items} == {"similar"}
     assert not {"selected", "chosen", "accepted", "default"} & {x.name for x in dataclasses.fields(cleaning.SimilarPair)}
     assert a.auto.rows == (("Sabb", "1"), ("Saac", "2"))                                             # nothing was changed

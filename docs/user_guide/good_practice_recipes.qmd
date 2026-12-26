@@ -225,9 +225,21 @@ The app cannot block every problem that new data can bring. Thinking about them 
 - **Do not fix the list of categories unless you need it.** When the data hold a category that a written list (`limits`) does not hold, it cannot be shown where it belongs. On an axis the app refuses the plot and names the category. In a legend it is drawn grey like a missing value (colour, fill) or not at all (shape, line type), and the app says so. Without a list the figure follows the data. Write one only for an order or a choice that has a meaning, and say in the guide why.
 - **Leave room for error bars.** A bar of 100 % with an error bar goes past 100. Limits of 0 to 100 then cut the error bar, and the app refuses the plot. Write no upper limit (`limits: [0, null]`), or a limit with room.
 
+## The caption and the remarks of a figure
+
+Two keys of a plot entry hold texts that stand outside the picture, so that the picture itself stays ready for publication.
+
+- `figure_caption` is one text: the caption for a publication.
+- `figure_remarks` is a list of short sentences: how to read the figure (what a colour or an empty place means, what was not tested).
+- Write only sentences that stay true when the data change. Numbers belong on the figure, where they are computed.
+- **Say the minimum or maximum number of observations.** When a figure needs one (for example a line needs a group of two or more), write it in the recipe guide and, where useful, in `figure_remarks`. The app does not choose it for you.
+- A caption or subtitle written in the picture (`plotnine_labs`, `plotnine_ggtitle`) is allowed; BLUEPRINT gives an advice.
+
 ## Write a guide for the reader
 
-The person who reads your figures sees the steps, but not your reasons. Write them in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe guide** (the button **?Recipe** beside it shows the recipe itself). A recipe without a guide works; HOME then says that you wrote none.
+The person who reads your figures sees the steps, but not your reasons, and does not know which uses give a false figure. Write both in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe guide** (the button **?Recipe** beside it shows the recipe itself). A recipe without a guide works; HOME then says that you wrote none.
+
+A guide has two layers in one file. The **quick guide** comes first and must be enough by itself, in at most 600 words. The **details** are optional: everything under the heading `## Details`. HOME shows the quick guide open and the details folded.
 
 <!-- example: not a recipe -->
 ```markdown
@@ -236,24 +248,71 @@ Written for recipe version: 1.8
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
 ## The question this recipe answers
-## The data it expects
-## The steps and places, and what happens there
-## What each figure shows and does not show
+## Do not do
+## Do
+
+**Warning.** Other uses than the ones listed here can give a figure that says something false. Check such a use yourself before you rely on the figure.
+
+## What each figure counts
+## Where to read more
+
+## Details
+### The data it expects
+### The steps and places, and what happens there
+### What each figure shows and does not show
+### What was tried
 ```
 
-- **The first line** names the version of the recipe, exactly as `info.version` writes it. Change it when you have read the guide again after a change of the recipe. HOME tells the reader when the two differ; it does not compare the steps.
-- **The second paragraph** is the same in every guide. Copy it as it is.
-- **The four headings.** The fourth is optional. HOME tells the reader which one is missing or empty.
-- **Say where a filter belongs.** Name the places as the map "Path of the data" names them, and say what a filter there reaches.
-- **Give your reasons, and only real ones.** When a limit has no reason you can give, write "no justification given". Do not make one up.
-- **Test it:** with the guide and the map only, can another person say what the recipe does and where to put a filter?
+| Part | What goes in it | Layer | Needed |
+|---|---|---|---|
+| First line | the version of the recipe, exactly as `info.version` writes it | quick | always |
+| Second paragraph | the same in every guide; copy it as it is | quick | always |
+| The question this recipe answers | the goal; what the recipe is not for; up to 3 lines to read before concluding anything | quick | always |
+| Do not do | before its table: explain the words of the app at their first use (Audit mode steps, where to choose the table, what a box or a tier name means). Then: a mistake and the place where it is one, what goes wrong, what to do instead. Only mistakes you ran; the most common first; at most 10 rows. If you found none, say so | quick | always |
+| Do | the uses the recipe was meant for, with the step to take, for example how to remove a sample. Only steps you ran and checked | quick | always |
+| Warning | the sentence above, the same in every guide | quick | always |
+| What each figure counts | one line per figure: what is counted, out of what | quick | always |
+| Where to read more | what the details hold | quick | when there are details |
+| The data it expects | what the entities are; each file and what one line is; what links them; what a missing line or value means; where example data come from | details | if needed |
+| The steps and places, and what happens there | what is left out or worked out, and why; each limit with its reason, or "no justification given" | details | if needed |
+| What each figure shows and does not show | what is not in the figure; what is easy to misread; a colour tied to a category name, only when the recipe needs one, with its purpose | details | if needed |
+| What was tried | the data you tested with and the steps you ran | details only | if needed |
+
+- **Version.** When you correct the guide, raise `info.version` and change the first line. HOME tells the reader when the two differ; it does not compare the steps.
+- **The 600 words** count the quick guide without its first line. BLUEPRINT advises you when there are more, and when "Do" or "Do not do" is missing. Nothing is refused.
+- **Leave out** of the quick guide: a copy of the list of steps, names of columns the reader never types or chooses, history, names of program files. A number may explain a mistake if you say that it comes from the example data.
+- **Say where a filter belongs.** Name the places as the map "Path of the data" names them.
+- **Give your reasons, and only real ones.** Do not make one up.
 - Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
+
+### Test your recipe before you write "Do" and "Do not do"
+
+1. **Make small example data** that you can count by hand: a sample with no line in one file, a sample with many lines, an empty value, a value exactly at a limit and one just past it, the same line twice.
+2. **For each figure, write one sentence:** what is counted, out of what. Count it yourself before you look.
+3. **Look at each figure with no audit step** and compare it with your count.
+4. **Try steps** in Audit mode. After each one, look at every figure, not only the one you work on.
+
+| Try | Check |
+|---|---|
+| remove one sample at one file table, at one joined table only, at a later table | does n go down by one everywhere? |
+| in pairs, remove a sample in one of the two columns only | is it still there? |
+| remove one value, not the sample | is the sample still in n? |
+| keep only one value | does the figure still mean what its title says? |
+| a condition, with and without "Keep the rows with no value in this column" | who disappears? |
+| a condition on a result or a calculated column | are the shares still shares of all samples? |
+| remove small counts, then look at the empty places | does empty now mean "removed"? |
+| remove everything | what does the figure say? |
+
+5. **First correct the recipe** (count each sample once, take n from a list of the samples, calculate after the table where the user filters) and test again.
+6. **A step that gave the right numbers goes under "Do"; a wrong one goes under "Do not do"**, with a way that you ran and that gave the right number.
+7. **Ask a colleague** to read the quick guide and say why a sample could be missing from a figure.
+8. **Test again** when a step, a table or the kind of data changes.
 
 **Advices of the recipe check.** BLUEPRINT shows you advices about your recipe; users of HOME do not see them. Correct what an advice names, or explain it in the guide, so that the reader of your figures knows it too.
 
 The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
 
-A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line and of the headings may still change.
+A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line, of the headings and of the warning may still change.
 
 ## Not decided yet
 

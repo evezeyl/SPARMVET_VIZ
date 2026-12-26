@@ -96,4 +96,4 @@ def test_a_failure_of_the_line_keeps_the_picture_and_records_the_reason(tmp_path
     report = z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()
     assert "The app could not count the rows that are not drawn in this plot." in report
     run = yaml.safe_load(z.read(next(n for n in z.namelist() if n.endswith("effective_run.yaml"))))
-    assert run["rows_not_counted"] == {"p": "RuntimeError: injected"}
+    assert run["rows_not_counted"] == {"p": "RuntimeError"}

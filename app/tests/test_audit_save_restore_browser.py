@@ -71,8 +71,9 @@ def test_an_added_step_is_saved_and_restored_from_the_session_card_after_a_reloa
     expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
     assert _saves(dev_app.user) == [], "nothing is saved by a trial"
     page.locator(ADD).click()
+    # the line stays some seconds and the page can compute longer than that: it is read BEFORE waiting for the quiet page (as in `browser_view.add_to_pipeline`)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=90_000)
     wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
     expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
     # the save on Add (D-0302): one file, holding the step with its place, its reason and its mark
     saves = _saves(dev_app.user)

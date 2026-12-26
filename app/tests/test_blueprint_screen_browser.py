@@ -180,9 +180,10 @@ def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_sess
     expect(page.locator("#bp-export_box")).to_contain_text("The recipe id stays 1_test_data_ST22_dummy")
     out = tmp_path / "for_home"
     page.fill("#bp-export_home_target", str(out))
-    page.click("#bp-export_home_do")
+    page.click("#bp-export_home_do")      # the whole recipe is run first (items 668, 669): minutes on a loaded computer
+    expect(page.locator("#bp-message_text")).to_contain_text("HOME would open this recipe", timeout=300000)
+    expect(page.locator("#bp-export_run")).to_contain_text("figures drawn")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("HOME would open this recipe", timeout=60000)
     folders = [p for p in out.iterdir() if p.is_dir()]
     assert len(folders) == 1 and folders[0].name.startswith("1_test_data_ST22_dummy_20")
     assert (folders[0] / "1_test_data_ST22_dummy.yaml").is_file()

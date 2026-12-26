@@ -87,3 +87,6 @@ issue-drafts/
 
 # Data Import: a copy that was being written when it stopped
 *.import-tmp
+
+# written by a release build or by assets/scripts/bundle_connect.sh (removed again); never part of the repository
+/VERSION.txt

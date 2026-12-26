@@ -31,11 +31,16 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+import yaml
+
 from datetime import date
 
+from app.blueprint import words
+from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
+from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.form_text import Control, coerce_param, element_control, palette_control, param_control, param_value, parse_list, untouched
+from app.blueprint.form_text import Control, coerce_param, element_control, palette_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
@@ -46,10 +51,12 @@ from app.shared.catalogues import checker_catalogs
 from app.shared.engines import PlotEngines
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import action_names, recipe_branch, recipe_tiers
+from utils.step_texts import HEADING, SENTENCE, TEXT_KEYS
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
+from utils.recipe_guide import guide_name
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
                                delete_field, prefill_input_fields, same_recipe, set_field_format, set_field_scale, set_field_type)
 from utils.recipe_check import actions_at, spec
@@ -61,7 +68,8 @@ from viz_factory.label_pairing import gives_names
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
-KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
+DATA_LEFT_OUT = "This recipe was run completely with example data that is not included."     # offered for the guide, never written (item 696, D-1663)
+KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list", "line_list")
 
 ADVICE_NOTE = "Correct it, or explain it in the guide of the recipe: users of HOME do not see this advice."      # PROVISIONAL words
 STEP_MARK = "#step:"      # ends the key of an Alerts line about one step (item 660)
@@ -166,9 +174,9 @@ def _plural(n: int, one: str, many: str) -> str:
 
 # -- the form values -> the value of a step -------------------------------------------------------------------------------------------------------------------
 
-def build_step(action: str, values: Dict[str, Any], *, comment: str = "", params: Dict[str, dict]) -> dict:
+def build_step(action: str, values: Dict[str, Any], *, comment: str = "", heading: str = "", sentence: str = "", params: Dict[str, dict]) -> dict:
     """The step `{action: ..., <parameter>: ...}` from what the form holds. `params`: the registry entry's parameters (`catalogs['actions'][action]['params']`); `values` maps a
-    parameter to its text or list. A parameter with nothing written is left out; so is an empty comment."""
+    parameter to its text or list. A parameter with nothing written is left out; so is an empty comment, heading or sentence."""
     step: Dict[str, Any] = {"action": action}
     for key, definition in params.items():
         got = coerce_param(definition.get("widget", "string"), bool(definition.get("multi")), values.get(key))
@@ -176,6 +184,9 @@ def build_step(action: str, values: Dict[str, Any], *, comment: str = "", params
             step[key] = got
     if comment and comment.strip():
         step["comment"] = comment.strip()
+    for key, text in ((HEADING, heading), (SENTENCE, sentence)):
+        if text and text.strip():
+            step[key] = text.strip()
     return step
 
 
@@ -184,6 +195,9 @@ def _sha(data: bytes) -> str:
 
 
 # -- the model ----------------------------------------------------------------------------------------------------------------------------------------------
+
+# the keys of a step that are words for the maker or the reader and no argument of its action
+NOTE_KEYS = ("comment",) + TEXT_KEYS
 
 _KIND_WORDS = {KIND_DATA: "a data table", KIND_ADDITIONAL: "additional data", KIND_METADATA: "the metadata"}
 
@@ -218,7 +232,7 @@ class ScreenModel(FormParts):
         self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.catalogs = checker_catalogs()
         self._cache: Dict[str, tuple] = {}
-        self._opened: Optional[tuple] = None      # (stamp, what HOME's opening found): only when the maker asked
+        self._run: Optional[tuple] = None         # (stamp, the report of the complete run): only when the maker asked ("See why", Export for HOME)
 
     # -- reading the draft ---------------------------------------------------------------------------------------------------------------------------------
     def raw(self) -> Optional[dict]:
@@ -228,12 +242,13 @@ class ScreenModel(FormParts):
         return list(self.session.recipe()[1])
 
     def _stamp(self) -> tuple:
-        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, and of every data file the example-data
-        file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder and of its guide, and of every data file the
+        example-data file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
         folder = self.session.recipe_folder
         found = []
+        guide = guide_name(self.session.recipe_id)      # read again from outside (the tab Guide): the list of old sentences follows
         for path in folder.rglob("*"):
-            if path.is_file() and path.suffix in (".yaml", ".yml"):
+            if path.is_file() and (path.suffix in (".yaml", ".yml") or path.name == guide):
                 stat = path.stat()
                 found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
         for entry in DraftTableReader(self.session.recipe_file, self.session.data_folders).entries().values():
@@ -337,28 +352,91 @@ class ScreenModel(FormParts):
     def home_says(self) -> HomeVerdict:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
 
-    def check_opening(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> None:
-        """Run HOME's opening on the draft (tables and figures): HOME does it when it opens a recipe, so it is part of "What HOME would say". Not run when HOME would not get
-        that far (refused, or data it cannot read)."""
+    def missing_data(self) -> Dict[str, str]:
+        """{table: why} for the tables read from a file (data, look-up and metadata) with no usable example data (item 670): nothing listed, or the listed file is
+        refused or not there."""
+        raw = self.raw() or {}
+        tables = [name for section in recipe_tiers.SCHEMA_SECTIONS for name in (raw.get(section) or {})]
+        if raw.get(recipe_tiers.METADATA_SCHEMA) is not None:
+            tables.append(recipe_tiers.METADATA_SCHEMA)
+        entries = DraftTableReader(self.session.recipe_file, self.session.data_folders).entries()
+        out: Dict[str, str] = {}
+        for table in tables:
+            entry = entries.get(table)
+            if entry is None:
+                out[table] = "no data file is listed for it."
+            elif not entry.usable:
+                named = "" if entry.text in entry.problem else f"the listed file '{entry.text}': "
+                out[table] = f"{named}{entry.problem}."
+        return out
+
+    def run_complete(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> RunReport:
+        """Every table built and every figure drawn, as HOME does when it opens a recipe. Run once for one state of the recipe and data (a run stopped by the machine
+        or the app is run again). Not tried when HOME would not get that far: refused, a table with no data, data it cannot read."""
+        self.session.reread()      # another window may have written the draft
+        stamp = self._stamp()
+        if self._run is not None and self._run[0] == stamp and not self._run[1].stopped:
+            return self._run[1]
         verdict = self.home_says()
-        self._opened = None if verdict.refused or verdict.data_problems else (self._stamp(), self.preview_service.opening(progress))
+        missing = self.missing_data()
+        if verdict.refused:
+            report = refused_report("HOME would refuse the recipe.")
+        elif missing:
+            report = no_data_report([RunLine(f"Table {t}: {why}", self._key_of_table(t, 1)) for t, why in missing.items()], test_lab_offered=self.settings.test_lab_offered)
+        else:
+            # the run is made also when HOME's data check finds a fault: the run names the table and the step, which the check's sentence does not
+            report = report_of(self.preview_service.opening(progress), self._key_of_failure)
+            if verdict.data_problems:
+                report = with_data_problems(report, [(p.table or "", RunLine(f"Table {p.table}: {p.text()}" if p.table else p.text(),
+                                                                              self._key_of_table(p.table, 1) if p.table else "")) for p in verdict.data_problems])
+        self._run = (stamp, report)
+        return report
+
+    def run_report(self) -> Optional[RunReport]:
+        """The report of the recipe as it is now; None when it was not run."""
+        return self._run[1] if self._run is not None and self._run[0] == self._stamp() else None
+
+    def _key_of_table(self, table: str, tier: int, ident: Optional[str] = None) -> str:
+        """The tree key of the tier 1 of a table or joined table, or of its named place `ident`."""
+        raw = self.raw() or {}
+        if table in (raw.get("joins") or {}):
+            path: Tuple[Any, ...] = ("joins", table)
+        elif table == recipe_tiers.METADATA_SCHEMA:
+            path = (recipe_tiers.METADATA_SCHEMA,)
+        else:
+            section = next((s for s in recipe_tiers.SCHEMA_SECTIONS if table in (raw.get(s) or {})), "data_schemas")
+            path = (section, table)
+        return self.key_of_path((*path, "tier1") if tier == 1 else (*path, f"tier{tier}", ident))
+
+    def _key_of_failure(self, failure) -> str:
+        if failure.kind == "plot":
+            return self.key_of_path(("analysis_groups", next((g for g, body in ((self.raw() or {}).get("analysis_groups") or {}).items()
+                                                            if failure.ident in ((body or {}).get("plots") or {})), ""), "plots", failure.ident))
+        key = self._key_of_table(failure.target, failure.tier, failure.ident)
+        return f"{key}{STEP_MARK}{failure.step - 1}" if failure.step and key.startswith("tier:") else key
+
+    def check_opening(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> None:
+        """The complete run, asked by "See why"."""
+        self.run_complete(progress)
 
     def opening_words(self) -> Tuple[str, Tuple[str, ...]]:
         """(sentence, one line per problem) about the figures, for "What HOME would say". Words PROVISIONAL."""
         verdict = self.home_says()
-        if verdict.refused or verdict.data_problems:
+        report = self.run_report()
+        if verdict.refused:
             return "The figures were not drawn: HOME would not get that far.", ()
-        if self._opened is None or self._opened[0] != self._stamp():
+        if report is None:
+            if verdict.data_problems or self.missing_data():
+                return "The figures were not drawn: HOME would not get that far.", ()
             return "The figures of the recipe as it is now are not checked. Click 'See why' to close this and again to check them.", ()
-        found = self._opened[1]
-        if found.stopped:
-            return f"The figures could not be checked. {found.stopped}", tuple(found.problems)
-        lines = tuple(found.problems) + tuple(found.warnings)
-        if found.problems:
-            n = len(found.problems)
-            return (f"When HOME opens it, HOME reports {n} problem{'s' if n != 1 else ''} (it opens the recipe all the same). "
-                    "This may be a problem of the data file and not of the recipe: look at the data first."), lines
-        return "Its tables were built and its figures drawn as HOME does when it opens a recipe: no problem.", lines
+        lines = tuple(line.text for line in report.lines)
+        if report.stopped or not report.complete and not report.lines:
+            return report.summary, lines
+        if report.complete:
+            return f"{report.summary} Its tables were built and its figures drawn as HOME does when it opens a recipe: no problem.", lines
+        n = len(lines)
+        return (f"{report.summary} HOME would report {n} problem{'s' if n != 1 else ''}. "
+                "The recipe or the data file can be wrong."), lines
 
     # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
     def _problem_counts(self, severity: str = "error") -> Dict[str, int]:
@@ -710,7 +788,7 @@ class ScreenModel(FormParts):
                         columns = columns or self.columns_for_step(sel, index)
                         known = columns
                 controls[f.key] = param_control(f.widget, f.multi, f.value, f.choices or (), known.names, complete=known.complete)
-            elif f.key == "comment":
+            elif f.key in NOTE_KEYS:
                 text = str(f.value or "")
                 controls[f.key] = Control("textarea" if "\n" in text else "text", text, "text")
         return form, existing, controls
@@ -725,7 +803,7 @@ class ScreenModel(FormParts):
             if key not in got or untouched(control, got[key]):
                 continue
             text = got[key]
-            if key == "comment":
+            if key in NOTE_KEYS:
                 value: Any = str(text or "").strip() or None
             else:
                 value = param_value(control, *widgets[key], text)
@@ -785,6 +863,8 @@ class ScreenModel(FormParts):
             value = got[f.key]
             if control.read == "list":
                 value = parse_list(str(value or ""))
+            elif control.read == "lines":
+                value = parse_lines(str(value or ""))
             elif value is None:
                 value = ""
             out.append((f.key, f.kind, value))
@@ -824,6 +904,8 @@ class ScreenModel(FormParts):
                 return Refused(f"The key {key} is a whole number; '{text}' is not.")
         elif kind == "text_list":
             value = text if isinstance(text, list) else parse_list(str(text))
+        elif kind == "line_list":
+            value = text if isinstance(text, list) else parse_lines(str(text))
         else:
             value = str(text) if text is not None else ""
         path = sel.path + (key,)
@@ -831,7 +913,7 @@ class ScreenModel(FormParts):
         if value == [] and present and required and kind == "text_list":
             edit: Any = SetValue(path, value)                       # a required list that is cleared is "none", not a missing key
             what = f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
-        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice", "bool", "whole_number"):
+        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "line_list", "choice", "bool", "whole_number"):
             return self.remove_key_at(path, f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}", change_shared=change_shared)
         elif present:
             if same_recipe(body.get(key), value):
@@ -945,9 +1027,22 @@ class ScreenModel(FormParts):
         return not_imported_sentence(missing) if missing else ""
 
     # -- a data file for a table ---------------------------------------------------------------------------------------------------------------------------
-    def add_data_file(self, table_id: str, file_name: str, data: bytes) -> Result:
+    def listed_data(self, table_id: str) -> str:
+        """The data file listed for the table in the example-data file as it is now, "" when none."""
+        listing = self.session.example_data_file
+        if not listing.is_file():
+            return ""
+        found = read_example_data(listing, self.session.recipe_id, allowed=tuple(self.session.data_folders))
+        entry = found.entries.get(table_id)
+        return "" if entry is None else entry.text
+
+    def add_data_file(self, table_id: str, file_name: str, data: bytes, drawn: Optional[str] = None) -> Result:
         """Copy an uploaded file into the session (`recipe/data/`, by its SHA-256; a file of that name with other bytes gets another name) and list it for the table in the
-        example-data file. The file is not part of undo: an undo changes the recipe, not the data (said in the words)."""
+        example-data file. The file is not part of undo: an undo changes the recipe, not the data (said in the words). `drawn`: what `listed_data` gave when the upload
+        box was shown; another file listed since (another window) is not replaced."""
+        if drawn is not None and self.listed_data(table_id) != drawn:
+            self.session.reread()
+            return Refused(CHANGED_MEANWHILE)
         raw = self.raw()
         if not isinstance(raw, dict) or table_id not in recipe_tiers.schema_bodies(raw):
             return Refused(f"The recipe has no table {table_id}.")
@@ -1073,13 +1168,17 @@ class ScreenModel(FormParts):
         found.sort(key=lambda f: (f[0] != main, f[0].endswith(".data.yaml"), f[0]))
         return found
 
-    def replace_file(self, name: str, text: str) -> Result:
-        """Replace the text of one file (the recipe text tab, editable only with the flag, design 13). One edit, one undo."""
+    def replace_file(self, name: str, text: str, drawn: Optional[str] = None) -> Result:
+        """Replace the text of one file (the recipe text tab, editable only with the flag, design 13). One edit, one undo. `drawn`: the text of the file as the box
+        showed it; when the file reads otherwise now (another window), nothing is written."""
         if not self.settings.edit_text_enabled:
             return Refused("The recipe text is read-only in this deployment.")
         if name.endswith(".data.yaml"):
             return Refused("The example-data file is changed by uploading a data file, not in the text.")
         old = next((t for n, t in self.files() if n == name), None)
+        if drawn is not None and old != drawn:
+            self.session.reread()
+            return Refused(words.TEXT_CHANGED)
         if old is not None:
             # a text area sends one kind of new line and drops a first one: neither is a change the user made
             sent = text.replace("\r\n", "\n")
@@ -1088,7 +1187,15 @@ class ScreenModel(FormParts):
             text = "\n" + sent if old.startswith("\n") and not sent.startswith("\n") else sent
             if b"\r\n" in (self.session.recipe_folder / name).read_bytes():
                 text = text.replace("\n", "\r\n")
-        return self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+        result = self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+        if isinstance(result, Refused):
+            try:
+                yaml.compose(text, Loader=yaml.SafeLoader)
+            except yaml.MarkedYAMLError as error:
+                at = error.problem_mark
+                if at is not None:
+                    return Refused(f"Line {at.line + 1}, column {at.column + 1}: {error.problem}. The text does not read as YAML. Nothing was changed.")
+        return result
 
     # -- preview -------------------------------------------------------------------------------------------------------------------------------------------
     def place_of(self, sel: Selection, step: Optional[int] = None) -> Optional[Place]:
@@ -1115,8 +1222,8 @@ class ScreenModel(FormParts):
         place = self.place_of(sel)
         return self.preview_service.step_rows(place) if place is not None and sel.kind == "tier" else None
 
-    def draw(self, plot_id: str) -> Union[Drawn, PreviewFailed]:
-        return self.preview_service.draw(plot_id)
+    def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Union[Drawn, PreviewFailed]:
+        return self.preview_service.draw(plot_id, before_draw)
 
     def gives_names(self, plot_id: str) -> bool:
         """True when a scale of the plot or of the plot defaults gives labels or colours by name (item 610): said as not compared when the figure is not drawn."""
@@ -1132,15 +1239,31 @@ class ScreenModel(FormParts):
     def can_redo(self) -> bool:
         return self.session.can_redo()
 
-    def undo(self) -> Result:
+    def history(self) -> int:
+        """How many lines the journal of the draft has: it grows with every change, undo and redo, of any window."""
+        return len(self.session.journal.check())
+
+    def redrawn(self) -> int:
+        """The page is drawn again: the recipe is read again from its files, and `history()` is what the page then shows, so Undo and Redo act on it."""
+        self.session.reread()
+        return self.history()
+
+    def undo(self, drawn: Optional[int] = None) -> Result:
+        """`drawn`: `history()` as the button was shown; a change made since (another window) is not taken back unseen."""
         try:
+            if drawn is not None and drawn != self.history():
+                self.session.reread()
+                return Refused(CHANGED_MEANWHILE)
             line = self.session.undo()
         except EditRefused as error:
             return Refused(error.reason)
         return Done(f"Undone: '{line.get('what', '')}' (from the {line.get('origin', 'form')}).")
 
-    def redo(self) -> Result:
+    def redo(self, drawn: Optional[int] = None) -> Result:
         try:
+            if drawn is not None and drawn != self.history():
+                self.session.reread()
+                return Refused(CHANGED_MEANWHILE)
             line = self.session.redo()
         except EditRefused as error:
             return Refused(error.reason)
@@ -1293,8 +1416,18 @@ class ScreenModel(FormParts):
             text += (" Warning: the recipe would then fail its check (" + " ".join(plan.breaks) + "), and HOME does not open a recipe that fails its check until you fix it.")
         return DeleteQuestion(words, text, True, f"Delete it, let them read {plan.rewire_to}", breaks=plan.breaks)
 
-    def delete_place(self, sel: Selection, *, rewire: bool = False, change_shared: bool = False) -> Result:
-        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the confirmation of the question); never silently."""
+    def delete_drawn(self, sel: Selection) -> Optional[Tuple[str, str]]:
+        """What the delete form of a named place shows: the question and the mark of the place's content. None when there is no question."""
+        question = self.delete_question(sel)
+        return None if question is None else (question.text, mark(value_at(self.raw(), sel.path)))
+
+    def delete_place(self, sel: Selection, *, rewire: bool = False, change_shared: bool = False, drawn: Optional[Tuple[str, str]] = None) -> Result:
+        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the confirmation of the question); never silently.
+        `drawn`: what `delete_drawn` gave when the question was shown; a place or a reader changed since (another window) is not deleted."""
+        if drawn is not None:
+            self.session.reread()
+            if self.delete_drawn(sel) != drawn:
+                return Refused(CHANGED_MEANWHILE)
         if not self.is_named_place(sel):
             return Refused("Only a named T2 or a named T3 can be deleted here: choose one.")
         try:
@@ -1358,15 +1491,39 @@ class ScreenModel(FormParts):
     def export_id_words(self, today: date) -> str:
         return f"The recipe id stays {self.session.recipe_id}; the date {today.isoformat()} is in the folder name."
 
-    def export_for_home(self, target_dir: Union[str, Path], today: date) -> Tuple[bool, str]:
-        """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142). Returns (done, the words for the user); nothing is written when not done."""
-        result = export_for_home(self.session.recipe_file, target_dir, today, check=self.check)
+    def export_data_files(self) -> Tuple[str, ...]:
+        """The names of the data files that an Export for HOME copies (D-1786: they are listed before)."""
+        entries = DraftTableReader(self.session.recipe_file, self.session.data_folders).entries()
+        return tuple(sorted({Path(e.path).name for e in entries.values() if e.usable}))
+
+    def export_for_home(self, target_dir: Union[str, Path], today: date, *, with_data: bool = True,
+                        progress: Optional[Callable[[int, int, int, int], None]] = None) -> Tuple[bool, str]:
+        """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142) and the complete run of the state that is exported built every
+        table and drew every figure (items 669, 670). `with_data` False leaves the data files out (D-1786). Returns (done, the words for the user); nothing is written
+        when not done, also when a file cannot be read or written."""
+        try:
+            return self._export_for_home(target_dir, today, with_data=with_data, progress=progress)
+        except OSError as error:
+            return False, f"Not exported: a file could not be read or written ({error}). Nothing was written."
+
+    def _export_for_home(self, target_dir: Union[str, Path], today: date, *, with_data: bool = True,
+                        progress: Optional[Callable[[int, int, int, int], None]] = None) -> Tuple[bool, str]:
+        report = self.run_complete(progress)
+        if not report.complete and not report.refused:
+            return False, f"Not exported for HOME. {report.summary} Nothing was written. Export session keeps or shares unfinished work."
+        stamp = self._stamp()
+        if self._run is None or self._run[0] != stamp:
+            return False, "Not exported: the recipe or its data changed during the run. Nothing was written. Press Export for HOME again."
+        result = export_for_home(self.session.recipe_file, target_dir, today, check=self.check, with_data=with_data)
         if isinstance(result, ExportRefused):
             return False, result.text + ("" if not result.problems else " " + " ".join(result.problems))
         n_inc = max(0, len([p for p in result.folder.rglob("*") if p.is_file()]) - 1 - len(result.data_files))
         words = (f"HOME would open this recipe. BLUEPRINT wrote the folder {result.folder} with the recipe ({result.id_change.lower()}), "
                  f"{n_inc} included {'file' if n_inc == 1 else 'files'} and {len(result.data_files)} data {'file' if len(result.data_files) == 1 else 'files'}. "
                  "Move them into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME.")
+        if not with_data:
+            words += (" The data files were left out. BLUEPRINT does not change the guide of the recipe: add this sentence to it yourself, in its detailed part, "
+                      f"or, if it has none, where the guide says where to read more: \"{DATA_LEFT_OUT}\"")
         if result.warnings:
             words += " " + " ".join(result.warnings)
         return True, words

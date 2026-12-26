@@ -14,7 +14,7 @@ Pure: no Shiny. Consumed by: app/handlers/export_handlers.py, app/tests/test_exp
 from __future__ import annotations
 
 # @deps
-# provides: function:plot_member_names, function:place_member_names, constant:PLACE_FILE_SUFFIXES, function:place_file_name, function:plot_picture_member, function:plot_picture_error_member, function:bundle_label, function:folder_names, function:plot_file, function:figure_id, function:render_name, constant:LABEL_LIMIT
+# provides: function:plot_member_names, function:place_member_names, constant:PLACE_FILE_SUFFIXES, function:place_file_name, function:plot_picture_member, function:plot_picture_error_member, function:plot_notes_member, function:bundle_label, function:folder_names, function:plot_file, function:figure_id, function:render_name, constant:LABEL_LIMIT
 # consumes: libs/utils/src/utils/portable_names.py (file_stem, unique_name, nfc, ascii_token)
 # consumed_by: app/handlers/export_handlers.py, app/modules/name_budget.py, app/tests/test_export_names.py
 # doc: .claude/knowledge/decision_ledger.md (D-1279, D-1283, D-1286)
@@ -50,9 +50,17 @@ def plot_file(plot_id: str) -> str:
 
 PLOT_PICTURE_FORMATS = ("png", "svg", "pdf")    # the formats of the panel (`export_plot_format`); the longest extension counts
 ERROR_FILE_SUFFIX = "_ERROR.txt"
+NOTES_FILE_SUFFIX = "_notes.txt"
+
+
 def plot_picture_member(plot_id: str, extension: str) -> str:
     """The file name of the picture of a plot, in the `plots/` folder of its table: `<plot>.<extension>`."""
     return f"{plot_file(plot_id)}.{extension}"
+
+
+def plot_notes_member(plot_id: str) -> str:
+    """The file beside the picture of a plot with its caption, remarks and audit steps: `<plot>_notes.txt` (D-1948, D-1964)."""
+    return f"{plot_file(plot_id)}{NOTES_FILE_SUFFIX}"
 
 
 def plot_picture_error_member(plot_id: str) -> str:
@@ -86,7 +94,7 @@ def place_member_names(kind: str, place_id: str) -> list[str]:
 
 def plot_member_names(plot_id: str) -> list[str]:
     """Every file name (one path component, below the folder of a table) that an export writes from a plot id, for every picture format: the longest is what the length rule must count."""
-    names = [plot_picture_error_member(plot_id)]
+    names = [plot_picture_error_member(plot_id), plot_notes_member(plot_id)]
     names.extend(plot_picture_member(plot_id, extension) for extension in PLOT_PICTURE_FORMATS)
     return names
 

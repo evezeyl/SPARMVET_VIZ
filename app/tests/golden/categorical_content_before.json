@@ -690,110 +690,114 @@
 }
 },
 "figshare_integration": {
-"plots": {
-"plot_a_phenotype_bar": {
-"names": [
-"sample_id",
-"host_animal_species",
-"host_animal_common",
-"specimen_source_tissue",
-"final_diagnosis",
-"animal_infection_site_uti",
-"mic_id",
-"breakpoint",
-"predicted_phenotype",
-"gene",
-"gene_type",
-"gene_identifier",
-"gene_name_family",
-"resistance_class"
-],
-"rows": 203146,
-"sha256": "37527eafee37da03ca630f90062e328dc35ef03a204f1e6698006b73e841c7b3"
-},
-"plot_b_genotype_bar": {
-"names": [
-"sample_id",
-"host_animal_species",
-"host_animal_common",
-"specimen_source_tissue",
-"final_diagnosis",
-"animal_infection_site_uti",
-"mic_id",
-"breakpoint",
-"predicted_phenotype",
-"gene",
-"gene_type",
-"gene_identifier",
-"gene_name_family",
-"resistance_class"
-],
-"rows": 203146,
-"sha256": "37527eafee37da03ca630f90062e328dc35ef03a204f1e6698006b73e841c7b3"
-},
-"plot_c_resistance_class": {
-"names": [
-"sample_id",
-"host_animal_species",
-"host_animal_common",
-"specimen_source_tissue",
-"final_diagnosis",
-"animal_infection_site_uti",
-"mic_id",
-"breakpoint",
-"predicted_phenotype",
-"gene",
-"gene_type",
-"gene_identifier",
-"gene_name_family",
-"resistance_class"
-],
-"rows": 203146,
-"sha256": "37527eafee37da03ca630f90062e328dc35ef03a204f1e6698006b73e841c7b3"
-}
-},
 "t1": {
-"figshare_triple_join": {
+"genes_by_sample": {
+"rows": 10839,
 "names": [
 "sample_id",
+"gene",
+"gene_type",
+"gene_identifier",
+"gene_name_family",
+"resistance_class",
+"fg_genotypes_not_in_original_data",
 "host_animal_species",
 "host_animal_common",
 "specimen_source_tissue",
 "final_diagnosis",
 "animal_infection_site_uti",
+"metadata_schema_not_in_original_data"
+],
+"sha256": "103e8dda734644235fa31f86ff4e01e682421f6fda9a23ac405fd2adac03c7f8"
+},
+"tests_by_sample": {
+"rows": 18437,
+"names": [
+"sample_id",
 "mic_id",
 "breakpoint",
-"predicted_phenotype",
-"gene",
-"gene_type",
-"gene_identifier",
-"gene_name_family",
-"resistance_class"
+"test_result",
+"fg_phenotypes_not_in_original_data",
+"host_animal_species",
+"host_animal_common",
+"specimen_source_tissue",
+"final_diagnosis",
+"animal_infection_site_uti",
+"metadata_schema_not_in_original_data"
 ],
-"rows": 203146,
-"sha256": "37527eafee37da03ca630f90062e328dc35ef03a204f1e6698006b73e841c7b3"
+"sha256": "4a0c0e3a051f065e50709ca811ffc0959d85c838d6b35948553aa30c075c17aa"
 }
 },
 "t2": {
-"figshare_triple_join": {
+"results_per_antibiotic": {
+"rows": 55,
 "names": [
-"sample_id",
-"host_animal_species",
-"host_animal_common",
-"specimen_source_tissue",
-"final_diagnosis",
-"animal_infection_site_uti",
 "mic_id",
-"breakpoint",
-"predicted_phenotype",
-"gene",
-"gene_type",
-"gene_identifier",
-"gene_name_family",
-"resistance_class"
+"test_result",
+"tests",
+"antibiotic_n"
 ],
-"rows": 203146,
-"sha256": "37527eafee37da03ca630f90062e328dc35ef03a204f1e6698006b73e841c7b3"
+"sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815"
+},
+"family_by_host": {
+"rows": 211,
+"names": [
+"host_animal_common",
+"hit",
+"samples_of_host",
+"samples_with",
+"percent",
+"shown"
+],
+"sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1"
+},
+"class_by_host": {
+"rows": 108,
+"names": [
+"host_animal_common",
+"hit",
+"samples_of_host",
+"samples_with",
+"percent",
+"shown"
+],
+"sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52"
+}
+},
+"plots": {
+"plot_a_phenotype_bar": {
+"rows": 55,
+"names": [
+"mic_id",
+"test_result",
+"tests",
+"antibiotic_n"
+],
+"sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815"
+},
+"plot_b_genotype_bar": {
+"rows": 211,
+"names": [
+"host_animal_common",
+"hit",
+"samples_of_host",
+"samples_with",
+"percent",
+"shown"
+],
+"sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1"
+},
+"plot_c_resistance_class": {
+"rows": 108,
+"names": [
+"host_animal_common",
+"hit",
+"samples_of_host",
+"samples_with",
+"percent",
+"shown"
+],
+"sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52"
 }
 }
 },

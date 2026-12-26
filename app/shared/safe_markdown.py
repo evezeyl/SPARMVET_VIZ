@@ -1,14 +1,14 @@
 """
 @deps
-provides: function:plain_markdown, function:plain_markdown_html, function:external_links_new_tab
+provides: function:plain_markdown, function:plain_markdown_html, function:external_links_new_tab, function:without_relative_links
 consumes: shiny.ui.markdown, markdown_it, libs/utils/src/utils/word_spans.py
 consumed_by: app/src/render/pipeline_error_renderers.py, app/handlers/home_theater.py, app/handlers/gallery_handlers.py, app/shared/guide_page.py, app/modules/help_registry.py, app/tests/test_safe_markdown.py
 doc: .claude/design/home_guardrails.md (the guardrail on text shown in a page)
 @end_deps
 
 The one place that turns text into page markup. A text of a recipe, a data file, a gallery note or an error message is shown as plain
-formatted text: bold, lists, tables, links and code work; HTML written in the text is switched off and shown as text; a link whose
-scheme is not a web, mail or relative address does not become a link; a picture is never loaded: one named by a web address is
+formatted text: bold, lists, tables, links and code work; HTML written in the text is switched off and shown as text; a link is a link
+only when it is a web address (it opens in a new tab), a mail address or a place in the page, any other is shown as its text; a picture is never loaded: one named by a web address is
 shown as a link, any other shows its alt text. Every `ui.markdown` call of the app goes through this module
 (`app/tests/test_safe_markdown.py` walks the source and fails on a direct call elsewhere).
 """
@@ -22,6 +22,28 @@ from shiny import ui
 from utils.word_spans import word_spans
 
 _WEB_ADDRESS = re.compile(r"^(https?:)?//", re.IGNORECASE)
+# PROVISIONAL. The search for bare web addresses in running text takes a time that grows with the square of the length of one paragraph, so a paragraph (a heading, a table cell) longer than
+# this many characters is drawn without it. A link written as `[words](address)` or `<address>` is a link whatever the length.
+SEARCHED_PARAGRAPH = 5_000
+
+
+def _search_short_texts(state) -> None:
+    """markdown-it's rule that finds bare addresses, run on the texts that are short enough only."""
+    from markdown_it.rules_core import linkify
+
+    every = state.tokens
+    state.tokens = [t for t in every if t.type != "inline" or len(t.content) <= SEARCHED_PARAGRAPH]
+    try:
+        linkify(state)
+    finally:
+        state.tokens = every
+
+
+def _search_at_the_colon(state, silent: bool) -> bool:
+    """markdown-it's inline rule for a bare address with a scheme, in texts that are short enough only."""
+    from markdown_it.rules_inline import linkify
+
+    return False if len(state.src) > SEARCHED_PARAGRAPH else linkify(state, silent)
 
 
 def _alt_text(token) -> str:
@@ -162,6 +184,8 @@ def _make_renderer() -> Callable[..., str]:
 
     parser = MarkdownIt("commonmark", {"linkify": True, "html": False})
     parser.enable(["table", "linkify", "strikethrough"])
+    parser.core.ruler.at("linkify", _search_short_texts)
+    parser.inline.ruler.at("linkify", _search_at_the_colon)
     parser.core.ruler.push("pictures_as_links", _pictures_as_links)
     parser.inline.ruler.at("backticks", _backticks)
     parser.add_render_rule("code_inline", _code_inline)
@@ -175,12 +199,18 @@ def _make_renderer() -> Callable[..., str]:
     return lambda text, mark=None: parser.render(text, {"mark": mark})
 
 
-_RENDER = _make_renderer()
+_MARKUP = _make_renderer()
+
+
+def _render(source: str, mark: Optional[Tuple[int, str]]) -> str:
+    """The markup of a text with the rule for its links: what every formatted text of the app is drawn with."""
+    return without_relative_links(external_links_new_tab(_MARKUP(source, mark)))
+
 
 
 def plain_markdown(text: str, *, mark: Optional[Tuple[int, str]] = None) -> ui.HTML:
     """Markdown to page markup with raw HTML switched off (the only call of `ui.markdown` in the app). `mark`: (line, word), see `_mark_line`."""
-    return ui.markdown(str(text), render_func=lambda source: _RENDER(source, mark))
+    return ui.markdown(str(text), render_func=lambda source: _render(source, mark))
 
 
 def plain_markdown_html(text: str, *, mark: Optional[Tuple[int, str]] = None) -> str:
@@ -188,8 +218,20 @@ def plain_markdown_html(text: str, *, mark: Optional[Tuple[int, str]] = None) ->
     return str(plain_markdown(text, mark=mark))
 
 
+_ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
 _A_OPEN = re.compile(r"<a\b([^>]*)>", re.IGNORECASE)
-_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:https?:)?//""", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
+# one attribute of a tag with its value; read one after the other, so that what a value says (a title) is never taken for an attribute
+_ATTRIBUTE = re.compile(r"""\s*([^\s"'=<>/]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))?""")
+_WEB = re.compile(r"(?:https?:)?//", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
+_KEPT = re.compile(r"(?:https?:)?//|#|mailto:", re.IGNORECASE)
+
+
+def _href(attributes: str) -> Optional[str]:
+    """The address of a link, from the attributes of its tag; None when it has none."""
+    for name, value in _ATTRIBUTE.findall(attributes):
+        if name.lower() == "href":
+            return value.strip("\"'").strip()
+    return None
 
 
 def external_links_new_tab(html: str) -> str:
@@ -201,9 +243,19 @@ def external_links_new_tab(html: str) -> str:
 
     def _fix(m: "re.Match[str]") -> str:
         attrs = m.group(1)
-        if not _HREF.search(attrs):
+        if not _WEB.match(_href(attrs) or ""):
             return m.group(0)
-        attrs = re.sub(r"""\s(target|rel)\s*=\s*("[^"]*"|'[^']*'|\S+)""", "", attrs, flags=re.IGNORECASE)
+        attrs = "".join(a.group(0) for a in _ATTRIBUTE.finditer(attrs) if a.group(1).lower() not in ("target", "rel"))
         return f'<a{attrs} target="_blank" rel="noopener noreferrer">'
 
     return _A_OPEN.sub(_fix, html)
+
+
+def without_relative_links(html: str) -> str:
+    """A link that is not a web address, a mail address or a place in the page leads nowhere in the app (a text is shown in a page, it is not a folder of files), and a click would leave the page:
+    it is shown as its text, with no link."""
+    def _fix(m: "re.Match[str]") -> str:
+        address = _href(m.group(1))
+        return m.group(0) if address is None or _KEPT.match(address) else m.group(2)
+
+    return _ANCHOR.sub(_fix, html)

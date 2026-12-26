@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
-KIND_CHOICES = {"data": "A data table", "metadata": "The metadata (one row per sample)", "additional": "Additional data (a look-up table)"}      # the keys are the kinds of `scaffold`
+KIND_CHOICES = {"data": "A data table", "metadata": "The metadata (one row per entity)", "additional": "Additional data (a look-up table)"}      # the keys are the kinds of `scaffold`
 NEW_RECIPE_ASKS = "For each file, say its table id, the column that holds the id of each row, and the kind of table. \"Preview\" shows the first rows and the proposed type of each column. The joins come later."
 PREVIEW_BUTTON = "Preview the data"
 NO_JOIN_YET = "The recipe is made with these tables only. You add the joins afterwards, in the open recipe, with \"New join\"."
@@ -78,6 +78,7 @@ COLUMN_CHOICE = "A column"
 COLUMN_NOT_CHOSEN = "Choose..."
 HOW_A_COLUMN_IS_USED = {"name": "", "formula": "in a formula", "pattern": "by a column pattern", "all": "the step takes every column", "key": "join key", "figure": "drawn", "label": "display name", "written": "written again"}
 OLD_TITLE = "These texts still say what the recipe no longer has"
+OLD_COMPARED = "Compared with the last {n} changes (of {total}); what only an older state of the recipe said is not listed."
 OLD_EXPLAIN = "The recipe was changed. Read each text: change it, or say that it is right. Nothing is changed for you."
 OLD_SAYS = "says {word}"
 OLD_NOT_SEARCHED = "Not searched: a one-digit number in the guide, and a name or category that still stands somewhere else in the recipe."
@@ -90,11 +91,26 @@ GUIDE_CHANGED = "The recipe changed since you last checked the guide."
 GUIDE_CHECKED = "I checked it"
 # the tab "Guide" (item 634; PROVISIONAL)
 GUIDE_TAB = "Guide"
-GUIDE_HOW = "Read only. The guide is written outside the app. The app finds it by its name, {name}, in the folder of the recipe file."
-GUIDE_COPY = "This is the copy this draft holds, made when the recipe was imported. A change made to the original file later is not shown here."
-GUIDE_ADD = ("This draft has no guide. To give the recipe one, write a text file named {name}, put it in the folder of the recipe file you import, and import the recipe. "
-             "The name follows the recipe file: a recipe saved under another name needs a guide of that name.")
+GUIDE_HOW = "Read only here. The guide is written outside the app. The app finds it by its name, {name}, in the folder of the recipe file."
+GUIDE_COPY = "This is the copy this draft holds. After you change the guide file, press \"Read the guide again\". The file is {file}."
+GUIDE_NO_ORIGIN = "This is the copy this draft holds, and it cannot be read again: {why}"
+NO_ORIGIN_SESSION = "this draft came from a session file, which records no place on this computer."
+NO_ORIGIN_HERE = "this draft records no recipe file on this computer that it was imported from."
+GUIDE_AGAIN = "Read the guide again"
+GUIDE_READ = "The guide was read again from {file}."
+GUIDE_SAME = "Nothing changed: {file} reads as the copy of this draft."
+GUIDE_GONE = "There is no guide file {file} any more."
+GUIDE_GONE_NONE = "There is no guide file {file}."
+GUIDE_PROBLEM = "The guide was not read again. {problem}"
+GUIDE_KEPT = "The draft keeps its copy."
+# a draft without a guide (the one who writes the recipe is told what to write, not to ask an author)
+GUIDE_WRITE = ("This recipe has no guide yet. To write one, make a text file named {name}. Its first line is \"{version} {label}\", then comes the sentence \"{first}\", "
+               "then the quick guide, in this order (each heading after ##): {parts}. Only if necessary, add details: the heading \"{more}\" that says what they hold, "
+               "then the heading \"{details}\" with the details under it.")
+GUIDE_PUT = "Put it beside the recipe file, as {file}, then press \"Read the guide again\"."
+GUIDE_PUT_IMPORT = "Put it in the folder of the recipe file you import, and import the recipe. The name follows the recipe file."
 GUIDE_AS_HOME = "What a user of this recipe reads in HOME:"
+GUIDE_ADVICE = "Advice for the writer of the guide (nothing is refused): {advice}"
 GUIDE_AT = "Framed below: line {line} of the guide, which still says {word}."
 GUIDE_AT_GONE = "That sentence is no longer in the list, so nothing is framed."
 GUIDE_UNREAD = "The places and steps of the recipe cannot be listed, and its version not compared: the recipe does not read as it is now."
@@ -102,3 +118,7 @@ OLD_UNREADABLE = "The list of texts that may be old cannot be made: {why}"
 
 # item 610: the figure could not be drawn, so the names a scale is given were not held against the values (PROVISIONAL)
 NAMES_NOT_COMPARED = "The names given to labels or colours were not compared with the data: the figure was not drawn from its data."
+
+# "Apply this text" when the file changed since the box was drawn (PROVISIONAL)
+TEXT_CHANGED = "This file was changed meanwhile. Nothing was changed. What you typed is still in the box: copy what you need, then press \"Show the file as it is now\"."
+TEXT_RELOAD = "Show the file as it is now (drops what you typed)"

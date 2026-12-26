@@ -48,7 +48,7 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
     manager.delete_all_sessions()
     msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[RECIPE]))
     step = make_audit_step("filter_row", {"column": "host_animal_common", "op": "in", "value": ["cat"], "dtype": "String", "na": "remove"}, REASON,
-                           place="T1:figshare_triple_join")
+                           place="T1:tests_by_sample")
     sid = seed_register(manager, RECIPE, real_files(RECIPE), label="figshare seeded", steps=[step], kept=real_files(RECIPE))
 
     lines = META.read_text().splitlines(keepends=True)
@@ -129,7 +129,9 @@ def test_a_metadata_upload_of_the_demo_recipe_is_an_update_of_the_same_session(p
     manager.delete_all_sessions()
     lines = DEMO_META.read_text().splitlines(keepends=True)
     update = tmp_path / "demo_metadata_v2.tsv"
-    update.write_text(lines[0] + lines[1].replace("Broiler", "Layer") + "".join(lines[2:]))
+    changed_row = lines[1].replace("\tLayer\t", "\tBroiler\t")
+    assert changed_row != lines[1]   # the same file again is refused as identical metadata, not taken as an update
+    update.write_text(lines[0] + changed_row + "".join(lines[2:]))
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
         (before,) = [r["session_id"] for r in registers_of_recipe(manager.root, DEMO)]

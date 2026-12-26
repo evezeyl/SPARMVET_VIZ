@@ -349,12 +349,13 @@ def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate
 class JoinParts:
     """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (as written, an audit step included), the ingredient ids in the order
     written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
-    what it checked; a reader that assembles several prefixes asks for one each time)."""
+    what it checked; a reader that assembles several prefixes asks for one each time). `new_assembler(so_far)` starts from `so_far`, the table an earlier
+    stretch of the steps gave, in the place of the base; the right tables stay the ingredients."""
     engine: Any
     steps: list
     ingredient_ids: list
     assembler: Any
-    new_assembler: Callable[[], Any]
+    new_assembler: Callable[..., Any]
 
 
 def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict) -> JoinParts:
@@ -377,7 +378,12 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
 
     # A step that names an ingredient the join does not hold fails in the assembler; no step is skipped.
     assembler = engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id)
-    return JoinParts(engine, steps, ingredient_ids, assembler, lambda: engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id))
+
+    def new_assembler(so_far=None):
+        tables = assembly_ingredients if so_far is None else {"the steps before": so_far, **assembly_ingredients}
+        return engine.assembler(tables, recipe_id=recipe_id, join_id=collection_id)
+
+    return JoinParts(engine, steps, ingredient_ids, assembler, new_assembler)
 
 
 def _place_body(raw: dict, place_id: str, tier: str, what: str) -> tuple[str, dict]:
@@ -617,16 +623,19 @@ def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "rel
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame, *, warnings_to: Optional[list] = None,
-              name_advices_to: Optional[list] = None):
+              name_advices_to: Optional[list] = None, before_draw: Optional[Callable] = None):
     """Draw the plot `plot_id` of the recipe `raw` from its table `lf` and return the figure; the plot engine's own error when it cannot be drawn.
 
     The one path of a draw: the recipe the plot engine draws from is `utils.plot_render_recipe` (the plot entry with the `plot_defaults` of the recipe), the
     plot is made by `viz_factory.render` (the plot engine the recipe names, `app.shared.engines.PlotEngines`), and the checked draw (`draw_checked`) turns every
     failure of a plot into the one error form that names the plot and the layer. The caller owns the figure and closes it. `warnings_to`: a list that gets
     the warnings of this draw (`plot_warnings`), for a screen that shows them.
-    `name_advices_to`: the same for the comparison of the names of labels and colours with the data (`plot_name_advices`), which only the recipe maker's screen asks."""
+    `name_advices_to`: the same for the comparison of the names of labels and colours with the data (`plot_name_advices`), which only the recipe maker's screen asks.
+    `before_draw(plot)`: called once between building the plot and drawing it, for a screen that says what is about to be drawn."""
     from viz_factory.checked_plot import draw_checked, plot_name_advices, plot_warnings
     plot = viz_factory.render(lf, plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]), plot_id)
+    if before_draw is not None:
+        before_draw(plot)
     figure = draw_checked(plot, plot_id)
     if warnings_to is not None:
         warnings_to.extend(plot_warnings(plot))

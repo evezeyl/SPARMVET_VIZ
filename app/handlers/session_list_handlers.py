@@ -17,27 +17,18 @@ new session" is not saved. PROVISIONAL: every sentence, the placement (above the
 """
 from __future__ import annotations
 
-import json
 
 from shiny import reactive, render, ui
 
 from app.modules.example_data_use import can_replace, has_example_data
 from app.modules import session_choice as sc
-from app.modules.session_choice import nothing_loaded_words
+from app.modules.session_choice import CHOICE_ID, CONTINUE, NEW, choice_js, nothing_loaded_words
 from utils.errors import SPARMVET_Error
 from app.shared.notices import make_notifier
 from app.modules.recipe_start import recipe_choice
 
 LIST_ID = "session_list_ui"
-CHOICE_ID = "session_list_choice"
-CONTINUE = "continue"
-NEW = "new"
 DATA_IMPORT_PANEL = "Data Import"      # the value of the Data Import panel of HOME's left accordion
-
-
-def choice_js(recipe_id: str, action: str, session_id: str = "") -> str:
-    return (f"Shiny.setInputValue('{CHOICE_ID}', {{recipe: {json.dumps(recipe_id)}, session: {json.dumps(session_id)}, action: '{action}', at: Date.now()}}, "
-            "{priority: 'event'});")
 
 
 def list_ui(recipe_id: str, rows: list, not_openable: int, new_words: str | None, several: bool = False):

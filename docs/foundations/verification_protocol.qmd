@@ -13,7 +13,7 @@ Before writing core logic, the Developer MUST:
 1. **Implementation:** Write the logic in the source files.
 2. **CLI-First Testing:** 
     - All test scripts (e.g., `debug_wrangler.py`) MUST use `argparse` for manual execution.
-    - Execution Command: `python test_script.py --data path/to/data.tsv --data-analysis-recipe path/to/config.yaml`.
+    - Execution Command: `./.venv/bin/python libs/transformer/tests/debug_wrangler.py --data-analysis-recipe libs/transformer/tests/data/polars_cast_data_analysis_recipe.yaml --output tmpAI/cast.tsv`.
     - The script must have sensible defaults but allow full manual overrides for all arguments.
 3. **Evidence Generation (agent scratch — `tmpAI/`):** agent-internal debug runs are not yet user-review evidence, so they are written to `tmpAI/` first, never directly to `tmp/` (`rules_verification_testing.md` §6).
     - **For Data:**

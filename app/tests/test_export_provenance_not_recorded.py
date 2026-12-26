@@ -223,7 +223,7 @@ def test_an_app_folder_that_is_not_a_git_checkout_takes_no_name_from_a_repositor
     monkeypatch.setattr(app_versions, "_ROOT", outer / "app")
     monkeypatch.chdir(outer)
     prov = _prov()
-    assert prov["release_version"] == NOT_RECORDED and "the release version (git describe)" in _details(prov)
+    assert prov["release_version"] == app_versions.NO_GIT_HISTORY == prov["git_commit"]
 
 
 def test_a_copy_of_the_app_inside_another_repository_never_takes_its_commit(tmp_path, monkeypatch):
@@ -237,5 +237,5 @@ def test_a_copy_of_the_app_inside_another_repository_never_takes_its_commit(tmp_
         prov = _prov()
     finally:
         app_versions.git_commit.cache_clear()
-    assert prov["git_commit"] == app_versions.UNKNOWN
-    assert "the git commit of the app" in _details(prov)
+    assert prov["git_commit"] == prov["release_version"] == app_versions.NO_GIT_HISTORY
+    assert not [d for d in _details(prov) if "commit" in d or "release" in d]

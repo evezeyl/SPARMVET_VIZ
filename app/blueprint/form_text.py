@@ -10,7 +10,7 @@ For a changed control, the texts below can say every value:
 - a list, a mapping or another value that a plain box cannot hold is shown as YAML and read as YAML.
 
 # @deps
-# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text, function:coerce_param, function:param_value
+# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_lines, function:parse_text, function:coerce_param, function:param_value
 # consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain), libs/utils/src/utils/step_values.py (float_text)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/form_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_round_trip.py
 # @end_deps
@@ -109,6 +109,11 @@ def format_list(items: Sequence[Any]) -> str:
     return ", ".join(_format_item(str(i)) for i in items)
 
 
+def parse_lines(text: str) -> List[str]:
+    """One item per line (the sentences of `figure_remarks`); an empty line is no item."""
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
 def parse_list(text: str) -> List[str]:
     out: List[str] = []
     decoder = json.JSONDecoder()
@@ -194,6 +199,10 @@ def element_control(kind: str, value: Any, options: Sequence[Any] = ()) -> Optio
         if value is not None and not isinstance(value, list):
             return None
         return _text(format_list(value or []), "list")
+    if kind == "line_list":   # one sentence per line: a comma belongs to the sentence
+        if value is not None and not (isinstance(value, list) and all(isinstance(item, str) and "\n" not in item for item in value)):
+            return None
+        return Control("textarea", "\n".join(value or []), "lines")
     if isinstance(value, (list, dict)):
         return None
     if kind == "bool":
