@@ -59,3 +59,13 @@ def test_the_documentation_is_published_by_the_institutes_repository_only():
     jobs = _load("docs-pages.yml")["jobs"]
     assert jobs["build"]["if"] == f"github.repository == '{INSTITUTE}'"
     assert jobs["deploy"]["needs"] == "build" and "if" not in jobs["deploy"]      # skipped together with build
+
+
+def test_the_readme_sends_to_the_institute_for_documentation_and_releases():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    links = re.findall(r"\]\((https://[^)]+)\)|<(https://[^>]+)>", readme)
+    links = [a or b for a, b in links]
+    assert SITE in links and SITE + "deployment/portable_release.html" in links
+    assert f"https://github.com/{INSTITUTE}/releases" in links
+    assert "https://github.com/evezeyl/SPARMVET_VIZ/releases" not in links
+    assert "evezeyl.github.io" not in " ".join(links)

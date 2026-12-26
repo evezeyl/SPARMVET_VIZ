@@ -11,18 +11,21 @@ SPARMVET (SP-Analytical AMR Visualization Engine) is a modular, declarative fram
 
 ## Documentation and install
 
-- **Read the documentation online, before installing:** <https://evezeyl.github.io/SPARMVET_VIZ/> (use the app, deployments, the developer guides).
-- **Install the app to test it (no developer tools needed):** [install page for testers](https://evezeyl.github.io/SPARMVET_VIZ/deployment/portable_release.html) (source: [docs/deployment/portable_release.qmd](./docs/deployment/portable_release.qmd)). The zip files are on the [GitHub releases page](https://github.com/evezeyl/SPARMVET_VIZ/releases).
+- **Read the documentation online, before installing:** <https://norwegianveterinaryinstitute.github.io/SPARMVET_VIZ/> (use the app, deployments, the developer guides).
+- **Install the app to test it (no developer tools needed):** [install page for testers](https://norwegianveterinaryinstitute.github.io/SPARMVET_VIZ/deployment/portable_release.html) (source: [docs/deployment/portable_release.qmd](./docs/deployment/portable_release.qmd)). The zip files are on the [releases page](https://github.com/NorwegianVeterinaryInstitute/SPARMVET_VIZ/releases).
+- **Where releases are:** releases are made at the institute's repository, `NorwegianVeterinaryInstitute/SPARMVET_VIZ`. The `main` branch of the development repository, `evezeyl/SPARMVET_VIZ`, follows ongoing development and is not a release.
 - **What is in the download (and why it is large):** the test zip and the container image contain everything the app needs (its own Python and libraries, Quarto with Pandoc, LaTeX, a headless Chromium for the diagram of the PDF and Word reports, the documentation and the examples), so nothing else has to be installed and no dependency can be missing; the register below lists each part with its version and licence.
 - **What the app depends on** (Python packages, Quarto, LaTeX, the Python runtime, ...; what each is for, its version, where it is pinned, how each build provides it): [register of dependencies](./docs/deployment/dependencies.qmd). The full zip works with no internet; the uv way needs the internet at the install and at the first start (without internet use the full zip).
 - The same documentation is also inside the app (the "Full Documentation" link) and inside every release zip.
 
-### For maintainers: turn on the online documentation (one time)
+### For maintainers: the online documentation
 
-The workflow `.github/workflows/docs-pages.yml` renders the book `docs/` (`quarto render docs --no-execute`) and publishes it with GitHub Pages at every push to `main` (the release line), or when started by hand from the Actions tab. Before the first run, the owner sets the source once: repository **Settings > Pages > Build and deployment > Source: GitHub Actions**. The same setting with the GitHub CLI:
+The workflow `.github/workflows/docs-pages.yml` renders the book `docs/` (`quarto render docs --no-execute`) and publishes it with GitHub Pages at every push to `main`, or when started by hand from the Actions tab. It does so **only in the institute's repository**: the file is the same in both repositories and holds the condition itself. The site the development repository published before (`https://evezeyl.github.io/SPARMVET_VIZ/`) stays as it was last published and is no longer updated; its owner can take it down under Settings > Pages.
+
+The one-time setting of the publishing repository is **Settings > Pages > Build and deployment > Source: GitHub Actions**. The same setting with the GitHub CLI:
 
 ```bash
-gh api -X POST repos/evezeyl/SPARMVET_VIZ/pages -f build_type=workflow
+gh api -X POST repos/NorwegianVeterinaryInstitute/SPARMVET_VIZ/pages -f build_type=workflow
 ```
 
 (If Pages already exists, use `-X PUT` instead of `-X POST`.) Until this is done, the workflow's deploy step fails and the link above gives a 404.
