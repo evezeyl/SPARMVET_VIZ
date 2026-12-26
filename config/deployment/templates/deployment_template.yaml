@@ -92,12 +92,36 @@ session_import:
   max_unpacked_mb: 2048
 
 # ─── Limits of a plot that depend on the computer (optional, key names PROVISIONAL) ───
-# plot_limits.density_rows: the most rows in ONE group of a density, a violin or a sina plot (default 50000; missing values are not counted).
-#   Every row is held in the memory with every point of the curve: 50000 rows take about 1.5 GB for a moment, 100000 rows more than 2 GB.
-#   A plot with a larger group is refused with a message that names the group, its rows and this key; no row is left out.
-#   Raise it only when the computer has the memory for it; lower it on a small one.
+# A plot above a limit is refused with a message that names the plot, the number and the key. No row is left out and no width is chosen for the user.
+# The values below are the defaults; write only the keys you change. Raise one only when the computer has the memory and the time for it (the deployment
+# guide says how much a plot at each limit takes); lower it on a small computer or with many users.
+# plot_limits.density_rows: the most rows in ONE group of a density, a violin or a sina plot (missing values are not counted).
+# plot_limits.trend_line_rows: the most rows in ONE group of a curved trend line (loess or lowess); a straight line (method: lm) has no such limit.
+# plot_limits.raster_cells: the most cells of a raster (plotnine_geom_raster), over all panels.
+# plot_limits.bins: the most bins of one group along one axis (histogram, frequency line, dotplot).
+# plot_limits.bins_in_all: the most bins over all groups, panels and layers of a plot.
+# plot_limits.sorting_bins: the most bins that only sort rows (sina, summary of bins).
+# plot_limits.grid_cells: the most cells of bins in two directions.
+# plot_limits.axis_breaks: the most breaks of a date axis or legend (date_breaks, date_minor_breaks).
 # plot_limits:
 #   density_rows: 50000
+#   trend_line_rows: 10000
+#   raster_cells: 10000000
+#   bins: 50000
+#   bins_in_all: 200000
+#   sorting_bins: 20000000
+#   grid_cells: 2000000
+#   axis_breaks: 10000
+
+# ─── Limits on the size of a data file and of one step (optional, key names PROVISIONAL) ───
+# size_limits.max_data_file_mb: the largest data file the app reads, in megabytes (default 200): an uploaded table, metadata file, TEST_LAB file or a file
+#   for a new BLUEPRINT recipe; for a workbook also what it unpacks to. A larger file is refused with a sentence that names it, before it is read.
+# size_limits.max_step_rows: also the most lines a Parquet data file may hold; and the most lines ONE step of a recipe may make from fewer (a join, a completion of combinations, an explode, an unpivot, a
+#   sample with replacement; default 10000000). The step is refused before it makes them, with the tables and the key.
+#   A larger number needs more memory; when the memory runs out the app stops for every user.
+# size_limits:
+#   max_data_file_mb: 200
+#   max_step_rows: 10000000
 
 # ─── IRIDA block (required only when deployment_type: irida) ──────────────────
 # NEVER put the OAuth2 token here — inject it via SPARMVET_IRIDA_TOKEN env var.

@@ -4,7 +4,7 @@
 
 # @deps
 # provides: class:BlueprintSettings (test_lab_offered: the deployment offers Test Lab), class:ScreenHooks
-# consumes: app/shared/gate.py (NameCheck), app/shared/engines.py (PlotEngines)
+# consumes: app/shared/gate.py (NameCheck), app/shared/engines.py (PlotEngines), libs/blueprint_arch/src/blueprint_arch/draft_session.py (IMPORT_LIMITS)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_screen_model.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 1.6, 6.1, 13)
 # @end_deps
@@ -15,8 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from blueprint_arch.draft_session import IMPORT_LIMITS
+
 from app.shared.engines import PlotEngines
 from app.shared.gate import NameCheck
+
+UPLOAD_ZIP_BYTES = IMPORT_LIMITS.max_zip_bytes      # the largest zip BLUEPRINT's own import takes: the upload check of the app lets that through
 
 
 @dataclass(frozen=True)

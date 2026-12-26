@@ -33,6 +33,7 @@ from typing import Any, Optional
 
 from shiny import module, reactive, render, ui
 
+from app.shared.file_check import size_refusal
 from app.testlab import words
 from app.testlab import first_lines
 from app.testlab.choices import choices_of
@@ -230,6 +231,10 @@ def testlab_server(input, output, session, settings: TestLabSettings):
         problems += [words.same_name_in_one_pick(n) for n in twice]
         for f, name in zip(given, names):
             if name in twice:
+                continue
+            too_large = size_refusal(f["datapath"], name)
+            if too_large:
+                problems.append(too_large)
                 continue
             try:
                 there = name in {x.name for x in model.files}

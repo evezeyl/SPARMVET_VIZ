@@ -8,7 +8,7 @@ PROVISIONAL (the owner's own example of 2026-11-26, one line to change): "rows w
 # @deps
 # provides: function:value_text, function:no_value_words
 # consumes: libs/utils/src/utils/na_choice.py
-# consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/lineage_handlers.py, app/modules/t3_audit_engine.py
+# consumed_by: libs/utils/src/utils/step_words.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/lineage_handlers.py, app/modules/t3_audit_engine.py
 # doc: .claude/design/spaces/HOME.md section 6
 # @end_deps
 """
@@ -29,8 +29,11 @@ def value_text(value: Any) -> str:
     return str(value)
 
 
-def no_value_words(na: str, column: str) -> str:
+def no_value_words(na: str, column: str | None = None, *, among: str | None = None) -> str:
     """What the choice `na` does to the rows with no value in `column`, in plain words: "rows with no year records are removed" or "rows with no year records are kept".
-    `na` is "keep" or "remove" (anything else is refused, never guessed: `na_of`)."""
+    `na` is "keep" or "remove" (anything else is refused, never guessed: `na_of`). A step that looks at several columns and takes a row when any of them
+    has no value names them with `among` ("the columns a, b"); with neither name it looks at every column."""
     fate = "kept" if na_of({"na": na}) == "keep" else "removed"
+    if column is None:
+        return f"rows with no record in at least one {'column' if among is None else f'of {among}'} are {fate}"
     return f"rows with no {column} records are {fate}"

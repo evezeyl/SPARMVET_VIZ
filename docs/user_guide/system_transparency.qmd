@@ -73,11 +73,13 @@ Two small choices above the plot area say what you look at. The first (the mode,
 
 Each panel states what it shows and when two tables are identical (for example "T3 = T1" or "T3 = T2: &lt;name&gt;"). With a table picked from the Tables list, a choice that table does not have is shown as its T1 and labelled T1. In Audit mode an audit step is written at a place: the T1 of a table, a named T2 or a named T3. Never a figure. T1 and T2 then show the audited table where a step changes it; Source is always the file as read.
 
-### The guide of the recipe (the button "?Recipe")
+### The recipe and its guide (the buttons "?Recipe" and "?Recipe guide")
 
 A filter you add comes after everything the recipe already did. The guide of the recipe tells you what that is, in the words of its author.
 
-- The button **?Recipe** is at the top of the left panel, above **Info**, in Exploration and in Audit mode. It opens the guide in the right panel. **Open larger** shows it in a wide window, **Close** closes it.
+- The two buttons are at the top of the left panel, above **Info**, in Exploration and in Audit mode, while a recipe is chosen. When the left panel is folded they are at the top of the middle of the page.
+- **?Recipe** shows the recipe itself to read, with the files it includes written in their places (comment lines of the files are not kept). It is the copy your session runs, not a newer file, and it cannot be changed here. It does not hold the steps you add in Audit mode: those are in the Pipeline Audit panel and, in an export, in `audit_steps.yaml`.
+- **?Recipe guide** opens the guide. Each button opens its page in the right panel (a window over the page in a setup without one). **Open larger** shows it in a wide window, **Close** closes it.
 - Under the author's text you find **The places and steps, read from the recipe**. The app reads this list from the recipe itself. When the text and the list disagree, the list is what runs.
 - The guide describes the recipe, not the audit steps you add. You choose those steps, and you are responsible for them.
 - The app tells you when a recipe has no guide, and when the guide names no version or another version than the recipe. It refuses nothing. It cannot check that what the author wrote is true.

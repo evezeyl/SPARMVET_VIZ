@@ -2,8 +2,8 @@
 """A plot that would show something the data does not say is refused and named.
 
 # @deps
-# provides: class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, plotnine
+# provides: function:brewer_type, function:groups_without_a_colour, class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, libs/utils/src/utils/weight_use.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
 # @end_deps
@@ -16,6 +16,7 @@ plotnine draws these plots without an error, and the picture is false:
 - a shape that a statistic calculates (a boxplot, a smooth line, a mean) when the limits of an axis leave rows out: plotnine calculates it without them, and the
   numbers it shows are not the numbers of the data;
 - an area, a tile, an error bar or another shape with a size that the limits cut or leave out: a hole, or nothing at all, is drawn in its place;
+- a column written as colour or fill that no layer would show, or that only some shapes of a layer would show (they read as missing values);
 - pieces stacked on an axis that does not keep lengths (a logarithm): two pieces of the same value are not drawn with the same length;
 - a trend line that ignores a mapped weight: the figure looks as if large weights count more, and they do not (`utils.smooth_weight`, the rule
   that the recipe check shares). The straight line, which plotnine draws without its weight when no formula is written, is given its formula
@@ -36,12 +37,15 @@ transformation of its scale; a bar that was whole and has no edge after the limi
 from __future__ import annotations
 
 import datetime
+import importlib
+import warnings
 from typing import Iterator, Optional
 
 import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.weight_use import ignored_weights
 from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
 
 from viz_factory.axis_limits import OneEnd, in_words, without_a_place
@@ -71,6 +75,64 @@ MARKS = {"geom_tile": "tile", "geom_raster": "cell", "geom_rect": "rectangle", "
 
 class FalsePlot(Refused):
     """The plot can be drawn, and would show something the data does not say."""
+
+
+COLOUR_ROLES = ("color", "fill")   # aes() writes `colour` as `color`
+
+
+def _groups_holding(data: pd.DataFrame, role: str) -> set:
+    """(panel, group) of the shapes that hold at least one value of the colour or the fill. A table with no row has no group."""
+    if role not in data or "group" not in data:
+        return set()
+    held = data[data[role].notna()]
+    return set(zip(held["PANEL"], held["group"]))
+
+
+def _holds_text(column: pd.Series) -> bool:
+    """A column that splits the rows into shapes of its own; a number or a date does not."""
+    return not (pd.api.types.is_numeric_dtype(column) or pd.api.types.is_datetime64_any_dtype(column)) or pd.api.types.is_bool_dtype(column)
+
+
+def _only_takes_it_out(role: str) -> str:
+    return f"take {role} out of the mapping of the plot"
+
+
+def _lost_shape_words(lay, role: str, text: bool) -> tuple:
+    """Only a remedy that works for this figure is named (a column that is also an axis cannot be turned into a text)."""
+    column, grouped = lay.mapping.get(role), lay.mapping.get("group") is not None
+    why = ("group is written in the mapping, so the rows of one shape can hold different values of it" if text and grouped else
+           "it holds numbers, and a number does not split the rows into shapes" if not text else
+           "one shape of this layer is made from rows with different values of it")
+    elsewhere = any(value == column for key, value in lay.mapping.items() if key not in (*COLOUR_ROLES, "group"))
+    ways = []
+    if text and grouped:
+        ways.append("take group out of the mapping of the plot")
+    elif not text and not grouped and not elsewhere:
+        ways.append(f"write as {role} a column of texts (a polars_cast step makes one from the numbers: each value then has shapes of its own)")
+    ways.append(_only_takes_it_out(role))
+    return (f"the column '{column}' is the {role} of the plot, and {why}: a shape of this layer would be drawn without its colour, as if the value "
+            "were missing", ", or ".join(ways))
+
+
+def _ribbon_takes(lay, role: str, other: str) -> bool:
+    """One ribbon (an area too) has one colour. A ribbon whose values are not at hand here is taken as one that would refuse."""
+    if other in lay.geom.aes_params:   # the layer sets it itself: the mapping does not reach it
+        return True
+    return role in lay.data and "group" in lay.data and bool((lay.data.groupby(["PANEL", "group"])[role].nunique() <= 1).all())
+
+
+def _no_such_colour_words(lay, layers, role: str, had: set) -> tuple:
+    """A layer without a fill (or a colour). The other of the two is named only where it would be drawn."""
+    from plotnine import geom_raster, geom_ribbon
+    column, other = lay.mapping.get(role), "color" if role == "fill" else "fill"
+    works = (other not in lay.mapping and (other in lay.geom.DEFAULT_AES or other in lay.geom.REQUIRED_AES)
+             and _groups_holding(lay.data, role) >= had)   # the statistic keeps the column
+    if works:   # the other name reaches every layer of the plot
+        works = all(_ribbon_takes(each, role, other) for each in layers if isinstance(each.geom, geom_ribbon))
+    if works and isinstance(lay.geom, geom_raster):
+        works = not _holds_text(lay.data[role])
+    fix = f"write {other} in the place of {role}, or {_only_takes_it_out(role)}" if works else _only_takes_it_out(role)
+    return f"the column '{column}' is the {role} of the plot, and this layer has no {role}: nothing would show it", fix
 
 
 def _present(column: pd.Series) -> np.ndarray:
@@ -162,6 +224,77 @@ def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> list:
         said.append(f"{int(empty.sum()):,} of {len(df):,} rows have no weight in '{column}': the loess line is fitted without them and is drawn only over "
                     "the x values of the other rows. The other layers of the plot still show these rows.")
     return said
+
+
+def brewer_type(name) -> Optional[str]:
+    """The kind of a ColorBrewer palette ('seq', 'qual' or 'div'), None for a name that is none: plotnine finds a name only with its kind."""
+    from mizani.palettes import brewer_pal
+    for kind in ("seq", "qual", "div"):
+        try:
+            brewer_pal(kind, name)
+        except (AttributeError, KeyError, ValueError):   # mizani says AttributeError for a name of another kind
+            continue
+        return kind
+    return None
+
+
+def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_name) -> list:
+    """What to tell when a colour scale with a fixed number of colours (a ColorBrewer palette, a list of colours) has fewer than the column has
+    groups: plotnine gives the groups after the last colour one grey, without a word to the user. PROVISIONAL words. A list that names its values
+    (`{a: red}`) is not judged here."""
+    from plotnine.scales.scale_discrete import scale_discrete
+    said = []
+    for scale in scales:
+        if not isinstance(scale, scale_discrete) or "identity" in type(scale).__name__:
+            continue
+        for ae in ("fill", "color", "colour"):
+            column = mapping.get(ae)
+            if ae.replace("colour", "color") not in scale.aesthetics or column not in df.columns:
+                continue
+            values = df[column]
+            if isinstance(scale.limits, (list, tuple)):
+                groups = sum(value is not None for value in scale.limits)
+            elif not scale.drop and isinstance(values.dtype, pd.CategoricalDtype):
+                groups = len(values.cat.categories)
+            else:
+                groups = values.nunique()
+            with warnings.catch_warnings():   # plotnine's own warning goes to the console only; ours says it to the user
+                warnings.simplefilter("ignore")
+                try:
+                    colours = scale.palette(groups)
+                except Exception:   # noqa: BLE001 - a setting plotnine cannot use: it is refused when the plot is drawn, which names it
+                    continue
+            if isinstance(colours, dict):
+                continue
+            have = sum(colour is not None for colour in list(colours)[:groups])
+            if have >= groups:
+                continue
+            what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {ae} scale"
+            without = scale.na_value
+            drawn = "are not visible" if without is None or str(without).lower() == "none" else (
+                "are drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without))
+                + "), so colour does not tell them apart")
+            said.append(f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {groups} groups. Groups with no colour of "
+                        f"their own: {groups - have}. They {drawn}.")
+    return said
+
+
+def install_weight_copies() -> None:
+    """Densities and violins with a weight that is not a whole number: plotnine hands statsmodels a read-only view of the column, and statsmodels
+    divides it in place ("output array is read-only"). The library gets an array of its own; the numbers are not changed otherwise."""
+    # the modules: `plotnine.stats` holds the classes of the same names
+    stat_density = importlib.import_module("plotnine.stats.stat_density")
+    stat_ydensity = importlib.import_module("plotnine.stats.stat_ydensity")
+    original = stat_density.compute_density
+    if getattr(original, "_copies_weight", False):
+        return
+
+    def compute_density(x, weight, range, params):   # noqa: A002 - plotnine's own parameter names
+        return original(x, None if weight is None else np.array(weight, dtype=float), range, params)
+
+    compute_density._copies_weight = True
+    stat_density.compute_density = compute_density
+    stat_ydensity.compute_density = compute_density
 
 
 def weigh_the_trend_line(lay) -> None:
@@ -363,7 +496,8 @@ def _instead_of_a_stack(lay, several_rows: bool, from_0: bool) -> str:
     """What draws the same numbers: an area cannot be drawn side by side, and a number that a statistic makes is in no column for a point or a line."""
     given = not _calculates(lay, "y")
     ways = [] if from_0 or not _is_bar(lay) else ["draw them side by side (`position: dodge` in the layer)"]
-    ways += [] if not given else ["draw points"] if _is_bar(lay) else ["draw a line for each group (plotnine_geom_line)"]
+    line = "draw a line for each group (plotnine_geom_line" + (", with `color` in the place of `fill`)" if lay.mapping.get("fill") is not None else ")")
+    ways += [] if not given else ["draw points"] if _is_bar(lay) else [line]
     first = "" if not several_rows or not given else ". For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place"
     return ", ".join([*ways, f"or {_PLAIN}" if ways else _PLAIN]) + first
 
@@ -397,11 +531,17 @@ class Watch:
         self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
         self.placed: dict = {}   # layer index -> the position columns of a layer with bars or another shape, on their axes and before any limit
         self.ends: dict = {}     # layer index -> the ends of each bar or shape, before the limits
+        self.coloured: dict = {}   # layer index -> {color or fill: the shapes that hold a value of it before the statistic}
+        self.texts: set = set()    # (layer index, color or fill) that holds texts
 
     # --- a weight that a trend line would ignore, or cannot be fitted with
     @staticmethod
     def ignored_weight(layers) -> None:
         from plotnine import stat_quantile
+        weighted = [(index, lay) for index, lay in enumerate(layers) if lay.mapping.get("weight") is not None]
+        for found, what, fix in ignored_weights([type(lay.stat).__name__.split("_", 1)[1] for _, lay in weighted],
+                                                weighted[0][1].mapping["weight"] if weighted else None):
+            raise FalsePlot(what, fix, layer_index=weighted[found][0])
         for index, lay in enumerate(layers):
             column = lay.mapping.get("weight")
             if isinstance(lay.stat, stat_quantile) and column is not None:
@@ -452,6 +592,9 @@ class Watch:
 
     def transform(self, layers, scales, transform) -> None:
         before = [{ae: lay.data[ae].copy() for _, ae in _continuous(scales, lay.data)} for lay in layers]
+        self.coloured = {index: {role: _groups_holding(lay.data, role) for role in COLOUR_ROLES if role in lay.mapping}
+                         for index, lay in enumerate(layers)}
+        self.texts = {(index, role) for index, lay in enumerate(layers) for role in COLOUR_ROLES if role in lay.data and _holds_text(lay.data[role])}
         transform()
         for index, (lay, columns) in enumerate(zip(layers, before)):
             found = _NoPlace(index, lay)
@@ -472,6 +615,37 @@ class Watch:
                     raise FalsePlot(f"{endless.sum():,} of {len(lay.data):,} values that the statistic calculates for {ae} are 0 or infinite, and "
                                     f"{_place(_name_of(scale._trans), ae)} has no place for them",
                                     _PLAIN if ae == "y" and _pieces(lay, _numbers(scale._trans.inverse(_numbers(lay.data["y"])))) is not None else _other_axis(ae), layer_index=index)
+        self.lost_colour(layers)
+
+    # --- a column written as colour or fill that the figure would not show (FOR_EVE item 559)
+    def lost_colour(self, layers) -> None:
+        """Judged from what the statistic left in each layer. A layer that loses the colour of all its shapes is fine when another layer shows it (points under
+        one trend line); shapes of which only some lose it are not: they are read as missing values."""
+        from plotnine import geom_blank, geom_smooth
+        for role in COLOUR_ROLES:
+            shown, lost = False, None
+            for index, lay in enumerate(layers):
+                had = self.coloured.get(index, {}).get(role)
+                if not had or isinstance(lay.geom, geom_blank) or not len(lay.data):
+                    continue
+                column = lay.mapping.get(role)
+                bandless = role == "fill" and isinstance(lay.geom, geom_smooth) and not lay.stat.params.get("se")   # only the band takes the fill
+                if bandless or (role not in lay.geom.DEFAULT_AES and role not in lay.geom.REQUIRED_AES):
+                    lost = lost or (index, _no_such_colour_words(lay, layers, role, had))
+                    continue
+                if role in lay.stat.DEFAULT_AES and role not in lay.mapping._calculated:   # plotnine puts its own count in the column's place
+                    raise FalsePlot(f"this layer colours by a count or a density of rows that it calculates itself, and the legend would name it '{column}'",
+                                    f"take {role} out of the mapping of the plot", layer_index=index)
+                held = _groups_holding(lay.data, role)
+                missing = had if role not in lay.data else (set(zip(lay.data["PANEL"], lay.data["group"])) & had) - held
+                if not missing:
+                    shown = True
+                elif held:
+                    raise FalsePlot(*_lost_shape_words(lay, role, (index, role) in self.texts), layer_index=index)
+                else:
+                    lost = lost or (index, _lost_shape_words(lay, role, (index, role) in self.texts))
+            if lost and not shown:
+                raise FalsePlot(*lost[1], layer_index=lost[0])
 
     def coordinates(self, plot) -> None:
         """`coord_trans` transforms the finished picture, the start of every bar at 0 included: one value without a place empties the whole panel."""
@@ -554,10 +728,10 @@ class Watch:
             for loss in _Loss.of_each_axis(lay, _BAR_EDGES, before, after, holds, int(holds.sum()), layout):
                 self._refuse_bars(loss, "bar", "plotnine does not draw a bar that is not wholly inside: it would read as 0")
 
-    def _zoom(self, axis: str) -> str:
+    def _zoom(self, axis: str, reversed_axis: bool) -> str:
         """The zoom that the coordinate of THIS plot can do; a second coordinate would take its place, and turn a flipped plot back. '' when it has none."""
         from plotnine import coord_fixed, coord_flip, coord_trans
-        ends, coordinate = f"`{axis}lim`", self.coordinate
+        ends, coordinate = f"`{axis}lim`" + (" written from high to low" if reversed_axis else ""), self.coordinate
         if isinstance(coordinate, coord_trans):   # plotnine 0.15.4 shows another part of the axis, or none, when the coordinate or the scale transforms it or holds dates
             return ""
         if isinstance(coordinate, coord_flip):
@@ -574,7 +748,7 @@ class Watch:
         if not loss.numbers:
             fix = f"name every category in the limits of {axis}, or take them out of the recipe"
         else:
-            zoom = self._zoom(axis) if zoom_does else ""
+            zoom = self._zoom(axis, loss.is_reversed()) if zoom_does else ""
             fix = (f"write `{loss.free_end()}` as the limits of {axis}: that end of the axis then follows the data" if loss.by_rounding and loss.free_end()
                    else f"take the limits of {axis} out of the recipe, so that the axis follows the data") + (f". {zoom}{zoom_does}" if zoom else "")
         return fix + (_FILTER if filter_step and not loss.by_rounding and loss.count < loss.of else "")   # all of them are cut (a bar that starts at 0): no filter helps
@@ -640,6 +814,13 @@ class _Loss:
         past = np.maximum(low - self._all(), self._all() - high)
         return bool(len(past)) and bool((past < 1e-9 * (high - low)).all())
 
+    def is_reversed(self) -> bool:
+        """The axis runs from the high end to the low end: the two numbers of a zoom are then written in that order (`utils.axis_zoom`)."""
+        if not self.numbers:
+            return False
+        ends = self.scale.inverse(np.asarray(sorted(self.scale.final_limits)))
+        return bool(ends[0] > ends[-1])
+
     def free_end(self) -> Optional[str]:
         """`[0, null]`: the limits of the recipe with a free end where the values are; None when they are past both. No key: a scale writes `limits`, plotnine_lims the axis."""
         below, above = self._sides()
@@ -654,8 +835,9 @@ class _Loss:
     def where(self, named: bool = True, brackets: bool = True) -> str:
         """'v' (at 12): the column and the place of what is lost, in the numbers of the table: the user can write limits that hold them."""
         if self.by_rounding:
-            seen = {None: f"at {_written(self.scale.inverse(self._all())[0])}: " + ("the pieces of a stack add up to a little more than the limit, by rounding"
-                                                                                  if self.axis == "y" and _stacks(self.lay, next(iter(self.outside.values())).index) else "past the limit by rounding only")}
+            seen = {None: f"at {_written(self.scale.inverse(self._all())[0])}: " + ("the pieces of a stack add up to a little more than the limit"
+                                                                                  if self.axis == "y" and _stacks(self.lay, next(iter(self.outside.values())).index) else "past the limit by very little")
+                    + ", more than the app counts as rounding"}
         elif named:
             seen = {ae: _seen(self.scale, values) for ae, values in self.outside.items()}
         else:

@@ -61,7 +61,7 @@ def test_every_figure_is_named_and_the_canaries_by_their_group(guide, raw):
 def test_every_limit_of_the_recipe_is_in_the_guide_with_its_reason_or_the_words_that_none_is_given(guide, raw):
     steps = "\n".join(s for p in rg.outline_of(raw) for s, _ in p.steps)
     for in_recipe, in_guide in [("pl.col('identity') > 90", "identity is above 90"), ("pl.col('overlap') > 80", "overlap is above 80"), ("pl.col('categories_per_sample') >= 3", "from **3 categories**"),
-                                ("year between 2023, 2025", "**2023 to 2025**"), ("pl.col('year') < 2024", "Early before 2024"), ("1.96", "z = 1.96"), ("== 'Susceptible'", "`Susceptible` counts 0")]:
+                                ("year is between 2023 and 2025 (both ends included)", "**2023 to 2025**"), ("pl.col('year') < 2024", "Early before 2024"), ("1.96", "z = 1.96"), ("== 'Susceptible'", "`Susceptible` counts 0")]:
         assert in_recipe in steps and in_guide in guide, (in_recipe, in_guide)
         line = next(ln for ln in guide.splitlines() if in_guide in ln)
         assert "no justification given" in line or "doi 10.1111" in line, line

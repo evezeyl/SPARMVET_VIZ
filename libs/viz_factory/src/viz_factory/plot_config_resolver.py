@@ -133,45 +133,30 @@ FACET_SETTINGS = ("step_facet_scales", "step_facet_space", "step_facet_margins",
 
 
 def _layer_dedup_key(layer: dict) -> tuple | None:
-    """Return the (kind, target) key of a layer, or None for a layer that no other layer can replace (geom, stat, partial theme).
+    """Return the key of what plotnine keeps ONE of (a complete theme, a coord, a facet, the scale of one aesthetic), or None
+    for a layer that plotnine combines with the others (geoms, stats, theme settings, element_*, labs, annotate, lims, guides,
+    positions).
 
-    A higher tier of the cascade replaces the layers of the same key of a lower tier. Inside one tier only the keys of
-    `_replaces_within_a_tier` replace; the other layers all stay.
+    A later layer of the same key replaces an earlier one, inside one list and between the tiers of the cascade alike, which is
+    what plotnine does with `+`.
     """
     name = layer.get("name", "")
     if not name:
         return None
     family = component_family(name)
-    # Geoms and stats accumulate
-    if family in ("geom", "stat"):
-        return None
-    # element_text and element_blank are the two states of the text of one target, so they share the key
-    if name in _TEXT_ELEMENTS:
-        target = layer.get("params", {}).get("target", "")
-        return ("element_text", target)
-    # Named layer families (single instance per plot)
     if family == "theme":
-        # A complete theme replaces a complete theme (one slot, the later wins). A partial theme setting is added to the theme
-        # (no slot): `theme_legend_position` after `theme_minimal` used to replace it, and the picture lost the minimal theme.
+        # A partial theme setting is added to the theme (no slot): `theme_legend_position` after `theme_minimal` used to replace
+        # it, and the picture lost the minimal theme.
         return None if is_partial_theme(name) else ("theme", None)
     if family == "coord":
         return ("coord", None)
-    if name in FACET_SETTINGS:
-        # These change a setting of the facet written before them; they are not a facet, so they must not replace it.
-        return (name, None)
     if family == "facet":
-        return ("facet", None)
+        # the settings of a facet change the facet written before them; they are not a facet, so they must not replace it
+        return None if name in FACET_SETTINGS else ("facet", None)
     if family == "scale":
         # one scale per aesthetic: the later one replaces the earlier (`color` and `colour` are one aesthetic)
         return ("scale_" + scale_aesthetic(name), None)
-    # Everything else: the exact name
-    return (name, None)
-
-
-def _replaces_within_a_tier(layer: dict) -> bool:
-    """True when a later layer of this key replaces an earlier one of the SAME list: a complete theme, a coord, a facet and a
-    scale of one aesthetic (plotnine keeps one of each). Every other layer accumulates."""
-    return (_layer_dedup_key(layer) or (None,))[0] in ("theme", "coord", "facet") or is_family(layer.get("name", ""), "scale")
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -315,22 +300,16 @@ def _named_guides_keep_settings(layer: dict) -> list[dict]:
 def _dedupe_layers(layers: list[dict]) -> list[dict]:
     """The layers that are drawn, in order.
 
-    `layers` is in tier order (L1 to L5), each with `_tier` (a list without it counts as one tier). For each key the highest
-    tier that writes it wins over the lower ones. Inside that tier the LAST layer wins only for the keys of
-    `_replaces_within_a_tier`; all other layers stay. Layers without a key (geom, stat, partial theme) all stay.
+    `layers` is in the order they are applied (L1 to L5). Of the layers of one key of `_layer_dedup_key` the last one stays; all
+    layers without a key stay, and plotnine combines them.
     """
     last: dict[tuple, int] = {}
     for i, layer in enumerate(layers):
         key = _layer_dedup_key(layer)
         if key is not None:
             last[key] = i
-
-    kept = []
-    for i, layer in enumerate(layers):
-        key = _layer_dedup_key(layer)
-        if key is None or (layer.get("_tier") == layers[last[key]].get("_tier")
-                           and (not _replaces_within_a_tier(layer) or i == last[key])):
-            kept.append(layer)
+    kept = [layer for i, layer in enumerate(layers)
+            if (key := _layer_dedup_key(layer)) is None or i == last[key]]
     # plotnine drops what was set before when a complete theme is added, so a theme setting written first (a partial theme or an
     # element_*) would be lost: the complete theme goes before the first of them.
     complete = next((i for i, layer in enumerate(kept) if _layer_dedup_key(layer) == ("theme", None)), None)
@@ -786,11 +765,13 @@ def resolve_plot_config(
         # `_layer_no` is the position in the author's list, so an error names the layer the author wrote
         all_layers.append({**layer, "_tier": "L4", "_layer_no": number})
 
-    # facet_by flat key → inject facet_wrap if no explicit facet_ layer in spec
+    # facet_by flat key → inject facet_wrap if no explicit facet layer in spec; it goes before the first facet setting, which
+    # changes the facet written before it (a setting is not a facet)
     if spec.get("facet_by") and not any(
-        is_family(l.get("name", ""), "facet") for l in spec.get("layers", [])
+        is_family(l.get("name", ""), "facet") and l.get("name") not in FACET_SETTINGS for l in spec.get("layers", [])
     ):
-        all_layers.append({
+        at = next((i for i, l in enumerate(all_layers) if l.get("name") in FACET_SETTINGS), len(all_layers))
+        all_layers.insert(at, {
             "name": "plotnine_facet_wrap",
             "params": {"facets": f"~{spec['facet_by']}"},
             "_tier": "L4",

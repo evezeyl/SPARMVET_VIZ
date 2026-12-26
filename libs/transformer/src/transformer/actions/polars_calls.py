@@ -27,10 +27,11 @@ from typing import Any, Callable, Dict
 
 import polars as pl
 
+from transformer import step_rows
 from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
 from utils.fix_text import split_fix
-from utils.formula_check import YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
 from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
@@ -323,6 +324,10 @@ def _frame(action, method, description, example, rules=None, args=None):
     def run(lf, spec, target):
         kwargs = _kwargs(spec, target, action)
         pos = [kwargs.pop(name) for name in positional if name in kwargs]
+        if method == "explode":
+            lf = step_rows.guard_explode(lf, pos[0])
+        elif method == "unpivot":
+            lf = step_rows.guard_unpivot(lf, kwargs.get("on"), kwargs.get("index"))
         if method in ("select", "drop"):             # Polars takes the columns as *args; the recipe gives one list
             return getattr(lf, method)(*pos[0], **kwargs)
         return getattr(lf, method)(*pos, **kwargs)
@@ -370,6 +375,7 @@ def _join_action(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
         raise TransformationError("polars_join needs the resolved right table (__right_df__)", tip="The assembler resolves `right_ingredient`")
     kwargs = _kwargs(clean, pl.LazyFrame.join, "polars_join")
     kwargs.pop("other", None)
+    lf = step_rows.guard_join(lf, right, kwargs, spec.get("__left_id__"), spec.get("right_ingredient"))
     return lf.join(right, **kwargs)
 
 
@@ -409,7 +415,12 @@ register_action("polars_group_by", ui_schema=_group_by_schema())(_group_by_actio
 
 def _eager(action, method, description, example, rules=None):
     def run(lf, spec, target):
-        return getattr(lf.collect(), method)(**_kwargs(spec, target, action))
+        kwargs = _kwargs(spec, target, action)
+        if method == "sample" and kwargs.get("with_replacement"):
+            table = lf.collect()
+            step_rows.check_sample(table.height, kwargs.get("n"), kwargs.get("fraction"))
+            return table.sample(**kwargs)
+        return getattr(lf.collect(), method)(**kwargs)
     return _define(action, EAGER, ("DataFrame", method), run, description, example, rules)
 
 
@@ -464,6 +475,8 @@ def _expr(action, path, description, example, rules=None):
             kwargs["dtype"] = _dtype(kwargs["dtype"])
         columns = spec["columns"]
         if action == "polars_cast":
+            if "strict" in spec and spec["strict"] is not True:
+                raise TransformationError(f"step polars_cast: strict is not true: {LOOSE_CHANGE_WHAT}", tip=f"Suggestion: {LOOSE_CHANGE_FIX}")
             if spec.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(columns)
                 raise TransformationError(f"step polars_cast: {what}", tip=f"Suggestion: {fix}")
@@ -483,8 +496,8 @@ def _expr(action, path, description, example, rules=None):
     return _define(action, EXPR, tuple(path), run, description, example, rules)
 
 
-_expr("polars_cast", ["Expr", "cast"], "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).",
-      "- action: polars_cast\n  columns: [year]\n  dtype: Int64\n  strict: true")
+_expr("polars_cast", ["Expr", "cast"], "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.",
+      "- action: polars_cast\n  columns: [year]\n  dtype: Int64")
 _expr("polars_fill_null", ["Expr", "fill_null"], "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both.",
       "- action: polars_fill_null\n  columns: [country]\n  value: Unknown", rules=[{"one_of": ["value", "strategy"]}])
 _expr("polars_fill_nan", ["Expr", "fill_nan"], "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan).",

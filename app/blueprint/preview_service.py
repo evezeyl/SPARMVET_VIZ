@@ -5,7 +5,8 @@ WHAT IT SHOWS. A place is the tier 1 of a table or a join, a named T2 or a named
 the join or the named place; a named place is found by its own id, one name space, D-1463). A plot draws the place its `from:` names (`place_of_plot`). `step` None is the table after the last step of the tier, `step` k the table after its
 first k steps (0: before the first step). `preview(place)` gives the first rows of that table, its row count and its columns (`Preview`), or the plain error of
 the first step that fails, with the table after the step before it (`PreviewFailed`). `step_rows(place)` gives the rows after each step of the tier (only when the
-screen asks: only what is on screen is computed). `draw(plot_id)` draws the plot from its table (`Drawn`, the caller closes the figure).
+screen asks: only what is on screen is computed). `draw(plot_id)` draws the plot from its table (`Drawn`, the caller closes the figure). `opening()` runs HOME's opening on the draft
+(`app/shared/opening_build.py`: every table, every plot drawn once), for "What HOME would say".
 
 ONE BUILD (D-1137). Every table is built by the parts of `app/shared/build.py` that HOME's orchestrator calls: `ingredient_parts` (the read as HOME reads it: the
 declared types, the full read check, the completion of the ids; the engine and the steps of tier 1), `join_parts` and its assembler, `tier2_parts`, `tier3_parts`
@@ -33,8 +34,8 @@ about 45 ms, and the store is the one HOME uses; `.claude/design/spaces/BLUEPRIN
 Consumed by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py (the screen, slice S18, is next). If deleted: BLUEPRINT has no preview.
 
 # @deps
-# provides: class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, constant:HEAD_ROWS
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
+# provides: method:PreviewService.opening, class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, constant:HEAD_ROWS
+# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
 # consumed_by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 4, slice S13), .claude/knowledge/decision_ledger.md (D-1137, D-1144, D-0009, D-0068, D-0176, D-0968), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -53,10 +54,11 @@ import polars as pl
 
 from app.blueprint.draft_reader import DraftTableReader
 from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
-                              explain_tier3_failure, draw_plot, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
+                              explain_tier3_failure, draw_plot, draw_plot_proof, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
                               tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.shared.engines import PlotEngines
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
+from app.shared.opening_build import OpeningResult, run_opening
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
 from utils.links import is_any_link
@@ -122,9 +124,11 @@ class StepRows:
 
 @dataclass(frozen=True)
 class Drawn:
-    """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it."""
+    """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it.
+    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have."""
     plot_id: str
     figure: Any
+    warnings: tuple = ()
 
 
 class _Refused(Exception):
@@ -173,6 +177,30 @@ def _at(name: str, tier: int):
                     pass
             raise
     return marked()
+
+
+class _OpeningBuild:
+    """The tables of the draft as HOME's opening asks for them (`app.shared.opening_build.run_opening`): the same four calls its builder has, answered from the preview's
+    own tiers (the shared parts and HOME's keys, stored in the session's folder). The folder an opening hands in is not used."""
+
+    def __init__(self, service: "PreviewService", loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys) -> None:
+        self.service, self.loaded, self.keys = service, loaded, keys
+
+    def _full(self, name: str, tier: int) -> pl.LazyFrame:
+        return self.service._tier(self.loaded, self.keys, name, tier).full()[0]
+
+    def materialize_tier1(self, recipe_id, ident, path, **_):
+        return self._full(ident, 1)
+
+    def materialize_tier2(self, recipe_id, ident, tier1_path, **_):
+        return self._full(ident, 2)
+
+    def materialize_tier3(self, recipe_id, ident, anchors_dir, **_):
+        return self._full(ident, 3)
+
+    def materialize_plot_table(self, recipe_id, plot_id, anchors_dir, **_):
+        place = self.service.place_of_plot(self.loaded.raw, plot_id)
+        return self._full(place.name, place.tier)
 
 
 class PreviewService:
@@ -439,9 +467,22 @@ class PreviewService:
             loaded, keys = self._state()
             place = self.place_of_plot(loaded.raw, plot_id)
             lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
-            return Drawn(plot_id, draw_plot(self.plot_engines, loaded.raw, plot_id, lf))
+            found: list = []
+            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found)
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
+
+    def opening(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> OpeningResult:
+        """What HOME would find when it opens the draft: HOME's own opening (`run_opening`: every table built, every plot drawn once and thrown away) on the draft and its data.
+        Takes seconds, so it runs only when asked for. A failure that is not of the recipe or its data is `stopped`, never a refusal of the recipe."""
+        with self.reader.look():
+            try:
+                loaded, keys = self._state()
+                return run_opening(_OpeningBuild(self, loaded, keys), self.session.recipe_id, loaded.raw, keys, self.folder,
+                                   draw=lambda plot_id, table: draw_plot_proof(self.plot_engines, loaded.raw, plot_id, table), progress=progress)
+            except Exception as exc:        # noqa: BLE001 - said, not raised: the screen shows that the figures could not be checked
+                return OpeningResult(stopped=f"{APP_FAULT if failure_kind(exc) != MACHINE else MACHINE_FAULT} ({type(exc).__name__}: {exc})")
 
     @staticmethod
     def place_of_plot(raw: dict, plot_id: str, step: Optional[int] = None) -> Place:

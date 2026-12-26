@@ -37,6 +37,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 
 import app.blueprint.preview_service as preview_module
 import app.shared.build as build
@@ -430,6 +431,21 @@ def test_steps_rows_and_prefixes_agree_and_the_draw_is_homes(tmp_path):
     plt.close(drawn.figure)
 
 
+def test_the_screen_draws_a_plot_once_and_a_drawing_leaves_no_figure_open(tmp_path):
+    """The figure and its warnings are one drawing (`plot_figure` and `plot_note` of the screen both read `drawn_plot`)."""
+    import matplotlib.pyplot as plt
+
+    service = PreviewService(session_of(tmp_path, CLEAN))
+    open_before = plt.get_fignums()
+    drawn = quiet(service.draw, "p")
+    assert isinstance(drawn, Drawn) and plt.get_fignums() == open_before          # plotnine closes what it draws
+    picture = io.BytesIO()
+    drawn.figure.savefig(picture, format="png")                                   # a closed figure is still the picture the page shows
+    assert picture.getvalue().startswith(b"\x89PNG")
+    screen = (ROOT / "app" / "blueprint" / "screen.py").read_text(encoding="utf-8")
+    assert [line.strip() for line in screen.splitlines() if ".draw(" in line] == ["return m.draw(pid)"]
+
+
 # -- 6. no second executor ---------------------------------------------------------------------------------------------------------------------------------
 
 def test_the_preview_calls_the_shared_parts_and_defines_none_of_them():
@@ -442,3 +458,23 @@ def test_the_preview_calls_the_shared_parts_and_defines_none_of_them():
     shared = {n.name for n in ast.parse((ROOT / "app" / "shared" / "build.py").read_text()).body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
     assert not (defined & shared), defined & shared
     assert not (called & {"write_anchor", "first_failing_step", "computed_failure", "draw_checked", "ingest", "validate_read"}), called
+
+
+def test_the_warnings_of_the_drawing_come_with_the_figure(tmp_path):
+    """A palette with fewer colours than the column has groups is said where the recipe is written, as in HOME."""
+    session = session_of(tmp_path, CLEAN)
+    recipe = session.recipe_file.read_text(encoding="utf-8")
+    service = PreviewService(session)
+    drawn = quiet(service.draw, "p")
+    assert isinstance(drawn, Drawn) and drawn.warnings == ()
+    raw = yaml.safe_load(recipe) if "!include" not in recipe else None
+    assert raw is not None, "the test recipe is one file"
+    entry = next(iter(next(iter(raw["analysis_groups"].values()))["plots"].values()))
+    table = quiet(service.preview, service.place_of_plot(raw, "p"))
+    column = next(name for name, _ in table.columns if table.head[name].n_unique() > 1)
+    entry["mapping"] = {"x": column, "fill": column}
+    entry["layers"] = [{"name": "plotnine_geom_bar"}, {"name": "plotnine_scale_fill_manual", "params": {"values": ["red"]}}]
+    session.recipe_file.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
+    drawn = quiet(service.draw, "p")
+    assert isinstance(drawn, Drawn), drawn
+    assert any("has 1 colour and the column" in text and "Suggestion" in text for text in drawn.warnings), drawn.warnings

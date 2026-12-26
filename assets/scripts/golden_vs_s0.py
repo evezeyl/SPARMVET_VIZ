@@ -47,6 +47,36 @@ CHANGED_COMPONENTS_AFTER_S0 = {
     "modif_theme_void": "the app's computed axis text drew y tick labels over a written theme_void; what the recipe writes wins (plot_config_cascade.md 6.1)",
     "plotnine_theme_void": "as modif_theme_void",
 }
+# Components removed from the app after S0 (old name -> why). Only one whose record is a refusal is left out: a removed component that drew a
+# picture stays a difference.
+REMOVED_COMPONENTS_AFTER_S0 = {
+    "guide_label": "it never drew: plotnine's guide_legend has no `labels`; a recipe that names it is refused (viz_factory.old_names)",
+}
+CHANGED_AFTER_S0 = {
+    "testing/recipes 1_test_data_ST22_dummy": {
+        "removed_plots": {"virulence_variants"},
+        "new_plots": {"virulence_by_sequence_type"},
+        "new_tables": {"Virulence_by_ST"},
+        "new_t2": {"gene_share_by_st"},
+    },
+}
+# D-0113 (a NaN identity or overlap is never a hit): the two DIRTY equality recipes read files that hold NaN hits on purpose, which S0 let through as hits: 2 ResFinder lines
+# (sample 70113871, sul2 and aac(3)-VIa) and 1 PlasmidFinder line (sample 93342950, IncFIC(FII)). The excuse names each table and plot and HOW MANY ROWS it has fewer; its
+# columns must be those of S0. Any other count or column is a difference. The values are held by from_s0_golden.json and the hand-written reference (app/tests/equality);
+# S0 holds only a hash of each table, so they cannot be named row by row here.
+_NAN_HITS = {"fewer_rows_tables": {"ResFinder": 2, "ResFinder_with_metadata": 2, "PlasmidFinder_with_metadata": 1}, "fewer_rows_plots": {"plasmid_by_country": 1}}
+CHANGED_AFTER_S0.update({f"app/tests/equality/recipes 1_test_data_ST22_dummy_{kind}": _NAN_HITS for kind in ("dirty", "dirty_no_null_text")})
+# A column that a decision ADDED to tables after S0 (D-0111, D-0112, 2026-12-23: the ResFinder accession is declared, so that equal hits can be ordered by it). A table
+# of a recipe named here that differs from S0 is equal when the same table WITHOUT the column is equal to the record of S0: rows, columns, types, values and row order.
+# S0 itself is never rewritten, and a table of S0 that already had the column is compared with it in place.
+ADDED_AFTER_S0 = {label: ("accession",) for label in (
+    "testing/recipes 1_test_data_ST22_dummy",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_dirty",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_dirty_no_null_text",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_emptied",
+)}
+WITHOUT_ADDED = "without_added"      # the key of a record built now that holds the record of the table without the added columns
+
 # The words of a table failure that a decision changed after S0 (D-1766: every message names a place as HOME does). Key: "<set> <recipe id>", then the table. Value: the start of
 # the record of S0 and the start that the record built now must have instead. Everything after the start (the step, the column, the columns that are there) must be that of S0.
 ERROR_WORDS_AFTER_S0 = {"testing/recipes/retest retest_bad_select_column": {
@@ -180,7 +210,7 @@ def compare_pictures(old: dict, new: dict, old_names: dict) -> list[str]:
                     out.append(f"{set_name} {rid} plot {plot}: picture differs, was dropped or is new")
     for name, rec in old.get("components", {}).items():
         new_name = old_names.get(name, name)
-        if new_name in CHANGED_COMPONENTS_AFTER_S0:
+        if new_name in CHANGED_COMPONENTS_AFTER_S0 or (name in REMOVED_COMPONENTS_AFTER_S0 and "error" in rec):
             continue
         found = new.get("components", {}).get(new_name)
         if found is None:

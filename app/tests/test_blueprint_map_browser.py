@@ -124,6 +124,16 @@ def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(de
     _wait(page)
     expect(page.locator("a[data-value='Recipe text'].active")).to_be_visible()
     expect(page.locator("#bp-text_file")).to_have_value(re.compile(r"\.yaml$"), timeout=15000)
+    expect(page.locator("#bp-centre_tab")).to_be_in_viewport(timeout=10000)      # the tab is below the map: opening it brings it into view
+    pick = page.locator("#bp-text_file")
+    of_the_tier = pick.input_value()
+    other = next(v for v in pick.evaluate("e => [...e.options].map(o => o.value)") if v != of_the_tier)
+    pick.select_option(other)
+    _wait(page)
+    _dot(page, "T2:hits_by_gene_count").dispatch_event("click")      # pressed again, the map's way still wins over the file the user moved to
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    expect(pick).to_have_value(of_the_tier, timeout=15000)
 
 
 def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_page: Page):

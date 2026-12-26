@@ -1,7 +1,7 @@
 """One error form for the plot layer: what, which plot and layer, how to fix (VIZ-STANDARD-1, V6 and V7).
 
 # @deps
-# provides: class:CannotAct, class:Refused, function:plot_failure, function:layer_label
+# provides: class:CannotAct, class:Refused, class:NoRowToDraw, constant:NO_ROW_SENTENCE, function:plot_failure, function:layer_label
 # consumes: libs/utils/src/utils/errors.py (VisualizationError), libs/utils/src/utils/pipeline_error.py (PipelineError)
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/{plot_size,false_plot}.py, libs/viz_factory/src/viz_factory/{guides,positions,themes}/core.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V6, V7), .claude/rules/rules_viz_factory.md
@@ -82,3 +82,22 @@ def plot_failure(plot_id: str, what: str, fix: str, *, layer: Optional[str] = No
         reference=reference or "",
     )
     return VisualizationError(f"{pipeline_error.problem} {fix_label(fix)}.", tip=fix, pipeline_error=pipeline_error)
+
+
+NO_ROW_SENTENCE = "This table has no row, so there is nothing to draw."   # PROVISIONAL words
+
+
+class NoRowToDraw(VisualizationError):
+    """A figure that cannot be drawn because its table has no row. An empty table is valid: this is no fault of the recipe, so no remedy is named.
+
+    Its text is the sentence alone, the same for every kind of figure; `because` adds what took the rows. The record for the alerts names the plot."""
+
+    def __init__(self, plot_id: str, reason: str = ""):
+        self.plot_id = plot_id
+        text = f"{NO_ROW_SENTENCE} {reason}".strip()
+        record = PipelineError(component="VizFactory", problem=f"Plot '{plot_id}': {text}", location=f"VizFactory plot '{plot_id}'", fix="",
+                               who="analyst", category="visualization", surface="plot_overlay", severity="warning", evidence={}, reference="")
+        super().__init__(text, tip="", pipeline_error=record)
+
+    def because(self, reason: str) -> "NoRowToDraw":
+        return NoRowToDraw(self.plot_id, reason)

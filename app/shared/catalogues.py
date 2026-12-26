@@ -58,8 +58,10 @@ def checker_catalogs() -> dict:
     """The registries as plain data for `check_recipe`: the actions with their form schema, the plot components, the
     arguments each accepts, what each is to plotnine (exact, modified, own), the forms of the layers, the themes, the old
     action names and the engine of every action and component."""
-    from viz_factory.arguments import argument_catalog, list_only_catalog
-    from viz_factory.old_names import old_component_names
+    from viz_factory.arguments import aesthetic_names, argument_catalog, list_only_catalog
+    from viz_factory.old_names import REMOVED_COMPONENTS, old_component_names
+    from viz_factory.plot_config_resolver import is_partial_theme
+    from viz_factory.arguments import computed_legend_catalog
 
     _, components_registry = _registries()
     arguments = argument_catalog()
@@ -68,6 +70,7 @@ def checker_catalogs() -> dict:
     return {
         "actions": action_schemas(),
         "components": components,
+        "aesthetics": aesthetic_names(),                                                              # the boxes of a plot's mapping; the checker does not read it
         "component_arguments": {name: (None if arguments.get(name) is None else set(arguments[name])) for name in components},
         "component_list_only": {name: set(found) for name, found in list_only_catalog().items()},      # where plotnine takes a list and no text (utils.list_params)
         "component_refused": {name: dict(found) for name, found in components_registry.REFUSED_PARAMETERS.items()},
@@ -76,5 +79,8 @@ def checker_catalogs() -> dict:
         "themes": {name for name in components if is_family(name, "theme")},
         "old_action_names": removed_action_catalog(),
         "old_components": dict(old_component_names()),
+        "removed_components": dict(REMOVED_COMPONENTS),                                                # (what, what to write instead)
+        "partial_themes": {name for name in components if is_family(name, "theme") and is_partial_theme(name)},
+        "component_creates": computed_legend_catalog(),                                               # legends a statistic makes itself
         **engine_tables(),
     }

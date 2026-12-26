@@ -98,7 +98,7 @@ Code MUST NOT check `app features in ("developer", "qa")`. Standard anti-pattern
 
 ## 8. File Layout
 
-Design: the layers, where each piece lives and the names of the new libraries: `.claude/design/spaces/TEST_LAB.md` section 3.1 and 3.2. An older layout is archived in `.claude/outdated/rules/rules_test_lab_old_design_2026-12-12.md`.
+Design: the layers, where each piece lives and the names of the new libraries: `.claude/design/spaces/TEST_LAB.md` section 3.1 and 3.2.
 
 ---
 

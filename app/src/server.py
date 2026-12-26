@@ -22,7 +22,10 @@ from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
 from app.modules.import_switch import Uploads
 from utils.recipe_tiers import plot_table_of
+from utils import size_limits
 from utils.table_keys import load_data_analysis_recipe
+from app.shared.upload_limit import install as install_upload_limit
+from app.shared.notices import make_notifier
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
 from app.shared.engines import PlotEngines
 from app.modules.test_lab_studio import TestLabStudio
@@ -104,6 +107,8 @@ def server(input, output, session):
     # A factory works with built-ins alone when no registry is passed (library independence). `viz_factory` draws each plot with the
     # plot engine its entry or its recipe names (D-0219); today that is the plotnine factory.
     viz_factory = PlotEngines(palette_registry=bootloader.get_palettes(), plot_limits=bootloader.get_plot_limits())
+    # a file or a step that is too large is refused with a sentence: the libraries take the numbers of this deployment (they read no file, ADR-011)
+    size_limits.use(bootloader.get_size_limits())
 
     # Module Initialization (Phase 11-F / ADR-039 / ADR-071 positive inclusion)
     dev_studio = TestLabStudio() if bootloader.is_enabled("test_lab_enabled") else None
@@ -113,6 +118,15 @@ def server(input, output, session):
     gallery_state = reactive.Value({})         # what the user left in the Gallery; survives a switch of space
     data_refresh_trigger = reactive.Value(0)   # incremented after data import to bust plot cache
     notification_log = reactive.Value([])      # UX-NOTIF-1: persistent alert log (last 20)
+
+    def _too_large_upload(words: str) -> None:
+        make_notifier(notification_log)(words, type="error", duration=None)
+
+    zip_bytes = bootloader.get_session_import_limits().max_zip_bytes
+    if bootloader.is_enabled("blueprint_enabled"):
+        from app.blueprint.settings import UPLOAD_ZIP_BYTES
+        zip_bytes = max(zip_bytes, UPLOAD_ZIP_BYTES)      # BLUEPRINT's import has a limit of its own, and keeps it
+    install_upload_limit(session, zip_bytes=zip_bytes, on_refused=_too_large_upload)
     audit_initials = reactive.Value("")        # the initials typed once per session for the audit log (D-0677: not checked); read by the entry (trial_handlers) and by the removal (audit_stack)
     session_processing_issues = reactive.Value([])  # DIAG-RUNTIME-AUDIT-1: structured PipelineError log
 
@@ -139,7 +153,6 @@ def server(input, output, session):
     if _start_warning:
         # D-0581: a warning, not a stop. One plain line, shown once (an Effect with no reactive reads: the notifier
         # reads and writes the log, so it runs isolated; ui_implementation_contract.md section 14).
-        from app.shared.notices import make_notifier
 
         @reactive.Effect
         def _warn_user_folder_not_writable():

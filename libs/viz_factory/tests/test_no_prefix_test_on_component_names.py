@@ -21,6 +21,7 @@ PRODUCTION = ("libs", "app", "assets/scripts", "scripts")
 
 # (file, function) pairs that test a VALUE written in a recipe (plotnine's own name), not a component name
 VALUE_SITES = {
+    ("libs/utils/src/utils/weight_use.py", "statistic_of"): "`stat: stat_bin` written in the params of a layer is plotnine's own name",
     ("libs/viz_factory/src/viz_factory/checked_plot.py", "describe_failure"): "a typed value `{name: element_text}` names the plotnine element",
     # reads recipes written BEFORE the rename (the old engine-keys migration): it sees old names by design; the S3 migration of the
     # rename (FROM-KEYWORD-FORMAT) is the one that writes the new names

@@ -60,7 +60,6 @@ EXCLUDED_PREFIXES = (
     ".venv/",
     "docs/_freeze/",
     ".claude/logs/",
-    ".claude/outdated/",
     ".claude/tasks/archives/",
     ".claude/tasks/outdated/",
     ".claude/tasks/tasks_archive_",

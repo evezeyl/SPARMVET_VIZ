@@ -104,6 +104,14 @@ def read_as_declared(lf: pl.LazyFrame, dataset_name: str, dataset_schema: Dict[s
         raise _unreadable(file_name, exc, dataset_name) from exc
 
 
+def parquet_lines(path: Path) -> Optional[int]:
+    """The number of lines a Parquet file says it holds, from its own footer: no column is read. None when the footer cannot be read; the read of the file says why."""
+    try:
+        return pl.scan_parquet(path, glob=False).select(pl.len()).collect().item()
+    except (pl.exceptions.PolarsError, pl.exceptions.PanicException, OSError):
+        return None
+
+
 def file_kind(path: Path) -> str:
     """How the ingestion reads a file of a dataset, by its suffix: "parquet" for `.parquet`, else "tsv" (tab-separated text).
     The same rule as the orchestrator's read of the file `locate_dataset_file` names."""

@@ -36,7 +36,7 @@ If deleted: TEST_LAB cannot read a user's file, and every later slice of the set
 """
 # @deps
 # provides: function:read_text, function:first_lines, function:read_workbook, function:automatic, function:header_items, function:proposal, function:spell, function:whole_number_columns, function:xls_items, class:Read, class:Workbook, class:Automatic, class:Change, class:Counts, class:HeaderItem, class:ShownStored, class:Damage, class:XlsWholeNumbers, class:ReadRefused
-# consumes: utils.text_encoding (the one detector), hashlib (the SHA-256 of the bytes parsed), polars (the trim), openpyxl (.xlsx), fastexcel (.xls), standard library
+# consumes: utils.text_encoding (the one detector), utils.size_limits and utils.zip_check (what a workbook unpacks to), hashlib (the SHA-256 of the bytes parsed), polars (the trim), openpyxl (.xlsx), fastexcel (.xls), standard library
 # consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/test_lab/tests/test_reading.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4, .claude/design/studies/testlab_2026-12/round4/design.md#5.7, D-1164, D-1176, D-1189, D-1195, D-1199
 # @end_deps
@@ -49,6 +49,8 @@ import datetime as dt
 import io
 import re
 import unicodedata
+import zipfile
+import zlib
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -56,8 +58,9 @@ from typing import Iterable, Optional
 
 import polars as pl
 
-from utils import text_encoding
+from utils import size_limits, text_encoding
 from utils.portable_names import nfc
+from utils.zip_check import unpacks_to_more_than
 
 SEPARATORS = {"\t": "tab", ",": "comma", ";": "semicolon"}
 EXCEL_SUFFIXES = (".xlsx", ".xlsm")
@@ -605,11 +608,28 @@ def read_workbook(path, *, sheets: Optional[Iterable[str]] = None) -> Workbook:
     the workbook cannot be opened (an `.xls` that fastexcel cannot open says: save it as .xlsx in Excel, then add it again)."""
     path = Path(path)
     suffix = path.suffix.lower()
+    if suffix in EXCEL_SUFFIXES + (OLD_EXCEL_SUFFIX,):
+        _refuse_too_large_unpacked(path)
     if suffix in EXCEL_SUFFIXES:
         return _read_xlsx(path, None if sheets is None else tuple(sheets))
     if suffix == OLD_EXCEL_SUFFIX:
         return _read_xls(path, None if sheets is None else tuple(sheets))
     raise ReadRefused(f"{path.name} is not an Excel file (.xlsx, .xlsm or .xls).")
+
+
+def _refuse_too_large_unpacked(path: Path) -> None:
+    """A workbook is a zip: the limit on a data file also holds for what it unpacks to, counted before anything reads it (`utils.zip_check`)."""
+    try:
+        if not zipfile.is_zipfile(path):
+            return                              # the old binary .xls, or no workbook at all: the reader says so
+        limits = size_limits.current()
+        too_large = unpacks_to_more_than(path, limits.max_data_file_bytes)
+    except (zipfile.BadZipFile, zlib.error, OSError, RuntimeError) as exc:
+        raise ReadRefused(f"{path.name} cannot be opened as an Excel workbook ({type(exc).__name__}: {exc}). Check that it is a real .xlsx file.") from exc
+    if too_large:
+        raise ReadRefused(f"{path.name} is too large: unpacked, the workbook holds more than {size_limits.in_mb(limits.max_data_file_bytes)}, the most the app reads "
+                          f"of one data file. Delete the sheets, rows or columns you do not need, or save the sheet as tab-separated text. "
+                          f"{size_limits.who_changes(f'{size_limits.BLOCK}.max_data_file_mb')}")
 
 
 def _finish(file: str, kind: str, sheet: str, body: list[list[str]], lines: list[int], *, changes, shown_stored, damage, unrendered, relative) -> Optional[Read]:
@@ -640,7 +660,6 @@ def _read_xlsx(path: Path, wanted: Optional[tuple[str, ...]]) -> Workbook:
 
 def _has_formulas(path: Path) -> bool:
     """True when a worksheet of the `.xlsx` holds a formula element (a cheap scan of the sheets' XML)."""
-    import zipfile
     try:
         with zipfile.ZipFile(path) as z:
             return any(n.startswith("xl/worksheets/") and n.endswith(".xml") and (b"<f>" in (data := z.read(n)) or b"<f " in data) for n in z.namelist())

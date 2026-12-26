@@ -25,6 +25,13 @@ def test_a_machine_fault_or_a_bug_is_never_blamed_on_the_recipe(error):
     assert isinstance(failure, PlanFailure) and failure.cause == CAUSE_OTHER
 
 
+def test_the_sentence_of_the_plan_quotes_no_count_of_values():
+    """The plan computes no whole column: a count in the engine's sentence (an eager step computes the table) may be that of one piece."""
+    error = pl.exceptions.InvalidOperationError('conversion from `str` to `i64` failed in column \'x\' for 3 out of 3 values: ["a", "b", "c"]')
+    message = _failure(error, "T1:T", 1).sentence
+    assert "failed in column 'x'" in message and "out of" not in message and '"a"' not in message
+
+
 def test_the_apps_own_reading_limit_is_its_own_cause():
     raw = {"id": "r", "data_schemas": {"T": {"source": {"type": "local_tsv"}, "input_fields": {"a": {"original_name": "a", "type": "String", "ui_label": "A"}},
                                              "tier1": {"steps": [{"action": "polars_fill_null", "value": 0}]}}}, "joins": {}}

@@ -73,28 +73,6 @@
    "new_path": "new_path"
   }
  },
- ".claude/outdated/design/studies/scratch_records_2026-11/MAP.tsv": {
-  "fields": {
-   "old_path": {
-    "type": "String",
-    "ui_label": "Old Path",
-    "original_name": "old_path"
-   },
-   "new_path": {
-    "type": "String",
-    "ui_label": "New Path",
-    "original_name": "new_path"
-   }
-  },
-  "pk": [
-   "old_path",
-   "new_path"
-  ],
-  "names": {
-   "old_path": "old_path",
-   "new_path": "new_path"
-  }
- },
  "app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv": {
   "fields": {
    "sample_id": {

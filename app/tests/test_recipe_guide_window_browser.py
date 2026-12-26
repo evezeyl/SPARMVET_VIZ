@@ -193,6 +193,31 @@ def test_focus_returns_to_the_recipe_button_when_the_opener_was_drawn_again(brow
             page.close()
 
 
+def test_focus_returns_to_the_button_of_the_recipe_after_the_recipe_was_read(browser: Browser, tmp_path, with_guide):
+    """The window shows the recipe, its opener was drawn again: the focus goes to "?Recipe", and to its copy on the centre while the left panel is folded."""
+    with g.running_app(tmp_path) as (url, log):
+        page, _ = _open(browser, url)
+        try:
+            for button, mode, fold in (("btn_recipe_text", "audit", False), ("btn_recipe_text_folded", "exploration", True)):
+                if fold:
+                    page.locator(".bslib-sidebar-layout:has(> #nav_sidebar) > .collapse-toggle").click()
+                page.locator(f"#{button}").click()
+                expect(page.locator(".spv-guide-card .spv-recipe-text")).to_be_visible(timeout=60_000)
+                page.locator(LARGER).click()
+                expect(page.locator(WINDOW).locator(".spv-recipe-text")).to_be_visible(timeout=30_000)
+                page.evaluate("() => { window.__old = document.getElementById('recipe_guide_larger'); }")
+                set_mode(page, mode)
+                page.wait_for_function("() => !document.body.contains(window.__old)", timeout=60_000)
+                g.wait_shiny(page, 60_000)
+                page.locator(TITLE).focus()
+                page.keyboard.press("Escape")
+                expect(page.locator(WINDOW)).not_to_be_visible()
+                assert page.evaluate("() => document.activeElement.id") == button
+            assert not g.server_errors(log)
+        finally:
+            page.close()
+
+
 def test_a_change_of_recipe_changes_the_text_and_the_window_stays_open(browser: Browser, tmp_path, with_guide):
     """Chosen behaviour: the window shows the guide of the recipe now open (the app never closes it for the user); the second staged recipe has no guide."""
     with g.running_app(tmp_path) as (url, log):

@@ -530,3 +530,26 @@ def test_the_stress_file_of_the_shipped_recipe_reads_and_equals_HOMEs_cells(caps
     assert len(r.rows) == 10000 and [tuple(x) for x in r.rows] == home
     with capsys.disabled():
         print(f"\n[speed] STRESS_data.tsv 10,000 rows: read {elapsed:.2f} s")
+
+
+def test_a_workbook_that_unpacks_to_more_than_a_data_file_is_refused(tmp_path):
+    """The limit on a data file (set small here) holds for the unpacked workbook too: one that fits is read, one byte more is refused before it is opened."""
+    import zipfile
+
+    import openpyxl
+
+    from utils import size_limits
+    book = openpyxl.Workbook()
+    for _ in range(20_000):
+        book.active.append(["x" * 100])
+    path = tmp_path / "a.xlsx"
+    book.save(path)
+    unpacked = sum(info.file_size for info in zipfile.ZipFile(path).infolist())
+    mb = unpacked // size_limits.MB + 1
+    assert path.stat().st_size < (mb - 1) * size_limits.MB < unpacked      # the file itself is small: only its content is large
+    with size_limits.using(max_data_file_mb=mb):
+        assert reading.read_workbook(path).tables
+    with size_limits.using(max_data_file_mb=mb - 1):
+        with pytest.raises(reading.ReadRefused, match="unpacked, the workbook holds more than") as caught:
+            reading.read_workbook(path)
+    assert "size_limits.max_data_file_mb" in caught.value.message

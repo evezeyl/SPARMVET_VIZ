@@ -24,7 +24,7 @@ from transformer.actions.base import ACTION_SCHEMAS, AVAILABLE_WRANGLING_ACTIONS
 SRC = Path(transformer.__file__).parent
 COMMON = {"action", "id", "comment", "description"}
 # Keys the engine adds to a step before it reaches the action (spec section 8, R3: check ST09 refuses them in a recipe).
-ENGINE_KEYS = {"__right_df__", "__metadata__"}
+ENGINE_KEYS = {"__right_df__", "__left_id__", "__metadata__"}
 # Aliases read by the function but not declared (removed with the recipes that use them: issue #78).
 KNOWN_ALIAS_READS = {
     "rename": {"target_column"},

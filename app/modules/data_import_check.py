@@ -46,7 +46,7 @@ from typing import Any, Callable, Iterable, Mapping
 from app.modules import session_data
 from app.modules.orchestrator import StoredFileMissing
 from app.shared.build import tier1_path_for
-from app.shared.file_check import check_file, reason, say, table_kind
+from app.shared.file_check import check_file, reason, say, size_refusal, table_kind
 from utils.errors import SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, read_ids
 from app.modules import metadata_update
@@ -158,9 +158,13 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
     except SPARMVET_Error as exc:
         return [Verdict(c.name, c.ds_id, c.tmp_path, "", reason(exc)) for c in candidates]
     missing = missing_copies(orchestrator, recipe_id)
+    # a file that is too large is refused before any byte of it is read: not for its hash either (`_check_one`, `_metadata_update_context`)
+    too_large = {c: refusal for c in candidates if (refusal := size_refusal(c.tmp_path, c.name))}
+    readable = [c for c in candidates if c not in too_large]
     # with a copy gone only the bytes it was made from are accepted (`_check_one`): nothing of the data changes, so there is no metadata update to check
-    update = None if missing else _metadata_update_context(orchestrator, recipe_id, candidates, schemas, sharing)
-    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered, missing) for c in candidates]
+    update = None if missing else _metadata_update_context(orchestrator, recipe_id, readable, schemas, sharing)
+    return [Verdict(c.name, c.ds_id, c.tmp_path, "", too_large[c]) if c in too_large
+            else _check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered, missing) for c in candidates]
 
 
 @dataclass(frozen=True)

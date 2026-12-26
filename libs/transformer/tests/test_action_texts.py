@@ -54,6 +54,6 @@ def test_the_help_says_what_changes_a_value_without_saying_so():
     cast = PARAMETER_HELP["polars_cast"]
     for words in ("loses the time", "every number but 0", "16777217 becomes 16777216"):
         assert words in cast["dtype"]
-    assert "nothing counts or names it" in cast["strict"]
+    assert "Off is not allowed" in cast["strict"] and "null_values" in cast["strict"]
     assert "NaN, not a number, counts as the largest" in SUMMARIES["polars_rank"]
     assert "halfway goes to the even one" in SUMMARIES["polars_round"]

@@ -35,6 +35,7 @@ runtime:
 #   folder_limit_gb: 10      # size of all the app's storage together: the warning shows above it
 #   sessions_limit: 20       # number of stored sessions: the warning shows above it
 
-# Limits of a plot that depend on the memory of the computer (PROVISIONAL key name). Optional; the value below is the default.
+# Limits of a plot that depend on the memory of the computer (PROVISIONAL key names). Optional; the value below is the default.
+# All the keys: config/deployment/templates/deployment_template.yaml.
 # plot_limits:
 #   density_rows: 50000      # most rows in one group of a density, violin or sina plot; a larger group is refused

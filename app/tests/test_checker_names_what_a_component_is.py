@@ -34,3 +34,11 @@ def test_a_wrong_argument_of_an_exact_and_of_a_modified_component_says_what_it_i
         problems = [p for p in check_recipe(_recipe(layer), "run", catalogs=catalogs, file_stem="r").problems
                     if p.code == "PS04" and "colr" in p.message]
         assert problems and expected in problems[0].message, problems
+
+
+def test_a_component_of_this_library_that_reads_its_parameters_itself_refuses_a_name_it_does_not_read():
+    catalogs = checker_catalogs()
+    for layer, expected in [({"name": "step_theme_legend_position", "params": {"positon": "bottom"}}, "write position"),
+                            ({"name": "modif_stat_identity", "params": {"geom": "point"}}, "remove it")]:
+        problems = [p for p in check_recipe(_recipe(layer), "run", catalogs=catalogs, file_stem="r").problems if p.code == "PS04"]
+        assert problems and expected in problems[0].fix, problems

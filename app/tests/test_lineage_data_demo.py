@@ -105,7 +105,7 @@ def test_a_place_reaches_each_result_by_its_paths_with_the_steps_on_them(world):
     assert list(dict.fromkeys(s.node for s in heat[0].steps)) == ["T1:ResFinder_genes", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled"], "the steps of each place, in the order they run"
     via_join = lin.reach["T1:MLST"].paths["P:virulence_bar"]
     assert via_join[0].nodes == ("T1:ST22_Anchor", "T2:hits_by_virulence_count", "T3:virulence_genes_per_sample", "P:virulence_bar")
-    assert "polars_join: left with MLST on sample_id" in [s.text for s in via_join[0].steps]
+    assert "Adds the other columns of MLST, matched on sample_id (left join: every row is kept)" in [s.text for s in via_join[0].steps]
     # the step lines carry the join kind and the other table
     assert all(s.text for p in via_join for s in p.steps)
 

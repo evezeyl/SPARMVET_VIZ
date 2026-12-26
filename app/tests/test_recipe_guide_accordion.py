@@ -51,7 +51,7 @@ def test_a_redraw_does_not_depend_on_the_fold_it_reads_isolated_and_the_return_c
 
 
 def test_the_button_opens_it_unfolded_and_the_fold_comes_from_the_page_script_only():
-    assert "guide_expanded.set(True)" in SOURCE.split("def _open_guide")[1].split("def _open_larger")[0]
+    assert "guide_expanded.set(True)" in SOURCE.split("def _open(what")[1].split("def _on_press")[0]
     remember = SOURCE.split("def _remember_fold")[1]
     assert "input.recipe_guide_fold()" in remember and "if now is not None and guide_expanded.get() != now" in remember
     assert "accordion_values" not in SOURCE      # the value of the accordion input also changes when the panel is taken away

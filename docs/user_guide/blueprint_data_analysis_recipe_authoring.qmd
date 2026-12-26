@@ -43,7 +43,7 @@ To open it, click **Blueprint Architect** in the top navigation. The start page 
 | **Top bar** | The session, **Undo** and **Redo**, **Add a table from a data file**, **New recipe**, **Import recipe**, **Sessions**, **Export for HOME**, **Export session**, and the check line ("2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.") with **See why** |
 | **Left panel** | The tree of the recipe parts (info, tables, fields, tier 1, tier 2, joins, groups and plots, plot defaults), and HOME's **Alerts** panel, where the problems of the check are listed |
 | **Centre, top** | The map of the data, a block you can fold. Click a node to choose its place; the bar under the map offers **Branch from here**, **Add a step here** and **Show in the recipe text** |
-| **Centre, tabs** | **Table** (the table after the step you pick, with the rows before and after each step), **Plot**, **Recipe text** and **Claude** (the helper, when your setup allows it) |
+| **Centre, tabs** | **Table** (the table after the step you pick, with the rows before and after each step), **Plot**, **Recipe text**, **Guide** (the guide of the recipe, read only) and **Claude** (the helper, when your setup allows it) |
 | **Right panel** | The form of the part you chose: its steps, **+ Add a step here**, and the fields of the step |
 
 Everything is added through forms, so nothing has to be typed freehand. Each change is one edit that you can undo and redo. BLUEPRINT tells you about problems and never stops you from building; only **Export for HOME** is refused when HOME would refuse the recipe.
@@ -385,6 +385,14 @@ layers:
 ```
 
 ---
+
+## The guide of your recipe
+
+A guide is the text that tells the reader of the figures what the recipe is for, what it does not show and where their own filter belongs. You write it outside the app. The app finds it by the name of the file, beside the recipe file; the tab **Guide** (or the button **?Recipe guide**) tells you that name.
+
+The tab shows the page a user of the recipe reads in HOME. It is read only, and it shows the copy your draft holds, made when you imported the recipe: after you change the file, or write a first guide, import the recipe again (this makes a new draft).
+
+When you change a limit, the list "These texts still say what the recipe no longer has" also names sentences of the guide. **Open** shows the tab Guide with that sentence framed.
 
 ## The forms and the recipe text
 

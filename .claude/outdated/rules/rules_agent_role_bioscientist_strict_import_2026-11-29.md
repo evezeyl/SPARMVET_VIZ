@@ -1,3 +1,0 @@
-> **OUTDATED (2026-11-29).** Old wording of `.claude/rules/rules_agent_role_bioscientist.md` section 3-A, the paragraph "Strict import", as it was on branch `task/d1-d2-checks-split` at `24ab67a0`. Replaced in place: the data check runs when the recipe is chosen and refuses the file, not the recipe (ADR-107, ledger D-0760, D-0763). Not a rule; archive only (D-0769, D-0770).
-
-**Strict import**: an `input_fields` slug that does not match a column of the source TSV makes the dataset fail to load, with a message that names it (D-0034, DEC24; built: the load gate and the data check report it). Before writing wrangling steps that reference a field, verify the column name exists in the actual TSV file. Use `head -1 <tsv_file>` to inspect the raw headers.

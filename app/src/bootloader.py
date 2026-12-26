@@ -34,6 +34,7 @@ from app.modules.name_budget import name_problem
 from app.modules.home_data_check import check_data_analysis_recipe_data, data_paths_of
 from utils.config_loader import inside_root, project_root_of
 from utils.example_data import example_data_file_of
+from utils.size_limits import size_limits_from
 from utils.recipe_loader import load_recipe
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
@@ -517,13 +518,24 @@ class Bootloader:
                 reference=_BOOT_REF,
             ))
         try:
+            self.get_size_limits()
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"size_limits in {self.deployment_path}",
+                fix="Write size_limits.max_data_file_mb and size_limits.max_step_rows as whole numbers above 0, or remove the block to use the defaults.",
+                who="operator",
+                reference=_BOOT_REF,
+            ))
+        try:
             self.get_plot_limits()
         except ValueError as exc:
             errors.append(DeploymentError(
                 component="Bootloader",
                 problem=str(exc),
                 location=f"plot_limits in {self.deployment_path}",
-                fix="Write plot_limits.density_rows as a whole number above 0, or remove the key to use the default.",
+                fix="Write the key of plot_limits as a whole number above 0, or remove the key to use the default.",
                 who="operator",
                 reference=_BOOT_REF,
             ))
@@ -840,6 +852,10 @@ class Bootloader:
         """The limits of the growth warning of the stored sessions, from `session_growth:` of the deployment file (PROVISIONAL key; Eve 2026-12-02)."""
         from app.modules.session_growth import growth_limits_from
         return growth_limits_from(self.deployment_config, str(self.deployment_path))
+
+    def get_size_limits(self):
+        """The largest data file and the most lines one step makes, from `size_limits:` of the deployment file (PROVISIONAL key names); a missing key keeps the default."""
+        return size_limits_from(self.deployment_config, str(self.deployment_path))
 
     def get_plot_limits(self) -> dict:
         """The limits of a plot that depend on the computer, from `plot_limits:` of the deployment file (PROVISIONAL key names); a missing key keeps the library's default."""

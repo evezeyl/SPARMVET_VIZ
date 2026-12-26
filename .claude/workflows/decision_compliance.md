@@ -54,7 +54,7 @@ Text of M150 point 3, in sentences:
 
 ## 6. No "Decisions" block in a brief any more (Eve, 2026-11-29, `D-0791`)
 
-**[ADDED]** Her order: "Briefs no longer quote decisions". The "Decisions" block, the `NONE-CHECKED` line, the definition of quoted words and the hook check that refused a brief without them are removed (the hook `.claude/hooks/coordinator_guard.py` keeps its other rules). What stays: every agent reads this file first, checks `.claude/knowledge/decision_ledger.md` for what is decided about its task (only lines that are DECIDED and taken by EVE), implements only what is decided, reports to her a decision that is needed but does not exist (`D-0165`), and a reviewer checks the diff against the ledger before a merge (rule E, checkpoint 3). The old text of this section is in `.claude/outdated/.claude/workflows/decision_compliance_2026-11-29.md`.
+**[ADDED]** Her order: "Briefs no longer quote decisions". The "Decisions" block, the `NONE-CHECKED` line, the definition of quoted words and the hook check that refused a brief without them are removed (the hook `.claude/hooks/coordinator_guard.py` keeps its other rules). What stays: every agent reads this file first, checks `.claude/knowledge/decision_ledger.md` for what is decided about its task (only lines that are DECIDED and taken by EVE), implements only what is decided, reports to her a decision that is needed but does not exist (`D-0165`), and a reviewer checks the diff against the ledger before a merge (rule E, checkpoint 3). The old text of this section is in git history.
 
 ## 7. Traceability **[ADDED]**
 
@@ -75,7 +75,7 @@ Her text: the goal (section 1), rules A to H (section 2), the workers (section 3
 6. In `coordinator.md`: the sentence "Read `.claude/workflows/decision_compliance.md` at the start (...)" and the sentence "The goal, quoted from it: ...", which wrap her text; and the section title (marked there).
 7. Added in the first round after her answers (2026-11-16, ledger `D-0153` to `D-0163`), builder's wording of her decisions: section 9; in section 6 the paragraph marked "CHANGED by Eve", the sentence on how the hook gates agents, and the text of what a scout report is saved by; in section 5 the exception line and the line on quoting only DECIDED lines.
 8. (Removed 2026-11-29, `D-0791`: the fix-round rules of the hook on `NONE-CHECKED` and numbers.)
-9. (Removed 2026-11-29, `D-0791`: the meaning of `NONE-CHECKED`, the definition of quoted words and `agent_dispatch_howto.md` section 8; old text in `.claude/outdated/`.)
+9. (Removed 2026-11-29, `D-0791`: the meaning of `NONE-CHECKED`, the definition of quoted words and `agent_dispatch_howto.md` section 8; old text in git history.)
 10. Added 2026-12-23: the point on tracing the history of a contradiction before it reaches her, in section 9 (her decision `D-1804`, an agent's words).
 
 ## 9. Decided by Eve after the first version, 2026-11-16 (ledger `D-0153` to `D-0166`; channel M156 to M158)

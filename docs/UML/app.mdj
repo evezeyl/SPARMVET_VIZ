@@ -13061,7 +13061,7 @@
 											"top": 186,
 											"width": 308,
 											"height": 13,
-											"text": "?Recipe button: opens the recipe guide",
+											"text": "?Recipe guide button: opens the recipe guide",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -13891,8 +13891,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13912,8 +13912,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
 						}
 					]
 				},
@@ -27095,7 +27095,7 @@
 											"top": 186,
 											"width": 308,
 											"height": 13,
-											"text": "?Recipe button: opens the recipe guide",
+											"text": "?Recipe guide button: opens the recipe guide",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27868,8 +27868,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -27889,8 +27889,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
 						}
 					]
 				},
@@ -29438,7 +29438,7 @@
 											"top": 186,
 											"width": 308,
 											"height": 13,
-											"text": "?Recipe button: opens the recipe guide",
+											"text": "?Recipe guide button: opens the recipe guide",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -30421,8 +30421,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30442,8 +30442,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "?Recipe button: opens the recipe guide",
-							"documentation": "The button ?Recipe above the Info panel, in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
+							"name": "?Recipe guide button: opens the recipe guide",
+							"documentation": "The button ?Recipe guide above the Info panel, beside the button ?Recipe (the recipe to read), in both modes, visible also when Info is folded; it opens the guide of the recipe in the right panel (a pop-up when the setup has no right panel) (D-1635, D-1655, D-1658)."
 						}
 					]
 				},
@@ -110765,7 +110765,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Checked: before a stored table is used, in tier 1, 2 and 3 (orchestrator.py:568, 718, 820) and so at the opening of a recipe. The key in the footer of the very file that is scanned (anchor.py:109 read_anchor_if_key) against the key computed now; never by file name alone (ADR-089). Equal: the stored table is read, nothing is rebuilt: a later opening with equal keys builds no table; every plot is drawn again as the proof (app/modules/opening_build.py:run_opening, D-0326).",
+							"documentation": "BUILT. Checked: before a stored table is used, in tier 1, 2 and 3 (orchestrator.py:568, 718, 820) and so at the opening of a recipe. The key in the footer of the very file that is scanned (anchor.py:109 read_anchor_if_key) against the key computed now; never by file name alone (ADR-089). Equal: the stored table is read, nothing is rebuilt: a later opening with equal keys builds no table; every plot is drawn again as the proof (app/shared/opening_build.py:run_opening, D-0326).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -135563,7 +135563,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/modules/opening_build.py:run_opening"
+											"value": "app/shared/opening_build.py:run_opening"
 										},
 										{
 											"_type": "Tag",

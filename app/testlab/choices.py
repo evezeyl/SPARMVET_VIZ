@@ -17,6 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from app.shared.file_check import size_refusal
 from test_lab import dummy
 
 from app.testlab import words
@@ -38,6 +39,8 @@ def _text(read: Reader, name: str) -> str:
 def _headers(info: dict) -> Optional[tuple]:
     """The header of an uploaded file as the Dummy data tool reads it (None when it cannot be read: then the choices of that file are not listed by name)."""
     try:
+        if size_refusal(info["datapath"], info["name"]) is not None:
+            return None      # too large: nothing is read, and the tool itself says so
         sep = "," if str(info["name"]).lower().endswith(".csv") else "\t"
         return dummy.read_table(Path(info["datapath"]), name=info["name"], separator=sep).headers
     except (dummy.DummyRefused, OSError, KeyError):

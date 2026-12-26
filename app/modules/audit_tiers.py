@@ -6,7 +6,7 @@ T3 (`place_path.path_of`: a table has several named places, so "the tier 2 of a 
 
 - which places does the item shown have (`tiers_of`): a table or place shown has the places that lead to it (the tier 1 of its table, the named T2 and named T3 on the way); a plot shown has the places
   of the path to the place its `from:` names (`place_path.plot_path`); nothing shown has none;
-- what are the recipe's own steps of a place, in words (`recipe_lines`): the action and its label, as the old list of "Inherited (Tier 2)" wrote them; the steps of the open file that carry an audit
+- what are the recipe's own steps of a place, in words (`recipe_lines`, `utils.step_words`); the steps of the open file that carry an audit
   id are not its own: `file_audit_lines` lists them as audit steps (D-1280).
 
 An audit step is listed under its PLACE (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`): a step written above the item shown (a place the shown one is built from) is listed under its own place, and its
@@ -17,7 +17,7 @@ of a place above the shown one is listed under that place.
 
 # @deps
 # provides: function:tiers_of, function:recipe_lines, function:file_audit_lines, function:tier_title, function:place_name, function:tier_value, function:tiers_open, constant:TIER1_NAME
-# consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, audit_steps_of, collection_body, place_parts), libs/utils/src/utils/recipe_graph.py (RecipeGraph), app/modules/place_path.py (path_of, plot_path, place_text)
+# consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, audit_steps_of, collection_body, place_parts), libs/utils/src/utils/recipe_graph.py (RecipeGraph), app/modules/place_path.py (path_of, plot_path, place_text), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts)
 # consumed_by: app/handlers/audit_stack.py, app/tests/test_audit_tiers.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0779)
 # @end_deps
@@ -30,6 +30,8 @@ from app.modules import place_path
 from app.modules.sidebar_open_panels import open_panels_after_redraw
 from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraph
+from utils.recipe_uses import RecipeUses
+from utils.step_words import Known, step_words
 
 TIER1_NAME = "Tier 1"      # PROVISIONAL: the title of the tier 1 of a table; a named place is titled by its own name (`place_name`)
 
@@ -61,14 +63,6 @@ def tier_title(name: str, recipe_count: int, audit_count: int) -> str:
     return f"{name} ({many(recipe_count, 'recipe step', 'recipe steps')}, {many(audit_count, 'audit step', 'audit steps')})"
 
 
-def _line(step: Any) -> str:
-    if not isinstance(step, dict):
-        return str(step)[:60]
-    action = step.get("action", "unknown")
-    label = step.get("label") or step.get("right_ingredient") or action
-    return f"{action}: {label}"
-
-
 def _own_and_audit(raw: dict, place: str) -> Tuple[list, list]:
     """(the recipe's own steps, the audit steps) of one place, from the recipe (`recipe_tiers`); empty for a place the recipe does not have."""
     kind, _, name = place.partition(":")
@@ -80,21 +74,36 @@ def _own_and_audit(raw: dict, place: str) -> Tuple[list, list]:
     return [], []
 
 
+def _facts_of(raw: dict, place: str) -> Tuple[Optional[Known], Optional[Known]]:
+    """(the columns before each of the recipe's own steps, before each audit step) of one place, in the order of `_own_and_audit`; None where the recipe cannot be followed."""
+    uses = RecipeUses(raw, ())
+    if uses.graph is None or not uses.graph.has_node(place):
+        return (), ()
+    pairs = list(zip(uses.graph.node(place).steps, uses.step_facts(place)))
+    return (tuple(k for s, k in pairs if not recipe_tiers.is_audit_step(s)), tuple(k for s, k in pairs if recipe_tiers.is_audit_step(s)))
+
+
+def _lines(steps: list, facts: tuple) -> List[str]:
+    known = facts if len(facts) == len(steps) else (None,) * len(steps)
+    return [step_words(s, k) for s, k in zip(steps, known)]
+
+
 def recipe_lines(raw: dict, place: str) -> List[str]:
-    """The recipe's own steps of one place of the item shown, one line each ("action: label"); empty when there is none (a place the recipe does not have, or one with no step of its own).
+    """The recipe's own steps of one place of the item shown, one line each in words (`utils.step_words`); empty when there is none (a place the recipe does not have, or one with no step of its own).
 
     The recipe's own steps are the steps WITHOUT an audit id (D-1280): an audit step is a plain step of the same list that carries one (`recipe_tiers.is_audit_step`), so the two are told apart by
     the id, never by the list they are in."""
-    return [_line(s) for s in _own_and_audit(raw, place)[0]]
+    return _lines(_own_and_audit(raw, place)[0], _facts_of(raw, place)[0])
 
 
 def file_audit_lines(raw: dict, place: str) -> List[str]:
     """The audit steps that the OPEN recipe file itself holds in this place (a recipe the export wrote, D-0977), one line each, with the reason: they are audit steps and are shown as such, never as the
     recipe's own. The audit steps written in this session are not here: they are the cards (`audit_pipeline`, the copy HOME builds from the open original)."""
+    steps = _own_and_audit(raw, place)[1]
     lines = []
-    for step in _own_and_audit(raw, place)[1]:
+    for step, line in zip(steps, _lines(steps, _facts_of(raw, place)[1])):
         reason = str(step.get("comment") or "").strip()
-        lines.append(_line(step) + (f" (reason: {reason})" if reason else ""))
+        lines.append(line + (f" (reason: {reason})" if reason else ""))
     return lines
 
 

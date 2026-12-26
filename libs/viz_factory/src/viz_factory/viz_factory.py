@@ -1,26 +1,29 @@
 # engine: python-plotnine+python-polars (draws with plotnine; takes a Polars table and hands plotnine a pandas copy)
+import numpy as np
 import pandas as pd
 import polars as pl
 from plotnine import ggplot, aes
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional, Tuple
 # Explicit imports to ensure registration occurs
 from viz_factory.old_names import OLD_COMPONENT_NAMES, old_name_refusal
 from viz_factory.arguments import list_only_arguments
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
-from utils.component_names import plotnine_name_of
+from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.axis_zoom import zoom_refusals
 from utils.list_params import text_for_list
+from utils.scale_labels import label_list_refusal
 from utils.polars_types import times_finer_than_microseconds
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
-from viz_factory.label_pairing import unpaired_labels
+from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.false_plot import rows_without_weight
-from viz_factory.errors import layer_label, plot_failure
+from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
+from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
 from utils.errors import VisualizationError
 from utils.filter_values import filter_condition
@@ -32,13 +35,14 @@ import difflib
 
 # @deps
 # provides: class:VizFactory, function:VizFactory.render, constant:DEFAULT_RANDOM_STATE, function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)
-# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/own_defaults.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/label_pairing.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
+# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/own_defaults.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/label_pairing.py, libs/utils/src/utils/scale_labels.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
 # consumed_by: libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py, HOME, the export, Blueprint and the gallery through PlotEngines), app/handlers/home_theater.py (show_draw_errors), app/tests/test_render_every_plot.py, libs/viz_factory/tests/
 # doc: .claude/rules/rules_viz_factory.md, .claude/knowledge/architecture_decisions.md (ADR-081, ADR-090, ADR-094, ADR-106)
 # @end_deps
 
 # The order of the groups of a plot (the stack of a bar, the missing values last) is the same in every process (D-1299; group_order.py).
 install_deterministic_groups()
+install_weight_copies()   # a density or a violin takes a weight with decimals (false_plot.py)
 install_owned_defaults()   # no layer shares the dict or list default of its plotnine class (own_defaults.py)
 
 # Default seed of every random plot component (jitter). With a fixed default the same data and the
@@ -120,8 +124,33 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
     for key, value in params.items():
         text = text_for_list(layer_name, key, value, list_only)
         if text:
-            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
+            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1][:1].upper() + text[1][1:], layer=where,
                                evidence={key: value})
+
+
+def _transformation_of(trans) -> Optional[str]:
+    """None for a plain axis; "reverse" for one that runs from the high value to the low one; else the name of the transformation."""
+    try:
+        one, two = trans.transform(np.array([1.0, 2.0]))
+        if one > two:
+            return "reverse"
+    except (TypeError, ValueError, AttributeError):   # a transformation of dates or durations takes no plain number: it runs upwards
+        return None
+    name = type(trans).__name__.removesuffix("_trans")
+    return None if name == "identity" else name
+
+
+def _built_transformations(p) -> dict:
+    """{axis: transformation} of each position scale that the plot holds; an axis without one is not in it."""
+    return {axis: _transformation_of(getattr(scale, "_trans", None)) for scale in p.scales for axis in ("x", "y") if axis in scale.aesthetics}
+
+
+def _refuse_label_list(layer_name: str, params: dict, df, mapping: dict, plot_id: str, where: str) -> None:
+    """Raise when a scale takes its names as a plain list (FOR_EVE item 557, `utils.scale_labels`); the message shows the values of the data when the scale has them."""
+    aesthetic = scale_aesthetic(layer_name)
+    found = label_list_refusal(layer_name, params, scale_values(df, mapping, aesthetic)) if aesthetic else None
+    if found:
+        raise plot_failure(plot_id, f"{layer_name}: {found[0]}", found[1][:1].upper() + found[1][1:], layer=where, evidence={"labels": params.get("labels")})
 
 
 def _refuse_non_number(where: str, written, plot_id: str) -> None:
@@ -158,6 +187,26 @@ def _refuse_plot_engine_not_built(data_analysis_recipe: Dict[str, Any], plot_id:
     what, fix = problem
     raise plot_failure(plot_id, f"it cannot be drawn: {what} (recipe key plot_engine)", f"in the data analysis recipe, {fix}",
                        evidence={"plot_id": plot_id, "plot_engine": data_analysis_recipe["plot_engine"]})
+
+
+def _is_continuous(df, column) -> bool:
+    """True when the column holds numbers (no Boolean): plotnine gives them a continuous scale."""
+    if df is None or column not in df.columns:
+        return False
+    return not pd.api.types.is_bool_dtype(df[column]) and pd.api.types.is_numeric_dtype(df[column])
+
+
+def _palette_misfit(palette_name: str, df, column: str, *, numbers_too: bool) -> Optional[Tuple[str, str]]:
+    """(what, fix) when a named palette cannot colour `column`: dates and times take no named palette; numbers take no list of colours and no
+    ColorBrewer palette of plotnine's brewer scale (viridis takes them). The fix is for a palette written in the plot itself. PROVISIONAL words."""
+    if df is not None and column in df.columns and df[column].dtype.kind in "mM":
+        return (f"the palette '{palette_name}' cannot colour the column '{column}', which holds dates, times or durations",
+                "take palette out of the plot, or colour by a column of text or numbers")
+    if numbers_too and _is_continuous(df, column):
+        return (f"the palette '{palette_name}' colours separate groups, and the column '{column}' holds numbers",
+                "write palette: viridis, or a layer plotnine_scale_fill_distiller (for the colour of lines and points: "
+                "plotnine_scale_color_distiller) with palette: Blues")
+    return None
 
 
 class VizFactory:
@@ -397,6 +446,7 @@ class VizFactory:
                 raise plot_failure(plot_id, "a layer has no name", "write name: plotnine_geom_point (or another component) for every layer",
                                    layer=where)
             _refuse_text_for_list(layer_name, layer_params, plot_id, where)
+            _refuse_label_list(layer_name, layer_params, df_pandas, mapping_spec, plot_id, where)
             if layer_name not in BATCHED_COMPONENTS:
                 _refuse_unseeded_layer(layer_name, layer_params, plot_id, where, "random_state" in plot_defaults)
                 layer_params = _seed_random_components(layer_name, layer_params, recipe_seed)
@@ -407,8 +457,9 @@ class VizFactory:
                 matches = difflib.get_close_matches(layer_name, all_registered, n=1, cutoff=0.6)
                 renamed = old_name_refusal(layer_name)
                 if renamed is not None:   # the old name of a renamed component: the new name, from the table (D-0091), not from similarity
-                    raise plot_failure(plot_id, renamed[0], renamed[1].removeprefix("Suggestion: ").rstrip(".").capitalize(),
-                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES[layer_name]},
+                    fix = renamed[1].removeprefix("Suggestion: ").rstrip(".")
+                    raise plot_failure(plot_id, renamed[0], fix[:1].upper() + fix[1:],
+                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES.get(layer_name)},
                                        reference="rules_viz_factory.md §1") from exc
                 raise plot_failure(
                     plot_id, f"'{layer_name}' is not a registered plot component",
@@ -427,6 +478,12 @@ class VizFactory:
             p = apply(p, step)
         if deferred:
             print(f"Applied axis text overrides: {[s.params.get('target') for s in deferred]}")
+
+        # A zoom is judged against the direction and the transformation of the scales the layers have just made, whichever layer made them.
+        for place, _key, what, fix in zoom_refusals(resolved["layers"], _built_transformations(p))[:1]:
+            layer_spec = resolved["layers"][place]
+            raise plot_failure(plot_id, f"{layer_spec['name']}: {what}", fix[:1].upper() + fix[1:],
+                               layer=layer_label(layer_spec.get("_tier"), layer_spec.get("_layer_no"), str(layer_spec["name"])), evidence=layer_spec.get("params"))
 
         # 8. Apply flat labels / guides blocks (backwards-compat with spec-level dicts).
         # In typical data analysis recipes these come from a labs layer; the flat keys are legacy.
@@ -464,9 +521,25 @@ class VizFactory:
             palette_scope = resolved["palette_scope"]
             has_fill_scale = "fill" not in palette_scope
             has_color_scale = "color" not in palette_scope
+            own = resolved["_provenance"].get("palette") == "L4"   # written in this plot, not in plot_defaults
             p = apply(p, Step(
-                "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas),
+                "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas, own=own),
                 label=f"the palette '{palette_name}'"))
+
+        # 9a0. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
+        for short in groups_without_a_colour(df_pandas, mapping_spec, p.scales, palette_name):
+            warn(PipelineError(
+                component="VizFactory",
+                problem=short,
+                location=f"VizFactory.render(plot_id='{plot_id}')",
+                fix=("Suggestion: use a palette with more colours (Paired and Set3 have 12), write more colours in the list, or put small groups "
+                     "together in a step of the recipe."),
+                who="data_analysis_recipe_author",
+                category="visualization",
+                surface="notification",
+                severity="warning",
+                evidence={},
+            ))
 
         # 9a. A weight that is empty or 0: a trend line leaves the row out (item 428), and that is said.
         for no_weight in rows_without_weight(df_pandas, mapping_spec, context.steps):
@@ -523,6 +596,8 @@ class VizFactory:
         has_color_scale: bool,
         warn,
         df=None,
+        *,
+        own: bool = True,
     ):
         """Inject a named palette as a plotnine fill/colour scale (BP-COLOR-3).
 
@@ -533,6 +608,8 @@ class VizFactory:
             Otherwise → scale_*_brewer (categorical).
         - Only injects for aesthetics present in the mapping.
         - Never overwrites a scale already declared in the data analysis recipe layers.
+        - A column the palette cannot colour: refused when the palette is written in the plot (`own`); a palette of `plot_defaults` is a wish
+          for the plots it fits, so it is left off that column and that is said.
         """
         uses_fill = "fill" in mapping_spec and not has_fill_scale
         uses_color = ("color" in mapping_spec or "colour" in mapping_spec) and not has_color_scale
@@ -541,6 +618,32 @@ class VizFactory:
             return p
 
         deployment_colors = self._palette_registry.get(palette_name)
+        viridis = not deployment_colors and palette_name in {"viridis", "plasma", "magma", "inferno", "cividis"}
+        kind = None if deployment_colors or viridis else brewer_type(palette_name)
+        if deployment_colors or viridis or kind:
+            colour_key = "color" if "color" in mapping_spec else "colour"
+            for key, used in (("fill", uses_fill), (colour_key, uses_color)):
+                found = _palette_misfit(palette_name, df, mapping_spec[key], numbers_too=not viridis) if used else None
+                if found is None:
+                    continue
+                what, fix = found
+                if own:
+                    raise CannotAct(what, fix)
+                warn(PipelineError(
+                    component="VizFactory",
+                    problem=f"{what}. The palette of plot_defaults is left off this column, which is drawn in the standard colours.",
+                    location="_apply_palette",
+                    fix="Suggestion: nothing needs to change; to choose the colours of this column, write a colour scale layer for it in the plot.",
+                    who="data_analysis_recipe_author",
+                    category="visualization",
+                    surface="notification",
+                    severity="warning",
+                    evidence={"palette_name": palette_name, "column": mapping_spec[key]},
+                ))
+                if key == "fill":
+                    uses_fill = False
+                else:
+                    uses_color = False
         if deployment_colors:
             # Deployment palette — inject scale_*_manual
             if uses_fill:
@@ -552,32 +655,18 @@ class VizFactory:
                 p = p + scale_color_manual(values=deployment_colors)
                 print(f"[VizFactory] Applied deployment palette '{palette_name}' → scale_color_manual")
         else:
-            # Matplotlib palette name — use brewer or distiller
-            # Viridis family and continuous palettes go through distiller
-            _continuous_palettes = {
-                "viridis", "plasma", "magma", "inferno", "cividis",
-                "Blues", "Greens", "Oranges", "Purples", "Reds",
-                "BuGn", "BuPu", "GnBu", "OrRd", "PuBu", "YlGn",
-                "RdYlGn", "RdYlBu", "Spectral",
-            }
-            _viridis_palettes = {"viridis", "plasma", "magma", "inferno", "cividis"}
-            if palette_name in _viridis_palettes:
+            # a ColorBrewer name (sequential, qualitative or diverging), or one of the viridis family
+            if viridis:
                 try:
                     # plotnine has no scale_*_viridis_*; the colour map is applied with scale_*_cmap_d (a discrete
                     # aesthetic) or scale_*_cmap (a numeric one), chosen by the dtype of the mapped column.
                     from plotnine import scale_fill_cmap, scale_fill_cmap_d, scale_color_cmap, scale_color_cmap_d
 
-                    def _is_continuous(aes_key: str) -> bool:
-                        column = mapping_spec.get(aes_key)
-                        return df is not None and column in df.columns and \
-                            pd.api.types.is_numeric_dtype(df[column]) and not pd.api.types.is_bool_dtype(df[column])
-
                     if uses_fill:
-                        scale = scale_fill_cmap if _is_continuous("fill") else scale_fill_cmap_d
+                        scale = scale_fill_cmap if _is_continuous(df, mapping_spec.get("fill")) else scale_fill_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     if uses_color:
-                        colour_key = "color" if "color" in mapping_spec else "colour"
-                        scale = scale_color_cmap if _is_continuous(colour_key) else scale_color_cmap_d
+                        scale = scale_color_cmap if _is_continuous(df, mapping_spec.get(colour_key)) else scale_color_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     print(f"[VizFactory] Applied viridis palette '{palette_name}'")
                 except Exception as exc:
@@ -593,31 +682,30 @@ class VizFactory:
                         evidence={"palette_name": palette_name, "error": str(exc)[:200]},
                     )
                     warn(pe)
+            elif kind:
+                # the kind goes with the name: plotnine takes every name as sequential unless it is told otherwise
+                from plotnine import scale_fill_brewer, scale_color_brewer
+                if uses_fill:
+                    p = p + scale_fill_brewer(type=kind, palette=palette_name)
+                if uses_color:
+                    p = p + scale_color_brewer(type=kind, palette=palette_name)
+                print(f"[VizFactory] Applied brewer palette '{palette_name}'")
             else:
-                try:
-                    from plotnine import scale_fill_brewer, scale_color_brewer
-                    if uses_fill:
-                        p = p + scale_fill_brewer(palette=palette_name)
-                    if uses_color:
-                        p = p + scale_color_brewer(palette=palette_name)
-                    print(f"[VizFactory] Applied brewer palette '{palette_name}'")
-                except Exception as exc:
-                    pe = PipelineError(
-                        component="VizFactory",
-                        problem=f"Palette '{palette_name}' not found in the deployment palette registry or plotnine/RColorBrewer.",
-                        location="_apply_palette",
-                        fix=(
-                            f"Check the palette name in the data analysis recipe. "
-                            f"Valid deployment palettes: {list(self._palette_registry.keys()) or ['(none registered)']}. "
-                            "Or use a matplotlib/RColorBrewer name such as 'Blues', 'Set1', 'viridis'."
-                        ),
-                        who="data_analysis_recipe_author",
-                        category="visualization",
-                        surface="plot_overlay",
-                        severity="warning",
-                        evidence={"palette_name": palette_name, "error": str(exc)[:200]},
-                        reference="rules_viz_factory.md §6c",
-                    )
-                    warn(pe)
+                pe = PipelineError(
+                    component="VizFactory",
+                    problem=f"Palette '{palette_name}' not found in the deployment palette registry or plotnine/RColorBrewer.",
+                    location="_apply_palette",
+                    fix=(
+                        f"Check the palette name in the data analysis recipe. "
+                        f"Valid deployment palettes: {list(self._palette_registry.keys()) or ['(none registered)']}. "
+                        "Or use a matplotlib/RColorBrewer name such as 'Blues', 'Set1', 'viridis'."
+                    ),
+                    who="data_analysis_recipe_author",
+                    category="visualization",
+                    surface="plot_overlay",
+                    severity="warning",
+                    evidence={"palette_name": palette_name},
+                )
+                warn(pe)
 
         return p

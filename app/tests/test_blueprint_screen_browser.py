@@ -95,6 +95,17 @@ def test_a_date_type_shows_a_format_box_and_the_problem_goes_when_it_is_written(
     expect(box).to_have_count(0)
 
 
+def test_the_button_recipe_opens_the_recipe_text_of_the_draft(bp_page: Page):
+    """Items 638, 639: the line of the recipe in use; in BLUEPRINT the recipe is the tab "Recipe text"."""
+    page = bp_page
+    page.click("#bp-show_recipe")
+    _wait(page)
+    expect(page.locator("#bp-recipe_text")).to_be_visible(timeout=15000)
+    expect(page.locator("#bp-recipe_text")).to_contain_text("id: iso")
+    page.get_by_role("tab", name="Table").click()
+    _wait(page)
+
+
 def test_a_table_is_shown_before_any_plot_and_a_new_plot_is_added(bp_page: Page):
     page = bp_page
     page.click("button:has-text('Tier 1')")

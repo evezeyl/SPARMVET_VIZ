@@ -1293,13 +1293,17 @@ def export_size_warning(size_bytes: int, limits: SessionImportLimits) -> str | N
             f"yours to keep, but an app with the same limit will refuse to import it. The limit is set by {limits.where}.")
 
 
+def zip_too_large_words(size: int, limits: SessionImportLimits, what: str) -> str:
+    """The line for a zip file of `size` bytes above the zip limit; also said by the handler, which asks the size before it reads the file."""
+    return (f"The file is {_human_bytes(size)} and the limit for an imported {what} zip is "
+            f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
+
+
 def check_zip_limits(zip_bytes: bytes, infos, limits: SessionImportLimits, what: str) -> None:
     """Raise SessionImportRefused when the zip file or its declared unpacked size is over the limits (D-0972, D-0973); `what` names the kind of zip."""
     problem = zip_check.size_problem(len(zip_bytes), infos, max_zip_bytes=limits.max_zip_bytes, max_unpacked_bytes=limits.max_unpacked_bytes)
     if problem == zip_check.ZIP_TOO_LARGE:
-        raise SessionImportRefused(
-            f"The file is {_human_bytes(len(zip_bytes))} and the limit for an imported {what} zip is "
-            f"{_human_bytes(limits.max_zip_bytes)}. The limit is set by {limits.where}.")
+        raise SessionImportRefused(zip_too_large_words(len(zip_bytes), limits, what))
     if problem == zip_check.UNPACKED_TOO_LARGE:
         declared = sum(i.file_size for i in infos)
         raise SessionImportRefused(

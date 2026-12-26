@@ -27,6 +27,7 @@ from shiny import render, reactive, ui
 from shiny import Inputs, Outputs, Session
 from shiny.types import SilentException
 
+from app.shared.file_check import size_refusal
 from app.testlab import choices, first_lines, outdated, words
 from utils.error_notice import notice
 
@@ -87,7 +88,10 @@ def define_server(
         )
 
     def _not_utf8(info):
-        """The line for a text file that these tools cannot read (they read UTF-8 only and have no box for the encoding), else None."""
+        """The line for a file that these tools cannot read, else None: a file that is too large (asked first, nothing is read), or a text file that is not
+        UTF-8 (they read UTF-8 only and have no box for the encoding)."""
+        if (too_large := size_refusal(info["datapath"], info["name"])) is not None:
+            return too_large
         if Path(info["name"]).suffix.lower() not in (".csv", ".tsv", ".txt"):
             return None
         try:
@@ -246,6 +250,8 @@ def define_server(
             known, ids_from = None, None
             ids_file = input.tl_dummy_ids_from()
             if ids_file:
+                if (too_large := size_refusal(ids_file[0]["datapath"], ids_file[0]["name"])) is not None:
+                    return {"error": too_large}
                 known, sha = dummy.read_id_map(Path(ids_file[0]["datapath"]))
                 ids_from = {"name": ids_file[0]["name"], "sha256": sha}
             prefix, prefix_empty = choices.used_value(input.tl_dummy_prefix(), dummy.DEFAULT_PREFIX)
@@ -354,6 +360,8 @@ def define_server(
         info = _anon_file_info()
         if info is None:
             return []
+        if size_refusal(info["datapath"], info["name"]) is not None:
+            return []      # said by `_not_utf8`; nothing is read
         from test_lab.anonymiser import column_names
         try:
             return column_names(info["datapath"], info["name"])
