@@ -1468,7 +1468,8 @@ def define_export_server(input, output, session, *,
 
                         # the seed pin of the plot (Reshuffle) is the only per-plot setting the render reads
                         # an audited figure keeps the colours of the original (item 690), in the report as in HOME
-                        _original = _reader.plot(p_id, audited=False) if p_id in audited_plots else None
+                        # read inside the drawing: an original that cannot be read leaves the audited figure in the export, with a warning (item 690)
+                        _original = (lambda p=p_id: _reader.plot(p, audited=False)) if p_id in audited_plots else None
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
                                                  colours_of=_original, **render_seed_args(_plot_seeds[p_id]))
                         # before anything draws the figure: a drawn plot cannot always be counted

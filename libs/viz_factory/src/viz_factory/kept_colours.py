@@ -16,6 +16,7 @@ and the categories the legend shows are what they were. Nothing is stored and no
 from __future__ import annotations
 
 import copy
+import hashlib
 import warnings
 from typing import Optional
 
@@ -26,6 +27,16 @@ from viz_factory.label_pairing import _columns
 
 LOOKS = ("fill", "color")
 _NO_COLOUR = "#010203"   # stands for "no colour for this category" while a scale is asked; never drawn
+_CLOSE = 45               # two colours whose red, green and blue all differ by less than this (of 255) are told as close
+KEPT_ORIGINALS = 128      # how many originals a factory remembers the colours of; the one used longest ago is dropped
+
+
+def original_mark(table, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> str:
+    """One text for everything the colours of an original figure are read from: the rows of its table and the settings. Another row, another
+    order, another colour setting or another plot entry gives another text, so what is remembered never has to be told to forget."""
+    mark = hashlib.sha256(repr((plot_id, seed_pin, sorted(columns.items()), data_analysis_recipe, table.schema)).encode())
+    mark.update(table.hash_rows().to_numpy().tobytes())
+    return mark.hexdigest()
 
 
 def discrete_columns(df: pd.DataFrame, mapping: dict, steps) -> dict:
@@ -84,6 +95,10 @@ def _new_colours(entry: dict, new: list) -> dict:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         offered = list(entry["palette"](len(entry["colours"]) + len(new)))
+        try:   # a palette that is a colour map (viridis, the standard colours) has colours between those it gives for a few categories
+            offered += list(entry["palette"](64))
+        except Exception:   # noqa: BLE001 - a palette that cannot be asked for so many: its own colours only
+            pass
     free = list(dict.fromkeys(colour for colour in offered if isinstance(colour, str) and colour.lower() not in taken))
     given = {}
     for value in new:
@@ -92,6 +107,10 @@ def _new_colours(entry: dict, new: list) -> dict:
         given[value] = _farthest(free, used + list(given.values()))
         free.remove(given[value])
     return given
+
+
+def _close(colour, used: list) -> bool:
+    return any(max(abs(a - b) for a, b in zip(to_rgb(colour), to_rgb(other))) * 255 < _CLOSE for other in used)
 
 
 def kept_palettes(key: dict, df: pd.DataFrame, columns: dict) -> tuple:
@@ -114,6 +133,12 @@ def kept_palettes(key: dict, df: pd.DataFrame, columns: dict) -> tuple:
             one = len(values) == 1
             names = ", ".join(_name_in_marks(value) for value in values[:5]) + (f" and {len(values) - 5:,} more" if len(values) > 5 else "")
             line = f"Not in the original figure, in the column '{column}': {names}. {'It ' if one else 'They '}{what[0 if one else 1]}."
+            if line not in said:
+                said.append(line)
+        near = [value for value in new if value in given and _close(given[value], [c for c in entry["colours"].values() if c is not None])]
+        if near:
+            names = ", ".join(_name_in_marks(value) for value in near[:5]) + (f" and {len(near) - 5:,} more" if len(near) > 5 else "")
+            line = f"In the column '{column}', the colour of {names} is close to a colour of the original figure: read the legend."
             if line not in said:
                 said.append(line)
     return palettes, said

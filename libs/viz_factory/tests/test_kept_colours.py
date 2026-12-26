@@ -13,7 +13,9 @@ import pytest
 matplotlib.use("Agg")
 
 from matplotlib.collections import PathCollection
-from matplotlib.colors import to_hex
+from matplotlib.colors import to_hex, to_rgb
+from viz_factory import kept_colours as kept
+from viz_factory import viz_factory as viz_factory_module
 from viz_factory.checked_plot import draw_checked, plot_warnings
 from viz_factory.viz_factory import VizFactory
 
@@ -176,3 +178,44 @@ def test_a_scale_of_numbers_is_not_touched():
     full = table(["a", "b", "c"], n=[1, 5, 9])
     spec = {"mapping": {"x": "g", "y": "y", "color": "n"}, "layers": [{"name": "plotnine_geom_point"}]}
     assert colours(render(full.slice(1), spec, original=full)[0]) == colours(render(full.slice(1), spec)[0])
+
+
+def farthest_channel(colour, others):
+    """The smallest, over the colours in use, of the largest red, green or blue difference (of 255)."""
+    return min(max(abs(a - b) for a, b in zip(to_rgb(colour), to_rgb(other))) * 255 for other in others)
+
+
+@pytest.mark.parametrize("n,clear", [(3, True), (6, True), (11, False)])
+def test_a_new_category_in_viridis_is_unlike_those_in_use_or_is_said_to_be_close(n, clear):
+    full = table(ELEVEN[:n])
+    before = colours(render(full, bars(palette="viridis"))[0])
+    figure, said = render(table(ELEVEN[:n] + ["zz"]), bars(palette="viridis"), original=full)
+    apart = farthest_channel(colours(figure)["zz"], before.values())
+    assert apart > 0
+    assert any("is close to a colour of the original figure" in s for s in said) == (apart < 45), (apart, said)
+    assert (apart >= 45) == clear, apart
+
+
+def test_the_original_is_built_once_and_again_when_its_table_or_a_colour_setting_changes(monkeypatch):
+    factory = VizFactory(palette_registry=REGISTRY)
+    built = []
+    real = kept.colour_key
+    monkeypatch.setattr(viz_factory_module, "colour_key", lambda plot, columns: built.append(1) or real(plot, columns))
+    full = table(ELEVEN)
+
+    def draw(original, spec):
+        return colours(draw_checked(factory.render(table(ELEVEN[1:]), {"plots": {"p": spec}}, "p", colours_of=original), "p"))
+
+    first = draw(full, bars())
+    assert draw(full.clone(), bars()) == first and draw(lambda: full.lazy(), bars()) == first and len(built) == 1
+    fewer = draw(table(ELEVEN[:-1] + ["c00"]), bars())      # another original table
+    assert len(built) == 2 and fewer != first
+    assert draw(full, bars(palette="viridis")) != first and len(built) == 3      # another colour setting
+    assert draw(full, bars()) == first and len(built) == 3
+
+
+def test_the_colours_of_few_originals_are_kept():
+    factory = VizFactory()
+    for i in range(kept.KEPT_ORIGINALS + 3):
+        factory._key_of_original(table([f"a{i}", "b"]), {"plots": {"p": bars()}}, "p", None, {"fill": "g"})
+    assert len(factory._colour_keys) == kept.KEPT_ORIGINALS
