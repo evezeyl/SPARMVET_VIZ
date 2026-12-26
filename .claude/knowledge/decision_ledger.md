@@ -2434,10 +2434,13 @@ Checked 2026-12-19: the marks were compared with the old line and the line that 
 - D-1938 (nothing is pushed until the whole browser list is green): changed in part by D-2055: dev is pushed as a backup without waiting.
 - The built rule that the audit log never stops a step (no ledger line): changed by D-1992.
 - Shortened texts approved, not yet applied to the lines: D-2032 to D-2039 and D-2041 (items 617 to 626).
-- D-1062 and D-0999 (one session per recipe content and main data): changed in part by D-2093: a new session on the same data can be started on purpose.
+- D-1062 and D-0999 (one session per recipe content and main data): changed in part by D-2093: a new session on the same data can be started on purpose. This rests on the reading of item 633 recorded in D-2048; item 679 itself says only where the button stands.
 - D-1327 (figshare: the empty cells labelled `plasmid replicon` in the figure): changed in part by D-2086 and D-2096: plasmid replicons leave the figures of resistance families and classes, and there is no replicon figure.
 - D-2050 (export after a changed heading), the coordinator's reading of item 635: replaced by D-2063: after the rebuild the user looks, then starts the export.
 - D-2082 (complete run in BLUEPRINT): replaced in part by D-2083: a recipe that fails in HOME is not exported.
 - D-2087 (two panels for the two kinds of test result): replaced by D-2097: clinical cut-off results only.
 - D-0784 (note "that part stops with its ERROR.txt, the rest of the bundle is complete"): the note is wrong about what is built. A step that cannot run stops the whole export: the zip holds only `EXPORT_NOT_CREATED.txt` (`app/handlers/export_handlers.py`, about lines 1268 to 1280). The same words in the entry on D-0088 above are wrong in the same way.
 - Questions 116 and 117 are closed by D-2093 to D-2095 (items 679 to 681).
+- D-2001 (git history is the only archive): changed in part by D-2076: the history is also kept in one history file that agents may read only with Eve's yes.
+- D-1736 (large files in TEST_LAB: a warning, nothing refused): changed in part by D-2072: a data file above the limit is refused, TEST_LAB included; the warning for the total of many files stays.
+- D-1985 (200 MB per file): extended by D-2072 to TEST_LAB.
