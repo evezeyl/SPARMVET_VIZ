@@ -35,6 +35,7 @@ from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
+from app.modules.log_wait import LogWait
 from app.modules.place_samples import samples_line, samples_title
 from utils.entity_words import entity_words
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
@@ -230,11 +231,13 @@ def define_server(input, output, session, *,
                   active_cfg, active_collection_id, home_mode,
                   home_state, session_manager=None,
                   notification_log=None, bootloader=None,
-                  session_processing_issues=None, audit_initials=None, open_recipe=None, audit_folds=None):
+                  session_processing_issues=None, audit_initials=None, open_recipe=None, audit_folds=None,
+                  log_wait=None):
     """Register all Pipeline Audit reactive handlers. `open_recipe`: the handle HOME publishes (`{"graph": function, "raw": function}`), the graph and the recipe of the places of the open mode: in
     Audit mode they hold the places the audit made for steps for one plot (D-1514, D-1612), so that the card of such a step is listed at its place.
     `open_recipe["check"](steps)`: HOME's check of a list of audit steps, the copy built and every audited table read (D-0817); it returns the error that stops it, else None. The bin asks it BEFORE a
     step is removed. `audit_folds`: which boxes of the panel are open (`audit_sections`), the page's own."""
+    log_wait = log_wait if log_wait is not None else LogWait()
     folds = audit_folds if audit_folds is not None else AuditFolds()
     check_audit_steps = lambda steps: open_recipe["check"](steps)      # noqa: E731 (read when asked: HOME fills the handle after this function ran)
     from app.shared.notices import make_notifier
@@ -592,6 +595,11 @@ def define_server(input, output, session, *,
     _last_delete_clicks: dict[str, int] = {}
     _asked_unchecked: set = set()      # the removals that were refused once because the check could not run: the same removal again goes on (no dialog)
 
+    def _remove_again(gone: set) -> None:
+        """"Try again" after the log could not be written: the same removal, checked again on the steps as they are now."""
+        with reactive.isolate():
+            _remove(gone)
+
     @reactive.Effect
     def _handle_delete():
         """Permanent removal of an added step AT ONE PLACE (D-0780, D-0782 point 6: one place removed at a time; the other places of the decision keep it until the user removes it there; D-0314 and
@@ -612,10 +620,16 @@ def define_server(input, output, session, *,
                 to_delete.append(node)
             _last_delete_clicks[sid] = clicks
 
+        if to_delete:
+            _remove({(str(n.get("id")), str(n.get("place"))) for n in to_delete})
+
+    def _remove(gone: set) -> None:
+        """Take out the steps at these (decision, place) pairs. Item 577: their lines are written in the audit log first; with no line nothing is removed and the app waits for the log."""
+        state = home_state.get()
+        steps: list[dict] = list(state.get("audit_pipeline", []) or [])
+        to_delete = [n for n in steps if (str(n.get("id")), str(n.get("place"))) in gone]
         if not to_delete:
             return
-
-        gone = {(str(n.get("id")), str(n.get("place"))) for n in to_delete}
         new_steps = [n for n in steps if (str(n.get("id")), str(n.get("place"))) not in gone]
         # D-0817: the audit recipe is checked WITHOUT the step before it is gone. When the steps that would remain no longer work and they worked now, nothing is removed or saved; when they do not work now
         # either (a session saved in that state), the removal is the way out and goes on. PROVISIONAL: refuse (nothing is lost); the owner may choose "remove both together" later.
@@ -634,6 +648,19 @@ def define_server(input, output, session, *,
                 _notify(refusal, type="warning", duration=12)
                 return
         _asked_unchecked.clear()
+        logged = None
+        if bootloader is not None:
+            # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
+            with reactive.isolate():
+                raw_now = active_cfg().raw_config
+                named = _named_from(raw_now, steps)      # the steps as they were: the place the audit made for a removed step is still named
+                logged = record_removed(bootloader.get_location("user_data"), state, str(raw_now.get("id") or ""), to_delete, place_words=lambda n: shown_place(named, n.get("place") or ""),
+                                        initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
+            if not logged.written:
+                with reactive.isolate():
+                    _notify(logged.message, type="warning", duration=10)
+                    log_wait.ask(logged.message, lambda: _remove_again(gone))
+                return
         if unchecked_removal:
             with reactive.isolate():
                 _notify(UNCHECKED_DONE, type="warning", duration=12)
@@ -657,12 +684,8 @@ def define_server(input, output, session, *,
             named_from = _named_from(raw, steps)      # the steps as they were: the place the audit made for a removed step is still named
             for node in to_delete:
                 _notify(removal_notice(node, new_steps, lambda p: shown_place(named_from, p)), type="message", duration=6)
-                if bootloader is not None:
-                    # D-0817: a removed applied step is MARKED in the audit log (a short record: who, when, which step at which place; no reason is asked, D-0684)
-                    log_warning = record_removed(bootloader.get_location("user_data"), state, str(raw.get("id") or ""), node, place_words=shown_place(named_from, node.get("place") or ""),
-                                                 initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
-                    if log_warning:
-                        _notify(log_warning, type="warning", duration=10)
+            if logged is not None and logged.message:
+                _notify(logged.message, type="warning", duration=10)
 
     # ------------------------------------------------------------------
     # processing_issues_ui — DIAG-RUNTIME-AUDIT-1 structured error log

@@ -20,7 +20,7 @@ PROVISIONAL (the builder's words and choices; the owner reads them): every sente
 sits in `logs/audit_logs` (the design said "in the session folder"; D-0748 puts the logs in the app's logs folder, D-0683 says it goes with the session, which `delete_for_session` does).
 
 # @deps
-# provides: function:check_chain_bytes, constant:EVENT_IMPORTED, class:AuditLog, class:AuditLogError, function:step_added_record, function:step_removed_record, function:render_view, function:log_path, function:delete_for_session, function:size_level, function:size_line, function:delete_notice, constant:EVENTS, constant:LIMITS
+# provides: function:check_chain_bytes, constant:EVENT_IMPORTED, class:AuditLog, class:AuditLogError, function:step_added_record, function:step_removed_record, function:not_done_record, function:render_view, function:log_path, function:delete_for_session, function:size_level, function:size_line, function:delete_notice, constant:EVENTS, constant:LIMITS
 # consumes: app/modules/app_root.py (app_folder: the folder of the audit logs)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py, app/tests/test_audit_log.py
 # doc: .claude/knowledge/decision_ledger.md (D-0673, D-0677 to D-0679, D-0681, D-0683, D-0684, D-0688, D-0689, D-0748, D-0817, D-0928, D-0929)
@@ -43,6 +43,7 @@ try:                                    # an advisory lock is how two sessions o
 except ImportError:                     # pragma: no cover - not on the platforms of the project
     fcntl = None                        # type: ignore[assignment]
 
+LOCK_TRY_SECONDS = 0.2                # PROVISIONAL: the one short attempt of a record that a step waits for (item 577): another page of the same session writes in milliseconds, and the app never stands still for it
 LOCK_WAIT_SECONDS = 10.0              # PROVISIONAL: how long a record waits for another program to let go of the log file (a write takes milliseconds)
 EVENT_OPENED = "log_opened"
 EVENT_ADDED = "step_added"
@@ -57,6 +58,9 @@ EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT
 LOG_SUFFIX = ".audit_log.jsonl"
 NOT_RECORDED = "not recorded"
 WHO_NOTE = "typed in the app, not checked"
+SEED_STEP = "reshuffle_seed"          # the `action` of the records of a pinned seed (Reshuffle): an audit step that changes the picture and no row
+NOT_ADDED = "not added"               # the `not_done` field of a `step_removed` record: the line of a step is written first (item 577), and the step then failed
+NOT_REMOVED = "not removed"
 MARK_WORDS = "user verified - marked"                      # D-0681
 # PROVISIONAL limits (bytes) of the size warning (D-0689: the numbers are not decided; named here so that they change in one place). Nothing is blocked or cut at any of them.
 LIMITS = {"record_notice": 1_000_000, "record_strong": 10_000_000, "log_notice": 10_000_000, "log_strong": 50_000_000}
@@ -114,16 +118,16 @@ def _who(initials: str) -> Dict[str, str]:
     return {"who": typed, "who_note": WHO_NOTE} if typed else {"who": NOT_RECORDED, "who_note": ""}
 
 
-def _lock(handle) -> None:
-    """The exclusive lock of one write, waited for at most `LOCK_WAIT_SECONDS`: a program that holds the file and does not move (stopped, or stuck on a slow drive) must not keep the app waiting for ever."""
-    end = time.monotonic() + LOCK_WAIT_SECONDS
+def _lock(handle, wait: float) -> None:
+    """The exclusive lock of one write, waited for at most `wait` seconds: a program that holds the file and does not move (stopped, or stuck on a slow drive) must not keep the app waiting for ever."""
+    end = time.monotonic() + wait
     while True:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             return
         except BlockingIOError:
             if time.monotonic() >= end:
-                raise AuditLogError(f"another program, perhaps a second copy of the app, has held the log file for {LOCK_WAIT_SECONDS:g} seconds; no record was added to it") from None
+                raise AuditLogError(f"another program, perhaps a second copy of the app, is holding the log file (waited {wait:g} seconds); no record was added to it") from None
             time.sleep(0.05)
 
 
@@ -172,21 +176,27 @@ class AuditLog:
             return 0
 
     # -- writing
-    def append(self, event: str, fields: Mapping[str, Any], when: Optional[str] = None) -> Dict[str, Any]:
-        """Add one record at the end under an exclusive lock: the order number and the hash of the record before are taken from the file AS IT IS NOW (a second writer cannot make two records with one
-        number). `event` must be in `EVENTS`. The line is flushed to the disk before the lock is released. Raises `AuditLogError` when the file already has a line that is not a record (a log that
-        was cut or edited is never added to: the user is told, nothing is repaired), and when another program holds the file for longer than
-        `LOCK_WAIT_SECONDS` (nothing is written then)."""
-        if event not in EVENTS:
-            raise ValueError(f"'{event}' is not an event of the audit log; the known ones are {', '.join(EVENTS)}.")
+    def append(self, event: str, fields: Mapping[str, Any], when: Optional[str] = None, wait: Optional[float] = None) -> Dict[str, Any]:
+        """Add one record at the end (`append_many` with one record)."""
+        return self.append_many([(event, fields)], when=when, wait=wait)[0]
+
+    def append_many(self, events: Sequence[Tuple[str, Mapping[str, Any]]], when: Optional[str] = None, wait: Optional[float] = None) -> List[Dict[str, Any]]:
+        """Add records at the end, ALL OR NONE (item 577: a step written at several places has all its lines or none), under one exclusive lock: the order numbers and the hashes are taken from the
+        file AS IT IS NOW (a second writer cannot make two records with one number). Every event must be in `EVENTS`. The lines are flushed to the disk before the lock is released; when the write or
+        the flush fails (a full disk), the bytes THIS call put in the file are taken out again, so that the log stays readable and the next try can add to it; no earlier line is touched. Raises
+        `AuditLogError` when the file already has a line that is not a record (a log that was cut or edited is never added to: the user is told, nothing is repaired), and when another program holds
+        the file for longer than `wait` seconds (`LOCK_WAIT_SECONDS`; nothing is written then). `OSError` when the file cannot be opened or written."""
+        for event, _fields in events:
+            if event not in EVENTS:
+                raise ValueError(f"'{event}' is not an event of the audit log; the known ones are {', '.join(EVENTS)}.")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.path, "a+b") as handle:
+        with open(self.path, "a+b", buffering=0) as handle:      # unbuffered: a failed write leaves nothing in memory that closing would still put in the file
             if fcntl is not None:
-                _lock(handle)
+                _lock(handle, LOCK_WAIT_SECONDS if wait is None else wait)
             try:
                 handle.seek(0)
-                text = handle.read().decode("utf-8")
-                lines = [line for line in text.split("\n") if line.strip()]
+                content = handle.read()
+                lines = [line for line in content.decode("utf-8").split("\n") if line.strip()]
                 last: Dict[str, Any] = {}
                 if lines:
                     try:
@@ -195,21 +205,30 @@ class AuditLog:
                         raise AuditLogError(f"The last line of the audit log is not a record ({error}); no record is added to a log that was cut or edited.") from error
                     if _hash_of(last) != last.get("hash"):
                         raise AuditLogError("The last record of the audit log does not match its hash; no record is added to a log that was changed.")
-                record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or timestamps.now_iso(), "event": event, **fields, "prev": last.get("hash", "")}
-                record["hash"] = _hash_of(record)
-                handle.write((_canonical(record) + "\n").encode("utf-8"))
-                handle.flush()
-                os.fsync(handle.fileno())
+                records: List[Dict[str, Any]] = []
+                for event, fields in events:
+                    record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or timestamps.now_iso(), "event": event, **fields, "prev": last.get("hash", "")}
+                    record["hash"] = _hash_of(record)
+                    records.append(record)
+                    last = record
+                data = memoryview("".join(_canonical(r) + "\n" for r in records).encode("utf-8"))
+                try:
+                    while data:
+                        data = data[handle.write(data):]
+                    os.fsync(handle.fileno())
+                except BaseException:
+                    handle.truncate(len(content))
+                    raise
             finally:
                 if fcntl is not None:
                     fcntl.flock(handle, fcntl.LOCK_UN)
-        return record
+        return records
 
-    def open_if_new(self, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, app_version: str = "") -> None:
+    def open_if_new(self, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, app_version: str = "", wait: Optional[float] = None) -> None:
         """Write the record that opens the log (the recipe and the data the session was made on, their hashes, the app's version) when the file does not exist yet."""
         if self.path.exists() and self._lines():
             return
-        self.append(EVENT_OPENED, {"session_id": session_id, "recipe_id": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash, "app_version": app_version})
+        self.append(EVENT_OPENED, {"session_id": session_id, "recipe_id": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash, "app_version": app_version}, wait=wait)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -239,6 +258,11 @@ def step_added_record(node: Mapping[str, Any], *, what_words: str, place_words: 
     else:
         fields["removed_ids"] = dict(removed_ids) if removed_ids is not None else {"column": None, "ids": None, "distinct": None, "why": "not computed"}
     return fields
+
+
+def not_done_record(node: Mapping[str, Any], *, place_words: str, initials: str, not_done: str, why: str) -> Dict[str, Any]:
+    """The fields of a `step_removed` record that takes back a line written before a step that then failed (item 577): the file is only added to."""
+    return {**step_removed_record(node, place_words=place_words, initials=initials), "not_done": not_done, "why": why}
 
 
 def step_removed_record(node: Mapping[str, Any], *, place_words: str, initials: str, now_in_force: Optional[Sequence[Mapping[str, Any]]] = None) -> Dict[str, Any]:
@@ -307,10 +331,13 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
     last = records[-1]["hash"] if records else ""
     added = [r for r in records if r["event"] == EVENT_ADDED]
     removed = [r for r in records if r["event"] == EVENT_REMOVED]
+    not_added = [r for r in removed if r.get("not_done") == NOT_ADDED]      # the line of the add was written, then the step failed (item 577)
+    removed = [r for r in removed if not r.get("not_done")]
+    not_added_keys = {(r.get("step_id"), r.get("place")) for r in not_added}
     removed_keys = {(r.get("step_id"), r.get("place")) for r in removed}
-    in_force = [r for r in added if (r.get("step_id"), r.get("place")) not in removed_keys]
+    in_force = [r for r in added if (r.get("step_id"), r.get("place")) not in removed_keys | not_added_keys]
     exports = [r for r in records if r["event"] == EVENT_EXPORT]
-    unmarked = [r for r in added if r.get("marked") != MARK_WORDS]
+    unmarked = [r for r in added if r.get("marked") != MARK_WORDS and r.get("action") != SEED_STEP]      # a seed has no trial and no mark
     # the name each place was written with (a record holds the node id; the name is the one the record of the step stored, D-1766); a place no record names keeps its id
     named = {r.get("place"): r.get("place_words") for r in records if r.get("place") and r.get("place_words")}
     lines = [f"AUDIT LOG  session \"{session_label}\"  recipe {recipe_id}".rstrip(),
@@ -325,13 +352,15 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
     if not added and not unrecorded:
         lines += [f"  {NO_STEP_TEXT}"]
     elif added:
-        lines += [f"  Steps added: {len(added)} (one record for each place)    removed later: {len(removed)}    in force now: {len(in_force)}",
+        lines += [f"  Steps added: {len(added) - len(not_added)} (one record for each place)    removed later: {len(removed)}    in force now: {len(in_force)}",
+                  *([f"  Steps written here and then NOT ADDED (they changed nothing): {len(not_added)}"] if not_added else []),
                   f"  Exports: {len(exports)}",
                   f"  Places not marked user verified when a step was added: {len(unmarked)}",
                   "  Exploration filters are not in this log and change no table or figure."]
     lines += ["", "STEPS"]
     for r in added:
-        state = "REMOVED" if (r.get("step_id"), r.get("place")) in removed_keys else "in force"
+        key = (r.get("step_id"), r.get("place"))
+        state = "REMOVED" if key in removed_keys else ("NOT ADDED" if key in not_added_keys else "in force")
         lines.append(f"  {str(r.get('step_id'))[:8]}  {r.get('what')}   at {r.get('place_words')}   {state}")
     if not added:
         lines.append("  none")
@@ -345,8 +374,11 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                       f"      What:   {r.get('what')}", f"      Why:    {r.get('reason')}",
                       *([f"      Note:   {r.get('place_note')}  (for this place only)"] if r.get("place_note") else []),
                       f"      Place:  {r.get('place_words')}  (place {r.get('place_number', ['?', '?'])[0]} of {r.get('place_number', ['?', '?'])[1]} of this decision)",
-                      f"      Rows:   {r.get('rows_before')} -> {r.get('rows_after')}   Columns: {r.get('columns_before')} -> {r.get('columns_after')}",
-                      f"      Marked: {str(r.get('marked')).upper()} at {r.get('marked_at')}"]
+                      *([] if r.get("action") == SEED_STEP else [
+                          f"      Rows:   {r.get('rows_before')} -> {r.get('rows_after')}   Columns: {r.get('columns_before')} -> {r.get('columns_after')}",
+                          f"      Marked: {str(r.get('marked')).upper()} at {r.get('marked_at')}"])]
+            if r.get("action") == SEED_STEP:
+                continue                    # no rows, ids, places reached or mark
             if r.get("columns_dropped"):
                 lines.append(f"      Dropped columns: {', '.join(str(c) for c in r['columns_dropped'])}")
             ids = _ids_text(r.get("removed_ids"), r["seq"])
@@ -356,6 +388,8 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
             lines.append(f"      Reaches: {len(reached)} " + ("(" + "; ".join(f"{x.get('words')} {x.get('state')}" for x in reached) + ")" if reached else "tables and plots"))
             for w in r.get("warnings") or []:
                 lines.append(f"      WARNING shown ({w.get('name') or 'warning'}): \"{w.get('text')}\"")
+        elif r["event"] == EVENT_REMOVED and r.get("not_done"):
+            lines.append(f"{stamp}  STEP {str(r.get('not_done')).upper()}  {str(r.get('step_id'))[:8]}  at {r.get('place_words')}: the line before says it was, but the app could not do it, and nothing changed. {r.get('why') or ''}".rstrip())
         elif r["event"] == EVENT_REMOVED:
             lines += [f"{stamp}  STEP REMOVED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
                       f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(named.get(x) or str(x) for x in r.get('still_written_at') or []) or 'no other place'}"]

@@ -72,7 +72,7 @@ def _make_the_session_after_an_update(tmp_path):
     (node,) = first.nodes
     state = {"session_id": sid, "audit_pipeline": [node], "plot_overrides": {}, "data_analysis_recipe_sha256": register["data_analysis_recipe_sha256"], "data_batch_hash": "dbh"}
     removed = {"column": "sample_id", "ids": ["s2", "s4"], "distinct": 2, "why": ""}
-    assert record_added(world.root / "user", state, RECIPE, node, what_words="keep country in NO", place_words="the joined table AM", initials="XX", removed_ids=removed) is None
+    assert record_added(world.root / "user", state, RECIPE, [node], what_words=lambda n: "keep country in NO", place_words="the joined table AM", initials="XX", removed_ids=removed).written
     assert save_audit_session(state, manager) is None
     # the real update: s2 moves to Norway (the file keeps the same ids); the register notes metadata m2
     upload = world.upload(META.replace("s2\tSE", "s2\tNO"), name="metadata_s2_moved_to_norway.tsv")

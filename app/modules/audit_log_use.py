@@ -1,10 +1,11 @@
 """The audit log in use: where a session's log is, and the writes the audit entry makes to it (no Shiny; ledger D-0679, D-0748, D-0817; AUDIT-LOG-DESIGN-AND-BUILD).
 
-A log that cannot be written never stops the step (D-0581: nothing blocks): every function here returns a plain warning (or None when it went well) and the caller shows it. A tried step has no record
+A step (added, removed, the pinned seed of a Reshuffle) is made only when its line is on the disk (item 577): `record_added`, `record_removed` say whether it is, and the caller waits when it is not
+(`app/modules/log_wait.py`). The other records (export, metadata update, Restore, steps applied again) are made after the work and never stop it: they return a plain warning. A tried step has no record
 (D-0783). The initials are the ones typed once per session (D-0677).
 
 # @deps
-# provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_restored, function:record_export, function:warning_of
+# provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_not_done, class:LogResult, function:record_restored, function:record_export, function:warning_of
 # consumes: app/modules/audit_log.py, app/modules/app_root.py (app_folder)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0679, D-0748, D-0817)
@@ -12,8 +13,8 @@ A log that cannot be written never stops the step (D-0581: nothing blocks): ever
 """
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any, Callable, List, Mapping, Optional, Sequence
+import json
+from typing import Any, Callable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 from app.modules import app_versions
 from app.modules import audit_log as L
@@ -35,17 +36,24 @@ def entity_id_columns(raw: Any) -> List[str]:
     return names
 
 
+class LogResult(NamedTuple):
+    """What a write that a step waits for came to: `written` (the lines are on the disk) and a line to show: why they are not, or the quiet size warning of a log that is (None: nothing to say)."""
+    written: bool
+    message: Optional[str]
+
+
 def _plain(error: BaseException) -> str:
-    return f"The audit log could not be written ({type(error).__name__}: {error}). The step itself was not stopped; the audit steps and the session are saved as usual."
+    return f"The audit log could not be written ({type(error).__name__}: {error})."
 
 
-def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "") -> Optional[L.AuditLog]:
+def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "", wait: Optional[float] = None) -> Optional[L.AuditLog]:
     """The log of the session the view is on (`state["session_id"]`), opened with its first record when it is new; None when the view has no session yet."""
     session_id = str((state or {}).get("session_id") or "")
     if not session_id:
         return None
     log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
-    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""), app_versions.app_version())
+    log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""),
+                    app_versions.app_version(), wait=wait)
     return log
 
 
@@ -59,34 +67,44 @@ def warning_of(log_or_none: Optional[L.AuditLog]) -> str:
 def _guarded(fn: Callable[[], Optional[str]]) -> Optional[str]:
     try:
         return fn()
-    except Exception as error:         # AuditLogError, OSError: told, never raised into the step
+    except Exception as error:         # AuditLogError, OSError: told, never raised into the caller
         return _plain(error)
 
 
-def record_added(user_data, state: Mapping[str, Any], recipe_id: str, node: Mapping[str, Any], *, what_words: str, place_words: str, initials: str, reaches: Sequence[Mapping[str, Any]] = (),
-                 warnings: Sequence[Mapping[str, str]] = (), removed_ids: Optional[Mapping[str, Any]] = None, place_number=(1, 1)) -> Optional[str]:
-    """Write the `step_added` record of a node written at one place. Returns a plain warning when it could not be written (or when the record is long), else None."""
-    def go() -> Optional[str]:
-        log = log_of(user_data, state, recipe_id)
+def _write_now(user_data, state: Mapping[str, Any], recipe_id: str, records: Callable[[], List[Tuple[str, Mapping[str, Any]]]]) -> LogResult:
+    """One short try to put these records in the log of the view's session, ALL OR NONE (item 577: a step is made only when its line is on the disk)."""
+    try:
+        log = log_of(user_data, state, recipe_id, wait=L.LOCK_TRY_SECONDS)
         if log is None:
-            return "The audit log could not be written: this view has no session yet."
-        record = log.append(L.EVENT_ADDED, L.step_added_record(node, what_words=what_words, place_words=place_words, initials=initials, reaches=reaches, warnings=warnings,
-                                                               removed_ids=removed_ids, order_in_decision=place_number))
-        import json
-        length = len(json.dumps(record, ensure_ascii=False))
-        return L.size_line(log.size(), length) or None
-    return _guarded(go)
+            return LogResult(False, "The audit log could not be written: this view has no session yet.")
+        written = log.append_many(records(), wait=L.LOCK_TRY_SECONDS)
+        length = max((len(json.dumps(r, ensure_ascii=False)) for r in written), default=0)
+        return LogResult(True, L.size_line(log.size(), length) or None)
+    except Exception as error:         # AuditLogError, OSError: the caller waits and tells; nothing was added to the log
+        return LogResult(False, _plain(error))
 
 
-def record_removed(user_data, state: Mapping[str, Any], recipe_id: str, node: Mapping[str, Any], *, place_words: str, initials: str, now_in_force: Sequence[Mapping[str, Any]]) -> Optional[str]:
-    """Write the SHORT `step_removed` record of a step removed at one place (no reason, D-0684, D-0817)."""
-    def go() -> Optional[str]:
-        log = log_of(user_data, state, recipe_id)
-        if log is None:
-            return "The audit log could not be written: this view has no session yet."
-        log.append(L.EVENT_REMOVED, L.step_removed_record(node, place_words=place_words, initials=initials, now_in_force=now_in_force))
-        return None
-    return _guarded(go)
+def record_added(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, what_words: Callable[[Mapping[str, Any]], str], place_words: str, initials: str,
+                 reaches: Sequence[Mapping[str, Any]] = (), warnings: Callable[[Mapping[str, Any]], Sequence[Mapping[str, str]]] = lambda node: (), removed_ids: Optional[Mapping[str, Any]] = None,
+                 place_number=(1, 1)) -> LogResult:
+    """Write the `step_added` records of the nodes written at one place, BEFORE the step is made (item 577)."""
+    return _write_now(user_data, state, recipe_id, lambda: [
+        (L.EVENT_ADDED, L.step_added_record(node, what_words=what_words(node), place_words=place_words, initials=initials, reaches=reaches, warnings=warnings(node), removed_ids=removed_ids,
+                                            order_in_decision=place_number)) for node in nodes])
+
+
+def record_removed(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, place_words: Callable[[Mapping[str, Any]], str], initials: str,
+                   now_in_force: Sequence[Mapping[str, Any]]) -> LogResult:
+    """Write the SHORT `step_removed` records (no reason, D-0684, D-0817), BEFORE the steps are taken out (item 577)."""
+    return _write_now(user_data, state, recipe_id, lambda: [
+        (L.EVENT_REMOVED, L.step_removed_record(node, place_words=place_words(node), initials=initials, now_in_force=now_in_force)) for node in nodes])
+
+
+def record_not_done(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, place_words: Callable[[Mapping[str, Any]], str], initials: str, not_done: str,
+                    why: str) -> LogResult:
+    """Take back lines that were written before a change that then failed: a second line per node (the file is only added to)."""
+    return _write_now(user_data, state, recipe_id, lambda: [
+        (L.EVENT_REMOVED, L.not_done_record(node, place_words=place_words(node), initials=initials, not_done=not_done, why=why)) for node in nodes])
 
 
 def record_restored(user_data, state: Mapping[str, Any], recipe_id: str, steps_in_force: int) -> Optional[str]:

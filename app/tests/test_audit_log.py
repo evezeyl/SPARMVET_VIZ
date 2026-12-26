@@ -219,22 +219,21 @@ def _in_a_thread(fn):
 
 @pytest.mark.skipif(L.fcntl is None, reason="no file lock on this system")
 def test_a_program_that_never_lets_go_of_the_log_does_not_keep_the_app_waiting(tmp_path, monkeypatch):
-    monkeypatch.setattr(L, "LOCK_WAIT_SECONDS", 0.5)
     state = {"session_id": "s_20261201T090000_abcdef"}
 
     def step():
-        return record_added(tmp_path, state, "recipe", _node(), what_words="identity < 90", place_words="Table", initials="AB")
+        return record_added(tmp_path, state, "recipe", [_node()], what_words=lambda n: "identity < 90", place_words="Table", initials="AB")
 
-    assert step() is None
+    assert step() == (True, None)
     log = L.AuditLog(next(tmp_path.rglob("*.audit_log.jsonl")))
     before = log.path.read_bytes()
     with _another_program_holds(log.path):
         thread, out = _in_a_thread(step)
         thread.join(timeout=10)
         assert not thread.is_alive(), "the record is still waiting for the other program"
-        assert "another program" in out[0] and "was not stopped" in out[0] and "\n" not in out[0]
+        assert not out[0].written and "another program" in out[0].message and "\n" not in out[0].message
         assert log.path.read_bytes() == before
-    assert step() is None
+    assert step() == (True, None)
     assert [r["seq"] for r in log.read()] == [1, 2, 3], "the refused record is not written later, and nothing is written twice"
 
 

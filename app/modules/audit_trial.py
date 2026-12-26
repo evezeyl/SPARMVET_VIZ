@@ -366,18 +366,9 @@ class PlaceTrial:
         return self._stored.run.plot_table(plot_id)
 
     # -- apply
-    def apply_trial(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, plans: Optional[PlanBook] = None, when: Optional[str] = None,
-                    only: Optional[Iterable[dict]] = None) -> List[dict]:
-        """Apply the trial: the list to store (the applied steps and the tried ones with `reason` and `applied_at`), after moving the trial's stored tables into the audit folder.
-
-        `only` (AUDIT-ENTRY-REDESIGN, D-0780, D-0782: one place at a time): the nodes of the trial that are written NOW (the nodes of one place); `tried` is still the WHOLE trial, whose signature is
-        checked, and every node of `only` must be a node of the trial (same id and place). The list to store then holds the applied steps and the nodes of `only` alone: the trial's tables are
-        moved only where their key equals the key now wanted for that list (the key check never moves a table that was computed with the places still pending), the rest is computed from its key
-        when read. A node that is not of the trial is refused (`TrialRefused`).
-
-        Raises `TrialRefused` (plain sentence, nothing moved) when there is no trial, when the live signature is not the trial's (something changed since: the stale trial is discarded and the
-        caller must try again), when the trial found an error, or when the reason is empty. A table is moved only when the key in its footer equals the key now wanted for the list that is
-        stored, computed again from the live recipe and data; any other file of the trial folder is not moved. The trial folder is emptied at the end."""
+    def check_apply(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, only: Optional[Iterable[dict]] = None) -> List[dict]:
+        """Every refusal of `apply_trial`, with nothing moved: the nodes that would be written. Asked before the line of the audit log is written (item 577), so that the log holds no step that the
+        app then refuses."""
         applied_list, tried_list = list(applied), list(tried)
         if self._stored is None:
             raise TrialRefused("There is no trial of this step. Try the step first.")
@@ -397,6 +388,22 @@ class PlaceTrial:
             known = {(str(n.get("id")), str(n.get("place"))) for n in tried_list}
             if not written or any((str(n.get("id")), str(n.get("place"))) not in known for n in written):
                 raise TrialRefused("The place to add is not a place of the trial. Nothing was applied. Try the step again.")
+        return written
+
+    def apply_trial(self, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict], reason: str, plans: Optional[PlanBook] = None, when: Optional[str] = None,
+                    only: Optional[Iterable[dict]] = None) -> List[dict]:
+        """Apply the trial: the list to store (the applied steps and the tried ones with `reason` and `applied_at`), after moving the trial's stored tables into the audit folder.
+
+        `only` (AUDIT-ENTRY-REDESIGN, D-0780, D-0782: one place at a time): the nodes of the trial that are written NOW (the nodes of one place); `tried` is still the WHOLE trial, whose signature is
+        checked, and every node of `only` must be a node of the trial (same id and place). The list to store then holds the applied steps and the nodes of `only` alone: the trial's tables are
+        moved only where their key equals the key now wanted for that list (the key check never moves a table that was computed with the places still pending), the rest is computed from its key
+        when read. A node that is not of the trial is refused (`TrialRefused`).
+
+        Raises `TrialRefused` (plain sentence, nothing moved) when there is no trial, when the live signature is not the trial's (something changed since: the stale trial is discarded and the
+        caller must try again), when the trial found an error, or when the reason is empty. A table is moved only when the key in its footer equals the key now wanted for the list that is
+        stored, computed again from the live recipe and data; any other file of the trial folder is not moved. The trial folder is emptied at the end."""
+        applied_list, tried_list = list(applied), list(tried)
+        written = self.check_apply(recipe_id, applied_list, tried_list, reason, only)
         final = with_applied_at([{**node, "reason": reason} for node in written], when)
         stored_list = applied_list + final
         run = self._stored.run
