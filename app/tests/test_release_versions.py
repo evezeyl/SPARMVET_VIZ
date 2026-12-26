@@ -335,3 +335,57 @@ def test_a_broken_git_inside_another_repository_never_gives_the_outer_commit(tmp
         app_versions.git_commit.cache_clear()
     assert prov["git_commit"] == app_versions.UNKNOWN and prov["release_version"] == NOT_RECORDED
     assert {"the git commit of the app", "the release version (git describe)"} <= set(_details(prov))
+
+
+# ---- our own image knows that it is an image --------------------------------------------------------------------------------------------------------------------
+
+def _no_trace(monkeypatch):
+    for name in ("container", "SPARMVET_IMAGE_REF") + app_versions.APPTAINER_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    if Path("/.dockerenv").exists():
+        pytest.skip("this test run is itself in a container")
+
+
+def _release_of(folder: Path, flavour: str) -> None:
+    (folder / "VERSION.txt").write_text(f"release: r\nflavour: {flavour}\ngit_commit: abc1234\n", encoding="utf-8")
+
+
+def test_the_image_is_containerized_without_any_trace_of_a_container_program(release_folder, monkeypatch):  # noqa: F811
+    _release_of(release_folder, "container")
+    _no_trace(monkeypatch)
+    prov = _prov()
+    assert prov["containerized"] is True and "the name of the container image" in _details(prov)
+    monkeypatch.setenv("SPARMVET_IMAGE_REF", "example/app:1.0")
+    assert _prov()["image_ref"] == "example/app:1.0"
+
+
+@pytest.mark.parametrize("flavour", ["full", "source"])
+def test_a_zip_is_containerized_only_by_a_trace(release_folder, monkeypatch, flavour):  # noqa: F811
+    _release_of(release_folder, flavour)
+    _no_trace(monkeypatch)
+    outside = _prov()
+    assert outside["containerized"] is False and "the name of the container image" not in _details(outside)
+    monkeypatch.setenv("container", "podman")
+    assert _prov()["containerized"] is True
+
+
+@pytest.mark.parametrize("flavour", ["full", "source", "container"])
+def test_every_build_writes_its_flavour(flavour, tmp_path, monkeypatch):
+    written = {}
+    class Stop(Exception):
+        pass
+    def keep(stage, **fields):
+        written.update(fields)
+        raise Stop
+    monkeypatch.setattr(build, "write_version_file", keep)
+    for name in ("add_quarto", "add_tinytex", "add_chromium"):
+        monkeypatch.setattr(build, name, lambda stage, target, cache: stage)
+    monkeypatch.setattr(build, "fetch_python", lambda *a: "3.14")
+    monkeypatch.setattr(build, "install_libraries", lambda *a: 0)
+    monkeypatch.setattr(build, "site_packages_of", lambda stage, target: stage)
+    monkeypatch.setattr(build, "prune_test_folders", lambda *a: (0, 0, 0))
+    monkeypatch.setattr(build, "write_third_party", lambda *a, **k: a[3])
+    args = build.parse_args(["--flavour", flavour, "--docs", "none", "--no-precompile", "--out", str(tmp_path)])
+    with pytest.raises(Stop):
+        build.build(args)
+    assert written["flavour"] == flavour

@@ -361,7 +361,7 @@ def build_export_provenance(
     # D-1330: the ONE hash of the audit steps, the one a save writes and a restore checks: `audit_pipeline` and `plot_overrides` as the session file stores them.
     audit_steps_sha256 = audit_steps_hash(audit_pipeline, plot_overrides)
 
-    # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): Docker, Podman, Apptainer (`app_versions.runs_in_container`).
+    # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): our image by its VERSION.txt, else the traces of a container (`app_versions.runs_in_container`).
     # SPARMVET_IMAGE_REF is set by the image build, not by the app (the name and tag given to the build; a digest is the only real pin and is not known then).
     # uv.lock is in a checkout and in every build of a release. A value that should be there and is not is listed: an empty field is never silent (item 465).
     containerized = _app_versions.runs_in_container(os.environ)

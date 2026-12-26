@@ -98,7 +98,10 @@ def release_field(key: str) -> str:
 
 
 def runs_in_container(env: Mapping) -> bool:
-    """True when the app runs in a container: Docker (`/.dockerenv`), Podman and others that set `container`, Apptainer or Singularity."""
+    """True when the app runs in a container. Our own image says so itself (`flavour: container` of its VERSION.txt), whatever program runs it. The traces of a container program (Docker
+    `/.dockerenv`, Podman and others that set `container`, Apptainer or Singularity) are the second sign, for a zip that somebody runs in a container of their own."""
+    if release_field("flavour") == "container":
+        return True
     return Path("/.dockerenv").exists() or any(env.get(name) for name in ("container",) + APPTAINER_VARIABLES)
 
 

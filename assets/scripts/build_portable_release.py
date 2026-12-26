@@ -649,7 +649,7 @@ def build(args: argparse.Namespace) -> Path:
     chromium_pin = chromium_install.load_pin(ROOT / "release" / chromium_install.PIN_NAME)
     chromium_text = (chromium_install.describe(chromium_pin, target) if args.flavour in ("full", "container")
                      else f"{chromium_install.describe(chromium_pin, 'windows')} or {chromium_install.describe(chromium_pin, 'linux')}, fetched at the first start")
-    write_version_file(stage, release=name, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text, latex=tex_text, browser=chromium_text)
+    write_version_file(stage, release=name, flavour=args.flavour, app_version=app_version(), git_commit=commit, python=python_version, platform=platform_text, quarto=quarto_text, latex=tex_text, browser=chromium_text)
     refuse_build_machine_paths(stage)
     if args.flavour == "source" or (args.flavour == "full" and target == "windows"):      # the zips a Windows computer unpacks; Linux has no such limit (the pre-compiled files of the Linux Python are longer)
         refuse_long_paths(stage, folder)
