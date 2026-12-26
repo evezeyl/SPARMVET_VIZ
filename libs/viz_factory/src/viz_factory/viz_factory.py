@@ -527,12 +527,12 @@ class VizFactory:
                 label=f"the palette '{palette_name}'"))
 
         # 9a0. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
-        for short in groups_without_a_colour(df_pandas, mapping_spec, p.scales, palette_name):
+        for short in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name):
             warn(PipelineError(
                 component="VizFactory",
                 problem=short,
                 location=f"VizFactory.render(plot_id='{plot_id}')",
-                fix=("Suggestion: use a palette with more colours (Paired and Set3 have 12), write more colours in the list, or put small groups "
+                fix=("Suggestion: use a palette with more colours (Paired and Set3 have 12), give each group a colour in the list, or put small groups "
                      "together in a step of the recipe."),
                 who="data_analysis_recipe_author",
                 category="visualization",

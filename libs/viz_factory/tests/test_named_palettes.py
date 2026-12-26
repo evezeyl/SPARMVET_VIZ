@@ -69,7 +69,7 @@ def test_as_many_groups_as_colours_says_nothing_and_missing_values_are_no_group(
 
 def test_a_na_value_none_is_said_as_not_visible():
     layers = [{"name": "plotnine_geom_bar"}, {"name": "plotnine_scale_fill_manual", "params": {"values": ["red"], "na_value": "none"}}]
-    assert "They are not visible" in draw(table(2), bars(layers=layers))[1][0]
+    assert "It is not visible" in draw(table(2), bars(layers=layers))[1][0]
 
 
 def test_a_scale_setting_that_cannot_be_used_is_still_refused_in_one_form_when_the_plot_is_drawn():

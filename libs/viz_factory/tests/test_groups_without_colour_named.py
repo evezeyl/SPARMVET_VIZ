@@ -1,0 +1,142 @@
+"""The groups that get no colour are named (item 689), and the names are those of the groups that are grey in the DRAWN figure.
+
+# @deps
+# consumes: libs/viz_factory/src/viz_factory/false_plot.py (groups_without_a_colour), libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render)
+# @end_deps
+
+Each case reads the colour of every drawn bar or point and the tick under it, so the expected names come from the picture and not from the code
+that writes the sentence. The categories are invented.
+"""
+import matplotlib
+import polars as pl
+import pytest
+
+matplotlib.use("Agg")
+
+from matplotlib.colors import to_hex
+from viz_factory.checked_plot import draw_checked, plot_warnings
+from viz_factory.viz_factory import VizFactory
+
+GREY = "#7f7f7f"
+THREE = {"three": ["#111111", "#222222", "#333333"]}
+
+
+def table(names, **more):
+    return pl.DataFrame({"g": names, "y": [1.0] * len(names), **more})
+
+
+def names(n):
+    return [f"t{i:02d}" for i in range(n)]
+
+
+def draw(df, spec, registry=THREE):
+    plot = VizFactory(palette_registry=registry).render(df, {"plots": {"p": spec}}, "p")
+    said = [warning.problem for warning in plot_warnings(plot) if "no colour of their own" in warning.problem]
+    axes = draw_checked(plot, "p").axes[0]
+    ticks = {round(float(at)): label.get_text() for at, label in zip(axes.get_xticks(), axes.get_xticklabels())}
+    marks = {}
+    for collection in axes.collections:
+        colours = [to_hex(colour) for colour in collection.get_facecolor()]
+        places = [offset[0] for offset in collection.get_offsets()] if len(collection.get_offsets()) == len(colours) \
+            else [path.vertices[:-1, 0].mean() for path in collection.get_paths()]
+        marks.update({ticks[round(float(x))]: colour for x, colour in zip(places, colours)})
+    return marks, said
+
+
+def bars(look="fill", *layers, **more):
+    return {"mapping": {"x": "g", look: "g"}, "layers": [{"name": "plotnine_geom_bar"}, *layers], **more}
+
+
+def points(**more):
+    return {"mapping": {"x": "g", "y": "y", "color": "g"}, "layers": [{"name": "plotnine_geom_point"}], **more}
+
+
+def grey_names(marks):
+    return [name for name, colour in marks.items() if colour == GREY]
+
+
+def quoted(values):
+    return ", ".join(f"'{value}'" for value in values)
+
+
+def manual(values, look="fill", **params):
+    return {"name": f"plotnine_scale_{look}_manual", "params": {"values": values, **params}}
+
+
+@pytest.mark.parametrize("df,spec", [
+    (table(names(7)), bars(palette="three")),
+    (table(names(11)), bars(palette="Set1")),
+    (table(names(11)), bars(palette="Blues")),
+    (table(names(10)), bars("fill", manual(["red", "blue", "green", "black", "pink", "gold"]))),
+    (table(names(5)), bars("fill", manual({"t01": "red", "t03": "blue"}))),
+    (table(names(5)), points(palette="three")),
+    (table(names(5)), {**points(), "layers": [{"name": "plotnine_geom_point"}, manual({"t00": "red"}, "color")]}),
+    (table(names(5)).with_columns(pl.col("g").cast(pl.Enum(names(5)[::-1]))), bars(palette="three")),
+])
+def test_the_names_are_the_groups_that_are_grey_in_the_figure(df, spec):
+    marks, said = draw(df, spec)
+    grey = grey_names(marks)
+    assert grey, "the case must have grey groups"
+    assert len(said) == 1, said
+    assert f"own: {len(grey)}. Their name{'s' if len(grey) > 1 else ''}: {quoted(grey[:5])}" in said[0], said[0]
+
+
+def test_more_than_five_names_are_cut_and_the_rest_counted():
+    marks, said = draw(table(names(12)), bars(palette="three"))
+    assert len(grey_names(marks)) == 9
+    assert f"Their names: {quoted(names(12)[3:8])} and 4 more. " in said[0]
+
+
+def test_the_names_are_those_of_the_legend():
+    labelled = manual(["red"], labels={"t00": "First", "t01": "Second type", "t02": "Third"})
+    assert "Their names: 'Second type', 'Third'." in draw(table(names(3)), bars("fill", labelled))[1][0]
+
+
+def test_a_list_by_name_says_so():
+    said = draw(table(names(3)), bars("fill", manual({"t00": "red"})))[1][0]
+    assert "gives colours by name and names none for some of the 3 groups of the column 'g'." in said
+
+
+def test_the_rows_with_no_value_are_said_to_have_the_same_grey_only_when_there_are_some():
+    with_missing = draw(table(names(5) + [None]), bars(palette="three"))[1][0]
+    assert "The rows with no value in 'g' are drawn in the same grey." in with_missing
+    assert "Their names: 't03', 't04'." in with_missing, "a missing value is not a group"
+    assert "no value in 'g'" not in draw(table(names(5)), bars(palette="three"))[1][0]
+
+
+def test_another_colour_for_a_missing_value_is_named_as_it_is_written():
+    said = draw(table(names(3)), bars("fill", manual(["red"], na_value="black")))[1][0]
+    assert "drawn in black, the colour of a missing value" in said and "grey" not in said
+
+
+def test_a_scale_that_keeps_the_place_of_an_absent_category_counts_the_groups_the_figure_has():
+    df = table(names(5)[1:]).with_columns(pl.col("g").cast(pl.Enum(names(5))))
+    marks, said = draw(df, bars("fill", manual(["red", "blue", "green"], drop=False)))
+    assert grey_names(marks) == ["t03", "t04"]
+    assert "has 3 colours and the column 'g' has 4 groups. Groups with no colour of their own: 2. Their names: 't03', 't04'." in said[0]
+
+
+@pytest.mark.parametrize("spec", [
+    bars(palette="three"),
+    bars("fill", manual({"t00": "red", "t01": "blue", "t02": "green"})),
+    bars("fill", manual(["red", "blue", "green"])),
+    bars(),
+    bars(palette="viridis"),
+])
+def test_no_sentence_when_every_group_has_a_colour(spec):
+    marks, said = draw(table(names(3) + [None]), spec)
+    assert said == []
+
+
+def test_a_column_of_colours_read_as_they_are_is_not_judged():
+    spec = bars("fill", {"name": "plotnine_scale_fill_identity"})
+    assert draw(table(["red", "blue"]), spec)[1] == []
+
+
+def test_the_report_holds_the_sentence_that_home_holds():
+    from app.handlers.export_handlers import report_warning_lines
+    from app.modules.plot_issue_reporter import plot_warning_text
+    plot = VizFactory(palette_registry=THREE).render(table(names(5)), {"plots": {"p": bars(palette="three")}}, "p")
+    home = [plot_warning_text(w) for w in plot_warnings(plot)]
+    report = "\n".join(report_warning_lines([{"text": text} for text in home]))
+    assert "t03" in home[0] and "t04" in home[0] and "t03" in report and "t04" in report

@@ -3,7 +3,7 @@
 
 # @deps
 # provides: function:brewer_type, function:groups_without_a_colour, class:FalsePlot, class:Watch, function:weigh_the_trend_line, function:rows_without_weight, function:refuse_too_few_for_loess
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, libs/utils/src/utils/weight_use.py, plotnine
+# consumes: libs/viz_factory/src/viz_factory/label_pairing.py (_columns), libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/axis_limits.py, libs/utils/src/utils/smooth_weight.py, libs/utils/src/utils/weight_use.py, plotnine
 # consumed_by: libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot), libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/design/plot_config_cascade.md
 # @end_deps
@@ -37,6 +37,7 @@ transformation of its scale; a bar that was whole and has no edge after the limi
 from __future__ import annotations
 
 import datetime
+import copy
 import importlib
 import warnings
 from typing import Iterator, Optional
@@ -46,6 +47,7 @@ import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
 from utils.weight_use import ignored_weights
+from viz_factory.label_pairing import _columns
 from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
 
 from viz_factory.axis_limits import OneEnd, in_words, without_a_place
@@ -238,45 +240,73 @@ def brewer_type(name) -> Optional[str]:
     return None
 
 
-def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_name) -> list:
-    """What to tell when a colour scale with a fixed number of colours (a ColorBrewer palette, a list of colours) has fewer than the column has
-    groups: plotnine gives the groups after the last colour one grey, without a word to the user. PROVISIONAL words. A list that names its values
-    (`{a: red}`) is not judged here."""
+_NO_COLOUR = "#010203"   # stands for "the scale has no colour for this value" while a copy of the scale is asked; never drawn
+
+
+def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, palette_name) -> list:
+    """What to tell when a discrete colour or fill scale has no colour for some groups of the data (item 689): a palette or a list with fewer
+    colours than groups, or a list by name that leaves a value out. plotnine draws those groups in the colour of a missing value without a word.
+    The sentence names them as the legend does; nothing is written into the picture. PROVISIONAL words.
+
+    A copy of the scale is trained with the column and asked for the colour of each value, so the answer is plotnine's own. A value outside the
+    written `limits` of the scale is not judged here (its cause is the limits, not the number of colours)."""
     from plotnine.scales.scale_discrete import scale_discrete
     said = []
     for scale in scales:
         if not isinstance(scale, scale_discrete) or "identity" in type(scale).__name__:
             continue
-        for ae in ("fill", "color", "colour"):
-            column = mapping.get(ae)
-            if ae.replace("colour", "color") not in scale.aesthetics or column not in df.columns:
-                continue
-            values = df[column]
-            if isinstance(scale.limits, (list, tuple)):
-                groups = sum(value is not None for value in scale.limits)
-            elif not scale.drop and isinstance(values.dtype, pd.CategoricalDtype):
-                groups = len(values.cat.categories)
-            else:
-                groups = values.nunique()
-            with warnings.catch_warnings():   # plotnine's own warning goes to the console only; ours says it to the user
-                warnings.simplefilter("ignore")
-                try:
-                    colours = scale.palette(groups)
-                except Exception:   # noqa: BLE001 - a setting plotnine cannot use: it is refused when the plot is drawn, which names it
+        looks = dict.fromkeys(ae.replace("colour", "color") for ae in scale.aesthetics)
+        for look in (ae for ae in looks if ae in ("fill", "color")):
+            for column in _columns(look, mapping, steps):
+                if column not in df.columns:
                     continue
-            if isinstance(colours, dict):
-                continue
-            have = sum(colour is not None for colour in list(colours)[:groups])
-            if have >= groups:
-                continue
-            what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {ae} scale"
-            without = scale.na_value
-            drawn = "are not visible" if without is None or str(without).lower() == "none" else (
-                "are drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without))
-                + "), so colour does not tell them apart")
-            said.append(f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {groups} groups. Groups with no colour of "
-                        f"their own: {groups - have}. They {drawn}.")
+                with warnings.catch_warnings():   # plotnine's own warnings go to the console only; ours says it to the user
+                    warnings.simplefilter("ignore")
+                    try:
+                        sentence = _without_colour(df[column], scale, column, palette_name, look)
+                    except Exception:   # noqa: BLE001 - a setting plotnine cannot use: it is refused when the plot is drawn, which names it
+                        continue
+                if sentence and sentence not in said:
+                    said.append(sentence)
     return said
+
+
+def _without_colour(values: pd.Series, scale, column: str, palette_name, look: str) -> Optional[str]:
+    """The sentence for one column on one scale, or None when every value of the data has a colour."""
+    trial = copy.deepcopy(scale)
+    trial.na_value = _NO_COLOUR
+    trial.train(values)
+    limits = [value for value in trial.final_limits if not pd.isna(value)]
+    present = set(values.dropna())
+    shown = [value for value in limits if value in present]
+    if not shown:
+        return None
+    mapped = trial.map(pd.Series(shown, dtype=values.dtype))
+    without = [value for value, colour in zip(shown, mapped) if str(colour).lower() == _NO_COLOUR]
+    if not without:
+        return None
+    breaks = list(trial.get_breaks())
+    labels = dict(zip(breaks, trial.get_labels(breaks) or []))
+    names = _first([labels.get(value, value) for value in without])
+    what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {look} scale"
+    colours = trial.palette(len(limits))   # every place of the scale; `shown`: the groups the data has
+    if isinstance(colours, dict):
+        head = f"{what} gives colours by name and names none for some of the {len(shown)} groups of the column '{column}'."
+    else:
+        have = sum(colour is not None for colour in list(colours)[:len(limits)])
+        head = f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {len(shown)} groups."
+    one = len(without) == 1
+    na = scale.na_value
+    hidden = na is None or str(na).lower() == "none"
+    colour = None if hidden else "grey" if str(na).lower() == "#7f7f7f" else str(na)
+    text = f"{head} Groups with no colour of their own: {len(without)}. Their name{'' if one else 's'}: {names}. "
+    if hidden:
+        return text + ("It is not visible." if one else "They are not visible.")
+    text += (f"It is drawn in {colour}, the colour of a missing value." if one else
+             f"They are all drawn in {colour}, the colour of a missing value, so colour does not tell them apart.")
+    if values.isna().any():
+        text += f" The rows with no value in '{column}' are drawn in the same {colour}."
+    return text
 
 
 def install_weight_copies() -> None:
