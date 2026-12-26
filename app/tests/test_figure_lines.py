@@ -25,6 +25,7 @@ from utils.entity_words import EntityWords
 from viz_factory.viz_factory import VizFactory
 
 WORDS = EntityWords("isolate", "isolates")
+Y_COLUMN = "growth_index"
 
 
 def facts(gone=0, fewer=0, before=20, why=""):
@@ -122,3 +123,29 @@ def test_home_says_under_the_figure_the_rows_not_drawn_and_the_groups_left_grey(
     said = facts_of(h, "plot_facts_p_table")
     assert "not drawn" in said and "no value in column gap" in said, said
     assert "with no colour of their own" in said, said
+
+
+def test_the_gallery_keeps_the_sentence_about_rows_not_drawn_beside_the_picture_key_without_changing_the_key(tmp_path, monkeypatch):
+    import shutil
+    from pathlib import Path
+
+    from app.modules.gallery_examples import render_example
+    from viz_gallery.picture_key import picture_key_parts, picture_status, stored_rows_lines, write_picture_key
+
+    folder = tmp_path / "assets" / "gallery_data" / "point_simple"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "assets" / "gallery_data" / "point_simple", folder)
+    monkeypatch.chdir(tmp_path)     # the app reads data only inside its project folder
+    data = folder / "example_data.tsv"
+    rows = data.read_text().splitlines()
+    names = rows[0].split("\t")
+    first = rows[1].split("\t")
+    first[names.index(Y_COLUMN)] = ""
+    data.write_text("\n".join([rows[0], "\t".join(first), *rows[2:]]) + "\n")
+    said: list = []
+    render_example(folder, tmp_path / "work", tmp_path / "p.png", rows_to=said)
+    assert len(said) == 1 and "1 of" in said[0] and f"no value in column {Y_COLUMN}" in said[0], said
+    parts = picture_key_parts(folder)
+    write_picture_key(folder, parts, said)
+    assert stored_rows_lines(folder) == said and picture_status(folder)[0]
+    write_picture_key(folder, parts)
+    assert stored_rows_lines(folder) == [] and "rows_not_drawn" not in (folder / "preview_plot.picture_key.json").read_text()

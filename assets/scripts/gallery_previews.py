@@ -59,6 +59,7 @@ class Row:
     detail: str = ""
     new_picture: Optional[Path] = None
     key_parts: Optional[dict] = None   # the key parts taken before the picture was drawn (D-0400)
+    rows_lines: tuple = ()             # the sentences about the rows the picture does not draw (D-1965)
 
     @property
     def content_unchanged(self) -> bool:
@@ -134,11 +135,12 @@ def run(gallery: Path, out: Path, only: Optional[List[str]] = None, apply: bool 
 
         try:
             parts = picture_key_parts(folder)
-            new_picture = render_example(folder, work, out / f"{name}.png")
+            said: list = []
+            new_picture = render_example(folder, work, out / f"{name}.png", rows_to=said)
             if picture_key_parts(folder) != parts:
                 raise RuntimeError("the recipe or the data changed while the picture was drawn, so no key is recorded. Suggestion: run the command again when the files are stable")
             row = compare(name, new_picture, folder / PREVIEW_FILE, redraw)
-            row.key_parts = parts
+            row.key_parts, row.rows_lines = parts, tuple(said)
         except Exception as error:  # noqa: BLE001 - one example that cannot be drawn must not stop the others
             row = Row(name, "error", f"not drawn: {type(error).__name__}: {' '.join(str(error).split())[:300]}")
         if apply and row.new_picture is not None and (row.content_unchanged or changed):
@@ -149,8 +151,10 @@ def run(gallery: Path, out: Path, only: Optional[List[str]] = None, apply: bool 
             # The key is written here and nowhere else, only for a picture that is the drawing of these inputs: a kept
             # picture is proven identical to the drawing, a written one is the drawing. A differing picture that was not
             # applied keeps the old key, so it stays "not current" until a person has looked at it and applied it.
-            write_picture_key(folder, row.key_parts)
+            write_picture_key(folder, row.key_parts, row.rows_lines)
             row.detail = (row.detail + "; " if row.detail else "") + ("kept" if row.verdict == "identical" else "written") + ", key recorded"
+        if row.rows_lines:
+            row.detail = (row.detail + "; " if row.detail else "") + "under the picture: " + " ".join(row.rows_lines)
         rows.append(row)
     return rows
 

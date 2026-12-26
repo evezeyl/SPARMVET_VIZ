@@ -40,6 +40,7 @@ from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES,
 from app.shared.safe_markdown import plain_markdown_html
 from utils.strict_yaml import load_no_shortcuts
 from app.shared.recipe_text_view import recipe_text_ui
+from viz_gallery.picture_key import stored_rows_lines
 from viz_gallery.taxonomy import display_axes
 
 
@@ -208,6 +209,8 @@ def define_server(input, output, session, *,
                                style="max-width: 100%; border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);"),
                         class_="p-3 text-center"
                     ),
+                    # what the picture does not draw (D-1965): recorded when it was drawn; the Gallery has no audit, so only the sentence
+                    *[ui.div(line, class_="px-3 spv-text-xs text-muted gallery-rows-line") for line in stored_rows_lines(_example_dir())],
                 )
             except Exception as e:
                 return ui.div(f"Error loading preview: {e}", class_="text-danger")

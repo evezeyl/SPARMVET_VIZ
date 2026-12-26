@@ -23,7 +23,7 @@ The hashing is plain SHA256 as in `libs/utils/src/utils/table_keys.py` (`hash_te
 No Shiny import. If deleted: the Gallery cannot say whether a picture is current.
 
 # @deps
-# provides: function:picture_key_parts, function:write_picture_key, function:picture_status, function:stale_pictures, constant:KEY_FILE
+# provides: function:picture_key_parts, function:write_picture_key, function:stored_rows_lines, function:picture_status, function:stale_pictures, constant:KEY_FILE
 # consumes: libs/viz_gallery/src/viz_gallery/example_recipe.py (DATA_FILE)
 # consumed_by: assets/scripts/gallery_previews.py, app/src/bootloader.py, app/modules/gallery_listing.py, app/tests/test_gallery_picture_key.py
 # doc: .claude/knowledge/decision_ledger.md (D-0400), .claude/rules/rules_gallery_standards.md (section 6)
@@ -33,13 +33,14 @@ import hashlib
 import json
 from importlib import metadata
 from pathlib import Path
-from typing import Dict, Iterable, Optional, Tuple, Union
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 from viz_gallery.example_recipe import DATA_FILE
 
 RECIPE_FILE = "data_analysis_recipe.yaml"
 # Not `*.key`: the repository ignores that pattern (secrets).
 KEY_FILE = "preview_plot.picture_key.json"
+ROWS_LINES = "rows_not_drawn"   # the entry of the record that holds the sentences under the picture
 # The words of the parts as the notice says them.
 PART_WORDS = {"recipe": "recipe", "data": "data", "plotnine": "plot library (plotnine)"}
 
@@ -70,11 +71,20 @@ def key_of(parts: Dict[str, str]) -> str:
     return hashlib.sha256("\n".join(f"{name}={parts[name]}" for name in sorted(parts)).encode("utf-8")).hexdigest()
 
 
-def write_picture_key(example_dir: Union[str, Path], parts: Dict[str, str]) -> Path:
+def write_picture_key(example_dir: Union[str, Path], parts: Dict[str, str], rows_lines: Sequence[str] = ()) -> Path:
     """Store the key beside the picture. Called by the drawing script only, with the parts it took before it drew."""
     target = Path(example_dir) / KEY_FILE
-    target.write_text(json.dumps({"key": key_of(parts), "parts": parts}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    target.write_text(json.dumps({"key": key_of(parts), "parts": parts, **({ROWS_LINES: list(rows_lines)} if rows_lines else {})}, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
     return target
+
+
+def stored_rows_lines(example_dir: Union[str, Path]) -> List[str]:
+    """The sentences about the rows the stored picture does not draw, kept beside its key when it was drawn (D-1965). They are no part of the key. [] when there are none or the file cannot be read."""
+    try:
+        stored = json.loads((Path(example_dir) / KEY_FILE).read_text(encoding="utf-8"))
+        return [line for line in stored.get(ROWS_LINES, []) if isinstance(line, str)]
+    except (OSError, ValueError, AttributeError, TypeError):
+        return []
 
 
 def picture_status(example_dir: Union[str, Path], plotnine: Optional[str] = None) -> Tuple[bool, str]:
