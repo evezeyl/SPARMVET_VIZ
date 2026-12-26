@@ -19,6 +19,11 @@ from app.blueprint import used_lists, words
 from app.blueprint.open_forms import CHANGED_MEANWHILE
 
 
+def old_text_head(text):
+    """The first line of an entry of the list of texts that may be old: where it is and, when a word was found, the word."""
+    return ui.div(ui.tags.b(text.where), f" ({words.OLD_SAYS.format(word=text.word)})" if text.word else None)
+
+
 def click(ns_id: str, payload: Any) -> str:
     """The inline handler of a list button: send one value to the module's input `ns_id` (an event, so the same click twice still counts)."""
     return f"Shiny.setInputValue({json.dumps(ns_id)}, {json.dumps(payload)}, {{priority: 'event'}});"
@@ -65,7 +70,7 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: 
             elif text.in_guide:      # the tab Guide, at the sentence (app/blueprint/guide_tab.py)
                 buttons.append(ui.tags.button(words.OLD_OPEN, type="button", class_="spv-bp-btn", onclick=click(ns("guide_at"), text.key)))
             buttons.append(ui.tags.button(words.OLD_RIGHT, type="button", class_="spv-bp-btn", onclick=click(ns("old_right"), text.key)))
-            return ui.div(ui.div(ui.tags.b(text.where), f" ({words.OLD_SAYS.format(word=text.word)})" if text.word else None), ui.div(text.sentence, class_="spv-bp-nodenote"),
+            return ui.div(old_text_head(text), ui.div(text.sentence, class_="spv-bp-nodenote"),
                           ui.div(*buttons, class_="spv-bp-row"), class_="spv-bp-form")
 
         shown, grouped = used_lists.guide_groups(found.texts)
