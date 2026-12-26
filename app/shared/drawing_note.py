@@ -30,9 +30,3 @@ def announce_drawing(session, output_id: str, name, rows) -> None:
     note = ui.tags.span({"data-output": str(session.ns(output_id)), "data-name": str(name or ""), "data-rows": str(int(rows))},
                         class_="spv-drawing-note")
     ui.insert_ui(note, selector=f"#{NOTE_HOLDER}", where="beforeEnd", immediate=True, session=session)
-
-
-def rows_of(figure):
-    """The number of rows of the table a plot was built from, or None for a figure that has no table (an error figure)."""
-    data = getattr(figure, "data", None)
-    return len(data) if hasattr(data, "columns") else None

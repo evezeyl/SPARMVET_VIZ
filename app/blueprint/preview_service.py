@@ -53,10 +53,9 @@ from typing import Any, Callable, Optional
 import polars as pl
 
 from app.blueprint.draft_reader import DraftTableReader
-from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
+from app.shared.build import (rows_of, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
                               explain_tier3_failure, draw_plot, draw_plot_proof, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
                               tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
-from app.shared.drawing_note import rows_of
 from app.shared.engines import PlotEngines
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from app.shared.opening_build import OpeningResult, run_opening
