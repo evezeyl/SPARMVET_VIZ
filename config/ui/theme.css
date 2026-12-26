@@ -1365,6 +1365,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-trial-error { font-size: 0.8rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; }
 /* FLOW-2 (2026-11-27; PROVISIONAL): the mark "User verified" under each place line, the summary line, the reason and the button Add. Existing tokens and sizes only; the button is Type 1 (primary blue, section 4). */
 .spv-trial-removal { font-size: 0.8rem; color: #1a1a1a; margin-bottom: 4px; }
+.spv-trial-removal-line { margin-bottom: 6px; }
 .spv-trial-removal-ids { font-size: 0.75rem; color: #6c757d; overflow-wrap: anywhere; }
 .spv-trial-panel .shiny-input-container { margin-bottom: 4px; width: 100%; }
 .spv-trial-panel label { font-size: 0.75rem; font-weight: 600; }
