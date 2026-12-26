@@ -168,7 +168,7 @@ class PlaceReader:
 
 @dataclass(frozen=True)
 class Event:
-    """One thing that happens to a column: `kind` "source" (a column of a file: `number` None, `field` its definition), "made" or "changed" (by the step `number` of `node`), or "text" (the step
+    """One thing that happens to a column: `kind` "source" (a column of a file: `number` None, `field` its definition), "made", "changed" or "replaced" (another meaning under the old name) (by the step `number` of `node`), or "text" (the step
     writes an explanation, `text`)."""
     ident: int
     node: str
@@ -362,12 +362,18 @@ class RecipeUses:
             values, short = step_effects.changed_values(step, tuple(before.names))
             acted = set(flow.made) | set(values)
             changed = {name for name in acted if name in before.names and after.names.get(name) == before.names[name]}
-        for kind, names in (("made", made), ("changed", changed)):
+        replaced: Set[str] = set()
+        action = step.get("action")
+        if action in step_effects.OTHER_MEANING:                             # `describe` puts statistics in every column; it is not in `changed`
+            replaced = set(before.names) & set(after.names) if action == action_names.DESCRIBE else changed
+            changed = changed - replaced
+        for kind, names in (("made", made), ("changed", changed), ("replaced", replaced)):
             self._events.extend(Event(after.names[name], node_id, number, kind, name) for name in sorted(names))
         texts = step.get(COLUMN_TEXTS)
         if isinstance(texts, Mapping):
             self._events.extend(Event(after.names[str(name)], node_id, number, "text", str(name), text=" ".join(text.split()))
                                 for name, text in texts.items() if str(name) in after.names and isinstance(text, str) and text.strip())
+        changed = changed | replaced
         brought = set(after.names) - set(before.names) | {new for _, new in flow.renamed}     # a rename that swaps two names brings no new name
         told = not flow.lost and not (after.open and (joining or short))
         self._changed[(node_id, number - 1)] = frozenset(made | changed | brought) if told else None

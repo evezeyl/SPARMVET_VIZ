@@ -53,8 +53,12 @@ def _step_said(uses: RecipeUses, namer: Callable[[str], str], event: Event) -> s
 
 
 def _said(raw: Any, uses: RecipeUses, namer: Callable[[str], str], column: str, origin: Origin) -> List[str]:
+    events, sides, from_data = origin.events, origin.sides, origin.from_data
+    replaced = [i for i, event in enumerate(events) if event.kind == "replaced"]
+    if replaced:                     # another meaning under the old name: nothing said before that step holds
+        events, sides, from_data = events[replaced[-1] + 1:], (), False
     text, older, changes = "", None, []
-    for event in origin.events:      # the newest explanation; a change after it is told, never hidden
+    for event in events:      # the newest explanation; a change after it is told, never hidden
         written = event.text if event.kind == "text" else _field_text(event)
         if written:
             text, older, changes = written, None, []
@@ -68,19 +72,19 @@ def _said(raw: Any, uses: RecipeUses, namer: Callable[[str], str], column: str, 
         lines.append(text)
     if older:
         lines.append(f"This explanation was written before the column was changed by step {older.number} of {namer(older.node)}.")
-    if origin.sides and not text:      # the column holds the values of two: each is told under the name of its table
-        for table, side in origin.sides:
+    if sides and not text:      # the column holds the values of two: each is told under the name of its table
+        for table, side in sides:
             tables = _file_tables(side) or ([table] if table else [])
             name = " and ".join(_label(raw, t) for t in tables) or BEFORE_THE_JOIN
             lines.extend(f"{name}: {line}" for line in _said(raw, uses, namer, column, side))
-    for source in (e for e in origin.events if e.kind == "source"):
+    for source in (e for e in events if e.kind == "source"):
         lines.append(f"From the file of {_label(raw, source.node.partition(':')[2])}.")
         header = str((source.field or {}).get("original_name") or source.name)
         if header != column:
             lines.append(f'In the file: "{header}"')
-    lines.extend(f"Made in {_step_said(uses, namer, made)}" for made in origin.events if made.kind == "made")
+    lines.extend(f"Made in {_step_said(uses, namer, made)}" for made in events if made.kind == "made")
     lines.extend(f"Changed by {_step_said(uses, namer, changed)}" for changed in changes)
-    if origin.from_data:
+    if from_data:
         lines.append(FROM_DATA)
     return lines
 

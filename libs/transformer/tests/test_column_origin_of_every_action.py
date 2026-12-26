@@ -8,13 +8,17 @@ import pytest
 from test_action_recipe_pairs import JOINS, ROOT, _recipe, _run
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 from utils.recipe_uses import RecipeUses
-from utils.step_effects import ARGUMENT_COLUMNS, CHANGES, EVERY_COLUMN, NO_VALUES
+from utils.step_effects import ARGUMENT_COLUMNS, CHANGES, EVERY_COLUMN, NO_VALUES, OTHER_MEANING, SAME_MEANING
 
 ACTIONS = sorted(AVAILABLE_WRANGLING_ACTIONS)
 
 
 def test_every_action_says_which_values_it_changes_and_none_that_is_gone():
     assert sorted(CHANGES) == ACTIONS
+
+
+def test_every_action_is_judged_whether_an_old_name_still_means_the_same():
+    assert sorted(OTHER_MEANING + SAME_MEANING) == ACTIONS, "a new action: say in utils.step_effects whether a column under an old name still means the same after it"
 
 
 def _values_differ(action, before, after) -> bool:
@@ -29,7 +33,7 @@ def test_every_column_an_action_is_given_is_told_as_changed(action):
     step = next(s for s in recipe["tier1"]["steps"] if s["action"] == action)
     uses, node = _told(action)
     for name in [step["target_column"]] if step.get("target_column") else step["columns"]:
-        assert {e.kind for e in uses.origin(node, name).events} & {"changed", "made"}, f"{name} is not told as changed or made"
+        assert {e.kind for e in uses.origin(node, name).events} & {"changed", "made", "replaced"}, f"{name} is not told as changed or made"
 
 
 def _told(action):
@@ -59,8 +63,8 @@ def test_what_is_said_of_the_columns_agrees_with_what_the_step_does(action, monk
         elif CHANGES[action] == NO_VALUES:
             assert "changed" not in kinds[name], f"{name} is told as changed by a step that changes no value"
         elif CHANGES[action] == EVERY_COLUMN:
-            assert "changed" in kinds[name], f"{name} is not told as changed"
+            assert kinds[name] & {"changed", "replaced"}, f"{name} is not told as changed"
         elif action not in JOINS and before.height == after.height and _values_differ(action, before[name], after[name]):
-            assert kinds[name] & {"changed", "made"}, f"the step changes {name} and nothing says so"
+            assert kinds[name] & {"changed", "made", "replaced"}, f"the step changes {name} and nothing says so"
     gone = [name for name in before.columns if name not in after.columns]
     assert not [name for name in gone if name in listed and action not in JOINS], "a column that is gone is still listed"

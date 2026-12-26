@@ -259,6 +259,21 @@ CHANGES: Dict[str, str] = {
 }
 
 
+# Whether a column that stands under an old name after the step is still the same quantity (items 645, 649). "Other meaning": a count, a rank, a spread, the statistics of `describe`, the
+# names and values of an unpivot; the older explanation and the file are then not said of it. "Same": the quantity stays (also after a change of its values, which is told by the note
+# "written before"), or the user's own formula decides what the column holds. Every registered action is in exactly one list; a new one fails
+# `libs/transformer/tests/test_column_origin_of_every_action.py` until it is judged.
+OTHER_MEANING = ("polars_count", "polars_cum_count", "polars_describe", "polars_null_count", "polars_rank", "polars_std", "polars_unpivot", "polars_var")
+SAME_MEANING = (
+    "modif_filter", "modif_join_where", "polars_all_horizontal", "polars_any_horizontal", "polars_bottom_k", "polars_cast", "polars_coalesce", "polars_cum_sum", "polars_drop",
+    "polars_drop_nans", "polars_drop_nulls", "polars_dt_truncate", "polars_explode", "polars_fill_nan", "polars_fill_null", "polars_first", "polars_gather_every", "polars_group_by",
+    "polars_group_by_dynamic", "polars_head", "polars_interpolate", "polars_join", "polars_join_asof", "polars_last", "polars_limit", "polars_list_join", "polars_list_slice", "polars_max",
+    "polars_max_horizontal", "polars_mean", "polars_mean_horizontal", "polars_median", "polars_min", "polars_min_horizontal", "polars_pivot", "polars_quantile", "polars_remove",
+    "polars_rename", "polars_reverse", "polars_rolling", "polars_round", "polars_sample", "polars_select", "polars_shift", "polars_slice", "polars_sort", "polars_str_extract",
+    "polars_str_replace_all", "polars_str_split", "polars_str_splitn", "polars_str_strip_chars", "polars_sum", "polars_sum_horizontal", "polars_tail", "polars_top_k", "polars_unique",
+    "polars_unnest", "polars_with_columns", "polars_with_row_index", "step_complete", "step_top_n_other")
+
+
 def changed_values(step: Any, names: Sequence[str]) -> Tuple[Tuple[str, ...], bool]:
     """(the columns of a table holding `names` whose values the step changes or writes; whether that list can be short when the table has columns the recipe does not name).
     The names a step builds anew (`Flow.made`) are not repeated here."""

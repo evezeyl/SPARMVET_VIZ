@@ -202,3 +202,38 @@ def test_nothing_is_said_of_a_joined_column_the_left_table_may_hold_under_the_sa
     del raw["data_schemas"]["l"]["input_fields"]
     notes = column_notes(raw)["T1:j"]
     assert "value" not in notes, "the left table may hold a column `value`: then this one is the left's and the right's is value_right"
+
+
+def _one_step(step: dict) -> dict:
+    a = {"ui_label": "A", "input_fields": {"sample_id": _field(is_entity_id=True), "score": _field("Int64", description="Points, 1 is the weakest."),
+                                           "g": _field(description="The group.")}, "tier1": {"steps": [step]}}
+    return column_notes({"data_schemas": {"a": a}}).get("T1:a", {})
+
+
+@pytest.mark.parametrize("step, column", [
+    ({"action": "polars_describe"}, "score"),
+    ({"action": "polars_count"}, "score"),
+    ({"action": "polars_null_count"}, "score"),
+    ({"action": "polars_std"}, "score"),
+    ({"action": "polars_var"}, "score"),
+    ({"action": "polars_rank", "columns": ["score"]}, "score"),
+    ({"action": "polars_cum_count", "columns": ["score"]}, "score"),
+    ({"action": "polars_unpivot", "on": ["score"], "index": ["sample_id"], "value_name": "g"}, "g"),
+    ({"action": "polars_unpivot", "on": ["g"], "index": ["sample_id"], "variable_name": "score"}, "score"),
+], ids=lambda v: v["action"] if isinstance(v, dict) else v)
+def test_an_old_name_with_another_meaning_says_nothing_of_the_old(step, column):
+    assert column not in _one_step(step)
+
+
+def test_a_new_explanation_on_the_step_that_gives_another_meaning_is_said():
+    lines = _one_step({"action": "polars_count", "column_descriptions": {"score": "Number of lines with points."}})["score"]
+    assert lines == ["Number of lines with points."]
+
+
+def test_a_sum_keeps_the_explanation_and_says_it_was_changed():
+    lines = _one_step({"action": "polars_sum"})["score"]
+    assert lines[0] == "Points, 1 is the weakest." and lines[1].startswith("This explanation was written before")
+
+
+def test_a_rank_into_a_new_column_keeps_what_is_said_of_the_source():
+    assert _one_step({"action": "polars_rank", "columns": ["score"], "target_column": "place"})["score"][0] == "Points, 1 is the weakest."
