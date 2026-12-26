@@ -5,7 +5,7 @@ button with a payload; a Save reads the boxes of one part and writes what change
 
 # @deps
 # provides: class:FormPanels
-# consumes: app/blueprint/form_model.py, app/blueprint/form_text.py
+# consumes: app/blueprint/form_model.py, app/blueprint/form_text.py, app/blueprint/open_forms.py, app/blueprint/typed_values.py (the screen hands it in)
 # consumed_by: app/blueprint/screen.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2.2, 2.5)
 # @end_deps
@@ -19,6 +19,8 @@ from typing import Any, Callable, List, Optional
 from shiny import reactive, ui
 
 from app.blueprint.form_text import LIST_HELP, NOT_SET
+from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
+from app.blueprint.screen_model import Done, Refused
 from app.blueprint.used_panel import click as _click
 
 _MISSING = object()
@@ -32,10 +34,10 @@ class FormPanels:
     """One per screen. `current`, `sel_of`, `val`, `finish`, `say`, `changed` are the screen's; `box` is its way to make an input from a `Control`."""
 
     def __init__(self, input: Any, ns: Callable[[str], str], *, current: Callable, sel_of: Callable, val: Callable, finish: Callable, say: Callable,
-                 changed: Callable, box: Callable) -> None:
+                 changed: Callable, box: Callable, typed: Any) -> None:
         self.input, self.ns, self.current, self.sel_of = input, ns, current, sel_of
-        self.val, self.finish, self.say, self.changed, self.box = val, finish, say, changed, box
-        self.layer = reactive.value(None)        # (selection key, number of the layer whose arguments are shown)
+        self.val, self.finish, self.say, self.changed, self.box, self.typed = val, finish, say, changed, box, typed
+        self.layer = reactive.value(None)        # `Held`: the layer whose arguments are shown
         self.field = reactive.value(None)        # (selection key, name of the field whose keys are shown)
 
     # -- ids -------------------------------------------------------------------------------------------------------------------------------------------------
@@ -45,7 +47,24 @@ class FormPanels:
 
     def open_layer(self, sel: Any) -> Optional[int]:
         held = self.layer.get()
-        return held[1] if held and held[0] == sel.key else None
+        return held.index if held and held.key == sel.key else None
+
+    def _hold_layer(self, m: Any, sel: Any, index: int) -> None:
+        self.layer.set(Held.of(sel.key, m.layers_of(sel), index))
+
+    def settle(self, m: Any, sel: Any) -> None:
+        """The open layer form stays on ITS layer: it follows a layer that only moved, and closes when that layer was changed or taken away. While another
+        place is chosen it is left, and judged when its plot is chosen again."""
+        with reactive.isolate():
+            held = self.layer.get()
+        if held is None or sel is None or sel.key != held.key:
+            return
+        index = held.found(m.layers_of(sel))
+        if index is None:
+            self.typed.drop("layer")
+            self.layer.set(None)
+        elif index != held.index:
+            self._hold_layer(m, sel, index)
 
     def open_field(self, sel: Any) -> Optional[str]:
         held = self.field.get()
@@ -68,14 +87,17 @@ class FormPanels:
             if row.control is None:
                 out.append(ui.div(ui.strong(row.label + ": "), row.text, class_="spv-bp-nodenote"))
             else:
-                out.append(self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3))
+                drawn = self.box(self.box_id(sel, part.ident, row.name), row.label, row.control, rows=3, group=part.ident)
+                if row.remove:                                      # the button that removes it stands beside it
+                    drawn = ui.div(drawn, _button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}), class_="spv-bp-boxrow")
+                out.append(drawn)
                 if row.control.read == "list":
                     out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             if row.help:
                 out.append(ui.div(row.help, class_="spv-bp-nodenote"))
             for problem in row.problems:
                 out.append(ui.div(problem, class_="spv-bp-note spv-bp-bad"))
-            if row.remove:
+            if row.remove and row.control is None:
                 out.append(_button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}))
         if any(row.control is not None for row in part.rows):
             out.append(ui.div(ui.tags.button("Save", type="button", class_="spv-bp-btn spv-bp-primary", onclick=_click(self.ns("part_save"), part.ident),
@@ -87,14 +109,20 @@ class FormPanels:
     def _add_view(self, sel: Any, part: Any) -> Any:
         keys, values = ("aesthetic", "column") if part.add == "mapping" else ("column", "shown as")
         offered = part.add_choices or {}
-        key_box = ui.input_selectize(self.box_id(sel, part.ident, "add key"), "Aesthetic (x, y, fill, ...)" if keys == "aesthetic" else "Column",
-                                     choices={"": NOT_SET} | {c: c for c in offered.get(keys, ())}, selected="", width="100%", options={"create": True})
+        group = f"add:{part.ident}"
+        key_box = self._open_list(self.box_id(sel, part.ident, "add key"), "Aesthetic (x, y, fill, ...)" if keys == "aesthetic" else "Column", offered.get(keys, ()), group)
         if values == "column":
-            value_box = ui.input_selectize(self.box_id(sel, part.ident, "add value"), "Column", choices={"": NOT_SET} | {c: c for c in offered.get("column", ())},
-                                           selected="", width="100%", options={"create": True})
+            value_box = self._open_list(self.box_id(sel, part.ident, "add value"), "Column", offered.get("column", ()), group)
         else:
-            value_box = ui.input_text(self.box_id(sel, part.ident, "add value"), "Text shown", width="100%")
+            box_id = self.box_id(sel, part.ident, "add value")
+            value_box = ui.input_text(box_id, "Text shown", value=self.typed.shown(box_id, "", group), width="100%")
         return ui.div(key_box, value_box, ui.div(_button("Add", self.ns("part_add"), part.ident), class_="spv-bp-row"))
+
+    def _open_list(self, box_id: str, label: str, offered: Any, group: str) -> Any:
+        """A list that also takes a value typed in it."""
+        chosen = self.typed.shown(box_id, "", group)
+        choices = {"": NOT_SET} | {c: c for c in offered} | ({chosen: chosen} if chosen and chosen not in offered else {})
+        return ui.input_selectize(box_id, label, choices=choices, selected=chosen, width="100%", options={"create": True})
 
     def layers_view(self, m: Any, sel: Any) -> Any:
         """The layers of a plot (or of the plot defaults), in their order, each with its buttons, and the box that adds one."""
@@ -105,14 +133,15 @@ class FormPanels:
             held = layer if isinstance(layer, dict) else {}
             args = held.get("params") if isinstance(held.get("params"), dict) else {}
             said = ", ".join(f"{k}: {v}" for k, v in args.items())
-            buttons = [_button("Arguments", self.ns("layer_act"), {"act": "open", "i": i}), _button("Up", self.ns("layer_act"), {"act": "up", "i": i}),
-                       _button("Down", self.ns("layer_act"), {"act": "down", "i": i}), _button("Remove", self.ns("layer_act"), {"act": "remove", "i": i})]
-            out.append(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote"), *buttons,
-                              class_="spv-bp-row", **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
+            buttons = [_button(label, self.ns("layer_act"), {"act": act, "i": i, "mark": mark(layer)})
+                       for label, act in (("Arguments", "open"), ("Up", "up"), ("Down", "down"), ("Remove", "remove"))]
+            out.append(ui.div(ui.div(ui.strong(f"{i + 1}. {held.get('name', '(no name)')}"), ui.span(f" {said}" if said else "", class_="spv-bp-nodenote")),
+                              ui.div(*buttons, class_="spv-bp-layerbuttons"), **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:
             out.append(ui.div("No layer yet.", class_="spv-bp-nodenote"))
-        out.append(ui.input_selectize(self.box_id(sel, "layers", "new"), "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
-                                      selected="", width="100%"))
+        new_id = self.box_id(sel, "layers", "new")
+        out.append(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
+                                      selected=self.typed.shown(new_id, "", "new layer"), width="100%"))
         out.append(ui.div(_button("Add layer", self.ns("layer_act"), {"act": "add", "i": len(layers)}), class_="spv-bp-row"))
         return ui.div(*out, class_="spv-bp-form", **{"data-part": "layers"})
 
@@ -142,9 +171,10 @@ class FormPanels:
         if part is not None:
             out.append(self.part_view(sel, part))
         types = {"": "Choose a type..."} | {t: t for t in m.type_names()}
+        name_id, type_id = self.box_id(sel, "new field", "name"), self.box_id(sel, "new field", "type")
         out.append(ui.div(ui.div("Add a field (a column of the file)", class_="spv-bp-h"),
-                          ui.input_text(self.box_id(sel, "new field", "name"), "Name of the column", width="100%"),
-                          ui.input_select(self.box_id(sel, "new field", "type"), "Type", choices=types, selected="", width="100%"),
+                          ui.input_text(name_id, "Name of the column", value=self.typed.shown(name_id, "", "new field"), width="100%"),
+                          ui.input_select(type_id, "Type", choices=types, selected=self.typed.shown(type_id, "", "new field"), width="100%"),
                           ui.div(_button("Add field", self.ns("field_add"), sel.key), class_="spv-bp-row"), class_="spv-bp-form", **{"data-part": "new field"}))
         return out
 
@@ -157,8 +187,8 @@ class FormPanels:
             sel = self.sel_of(m) if m else None
             return (m, sel) if m is not None and sel is not None else (None, None)
 
-        def do(run: Callable[[bool], Any]) -> bool:
-            return self.finish(run(False), run)
+        def do(run: Callable[[bool], Any], done: tuple = ()) -> bool:
+            return self.finish(run(False), run, done=done)
 
         @reactive.effect
         @reactive.event(input.part_save)
@@ -166,12 +196,33 @@ class FormPanels:
             m, sel = chosen()
             if m is None:
                 return
-            part = self._all_parts(m, sel).get(str(input.part_save()))
+            ident = str(input.part_save())
+            held = self.layer.get() if ident == "layer" else None
+            if held is not None:
+                m.session.reread()
+                if sel.key != held.key or held.found(m.layers_of(sel)) != held.index:
+                    self.settle(m, sel)
+                    self.say(CHANGED_MEANWHILE)
+                    self.changed()
+                    return
+            part = self._all_parts(m, sel).get(ident)
             if part is None:
                 return
             got = {row.name: self.val(self.box_id(sel, part.ident, row.name), _MISSING) for row in part.rows if row.control is not None}
             got = {name: value for name, value in got.items() if value is not _MISSING}
-            do(lambda both: m.save_part(part, got, change_shared=both))
+            if held is None:
+                do(lambda both: m.save_part(part, got, change_shared=both), (part.ident,))
+                return
+
+            def save_layer(both: bool) -> Any:
+                m.session.reread()
+                if held.found(m.layers_of(sel)) != held.index:
+                    return Refused(CHANGED_MEANWHILE)
+                result = m.save_part(part, got, change_shared=both)
+                if isinstance(result, Done):
+                    self._hold_layer(m, sel, held.index)          # the form is on the layer as it was saved
+                return result
+            do(save_layer, (part.ident,))
 
         @reactive.effect
         @reactive.event(input.part_remove)
@@ -193,7 +244,7 @@ class FormPanels:
                 return
             part = str(input.part_add())
             key, value = (self.val(self.box_id(sel, part, f"add {end}"), "") for end in ("key", "value"))
-            do(lambda both: m.add_entry(sel, part, key, value, change_shared=both))
+            do(lambda both: m.add_entry(sel, part, key, value, change_shared=both), (f"add:{part}",))
 
         @reactive.effect
         @reactive.event(input.layer_act)
@@ -203,20 +254,32 @@ class FormPanels:
                 return
             act = input.layer_act()
             kind, i = act["act"], int(act["i"])
-            if kind == "open":
-                self.layer.set((sel.key, None if self.open_layer(sel) == i else i))
-                self.changed()
-                return
             if kind == "add":
                 name = str(self.val(self.box_id(sel, "layers", "new"), "") or "")
-                if do(lambda both: m.add_layer(sel, name, change_shared=both)):
-                    self.layer.set((sel.key, i))
+                if do(lambda both: m.add_layer(sel, name, change_shared=both), ("new layer",)):
+                    self.typed.drop("layer")
+                    self._hold_layer(m, sel, i)
                 return
-            self.layer.set(None)                                # the numbers of the layers change
-            if kind == "remove":
-                do(lambda both: m.remove_layer(sel, i, change_shared=both))
+
+            def on_that_layer(write: Callable[[], Any]) -> Any:
+                m.session.reread()
+                layers = m.layers_of(sel)
+                return write() if 0 <= i < len(layers) and mark(layers[i]) == act["mark"] else Refused(CHANGED_MEANWHILE)
+
+            if kind == "open":
+                def toggle() -> Done:
+                    closing = self.open_layer(sel) == i
+                    self.typed.drop("layer")
+                    self.layer.set(None) if closing else self._hold_layer(m, sel, i)
+                    return Done("")
+                result = on_that_layer(toggle)
+                if isinstance(result, Refused):
+                    self.say(result.text)
+                self.changed()
+            elif kind == "remove":
+                do(lambda both: on_that_layer(lambda: m.remove_layer(sel, i, change_shared=both)))
             else:
-                do(lambda both: m.move_layer(sel, i, i - 1 if kind == "up" else i + 1, change_shared=both))
+                do(lambda both: on_that_layer(lambda: m.move_layer(sel, i, i - 1 if kind == "up" else i + 1, change_shared=both)))
 
         @reactive.effect
         @reactive.event(input.field_open)
@@ -236,7 +299,7 @@ class FormPanels:
                 return
             name = str(self.val(self.box_id(sel, "new field", "name"), "") or "")
             type_name = str(self.val(self.box_id(sel, "new field", "type"), "") or "")
-            if do(lambda both: m.add_field(sel, name, type_name, change_shared=both)):
+            if do(lambda both: m.add_field(sel, name, type_name, change_shared=both), ("new field",)):
                 self.field.set((sel.key, name.strip()))
 
 
