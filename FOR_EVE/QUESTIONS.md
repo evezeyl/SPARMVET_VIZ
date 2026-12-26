@@ -1722,3 +1722,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **680 (2026-12-26) A figure whose table has no row (question 117).** Her answer: A, the sentence that there is nothing to draw stands at every figure with no row, the empty axes stay. READING, flagged: whether an exported figure carries the sentence too was not answered; asked separately.
 
 **681 (2026-12-26) The exported figure with no row (question 117, second part).** Her answer: yes, the exported figure and the report carry the sentence too. READING, flagged: with the step that removed every row, where an audit step did it.
+
+**682 (2026-12-26) A figure for plasmid replicons (question 121, part 1).** Her answer: B, no figure of their own; the replicons stay in the gene table, visible and exported.
