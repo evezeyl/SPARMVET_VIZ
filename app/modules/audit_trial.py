@@ -53,6 +53,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 """
 from __future__ import annotations
 
+import copy
 import os
 import shutil
 import uuid
@@ -307,9 +308,8 @@ class PlaceTrial:
             kind, ident = node.split(":", 1)
             if kind == "T1" or copy_raw is None:
                 raise ValueError(f"the steps of {node} read other tables")
-            engine = (tier2_parts(copy_raw, ident) if kind == "T2" else tier3_parts(recipe_id, copy_raw, ident)[1:])
-            runner = engine[0] if kind == "T2" else engine[1]
-            return runner.wrangler.run(table, [dict(step) for step in steps])
+            engine = tier2_parts(copy_raw, ident)[0] if kind == "T2" else tier3_parts(recipe_id, copy_raw, ident)[2]
+            return engine.wrangler().run(table, [copy.deepcopy(step) for step in steps])
 
         found = []
         for node_id in graph.nodes():
