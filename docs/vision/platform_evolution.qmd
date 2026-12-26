@@ -54,13 +54,13 @@ The flagship gallery entry is the **Phase 9 Triple-Source Integration**, which p
 
 ### Data analysis recipe
 
-Tests and genes are not joined to each other: each test and each sample is counted once. The block that counts the tests:
+Tests and genes are not joined to each other: each test and each sample is counted once. The block that adds the metadata of the sample to each test:
 
 ```yaml
-{{< include ../../testing/recipes/figshare_integration/wrangling/results_per_antibiotic_tier2.yaml >}}
+{{< include ../../testing/recipes/figshare_integration/wrangling/tests_by_sample_steps.yaml >}}
 ```
 
-This is the exact fragment `!include`-d by `figshare_integration.yaml`.
+This is the exact fragment `!include`-d as `tier1` of `tests_by_sample` in `figshare_integration.yaml`. The named places that count the tests and the samples are the `*_tier2.yaml` files beside it.
 
 ### Plots
 
