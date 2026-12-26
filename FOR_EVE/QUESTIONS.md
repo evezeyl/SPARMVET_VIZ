@@ -1666,3 +1666,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **652 (2026-12-26) Samples that stay but lose some lines (question 113, part 3).** Her answer: A, one line with their number each time.
 
 **653 (2026-12-26) The word for what is counted, again (follows 643).** Her reminder: the app's word for what is counted must be general, for all kinds of data. READING, flagged: every text the app itself writes uses the recipe's `entity` word or "entities", never "sample", also in the new removal notes (650 to 652), the audit log and the report; a test watches it.
+
+**654 (2026-12-26) The entity word in the recipe guide (follows 643 and 653).** Her remark: what the entities are can be said in the recipe guide, for example "entities = samples". READING, flagged: the guide says it in a line; the word the app itself writes still comes from the recipe's `entity` section (643), since the app does not read the word from the guide.
