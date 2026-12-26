@@ -1126,6 +1126,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* The whole right panel and the bodies of the left panels that belong to the open recipe are hidden, not only a header line: no text of the previous recipe and
    no control of it (Apply, filters, export) can be seen or clicked (visibility hidden takes the children and the clicks). The recipe selector and its notes stay. */
 body:has(#home_opening_cover) #right_sidebar_content_ui,
+body:has(#home_opening_cover) #recipe_guide_panel_ui,      /* the guide or the recipe read beside: its warnings are those of the recipe before */
 body:has(#home_opening_cover) #data_analysis_recipe_info_ui,
 body:has(#home_opening_cover) #sidebar_filters,
 body:has(#home_opening_cover) #data_import_ui,

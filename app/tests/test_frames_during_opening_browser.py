@@ -12,6 +12,8 @@ from playwright.sync_api import Page, expect
 
 from app.modules.panel_of_space import COMING_LINE
 from app.tests import gate_stage as g
+from app.tests.browser_view import open_left_panel
+from app.tests.example_data_page import auto_continue
 from app.tests.held_opening_app import GATE_ENV, HELD_LINE
 
 FRAME_WAIT_MS = 8_000
@@ -67,4 +69,43 @@ def test_blueprint_and_test_lab_show_their_frame_while_the_recipe_opens(page: Pa
             gate.write_text("go")
         page.locator("#sidebar_nav").get_by_text("Home").first.click()
         page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)      # released: the opening ends
+        assert g.server_errors(log) == []
+
+
+def test_an_open_guide_card_is_not_shown_while_another_recipe_opens(page: Page, tmp_path):
+    """The card of the right panel holds the guide or the text of ONE recipe: beside "opening ..." it would be that of the recipe before."""
+    gate = tmp_path / "release"
+    gate.write_text("go")                                      # the first opening runs; the next one is held
+    auto_continue(page)
+    other = "1_test_data_ST22_dummy"
+    with g.running_app(tmp_path, blueprint=True, command=held_command, env_extra={GATE_ENV: str(gate)}) as (url, log):      # blueprint: the stage then lists more recipes than one
+        try:
+            page.goto(url)
+            page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)
+            g.wait_shiny(page, 150_000)
+            page.locator("#btn_recipe_text").first.click(timeout=60_000)
+            card = page.locator("#recipe_guide_panel_ui .accordion")
+            expect(card).to_be_visible(timeout=60_000)
+            g.wait_shiny(page, 150_000)
+
+            gate.unlink()
+            held = log.read_text().count(HELD_LINE)
+            open_left_panel(page, "Data analysis templates", "#data_analysis_recipe_id")
+            page.select_option("#data_analysis_recipe_id", other)
+            for _ in range(600):
+                if log.read_text().count(HELD_LINE) > held:
+                    break
+                page.wait_for_timeout(100)
+            assert log.read_text().count(HELD_LINE) > held, "the second opening never started"
+            expect(page.locator("#home_opening_cover")).to_be_attached(timeout=FRAME_WAIT_MS)
+            expect(card).to_be_hidden(timeout=FRAME_WAIT_MS)
+
+            gate.write_text("go")
+            expect(page.locator("#home_opening_cover")).to_have_count(0, timeout=240_000)
+            g.wait_shiny(page, 150_000)
+            if card.count():                                   # open still: then it is the new recipe's
+                expect(card).to_be_visible()
+                expect(card).to_contain_text(f"id: {other}", timeout=60_000)
+        finally:
+            gate.write_text("go")
         assert g.server_errors(log) == []
