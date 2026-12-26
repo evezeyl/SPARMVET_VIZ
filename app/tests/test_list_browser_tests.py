@@ -6,7 +6,8 @@
 # @end_deps
 
 What is proved:
-- each rule alone marks a file as a browser file: a function (test or fixture) that takes `page`, `shiny_app`, `browser` or `context`; an import of `playwright`; a call
+- each rule alone marks a file as a browser file: a test or a fixture that asks for the fixture `page`, `shiny_app`, `browser` or `context` (a plain function's argument, a
+  parametrize name or a fixture of the file that asks for no browser does not count); an import of `playwright`, also by `importorskip`; `getfixturevalue` of those; a call
   of `create_app_fixture`; one level of helpers (a function imported from a helper file that takes such an argument, or `helper.function(...)` of an imported helper module);
 - a file that only holds the WORD "page" (in a string, a comment, a variable, a `page: Path` argument) is headless; so is a file that imports a helper function that takes no
   browser argument;
@@ -95,20 +96,63 @@ def test_the_command_line_prints_the_lists_and_the_ignore_arguments(tmp_path):
     assert "--project-root" in run("--help").stdout
 
 
+def test_an_argument_of_a_plain_function_is_not_a_fixture(tmp_path):
+    got = kinds(tmp_path, {"t/test_a.py": "def _values(page, name):\n    pass\n\ndef test_x():\n    _values('text', 'n')\n"})
+    assert got == {"t/test_a.py": "headless"}
+
+
+@pytest.mark.parametrize("names", ['"page"', '"n, page"', '["page", "n"]', '("page",)'])
+def test_a_parametrize_name_is_not_a_fixture(tmp_path, names):
+    got = kinds(tmp_path, {"t/test_a.py": f"import pytest\n@pytest.mark.parametrize({names}, [1])\ndef test_x(page):\n    pass\n"})
+    assert got == {"t/test_a.py": "headless"}
+
+
+def test_an_indirect_parametrize_still_asks_for_the_fixture(tmp_path):
+    got = kinds(tmp_path, {"t/test_a.py": "import pytest\n@pytest.mark.parametrize('page', [1], indirect=True)\ndef test_x(page):\n    pass\n"})
+    assert got == {"t/test_a.py": "browser"}
+
+
+def test_a_fixture_of_the_file_that_asks_for_no_browser_takes_the_place_of_the_browser_one(tmp_path):
+    own = "import pytest\n@pytest.fixture\ndef page(tmp_path):\n    return tmp_path\n\ndef test_x(page):\n    pass\n"
+    real = "import pytest\n@pytest.fixture(scope='module')\ndef page(browser):\n    return browser\n\ndef test_x(page):\n    pass\n"
+    over = "import pytest\n@pytest.fixture\ndef page(page):\n    return page\n\ndef test_x(page):\n    pass\n"
+    got = kinds(tmp_path, {"t/test_own.py": own, "t/test_real.py": real, "t/test_over.py": over})
+    assert got == {"t/test_own.py": "headless", "t/test_real.py": "browser", "t/test_over.py": "browser"}
+
+
+@pytest.mark.parametrize("call", ['pytest.importorskip("playwright.sync_api")', 'importlib.import_module("playwright.sync_api")',
+                                  'request.getfixturevalue("page")'])
+def test_a_browser_taken_inside_a_test_makes_a_browser_file(tmp_path, call):
+    got = kinds(tmp_path, {"t/test_a.py": f"def test_x(request):\n    {call}\n"})
+    assert got == {"t/test_a.py": "browser"}
+
+
+def test_finding_the_playwright_package_is_not_taking_a_browser(tmp_path):
+    got = kinds(tmp_path, {"t/test_a.py": "import importlib.util\ndef test_x():\n    importlib.util.find_spec('playwright')\n"})
+    assert got == {"t/test_a.py": "headless"}
+
+
 # -- the real tree ---------------------------------------------------------------------------------------------------
 
 def _plain_walk(path: Path) -> bool:
-    """Our own plainer reading, written separately from the script: True when the file has a function with a browser argument (and a Playwright or Shiny annotation, or none) or
-    imports playwright."""
+    """Our own plainer reading, written separately from the script: True when a test or a fixture of the file asks for a browser fixture by name (not a parametrize name, not a
+    fixture the file defines itself without a browser) or the file imports playwright."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
+    functions = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    fixtures = {n.name: [a.arg for a in n.args.args] for n in functions if any("fixture" in ast.unparse(d) for d in n.decorator_list)}
+    stand_ins = {name for name, args in fixtures.items() if not set(args) & lbt.BROWSER_ARGS}
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
             if any(n.split(".")[0] == "playwright" for n in names):
                 return True
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs:
-                if a.arg in lbt.BROWSER_ARGS and (a.annotation is None or any(w in ast.unparse(a.annotation) for w in ("Page", "Browser", "Context", "ShinyAppProc"))):
+    for node in functions:
+        if not (node.name.startswith("test") or node.name in fixtures):
+            continue
+        given = " ".join(ast.unparse(d) for d in node.decorator_list if "parametrize" in ast.unparse(d))
+        for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs:
+            if a.arg in lbt.BROWSER_ARGS - stand_ins and f"'{a.arg}'" not in given:
+                if a.annotation is None or any(w in ast.unparse(a.annotation) for w in ("Page", "Browser", "Context", "ShinyAppProc")):
                     return True
     return False
 
@@ -122,9 +166,11 @@ def test_on_the_real_tree_no_headless_file_asks_for_a_browser_and_every_one_that
     for path in lbt.test_files(ROOT):
         if _plain_walk(path):
             assert path.relative_to(ROOT) in browser, f"{path} asks for a browser and is not in the list"
-    for known in ("app/tests/test_shiny_smoke.py", "app/tests/test_every_app_features_starts.py", "app/tests/test_demo_walk_audit.py", "app/tests/test_home_mode_row_browser.py"):
+    for known in ("app/tests/test_shiny_smoke.py", "app/tests/test_every_app_features_starts.py", "app/tests/test_demo_walk_audit.py", "app/tests/test_home_mode_row_browser.py", "app/tests/test_export_report_diagram_browser.py"):
         assert Path(known) in browser, known
-    for known in ("app/tests/test_home_view_choices.py", "app/tests/test_list_browser_tests.py", "libs/utils/tests/test_recipe_check.py", "app/tests/test_export_report_texts.py"):
+    for known in ("app/tests/test_home_view_choices.py", "app/tests/test_list_browser_tests.py", "libs/utils/tests/test_recipe_check.py", "app/tests/test_export_report_texts.py",
+                  "app/tests/test_after_flush_writes_reach_the_page.py", "app/tests/test_no_outside_requests.py", "app/tests/test_step_text_export.py",
+                  "app/tests/test_filter_row_remove.py"):
         assert Path(known) in headless, known
 
 
