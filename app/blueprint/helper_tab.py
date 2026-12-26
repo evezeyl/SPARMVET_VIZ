@@ -657,11 +657,13 @@ class HelperPanel:
 
         def _tick_boxes(p: dict, whys: Any) -> list:
             parts: Parts = p["parts"]
-            boxes: List[Any] = [ui.div("Untick what you do not want. Only what is ticked is applied.", class_="spv-bp-note")]
+            # Claude's line for each edit stands above the boxes: under one box it would read as belonging to that box alone.
+            boxes: List[Any] = [whys, ui.div("Untick what you do not want. Only what is ticked is applied.", class_="spv-bp-note")]
             with reactive.isolate():                  # a redraw keeps the ticks; a tick must not draw its own box again (R4)
                 if parts.changes:
                     boxes.append(ui.input_checkbox(tick_id(p, "changes"), "The changes to the recipe, all together", value=ticked(p, "changes")))
-                boxes.append(whys)
+                if parts.texts:
+                    boxes.append(ui.div("Texts, each with its own tick", class_="spv-bp-h"))
                 for n, item in enumerate(parts.texts):
                     value = " / ".join(item.new) if isinstance(item.new, list) else item.new
                     words = label(parts, item) + (f": {value}" if value is not None else "")
