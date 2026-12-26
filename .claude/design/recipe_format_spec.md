@@ -1177,7 +1177,7 @@ One point is still open (O10, for the data owner). O13 ("form 3", derived tables
 
 **Contradictions between this page and the code, found 2026-12-20** (reported, not decided):
 
-- `labels` on a schema plotted directly: settled by Eve, item 301, 2026-12-21 (7.6): a source table takes no `labels` and shows the original column names; the check (S01) is right and DEC23's wording is replaced. What stays open is built differs: no screen or export reads `labels` of a joined table yet (7.6; report `tmpAI/reports/labels_301.md`).
+- `labels` on a schema or a joined table: the key is removed (items 646, 647): a column is shown by its name, with an explanation where the recipe writes one (`description`, `column_descriptions`).
 - `recipe_spec.yaml` lines 3-4 still say that changing a key changes `format_version`; D-1525 says the sentence is wrong (the format stays 1), and lines 13-16 of the same file say the contradiction is reported, not decided. The sentence is a code comment (`recipe_spec.yaml`, header): task: correct it, D-1525 is DECIDED. This page follows D-1525.
 
 ## 22. Sources consolidated

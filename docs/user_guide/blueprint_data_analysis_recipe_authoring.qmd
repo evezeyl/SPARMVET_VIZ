@@ -68,13 +68,10 @@ data_schemas:
     input_fields:
       sample_id:
         type: String
-        ui_label: "Sample ID"
       Year:
         type: Int64
-        ui_label: "Year collected"
       predicted_phenotype:
         type: String
-        ui_label: "Predicted resistance phenotype"
     tier1:
       steps: []
 ```
@@ -263,7 +260,7 @@ Add computed columns after the join (columns of the right table are available af
 ```
 
 ::: {.callout-important}
-**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {predicted_mdr: Predicted multidrug resistant}`) to give a computed column its display name.
+**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. A column has one name, so give it a clear one in the step that makes it. When the name is not enough, write an explanation on that step (`column_descriptions: {predicted_mdr: "Predicted resistant to several drug classes"}`); it is shown when you point at the column name.
 :::
 
 A column may be the exponent of a power, alone or with a minus sign in front (the usual qPCR formula). Write the column as `pl.col('name')`, not inside a calculation. A row with no value in the column gives no value in the result. Cast a whole-number exponent column to decimal numbers (`Float64`) first: with whole numbers a very large result can wrap around to a wrong number with no error, and the recipe check says so when it knows the column holds whole numbers.

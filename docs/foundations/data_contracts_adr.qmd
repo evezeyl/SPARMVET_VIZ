@@ -58,16 +58,13 @@ data_schemas:
       sample_id:
         original_name: "SampleName"   # exact header in TSV
         type: String
-        ui_label: "Sample ID"
         is_entity_id: true
       gene:
         original_name: "Gene_Name"
         type: String
-        ui_label: "AMR Gene"
       identity:
         original_name: "%Identity"
         type: Float64
-        ui_label: "Sequence Identity (%)"
 
     # Block 2: the process, a tier is its own key: optional data_engine, then steps
     tier1:
@@ -203,7 +200,6 @@ A fragment file holds the content of the key it is included under and does not r
 sample_id:
   original_name: SampleName
   type: String
-  ui_label: Sample ID
 ```
 
 `!include` paths are always **relative to the master data analysis recipe file's directory**, and an include may not reach outside the project.

@@ -337,7 +337,7 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 |---|---|
 | Table | how the file is read (`source.type`); what an added line means (`completion`, data tables and metadata); the engine of tier 1 |
 | Fields | "All keys" of a field opens every key it may hold (a key of another type is offered only when the field holds it); "Add a field" (name and type, the type is not guessed) |
-| Join | `from` (chosen tables, in the order chosen); display names of columns (`labels`); the engine of tier 1 |
+| Join | `from` (chosen tables, in the order chosen); the engine of tier 1 |
 | Plot | the mapping (aesthetic and column); the layers (add, up, down, remove; "Arguments" opens the boxes of the component); the Gallery axes of a recipe that is a Gallery example |
 | Info card, Entity, Plot defaults | offered also when the recipe does not have them; the first value written makes the section. Plot defaults has the layers too |
 
