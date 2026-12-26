@@ -24,7 +24,7 @@ from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_ana
 WORDS = demo_words()      # what the demo recipe calls what it counts
 LAUNCH = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 pytestmark = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUNCH == "pipeline-exploration-simple", reason="needs the audit")
-SAMPLE = "10668076"        # a sample id of the demo ResFinder table
+SAMPLE = "10001321"        # a sample id of the demo ResFinder table
 PANEL = "#audit_sidebar"
 TIER = f"{PANEL} details[data-fold='audit_tier_T1_ResFinder']"
 AUDIT_PART = f"{PANEL} details[data-fold='audit_tier_T1_ResFinder:audit']"
@@ -76,7 +76,7 @@ def test_a_folded_box_keeps_its_warning_in_the_title_and_stays_folded(ready: Pag
     expect(page.locator(SAMPLES)).not_to_have_attribute("open", "")
     warning = page.locator(f"{SAMPLES} > summary .spv-sec-warn").first
     expect(warning).to_be_visible()
-    expect(warning).to_contain_text(f"! Removed {WORDS.noun} still in 8 figures; may still be counted in 2 others")
+    expect(warning).to_contain_text(f"! Removed {WORDS.noun} still in 8 figures; may still be counted in 5 others")
     before = open_keys(page)
     show_place(page, "T1:FastP", keep_chosen=False)          # another table
     wait_shiny(page)

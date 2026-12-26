@@ -22,11 +22,21 @@ from utils.recipe_guide import GUIDE_SUFFIX
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
 
 
+def _guide_entry(page: Page):
+    """The first guide sentence of the list "still say". The demo guide says 90 in six sentences or more, so they stand under one closed line with their number (BLUEPRINT.md, "Texts that may be
+    old"); the line is opened as a user would, also after the list was drawn again."""
+    box = page.locator("#bp-old_texts_list")
+    line = box.locator("details", has=page.locator("summary", has_text="sentences of the guide"))
+    expect(line).to_have_count(1, timeout=60000)
+    if line.get_attribute("open") is None:
+        line.locator("summary").click()
+    return box.locator(".spv-bp-form", has_text="of the guide file").first
+
+
 def test_from_the_list_to_the_sentence_of_the_guide(used_page: Page):
     page = used_page
     page.set_viewport_size({"width": 1600, "height": 700})      # low enough that the sentence is below the fold without the scroll
-    box = page.locator("#bp-old_texts_list")
-    entry = box.locator(".spv-bp-form", has_text="of the guide file").first
+    entry = _guide_entry(page)
     expect(entry).to_be_visible(timeout=60000)
     entry.locator("button:has-text('Open')").click()
     _wait(page)
@@ -55,7 +65,7 @@ def test_the_button_opens_the_guide_with_nothing_framed_and_undo_keeps_tab_and_l
     expect(body.locator(".spv-bp-note").first).to_be_in_viewport(timeout=10000)
     expect(body.locator(".spv-guide-text")).to_be_visible()
     expect(body.locator(".spv-guide-here")).to_have_count(0)
-    page.locator("#bp-old_texts_list .spv-bp-form", has_text="of the guide file").first.locator("button:has-text('Open')").click()
+    _guide_entry(page).locator("button:has-text('Open')").click()
     expect(body.locator(".spv-guide-here")).to_have_count(1, timeout=30000)
     page.click("#bp-undo")
     _wait(page)
@@ -70,7 +80,7 @@ def test_the_sentence_asked_for_is_forgotten_when_another_draft_is_opened(used_p
     page.click("#bp-show_guide")
     page.click("#bp-redo")      # the limit is raised again (the test above took it back), so there is a sentence to ask for
     _wait(page)
-    page.locator("#bp-old_texts_list .spv-bp-form", has_text="of the guide file").first.locator("button:has-text('Open')").click()
+    _guide_entry(page).locator("button:has-text('Open')").click()
     body = page.locator("#bp-guide_body")
     expect(body.locator(".spv-guide-here")).to_have_count(1, timeout=30000)
     page.click("#bp-sessions")
