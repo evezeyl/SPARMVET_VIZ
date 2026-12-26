@@ -573,7 +573,10 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     if not path.exists():
         return None
     where = f"{label or 'Session ' + Path(session_dir).name} ({REGISTER_FILE})"
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise SessionFileRefused(f"a file of the session is damaged: {where} cannot be read") from exc      # PROVISIONAL words
     if not isinstance(data, dict):
         raise SessionFileRefused(f"{where} is not a session file: it holds {type(data).__name__}, not the record of a session.")
     from app.modules.renamed_keys import legacy_session_problem      # a file with the current number and keys from before the rename names its fix (ADR-091)
