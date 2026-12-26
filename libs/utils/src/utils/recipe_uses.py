@@ -185,6 +185,7 @@ class Origin:
     data, the recipe does not list it."""
     events: Tuple[Event, ...] = ()
     from_data: bool = False
+    sides: Tuple[Tuple[Optional[str], "Origin"], ...] = ()      # (table id, origin) of the two columns a full join put into this one; None: the table before the join
 
 
 class _Table:
@@ -250,6 +251,8 @@ class RecipeUses:
         self._uses: List[Tuple[int, Use]] = []
         self._made: List[Tuple[int, Use]] = []
         self._events: List[Event] = []
+        self._sides: Dict[int, Tuple[Tuple[Optional[str], int], ...]] = {}      # a column that holds the values of two: (table id, identity) of each
+        self._unsure: Set[int] = set()                                          # columns of a join whose side the recipe does not tell
         self._changed: Dict[Tuple[str, int], Optional[frozenset]] = {}          # (node, step index): the names the step makes or changes; None: the app cannot tell
         self._notes: Dict[int, List[str]] = {}
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
@@ -355,15 +358,13 @@ class RecipeUses:
     def _record(self, node_id: str, number: int, step: Mapping, before: _Table, after: _Table, known: int) -> None:
         """What step `number` makes, changes and explains, as events; `known`: the number of identities before the step."""
         flow = step_effects.flow_of(step, tuple(before.names))
-        action = step.get("action")
         joining = flow.join
         made = {name for name, ident in after.names.items() if ident >= known and name not in after.only_read} if not joining else set()
         changed: Set[str] = set()
+        short = False
         if not joining:
-            written = set(step_effects.written_names(step))
-            acted = set(flow.made) | written
-            if not written and isinstance(action, str) and action not in join_keys.ROW_STEPS and action not in (action_names.DROP, action_names.SELECT, action_names.RENAME):
-                acted |= set(_plain_names(step.get("columns")))
+            values, short = step_effects.changed_values(step, tuple(before.names))
+            acted = set(flow.made) | set(values)
             changed = {name for name in acted if name in before.names and after.names.get(name) == before.names[name]}
         for kind, names in (("made", made), ("changed", changed)):
             self._events.extend(Event(after.names[name], node_id, number, kind, name) for name in sorted(names))
@@ -371,8 +372,8 @@ class RecipeUses:
         if isinstance(texts, Mapping):
             self._events.extend(Event(after.names[str(name)], node_id, number, "text", str(name), text=" ".join(text.split()))
                                 for name, text in texts.items() if str(name) in after.names and isinstance(text, str) and text.strip())
-        brought = set(after.names) - set(before.names)
-        told = not flow.lost and (not joining or not after.open)
+        brought = set(after.names) - set(before.names) | {new for _, new in flow.renamed}     # a rename that swaps two names brings no new name
+        told = not flow.lost and not (after.open and (joining or short))
         self._changed[(node_id, number - 1)] = frozenset(made | changed | brought) if told else None
 
     def changed_by(self, node_id: str, index: int) -> Optional[frozenset]:
@@ -380,20 +381,27 @@ class RecipeUses:
         return self._changed.get((node_id, index))
 
     def origin(self, node_id: str, name: str) -> Origin:
-        """Where the column `name` of the place `node_id` comes from and what happens to it on the way."""
+        """Where the data of the column `name` of the place `node_id` comes from and what happens to it on the way. A join that puts the values of two columns into one
+        gives the two `sides`; when the app cannot tell whose data a column holds, nothing is said."""
         table = self._end.get(node_id)
         if self.graph is None or table is None:
             return Origin()
         ident = table.names.get(name)
         if ident is None:
             return Origin(from_data=table.open)
-        root = self._find(ident)
+        if ident in self._unsure:
+            return Origin()
         behind = self.graph.lineage_back(node_id)
         upstream = {*behind, node_id}
         depth = {nid: (len(self.graph.lineage_back(nid)), place) for place, nid in enumerate(self.graph.nodes()) if nid in upstream}
-        events = tuple(sorted((e for e in self._events if e.node in upstream and self._find(e.ident) == root), key=lambda e: (*depth[e.node], e.number or 0)))
-        started = any(e.kind in ("source", "made") for e in events)
-        return Origin(events, from_data=not started and table.open)
+
+        def of(ident: int) -> Origin:
+            events = tuple(sorted((e for e in self._events if e.node in upstream and e.ident == ident), key=lambda e: (*depth[e.node], e.number or 0)))
+            sides = tuple((label, of(source)) for label, source in self._sides.get(ident, ()))
+            started = sides or any(e.kind in ("source", "made") for e in events)
+            return Origin(events, from_data=not started and table.open, sides=sides)
+
+        return of(ident)
 
     def _joined(self, step: Any) -> Optional[Known]:
         """The columns of the table a join brings in, for a table of the data only: the names of a joined table may miss the key copy a full join keeps."""
@@ -589,6 +597,11 @@ class RecipeUses:
             return after
         suffix = join_keys.suffix_of(step)
         gone_left, gone_right = _keys_dropped(step, how, left_keys, right_keys)
+        if how == "full" and step.get("coalesce") is True:                     # one column holds the values of both keys
+            for name, left_id, right_id in zip(left_keys, left_ids, right_ids):
+                after.names[name] = self._new(name)
+                self._union(left_id, after.names[name])
+                self._sides[after.names[name]] = ((None, left_id), (str(other), right_id))
         for name in gone_left:
             after.names.pop(name, None)
             after.no_nan.discard(name)
@@ -597,6 +610,11 @@ class RecipeUses:
             if name in gone_right:
                 continue
             target = name + suffix if name in after.names else name
+            if table.open and name not in table.names:                        # the table may hold this name already: then it keeps its own and this one gets the suffix
+                alias = self._new(target)
+                self._union(ident, alias)
+                self._unsure.add(alias)
+                ident = alias
             after.names[target] = ident
             (after.only_read.add if name in right.only_read else after.only_read.discard)(target)
             self._named.setdefault(target, set()).add(ident)

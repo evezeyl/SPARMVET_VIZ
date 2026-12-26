@@ -43,7 +43,7 @@ Consumed by: libs/utils/src/utils/lineage_walk.py, libs/utils/tests/test_step_ef
 If deleted: the walk cannot follow a column across a step.
 
 # @deps
-# provides: function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, constant:ALL_COLUMNS_WHEN_ABSENT, constant:WRITE_PARAMS, function:names_read, function:named_texts, function:read_of, function:written_names, constant:NAMES_KEPT, constant:JOINING, constant:RESHAPING, constant:VALUE_OR_FORMULA_PARAMS, function:flow_of, class:Flow, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
+# provides: constant:CHANGES, function:changed_values, function:effect_of, function:not_yet_followed, function:predict, function:agreement_problem, function:unread_pairs, class:Effect, class:PredictedColumn, class:Source, constant:READINGS, constant:NAMED_READS, constant:NO_NAMED_READS, constant:FORMULA_PARAMS, constant:ALL_COLUMNS_WHEN_ABSENT, constant:WRITE_PARAMS, function:names_read, function:named_texts, function:read_of, function:written_names, constant:NAMES_KEPT, constant:JOINING, constant:RESHAPING, constant:VALUE_OR_FORMULA_PARAMS, function:flow_of, class:Flow, constant:FOLLOWED_JOINS, constant:NO_COPY_JOINS, constant:NOT_YET_FOLLOWED_JOINS, constant:VALUE_CHANGES, constant:NOTE_CHANGES
 # consumes: libs/utils/src/utils/join_keys.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/plan_book.py (plain_names, is_pattern), libs/utils/src/utils/polars_types.py (columns_taken)
 # consumed_by: libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_uses.py, libs/utils/tests/test_step_effects.py, libs/utils/tests/test_lineage_walk_follow.py, app/tests/test_step_reads_every_action.py, app/tests/test_drop_is_judged_as_it_runs.py
 # doc: .claude/knowledge/decision_ledger.md (D-0351, D-0353, D-0356, D-0357, D-0452, D-0454, D-0460, D-0486), .claude/design/home_audit_steps.md
@@ -235,6 +235,50 @@ RESHAPING: Tuple[str, ...] = (action_names.RENAME, action_names.DROP, action_nam
                               action_names.ROLLING, action_names.PIVOT, action_names.UNPIVOT, action_names.UNNEST, action_names.DESCRIBE, action_names.WITH_ROW_INDEX)
 # Arguments that may hold a formula in place of a value (`column_or_literal`): a `pl.col(...)` in one reads a column.
 VALUE_OR_FORMULA_PARAMS: Dict[str, str] = {action_names.FILL_NULL: "value", action_names.FILL_NAN: "value", action_names.SHIFT: "fill_value", action_names.STR_REPLACE_ALL: "value"}
+
+
+# Which values of columns that are there already a step changes (D-2017: an explanation written before a change must say so). Every registered action has one of these words
+# (`libs/transformer/tests/test_column_origin_of_every_action.py` fails for one that has none).
+NO_VALUES = "none"            # rows are removed, added or reordered, or columns only come or go: a value that stays is the value that was
+ARGUMENT_COLUMNS = "columns"  # the columns of `columns`, in place; with `target_column` that column instead
+WRITTEN_COLUMN = "target"     # only the column of `target_column` or `new_column`
+EVERY_COLUMN = "every"        # a summary of the whole table: every column
+BY_SHAPE = "shape"            # a step that builds the columns anew: what `flow_of` says it makes; for a dynamic group-by also its index column
+CHANGES: Dict[str, str] = {
+    **dict.fromkeys(("modif_filter", "polars_bottom_k", "polars_drop_nans", "polars_drop_nulls", "polars_first", "polars_gather_every", "polars_head", "polars_last", "polars_limit",
+                     "polars_remove", "polars_reverse", "polars_sample", "polars_slice", "polars_sort", "polars_tail", "polars_top_k", "polars_unique", "step_complete"), NO_VALUES),
+    **dict.fromkeys(("polars_cast", "polars_cum_count", "polars_cum_sum", "polars_dt_truncate", "polars_explode", "polars_fill_nan", "polars_fill_null", "polars_interpolate",
+                     "polars_list_join", "polars_list_slice", "polars_rank", "polars_round", "polars_shift", "polars_str_extract", "polars_str_replace_all", "polars_str_split",
+                     "polars_str_splitn", "polars_str_strip_chars"), ARGUMENT_COLUMNS),
+    **dict.fromkeys(("polars_all_horizontal", "polars_any_horizontal", "polars_coalesce", "polars_max_horizontal", "polars_mean_horizontal", "polars_min_horizontal",
+                     "polars_sum_horizontal", "step_top_n_other"), WRITTEN_COLUMN),
+    **dict.fromkeys(("polars_count", "polars_max", "polars_mean", "polars_median", "polars_min", "polars_null_count", "polars_quantile", "polars_std", "polars_sum", "polars_var"),
+                    EVERY_COLUMN),
+    **dict.fromkeys(("modif_join_where", "polars_describe", "polars_drop", "polars_group_by", "polars_group_by_dynamic", "polars_join", "polars_join_asof", "polars_pivot",
+                     "polars_rename", "polars_rolling", "polars_select", "polars_unnest", "polars_unpivot", "polars_with_columns", "polars_with_row_index"), BY_SHAPE),
+}
+
+
+def changed_values(step: Any, names: Sequence[str]) -> Tuple[Tuple[str, ...], bool]:
+    """(the columns of a table holding `names` whose values the step changes or writes; whether that list can be short when the table has columns the recipe does not name).
+    The names a step builds anew (`Flow.made`) are not repeated here."""
+    action = step.get("action") if isinstance(step, Mapping) else None
+    kind = CHANGES.get(action) if isinstance(action, str) else None
+    if kind == EVERY_COLUMN:
+        return tuple(names), True
+    if kind == BY_SHAPE and action == action_names.GROUP_BY_DYNAMIC:
+        return _listed(step.get("index_column")) or (), False
+    if kind not in (ARGUMENT_COLUMNS, WRITTEN_COLUMN):
+        return (), False
+    written = written_names(step)
+    if written or kind == WRITTEN_COLUMN:
+        return written, False
+    value = step.get("columns")
+    texts = [value] if isinstance(value, str) else [t for t in value if isinstance(t, str)] if isinstance(value, list) else []
+    if not any(is_pattern(t) for t in texts):
+        return tuple(texts), False
+    from utils.polars_types import columns_taken
+    return tuple(dict.fromkeys(n for t in texts for n in (columns_taken(t, tuple(names)) if is_pattern(t) else (t,)))), True
 
 
 @dataclass(frozen=True)

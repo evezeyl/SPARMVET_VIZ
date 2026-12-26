@@ -46,8 +46,8 @@ def test_the_text_follows_a_rename_and_a_join():
 def test_a_made_column_says_its_step_and_an_explanation_older_than_a_change_says_so():
     lines = column_notes(_recipe())["T1:a"]["high"]
     assert lines[0] == "A hit above 90."
-    assert lines[1] == "This explanation was written before the column was changed at " + lines[1].split(" at ")[1] and lines[1].endswith(", step 2.")
-    assert lines[2].startswith("Made in ") and ", step 1: " in lines[2]
+    assert lines[1].startswith("This explanation was written before the column was changed by step 2 of ")
+    assert lines[2].startswith("Made in step 1 of ")
 
 
 def test_a_newer_explanation_replaces_the_older_one_and_nothing_is_said_of_the_older():
@@ -117,6 +117,8 @@ def test_an_explanation_of_a_column_the_step_neither_makes_nor_changes_is_an_adv
     steps = raw["data_schemas"]["a"]["tier1"]["steps"]
     steps[0]["column_descriptions"] = {"high": "A hit.", "identity": "Not changed here.", "nothing": "No such column."}
     assert [c for c in _codes(raw) if c[0] == "ST27"] == [("ST27", "A", "identity"), ("ST27", "A", "nothing")]
+    paths = {p.path for p in check_recipe(raw).problems if p.code == "ST27"}
+    assert all(".steps[1].column_descriptions." in path for path in paths), f"steps are counted from 1: {paths}"
 
 
 def test_a_cast_and_a_join_change_the_columns_they_explain():
@@ -131,3 +133,72 @@ def test_nothing_is_said_of_a_column_after_a_step_the_app_cannot_follow():
     raw["data_schemas"]["a"]["tier1"]["steps"] = [{"action": "polars_unnest", "columns": "identity", "column_descriptions": {"anything": "From the data."}}]
     raw["joins"] = {}
     assert not [c for c in _codes(raw) if c[0] == "ST27"]
+
+
+def test_a_column_changed_with_no_explanation_says_so():
+    raw = _recipe()
+    raw["data_schemas"]["a"]["tier1"]["steps"] = [{"action": "polars_cast", "columns": ["identity"], "dtype": "Float32"}]
+    raw["joins"] = {}
+    lines = column_notes(raw)["T1:a"]["identity"]
+    assert lines[1].startswith("This explanation was written before the column was changed by step 1 of "), lines
+    del raw["data_schemas"]["a"]["input_fields"]["identity"]["description"]
+    lines = column_notes(raw)["T1:a"]["identity"]
+    assert lines[0] == "From the file of Lab results." and lines[-1].startswith("Changed by step 1 of "), lines
+
+
+def test_two_columns_that_swap_their_names_are_both_changed_by_the_rename_and_keep_their_texts():
+    raw = _recipe()
+    steps = [{"action": "polars_rename", "mapping": {"identity": "sample_id", "sample_id": "identity"}, "column_descriptions": {}}]
+    raw["data_schemas"]["a"]["tier1"]["steps"] = steps
+    raw["joins"] = {}
+    uses = RecipeUses(raw, ())
+    assert uses.changed_by("T1:a", 0) == {"identity", "sample_id"}
+    assert column_notes(raw)["T1:a"]["sample_id"][0] == "Percent of identical bases."
+    steps[0]["column_descriptions"] = {"identity": "Was the sample.", "sample_id": "Was the identity."}
+    assert not [c for c in _codes(raw) if c[0] == "ST27"]
+
+
+def _two(how, **join):
+    """Tables `l` and `r` whose columns all have a text of their own, joined."""
+    def table(label, key, other):
+        return {"ui_label": label, "input_fields": {key: _field(description=f"{label} {key}."), other: _field(description=f"{label} {other}.")}, "tier1": {"steps": []}}
+    keys = {"left_on": "id", "right_on": "code"} if join.pop("other_names", False) else {"on": "id"}
+    step = {"action": "polars_join", "right_ingredient": "r", "how": how, "maintain_order": "left", **keys, **join}
+    return {"data_schemas": {"l": table("Left", "id", "value"), "r": table("Right", "code" if "left_on" in keys else "id", "value")},
+            "joins": {"j": {"from": ["l", "r"], "tier1": {"steps": [step]}}}}
+
+
+def _first(raw) -> dict:
+    return {column: lines[0] for column, lines in column_notes(raw)["T1:j"].items()}
+
+
+@pytest.mark.parametrize("how", ["left", "inner"])
+def test_a_column_that_holds_the_data_of_the_left_table_shows_its_text(how):
+    assert _first(_two(how)) == {"id": "Left id.", "value": "Left value.", "value_right": "Right value."}
+    assert _first(_two(how, other_names=True)) == {"id": "Left id.", "value": "Left value.", "value_right": "Right value."}
+    kept = _first(_two(how, other_names=True, coalesce=False))
+    assert kept["id"] == "Left id." and kept["code"] == "Right code."
+    assert not any("Right" in line for line in column_notes(_two(how))["T1:j"]["id"])
+
+
+def test_a_right_join_gives_the_key_of_the_right_table():
+    assert _first(_two("right")) == {"value": "Left value.", "id": "Right id.", "value_right": "Right value."}
+
+
+def test_a_full_join_that_merges_its_keys_shows_both_named_by_table():
+    lines = column_notes(_two("full", coalesce=True))["T1:j"]["id"]
+    assert lines == ["Left: Left id.", "Left: From the file of Left.", "Right: Right id.", "Right: From the file of Right."]
+    apart = _first(_two("full"))
+    assert apart["id"] == "Left id." and apart["id_right"] == "Right id."
+
+
+def test_an_explanation_written_on_the_join_replaces_both():
+    raw = _two("full", coalesce=True, column_descriptions={"id": "The id of either table."})
+    assert column_notes(raw)["T1:j"]["id"] == ["The id of either table."]
+
+
+def test_nothing_is_said_of_a_joined_column_the_left_table_may_hold_under_the_same_name():
+    raw = _two("left")
+    del raw["data_schemas"]["l"]["input_fields"]
+    notes = column_notes(raw)["T1:j"]
+    assert "value" not in notes, "the left table may hold a column `value`: then this one is the left's and the right's is value_right"

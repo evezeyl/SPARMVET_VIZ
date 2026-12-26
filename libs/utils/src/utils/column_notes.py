@@ -14,11 +14,12 @@ from typing import Any, Callable, Dict, List
 
 from utils import recipe_tiers
 from utils.place_names import place_namer
-from utils.recipe_uses import Event, RecipeUses
+from utils.recipe_uses import Event, Origin, RecipeUses
 from utils.step_texts import FIELD_TEXT
 from utils.step_words import step_words
 
 FROM_DATA = "The name comes from the data. The recipe does not list it."
+BEFORE_THE_JOIN = "Before the join"
 
 
 def column_notes(raw: Any) -> Dict[str, Dict[str, List[str]]]:
@@ -39,33 +40,57 @@ def column_notes(raw: Any) -> Dict[str, Dict[str, List[str]]]:
 
 
 def _lines(raw: Any, uses: RecipeUses, namer: Callable[[str], str], node_id: str, column: str) -> List[str]:
-    origin = uses.origin(node_id, column)
-    lines: List[str] = []
-    text, older = "", None
+    return _said(raw, uses, namer, column, uses.origin(node_id, column))
+
+
+def _label(raw: Any, table: str) -> str:
+    return str((recipe_tiers.schema_bodies(raw).get(table) or recipe_tiers.collection_body(raw, table) or {}).get("ui_label") or table)
+
+
+def _step_said(uses: RecipeUses, namer: Callable[[str], str], event: Event) -> str:
+    words = step_words(uses.graph.node(event.node).steps[event.number - 1], uses.step_facts(event.node)[event.number - 1])
+    return f"step {event.number} of {namer(event.node)}: {words}"
+
+
+def _said(raw: Any, uses: RecipeUses, namer: Callable[[str], str], column: str, origin: Origin) -> List[str]:
+    text, older, changes = "", None, []
     for event in origin.events:      # the newest explanation; a change after it is told, never hidden
         written = event.text if event.kind == "text" else _field_text(event)
         if written:
-            text, older = written, None
-        elif text and event.kind in ("changed", "made"):
-            older = older or event
+            text, older, changes = written, None, []
+        elif event.kind == "changed":
+            if text:
+                older = older or event
+            else:
+                changes.append(event)
+    lines: List[str] = []
     if text:
         lines.append(text)
     if older:
-        lines.append(f"This explanation was written before the column was changed at {namer(older.node)}, step {older.number}.")
+        lines.append(f"This explanation was written before the column was changed by step {older.number} of {namer(older.node)}.")
+    if origin.sides and not text:      # the column holds the values of two: each is told under the name of its table
+        for table, side in origin.sides:
+            tables = _file_tables(side) or ([table] if table else [])
+            name = " and ".join(_label(raw, t) for t in tables) or BEFORE_THE_JOIN
+            lines.extend(f"{name}: {line}" for line in _said(raw, uses, namer, column, side))
     for source in (e for e in origin.events if e.kind == "source"):
-        table = source.node.partition(":")[2]
-        label = str((recipe_tiers.schema_bodies(raw).get(table) or {}).get("ui_label") or table)
-        lines.append(f"From the file of {label}.")
+        lines.append(f"From the file of {_label(raw, source.node.partition(':')[2])}.")
         header = str((source.field or {}).get("original_name") or source.name)
         if header != column:
             lines.append(f'In the file: "{header}"')
-    for made in (e for e in origin.events if e.kind == "made"):
-        steps = uses.graph.node(made.node).steps
-        words = step_words(steps[made.number - 1], uses.step_facts(made.node)[made.number - 1])
-        lines.append(f"Made in {namer(made.node)}, step {made.number}: {words}")
+    lines.extend(f"Made in {_step_said(uses, namer, made)}" for made in origin.events if made.kind == "made")
+    lines.extend(f"Changed by {_step_said(uses, namer, changed)}" for changed in changes)
     if origin.from_data:
         lines.append(FROM_DATA)
     return lines
+
+
+def _file_tables(origin: Origin) -> List[str]:
+    """The tables whose files the column holds values of, in order."""
+    found = [e.node.partition(":")[2] for e in origin.events if e.kind == "source"]
+    for _, side in origin.sides:
+        found.extend(_file_tables(side))
+    return list(dict.fromkeys(found))
 
 
 def _field_text(event: Event) -> str:

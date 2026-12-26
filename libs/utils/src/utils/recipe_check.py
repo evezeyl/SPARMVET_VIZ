@@ -2142,7 +2142,7 @@ class _Check:
                     continue
                 for name in texts:
                     if str(name) not in changed:
-                        self.add("ST27", f"{node.steps_path}[{index}].{COLUMN_TEXTS}.{name}", f"this step neither makes nor changes a column {name}",
+                        self.add("ST27", f"{node.steps_path}[{index + 1}].{COLUMN_TEXTS}.{name}", f"this step neither makes nor changes a column {name}",
                                  "Suggestion: write the explanation on the step that makes or changes the column, or on the column of the file.", "A")
 
     def plot_defaults(self, raw: dict) -> None:
