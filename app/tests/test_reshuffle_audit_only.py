@@ -93,7 +93,10 @@ def test_a_stored_pin_is_neither_applied_nor_announced_in_exploration(tmp_path, 
 
 
 def pinned_after_click(tmp_path, monkeypatch, mode, session):
-    h = home(tmp_path, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table", session=session), session_id=session)
+    manager = mock.MagicMock()
+    manager.changed_elsewhere.return_value = False      # nobody else wrote the session (item 665)
+    manager.not_loaded.return_value = (0, 0)
+    h = home(tmp_path, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table", session=session), session_id=session, session_manager=manager)
     with reactive.isolate():
         h.effects["_handle_reshuffle"]()
         overrides = h.home_state.get().get("plot_overrides", {})
