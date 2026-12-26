@@ -92,7 +92,7 @@ _ARITHMETIC = re.compile(r"unsupported operand|not supported for dtype|could not
 
 
 def _short(exc: BaseException, limit: int = 160) -> str:
-    text = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+    text = str(exc).strip().splitlines()[0] if str(exc).strip() else "it gives no reason"
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
@@ -195,8 +195,8 @@ def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], pa
                 and str(value.get("name", "")).startswith("element_")):
             fix += (f". Suggestion: a named theme does not take an element; write the element in a step_theme_custom layer "
                     f"(for axis text, a modif_element_text layer with target: {key})")
-        return (f"the value {value!r} for '{key}' is refused by plotnine ({type(exc).__name__}: {_short(exc)})", fix)
-    return (f"plotnine refused it ({type(exc).__name__}: {_short(exc)})",
+        return (f"the value {value!r} for '{key}' is refused by plotnine ({_short(exc)})", fix)
+    return (f"plotnine refused it ({_short(exc)})",
             f"check the parameters of this layer against the plotnine documentation of {name}")
 
 
@@ -406,7 +406,7 @@ class PlotContext:
         except TooBig as refused:
             return self._refused(refused)
         if found is None:
-            return plot_failure(self.plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
+            return plot_failure(self.plot_id, f"plotnine could not draw it ({_short(exc)})",
                                 "check the mapping and the layers of this plot against the plotnine documentation",
                                 evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         index, culprit = found
@@ -521,7 +521,7 @@ def with_sentence_below(plot, sentence: str, width_inches: float):
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:
     if isinstance(exc, VisualizationError):
         return exc
-    return plot_failure(plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
+    return plot_failure(plot_id, f"plotnine could not draw it ({_short(exc)})",
                         "check the layers and the mapping of this plot against the plotnine documentation",
                         evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
 

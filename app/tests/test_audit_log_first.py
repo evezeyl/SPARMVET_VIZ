@@ -49,7 +49,7 @@ def test_a_write_that_fails_half_way_leaves_the_log_as_it_was_and_the_next_try_a
 
     monkeypatch.setattr(os, "fsync", full)
     result = _write(tmp_path, [_node("dec2"), _node("dec2", "T2:x")])
-    assert not result.written and "No space left" in result.message
+    assert not result.written and "the disk is full" in result.message
     assert log.path.read_bytes() == before, "the lines of the failed write are taken out again"
     monkeypatch.undo()
     assert _write(tmp_path, [_node("dec2"), _node("dec2", "T2:x")]).written
@@ -63,7 +63,7 @@ def test_a_read_only_log_is_refused_and_works_again_when_it_is_writable(tmp_path
     log.path.chmod(stat.S_IRUSR)
     try:
         result = _write(tmp_path, [_node("dec2")])
-        assert not result.written and "PermissionError" in result.message
+        assert not result.written and "no right to write there" in result.message and "PermissionError" not in result.message
     finally:
         log.path.chmod(stat.S_IRUSR | stat.S_IWUSR)
     assert _write(tmp_path, [_node("dec2")]).written and len(log.read()) == 3

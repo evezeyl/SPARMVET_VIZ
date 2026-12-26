@@ -582,8 +582,10 @@ def test_a_build_that_fails_is_not_counted(monkeypatch, caplog):
         raise RuntimeError("the inside of plotnine changed")
 
     monkeypatch.setattr(plotnine_layer, "compute_position", broken)
-    why = rows_not_drawn(make(TEN, XY, layer("geom_point"))).why_unknown
-    assert "RuntimeError" in why and "the inside of plotnine changed" not in why      # the reason goes into an export
+    count = rows_not_drawn(make(TEN, XY, layer("geom_point")))
+    assert count.error_kind == "RuntimeError"      # for the run record
+    why = count.why_unknown
+    assert "RuntimeError" not in why and "the inside of plotnine changed" not in why      # the reason goes into an export: plain words only
     assert "the inside of plotnine changed" in caplog.text
 
 
