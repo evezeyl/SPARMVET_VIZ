@@ -98,3 +98,18 @@ def test_a_layer_that_does_not_take_the_mapping_of_the_plot_does_not_count():
     with pytest.raises(VisualizationError, match="no layer of this figure shows label"):
         draw(mapping, layers)
     assert len(checked(mapping, layers)) == 1
+
+
+POINTS = L("plotnine_geom_point")
+LINES = [L("plotnine_geom_hline", yintercept=1), L("plotnine_geom_vline", xintercept=2), L("plotnine_geom_abline", slope=1, intercept=0)]
+
+
+@pytest.mark.parametrize("line", LINES, ids=["hline", "vline", "abline"])
+def test_a_reference_line_does_not_take_the_mapping_in_the_check_as_in_the_drawing(line):
+    """plotnine gives these geoms `inherit_aes` false by itself: they show no column of the mapping of the plot."""
+    with pytest.raises(VisualizationError, match="no layer of this figure shows linetype"):
+        draw({"x": "x", "y": "v", "linetype": "g"}, [POINTS, line])
+    [problem] = checked({"x": "x", "y": "v", "linetype": "g"}, [POINTS, line])
+    assert "no layer of this figure shows linetype" in problem.message
+    draw({"x": "x", "y": "v"}, [line])
+    assert checked({"x": "x", "y": "v"}, [line]) == []

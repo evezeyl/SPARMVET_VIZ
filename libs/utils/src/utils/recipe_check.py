@@ -1977,12 +1977,12 @@ class _Check:
             if not isinstance(name, str) or not (is_family(name, "geom") or is_family(name, "stat")):
                 continue
             params = layer["params"] if isinstance(layer.get("params"), dict) else {}
-            if params.get("inherit_aes") is False:
-                continue
             drawn = plotnine_name_of(name)
             entry = catalog["objects"].get(drawn)
             if entry is None:
                 return
+            if params.get("inherit_aes", entry["inherits"]) is False:
+                continue
             family, other = ("geom", "stat") if is_family(drawn, "geom") else ("stat", "geom")
             written = params.get(other) if isinstance(params.get(other), str) else entry[other]
             with_it = catalog["objects"].get(f"{other}_{str(written).split(f'{other}_')[-1]}")
