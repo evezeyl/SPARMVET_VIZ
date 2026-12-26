@@ -13,16 +13,16 @@
 
 ## Maintenance (ADR-037)
 
-The gallery requires a pre-computed index for UI efficiency. Run the following command from the project root to rebuild the index and perform an integrity audit:
+The gallery requires a pre-computed index for UI efficiency. Run the following command from the project root to rebuild the index and perform an integrity audit (without `--apply` it only reports):
 
 ```bash
-export PYTHONPATH=$PYTHONPATH:. && ./.venv/bin/python libs/viz_gallery/assets/refresh_gallery.py
+PYTHONPATH=. ./.venv/bin/python assets/scripts/refresh_gallery.py --apply
 ```
 
 After adding or changing an example's data analysis recipe or data, regenerate its `preview_plot.png` before rebuilding the index (`rules_gallery_standards.md §6`):
 
 ```bash
-./.venv/bin/python libs/viz_gallery/assets/generate_previews.py [--only <name> ...] [--force]
+PYTHONPATH=. ./.venv/bin/python assets/scripts/gallery_previews.py [--only <name> ...] [--apply] [--changed]
 ```
 
 ## The key of a picture (D-0400, built)

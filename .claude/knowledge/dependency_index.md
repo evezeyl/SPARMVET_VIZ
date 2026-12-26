@@ -2493,7 +2493,7 @@
 ## `assets/scripts/create_test_deployment.py`
 - **Role:** `info`
 - **provides:** `script:create_test_deployment`
-- **consumes:** `testing/deployments/ (writes deployment file)`, `app/shared/helper_deployment.py (the `users` key`, `D-1157`, `D-1300)`
+- **consumes:** `config/app_features/ (the choices of --app-features)`, `testing/deployments/ (writes deployment file)`, `app/shared/helper_deployment.py (the `users` key`, `D-1157`, `D-1300)`
 - **consumed_by:** `app/tests/test_create_test_deployment_users.py`
 - **doc:** `docs/workflows/connector.qmd`, `.claude/knowledge/architecture_decisions.md#ADR-048`
 
@@ -2520,7 +2520,7 @@
 ## `assets/scripts/figshare_triple_integration.py`
 - **Role:** `info`
 - **provides:** `script:figshare_triple_integration`
-- **consumes:** `testing/data/figshare.21737288/csv/`, `libs/transformer/tests/data/ (writes TSVs)`, `tmp/integration/ (writes join output)`
+- **consumes:** `testing/data/figshare.21737288/csv/`, `tmp/integration/ (writes TSVs and join output)`
 - **doc:** `testing/data/figshare.21737288/README.md`
 
 ## `assets/scripts/generate_demo_data.py`

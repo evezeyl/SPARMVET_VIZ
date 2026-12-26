@@ -85,10 +85,10 @@ Runs the full Layer 2 assembly: ingests all datasets, applies Tier 1 wrangling, 
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
     --data-analysis-recipe testing/recipes/my_pipeline.yaml
 
-# Override data directory
+# The paths of the example-data file relative to another folder (default: the folder of the recipe)
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
-    --data-analysis-recipe my_pipeline.yaml \
-    --data testing/data/my_data_analysis_recipe/
+    --data-analysis-recipe testing/recipes/1_test_data_ST22_dummy.yaml \
+    --base testing/recipes
 
 # Write output to a specific directory
 ./.venv/bin/python libs/transformer/tests/debug_assembler.py \
