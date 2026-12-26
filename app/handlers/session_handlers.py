@@ -20,14 +20,14 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
-from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
+from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
 from app.modules import session_data
 from app.modules import template_notice
 from app.modules import session_choice
-from app.handlers.session_list_handlers import NEW, choice_js
+from app.modules.session_choice import NEW, choice_js
 from app.modules import session_register as sr
 from app.modules.audit_log_use import record_restored
 from utils.error_notice import issue_entry, notice
@@ -556,7 +556,7 @@ def define_session_server(input, output, session, *,
             )
             yield b""
             return
-        if refuse_if_changed(session_manager, sk, NOT_EXPORTED_WORDS):      # item 665: what this page shows is not what the zip would hold
+        if refuse_if_changed(session_manager, sk, NOT_EXPORTED_WORDS, writing=False):      # item 665: what this page shows is not what the zip would hold
             _notify("❌ " + NOT_EXPORTED_WORDS, type="error", duration=None)
             yield b""
             return
@@ -726,6 +726,10 @@ def define_session_server(input, output, session, *,
         return ui.div(ui.p(f"The session folder also holds {' and '.join(parts)} ({what}); they are deleted with it.", class_="mb-1 mt-2"),
                       ui.p("Your own files are not touched, and the template file itself is not touched.", class_="mb-0"), id="session_delete_copies")
 
+    def _holds_newer(sk: str) -> bool:
+        """The session holds work this page does not know: saved since it looked, or saved steps it never loaded (the delete question says so)."""
+        return session_manager.changed_elsewhere(sk) or bool(session_manager.steps_not_loaded(sk))
+
     def _forget_runs_of(session_ids) -> None:
         """W2: a view that ran the copy of a deleted session forgets that run: its next read imports the template again into a new session (D-1006), never the deleted session's copy."""
         if orchestrator is None:
@@ -787,6 +791,7 @@ def define_session_server(input, output, session, *,
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
             ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
+            ui.p(NEWER_DELETED_WORDS, class_="spv-changed-elsewhere") if _holds_newer(sk) else None,
             _copies_block(copies, "this session's own"),
             title="Delete session?",
             easy_close=True,
@@ -915,6 +920,7 @@ def define_session_server(input, output, session, *,
         ui.modal_show(ui.modal(
             ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
             ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
+            ui.p(NEWER_DELETED_WORDS, class_="spv-changed-elsewhere") if any(_holds_newer(x["session_id"]) for x in listed) else None,
             _copies_block(copies, "in all these sessions"),
             title="Delete all sessions?",
             easy_close=True,

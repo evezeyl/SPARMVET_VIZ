@@ -18,6 +18,7 @@ PROVISIONAL (the builder's, the owner has not seen them): the field names, the f
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -518,11 +519,25 @@ def change_token(register: dict) -> tuple:
     return (audit.get("id"), saves[-1] if saves else None, register.get("current_metadata_version"))
 
 
+_HELD_ERRNOS = (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK, errno.EDEADLK)      # what a lock held by somebody else raises (POSIX flock, Windows msvcrt)
+
+
+def _lock_file(path: Path):
+    """The lock file, opened so that a lock can be taken on it. The file another user of the computer made may give no right to write: a lock needs none, so it is then opened for reading."""
+    try:
+        return open(path, "a+b")
+    except PermissionError:
+        return open(path, "rb")
+
+
 @contextmanager
 def save_lock(root: Path):
-    """One save at a time in the sessions folder `root`, over all processes of this computer, so that "did somebody else write?" and the write are one action. An operating system
+    """Yields True when the lock is held, False when the file system gives none (then nothing waits and the save goes on).
+
+    One save at a time in the sessions folder `root`, over all processes of this computer, so that "did somebody else write?" and the write are one action. An operating system
     lock: on a network folder shared by several computers it holds only where the file system passes locks on."""
-    with open(Path(root) / SAVE_LOCK_FILE, "a+b") as handle:
+    with _lock_file(Path(root) / SAVE_LOCK_FILE) as handle:
+        locked = False
         end = time.monotonic() + SAVE_LOCK_WAIT_SECONDS
         while True:
             try:
@@ -531,15 +546,18 @@ def save_lock(root: Path):
                 else:                   # pragma: no cover - Windows
                     handle.seek(0)
                     msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                locked = True
                 break
-            except OSError:
+            except OSError as exc:
+                if exc.errno not in _HELD_ERRNOS:
+                    break                # this file system gives no lock: the caller still checks that the session is the newest, and says that no lock was taken
                 if time.monotonic() >= end:
                     raise TimeoutError(f"another copy of the app has held the sessions folder for {SAVE_LOCK_WAIT_SECONDS:g} seconds") from None
                 time.sleep(0.05)
         try:
-            yield
+            yield locked
         finally:
-            if fcntl is None:           # pragma: no cover - Windows (POSIX lets go when the file is closed)
+            if fcntl is None and locked:           # pragma: no cover - Windows (POSIX lets go when the file is closed)
                 handle.seek(0)
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 

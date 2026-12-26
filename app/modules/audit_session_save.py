@@ -18,7 +18,7 @@ PROVISIONAL (the builder's words): every sentence of the warnings.
 from __future__ import annotations
 
 from app.shared.notices import HOME_SPACE, lines_of_space
-from app.modules.changed_elsewhere import CHANGED_WORDS
+from app.modules.changed_elsewhere import CHANGED_WORDS, NO_LOCK_WORDS, REPLACED_WORDS, not_loaded_words
 from app.modules.session_register import SessionChangedElsewhere
 from app.modules.trial_guard import TrialStepRefused
 from utils.error_notice import notice
@@ -54,8 +54,11 @@ def save_audit_session(state: dict, session_manager, notif_log: list | None = No
             recipe_sha256=state.get("data_analysis_recipe_sha256") or "",
             from_reshuffle=from_reshuffle,      # D-1337: the save of a Reshuffle replaces the newest save when that one is a Reshuffle's too
         )
-    except SessionChangedElsewhere:      # item 665: somebody else wrote between the check and this save
-        return "⚠️ " + CHANGED_WORDS
+    except SessionChangedElsewhere:      # item 665: somebody else wrote between the check and this save, or the page never loaded the saved steps
+        count = session_manager.steps_not_loaded(session_id)
+        if session_manager.replaced_by_own_import(session_id):
+            return "⚠️ " + REPLACED_WORDS
+        return "⚠️ " + (not_loaded_words(count) if count and not session_manager.changed_elsewhere(session_id) else CHANGED_WORDS)
     except TrialStepRefused as refused:      # trial slice T0: not a problem of the folder; say what it is
         return "⚠️ " + str(refused)
     except Exception as exc:
@@ -72,4 +75,7 @@ def save_audit_session(state: dict, session_manager, notif_log: list | None = No
         )
         print(pe.format())
         return f"⚠️ {pe.problem} {pe.fix}"
+    if session_manager.no_lock and not session_manager.no_lock_told:
+        session_manager.no_lock_told = True
+        return "⚠️ " + NO_LOCK_WORDS
     return None

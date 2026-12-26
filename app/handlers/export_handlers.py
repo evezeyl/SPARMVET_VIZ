@@ -1083,7 +1083,7 @@ def define_export_server(input, output, session, *,
         never a failed download with no message, and never a wrong cause."""
         with reactive.isolate():
             _session = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
-            if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS):      # item 665: the bundle would hold the older steps of this page
+            if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS, writing=False):      # item 665: the bundle would hold the older steps of this page
                 _notify("\u274c " + NOT_EXPORTED_WORDS, type="error", duration=None)
                 yield blocked_export_zip(NOT_EXPORTED_WORDS)
                 return

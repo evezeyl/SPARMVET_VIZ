@@ -544,10 +544,30 @@ class SessionManager:
         self.writable = self._probe_writable()
         self.skipped_registers: list = []
         self._seen: dict[str, tuple] = {}      # item 665: per session, what THIS page holds of it (`session_register.change_token`); the app makes one manager per page
+        self._unloaded: set[str] = set()       # sessions this page never put into the view (no Restore, no save of its own)
+        self._replaced: set[str] = set()       # sessions this page replaced by an import of its own and has not loaded since
+        self.no_lock = False                   # the file system gave no lock at a save
+        self.no_lock_told = False              # said once to the person
 
     def loaded(self, register: dict) -> None:
         """This page holds the session as `register` says it (a Restore put its steps and metadata in the view)."""
         self._seen[register["session_id"]] = sr.change_token(register)
+        self._unloaded.discard(register["session_id"])
+        self._replaced.discard(register["session_id"])
+
+    def steps_not_loaded(self, session_id: str) -> int:
+        """How many saved steps the newest save of a session holds that this page never put into its view (0 when the page has loaded it, or there is none). A page opened later, or
+        reloaded, holds no step: its save would hide the saved ones."""
+        if session_id not in self._unloaded:
+            return 0
+        try:
+            saves = self.list_t3_ghosts(session_id)
+        except Exception:      # noqa: BLE001 - not a question to ask: the write reads the record again and reports it
+            return 0
+        return len({node.get("id") for node in saves[0]["audit_pipeline"]}) if saves else 0
+
+    def replaced_by_own_import(self, session_id: str) -> bool:
+        return session_id in self._replaced
 
     def changed_elsewhere(self, session_id: str) -> bool:
         """True when the session on disk holds another newest save or other metadata than this page holds: somebody else wrote it. False for a session this page never loaded,
@@ -767,7 +787,9 @@ class SessionManager:
             self._look_for_changed_files(written, prefer, source, intake, files)
             return written
 
-        self._seen.setdefault(register["session_id"], sr.change_token(register))      # item 665: the first look of this page; later ones keep what it holds
+        if register["session_id"] not in self._seen:      # item 665: the first look of this page; later ones keep what it holds
+            self._seen[register["session_id"]] = sr.change_token(register)
+            self._unloaded.add(register["session_id"])
 
         held = session_data.take_into_session(self.folder_of(register["session_id"]), intake, files)      # W4a: an upload of this session is copied into its own folder
 
@@ -781,7 +803,7 @@ class SessionManager:
             with sr.save_lock(self.root):
                 self._refuse_changed(register["session_id"])      # a page that holds older metadata does not write them back
                 register, _ = sr.update_register(self.root / register["session_id"], change)
-                self.loaded(register)
+                self._seen[register["session_id"]] = sr.change_token(register)      # the metadata is this page's; the saved steps are not
             # D-1017: the change of the metadata is told and written to the audit log by the caller, never silent
             new_events = (register.get("events") or [])[events_before:]
             self.metadata_change = next((e for e in reversed(new_events) if e.get("kind") == "metadata_update"), None) \
@@ -858,12 +880,15 @@ class SessionManager:
         """
         if not self.writable:
             return None
-        with sr.save_lock(self.root):
+        with sr.save_lock(self.root) as locked:
+            self.no_lock = self.no_lock or not locked
             folder = self.root / session_id
             register = sr.read_register(folder, f"Session {session_id}")
             if register is None:
                 raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
             self._refuse_changed(session_id)      # item 665: never over what another tab or app wrote
+            if self.steps_not_loaded(session_id):
+                raise sr.SessionChangedElsewhere(f"The session {session_id} holds saved steps that this page has not loaded.")
             replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
             steps = normalise_audit_steps(audit_steps or [])
             refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved
@@ -950,7 +975,8 @@ class SessionManager:
         d = folder / sr.AUDITS_DIR / audit["id"]
         ghosts = []
         skipped = []
-        for f in sorted(d.glob("audit_*.json"), reverse=True):
+        order = {Path(rel).name: n for n, rel in enumerate(audit.get("saves") or [])}      # the newest save is the last one the register names, whatever the clock said
+        for f in sorted(d.glob("audit_*.json"), key=lambda f: (order.get(f.name, -1), f.name), reverse=True):
             try:
                 data = self._read_current_json(f, f"Session {session_id}")
             except LegacySessionError:
@@ -1087,7 +1113,10 @@ class SessionManager:
         """Unpack the session part of a zip into SPARMVET-VIZ_APP/sessions/ and return the key it is stored under. Both import buttons call this, each with its own `expect` ("bundle" or "session",
         D-1342); every check runs before anything is written (`session_import.import_zip`)."""
         from app.modules.session_import import import_zip
-        return import_zip(self, zip_bytes, limits=limits, on_exists=on_exists, expect=expect)
+        session_id = import_zip(self, zip_bytes, limits=limits, on_exists=on_exists, expect=expect)
+        if on_exists == "replace" and session_id in self._seen:
+            self._replaced.add(session_id)
+        return session_id
 
     def registers_equal_to(self, zipped: dict) -> list[dict]:
         """D-0743, D-1062: the stored registers with the same recipe and the same main data (and the same template content) as the register of an imported zip, the one touched last first.

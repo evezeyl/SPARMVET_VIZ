@@ -64,6 +64,7 @@ from app.modules.frame_widths import HOME as HOME_SPACE
 from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules import step_reach
+from app.modules.session_choice import CHOICE_ID, NEW
 from app.modules.audit_places import effective_place, nodes_signature
 from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
@@ -74,7 +75,8 @@ from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold
 from app.modules.audit_log_use import entity_id_columns, record_added
 from app.modules.audit_sections import STEP, AuditFolds, section, warning
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
-                                   trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
+                                   trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence,
+                                   NEW_SESSION_STARTED, NOT_TRIED_AGAIN, TRIED_IN_NEW_SESSION)
 from app.shared.catalogues import action_schemas
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.shared.notices import make_notifier
@@ -696,26 +698,73 @@ def define_trial_server(input, output, session, *,
             _notify(f"The trial of the {len(remaining_places)} pending {'place' if len(remaining_places) == 1 else 'places'} was recomputed on the new state: the rows below are counted after the step written at {place_name(place)}.",
                     type="message", duration=8)
 
-    # ── "Load the newest state" (item 665): the step being tried is held while the session is read again, then tried on the new state ───────────────────
-    _again = reactive.Value(None)
+    # ── The view reads another state of the session, or another session: the step being tried is held, then tried on the new state ──────────────────
+    _again = reactive.Value(None)        # "Load the newest state" (item 665): (record, notes)
+    _moving = reactive.Value(None)       # "Start a new session" (item 679): (record, notes, the session left)
+
+    def _hold() -> Optional[tuple]:
+        """(the trial, the notes typed for its places), or None when no step is being tried. `_end` empties the notes: they are copied first (D-0050)."""
+        record = trial_state.get()
+        if record is None or not trial_has_state(record):
+            return None
+        _harvest_notes(record)
+        return record, dict(note_drafts)
+
+    def _try_again(record, notes, intended) -> None:
+        note_drafts.update(notes)
+        if in_audit():
+            _compute(record.kind, record.places, list(record.nodes), record.condition, _world_now(record), intended, record.reach_line, record.notes)
+        new = trial_state.get()
+        if new is None or new is record or new.result.error:      # it cannot be tried there: say what was typed, it is not on the page any more
+            typed = [f'reason "{reason_text.get()}"'] if reason_text.get().strip() else []
+            typed += [f'note for {place_name(place)} "{text}"' for place, text in notes.items()]
+            if typed:
+                _notify(NOT_TRIED_AGAIN + " You had typed: " + "; ".join(typed) + ".", type="warning", duration=None)
 
     @reactive.Effect(priority=10)      # before the Restore of the session handlers, which ends any trial
     @reactive.event(input.session_load_newest)      # `changed_elsewhere.LOAD_ID`
     def _hold_trial():
-        record = trial_state.get()
-        if record is not None and trial_has_state(record):
-            _again.set(record)
+        held = _hold()
+        if held is not None:
+            _again.set(held)
             _end(None)
 
     @reactive.Effect(priority=-10)     # after the view follows the session read again
     def _try_held_again():
-        record = _again.get()
-        if record is None:
+        held = _again.get()
+        if held is None:
             return
         with reactive.isolate():
             _again.set(None)
-            if in_audit():
-                _compute(record.kind, record.places, list(record.nodes), record.condition, _world_now(record), record.intended, record.reach_line, record.notes)
+            _try_again(held[0], held[1], held[0].intended)
+
+    @reactive.Effect(priority=10)      # before the click starts the new session (`session_list_handlers._choice`)
+    @reactive.event(lambda: safe_input(input, CHOICE_ID, None), ignore_none=True)
+    def _hold_for_new_session():
+        answer = safe_input(input, CHOICE_ID, None) or {}
+        if not isinstance(answer, dict) or answer.get("action") != NEW or answer.get("recipe") != recipe_id():
+            return
+        held = _hold()
+        if held is None:
+            return
+        _moving.set((*held, str((home_state.get() or {}).get("session_id") or "")))
+        _end(NEW_SESSION_STARTED)
+
+    @reactive.Effect(priority=-10)
+    def _try_in_the_new_session():
+        held = _moving.get()
+        if held is None:
+            return
+        state = home_state.get() or {}
+        with reactive.isolate():
+            record, notes, left = held
+            if str(state.get("session_id") or "") == left:
+                return                      # the view has not moved yet
+            _moving.set(None)
+            if trial_state.get() is None:
+                # the new session holds no step: every place still pending is a place of a new decision
+                _notify(TRIED_IN_NEW_SESSION, type="warning", duration=10)
+                _try_again(record, notes, record.places)
 
     # ── The centre: the answer of Try, the places and what they reach ───────────────────────────────────────────────────────────────────────────────
     @output
