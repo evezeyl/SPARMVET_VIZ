@@ -55,10 +55,14 @@ _SCALE_GUIDE_OVERLAY = {
     "guide": {"widget": "enum", "label": "Guide type", "options": ["legend", "colorbar", "none"]},
 }
 
+# FOR_EVE item 557: a plain list of names is refused (`utils.scale_labels`).
+_LABELS_HELP = ("A name for each value, written with its value: {value: name}. A plain list is refused, because it does not say which value each name belongs to; "
+                "a list is read only beside `breaks` of the same length.")
+
 _SCALE_AXIS_PARAMS = {
     "name": {"widget": "string", "label": "Axis label", "required": False},
     "breaks": {"widget": "string", "label": "Break points (list or expression)", "required": False},
-    "labels": {"widget": "string", "label": "Break labels", "required": False},
+    "labels": {"widget": "string", "label": "Break labels", "required": False, "help": _LABELS_HELP},
     "limits": {"widget": "string", "label": "Axis limits as [min, max]", "required": False},
 }
 
@@ -66,7 +70,7 @@ _SCALE_AXIS_PARAMS = {
 _SCALE_AXIS_OVERLAY = {
     "name": {"widget": "string", "label": "Axis label"},
     "breaks": {"widget": "string", "label": "Break points (list or expression)"},
-    "labels": {"widget": "string", "label": "Break labels"},
+    "labels": {"widget": "string", "label": "Break labels", "help": _LABELS_HELP},
     "limits": {"widget": "string", "label": "Axis limits as [min, max]"},
 }
 

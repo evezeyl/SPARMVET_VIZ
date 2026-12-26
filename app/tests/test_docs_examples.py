@@ -385,6 +385,7 @@ def judge(block: Block):
 MAPPINGS = ({"x": "g", "y": "n", "fill": "g", "colour": "g", "label": "g", "group": "g", "ymin": "n", "ymax": "m", "xend": "m", "yend": "m"},
             {"x": "n", "y": "m", "fill": "g", "colour": "g", "label": "g", "group": "g", "ymin": "n", "ymax": "m", "xend": "m", "yend": "m"},
             {"x": "n", "y": "m"}, {"x": "g"}, {"x": "n"})
+MAPPINGS = tuple(m for one in MAPPINGS for m in ([one, {a: c for a, c in one.items() if a != "fill"}] if "fill" in one else [one]))   # a text or a line has no fill
 FRAME = {"g": ["u", "v", "u", "v"], "n": [1.0, 2.0, 3.0, 4.0], "m": [2.0, 1.0, 4.0, 3.0]}
 
 

@@ -22,7 +22,7 @@ from viz_factory.registry import COMPONENT_OLD_NAMES
 
 # Components that are gone and have no new name: what to write instead (PROVISIONAL words).
 _LABELS_OF_THE_SCALE = ("Suggestion: write the label text with `labels` on the scale of that aesthetic (for example plotnine_scale_fill_manual "
-                        "or plotnine_scale_fill_discrete with labels: [A, B]).")
+                        "or plotnine_scale_fill_discrete with labels: {value: name}).")
 REMOVED_COMPONENTS: Dict[str, Tuple[str, str]] = {
     name: (f"the plot component {name!r} was removed: it never worked, because plotnine's legend has no setting for its labels",
            _LABELS_OF_THE_SCALE)
