@@ -111,8 +111,11 @@ def test_that_grey_also_means_a_missing_value_is_under_the_figure_when_no_row_ha
 
 def test_the_rows_with_no_value_are_said_to_have_the_same_grey_only_when_there_are_some():
     with_missing = draw(table(names(5) + [None]), bars(palette="three"))[1][0]
-    assert "The rows with no value in the column g are grey too: colour does not tell them apart." in with_missing
+    assert ("The rows with no value in the column g are grey too: colour does not tell these groups apart, nor tell them from the rows with no value."
+            in with_missing)
     assert "'t03', 't04' (3 colours for 5 groups" in with_missing, "a missing value is not a group"
+    one = draw(table(names(4) + [None]), bars(palette="three"))[1][0]
+    assert "The rows with no value in the column g are grey too: colour does not tell them from this group." in one
     assert "no value in the column" not in draw(table(names(5)), bars(palette="three"))[1][0]
 
 

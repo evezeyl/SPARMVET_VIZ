@@ -443,4 +443,5 @@ class GuardedPlot(ggplot):
         if self.refuse_false:
             self.layers.watch.cut_after_the_statistic(self.layers, self.layout)
             self.layers.watch.coordinates(self)
+            self.layers.watch.widths(self.layers, self.data)
         refuse_too_big(_raster_needs(self), limits=self.plot_limits)

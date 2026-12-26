@@ -18,7 +18,7 @@ from app.tests.test_audit_add_browser import ADD, CARDS, REASON, reason_box, rem
 from app.tests.test_audit_try_browser import NEEDS_AUDIT, PLOT, back_to_a_clean_page, ready, tables, world  # noqa: F401
 
 FACTS = f"#plot_facts_{PLOT}"
-LINE = "changes this figure"
+LINE = "audit step"   # in the line for one step and for several
 
 
 @NEEDS_AUDIT
@@ -35,7 +35,7 @@ def test_the_line_about_the_audit_steps_comes_with_the_step_and_goes_with_it(rea
     show_plot(page, PLOT)
     wait_shiny(page, 90_000)
     facts = page.locator(FACTS)
-    expect(facts).to_contain_text(f"{LINE}: 1. They removed", timeout=90_000)
+    expect(facts).to_contain_text(f"1 {LINE} changes this figure. It removed ", timeout=90_000)
     assert not any(str(i) in facts.inner_text() for i in tables["resfinder"]["sample_id"].drop_nulls().unique()), "numbers only, never an id"
     assert facts.evaluate("e => e.scrollWidth <= e.clientWidth")
     set_mode(page, "exploration")
