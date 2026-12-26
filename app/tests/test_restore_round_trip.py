@@ -216,6 +216,10 @@ CASES = {
     "category_not_in": [T(T1, F("kind", "not_in", keep_na=False, pick=["b"]))],
     "decimal_eq": [T(T1, F("price", "eq", operand="12.345678"))],
     "decimal_between": [T(T1, F("price", "between", low="0.1", high="0.3"))],
+    # by "has a value" (no operand): a decimal number column with a NaN and an empty cell, a text column with an empty text, a date
+    "has_value_number": [T(T1, F("amount", "has_value"))],
+    "has_value_text": [T(T1, F("name", "has_value"))],
+    "has_value_date": [T(J1, F("day", "has_value"))],
     # where the step is written
     "two_conditions_one_try": [T(T1, F("n", "ge", operand=1), F("name", "not_in", pick=["Åse"]))],
     "several_places": [T(J1, F("name", "not_in", pick=["Øst"]), chosen=[J1, H1])],
@@ -528,7 +532,7 @@ def untouched_tables():
 
 # The session zip is imported on "another computer" for these cases only (the zip carries the saved file as it is, so every case need not): a filter on a list with a time zone,
 # one on a duration with both ends, one that keeps missing values, a column drop at several places, a drop for one plot (a place the audit makes) and a removal by the bin.
-IMPORTED = ("datetime_time_zone_in", "duration_between", "boolean_ne_keep_missing", "drop_at_several_places", "drop_for_one_plot", "two_steps_one_removed")
+IMPORTED = ("datetime_time_zone_in", "duration_between", "boolean_ne_keep_missing", "drop_at_several_places", "drop_for_one_plot", "two_steps_one_removed", "has_value_number")
 
 
 @pytest.fixture

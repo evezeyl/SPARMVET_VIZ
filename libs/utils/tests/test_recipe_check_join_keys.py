@@ -179,7 +179,7 @@ def test_a_suffixed_key_of_an_earlier_join_is_not_missing():
 def test_the_row_only_actions_are_constants_of_action_names():
     """A transformer test (test_action_names.py) checks that every constant is a registered action; here the list is built only from constants."""
     assert recipe_check.JOIN_KEEPS_COLUMNS <= set(action_names.ALL.values())
-    assert all(isinstance(name, str) for name in recipe_check.JOIN_KEEPS_COLUMNS) and len(recipe_check.JOIN_KEEPS_COLUMNS) == 5
+    assert all(isinstance(name, str) for name in recipe_check.JOIN_KEEPS_COLUMNS) and len(recipe_check.JOIN_KEEPS_COLUMNS) == 6      # polars_drop_nans too: it removes rows only (D-1854)
 
 
 # -- J12: a join of a table with itself on the same key (advice) ---------------------------------

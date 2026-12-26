@@ -137,17 +137,17 @@ def test_the_screen_says_what_the_column_holds_in_plain_words():
 # -- operators and the value widget by type
 
 def test_a_number_column_on_a_discrete_axis_offers_the_list_operators_and_the_comparisons():
-    assert ops_for_column(pl.Int64, True) == ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between"]
+    assert ops_for_column(pl.Int64, True) == ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]
 
 
 def test_a_number_column_that_is_not_a_discrete_axis_offers_the_comparisons():
-    assert ops_for_column(pl.Float64, False) == ["eq", "ne", "gt", "ge", "lt", "le", "between"]
+    assert ops_for_column(pl.Float64, False) == ["eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]
 
 
 @pytest.mark.parametrize("dtype", [pl.String, pl.Categorical])
 def test_text_and_category_columns_offer_the_list_operators_and_no_greater_or_less(dtype):
     """Greater and less on text is not offered (Eve, 2026-11-15, D9)."""
-    assert ops_for_column(dtype, False) == ops_for_column(dtype, True) == ["in", "not_in", "eq", "ne"]
+    assert ops_for_column(dtype, False) == ops_for_column(dtype, True) == ["in", "not_in", "eq", "ne", "has_value"]
 
 
 @pytest.mark.parametrize("op, widget", [
@@ -171,8 +171,8 @@ def test_text_columns_use_the_list(dtype):
 
 # -- the control that fits the type (FILTER-PICKERS-1, Eve 2026-11-15, D9)
 
-ALL = ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between"]
-COMPARE = ["eq", "ne", "gt", "ge", "lt", "le", "between"]
+ALL = ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]      # "has a value" is offered on every type, last (D-1854)
+COMPARE = ["eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]
 
 
 @pytest.mark.parametrize("dtype", [pl.Date, pl.Datetime, pl.Datetime("ns", "UTC")])
@@ -187,7 +187,7 @@ def test_a_time_and_a_duration_column_offer_the_comparisons_and_no_list(dtype):
 
 def test_a_true_false_column_offers_equal_and_not_equal_only():
     """In and none-of on one choice of two mean the same as equal and not equal; greater, less and between mean nothing."""
-    assert ops_for_column(pl.Boolean, False) == ops_for_column(pl.Boolean, True) == ["eq", "ne"]
+    assert ops_for_column(pl.Boolean, False) == ops_for_column(pl.Boolean, True) == ["eq", "ne", "has_value"]
 
 
 @pytest.mark.parametrize("dtype, op, widget", [
