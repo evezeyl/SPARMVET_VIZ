@@ -239,7 +239,7 @@ By kind of occurrence:
 In words (from the table above): 535 files name a component, 5185 times. 2224 occurrences must change, 1638 stay, 1323 are for a person to read.
 The recipe files a person writes are almost all in MUST CHANGE: 25 plot spec files (65), 6 pipeline recipes (12), 4 templates (8), 4 retest recipes (5), 70 gallery files (87 recipe lines; 70 stay; 92 are text to read).
 Shipped recipes use 39 of the 191 components in 171 places (27 exact, 11 modified, 1 own: `theme_legend_position`); the other 152 components are used only by tests and by the form.
-Blueprint pickers and forms read the registry, so they follow the new names by themselves; what is hand-written is the list `_THEME_CHOICES` in `app/handlers/blueprint_handlers.py` (the 8 occurrences
+Blueprint pickers and forms read the registry, so they follow the new names by themselves; what is hand-written is the list `_THEME_CHOICES` in `blueprint_handlers.py` (removed) (the 8 occurrences
 of the Blueprint group) and the instructions of the agent; to verify, not to guess: a test must show that the picker and the agent offer only new names.
 Rule files, never edited by the rename: `rules_viz_factory.md`, `rules_data_analysis_recipe_structure.md`, `rules_gallery_standards.md`, `rules_documentation_aesthetics.md`,
 `rules_agent_role_bioscientist.md`, `rules_code_quality.md`, `rules_test_lab.md`, `workspace_standard.md` (43 occurrences; a proposal after your yes).
