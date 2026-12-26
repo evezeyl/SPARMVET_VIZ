@@ -11,6 +11,9 @@ info:
   description: Small data analysis recipe to check that Tier 2 is stored, reused and exported correctly.
   version: '1.0'
 
+# What is counted, in the words of the app, and the table that lists each one once.
+entity: {noun: sample, plural: samples, population: Samples}
+
 data_schemas:
   Samples:
     ui_label: "Samples"
