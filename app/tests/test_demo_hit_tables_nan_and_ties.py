@@ -1,6 +1,7 @@
 """The best hit per sample and gene of the demo recipe on made-up rows: a hit whose identity or overlap is NaN, and hits that are equal.
 
-Rules: a NaN is never the best hit (D-0113, D-0757); a sample whose hits all fail keeps one line "no hit" (D-0776); with equal identity and
+Rules: a NaN is never the best hit (D-0113, D-0757); every sample has one sample line beside its hit lines, so a sample whose hits all fail keeps it
+and stays in the table (D-0776; item 628); with equal identity and
 overlap (D-0111 for ResFinder, the same rule for PlasmidFinder, Eve's answer 421): the lowest accession in text order, then the first row of the file (D-0111). The rows are written as a tab-separated file and read by the
 ingestion with the table's own schema, then the shipped tier 1 steps run.
 
@@ -31,10 +32,10 @@ def schemas():
 
 def _run(schemas, tmp_path, tool, hits):
     """The table of tier 1 of `tool` for the made-up `hits`, each (sample, name, identity text, overlap text, accession)."""
-    header = ["sample_id", TOOLS[tool][0], "%Identity", "%Overlap", "Accession"] + (["Predicted Phenotype"] if tool == "ResFinder" else [])
+    header = ["sample_id", TOOLS[tool][0], "%Identity", "%Overlap", "Accession"] + (["Predicted Phenotype", "CGE Predicted Phenotype"] if tool == "ResFinder" else [])
     lines = ["\t".join(header)]
     for i, hit in enumerate(hits):
-        lines.append("\t".join(list(hit) + ([f"row{i}"] if tool == "ResFinder" else [])))
+        lines.append("\t".join(list(hit) + ([f"row{i}", ""] if tool == "ResFinder" else [])))
     path = tmp_path / f"{tool}.tsv"
     path.write_text("\n".join(lines) + "\n")
     schema = schemas[tool]
@@ -43,15 +44,26 @@ def _run(schemas, tmp_path, tool, hits):
         return DataAssembler({tool: frame}, recipe_id="t", join_id=tool).assemble(schema["tier1"]["steps"]).collect()
 
 
+SAMPLE_LINE = (None, "sample line", None, None, None)
+
+
 def _rows(table, sample, name_column):
+    """The lines of one sample, the sample line last (it has no name)."""
     rows = table.filter(pl.col("sample_id") == sample).sort(name_column, nulls_last=True)
     return rows.select(name_column, "status", "identity", "overlap", "accession").rows()
+
+
+def _hit_lines(table):
+    """The table without the sample lines; each sample has exactly one of them."""
+    lines = table.filter(pl.col("status") == "sample line")
+    assert sorted(lines["sample_id"]) == sorted(table["sample_id"].unique())
+    return table.filter(pl.col("status") != "sample line")
 
 
 def test_the_ingestion_reads_the_text_nan_as_a_number_that_is_not_a_number(schemas, tmp_path):
     """The case is real: without a step of the recipe the word NaN arrives as a float NaN, not as an empty cell."""
     path = tmp_path / "r.tsv"
-    path.write_text("sample_id\tGene\t%Identity\t%Overlap\tAccession\tPredicted Phenotype\ns\tg\tNaN\t99\tA1\tx\n")
+    path.write_text("sample_id\tGene\t%Identity\t%Overlap\tAccession\tPredicted Phenotype\tCGE Predicted Phenotype\ns\tg\tNaN\t99\tA1\tx\ty\n")
     with contextlib.redirect_stdout(io.StringIO()):
         frame = ingest(path, "ResFinder", schemas["ResFinder"]).collect()
     assert frame["identity"].is_nan().to_list() == [True]
@@ -61,20 +73,20 @@ def test_the_ingestion_reads_the_text_nan_as_a_number_that_is_not_a_number(schem
 @pytest.mark.parametrize("bad", [("NaN", "99"), ("99", "NaN"), ("NaN", "NaN")])
 def test_a_nan_hit_is_never_the_best_hit(schemas, tmp_path, tool, bad):
     table = _run(schemas, tmp_path, tool, [("s", "g", bad[0], bad[1], "A1"), ("s", "g", "95", "90", "B1")])
-    assert _rows(table, "s", TOOLS[tool][1]) == [("g", "Detected", 95.0, 90.0, "B1")]
+    assert _rows(table, "s", TOOLS[tool][1]) == [("g", "Detected", 95.0, 90.0, "B1"), SAMPLE_LINE]
 
 
 @pytest.mark.parametrize("tool", list(TOOLS))
-def test_a_sample_whose_only_hits_are_nan_keeps_one_no_hit_line(schemas, tmp_path, tool):
+def test_a_sample_whose_only_hits_are_nan_keeps_its_sample_line_only(schemas, tmp_path, tool):
     table = _run(schemas, tmp_path, tool, [("s", "g", "NaN", "99", "A1"), ("s", "h", "99", "NaN", "A2"), ("other", "g", "99", "99", "C1")])
-    assert _rows(table, "s", TOOLS[tool][1]) == [(None, "no hit", None, None, None)]
-    assert _rows(table, "other", TOOLS[tool][1]) == [("g", "Detected", 99.0, 99.0, "C1")]
+    assert _rows(table, "s", TOOLS[tool][1]) == [SAMPLE_LINE]
+    assert _rows(table, "other", TOOLS[tool][1]) == [("g", "Detected", 99.0, 99.0, "C1"), SAMPLE_LINE]
 
 
 @pytest.mark.parametrize("tool", list(TOOLS))
 def test_a_nan_hit_beside_a_passing_hit_of_another_gene_adds_no_line(schemas, tmp_path, tool):
     table = _run(schemas, tmp_path, tool, [("s", "g", "NaN", "99", "A1"), ("s", "h", "99", "99", "A2")])
-    assert _rows(table, "s", TOOLS[tool][1]) == [("h", "Detected", 99.0, 99.0, "A2")]
+    assert _rows(table, "s", TOOLS[tool][1]) == [("h", "Detected", 99.0, 99.0, "A2"), SAMPLE_LINE]
 
 
 # -- the tie rule (D-0111; PlasmidFinder too, answer 421) ------------------------------------------------------------------
@@ -83,19 +95,19 @@ def test_a_nan_hit_beside_a_passing_hit_of_another_gene_adds_no_line(schemas, tm
 def test_equal_identity_and_overlap_keep_the_lowest_accession_in_text_order(schemas, tmp_path, tool):
     """Text order: AB10 comes before AB9. The lowest one is the last row of the file, so file order cannot give the answer."""
     table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", "AB9"), ("s", "g", "95", "90", "AB10")])
-    assert table["accession"].to_list() == ["AB10"]
+    assert _hit_lines(table)["accession"].to_list() == ["AB10"]
 
 
 def test_equal_accession_keeps_the_first_row_of_the_file(schemas, tmp_path):
     table = _run(schemas, tmp_path, "ResFinder", [("s", "g", "95", "90", "A1"), ("s", "g", "95", "90", "A1")])
-    assert table["predicted_phenotype"].to_list() == ["row0"]
+    assert _hit_lines(table)["predicted_phenotype"].to_list() == ["row0"]
 
 
 @pytest.mark.parametrize("tool", list(TOOLS))
 def test_identity_and_overlap_come_before_the_accession(schemas, tmp_path, tool):
     table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", "A1"), ("s", "g", "96", "90", "Z1"),
                                            ("t", "g", "95", "90", "A1"), ("t", "g", "95", "91", "Z1")])
-    assert dict(table.select("sample_id", "accession").rows()) == {"s": "Z1", "t": "Z1"}
+    assert dict(_hit_lines(table).select("sample_id", "accession").rows()) == {"s": "Z1", "t": "Z1"}
 
 
 @pytest.mark.parametrize("tool", list(TOOLS))
@@ -103,7 +115,7 @@ def test_identity_and_overlap_come_before_the_accession(schemas, tmp_path, tool)
 def test_a_missing_accession_does_not_win_a_tie(schemas, tmp_path, tool, missing):
     """Empty, only spaces and "-" all count as no accession."""
     table = _run(schemas, tmp_path, tool, [("s", "g", "95", "90", missing), ("s", "g", "95", "90", "Z1")])
-    assert table["accession"].to_list() == ["Z1"]
+    assert _hit_lines(table)["accession"].to_list() == ["Z1"]
 
 
 def test_the_accession_is_declared_as_text(schemas):

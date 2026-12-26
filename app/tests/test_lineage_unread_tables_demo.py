@@ -54,11 +54,11 @@ def demo():
 
 def test_the_three_joins_no_plot_reads_are_lines_of_the_sample_id_and_the_other_lines_are_the_same(demo):
     _graph, index = demo
-    for levels, before in ((TIERS, 39), (WITH_SOURCE, 47)):   # the named T2 and T3 are lines, a plot (figure) is none; the source level adds the same 8 files as before
+    for levels, before in ((TIERS, 44), (WITH_SOURCE, 52)):   # the named T2 and T3 are lines, a plot (figure) is none; the source level adds the same 8 files as before
         walk = index.walk(Start("P:miaou", "sample_id"), levels=levels)
         no_plot = [x for x in walk.lines if x.no_plot_reads]
         assert [x.place for x in no_plot] == NO_PLOT_READS, levels
-        assert len(walk.lines) == before + 3, levels                                                    # 39 -> 42 and 47 -> 50
+        assert len(walk.lines) == before + 3, levels                                                    # 44 -> 47 and 52 -> 55
         # "tick" is the walk's proof that it is the same column, not a default tick of the dialog (not decided: ledger D-0451).
         assert all(x.tier == "T1" and x.kind == "table" and x.state == "tick" and x.reason is None for x in no_plot)
         assert all(x.occurrences[0].name == "sample_id" and x.occurrences[0].type == "String" for x in no_plot)
@@ -91,6 +91,8 @@ def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_an
             no_plot += sum(1 for x in walk.lines if x.no_plot_reads)
             walked += 1
     if recipe_id == DEMO:
-        assert walked == 15 and no_plot == 11 * 3                                                        # 15 plots hold sample_id (the four plots that count samples do not: the new Virulence genes by sequence type, 2026-12-21, is one; it was 16 and three); 11 of them reach the 3 joins no plot reads (12 before: the replaced plot reached them through ST22_Anchor), 4 do not (the plots of the two QA tables made from the metadata alone read tables the lineage does not reach)
+        # 16 plots hold sample_id (the figures that count samples do not); 12 of them reach the 3 joins no plot reads, 4 do not (the plot of the two Summary
+        # tables and three plots of the two QA tables made from the metadata alone read tables the lineage does not reach)
+        assert walked == 16 and no_plot == 12 * 3
     else:
         assert walked > 0 or recipe_id in ("stress_test_master", "cgmlst_hamming")                                          # that recipe declares a key (`id`) that no plot carries

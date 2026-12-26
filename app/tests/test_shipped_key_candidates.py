@@ -29,9 +29,11 @@ def test_demo_the_value_over_all_samples_has_the_entity_key(demo):
     assert key_candidates_for(demo, "n50_with_zscore") == [("sample_id",)]
 
 
-def test_demo_the_per_sample_table_offers_the_group_columns_then_the_entity_key(demo):
-    assert key_candidates_for(demo, "amr_genes_per_sample") == [("sample_id", "country"), ("sample_id",)]
-    assert key_candidates_for(demo, "QA_AMR_per_sample") == [("sample_id",)]      # its tier 1 alone has no aggregation
+def test_demo_the_per_sample_table_offers_the_group_columns_only(demo):
+    """The entity key is not offered here: the steps that say the kind of a gene (polars_explode, polars_with_row_index) are not read by the walk by names, so it never
+    says that `sample_id` is still there."""
+    assert key_candidates_for(demo, "amr_genes_per_sample") == [("sample_id", "country")]
+    assert key_candidates_for(demo, "QA_AMR_per_sample") == []                    # its tier 1 alone has no aggregation
 
 
 def test_demo_a_long_table_with_an_unreadable_step_offers_nothing(demo):

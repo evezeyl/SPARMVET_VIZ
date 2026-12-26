@@ -1,10 +1,10 @@
 
-ui_label: "Resistance genes per sample (a sample with none counts 0)"
+ui_label: "Antimicrobial resistance genes per sample (a sample with none counts 0)"
 from: QA_AMR_per_sample
 steps:
-  # count() counts non-empty values, so a sample without a gene gets 0, not 1.
+  # count() counts non-empty values, so a sample without a gene gets 0, not 1. Disinfectant and stress-tolerance genes (kind biocide) are not counted.
   - action: polars_group_by
     by: [sample_id, country]
     maintain_order: true
     named_aggs:
-      n_amr_genes: pl.col('gene').count()
+      n_amr_genes: pl.col('gene').filter(pl.col('gene_kind') != 'biocide').count()

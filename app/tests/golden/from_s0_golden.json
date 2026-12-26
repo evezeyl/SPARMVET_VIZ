@@ -797,10 +797,22 @@
    "recipes": {
     "1_test_data_ST22_dummy_dirty": {
      "plots": {
-      "multi_resistance_by_country": {
+      "plasmid_by_country": {
        "columns": [
         "country:String",
-        "multiresistant:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String",
+        "share_of_samples_pct:Float64"
+       ],
+       "rows": 108,
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7"
+      },
+      "predicted_mdr_by_country": {
+       "columns": [
+        "country:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -809,12 +821,12 @@
         "group_label:String"
        ],
        "rows": 8,
-       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e"
+       "sha256": "62c7cd55dad903bce0fbea3392fb96d8bec768b08070a4f90e46c3dae7e4f4df"
       },
-      "multi_resistance_by_source": {
+      "predicted_mdr_by_source": {
        "columns": [
         "source:String",
-        "multiresistant:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -823,25 +835,28 @@
         "group_label:String"
        ],
        "rows": 6,
-       "sha256": "f2c38cd0706adcaf11012f4d43d033c1376634f90f37022d1326750ad4a8e57c"
-      },
-      "plasmid_by_country": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String"
-       ],
-       "rows": 39,
-       "sha256": "4ea46d4c638edc307489f14e8bc50ec83eaa233b53dcf5f311af08543ce29451"
+       "sha256": "34a2fcbdc1892f153c7ff4ec281f6a3f2dec6e06ccb4a0ac079f3a797d8f5ca4"
       }
      },
      "reads": {
-      "multi_resistance_by_country": {
+      "plasmid_by_country": {
        "columns": [
         "country:String",
-        "multiresistant:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String",
+        "share_of_samples_pct:Float64"
+       ],
+       "place": "T3 own",
+       "rows": 108,
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7",
+       "table": "plasmid_share_by_country"
+      },
+      "predicted_mdr_by_country": {
+       "columns": [
+        "country:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -851,13 +866,13 @@
        ],
        "place": "T3 own",
        "rows": 8,
-       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e",
-       "table": "multiresistant_per_country"
+       "sha256": "62c7cd55dad903bce0fbea3392fb96d8bec768b08070a4f90e46c3dae7e4f4df",
+       "table": "predicted_mdr_per_country"
       },
-      "multi_resistance_by_source": {
+      "predicted_mdr_by_source": {
        "columns": [
         "source:String",
-        "multiresistant:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -867,27 +882,15 @@
        ],
        "place": "T3 own",
        "rows": 6,
-       "sha256": "f2c38cd0706adcaf11012f4d43d033c1376634f90f37022d1326750ad4a8e57c",
-       "table": "multiresistant_per_source"
-      },
-      "plasmid_by_country": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String"
-       ],
-       "place": "T2",
-       "rows": 39,
-       "sha256": "4ea46d4c638edc307489f14e8bc50ec83eaa233b53dcf5f311af08543ce29451",
-       "table": "plasmid_counts"
+       "sha256": "34a2fcbdc1892f153c7ff4ec281f6a3f2dec6e06ccb4a0ac079f3a797d8f5ca4",
+       "table": "predicted_mdr_per_source"
       }
      },
      "t1": {
       "PlasmidFinder_with_metadata": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "plasmid_name:String",
         "identity:Float64",
         "overlap:Float64",
@@ -899,28 +902,36 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean"
        ],
-       "rows": 88,
-       "sha256": "6e43ca89b9c235799ba20f51984fd6ee1f8e5720cd99665354f634b972d8ea24"
+       "rows": 165,
+       "sha256": "12bc46282617d399a77300a31e29ec7d31a812acff1ec09b95a6b7a1331059f5"
       },
-      "ResFinder": {
+      "ResFinder_genes": {
        "columns": [
         "sample_id:String",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
         "ResFinder_not_in_original_data:Boolean",
-        "status:String"
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String"
        ],
-       "rows": 64,
-       "sha256": "3cb6298adbfaed35ca645d743fa53d5f698371e45c59b2abafe1223eb7b6c409"
+       "rows": 121,
+       "sha256": "e048f28bc4b865154ae8bc9629fc958fdc272c516ddef36987316e75122fb3b4"
       },
       "ResFinder_with_metadata": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
@@ -931,36 +942,63 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean",
         "amr_category:String",
+        "drug_kind:String",
         "category_note:String",
-        "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
-        "multiresistant:String"
+        "countable:String"
        ],
-       "rows": 65,
-       "sha256": "89a340972d0d4523d30d6e57fc0c57660eb853262b400633991cade11a54c977"
+       "rows": 120,
+       "sha256": "d6908110066e3276c0370e76b4fd34c7b6a5e614b01e56cd5d612afb4de5b9b3"
       }
      },
      "t2": {
+      "disinfectant_hits": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String"
+       ],
+       "rows": 45,
+       "sha256": "28e0d7a79e09b096250814880b3ff78e473e1f1923acb60a77d6a01f42b187b6"
+      },
       "hits_by_gene_count": {
        "columns": [
         "sample_id:String",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
         "ResFinder_not_in_original_data:Boolean",
         "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String",
         "total_gene_count:UInt32"
        ],
-       "rows": 64,
-       "sha256": "98f60378fdd239996f0d2af38f667e4491c6a3cc6b3fac2a52b7987478c8d630"
+       "rows": 85,
+       "sha256": "14e4b3da36d9f055655841b788c095cf296073e9ed3a38a8088a11a53e408a13"
       },
       "one_row_per_sample": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
@@ -971,13 +1009,18 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean",
         "amr_category:String",
+        "drug_kind:String",
         "category_note:String",
-        "categories_per_sample:UInt32",
+        "countable:String",
         "hits_without_category:UInt32",
-        "multiresistant:String"
+        "sulfonamide_in_sample:Boolean",
+        "trimethoprim_in_sample:Boolean",
+        "counted_category:String",
+        "categories_per_sample:UInt32",
+        "predicted_mdr:String"
        ],
-       "rows": 45,
-       "sha256": "ae24d6b779aea7f8be1cc2805c4013bc2e63e8ebb5d68d2d614ed3286da30085"
+       "rows": 44,
+       "sha256": "bf526bac018c825a190bc3edf2b1e55f03d4d97979385d2887f2090fb978b028"
       },
       "plasmid_counts": {
        "columns": [
@@ -987,17 +1030,29 @@
         "n_samples:UInt32",
         "country_label:String"
        ],
-       "rows": 39,
-       "sha256": "4ea46d4c638edc307489f14e8bc50ec83eaa233b53dcf5f311af08543ce29451"
+       "rows": 108,
+       "sha256": "b0cc7d071512dde659d5ed30e8d4e990ae3fc7884bd10d28d72e8dc22b3e360d"
       }
      }
     },
     "1_test_data_ST22_dummy_dirty_no_null_text": {
      "plots": {
-      "multi_resistance_by_country": {
+      "plasmid_by_country": {
        "columns": [
         "country:String",
-        "multiresistant:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String",
+        "share_of_samples_pct:Float64"
+       ],
+       "rows": 108,
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7"
+      },
+      "predicted_mdr_by_country": {
+       "columns": [
+        "country:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -1006,12 +1061,12 @@
         "group_label:String"
        ],
        "rows": 8,
-       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e"
+       "sha256": "62c7cd55dad903bce0fbea3392fb96d8bec768b08070a4f90e46c3dae7e4f4df"
       },
-      "multi_resistance_by_source": {
+      "predicted_mdr_by_source": {
        "columns": [
         "source:String",
-        "multiresistant:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -1020,25 +1075,28 @@
         "group_label:String"
        ],
        "rows": 7,
-       "sha256": "de1d875dae7b0770e8f56bafd1257157f843a384e7c5c22c57d26de35994aef3"
-      },
-      "plasmid_by_country": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String"
-       ],
-       "rows": 39,
-       "sha256": "4ea46d4c638edc307489f14e8bc50ec83eaa233b53dcf5f311af08543ce29451"
+       "sha256": "a3278fe3c904bb4e11cd3bf0893ec8f1f31a9f9c86c7ef6bbe087cee60196958"
       }
      },
      "reads": {
-      "multi_resistance_by_country": {
+      "plasmid_by_country": {
        "columns": [
         "country:String",
-        "multiresistant:String",
+        "country_n:UInt32",
+        "plasmid_name:String",
+        "n_samples:UInt32",
+        "country_label:String",
+        "share_of_samples_pct:Float64"
+       ],
+       "place": "T3 own",
+       "rows": 108,
+       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7",
+       "table": "plasmid_share_by_country"
+      },
+      "predicted_mdr_by_country": {
+       "columns": [
+        "country:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -1048,13 +1106,13 @@
        ],
        "place": "T3 own",
        "rows": 8,
-       "sha256": "5adb52aea6025442c1ee6f0b8f686ad3ad36380e216d8672b86a1af57b21345e",
-       "table": "multiresistant_per_country"
+       "sha256": "62c7cd55dad903bce0fbea3392fb96d8bec768b08070a4f90e46c3dae7e4f4df",
+       "table": "predicted_mdr_per_country"
       },
-      "multi_resistance_by_source": {
+      "predicted_mdr_by_source": {
        "columns": [
         "source:String",
-        "multiresistant:String",
+        "predicted_mdr:String",
         "n_samples:UInt32",
         "group_n:UInt32",
         "group_k:UInt32",
@@ -1064,27 +1122,15 @@
        ],
        "place": "T3 own",
        "rows": 7,
-       "sha256": "de1d875dae7b0770e8f56bafd1257157f843a384e7c5c22c57d26de35994aef3",
-       "table": "multiresistant_per_source"
-      },
-      "plasmid_by_country": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String"
-       ],
-       "place": "T2",
-       "rows": 39,
-       "sha256": "4ea46d4c638edc307489f14e8bc50ec83eaa233b53dcf5f311af08543ce29451",
-       "table": "plasmid_counts"
+       "sha256": "a3278fe3c904bb4e11cd3bf0893ec8f1f31a9f9c86c7ef6bbe087cee60196958",
+       "table": "predicted_mdr_per_source"
       }
      },
      "t1": {
       "PlasmidFinder_with_metadata": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "plasmid_name:String",
         "identity:Float64",
         "overlap:Float64",
@@ -1096,28 +1142,36 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean"
        ],
-       "rows": 88,
-       "sha256": "bfca700a0863901c32f455a9c6067246c06c7095a0cddd56caa93fb729296b77"
+       "rows": 165,
+       "sha256": "14c67663f1da250c26abdd2fcc62158608c2bd361392b03c60a01d4a75d9cbc2"
       },
-      "ResFinder": {
+      "ResFinder_genes": {
        "columns": [
         "sample_id:String",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
         "ResFinder_not_in_original_data:Boolean",
-        "status:String"
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String"
        ],
-       "rows": 64,
-       "sha256": "3cb6298adbfaed35ca645d743fa53d5f698371e45c59b2abafe1223eb7b6c409"
+       "rows": 121,
+       "sha256": "b8814ba808d07f93af55a06c7c1b7359d0212cbb2bc575ea9ff6cfce7e13fa0b"
       },
       "ResFinder_with_metadata": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
@@ -1128,36 +1182,63 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean",
         "amr_category:String",
+        "drug_kind:String",
         "category_note:String",
-        "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
-        "multiresistant:String"
+        "countable:String"
        ],
-       "rows": 65,
-       "sha256": "a5e05c64dfe8dd860a01ce86240911b8593664e55768d89b5987a85bf04ad01e"
+       "rows": 120,
+       "sha256": "af6e10227c57638e7df6c96b982f107e018f8e37004bac6b19dd2f91468f5710"
       }
      },
      "t2": {
+      "disinfectant_hits": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String"
+       ],
+       "rows": 45,
+       "sha256": "272347d4acbaae2befb8e985d12c85ec83f679521db7c09992b3ede0c1b3263b"
+      },
       "hits_by_gene_count": {
        "columns": [
         "sample_id:String",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
         "ResFinder_not_in_original_data:Boolean",
         "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String",
         "total_gene_count:UInt32"
        ],
-       "rows": 64,
-       "sha256": "98f60378fdd239996f0d2af38f667e4491c6a3cc6b3fac2a52b7987478c8d630"
+       "rows": 85,
+       "sha256": "ca449723f5931dec5904a60f84bd0f94a638d5bb0dceecd198c2345b2b7d9336"
       },
       "one_row_per_sample": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
@@ -1168,13 +1249,18 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean",
         "amr_category:String",
+        "drug_kind:String",
         "category_note:String",
-        "categories_per_sample:UInt32",
+        "countable:String",
         "hits_without_category:UInt32",
-        "multiresistant:String"
+        "sulfonamide_in_sample:Boolean",
+        "trimethoprim_in_sample:Boolean",
+        "counted_category:String",
+        "categories_per_sample:UInt32",
+        "predicted_mdr:String"
        ],
-       "rows": 45,
-       "sha256": "2bed7b8428879b88ce7b95581289201865de127cdd82d6aee254e23831b97525"
+       "rows": 44,
+       "sha256": "8b97e255171ba357754e84b0def3c0cbc6f1be35dee29398312d80ca44d717de"
       },
       "plasmid_counts": {
        "columns": [
@@ -1184,104 +1270,107 @@
         "n_samples:UInt32",
         "country_label:String"
        ],
-       "rows": 39,
-       "sha256": "4ea46d4c638edc307489f14e8bc50ec83eaa233b53dcf5f311af08543ce29451"
+       "rows": 108,
+       "sha256": "b0cc7d071512dde659d5ed30e8d4e990ae3fc7884bd10d28d72e8dc22b3e360d"
       }
      }
     },
     "1_test_data_ST22_dummy_emptied": {
      "plots": {
-      "multi_resistance_by_country": {
-       "columns": [
-        "country:String",
-        "multiresistant:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "rows": 4,
-       "sha256": "1685001f25b928398f7d63b109afca33f693ff6a50bee33996f4b9dc9d55b65d"
-      },
-      "multi_resistance_by_source": {
-       "columns": [
-        "source:String",
-        "multiresistant:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "rows": 4,
-       "sha256": "c5152ebea15f21e277ad8be80edcf679e75207500c75303295061f3b5b684acc"
-      },
       "plasmid_by_country": {
        "columns": [
         "country:String",
         "country_n:UInt32",
         "plasmid_name:String",
         "n_samples:UInt32",
-        "country_label:String"
+        "country_label:String",
+        "share_of_samples_pct:Float64"
        ],
        "rows": 3,
-       "sha256": "0fb61679378d00e8d5a1e5f6540341399e9437b957a96dd480b9d2fa02ef1530"
+       "sha256": "6db28ba04d1a433863b32ea3966a7d3a6b83bc18c358fff4c7a8ba91d5acb0b3"
+      },
+      "predicted_mdr_by_country": {
+       "columns": [
+        "country:String",
+        "predicted_mdr:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 5,
+       "sha256": "143898380a8b608c8e18f31099d2806743345cc8f920802b230f56abae009d03"
+      },
+      "predicted_mdr_by_source": {
+       "columns": [
+        "source:String",
+        "predicted_mdr:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "rows": 6,
+       "sha256": "7607704ef06e1a63c6025d2275a50837f9efb01631417557229f75a3ac58bacb"
       }
      },
      "reads": {
-      "multi_resistance_by_country": {
-       "columns": [
-        "country:String",
-        "multiresistant:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "place": "T3 own",
-       "rows": 4,
-       "sha256": "1685001f25b928398f7d63b109afca33f693ff6a50bee33996f4b9dc9d55b65d",
-       "table": "multiresistant_per_country"
-      },
-      "multi_resistance_by_source": {
-       "columns": [
-        "source:String",
-        "multiresistant:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "place": "T3 own",
-       "rows": 4,
-       "sha256": "c5152ebea15f21e277ad8be80edcf679e75207500c75303295061f3b5b684acc",
-       "table": "multiresistant_per_source"
-      },
       "plasmid_by_country": {
        "columns": [
         "country:String",
         "country_n:UInt32",
         "plasmid_name:String",
         "n_samples:UInt32",
-        "country_label:String"
+        "country_label:String",
+        "share_of_samples_pct:Float64"
        ],
-       "place": "T2",
+       "place": "T3 own",
        "rows": 3,
-       "sha256": "0fb61679378d00e8d5a1e5f6540341399e9437b957a96dd480b9d2fa02ef1530",
-       "table": "plasmid_counts"
+       "sha256": "6db28ba04d1a433863b32ea3966a7d3a6b83bc18c358fff4c7a8ba91d5acb0b3",
+       "table": "plasmid_share_by_country"
+      },
+      "predicted_mdr_by_country": {
+       "columns": [
+        "country:String",
+        "predicted_mdr:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 5,
+       "sha256": "143898380a8b608c8e18f31099d2806743345cc8f920802b230f56abae009d03",
+       "table": "predicted_mdr_per_country"
+      },
+      "predicted_mdr_by_source": {
+       "columns": [
+        "source:String",
+        "predicted_mdr:String",
+        "n_samples:UInt32",
+        "group_n:UInt32",
+        "group_k:UInt32",
+        "share_low:Float64",
+        "share_high:Float64",
+        "group_label:String"
+       ],
+       "place": "T3 own",
+       "rows": 6,
+       "sha256": "7607704ef06e1a63c6025d2275a50837f9efb01631417557229f75a3ac58bacb",
+       "table": "predicted_mdr_per_source"
       }
      },
      "t1": {
       "PlasmidFinder_with_metadata": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "plasmid_name:String",
         "identity:Float64",
         "overlap:Float64",
@@ -1294,27 +1383,35 @@
         "metadata_schema_not_in_original_data:Boolean"
        ],
        "rows": 42,
-       "sha256": "46c3d072f02d4662906db0e3db1315c7593ef29f51bd3e66f075c4daf62f7a59"
+       "sha256": "27495f998b141ab5a7cddf93b296817080144448efa5acd919e3c51c774cb428"
       },
-      "ResFinder": {
+      "ResFinder_genes": {
        "columns": [
         "sample_id:String",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
         "ResFinder_not_in_original_data:Boolean",
-        "status:String"
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String"
        ],
-       "rows": 57,
-       "sha256": "40844d9e9f9acd51a84c20fa898488e4502ff1b9f91b6078b4b1b98683d8344a"
+       "rows": 113,
+       "sha256": "9286fa0a25f7d1f2e3294f8647a2b414e0c7582f6224d9547fcedcc259df7653"
       },
       "ResFinder_with_metadata": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
@@ -1325,36 +1422,63 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean",
         "amr_category:String",
+        "drug_kind:String",
         "category_note:String",
-        "categories_per_sample:UInt32",
-        "hits_without_category:UInt32",
-        "multiresistant:String"
+        "countable:String"
        ],
-       "rows": 57,
-       "sha256": "1ad71f135f0ff0fa7fb97ae73bdebf0324ecbbbb8fbb61b19d2afe79ec2adcad"
+       "rows": 113,
+       "sha256": "b44e8a676490625d22294b87ff8889987e04d39a0835fd4b37e60bbe132c6e06"
       }
      },
      "t2": {
+      "disinfectant_hits": {
+       "columns": [
+        "sample_id:String",
+        "gene:String",
+        "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
+        "identity:Float64",
+        "overlap:Float64",
+        "accession:String",
+        "ResFinder_not_in_original_data:Boolean",
+        "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String"
+       ],
+       "rows": 42,
+       "sha256": "8607886e2ff1054a3a6c8e7159fb2b5693ea33077d193261e01e282e1ccf9279"
+      },
       "hits_by_gene_count": {
        "columns": [
         "sample_id:String",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
         "ResFinder_not_in_original_data:Boolean",
         "status:String",
+        "source:String",
+        "year:Float64",
+        "country:String",
+        "metadata_schema_not_in_original_data:Boolean",
+        "gene_kind:String",
         "total_gene_count:UInt32"
        ],
-       "rows": 57,
-       "sha256": "12a9bc5116a0b070ac6f14ff721c79c92c5a36853ecb4552a34b809b12d15e7c"
+       "rows": 76,
+       "sha256": "c549d7940a3bb9001ae756417dcbab46a2b49ca85abd87e88a6f71618086f03d"
       },
       "one_row_per_sample": {
        "columns": [
         "sample_id:String",
+        "MLST_not_in_original_data:Boolean",
         "gene:String",
         "predicted_phenotype:String",
+        "cge_predicted_phenotype:String",
         "identity:Float64",
         "overlap:Float64",
         "accession:String",
@@ -1365,13 +1489,18 @@
         "country:String",
         "metadata_schema_not_in_original_data:Boolean",
         "amr_category:String",
+        "drug_kind:String",
         "category_note:String",
-        "categories_per_sample:UInt32",
+        "countable:String",
         "hits_without_category:UInt32",
-        "multiresistant:String"
+        "sulfonamide_in_sample:Boolean",
+        "trimethoprim_in_sample:Boolean",
+        "counted_category:String",
+        "categories_per_sample:UInt32",
+        "predicted_mdr:String"
        ],
        "rows": 42,
-       "sha256": "2bd1bcd9f05aeb9086f861f2a32860de2a5f1a77d8fa7091755b050a4ea1fc68"
+       "sha256": "c225130ad18848478c162b2431ce4ce2efef05504780fd1f4c64da92ae570ef7"
       },
       "plasmid_counts": {
        "columns": [
@@ -1382,7 +1511,7 @@
         "country_label:String"
        ],
        "rows": 3,
-       "sha256": "0fb61679378d00e8d5a1e5f6540341399e9437b957a96dd480b9d2fa02ef1530"
+       "sha256": "d3e34cfe8c0e414212fd0f0bb5018b017af4fc34879fe2292e015d8f83f10c94"
       }
      }
     }

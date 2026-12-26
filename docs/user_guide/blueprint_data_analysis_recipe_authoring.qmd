@@ -259,11 +259,11 @@ Add computed columns after the join (columns of the right table are available af
           maintain_order: left_right
         - action: polars_with_columns
           named_exprs:
-            Multiresistant: "pl.when(pl.col('resistance_count') > 2).then(pl.lit('Yes')).otherwise(pl.lit('No'))"
+            predicted_mdr: "pl.when(pl.col('resistance_category_count') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))"
 ```
 
 ::: {.callout-important}
-**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {Multiresistant: Multi-resistant}`) to give a computed column its display name.
+**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {predicted_mdr: Predicted multidrug resistant}`) to give a computed column its display name.
 :::
 
 A column may be the exponent of a power, alone or with a minus sign in front (the usual qPCR formula). Write the column as `pl.col('name')`, not inside a calculation. A row with no value in the column gives no value in the result. Cast a whole-number exponent column to decimal numbers (`Float64`) first: with whole numbers a very large result can wrap around to a wrong number with no error, and the recipe check says so when it knows the column holds whole numbers.
@@ -382,7 +382,7 @@ layers:
     params:
       title: "Resistance profile by year"
       x: "Year"
-      fill: "Multi-resistant"
+      fill: "Predicted multidrug resistant"
 ```
 
 ---
@@ -434,6 +434,18 @@ Common problems and how to fix them:
 
 ---
 
+## Who changes a recipe must understand it
+
+BLUEPRINT and HOME check that a recipe can run. They cannot check that a figure counts what you mean. A change can give wrong numbers with no message.
+
+- **The table you start from decides n.** A percentage of samples needs a table with one line for every sample that was tested, also a sample with no hit. Start the joined table from that table and add the hits with a left join. A table that starts from the hits counts only the samples that have a hit, so n is smaller and every percentage is higher.
+- **The place of a step decides what it changes.** The same filter at another table can change n, or only the cells of one figure. Say in the guide of your recipe where to filter.
+- **Write the number of decimals and the rule for a half**, for example `.round(1, mode='half_away_from_zero')`. Without `mode`, an exact half goes to the even digit: 6.25 becomes 6.2.
+
+After a change, compare n and the numbers of each figure with what you expect.
+
+---
+
 ## When to ask for developer help
 
 File a request with your developer (@dasharch) when:
@@ -454,7 +466,7 @@ Suppose you have a working recipe and want to add a bar chart of resistance coun
 1. In BLUEPRINT, import the recipe (**Import recipe**); it opens as a new session.
 2. On the map, choose the joined table, then **Branch from here** and **New plot**.
 3. Give the plot an id that is unique in this recipe (for example `resistance_by_country`) and a name.
-4. In the form, set `from` to your joined table, `mapping.x` to `Country`, `mapping.fill` to `Multiresistant`, and add the layer `plotnine_geom_bar`.
+4. In the form, set `from` to your joined table, `mapping.x` to `Country`, `mapping.fill` to `predicted_mdr`, and add the layer `plotnine_geom_bar`.
 5. Open the **Plot** tab to see the figure, and read the check line.
 6. Click **Export for HOME**, move the folder into HOME's recipe folder, and choose the recipe in HOME: your new tab appears.
 

@@ -33,23 +33,24 @@ def ready(page: Page, shiny_app: ShinyAppProc):
 
 def test_the_t1_view_shows_the_audited_table_in_audit_mode_and_the_original_in_exploration(ready: Page, expected):  # noqa: F811
     page = ready
-    before, after = expected["amr_before"], expected["amr_after"]
+    before, after = expected["amr_before"], expected["amr_after"]                      # the table the plot reads (one line per sample and gene)
+    hits_before, hits_after = expected["resfinder_before"], expected["resfinder_after"]      # the ResFinder table (one line per hit)
     wait_preview_rows(page, before, timeout=30_000)
     _add_step_at(page, "T1:ResFinder")
     try:
         wait_preview_rows(page, after, timeout=60_000)
         show_place(page, "T1:ResFinder")      # Audit mode (slice 3a): the table shown is the place chosen in Path of the data and shown, not a data choice
-        wait_preview_rows(page, after, timeout=30_000)
+        wait_preview_rows(page, hits_after, timeout=30_000)
         expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, audited", timeout=20_000)
         # Exploration: the originals, whatever steps exist
         set_mode(page, "exploration")
         set_view(page, "T1")
-        wait_preview_rows(page, before, timeout=30_000)
+        wait_preview_rows(page, hits_before, timeout=30_000)      # T1 of the plot's table (ResFinder joined with the metadata): one line per hit
         expect(page.locator("#home_data_preview_badge")).not_to_contain_text("audited")
         # back in Audit mode: nothing is shown yet, so the table the plot reads; showing the place again gives the audited table
         set_mode(page, "audit")
         show_place(page, "T1:ResFinder")
-        wait_preview_rows(page, after, timeout=30_000)
+        wait_preview_rows(page, hits_after, timeout=30_000)
         # a table beside ResFinder: its T1 view is the original and says so
         show_place(page, "T1:MLST")
         _wait_shiny(page)

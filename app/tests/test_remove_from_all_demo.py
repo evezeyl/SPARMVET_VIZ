@@ -1,12 +1,12 @@
 """The option "remove from all the data" on the demo recipe and its real data (task AUDIT-REMOVE-FROM-ALL-DATA, step 1; D-0415 part B, D-0416): the engine builds the tables.
 
 The pure logic is `utils.remove_from_all` (tests of its own cases: `libs/utils/tests/test_remove_from_all.py`). Here the engine's plan is the input and the engine's build is
-the proof, on `1_test_data_ST22_dummy` (31 tables, 20 plots, `sample_id` declared the entity key in 11 schemas; 30 tables, 20 plots until the figure Virulence genes by sequence type, 2026-12-21; 28 tables and 17 plots until RECIPES-CONSOLIDATE-ST22, 2026-11-29):
-- the option is offered, reaches 28 of the 31 tables at tier 1 (the metadata is not a place; the two look-ups `APEC_STEC_virulence_genes` and `AMR_phenotype_reference` have no sample column and are not mentioned), among them the tables
+the proof, on `1_test_data_ST22_dummy` (33 tables, 22 plots, `sample_id` declared the entity key in 11 schemas; 31 tables, 20 plots until the figures of ResFinder genes by sequence type and of the disinfectant genes, 2026-12-24):
+- the option is offered, reaches 30 of the 33 tables at tier 1 (the metadata is not a place; the two look-ups `APEC_STEC_virulence_genes` and `AMR_phenotype_reference` have no sample column and are not mentioned), among them the tables
   no plot reads (D-0416 point 1), and says the type of the key there;
 - the named case "resequenced sample": two sample ids are removed; they are in every reached table before and in none after, in every table built from them (tier 1 and tier 2
   files the engine stores), and the table that does not hold the key is byte for byte what it was;
-- the other samples' rows are the same rows in the same order, EXCEPT in the tables that compute across samples (`Virulence_by_ST` tier 2 gives the share of the samples of a sequence type, `QA_aggregated_no_key` tier 2 counts per group, `QA_population_zscore` tier 2
+- the other samples' rows are the same rows in the same order, EXCEPT in the tables that compute across samples (`Virulence_by_ST` and `ResFinder_by_ST` tier 2 give the share of the samples of a sequence type, `QA_aggregated_no_key` tier 2 counts per group, `QA_population_zscore` tier 2
   is a z-score over the population): there the numbers of the other samples change too. That is the nature of those tables, not a fault; it is said here so that the dialog can tell the user (finding of this step);
 - a value that is in no table changes no row and affects no plot; the original's stored tables are byte-identical before and after; `describe` alone builds nothing.
 
@@ -25,6 +25,7 @@ from app.modules.audit_run import run_audit
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
+from app.tests.demo_data_files import demo_sample
 from utils import audit_copy, recipe_tiers, remove_from_all as rfa
 from utils.audit_copy import start_audit
 from utils.recipe_graph import build_graph
@@ -36,7 +37,7 @@ RAW_DATA = ROOT / "testing" / "data"
 AUD = "1a2b3c4d"
 NO_KEY_TABLE = "APEC_STEC_virulence_genes"
 NO_KEY_TABLES = (NO_KEY_TABLE, "AMR_phenotype_reference")   # the two look-up tables have no sample column
-COMPUTES_ACROSS_SAMPLES = {"country_year_counts", "n50_with_zscore", "plasmid_counts", "gene_share_by_st"}   # the named tier 2 that count per group (QA_aggregated_no_key, PlasmidFinder_with_metadata, Virulence_by_ST: the share of the samples of a sequence type) or compute over the population (QA_population_zscore)
+COMPUTES_ACROSS_SAMPLES = {"country_year_counts", "n50_with_zscore", "plasmid_counts", "gene_share_by_st", "resistance_share_by_st"}   # the named tier 2 that count per group (QA_aggregated_no_key, PlasmidFinder_with_metadata, Virulence_by_ST and ResFinder_by_ST: the share of the samples of a sequence type) or compute over the population (QA_population_zscore)
 
 
 class Demo:
@@ -74,7 +75,7 @@ def demo(tmp_path_factory):
 def test_the_option_is_offered_and_reaches_every_table_that_holds_the_key(demo):
     option, tables = demo.option, demo.graph.collections()
     assert option.offered and option.default_on is False and option.warning == rfa.WARNING
-    assert [p.table for p in option.places] == [t for t in tables if t not in (*NO_KEY_TABLES, "metadata_schema")], "28 of 31 tables, in graph order (the metadata is not an audit place, D-0632)"
+    assert [p.table for p in option.places] == [t for t in tables if t not in (*NO_KEY_TABLES, "metadata_schema")], "30 of 33 tables, in graph order (the metadata is not an audit place, D-0632)"
     assert [(n.table, n.code) for n in option.not_reached] == [("metadata_schema", rfa.METADATA_LEFT_ALONE)], "only the metadata is named, as left alone; the table with no sample column is not mentioned"
     assert "left alone" in option.not_reached[0].reason.get("sentence") and "left join" in option.not_reached[0].reason.get("sentence")
     assert option.types == ("String",) and all(p.column == "sample_id" and p.tier == "T1" for p in option.places)
@@ -135,7 +136,9 @@ def test_the_two_tables_that_compute_across_samples_change_for_the_others_too_an
     assert not a_after.equals(a_before), "a count per group loses the sample"
     s_before, s_after = demo.tables(demo.untouched, "Virulence_by_ST")["T2"]["gene_share_by_st"], demo.tables(demo.run, "Virulence_by_ST")["T2"]["gene_share_by_st"]
     assert not s_after.equals(s_before), "the share of the samples of a sequence type, and its n, move when a sample leaves: the removed sample is no longer in its denominator"
-    assert {demo.graph.node(f"T2:{n}").table for n in COMPUTES_ACROSS_SAMPLES} == {"QA_aggregated_no_key", "QA_population_zscore", "PlasmidFinder_with_metadata", "Virulence_by_ST"}
+    r_before, r_after = demo.tables(demo.untouched, "ResFinder_by_ST")["T2"]["resistance_share_by_st"], demo.tables(demo.run, "ResFinder_by_ST")["T2"]["resistance_share_by_st"]
+    assert not r_after.equals(r_before), "the same for the share of the samples of a sequence type that carry a ResFinder gene"
+    assert {demo.graph.node(f"T2:{n}").table for n in COMPUTES_ACROSS_SAMPLES} == {"QA_aggregated_no_key", "QA_population_zscore", "PlasmidFinder_with_metadata", "Virulence_by_ST", "ResFinder_by_ST"}
 
 
 def test_the_table_that_does_not_hold_the_key_is_what_it_was_and_the_originals_stored_tables_are_byte_identical(demo):
@@ -156,8 +159,8 @@ def test_the_steps_are_one_per_reached_table_at_tier_1_in_the_audit_list_and_the
 
 
 def test_every_plot_that_reads_a_table_that_held_the_sample_is_affected(demo):
-    assert sorted(demo.run.affected_plots) == sorted(demo.graph.plots()), "the demo has a plot on every path from the sample: all 20"
-    assert len(demo.graph.plots()) == 20
+    assert sorted(demo.run.affected_plots) == sorted(demo.graph.plots()), "the demo has a plot on every path from the sample: all 22"
+    assert len(demo.graph.plots()) == 22
 
 
 def test_a_value_that_is_in_no_table_changes_no_row_and_affects_no_plot(demo, tmp_path):
@@ -178,7 +181,7 @@ def test_describing_the_option_builds_nothing_and_applies_nothing(demo, tmp_path
 # ---- the owner's case (D-0499, D-0531): keep the entity in the quality results only. MEASURED, not said. This test is why the option has no screen yet:
 # ---- without a measured effect per result the user cannot see which places to untick.
 
-ENTITY = "10668076"
+ENTITY = demo_sample()
 QUALITY_PLACES_TO_UNTICK = ["QC_Reads_Anchor", "Quast_with_metadata", "FastP", "Quast", "Bracken"]   # the metadata is no longer a place (D-0632)
 
 
@@ -196,10 +199,10 @@ def _entity_rows_per_plot(demo, audit_recipe, out_dir):
 
 def test_the_owners_case_the_entity_stays_in_exactly_the_three_quality_plots_only_when_six_places_are_unticked_measured(demo, tmp_path):
     places = [p.place for p in demo.option.places]
-    assert len(places) == 28 and all(f"T1:{t}" in places for t in QUALITY_PLACES_TO_UNTICK)
+    assert len(places) == 30 and all(f"T1:{t}" in places for t in QUALITY_PLACES_TO_UNTICK)
     _, before = _entity_rows_per_plot(demo, start_audit(demo.loaded.raw, AUD).recipe, tmp_path / "none")
-    assert sorted(k for k, n in before.items() if n == 0) == ["multi_resistance_by_country", "multi_resistance_by_source", "plasmid_by_country", "qa_aggregated_no_key", "virulence_by_sequence_type"], \
-        "the entity is in 15 of the 20 plots (the 5 others group it away: they count samples per group and hold no sample id) before any removal: a test of nothing otherwise"
+    assert sorted(k for k, n in before.items() if n == 0) == ["plasmid_by_country", "predicted_mdr_by_country", "predicted_mdr_by_source", "qa_aggregated_no_key", "resfinder_by_sequence_type", "virulence_by_sequence_type"], \
+        "the entity is in 16 of the 22 plots (the 6 others group it away: they count samples per group and hold no sample id) before any removal: a test of nothing otherwise"
 
     def untick(tables):
         audit = start_audit(demo.loaded.raw, AUD)
@@ -209,12 +212,12 @@ def test_the_owners_case_the_entity_stays_in_exactly_the_three_quality_plots_onl
 
     # two places unticked (what the owner could expect to be enough): the entity is gone from every plot, because the source tables below are still ticked
     run2, two = _entity_rows_per_plot(demo, untick(QUALITY_PLACES_TO_UNTICK[:2]), tmp_path / "two")
-    assert {k for k, n in two.items() if n > 0} == set() and len(run2.affected_plots) == 20
+    assert {k for k, n in two.items() if n > 0} == set() and len(run2.affected_plots) == 22
     # six places unticked: the entity stays in exactly three plots
     run6, six = _entity_rows_per_plot(demo, untick(QUALITY_PLACES_TO_UNTICK), tmp_path / "six")
     stays = sorted(k for k, n in six.items() if n > 0)
     print("MEASURED six unticked: entity stays in", stays, "affected plots:", len(run6.affected_plots))
-    assert len(stays) == 3 and len(run6.affected_plots) == 17
+    assert len(stays) == 3 and len(run6.affected_plots) == 19
 
 
 def test_after_the_removal_the_entity_is_left_in_the_metadata_only_and_in_no_table_or_plot_built_from_the_data_tables_measured(demo, tmp_path):

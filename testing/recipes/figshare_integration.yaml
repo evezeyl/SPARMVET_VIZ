@@ -24,6 +24,9 @@ info:
     related_article: "Chung HC et al. (2023), PLoS ONE 18(8): e0290473, https://doi.org/10.1371/journal.pone.0290473"
     changes: "The original CSV files were converted to tab separated files; 20 carriage return bytes inside nine values of fg_metadata were removed. No other value was changed. The authors of the data did not review or endorse this use. Details: DATA_SOURCES.md."
 
+# What is counted, in the words of the app, and the table that lists each one once.
+entity: {noun: sample, plural: samples, population: metadata_schema}
+
 # ── Data Schemas ──────────────────────────────────────────────────────────────
 # Fragment files: figshare_integration/{input_fields,wrangling,output_fields}/
 data_schemas:

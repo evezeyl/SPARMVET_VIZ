@@ -1,0 +1,58 @@
+ui_label: "Samples, one row per sample, with predicted MDR (gene columns show the first hit only)"
+from: ResFinder_with_metadata
+steps:
+  # B2: the answer of a sample is worked out here, after the last place where a hit can be removed.
+  # Predicted multidrug resistance (from genes; Eve, 2026-11-29 and 2026-12-24): a sample is predicted multidrug-resistant when its detected hits predict
+  # resistance in AT LEAST 3 antimicrobial categories (adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on
+  # measured resistance; it replaces "more than one distinct phenotype"). The category of a drug, and whether it is an antimicrobial or a biocide,
+  # are those of the reference table (config/references/amr_phenotypes/README.md); a biocide is never counted. A gene predicts resistance, it does not prove it.
+  - action: polars_with_columns
+    comment: "The number of detected hits of the sample with a note: no category for the hit, or for one of its drugs (non-detections and drugs that are not in the reference table; shown with the figure, not hidden)."
+    named_exprs:
+      hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
+  - action: polars_with_row_index
+    comment: "A number for each hit, to put the categories of a hit together again."
+    name: _hit
+  - action: polars_with_columns
+    named_exprs:
+      _category: pl.when(pl.col('countable') != '').then(pl.col('countable')).str.split('|')
+  - action: polars_explode
+    columns: [_category]
+  # Sulfonamides and trimethoprim are ONE category (folate pathway inhibitors): the standard names the combination of the two drugs. It counts for a sample only
+  # when the genes of the sample predict resistance to BOTH; one of the two alone counts for no category. The genes can be different lines of the sample.
+  - action: polars_with_columns
+    comment: "Yes on every line of a sample that has a gene predicting resistance to a sulfonamide (the category Sulfonamides of the reference table)."
+    named_exprs:
+      sulfonamide_in_sample: (pl.col('_category') == 'Sulfonamides').fill_null(False).any().over('sample_id')
+  - action: polars_with_columns
+    comment: "Yes on every line of a sample that has a gene predicting resistance to trimethoprim."
+    named_exprs:
+      trimethoprim_in_sample: (pl.col('_category') == 'Trimethoprim (Diaminopyrimidines)').fill_null(False).any().over('sample_id')
+  - action: polars_with_columns
+    comment: "The category that is counted for the line. A biocide is not an antimicrobial: it counts for nothing. A sulfonamide or trimethoprim line counts as 'Folate pathway inhibitors' when the sample has both, and as nothing otherwise; every other line counts as its own category."
+    named_exprs:
+      counted_category: pl.when(pl.col('_category').is_in(['Sulfonamides', 'Trimethoprim (Diaminopyrimidines)'])).then(pl.when(pl.col('sulfonamide_in_sample') & pl.col('trimethoprim_in_sample')).then(pl.lit('Folate pathway inhibitors')).otherwise(pl.lit(None, dtype=pl.String))).otherwise(pl.col('_category'))
+  - action: polars_with_columns
+    comment: "The number of distinct categories counted in the sample (only detected hits have a category). Every line of a sample carries the same number."
+    named_exprs:
+      categories_per_sample: pl.col('counted_category').drop_nulls().n_unique().over('sample_id')
+  - action: polars_with_columns
+    comment: "The counted categories of the hit, each written once."
+    named_exprs:
+      counted_category: pl.when(pl.col('counted_category').is_not_null().any().over('_hit')).then(pl.col('counted_category').drop_nulls().unique(maintain_order=True).str.join(', ').over('_hit')).otherwise(pl.lit(None, dtype=pl.String))
+  - action: polars_with_columns
+    comment: "Yes for a sample with at least 3 categories (adapted from Magiorakos 2012). A sample with no reported hit has 0 categories and is No."
+    named_exprs:
+      predicted_mdr: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
+  - action: polars_remove
+    comment: "The line of the sample is only needed where no reported hit is left."
+    predicates:
+    - "pl.col('gene').is_null()"
+    - "pl.col('gene').is_not_null().any().over('sample_id')"
+  - action: polars_unique
+    comment: "One row per sample (the answer is the same on every line of a sample)."
+    subset: [sample_id]
+    keep: first
+    maintain_order: true
+  - action: polars_drop
+    columns: [_category, _hit]

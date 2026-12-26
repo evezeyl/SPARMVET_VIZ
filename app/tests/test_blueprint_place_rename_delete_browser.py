@@ -26,7 +26,7 @@ REPO = HERE.parents[1]
 FOLDER = own_run_folder("blueprint_state")
 BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to it for this module only, before the app starts, and restores it
 DEMO = REPO / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
-T3 = "multiresistant_per_country"
+T3 = "predicted_mdr_per_country"
 T2 = "one_row_per_sample"
 
 map_app = create_app_fixture(str(HERE / "blueprint_map_app.py"), scope="module")
@@ -75,7 +75,7 @@ def test_rename_from_the_menu_changes_the_place_and_its_plot_in_one_edit_and_und
     page.click("#bp-place_rename_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("rename named T3", timeout=30000)
-    expect(page.locator("#bp-message_text")).to_contain_text("plot multi_resistance_by_country")
+    expect(page.locator("#bp-message_text")).to_contain_text("plot predicted_mdr_by_country")
     expect(_node(page, "t3", "one_per_country")).to_have_count(1, timeout=15000)
     expect(_node(page, "t3", T3)).to_have_count(0, timeout=15000)
     expect(page.locator(".spv-bp-chosen")).to_have_attribute("onclick", __import__("re").compile("named_t3:one_per_country:"))   # the selection follows the place
@@ -104,7 +104,7 @@ def test_delete_of_a_place_that_is_read_names_the_readers_and_changes_nothing_un
     page.locator(".spv-bp-mapmenu button[data-menu='delete']").click()
     _wait(page)
     text = page.locator("#bp-place_delete_text")
-    expect(text).to_contain_text("plot multi_resistance_by_country")
+    expect(text).to_contain_text("plot predicted_mdr_by_country")
     expect(text).to_contain_text("They would read one_row_per_sample")
     expect(text).to_contain_text("lose")
     expect(_node(page, "t3", T3)).to_have_count(1, timeout=15000)                                               # nothing changed yet

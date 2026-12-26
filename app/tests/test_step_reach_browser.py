@@ -8,7 +8,7 @@ Run alone (qa app features: every flag on):
 # doc: .claude/design/spaces/HOME.md (the step bar), .claude/knowledge/decision_ledger.md (D-1456, D-1469, D-1475, D-1613)
 # @end_deps
 
-On the demo `1_test_data_ST22_dummy` the table `one_row_per_sample` (a named T2) is read by two plots, `multi_resistance_by_country` and `multi_resistance_by_source`. What a person sees:
+On the demo `1_test_data_ST22_dummy` the table `one_row_per_sample` (a named T2) is read by two plots, `predicted_mdr_by_country` and `predicted_mdr_by_source`. What a person sees:
 - with that table shown, the control "This step reaches" is on the page with every reader first and then each plot, and a plain line names the place the step is written at and lists the plots;
 - choosing one plot changes the line (it says which place holds the step and that the other plot keeps its table) before Try; the trial and the added step say it too;
 - with a figure shown and nothing chosen, Try is off, the line says what to do and one click reaches the table the plot reads (no control for a table with one reader).
@@ -32,7 +32,7 @@ NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUN
 RECIPE = "1_test_data_ST22_dummy"
 ROOT = Path(__file__).resolve().parents[2]
 SHARED = "T2:one_row_per_sample"                 # read by the two plots below
-PLOT_A, PLOT_B = "multi_resistance_by_country", "multi_resistance_by_source"
+PLOT_A, PLOT_B = "predicted_mdr_by_country", "predicted_mdr_by_source"
 LINE = ".spv-stepbar-reach-line"
 
 
@@ -67,7 +67,7 @@ def test_a_table_read_by_two_plots_offers_the_choice_and_says_which_plots_and_wh
     options = control.locator("option").all_inner_texts()
     assert options[0].startswith("Every plot that reads this table (2)") and len(options) == 3 and all(o.startswith("Only ") for o in options[1:]), options
     expect(page.locator(LINE)).to_contain_text("reaches every plot", timeout=15_000)
-    show_place(page, "T3:multiresistant_per_country", keep_chosen=False)            # read by one plot only: nothing to choose, no control
+    show_place(page, "T3:predicted_mdr_per_country", keep_chosen=False)            # read by one plot only: nothing to choose, no control
     expect(page.locator("#step_reach")).to_have_count(0, timeout=15_000)
     expect(page.locator(LINE)).to_contain_text("Only ", timeout=15_000)
 

@@ -1,20 +1,20 @@
-Predicted Phenotype	AMR Category (Class)	Typical Resistance Genes
-Amoxicillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	blaTEM, blaSHV, blaOXA
-Ampicillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	blaTEM, blaSHV, blaOXA
-Cephalothin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	blaTEM, blaSHV, blaOXA
-Piperacillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	blaTEM, blaSHV, blaOXA
-Ticarcillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	blaTEM, blaSHV, blaOXA
-Gentamicin	Aminoglycosides	aac, ant, aph
-Streptomycin	Aminoglycosides	aac, ant, aph
-Spectinomycin	Aminoglycosides	aac, ant, aph
-Doxycycline	Tetracyclines	tet(A), tet(B), tet(M)
-Tetracycline	Tetracyclines	tet(A), tet(B), tet(M)
-Sulfamethoxazole	Sulfonamides	sul1, sul2, sul3
-Trimethoprim	Trimethoprim (Diaminopyrimidines)	dfrA, dfrB
-Benzylkonium Chloride	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, qacE∆1, sugE
-Ethidium Bromide	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, qacE∆1, sugE
-Chlorhexidine	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, qacE∆1, sugE
-Cetylpyridinium Chloride	Biocides / Disinfectants (Quaternary Ammonium Compounds)	qacE, qacE∆1, sugE
-Hydrogen peroxide	Oxidative Stress Agents / Biocides	katG, ahpC (often mutational)
-Kanamycin	Aminoglycosides	aac, ant, aph
-Sulfisoxazole	Sulfonamides	sul1, sul2, sul3
+Predicted Phenotype	AMR Category (Class)	Kind	Typical Resistance Genes
+Amoxicillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	antimicrobial	blaTEM, blaSHV, blaOXA
+Ampicillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	antimicrobial	blaTEM, blaSHV, blaOXA
+Cephalothin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	antimicrobial	blaTEM, blaSHV, blaOXA
+Piperacillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	antimicrobial	blaTEM, blaSHV, blaOXA
+Ticarcillin	Beta-lactams (Penicillins & 1st Gen Cephalosporins)	antimicrobial	blaTEM, blaSHV, blaOXA
+Gentamicin	Aminoglycosides	antimicrobial	aac, ant, aph
+Streptomycin	Aminoglycosides	antimicrobial	aac, ant, aph
+Spectinomycin	Aminoglycosides	antimicrobial	aac, ant, aph
+Doxycycline	Tetracyclines	antimicrobial	tet(A), tet(B), tet(M)
+Tetracycline	Tetracyclines	antimicrobial	tet(A), tet(B), tet(M)
+Sulfamethoxazole	Sulfonamides	antimicrobial	sul1, sul2, sul3
+Trimethoprim	Trimethoprim (Diaminopyrimidines)	antimicrobial	dfrA, dfrB
+Benzylkonium Chloride	Biocides / Disinfectants (Quaternary Ammonium Compounds)	biocide	qacE, qacE∆1, sugE
+Ethidium Bromide	Biocides / Disinfectants (Quaternary Ammonium Compounds)	biocide	qacE, qacE∆1, sugE
+Chlorhexidine	Biocides / Disinfectants (Quaternary Ammonium Compounds)	biocide	qacE, qacE∆1, sugE
+Cetylpyridinium Chloride	Biocides / Disinfectants (Quaternary Ammonium Compounds)	biocide	qacE, qacE∆1, sugE
+Hydrogen peroxide	Oxidative Stress Agents / Biocides	biocide	katG, ahpC (often mutational)
+Kanamycin	Aminoglycosides	antimicrobial	aac, ant, aph
+Sulfisoxazole	Sulfonamides	antimicrobial	sul1, sul2, sul3
