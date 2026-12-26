@@ -22,7 +22,7 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
+from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, install_weight_copies
 from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
 from utils.errors import VisualizationError
@@ -534,6 +534,21 @@ class VizFactory:
                 location=f"VizFactory.render(plot_id='{plot_id}')",
                 fix=("Suggestion: use a palette with more colours (Paired and Set3 have 12), write more colours in the list, or put small groups "
                      "together in a step of the recipe."),
+                who="data_analysis_recipe_author",
+                category="visualization",
+                surface="notification",
+                severity="warning",
+                evidence={},
+            ))
+
+        # 9a1. Written limits of a look that do not name every value: said (on x or y they are refused at the draw).
+        mappings = [mapping_spec] + [step.params["mapping"] for step in context.steps if isinstance(step.params.get("mapping"), dict)]
+        for outside in outside_look_limits(df_pandas, mappings, p.scales):
+            warn(PipelineError(
+                component="VizFactory",
+                problem=outside,
+                location=f"VizFactory.render(plot_id='{plot_id}')",
+                fix="Suggestion: name these values in the limits, take the limits out of the recipe, or remove the rows in a step of the recipe.",
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",

@@ -216,7 +216,7 @@ For the usual standard error, compute it in a step of the recipe (the standard d
 The app cannot block every problem that new data can bring. Thinking about them is part of building a recipe that others use.
 
 - **Say what the recipe can be used for.** Think about the data it was made on: which columns, which categories, how many rows per group, which range of numbers. Write in the guide what a reader must not use the recipe for.
-- **Do not fix the list of categories unless you need it.** When the data hold a category that a written list (`limits`) does not hold, what happens depends on what is drawn. On an axis, bars, tiles and calculated shapes (a boxplot, a violin) are refused and the category is named; points, lines and text leave it out without a word. In a legend (colour or fill) it is grey like a missing value, without a word. Without a list the figure follows the data. Write one only for an order or a choice that has a meaning, and say in the guide why.
+- **Do not fix the list of categories unless you need it.** When the data hold a category that a written list (`limits`) does not hold, it cannot be shown where it belongs. On an axis the app refuses the plot and names the category. In a legend it is drawn grey like a missing value (colour, fill) or not at all (shape, line type), and the app says so. Without a list the figure follows the data. Write one only for an order or a choice that has a meaning, and say in the guide why.
 - **Leave room for error bars.** A bar of 100 % with an error bar goes past 100. Limits of 0 to 100 then cut the error bar, and the app refuses the plot. Write no upper limit (`limits: [0, null]`), or a limit with room.
 
 ## Write a guide for the reader

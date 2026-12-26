@@ -226,6 +226,55 @@ def rows_without_weight(df: pd.DataFrame, mapping: dict, steps) -> list:
     return said
 
 
+def _written_categories(scales):
+    """The discrete scales for which the recipe writes a list of limits, with that list."""
+    from plotnine.scales.scale_discrete import scale_discrete
+    for scale in scales:
+        if isinstance(scale, scale_discrete) and "identity" not in type(scale).__name__ and isinstance(scale.limits, (list, tuple)):
+            yield scale, list(scale.limits)
+
+
+def _not_named(values: pd.Series, limits: list):
+    """Which of the values the limits do not name. No value is named only by an empty entry of the limits."""
+    empty = values.isna().to_numpy()
+    named = values.isin(limits).to_numpy() & ~empty
+    if any(pd.api.types.is_scalar(one) and pd.isna(one) for one in limits):
+        named |= empty
+    return ~named
+
+
+def _values_said(values: pd.Series) -> str:
+    said = list(dict.fromkeys("no value" if pd.isna(value) else str(value) for value in values))
+    return _first(said) if said != ["no value"] else "no value"
+
+
+def outside_look_limits(df: pd.DataFrame, mappings: list, scales) -> list:
+    """What to tell when the written limits of a colour, fill, shape or another look do not name every value: the axis places stay right,
+    but the rows are drawn as a missing value or not at all. PROVISIONAL words."""
+    said = []
+    for scale, limits in _written_categories(scales):
+        if scale.aesthetics[0] in ("x", "y"):
+            continue
+        for ae in scale.aesthetics:
+            look = ae.replace("colour", "color")
+            columns = [m[key] for m in mappings for key in m if key.replace("colour", "color") == look]
+            for column in dict.fromkeys(c for c in columns if isinstance(c, str) and c in df.columns):
+                out = _not_named(df[column], limits)
+                if not out.any():
+                    continue
+                without = getattr(scale, "na_value", None)
+                if look not in COLOUR_ROLES or without is None or str(without).lower() == "none":
+                    drawn = "not drawn"
+                else:
+                    drawn = "drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without)) + ")"
+                count = int(out.sum())
+                line = (f"{_rows(count, len(df))} of '{column}' ({_values_said(df[column][out])}) {'is' if count == 1 else 'are'} not in the limits "
+                        f"written for {look}: {'it is' if count == 1 else 'they are'} {drawn}.")
+                if line not in said:
+                    said.append(line)
+    return said
+
+
 def brewer_type(name) -> Optional[str]:
     """The kind of a ColorBrewer palette ('seq', 'qual' or 'div'), None for a name that is none: plotnine finds a name only with its kind."""
     from mizani.palettes import brewer_pal
@@ -595,6 +644,7 @@ class Watch:
         self.coloured = {index: {role: _groups_holding(lay.data, role) for role in COLOUR_ROLES if role in lay.mapping}
                          for index, lay in enumerate(layers)}
         self.texts = {(index, role) for index, lay in enumerate(layers) for role in COLOUR_ROLES if role in lay.data and _holds_text(lay.data[role])}
+        self.outside_limits(layers, scales)
         transform()
         for index, (lay, columns) in enumerate(zip(layers, before)):
             found = _NoPlace(index, lay)
@@ -603,6 +653,29 @@ class Watch:
             found.refuse()
             if _is_bar(lay) or _shape(lay) or _calculated_shape(lay):
                 self.placed[index] = lay.data[[ae for ae in lay.data if ae in _POSITIONS]].copy()
+
+    @staticmethod
+    def outside_limits(layers, scales) -> None:
+        """A value that the written limits of a discrete x or y do not name: plotnine gives it the place with the number of rows as its number,
+        so it is drawn at the place of another value (on top of its bar), or not at all. Which of the two depends only on how many rows there are."""
+        for scale, limits in _written_categories(scales):
+            axis = scale.aesthetics[0]
+            if axis not in ("x", "y"):
+                continue
+            for index, lay in enumerate(layers):
+                for ae in (ae for ae in scale.aesthetics if ae in lay.data):
+                    values = lay.data[ae]
+                    if values.dtype.kind not in "ObUS":
+                        continue   # a number on a discrete axis is a position, not a category
+                    out = _not_named(values, limits)
+                    if not out.any():
+                        continue
+                    column = lay.mapping.get(ae)
+                    rows = f"{_rows(int(out.sum()), len(values))} of " + (f"'{column}'" if isinstance(column, str) else f"the values of {ae}")
+                    raise FalsePlot(f"the limits written for {axis} ({_first(limits)}) leave out {rows} ({_values_said(values[out])}): plotnine would "
+                                    "draw them at the place of another value, on top of what is there, or not at all",
+                                    f"name every category in the limits of {axis}, or take the limits out of the recipe, or remove these rows in a "
+                                    "step of the recipe", layer_index=index, asked_by=lambda name, params, axis=axis: _writes_limits(name, params, axis))
 
     def computed(self, layers, scales) -> None:
         """After the statistics: a count of 0 on a log axis is a line to the edge. A bar of 0 is no bar."""
