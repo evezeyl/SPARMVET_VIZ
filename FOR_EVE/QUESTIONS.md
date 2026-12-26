@@ -1650,3 +1650,7 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **644 (2026-12-26) Line 64 of CLAUDE.md, the archive of old wording (question 114).** Her answer: A, yes to the new line as written, and it is reviewed again when the cleaning steps are done. The line is edited once the folder is gone from `dev`.
 
 **645 (2026-12-26) Where the explanation of a column made by a step is written (question 105, part 1).** Her answer: A, on the step that makes it.
+
+**646 (2026-12-26) The texts written in the two removed name keys (question 105, follows 603).** Her answer: A, remove the keys, but first move the informative texts into the new explanations.
+
+**647 (2026-12-26) Sessions saved earlier (question 105, part 2).** Her answer: old sessions do not matter, the app is still in development: they are just removed, and what must work is that the new recipes can be uploaded and new sessions made. READING, flagged: no exception for the two keys inside old sessions (option B); old-format sessions are removed under the standing permit (D-1499).
