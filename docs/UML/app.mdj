@@ -110765,7 +110765,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Checked: before a stored table is used, in tier 1, 2 and 3 (orchestrator.py:568, 718, 820) and so at the opening of a recipe. The key in the footer of the very file that is scanned (anchor.py:109 read_anchor_if_key) against the key computed now; never by file name alone (ADR-089). Equal: the stored table is read, nothing is rebuilt: a later opening with equal keys builds no table; every plot is drawn again as the proof (app/modules/opening_build.py:run_opening, D-0326).",
+							"documentation": "BUILT. Checked: before a stored table is used, in tier 1, 2 and 3 (orchestrator.py:568, 718, 820) and so at the opening of a recipe. The key in the footer of the very file that is scanned (anchor.py:109 read_anchor_if_key) against the key computed now; never by file name alone (ADR-089). Equal: the stored table is read, nothing is rebuilt: a later opening with equal keys builds no table; every plot is drawn again as the proof (app/shared/opening_build.py:run_opening, D-0326).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -135563,7 +135563,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/modules/opening_build.py:run_opening"
+											"value": "app/shared/opening_build.py:run_opening"
 										},
 										{
 											"_type": "Tag",
