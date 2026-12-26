@@ -1,5 +1,5 @@
 # @deps
-# provides: function:bundle_text
+# provides: function:bundle_text, function:app_texts_cleaned
 # consumes: libs/utils/src/utils/machine_paths.py (without_machine_paths)
 # consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/modules/metadata_update.py, app/modules/audit_log_use.py
 # @end_deps
@@ -27,3 +27,19 @@ def bundle_text(bootloader=None) -> Callable[[object], str]:
         others.append(bootloader.get_location("user_data"))
     others = [o for o in others if o and os.path.realpath(os.fspath(o)) not in {os.path.realpath(os.fspath(p)) for p in project}]
     return lambda text: without_machine_paths(str(text), inside=project, outside=others)
+
+
+# the fields of a record of the audit that hold a text the app wrote itself; what the user typed (`reason`, `initials`) is never one of them
+_APP_TEXT_KEYS = ("why", "not_computed")
+
+
+def app_texts_cleaned(records, clean: Callable[[object], str]):
+    """A copy of audit records or steps with the app's own texts cleaned: `why`, `not_computed` and the `reason` of a `set_aside` note. The given object is not changed."""
+    def walk(value, set_aside: bool = False):
+        if isinstance(value, dict):
+            return {key: clean(item) if isinstance(item, str) and (key in _APP_TEXT_KEYS or (set_aside and key == "reason")) else walk(item, key == "set_aside")
+                    for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [walk(item) for item in value]
+        return value
+    return walk(records)

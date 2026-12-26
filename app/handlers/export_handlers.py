@@ -47,7 +47,7 @@ from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.no_row_reason import why_no_row
-from app.shared.machine_text import bundle_text
+from app.shared.machine_text import app_texts_cleaned, bundle_text
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_notes_member, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
@@ -1369,7 +1369,7 @@ def define_export_server(input, output, session, *,
                 _graph = build_graph(_named_raw)
                 _place_name = place_namer(_named_raw)
                 _place_records = place_step_records(_graph, _place_nodes_all, _named_raw)
-                _set_aside_records = place_step_records(_graph, _set_aside_nodes, _named_raw)
+                _set_aside_records = place_step_records(_graph, app_texts_cleaned(_set_aside_nodes, bundle_text(bootloader)), _named_raw)
                 _place_plot_ids = {p for rec in _place_records for p in rec["plots"]}
         _set_aside_pairs = [(str(r["id"]), str(r["place"])) for r in _set_aside_records]
 
@@ -1751,7 +1751,9 @@ def define_export_server(input, output, session, *,
                     _audit_export_args = (_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
                     _alog = _audit_log_of(_audit_user_data, _audit_state or {}, data_analysis_recipe_id)
                     if _alog is not None:
-                        _audit_records = _alog.read()
+                        # a record of an older version of the app may still name a folder of this computer in a text the app wrote: the views made from the records get a cleaned
+                        # copy; audit_log.jsonl stays the file as stored, because each record is hashed in a chain
+                        _audit_records = app_texts_cleaned(_alog.read(), bundle_text(bootloader))
                         _audit_jsonl = _alog.path.read_text(encoding="utf-8")
                 except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
                     _audit_log_error = f"{type(_ale).__name__}: {_shown(_ale)}"      # effective_run.yaml keeps the technical name

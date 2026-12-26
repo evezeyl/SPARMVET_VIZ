@@ -6,10 +6,12 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_record_texts.py -q
 """
+import copy
 import logging
 from pathlib import Path
 from types import SimpleNamespace
 
+from app.shared.machine_text import app_texts_cleaned, bundle_text
 from app.modules import audit_log as L
 from app.modules.audit_log_use import record_not_done
 from app.modules.audit_trial import TrialRefused
@@ -64,3 +66,15 @@ def test_a_step_that_fails_after_its_line_is_taken_back_without_the_folder(monke
     w = _setup(monkeypatch, tmp_path, Asked(), raises=TrialRefused(f"cannot write {IN_HOME}"))
     T._click(w, 0, 0)
     assert _log(tmp_path).read()[-1]["why"] == "cannot write x.tsv"
+
+
+def test_the_copy_of_an_older_record_is_cleaned_and_what_the_user_typed_stays():
+    home = str(Path.home() / "lab" / "names.tsv")
+    stored = [{"why": f"could not open {home}", "reason": f"typed {home}", "removed_ids": {"why": f"no {home}"}, "figures": {"not_computed": f"no {home}"}},
+              {"figures": [{"name": "f", "why": f"no {home}"}], "set_aside": {"reason": f"no {home}", "metadata_version": 2}}]
+    before = copy.deepcopy(stored)
+    cleaned = app_texts_cleaned(stored, bundle_text())
+    assert stored == before, "the stored records are not changed"
+    assert cleaned[0]["reason"] == f"typed {home}"
+    cleaned[0].pop("reason")
+    assert str(Path.home()) not in str(cleaned) and "names.tsv" in str(cleaned)

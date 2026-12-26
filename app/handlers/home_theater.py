@@ -1600,8 +1600,8 @@ def define_server(input, output, session, *,
             _record = trial_state.get() if _why is not None and _why[2] else None
             def _empty_table_of():
                 """(the step that took the rows, in words; where it was found)."""
-                if _why is None:
-                    return "", None
+                if _why is None:      # Exploration: no step to name, but the figure is still that of this session, data and recipe
+                    return "", _found_in()
                 recipe_id, plans, _tried = _why
                 # a tried step has no reason yet and the audit copy applies no step without one (the trial gives a placeholder the same way)
                 _asked = _nodes + [{**n, "reason": n.get("reason") or TRIAL_REASON} for n in _record.nodes] if _record is not None else _nodes

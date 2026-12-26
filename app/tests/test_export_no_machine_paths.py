@@ -13,10 +13,13 @@ import pytest
 from app.handlers.export_handlers import _BYTE_FOR_BYTE_ENDINGS, _CLEANED_ENDINGS, blocked_export_zip, clean_refusal
 from app.modules.session_part import SESSION_PART_DIR
 from app.shared.machine_text import bundle_text
+from app.modules.audit_log import AuditLog, NOT_ADDED
+from app.modules.audit_log_use import record_added, record_not_done
 from app.modules.export_fault import reader_reason
 from app.modules.session_register import SessionFileRefused, read_register
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_cache_chain import World
+from app.tests.test_audit_log_first import SESSION
 from app.tests.test_export_audited_tables import step, world_of
 from app.modules.id_check_run import IdCheckRun
 from app.tests.test_export_download_path import _change_the_data_during_the_first_build, _download_function, _run
@@ -174,6 +177,24 @@ def test_a_path_the_user_typed_in_a_reason_stays_as_typed(tmp_path, monkeypatch)
     chunk = _export(world, monkeypatch, flags=FLAGS, **audit_kwargs(world, [{**step("T1:T"), "reason": typed}]))
     said = _texts_of(chunk)
     assert typed in said["README.txt"] and typed in said["audit_steps.yaml"], said["README.txt"]
+
+
+def test_the_texts_the_app_wrote_in_an_older_record_are_cleaned_in_the_views_and_the_chain_stays_as_stored(tmp_path, monkeypatch):
+    """A step set aside and a line "not added" written by an older version hold a whole path: audit_log.md, audit_steps.yaml and README.txt name the file only;
+    audit_log.jsonl is the log as stored (each record is hashed in a chain)."""
+    old = f"{Path.home()}/lab/x.tsv"
+    log_folder = tmp_path / "old"
+    record_added(log_folder, {"session_id": SESSION}, "tiny", [step("T1:T")], what_words=lambda n: "a condition", place_words="T", initials="AB")
+    record_not_done(log_folder, {"session_id": SESSION}, "tiny", [step("T1:T")], place_words=lambda n: "T", initials="AB", not_done=NOT_ADDED, why=f"cannot open {old}", shown=str)
+    stored = AuditLog(next(log_folder.rglob("*.audit_log.jsonl")))
+    monkeypatch.setattr("app.handlers.export_handlers._audit_log_of", lambda *a: stored)
+    world = world_of(tmp_path / "w")
+    aside = {**step("T1:T"), "id": "aside1", "set_aside": {"reason": f"cannot read {old}", "metadata_version": 2}}
+    said = _texts_of(_export(world, monkeypatch, flags=FLAGS, **audit_kwargs(world, [step("T1:T"), aside])))
+    for name in ("audit_log.md", "audit_steps.yaml", "README.txt"):
+        assert str(Path.home()) not in said[name], name
+    assert "cannot open x.tsv" in said["audit_log.md"] and "cannot read x.tsv" in said["audit_steps.yaml"]
+    assert said["audit_log.jsonl"] == stored.path.read_text(encoding="utf-8") and old in said["audit_log.jsonl"]
 
 
 def test_the_download_cleans_a_refusal_that_was_written_elsewhere(tmp_path, monkeypatch):
