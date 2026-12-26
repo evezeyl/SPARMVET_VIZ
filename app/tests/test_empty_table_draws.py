@@ -100,7 +100,8 @@ def test_an_audit_removal_that_takes_every_row_leaves_a_figure(example, role, tm
 
 # the shipped plots that split into panels by a column: plotnine has no panel to make from no row
 FACETED_SHIPPED_PLOTS = {
-    "assembly_quality_dotplot", "plasmid_by_country", "phenotype_genome_length_fragmentation", "virulence_by_sequence_type", "miaou", "qa_facet_by_mapping",
+    "assembly_quality_dotplot", "phenotype_genome_length_fragmentation", "miaou", "qa_facet_by_mapping",   # facet_wrap or facet_by
+    "amr_heatmap", "disinfectant_heatmap", "resfinder_by_sequence_type", "virulence_by_sequence_type",   # facet_grid
 }
 
 
