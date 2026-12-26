@@ -3379,7 +3379,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "hamming_scatter": {
-     "description": "One point for each (missing alleles of the pair, hamming) value; the size is the number of pairs at that point. hamming is a raw count over the loci called in both isolates (missing loci are ignored). Pairs share isolates, so they are not independent: no p-value, correlation or line should be read from this plot. A pair that includes an isolate that lost many alleles shows a lower distance partly because fewer loci are compared. The number of isolates and pairs is in the data preview.\n",
+     "description": "One point for each (missing alleles of the pair, hamming) value; the size is the number of pairs at that point. hamming is a raw count over the loci called in both isolates (missing loci are ignored). Pairs share isolates, so they are not independent: no p-value, correlation or line should be read from this plot. A pair that includes an isolate that lost many alleles shows a lower distance partly because fewer loci are compared. The number of isolates and pairs is in the data preview. A pair with no distance is not drawn; in the table it is grey (not known), never red or blue.\n",
      "from": "pairs_per_hamming_missing",
      "layers": [
       {
@@ -3420,7 +3420,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "missing_alleles_categories": {
-     "description": "Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown as an empty place. An isolate with no count would be in the category \"missing\" (not drawn here).\n",
+     "description": "Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown as an empty place. An isolate with no count is in the category \"missing\" (grey, last): its number of missing alleles is not known, which is not the same as none.\n",
      "from": "isolates_per_missing_category",
      "layers": [
       {
@@ -3445,7 +3445,8 @@
          "0-10",
          "11-20",
          "21-30",
-         "31+"
+         "31+",
+         "missing"
         ]
        }
       },
@@ -3476,7 +3477,7 @@
    "plot_engine": "python-plotnine",
    "plots": {
     "pct_typed": {
-     "description": "Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are comparable between schemes of different size, counts are not. One isolate far from the others stretches the axis.\n",
+     "description": "Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are comparable between schemes of different size, counts are not. One isolate far from the others stretches the axis. An isolate with no percentage is not drawn; in the table it is grey (not known), never the colour of a poor result.\n",
      "from": "percent_typed",
      "layers": [
       {
