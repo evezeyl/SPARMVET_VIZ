@@ -66,7 +66,7 @@ PLACEHOLDERS = pytest.mark.parametrize("word", [TRIAL_REASON, COPY_REASON], ids=
 def test_the_placeholder_reason_is_refused_with_one_plain_line(word):
     text = trial_steps_refusal([node(reason=word, step_id="abc")])
     assert "abc" in text and "never saved, exported or logged" in text
-    with pytest.raises(TrialStepRefused, match="only being tried"):
+    with pytest.raises(TrialStepRefused, match="words the app keeps"):
         refuse_trial_steps([node(), node(reason=word)])
 
 
@@ -119,7 +119,7 @@ def test_a_save_of_the_session_refuses_a_tried_step_and_writes_nothing(tmp_path,
         manager.write_t3_ghost(sid, [node(), node(reason=word, step_id="t1")])
     assert spw.session_files_on_disk(manager, sid) == before, "a refused save leaves the session as it was"
     warning = save_audit_session({"session_id": sid, "audit_pipeline": [node(reason=word)], "t3_plot_overrides": {}}, manager)
-    assert warning and "only being tried" in warning, "the one function that saves tells the user, it never raises"
+    assert warning and "words the app keeps" in warning, "the one function that saves tells the user, it never raises"
     assert "writable" not in warning and "directory" not in warning, "a refused trial step is not a problem of the folder"
     assert spw.session_files_on_disk(manager, sid) == before
 
@@ -132,7 +132,7 @@ def test_the_export_refuses_a_tried_step_with_and_without_a_session(tmp_path, mo
     for kind, (mgr, session_id) in {"saved session": (manager, sid), "no session": (None, "")}.items():
         members, yielded = spw.export(world, monkeypatch, tried, mgr, session_id)
         assert list(members) == ["EXPORT_NOT_CREATED.txt"], kind
-        assert "only being tried" in members["EXPORT_NOT_CREATED.txt"].decode(), kind
+        assert "words the app keeps" in members["EXPORT_NOT_CREATED.txt"].decode(), kind
     members, _ = spw.export(world, monkeypatch, [node(reason="a trial of the lab notebook")], None, "")
     assert "EXPORT_NOT_CREATED.txt" not in members, "an ordinary reason with the word trial exports"
 

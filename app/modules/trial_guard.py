@@ -6,7 +6,7 @@ saved session, the export and the writer of an audit-log record call `refuse_tri
 line instead of saving or exporting it. The two words live here (one place, no heavy import) and `audit_trial.py` and `steps_effect.py` read them from here: the export, session and log modules must not import
 `audit_trial` or `audit_try` (`app/tests/test_trial_never_leaves.py`).
 
-Pure of Shiny. PROVISIONAL (the builder's words): the refusal sentence.
+Pure of Shiny. PROVISIONAL words: the refusal sentence and its remedy (one sentence, true for a tried step and for a reason a user typed that equals a placeholder).
 
 # @deps
 # provides: constant:TRIAL_REASON, constant:COPY_REASON, function:is_trial_reason, function:trial_steps_refusal, function:refuse_trial_steps, exception:TrialStepRefused
@@ -47,8 +47,8 @@ def trial_steps_refusal(steps: Iterable[Mapping[str, Any]] | None) -> str:
     if not tried:
         return ""
     return notice(
-        f"Nothing was written: {len(tried)} audit step(s) ({', '.join(tried)}) are only being tried and have no reason of their own, and a tried step is never saved, exported or logged",
-        "add the step with its reason first, or discard the trial, then save or export again")
+        f"Nothing was written: {len(tried)} audit step(s) ({', '.join(tried)}) have as reason words the app keeps for its own trial and counting copies, so they are never saved, exported or logged",
+        "Type another reason, or discard the trial")                                                     # PROVISIONAL words
 
 
 def refuse_trial_steps(steps: Iterable[Mapping[str, Any]] | None) -> None:
