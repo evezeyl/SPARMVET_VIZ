@@ -272,9 +272,9 @@ joins:
           columns: [predicted_phenotype]
           value: gene reported, no phenotype given
         - action: polars_with_columns
-          comment: "A gene whose drugs are not in the drug table is said so (words PROVISIONAL)."
+          comment: "A gene whose drugs are not in the drug table is said so (words PROVISIONAL). A gene with no predicted drug gets nothing added."
           named_exprs:
-            predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
+            predicted_phenotype: pl.when((pl.col('gene_kind') == 'not in the drug table') & (pl.col('predicted_phenotype') != 'gene reported, no phenotype given')).then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
         - action: step_complete
           comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
           columns: [sample_id, gene]

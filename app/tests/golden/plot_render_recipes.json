@@ -1943,7 +1943,7 @@
       {
        "name": "plotnine_scale_fill_manual",
        "params": {
-        "na_value": "#FF00FF",
+        "na_value": "#0000A0",
         "values": {
          "amoxicillin": "#CC79A7",
          "ampicillin": "#000000",
@@ -1968,7 +1968,7 @@
       {
        "name": "plotnine_labs",
        "params": {
-        "caption": "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample.\nMagenta: a predicted drug with no colour of its own in this figure; two such drugs look the same.",
+        "caption": "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample.\nNavy blue: a predicted drug with no colour of its own in this figure; two such drugs look the same.",
         "fill": "Predicted drug",
         "title": "Antimicrobial resistance genes in each sample, coloured by predicted drug"
        }

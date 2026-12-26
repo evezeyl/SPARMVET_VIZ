@@ -111,6 +111,21 @@ def test_a_gene_that_was_found_without_a_phenotype_is_not_shown_as_not_found():
         assert {name: row[name] for name in SAMPLE_FACTS} == {name: values[index] for name, values in SAMPLE_FACTS.items()}
         assert (row["gene_kind"] is None) == (row["predicted_phenotype"] == NOT_FOUND)
 
+def test_a_gene_with_no_predicted_drug_is_not_called_a_drug_that_is_missing_from_the_table():
+    """A gene with no predicted drug has the kind "not in the drug table": it keeps its own words and colour, not the navy blue of an unnamed drug."""
+    raw = ConfigManager(RECIPE).raw_config
+    steps = raw["joins"]["ResFinder_genes"]["tier3"]["hits_no_hit_labelled"]["steps"]
+    table = pl.DataFrame({"sample_id": ["s1", "s2"], "gene": ["geneA", "geneB"], "predicted_phenotype": [None, "newdrug"],
+                          "gene_kind": ["not in the drug table"] * 2, **SAMPLE_FACTS})
+    built = DataAssembler({"t": table.lazy()}, recipe_id="t", join_id="t").assemble(steps).collect()
+    cells = {(row["sample_id"], row["gene"]): row["predicted_phenotype"] for row in built.to_dicts()}
+    assert cells[("s1", "geneA")] == "gene reported, no phenotype given"
+    assert cells[("s2", "geneB")] == "newdrug (not in the drug table)"
+    drawn = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, [cells[("s1", "geneA")], cells[("s2", "geneB")]])
+    assert drawn["gene reported, no phenotype given"] == "#DDCC77"
+    assert drawn["newdrug (not in the drug table)"] == "#0000A0"
+
+
 def test_the_heatmap_fills_only_the_lines_it_adds():
     """Two lines with no sample id are no sample (D-0575): the fill of the added lines must not copy what one of them holds into the other."""
     raw = ConfigManager(RECIPE).raw_config
@@ -173,13 +188,13 @@ def test_every_antimicrobial_of_the_drug_table_has_a_colour_of_its_own():
     drugs = [name.lower() for name in drugs.filter(pl.col("Kind") == "antimicrobial")["Predicted Phenotype"]]
     colours = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, drugs)
     assert len(set(colours.values())) == len(drugs)
-    assert not set(colours.values()) & {WHITE, GREY, "#FF00FF"}
+    assert not set(colours.values()) & {WHITE, GREY, "#0000A0"}
 
 
-def test_a_drug_with_no_colour_of_its_own_is_magenta_and_told():
-    """It is never drawn white or grey; the text under the figure says what magenta is."""
+def test_a_drug_with_no_colour_of_its_own_is_navy_blue_and_told():
+    """It is never drawn white or grey; the text under the figure says what navy blue is."""
     drawn = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, ["colistin", "trimethoprim"])
-    assert drawn["colistin"] == "#FF00FF" != drawn["trimethoprim"]
+    assert drawn["colistin"] == "#0000A0" != drawn["trimethoprim"]
     raw = ConfigManager(RECIPE).raw_config
     caption = next(layer for layer in plot_entries(raw)["amr_heatmap"]["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
-    assert "Magenta: a predicted drug with no colour of its own in this figure" in caption
+    assert "Navy blue: a predicted drug with no colour of its own in this figure" in caption

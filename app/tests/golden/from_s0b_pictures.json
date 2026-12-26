@@ -1388,7 +1388,7 @@
      "pictures": {
       "amr_heatmap": {
        "height": 600,
-       "rgba_sha256": "839b887d92cfb79318c6028e6f3c5da29d56d51eaf781b41ac112564a2a4984f",
+       "rgba_sha256": "12528c5c60b179992f6ce1ed9970c04ca0bdc96f3ce3a55ca9c016d5dc232e16",
        "width": 960
       },
       "assembly_quality_dotplot": {
