@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.3'
+  version: '0.4'
 
 data_schemas:
   hamming:
@@ -212,13 +212,15 @@ joins:
             named_aggs:
               n_isolates: pl.len()
           # The colour of each bar, written as a column so that the plot reads it as it is (scale_fill_identity).
-          # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories.
+          # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories. A colour is tied to a
+          # category here because it has a meaning (green good, red poor, grey not known): the classes are made by this recipe.
           - action: polars_with_columns
             named_exprs:
               bar_colour: >-
                 pl.when(pl.col('category') == '0-10').then(pl.lit('#2e9e5b'))
                 .when(pl.col('category') == '11-20').then(pl.lit('#a8d672'))
                 .when(pl.col('category') == '21-30').then(pl.lit('#f28e2b'))
+                .when(pl.col('category') == 'missing').then(pl.lit('#6c757d'))
                 .otherwise(pl.lit('#d62828'))
       percent_typed:
         ui_label: "Percent of the scheme typed, one row per isolate"
@@ -248,7 +250,8 @@ analysis_groups:
         description: >
           Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or
           more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown
-          as an empty place. An isolate with no count would be in the category "missing" (not drawn here).
+          as an empty place. An isolate with no count is in the category "missing" (grey, last): its number of
+          missing alleles is not known, which is not the same as none.
         from: isolates_per_missing_category
         mapping:
           x: category
@@ -265,7 +268,7 @@ analysis_groups:
               va: bottom
           - name: plotnine_scale_x_discrete
             params:
-              limits: ['0-10', '11-20', '21-30', '31+']
+              limits: ['0-10', '11-20', '21-30', '31+', 'missing']
               drop: false
           - name: plotnine_labs
             params:
