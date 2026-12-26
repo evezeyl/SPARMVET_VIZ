@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
-KIND_CHOICES = {"data": "A data table", "metadata": "The metadata (one row per sample)", "additional": "Additional data (a look-up table)"}      # the keys are the kinds of `scaffold`
+KIND_CHOICES = {"data": "A data table", "metadata": "The metadata (one row per entity)", "additional": "Additional data (a look-up table)"}      # the keys are the kinds of `scaffold`
 NEW_RECIPE_ASKS = "For each file, say its table id, the column that holds the id of each row, and the kind of table. \"Preview\" shows the first rows and the proposed type of each column. The joins come later."
 PREVIEW_BUTTON = "Preview the data"
 NO_JOIN_YET = "The recipe is made with these tables only. You add the joins afterwards, in the open recipe, with \"New join\"."

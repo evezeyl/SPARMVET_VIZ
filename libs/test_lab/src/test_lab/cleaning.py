@@ -922,9 +922,9 @@ def similar_sentence(pair: SimilarPair) -> str:
     """The words under a similar-spelling pair (design 5.9; PROVISIONAL, read by the owner in TL-W): a guess, and the risk."""
     both = f"`{pair.first.spelled}` and `{pair.second.spelled}`"
     if pair.why:
-        said = f"{pair.why}: {both} (a guess). They may be two different samples."
+        said = f"{pair.why}: {both} (a guess). They may be two different entities."
         for value, others in pair.several:
             said += f" `{vv.spelled(value)}` fits several: {', '.join(f'`{vv.spelled(o)}`' for o in others)}. The tool chooses none."
         return said
     how = "They differ by one character" if pair.differ_by_one else "They are written almost the same"
-    return f"{how}: {both} (a guess, {int(round(pair.ratio * 100))}% alike). They may be two different samples."
+    return f"{how}: {both} (a guess, {int(round(pair.ratio * 100))}% alike). They may be two different entities."
