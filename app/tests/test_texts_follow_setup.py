@@ -87,7 +87,8 @@ def test_no_upload_is_offered_where_data_upload_is_off(setup, tmp_path, monkeypa
 def _session_sentences(sessions: bool, tmp_path) -> list[str]:
     manager = SimpleNamespace(read_register=lambda sid: {"label": "L", "recipe_name": "R"})
     question = tn.NewSessionQuestion(session_id="s", label="L", steps=0, where=(), kept_uploads=())
-    notice = SimpleNamespace(label="R", parts=(), can_start_new=True, problems=(), changed_on="2026-01-01")
+    notice = SimpleNamespace(label="R", parts=(), can_start_new=True, problems=(), changed_on="2026-01-01",
+                             other_guide=True)      # with the line about the changed guide, so that it is judged too
     cannot_run = CopyError("the session's copy of its template is no longer there")
     return [
         imported_line(manager, "s", sessions_offered=sessions),
