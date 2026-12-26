@@ -1688,3 +1688,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **663 (2026-12-26) A sample of the new form of the decision records (follows 661, 662).** Her answer: yes, one topic is prepared in the new form first, with the general decisions above it, so that she sees that she understands it before everything is converted.
 
 **664 (2026-12-26) Testing the block of the history file (question 118).** Her answer: A, small separate test sessions of Claude Code may be started, in an empty folder with invented text.
+
+**665 (2026-12-26) The same session open in two tabs (question 119).** Her answer: A, the second tab does not save over a newer state: it says so, offers to load the newest state, and keeps the condition and reason just written on the screen.
