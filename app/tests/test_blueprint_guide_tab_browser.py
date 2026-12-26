@@ -22,21 +22,22 @@ from utils.recipe_guide import GUIDE_SUFFIX
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
 
 
-def _guide_entry(page: Page):
-    """The first guide sentence of the list "still say". The demo guide says 90 in six sentences or more, so they stand under one closed line with their number (BLUEPRINT.md, "Texts that may be
+def _guide_entry(page: Page, last: bool = False):
+    """The first (or last) guide sentence of the list "still say". The demo guide says 90 in six sentences or more, so they stand under one closed line with their number (BLUEPRINT.md, "Texts that may be
     old"); the line is opened as a user would, also after the list was drawn again."""
     box = page.locator("#bp-old_texts_list")
     line = box.locator("details", has=page.locator("summary", has_text="sentences of the guide"))
     expect(line).to_have_count(1, timeout=60000)
     if line.get_attribute("open") is None:
         line.locator("summary").click()
-    return box.locator(".spv-bp-form", has_text="of the guide file").first
+    entries = box.locator(".spv-bp-form", has_text="of the guide file")
+    return entries.last if last else entries.first
 
 
 def test_from_the_list_to_the_sentence_of_the_guide(used_page: Page):
     page = used_page
     page.set_viewport_size({"width": 1600, "height": 700})      # low enough that the sentence is below the fold without the scroll
-    entry = _guide_entry(page)
+    entry = _guide_entry(page, last=True)      # far down the page: the first one stands in the quick guide at its top, in view with no scroll
     expect(entry).to_be_visible(timeout=60000)
     entry.locator("button:has-text('Open')").click()
     _wait(page)
@@ -110,7 +111,7 @@ def test_read_the_guide_again_after_it_was_corrected_outside(used_page: Page, tm
     page.get_by_role("tab", name="Guide").click()
     _wait(page)
     listed = page.locator("#bp-old_texts_list .spv-bp-form", has_text="of the guide file")
-    expect(listed.first).to_be_visible(timeout=60000)
+    expect(_guide_entry(page)).to_be_visible(timeout=60000)      # the closed line says their number; opening it shows the sentences
     body = page.locator("#bp-guide_body")
     again = body.locator("button:has-text('Read the guide again')")
     again.click()
@@ -122,7 +123,7 @@ def test_read_the_guide_again_after_it_was_corrected_outside(used_page: Page, tm
     guide.write_text(corrected, encoding="utf-8")
     again.click()
     expect(said).to_contain_text("read again from", timeout=30000)
-    expect(body.locator(".spv-guide-text")).to_contain_text("Corrected by hand.")
+    expect(body.locator(".spv-guide-text").last).to_contain_text("Corrected by hand.")      # the page has a quick part and the details; the added line is at the end
     expect(listed).to_have_count(0, timeout=30000)
     assert guide.read_text(encoding="utf-8") == corrected
     assert DraftStore(BLUEPRINT_FOLDER).open(made.id).recipe()[0] == changed
@@ -130,4 +131,4 @@ def test_read_the_guide_again_after_it_was_corrected_outside(used_page: Page, tm
     guide.unlink()
     again.click()
     expect(said).to_contain_text("There is no guide file", timeout=30000)
-    expect(body.locator(".spv-guide-text")).to_contain_text("Corrected by hand.")
+    expect(body.locator(".spv-guide-text").last).to_contain_text("Corrected by hand.")      # the page has a quick part and the details; the added line is at the end
