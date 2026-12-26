@@ -42,12 +42,13 @@ def guide_tab_ui(model, asked: str = ""):
 
 def mount(input, output, session, *, current, rev, bring) -> None:
     """Registers the output `guide_body` and the two ways to the tab."""
-    asked = reactive.Value(("", 0))      # (the key of the sentence asked for, a count of the clicks: the same sentence asked again is shown again)
+    # (the key of the sentence asked for, a count of the clicks: the same sentence asked again is shown again, the draft it was asked in)
+    asked = reactive.Value(("", 0, None))
 
     def _go(key: str) -> None:
         with reactive.isolate():
             count = asked.get()[1]
-        asked.set((key, count + 1))
+        asked.set((key, count + 1, current()))
         ui.update_navset("centre_tab", selected=words.GUIDE_TAB)
 
     @reactive.effect
@@ -65,10 +66,12 @@ def mount(input, output, session, *, current, rev, bring) -> None:
     @render.ui
     def guide_body():
         rev.get()
-        key, count = asked.get()
+        key, count, asked_in = asked.get()
         m = current()
         if m is None:
             return ui.div()
+        if asked_in is not m:      # the sentence belongs to the draft it was asked in: another draft is shown with nothing asked
+            key = ""
         content, framed = guide_tab_ui(m, key)
         if not framed:
             return content

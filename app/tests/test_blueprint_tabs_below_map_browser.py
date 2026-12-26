@@ -45,9 +45,9 @@ def test_recipe_text_opened_below_the_fold_shows_the_draft_as_it_is_now(used_pag
     page.evaluate("window.scrollTo(0, 0)")
     _open_tab_without_scrolling(page, "Recipe text")
     expect(body).not_to_be_in_viewport()      # else this says nothing about a tab below the fold
-    # the list of files is drawn anew after an edit and shows the first file again: what counts is that the old content is gone
-    expect(body).to_contain_text("spec_version: 1", timeout=15000)
+    expect(body).to_contain_text("> 90", timeout=15000)
     expect(body).not_to_contain_text("> 95")
+    assert changed.as_posix().endswith(pick.input_value()), "the file the user chose stays chosen after an edit"
 
 
 def test_the_recipe_button_brings_its_tab_into_view(used_page: Page):

@@ -84,3 +84,23 @@ def test_a_hostile_guide_stays_text_with_the_mark():
 
 def test_a_line_that_makes_no_block_frames_nothing_and_loses_nothing():
     assert HERE not in plain_markdown_html("text\n\n[ref]: https://example.org/90\n", mark=(3, "90"))
+
+
+def test_a_value_in_a_one_line_code_span_is_marked_and_stays_text():
+    markup = plain_markdown_html("keep above `90` <b>\nand `<i>90</i>` here", mark=(1, "90"))
+    assert "<code><mark>90</mark></code>" in markup
+    second = plain_markdown_html("first\nand `<i>90</i>` here", mark=(2, "90"))
+    assert "<code>&lt;i&gt;<mark>90</mark>&lt;/i&gt;</code>" in second and "<i>" not in second
+
+
+def test_a_code_span_over_two_lines_does_not_shift_the_mark():
+    text = "a `code\nspan` here\nlimit 90 first\nlimit 90 second"
+    third = plain_markdown_html(text, mark=(3, "90"))
+    assert "<mark>90</mark> first" in third and "<mark>90</mark> second" not in third
+    assert third.count("<mark>") == 1
+
+
+def test_a_line_break_the_count_cannot_see_gives_the_frame_and_no_mark():
+    text = 'see [the page](https://example.org "a title\nover two lines")\nlimit 90 first\nlimit 90 second'
+    markup = plain_markdown_html(text, mark=(3, "90"))
+    assert HERE in markup and "<mark>" not in markup
