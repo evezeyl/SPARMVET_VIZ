@@ -11,6 +11,7 @@ Mutations seen failing: M1 `follow` counts a step drawn before as changed; M2 an
 """
 import re
 
+from utils.entity_words import EntityWords
 from app.modules import incomplete_removal as removal
 from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, section, step_marks, warning
 from app.modules.metadata_update import SET_ASIDE
@@ -138,17 +139,20 @@ def test_a_box_is_written_open_only_when_the_folds_say_so_and_carries_its_warnin
     assert 'open=""' in str(section(folds, "k", "Tier 1", "body"))
 
 
+SAMPLE = EntityWords("sample", "samples")      # these recipes count samples; the app takes the word from the recipe (`utils.entity_words`)
+
+
 def _condition(holds=(), counted=(), **more):
     return removal.Condition("d1", "w", "sample_id", holds=tuple(removal.FigureRows(p, "sample_id", 1, 1) for p in holds), counted=tuple(counted), on_id=True, short="w", **more)
 
 
 def test_the_title_of_the_samples_gives_both_numbers_and_never_counts_a_figure_twice():
-    note = removal.note_of([_condition(holds=("P1", "P2"), counted=("P2", "P3"), one=True)], None, str, str)
+    note = removal.note_of([_condition(holds=("P1", "P2"), counted=("P2", "P3"), one=True)], None, str, str, entity=SAMPLE)
     assert note.warnings == ("Removed sample still in 2 figures; may still be counted in 1 other",)
-    assert removal.note_of([_condition(counted=("P3",))], None, str, str).warnings == ("What was removed may still be counted in 1 figure",)      # how many samples were removed is not known
-    assert removal.note_of([_condition(counted=("P3",), one=True)], None, str, str).warnings == ("The removed sample may still be counted in 1 figure",)
-    assert removal.note_of([_condition(clean=2)], None, str, str).warnings == ()
-    assert removal.note_of([_condition(holds=("P1",), not_checked=(removal.NotChecked("P4", removal.NOT_READ),))], None, str, str).warnings == (
+    assert removal.note_of([_condition(counted=("P3",))], None, str, str, entity=SAMPLE).warnings == ("What was removed may still be counted in 1 figure",)      # how many samples were removed is not known
+    assert removal.note_of([_condition(counted=("P3",), one=True)], None, str, str, entity=SAMPLE).warnings == ("The removed sample may still be counted in 1 figure",)
+    assert removal.note_of([_condition(clean=2)], None, str, str, entity=SAMPLE).warnings == ()
+    assert removal.note_of([_condition(holds=("P1",), not_checked=(removal.NotChecked("P4", removal.NOT_READ),))], None, str, str, entity=SAMPLE).warnings == (
         "Removed sample still in 1 figure", "Not every figure could be checked")
 
 
@@ -162,10 +166,10 @@ def test_the_title_of_a_box_reads_with_spaces_between_its_words_and_its_number()
 
 def test_the_title_says_one_sample_only_when_one_condition_is_behind_the_whole_line():
     a, b = _condition(counted=("p1",), one=True), _condition(counted=("p2",), one=True)
-    assert removal.note_of([a, b], None, str, str).warnings == ("What was removed may still be counted in 2 figures",)
+    assert removal.note_of([a, b], None, str, str, entity=SAMPLE).warnings == ("What was removed may still be counted in 2 figures",)
     held, elsewhere = _condition(holds=("P1",), one=True), _condition(counted=("P2",), one=True)
-    assert removal.note_of([held, elsewhere], None, str, str).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)
+    assert removal.note_of([held, elsewhere], None, str, str, entity=SAMPLE).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)
     alone = _condition(holds=("P1",), counted=("P2",), one=True)
-    assert removal.note_of([alone, _condition(clean=1)], None, str, str).warnings == ("Removed sample still in 1 figure; may still be counted in 1 other",)
+    assert removal.note_of([alone, _condition(clean=1)], None, str, str, entity=SAMPLE).warnings == ("Removed sample still in 1 figure; may still be counted in 1 other",)
     several = _condition(holds=("P1",), counted=("P2",))      # one id is still seen, the number removed is not known
-    assert removal.note_of([several], None, str, str).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)
+    assert removal.note_of([several], None, str, str, entity=SAMPLE).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)

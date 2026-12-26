@@ -21,6 +21,7 @@ import polars as pl
 import pytest
 import yaml
 
+from utils.entity_words import EntityWords
 from app.modules.program_run import run_group
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
@@ -29,10 +30,15 @@ from app.modules.audit_run import removed_ids
 from app.modules.audit_steps_table import NO_LOG, NOT_REMEASURED_NOTE, readme_line, samples_removed_words, step_facts
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_unread_tables import Wide
+from app.tests.test_cache_chain import bump
+from app.tests.test_no_fixed_sample_word import WORD
 from app.tests.test_export_download_path import _download_function, _run
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 SESSION = "s_20261214T090000_abcdef"
+
+
+SAMPLE = EntityWords("sample", "samples")      # these recipes count samples; the app takes the word from the recipe (`utils.entity_words`)
 
 
 def step(place, reason="keep group A"):
@@ -66,40 +72,45 @@ def test_some_rows_of_a_sample_removed_and_others_kept_is_rows_removed_and_no_sa
     after = before.filter(pl.col("group") == "A")
     lost = removed_ids(before, after, ["sample_id"])           # the audit log's own computation: S1 keeps a row, S2 keeps its row
     assert lost["distinct"] == 0
-    [fact] = step_facts([_record(rows=(3, 2))], _logged(lost))
+    [fact] = step_facts([_record(rows=(3, 2))], _logged(lost), SAMPLE)
     assert fact["rows_removed"] == 1 and fact["samples_removed"] == 0
 
 
 def test_a_sample_that_lost_all_its_rows_is_counted():
     before = pl.LazyFrame({"sample_id": ["S1", "S1", "S2"], "group": ["B", "B", "A"]})
     lost = removed_ids(before, before.filter(pl.col("group") == "A"), ["sample_id"])
-    [fact] = step_facts([_record(rows=(3, 1))], _logged(lost))
+    [fact] = step_facts([_record(rows=(3, 1))], _logged(lost), SAMPLE)
     assert fact["rows_removed"] == 2 and fact["samples_removed"] == 1, "MUTATION S1: samples read from the rows would say 2"
 
 
 def test_where_the_number_cannot_be_given_the_row_says_why():
-    [none_logged] = step_facts([_record()], [])
+    [none_logged] = step_facts([_record()], [], SAMPLE)
     assert none_logged["samples_removed"] is None and none_logged["samples_note"] == NO_LOG and none_logged["rows_removed"] == 28
-    [no_column] = step_facts([_record()], _logged({"column": None, "ids": None, "distinct": None, "why": "no entity id column at this place"}))
+    [no_column] = step_facts([_record()], _logged({"column": None, "ids": None, "distinct": None, "why": "no entity id column at this place"}), SAMPLE)
     assert no_column["samples_removed"] is None and "no entity id column at this place" in samples_removed_words(no_column)
-    [drop] = step_facts([_record(action="drop_column", params={"column": "weight"}, rows=(40, 40))], [])
+    [drop] = step_facts([_record(action="drop_column", params={"column": "weight"}, rows=(40, 40))], [], SAMPLE)
     assert drop["rows_removed"] == 0 and drop["samples_removed"] == 0 and "a column drop removes no row" in samples_removed_words(drop)
-    [unknown_rows] = step_facts([{k: v for k, v in _record().items() if k not in ("rows_before", "rows_after")}], _logged({"column": "sample_id", "ids": [], "distinct": 0, "why": ""}))
+    [unknown_rows] = step_facts([{k: v for k, v in _record().items() if k not in ("rows_before", "rows_after")}], _logged({"column": "sample_id", "ids": [], "distinct": 0, "why": ""}), SAMPLE)
     assert unknown_rows["rows_removed"] is None, "no rows stored: not invented"
 
 
 def test_the_note_of_the_place_follows_the_reason_and_the_line_holds_every_field():
-    [fact] = step_facts([{**_record(), "place_note": "second plate"}], _logged({"column": "sample_id", "ids": ["S1"], "distinct": 1, "why": ""}))
+    [fact] = step_facts([{**_record(), "place_note": "second plate"}], _logged({"column": "sample_id", "ids": ["S1"], "distinct": 1, "why": ""}), SAMPLE)
     assert fact["why"] == "keep A Note at this place: second plate"
-    line = readme_line(1, fact)
+    line = readme_line(1, fact, SAMPLE)
     for part in ("Table T (tier 1)", "keep A", "rows removed: 28", "samples removed: 1", "plots affected: p", "date: 2026-12-14"):
         assert part in line, (part, line)
 
 
 # ---- the real export -------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-def _export(tmp_path, monkeypatch, nodes, logged=None, fmt=None):
+def _export(tmp_path, monkeypatch, nodes, logged=None, fmt=None, entity=""):
     world = Wide(tmp_path)
+    if entity:
+        recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+        recipe.write_text(recipe.read_text() + entity)
+        bump(recipe)
+        clear_data_analysis_recipe_cache()
     kwargs = audit_kwargs(world, nodes, in_audit=True)
     kwargs["home_state"].get()["session_id"] = SESSION
     if logged is not None:
@@ -125,14 +136,24 @@ def test_the_readme_the_report_and_the_steps_file_name_every_step_with_its_count
     kept = _written("T1:T", "keep group A")
     members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})])
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
-    assert "T1: T" in readme and "why: keep group A" in readme and "rows removed: 28" in readme and "samples removed: 0 (by the column sample_id)" in readme
+    assert "T1: T" in readme and "why: keep group A" in readme and "rows removed: 28" in readme and "entities removed: 0 (by the column sample_id)" in readme
     assert "plots affected: p" in readme and "date: 2026-12-14" in readme, "MUTATION S2: a README line without the counts fails here"
-    assert "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |" in report, "MUTATION S3"
+    assert "| Step | What | Where | Why | Rows removed | Entities removed | Plots affected | Date |" in report, "MUTATION S3"
     row = next(line for line in report.splitlines() if line.startswith("| 1 |"))
     assert "T1: T" in row and "keep group A" in row and "| 28 |" in row and "0 (by the column sample_id)" in row and "| p |" in row and "2026-12-14" in row
     [entry] = yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]
     assert entry["written_at"] == "T1:T" and entry["reason"] == "keep group A" and entry["rows_removed"] == 28 and entry["samples_removed"] == 0
     assert entry["plots_built_from_it"] == ["p"] and entry["date"] == "2026-12-14" and entry["what"]
+
+
+def test_the_report_and_the_readme_count_in_the_word_of_the_recipe(tmp_path, monkeypatch):
+    kept = _written("T1:T", "keep group A")
+    members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})],
+                         entity="\nentity:\n  noun: farm\n  plural: farms\n  population: T\n")
+    readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
+    assert "farms removed: 0 (by the column sample_id)" in readme and "| Rows removed | Farms removed |" in report
+    for text in (readme, report):
+        assert not WORD.search(text), [line for line in text.splitlines() if WORD.search(line)]
 
 
 def test_a_step_with_no_log_record_says_why_samples_are_not_given(tmp_path, monkeypatch):
@@ -170,24 +191,24 @@ def test_the_report_with_the_steps_table_renders_in_html_word_and_pdf(tmp_path, 
     for form in forms:
         result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", form], cwd=work, encoding="utf-8", timeout=600)
         assert (work / f"report.{form}").exists(), (form, result.stderr[-1500:])
-    assert "Samples removed" in (work / "report.html").read_text(encoding="utf-8")
+    assert "Entities removed" in (work / "report.html").read_text(encoding="utf-8")
 
 
 def test_a_remeasured_step_gives_both_counts_of_the_new_data_and_never_the_old_samples():
     """D-1338: after a metadata update the rows AND the distinct samples are the ones measured again (`remeasured`); the count of the day the step was added is not used and carries no note."""
     logged = _logged({"column": "sample_id", "ids": ["S1", "S2", "S3"], "distinct": 3, "why": ""})
     again = {"rows_before": 50, "rows_after": 20, "metadata_version": "v2", "samples_removed": 1, "samples_note": "by the column sample_id"}
-    [fact] = step_facts([{**_record(rows=(40, 12)), "remeasured": again}], logged)
+    [fact] = step_facts([{**_record(rows=(40, 12)), "remeasured": again}], logged, SAMPLE)
     assert fact["rows_removed"] == 30, "the new rows, not 28 of the old measure"
     assert fact["samples_removed"] == 1, "the new samples, not the 3 of the step_added record (MUTATION R1: read the log)"
     assert samples_removed_words(fact) == "1 (by the column sample_id)" and "before the metadata update" not in samples_removed_words(fact)
-    [zero] = step_facts([{**_record(rows=(40, 12)), "remeasured": {**again, "samples_removed": 0}}], logged)
+    [zero] = step_facts([{**_record(rows=(40, 12)), "remeasured": {**again, "samples_removed": 0}}], logged, SAMPLE)
     assert zero["samples_removed"] == 0, "a re-measure that removes no sample says 0, not the old 3"
-    [no_column] = step_facts([{**_record(rows=(40, 12)), "remeasured": {**again, "samples_removed": None, "samples_note": "not given: no entity id column at this place"}}], logged)
+    [no_column] = step_facts([{**_record(rows=(40, 12)), "remeasured": {**again, "samples_removed": None, "samples_note": "not given: no entity id column at this place"}}], logged, SAMPLE)
     assert no_column["samples_removed"] is None and "no entity id column" in samples_removed_words(no_column)
-    [old] = step_facts([{**_record(rows=(40, 12)), "remeasured": {"rows_before": 50, "rows_after": 20}}], logged)
-    assert old["samples_removed"] is None and old["samples_note"] == NOT_REMEASURED_NOTE, "a re-measure with no samples is never filled from the old log"
-    [plain] = step_facts([_record(rows=(40, 12))], logged)
+    [old] = step_facts([{**_record(rows=(40, 12)), "remeasured": {"rows_before": 50, "rows_after": 20}}], logged, SAMPLE)
+    assert old["samples_removed"] is None and old["samples_note"] == NOT_REMEASURED_NOTE.format(plural="samples"), "a re-measure with no samples is never filled from the old log"
+    [plain] = step_facts([_record(rows=(40, 12))], logged, SAMPLE)
     assert plain["samples_removed"] == 3 and "before the metadata update" not in samples_removed_words(plain)
-    [drop] = step_facts([{**_record(action="drop_column", params={"column": "w"}, rows=(40, 40)), "remeasured": {"rows_before": 50, "rows_after": 50}}], [])
+    [drop] = step_facts([{**_record(action="drop_column", params={"column": "w"}, rows=(40, 40)), "remeasured": {"rows_before": 50, "rows_after": 50}}], [], SAMPLE)
     assert drop["samples_removed"] == 0 and "a column drop removes no row" in samples_removed_words(drop)

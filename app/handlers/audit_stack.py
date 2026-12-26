@@ -36,6 +36,7 @@ from app.modules.audit_add import decisions, note_line, removal_notice, several_
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
 from app.modules.place_samples import samples_line, samples_title
+from utils.entity_words import entity_words
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
 from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, recipe_part, section, warning
@@ -382,6 +383,10 @@ def define_server(input, output, session, *,
         committed_here = list(committed_here) + [n for n in orphans if n not in committed_here]
         all_nodes = sorted(committed_here, key=lambda n: sort_key(n.get("created_at", "")))
 
+        def _entity():
+            """The word for what is counted, of the recipe as it runs (item 643)."""
+            return entity_words(active_cfg().raw_config)
+
         def _samples():
             """The counts of samples before and after for the table shown (D-1650), or None: no table shown, no entity id column, or the tables cannot be read (the fault is told, never a made-up number)."""
             if not table_place or not open_recipe or not open_recipe.get("samples"):
@@ -389,7 +394,7 @@ def define_server(input, output, session, *,
             try:
                 return open_recipe["samples"](table_place)
             except Exception as exc:
-                _reader_fault(exc, "audit_stack.samples", "the count of samples at the table shown is not given", TOLD_BY_THE_TABLE)
+                _reader_fault(exc, "audit_stack.samples", f"the count of {_entity().plural} at the table shown is not given", TOLD_BY_THE_TABLE)
                 return None
 
         def _figure(figure):
@@ -442,9 +447,16 @@ def define_server(input, output, session, *,
             folds.draw_samples("\n".join([line for b in note.blocks for line in b.text()] + [note.lookalikes]) if note else "")
             if counts is None and note is None:
                 return ui.span()
-            count_line = ui.div(samples_line(counts), class_="spv-text-sm spv-audit-samples", role="status", title=samples_title(counts)) if counts is not None else ui.span()
-            return section(folds, SAMPLES, "Samples", count_line, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
-                           warnings=[warning(w) for w in note.warnings] if note else [], tooltip=samples_title(counts) if counts is not None else None)
+            entity = _entity()
+            shown, words = entity.short(), []
+            if shown != entity:
+                words.append(f"{entity.noun} / {entity.plural}")      # a cut word is given whole on hover
+            if counts is not None:
+                words.append(samples_title(counts, entity))
+            tooltip = "; ".join(words) or None
+            count_line = ui.div(samples_line(counts, shown), class_="spv-text-sm spv-audit-samples", role="status", title=tooltip) if counts is not None else ui.span()
+            return section(folds, SAMPLES, shown.title(), count_line, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
+                           warnings=[warning(w) for w in note.warnings] if note else [], tooltip=tooltip)
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.

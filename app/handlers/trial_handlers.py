@@ -57,6 +57,7 @@ from typing import Callable, Optional
 from shiny import reactive, render, ui
 
 from app.modules.metadata_update import stamp as stamp_measured
+from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
 
 from app.modules.frame_widths import HOME as HOME_SPACE
@@ -713,7 +714,8 @@ def define_trial_server(input, output, session, *,
         except Exception as exc:
             _reader_fault(exc, "trial.trial_panel_ui", "the lines of who reads a place are missing in the trial panel")
             graph_now = None                      # the recipe cannot be drawn: the lines of who reads a place are left out (the engine's own error shows)
-        model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes)
+        model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes,
+                            entity=entity_words(recipe_raw() if recipe_raw is not None else {}).short())
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note"), ui.div(PLACE_WARNING, class_="spv-trial-note")]
         if record.reach_line:
             body.append(ui.div(record.reach_line, class_="spv-trial-reach-line", role="note"))

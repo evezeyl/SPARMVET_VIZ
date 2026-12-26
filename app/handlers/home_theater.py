@@ -64,6 +64,7 @@ from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
+from utils.entity_words import entity_words
 from utils.error_notice import notice
 from utils import recipe_tiers
 from app.modules.recipe_banner import recipe_banner_title
@@ -812,7 +813,7 @@ def define_server(input, output, session, *,
                 return lineage.node(node_id).shown
             return plot_id
 
-        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here)
+        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here, entity=entity_words(raw).short())
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.

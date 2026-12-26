@@ -41,6 +41,7 @@ import polars as pl
 import yaml
 
 from utils import action_names, recipe_tiers, step_effects
+from utils.entity_words import entity_words
 from utils.action_names import TIER1_ONLY
 from utils.plot_settings import setting_advices
 from utils.scale_labels import label_list_refusal
@@ -692,7 +693,7 @@ class _Check:
             self.add("S05", f"{path}.type", f"source type {source.get('type')!r} is not built", "write one of " + ", ".join(types))
 
     def entity_key_type(self, definition: Any, path: str, table: str, slug: str) -> None:
-        """E03 (D-0225, D-0067): the declared entity key (the sample id) is a String or a Categorical, never another type.
+        """E03 (D-0225, D-0067): the declared entity key is a String or a Categorical, never another type.
 
         A number as an id loses leading zeros and makes 001, 1 and 1.0 one sample; a date, a time or a Boolean read from a name changes or
         loses it; and each gives join and type problems.
@@ -703,11 +704,12 @@ class _Check:
             return
         declared = _declared_dtype(definition)
         if declared is not None and declared.base_type() not in (pl.String, pl.Categorical):
-            kind = ("a number. A number as an id loses leading zeros, makes 001, 1 and 1.0 one sample, and gives join and type problems."
+            entity = entity_words(self.raw).noun
+            kind = (f"a number. A number as an id loses leading zeros, makes 001, 1 and 1.0 one {entity}, and gives join and type problems."
                     if declared.is_numeric() else
-                    "not a text type. A sample id is a name: as another type it can be changed on reading, and it gives join and type problems.")
+                    "not a text type. The id is a name: as another type it can be changed on reading, and it gives join and type problems.")
             self.add("E03", path,
-                     f"The sample id {slug!r} of the table {table!r} is declared {declared.base_type()}, {kind}",
+                     f"The {entity} id {slug!r} of the table {table!r} is declared {declared.base_type()}, {kind}",
                      f"Suggestion: declare it as String (or Categorical) in input_fields of {table!r}.")
 
     def missing_values(self, mapping: dict, path: str, *, required: bool) -> None:
@@ -1623,7 +1625,7 @@ class _Check:
                     if declared is not None and declared in (pl.Float32, pl.Float64):
                         self.add("J13", where,
                                  f"The join key {column!r} is declared {declared} in {name!r}. Identifiers written differently "
-                                 "(for example 001, 1 and 1.0) become the same number, leading zeros are lost, and the join merges different samples without a message.",
+                                 "(for example 001, 1 and 1.0) become the same number, leading zeros are lost, and the join merges different ids without a message.",
                                  f"Suggestion: declare the key as a text type in input_fields of {name!r} (for example String or Categorical, as for other identifiers).",
                                  "A")
                         break

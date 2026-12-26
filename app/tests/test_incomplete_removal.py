@@ -22,6 +22,7 @@ from dataclasses import replace
 import polars as pl
 import pytest
 
+from utils.entity_words import EntityWords
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -35,6 +36,9 @@ from app.tests.test_audit_view import RECIPE_ID, World
 
 IDS = ["S1", "S2", "S3"]
 END = "No checked figure holds rows this step removes"
+
+
+SAMPLE = EntityWords("sample", "samples")      # these recipes count samples; the app takes the word from the recipe (`utils.entity_words`)
 
 
 def _full(note):
@@ -119,7 +123,7 @@ class Sim:
 
 
 def _note(conditions):
-    return note_of(conditions, None, lambda p: p, lambda p: p)
+    return note_of(conditions, None, lambda p: p, lambda p: p, entity=SAMPLE)
 
 
 def _held(condition):
@@ -546,7 +550,7 @@ def test_each_group_of_figures_not_checked_says_its_reason_once_and_names_its_fi
     look = tuple(NotChecked(f"L{i}", NOT_FOLLOWED, "val") for i in range(5))
     other = (NotChecked("B", NOT_READ), NotChecked("C", OVER_FIGURES), NotChecked("D", OVER_FIGURES), NotChecked("F", NOT_FIT))
     item = replace(_not_judged(*look, *other), counted=("K1", "K2", "K3"), unknown=("U",), totals_clean=("Q1", "Q2"))
-    note = note_of([item], None, lambda p: f"name {p}", str)
+    note = note_of([item], None, lambda p: f"name {p}", str, entity=SAMPLE)
     parts = note.blocks[0].parts
     assert parts[0].head == "Removed row still in 1 figure" and parts[0].lines == (RIGHT_SENTENCE,)
     assert parts[1].head == "The removed rows may still be counted in 3 figures" and parts[1].more == 3 - FIGURES_NAMED
@@ -602,16 +606,16 @@ def test_two_figures_with_the_same_name_stay_apart_by_their_names_and_ids():
     names = shown_names(recipe)
     sim = Sim(recipe)
     got = sim.check([_step(column="val", value=("a",), place="T1:S")], figure=lambda p: sim.s.lazy())
-    part = note_of(got, None, lambda p: shown_name(names, PLOT, p), str).blocks[0].parts[-1]
+    part = note_of(got, None, lambda p: shown_name(names, PLOT, p), str, entity=SAMPLE).blocks[0].parts[-1]
     assert [f.plot for f in part.figures] == ["Pz", "Py"] and len({f.name for f in part.figures}) == 2
 
 
 def test_on_a_table_with_no_step_the_words_speak_of_no_step_there():
     held = Sim().check([_step()])
-    text = _text(note_of(held, None, str, str, here=False))
+    text = _text(note_of(held, None, str, str, here=False, entity=SAMPLE))
     assert text.startswith("Removed sample still in 2 figures") and "this step" not in text and "removed here" not in text
     clean = Sim().check([_step(), _step(node_id="b", place="T1:S"), _step(node_id="c", place="T1:E")])
-    assert _lines(note_of(clean, None, str, str, here=False)) == [("No checked figure holds rows your step removes.",)]
+    assert _lines(note_of(clean, None, str, str, here=False, entity=SAMPLE)) == [("No checked figure holds rows your step removes.",)]
 
 
 def test_the_shared_end_line_keeps_the_number_that_cannot_be_checked():
@@ -682,7 +686,7 @@ def test_on_the_demo_the_note_says_a_figure_holds_rows_exactly_when_it_does(demo
         assert {n.plot for n in got.not_checked if n.same_name} == UNLINKED - {"qa_aggregated_no_key"}
         assert cannot | set(totals) == without | UNLINKED and not cannot & set(totals) and len(totals) == len(set(totals))
         assert got.clean == len(graph.plots()) - len(cannot) - len(totals) - len(really)
-        text = _text(note_of([got], None, str, str))
+        text = _text(note_of([got], None, str, str, entity=SAMPLE))
         assert (END in text) == (not really and not got.counted)
         if not really and not got.counted:
             break
@@ -930,7 +934,7 @@ def test_a_value_made_before_the_recipes_own_filter_on_a_side_that_is_joined_lat
 def test_one_sample_or_several_follows_the_samples_and_not_the_figures():
     def head(*holds):
         item = Condition("d1", "w", "sample_id", holds=holds, short="w", on_id=True)
-        return note_of([item], None, str, str).warnings[0]
+        return note_of([item], None, str, str, entity=SAMPLE).warnings[0]
 
     one_figure_two_samples = head(FigureRows("Ps", "sample_id", 2, 2, 0, ("S1", "S2")))
     two_figures_one_sample = head(FigureRows("Ps", "sample_id", 1, 1, 0, ("S1",)), FigureRows("Pe", "sample_id", 3, 1, 0, ("S1",)))

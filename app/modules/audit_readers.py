@@ -20,6 +20,7 @@ import ast
 import re
 from typing import Callable, Iterable, List, Tuple
 
+from utils.entity_words import EntityWords
 from utils import action_names
 from utils.recipe_graph import RecipeGraph
 from utils.recipe_tiers import NAMED_KINDS
@@ -205,7 +206,7 @@ def worked_out_over_rows(graph: RecipeGraph, place: str) -> bool:
     return not all(row_by_row(s) for s in _steps_up_to(graph, place))
 
 
-def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[[str], str], kind_is_filter: bool = True) -> Tuple[str, ...]:
+def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[[str], str], kind_is_filter: bool = True, entity: EntityWords = EntityWords()) -> Tuple[str, ...]:
     """One block of plain lines for each place: who reads it (plots), what joins do not read, and the two pitfalls of a place that is already deduplicated or aggregated. A place the graph
     does not have is skipped (the engine's own error says so). `name_of(node id)` writes a place or a plot (`P:<id>`) as the lineage panel does."""
     lines: List[str] = []
@@ -237,7 +238,7 @@ def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[
             lines.append(f"{shown}: this place already keeps one row for each combination the earlier step named (it removes duplicate rows). A filter on a column that differs between the rows "
                          "that were removed acts only on the row that was kept.")
         if kind_is_filter and any(s.get("action") in AGGREGATING_ACTIONS for s in steps):
-            lines.append(f"{shown}: this place comes after an aggregation. Numbers already computed (counts, intervals, labels) are not computed again by a step here. To remove samples, use an earlier place; "
+            lines.append(f"{shown}: this place comes after an aggregation. Numbers already computed (counts, intervals, labels) are not computed again by a step here. To remove {entity.plural}, use an earlier place; "
                          "to remove a whole group from the figure, a place just before the plot is right.")
         if kind_is_filter and any(computes_over_rows(s) for s in steps):
             lines.append(f"{shown}: {OVER_ROWS_SENTENCE}")

@@ -1,6 +1,7 @@
 """The samples line of the right panel (D-1650): samples are different ids, not rows; no id column gives no count; nothing is invented."""
 import polars as pl
 
+from utils.entity_words import EntityWords
 from app.modules.place_samples import SampleCounts, sample_counts, samples_line
 
 
@@ -21,7 +22,7 @@ def test_removed_samples_counted_not_rows():
     after = _lf(["a", "c"])      # b lost all rows; one row of a is gone but a stays
     got = sample_counts(before, after, ["sample_id"])
     assert (got.before, got.after) == (3, 2)
-    assert samples_line(got) == "samples: 3 before, 2 after"
+    assert samples_line(got, EntityWords("sample", "samples")) == "samples: 3 before, 2 after"
 
 
 def test_rows_removed_but_no_sample_removed():

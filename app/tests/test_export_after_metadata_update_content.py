@@ -150,7 +150,7 @@ def test_audit_steps_yaml_lists_the_step_measured_again_with_the_samples_counted
 def test_readme_and_report_show_the_current_counts_and_no_stale_note(bundle):
     readme = bundle.members["README.txt"].decode("utf-8")
     report = bundle.members["report.qmd"].decode("utf-8")
-    assert "rows removed: 1 -- samples removed: 1 (by the column sample_id)" in readme, readme
+    assert "rows removed: 1 -- entities removed: 1 (by the column sample_id)" in readme, readme
     assert "| 1 | 1 (by the column sample_id) |" in report, "the report row: rows removed 1, samples removed 1"
     for text in (readme, report):
         assert "before the metadata update" not in text and "samples were not" not in text
