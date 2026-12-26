@@ -70,6 +70,7 @@ from utils import recipe_tiers
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
+from app.modules.figure_notes import figure_notes, notes_block, plot_entry_of
 from app.shared.build import inputs_changed_during_build_notice
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
@@ -1569,6 +1570,18 @@ def define_server(input, output, session, *,
             words = "no steps yet" if n == 0 else ("after 1 step" if n == 1 else f"after {n} steps")
             return ui.tags.div(f"Audited ({words})", class_="badge mb-1 spv-text-xs", style="background:#ffc107; color:#212529;")
 
+        @output(id=f"plot_notes_{_bid(p_id)}")
+        @render.ui
+        def _plot_notes_ui():
+            """The caption and remarks of this figure (D-1948): its own output, so that drawing the figure again never takes them away. They stay when the figure is refused (D-2027)."""
+            raw = active_cfg().raw_config
+            entry = plot_entry_of(raw, p_id)
+            return notes_block(figure_notes(entry), label=plot_tab_label(p_id, entry), trial=_in_audit() and _trial_reaches(p_id))
+
+        def _figure(plot_output):
+            """The picture, tied to its caption and remarks for a screen reader."""
+            return ui.div(plot_output, role="figure", aria_describedby=f"plot_notes_{_bid(p_id)}")
+
         @output(id=f"plot_cell_{_bid(p_id)}")
         @render.ui
         def _plot_cell_ui():
@@ -1596,15 +1609,15 @@ def define_server(input, output, session, *,
                 content = ui.div(ui.output_ui(f"plot_seed_{_bid(p_id)}"), ui.layout_columns(
                     ui.div(
                         ui.output_ui(f"plot_cmp_left_label_{_bid(p_id)}"),
-                        ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px"),
+                        _figure(ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px")),
                     ),
                     ui.div(
                         ui.output_ui(f"plot_cmp_label_{_bid(p_id)}"),
-                        ui.output_plot(f"plot_group_{_bid(p_id)}", height="440px"),
+                        _figure(ui.output_plot(f"plot_group_{_bid(p_id)}", height="440px")),
                     ),
                     col_widths=[6, 6],
                     class_="spv-compare-panes",
-                ))
+                ), ui.output_ui(f"plot_notes_{_bid(p_id)}"))
             else:
                 content = ui.div(
                     ui.div(
@@ -1613,7 +1626,8 @@ def define_server(input, output, session, *,
                         class_="d-flex justify-content-between align-items-start",
                     ),
                     ui.output_ui(f"plot_seed_{_bid(p_id)}"),
-                    ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px"),
+                    _figure(ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px")),
+                    ui.output_ui(f"plot_notes_{_bid(p_id)}"),
                 )
 
             return ui.accordion(
