@@ -240,11 +240,16 @@ def trial_lines(facts: Sequence[FigureFacts], no_value: Sequence[Tuple[str, int]
 
 
 def heading_warning(facts: Sequence[FigureFacts], entity: EntityWords) -> Optional[str]:
-    """The warning on the closed "Samples" box: how many ids the figures no longer count, in how many figures; no number when the figures lose different ones. None when no figure lost an id."""
+    """The warning on the closed "Samples" box: how many ids the figures no longer count, in how many figures (no number of ids when the figures lose different ones), and for how many figures that
+    cannot be told. None only when every figure was read and none lost an id."""
+    def figures(number: int) -> str:
+        return f"{number} figure{'' if number == 1 else 's'}"
     lost = [f for f in facts if f.gone]
-    if not lost:
-        return None
-    figures = f"{len(lost)} figure{'s' if len(lost) != 1 else ''}"
-    if len({f.gone for f in lost}) > 1:
-        return f"{entity.plural} no longer counted in {figures}"
-    return f"{entity.counted(len(lost[0].gone))} no longer counted in {figures}"
+    unknown = sum(1 for f in facts if f.why)
+    parts = []
+    if lost:
+        what = entity.plural if len({f.gone for f in lost}) > 1 else entity.counted(len(lost[0].gone))
+        parts.append(f"{what} no longer counted in {figures(len(lost))}")
+    if unknown:
+        parts.append(f"cannot tell for {figures(unknown)}")
+    return "; ".join(parts) or None

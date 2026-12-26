@@ -451,7 +451,7 @@ def define_server(input, output, session, *,
                 return [], None
             facts, why = open_recipe["removal"]()
             if facts is None:
-                return [ui.div(f"The app could not work out what the audit steps take away from the figures: {why}", class_="spv-trial-removal", role="note")], None
+                return [ui.div(f"The app could not work out what the audit steps take away from the figures: {why}", class_="spv-trial-removal", role="note")], "cannot tell what the figures no longer count"
 
             names = display_names.shown_names(active_cfg().raw_config)
             name = lambda node: display_names.shown_name(names, display_names.PLOT, node[2:])      # noqa: E731
