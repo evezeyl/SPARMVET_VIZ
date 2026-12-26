@@ -35,6 +35,8 @@ Status as of the coordinator's note of 2026-12-26.
 - [ ] **KEEP-COLOURS-690** `[sonnet/medium]` (690): the audited figure keeps the colours of the original; the legend shows the categories present. In work on task/palettes. Brief `tmpAI/briefs/keep_colours_690.md`.
 - [ ] **COORDINATOR-USAGE-691** `[sonnet/medium]` (691): measure where the coordinator's usage goes; no guard patch before. In work (task/usage-check; report `tmpAI/reports/usage_691.md`).
 - [ ] **GUIDE-LAYERS-692** `[sonnet/high]` (692 to 694): a recipe guide in two layers, 'Do not do' right after the question, what was tried in the details. In work on task/guide-layers. Brief `tmpAI/briefs/guide_two_layers_693.md`.
+- [ ] **EXPORT-NO-DATA-GUIDE-696** `[sonnet/medium]` (696): the export for HOME allows leaving the data out only after a complete run with example data, and the guide of such an export says that the data are left out. With BLUEPRINT-COMPLETE-RUN-668 and BLUEPRINT-SESSIONS.
+- [ ] **IMPORT-REFUSE-OR-SHOW-698** `[sonnet/medium]` (698): check the built import against the sentence of D-2112 (refuse what is broken or would differ from the recipe, show the rest, ask no confirmation); correct what differs, with tests. Not checked yet.
 
 ## Added 2026-12-26 (items 642 to 684, ledger D-2056 to D-2098; and findings)
 
