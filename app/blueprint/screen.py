@@ -1643,6 +1643,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                              class_="form-control spv-bp-typesel", onchange=script, **{"aria-label": f"Scale of {name}", "title": hint})
 
     # --- fields of a table (design 2.5)
+    def _field_path(sel: Selection, name: str) -> tuple:
+        return sel.path + ("input_fields", name)
+
+    def on_that_field(m: ScreenModel, sel: Selection, name: str, write) -> None:
+        """A control of a row of the list of fields writes only while the field is as the row showed it."""
+        unchanged = panels.guard(m, sel, f"row:{name}", lambda: [_field_path(sel, name)])
+
+        def run(both: bool) -> Any:
+            return write(both) if unchanged() else Refused(CHANGED_MEANWHILE)
+        finish(run(False), run)
+
     def fields_panel(m: ScreenModel, sel: Selection):
         rows = m.fields_of(sel)
         out: List[Any] = [ui.h5(sel.label)]
@@ -1654,6 +1665,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         body = []
         for r in rows:
             k = _key(r["name"])
+            panels.remember(m, sel, f"row:{r['name']}", [_field_path(sel, r["name"])])
             uses, places, complete = used_lists.column_count(m, sel, r["name"])
             used = used_lists.counted(uses, places) + ("" if complete else " or more")
             body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else ""), ui.br(),
@@ -1692,7 +1704,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         act = input.field_act()
         name = act["name"]
-        finish(m.delete_field(sel, name), lambda both: m.delete_field(sel, name, change_shared=both))
+        on_that_field(m, sel, name, lambda both: m.delete_field(sel, name, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.type_change)
@@ -1703,7 +1715,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         act = input.type_change()
         name, value = act["name"], act["value"]
-        finish(m.set_field_type(sel, name, value), lambda both: m.set_field_type(sel, name, value, change_shared=both))
+        on_that_field(m, sel, name, lambda both: m.set_field_type(sel, name, value, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.format_change)
@@ -1714,7 +1726,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         act = input.format_change()
         name, value = act["name"], act["value"]
-        finish(m.set_field_format(sel, name, value), lambda both: m.set_field_format(sel, name, value, change_shared=both))
+        on_that_field(m, sel, name, lambda both: m.set_field_format(sel, name, value, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.scale_change)
@@ -1725,7 +1737,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         act = input.scale_change()
         name, value = act["name"], act["value"]
-        finish(m.set_field_scale(sel, name, value), lambda both: m.set_field_scale(sel, name, value, change_shared=both))
+        on_that_field(m, sel, name, lambda both: m.set_field_scale(sel, name, value, change_shared=both))
 
     @reactive.effect
     @reactive.event(input.table_file)
@@ -1750,6 +1762,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if sel.element is None:
             return ui.div(*out, ui.div("Choose a part of a table, a join or a plot.", class_="spv-bp-note"))
         part = m.keys_part(sel)
+        panels.remember(m, sel, part.ident, [row.path for row in part.rows])
         if sel.holder == "named_t2":
             out.append(ui.div(ui.strong("from: "), str(m.element_form(sel).field("from").value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
         for row in part.rows:
@@ -1779,10 +1792,17 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         sel = sel_of(m) if m else None
         if m is None or sel is None:
             return
+        unchanged = panels.guard(m, sel, "keys", lambda: [row.path for row in m.keys_part(sel).rows])
+        if not unchanged():
+            panels.refuse()
+            return
         part = m.keys_part(sel)
         got = {row.name: val(f"ef_{row.name}", MISSING) for row in part.rows if row.control is not None}
         got = {name: value for name, value in got.items() if value is not MISSING}
-        finish(m.save_part(part, got), lambda both: m.save_part(part, got, change_shared=both), done=("elem",))
+
+        def save(both: bool) -> Any:
+            return m.save_part(part, got, change_shared=both) if unchanged() else Refused(CHANGED_MEANWHILE)
+        finish(save(False), save, done=("elem",))
 
     panels = FormPanels(input, ns, current=current, sel_of=sel_of, val=val, finish=finish, say=say, changed=changed, box=box, typed=typed)
     panels.register()

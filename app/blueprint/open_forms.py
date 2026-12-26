@@ -1,12 +1,12 @@
-"""Which element an open form of BLUEPRINT belongs to, when the element has no name: a step of a tier, a layer of a plot. No Shiny.
+"""What an open form of BLUEPRINT was drawn from, so that it never writes over what another writer changed since. No Shiny.
 
-Such an element is known by its number, and any writer (Undo, Up, Down, Delete, the Claude helper, the recipe text, another window, a shared file) can put another
+An element with no name (a step of a tier, a layer of a plot; `Held`) is known by its number, and any writer (Undo, Up, Down, Delete, the Claude helper, the recipe text, another window, a shared file) can put another
 element at that number. So an open form remembers the element itself as it was when the form was opened, and writes only where that element still is.
 
 # @deps
-# provides: class:Held, function:mark
+# provides: class:Held, class:Drawn, function:mark, function:is_there
 # consumes: —
-# consumed_by: app/blueprint/screen.py, app/blueprint/form_panels.py, app/tests/test_blueprint_open_forms.py
+# consumed_by: app/blueprint/screen.py, app/blueprint/form_panels.py, app/tests/test_blueprint_open_forms.py, app/tests/test_blueprint_two_windows_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 2.2)
 # @end_deps
 """
@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Any, Optional, Sequence
+from typing import Any, Optional, Sequence, Tuple
 
 CHANGED_MEANWHILE = "What you clicked was changed or moved meanwhile. Nothing was changed; it is shown again as it is now."
 
@@ -52,4 +52,31 @@ class Held:
         return places[self.rank] if len(places) == self.alike else None
 
 
-__all__ = ["CHANGED_MEANWHILE", "Held", "mark"]
+def _value_at(raw: Any, path: Sequence[Any]) -> list:
+    """[True, the value written at `path`], or [False] when nothing is written there (not the same as an empty value)."""
+    value = raw
+    for part in path:
+        try:
+            value = value[part]
+        except (KeyError, IndexError, TypeError):
+            return [False]
+    return [True, value]
+
+
+def is_there(raw: Any, path: Sequence[Any]) -> bool:
+    return _value_at(raw, path)[0]
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """The boxes of a table, a field or a plot as they were drawn: the places of the recipe they write, and the `mark` of what was written there."""
+
+    paths: Tuple[Tuple[Any, ...], ...]
+    mark: str
+
+    @classmethod
+    def of(cls, raw: Any, paths: Sequence[Sequence[Any]]) -> "Drawn":
+        return cls(tuple(tuple(path) for path in paths), mark([_value_at(raw, path) for path in paths]))
+
+
+__all__ = ["CHANGED_MEANWHILE", "Drawn", "Held", "is_there", "mark"]
