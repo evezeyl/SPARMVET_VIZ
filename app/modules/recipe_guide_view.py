@@ -18,13 +18,14 @@ Every sentence here is PROVISIONAL. No Shiny.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Tuple
 
 from app.modules import recipe_copy
+from app.modules.session_register import EVENT_IMPORTED
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
-from app.shared.guide_page import NO_GUIDE, WHY_A_GUIDE, GuideView, read_page
+from app.shared.guide_page import NO_GUIDE, WHY_A_GUIDE, GuideView, NewerGuide, read_page
 from utils import recipe_guide
 
 
@@ -76,11 +77,40 @@ def _copy_in_use(orchestrator, recipe_id: str):
     return run, copy
 
 
-def page_view(orchestrator, recipe_id: str) -> GuideView:
-    """The guide page of the recipe chosen in HOME (`_copy_in_use`)."""
+def _which_word(run, session_manager) -> str:
+    """"newer" for a guide that changed after a session made here was begun, "different" when the app cannot know which of the two is newer: a session that came in from a zip or a bundle, a
+    guide changed inside the session's folder, or a register that cannot be read."""
+    if session_manager is None or recipe_copy.guide_changed_in_session(run):
+        return "different"
+    try:
+        register = session_manager.read_register(run.session_id) or {}
+    except Exception:      # noqa: BLE001 - the register is told about where it is read; this word only gets weaker
+        return "different"
+    return "different" if any(e.get("kind") == EVENT_IMPORTED for e in register.get("events") or []) else "newer"
+
+
+def _other_guide(orchestrator, recipe_id: str, run, raw: Any, session_manager):
+    """`(word, NewerGuide or None)` when the recipe has another guide now than the session of `run` keeps (item 636), else None. A session that keeps no guide already shows the recipe's guide
+    of now on its page, so there is no second text for it."""
+    now = recipe_copy.newer_guide(run, recipe_copy.template_file(orchestrator, recipe_id))
+    if now is None:
+        return None
+    word = _which_word(run, session_manager)
+    if run.guide is None:
+        return word, None
+    named, runs = recipe_guide.guide_version(now.text), recipe_guide.version_of(raw)
+    version_line = f"Written for recipe version {named}. This session runs {f'version {runs}' if runs else 'a recipe that names no version'}." if named and named != runs else ""
+    note = f"The recipe has a {word} guide than the one this session keeps. The session stays as it is: its own guide is shown on this page, and an export holds its own guide. The other one is at the end of the page."
+    return word, NewerGuide(note, version_line, now.text, now.problem)
+
+
+def page_view(orchestrator, recipe_id: str, session_manager=None) -> GuideView:
+    """The guide page of the recipe chosen in HOME (`_copy_in_use`). Where the recipe has another guide now than the session keeps, the page says so and holds it to read (item 636)."""
     try:
         run, copy = _copy_in_use(orchestrator, recipe_id)
-        return guide_view(orchestrator, recipe_id, run, copy.raw)
+        view = guide_view(orchestrator, recipe_id, run, copy.raw)
+        other = _other_guide(orchestrator, recipe_id, run, copy.raw, session_manager)
+        return view if other is None else replace(view, newer_word=other[0], newer=other[1])
     except RECIPE_CANNOT_OPEN:      # the button opens this page from an effect: an error here would end the user's session
         return GuideView(recipe_id, recipe_guide.guide_name(recipe_id), notices=(RECIPE_NOT_OPEN,))
 
@@ -122,10 +152,12 @@ def recipe_shown(orchestrator, recipe_id: str) -> RecipeShown:
     return RecipeShown(recipe_id, text, tuple(told))
 
 
-def status_line(view: GuideView) -> str:
-    """The one short line under the button, so that the user knows without opening the page that there is no guide or that there is something to read first; "" when there is nothing to say."""
+def status_line(view: GuideView, *, tell_newer: bool = True) -> str:
+    """The one short line under the button, so that the user knows without opening the page that there is no guide or that there is something to read first; "" when there is nothing to say.
+    `tell_newer`: False while HOME's notice of a changed recipe stands, which says it (item 636: never two notices that say nearly the same)."""
+    lines = [f"The recipe has a {view.newer_word} guide. Press ?Recipe guide to read it."] if view.newer_word and tell_newer else []
     if view.missing:
-        return "This recipe has no guide: its author wrote no overall explanation of it."
-    if not view.notices:
-        return ""
-    return "There is 1 note about this guide." if len(view.notices) == 1 else f"There are {len(view.notices)} notes about this guide."
+        lines.append("This recipe has no guide: its author wrote no overall explanation of it.")
+    elif view.notices:
+        lines.append("There is 1 note about this guide." if len(view.notices) == 1 else f"There are {len(view.notices)} notes about this guide.")
+    return " ".join(lines)

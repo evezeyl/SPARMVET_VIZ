@@ -86,6 +86,7 @@ A filter you add comes after everything the recipe already did. The guide of the
 - "No justification given" in a guide means that the recipe gives no reason for that choice. Ask its author before you rely on it.
 - A picture that the guide names by a web address is shown as a link. The app does not load it.
 - A session keeps the guide the recipe had when the session was made. An older session that has none shows the guide of today and says so.
+- When the recipe's guide has changed since, the line under the button says "The recipe has a newer guide". The page still shows the session's own guide; **Read the other guide** below it opens the new one, for reading only. It says which recipe version it was written for when that is another one than your session runs. For a session you imported, the app says "different", because it cannot know which of the two is newer. An export holds the session's own guide. When the recipe itself changed too, the notice about the changed template says both. A guide that differs only in its line ends counts as the same guide.
 
 The words on the screen may still change.
 

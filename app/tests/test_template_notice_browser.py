@@ -155,13 +155,13 @@ def test_start_a_new_session_cancel_changes_nothing_and_yes_replaces_the_session
         _wait_shiny(page, 60_000)
         assert sm.read_register(sid) is not None and (sm.root / sid / sr.REGISTER_FILE).read_bytes() == bytes_before, "the old session stays, unchanged (Eve, 2026-12-06, option a)"
         # the view left the old session; the browser tests answer the example-data question themselves (`example_data_page.auto_continue`), so the data the user "chose" is the SAME
-        # example files. D-1062: a session is one template content plus one set of main data, so this is a NEW session on the template as it is now, and the old session is never found for it
+        # example files. Item 633: "Start a new session" makes an EMPTY session also when one of the template as it is now already holds these data (the one the first step above made): a third one
         expect(page.locator("#home_template_notice")).to_have_count(0, timeout=60_000)
-        set_mode(page, "exploration")
+        set_mode(page, "exploration", 90_000)      # the new session builds its tables again
         _wait_for_group(page, DISK_GROUP)
         assert any(DISK_GROUP in t for t in _group_tabs(page)), "the template as it is now is drawn, in a new session"
         made = {s["session_id"] for s in sm.list_all_sessions()} - before
-        assert sid in made and len(made) == 2, "the old session stays and one new session was made beside it"
+        assert sid in made and len(made) == 3, "the old session and the one made first stay, and one new session was made beside them"
         assert (sm.root / sid / sr.REGISTER_FILE).read_bytes() == bytes_before, "the old session is still byte-equal"
     finally:
         _cleanup(sm, before)

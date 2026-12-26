@@ -71,7 +71,7 @@ from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
 from app.shared.build import inputs_changed_during_build_notice
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
-from app.modules.session_choice import left_out_remedy, reopened_words
+from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
@@ -2370,6 +2370,7 @@ def define_server(input, output, session, *,
     # audited plot the steps were made for. The restore (`session_handlers._restore_session`) writes `t3_ghost_file` into `home_state`, and
     # only a restore does; this effect follows a change of it. A second restore of the same file does not change it, so it opens nothing.
     _seen_ghost_file = {"file": None}
+    _restored_for = {"session": None}      # the session the band's note "Restored session" is about
 
     @reactive.Effect
     def _open_audit_mode_after_restore():
@@ -2388,7 +2389,19 @@ def define_server(input, output, session, *,
                 # slice 3a (PROVISIONAL): a restored session shows what the open tab's plot reads (nothing shown yet, the default), so that Send to Audit keeps writing at the open plot, and the
                 # band says that the restored steps are applied (the design page proposed the first plot of the recipe: the plot area shows the open tab's plot, so the two would disagree)
                 shown_item.set(None)
+                _restored_for["session"] = home_state.get().get("session_id")
                 restored_steps.set(len({n.get("id") for n in restored}))
+
+    @reactive.Effect
+    def _forget_restored_note_of_another_session():
+        """The band's note belongs to one session: when the view is on another (a Restore, "Start a new session", other data) it says nothing about steps that are not applied there. The one
+        place for it, whatever moved the view; it gives the same result before or after the effect above in one flush (R3)."""
+        if home_state is None:
+            return
+        session_id = home_state.get().get("session_id")
+        with reactive.isolate():
+            if restored_steps.get() and session_id != _restored_for["session"]:
+                restored_steps.set(0)
 
     # The shown item is forgotten when Audit mode is left or the recipe changes: it is not saved (D-0302), and a place of another recipe means nothing. Idempotent (R3).
     _shown_recipe = {"id": None, "mode": None}
@@ -2450,15 +2463,19 @@ def define_server(input, output, session, *,
         n = len({node.get("id") for node in place_nodes(leaving)})
         # the seed pins (`plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
         after = _steps_swap(after, {**cur, "audit_pipeline": leaving}, _steps_set_aside, prev_key, new_key, n)
+        # the save that was restored belongs to the session left: kept, a later Continue of that session would be taken for no restore and the band would not say its steps are applied
+        after = {**after, "t3_ghost_file": None, "t3_ghost_saved_at": None}
         return after, n, prev_recipe
 
-    def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str) -> None:
+    def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str, *, same_data: bool = False) -> None:
         """One plain notice when steps were set aside (`n` > 0). Isolated: `_notify` reads and sets the notification log."""
         if not n:
             return
         if prev_recipe is not None and prev_recipe != recipe:
             text = (f"The audit steps of the recipe '{prev_recipe}' ({n}) are not applied to '{recipe}': a step is written at a table or a plot by name, and another recipe can hold one of the "
                     f"same name. They are kept for '{prev_recipe}' and are back when you return to it.")
+        elif same_data:
+            text = steps_left_on_same_data_words(n, bootloader.is_enabled("session_management_enabled"))
         else:
             text = (f"The audit steps of the data that were loaded before ({n}) are not applied to the data now loaded: this is another session. They stay in the session of the earlier data "
                     "and are back when that data is loaded again; you can also restore them from the session panel.")
@@ -2637,6 +2654,8 @@ def define_server(input, output, session, *,
             from utils.table_keys import batch_hash_of as _batch_hash_of
             # W2 (D-0954, D-0975): the view runs the flat copy of the template of the session of this data (`recipe_file` opens it at the first read: found, or imported now)
             _run = orchestrator.recipe_run(data_analysis_recipe_id)
+            # item 633: which session is meant where several hold the same data: the one this view is on; after "Start a new session" no earlier one
+            _wants_new = orchestrator.wants_new_session(data_analysis_recipe_id)
             new_data_files = files_now(orchestrator, data_analysis_recipe_id)
             new_dbh = _batch_hash_of({k: v["sha256"] for k, v in new_data_files.items()}) if new_data_files else ""
             data_analysis_recipe_path = orchestrator.recipe_file(data_analysis_recipe_id)
@@ -2644,6 +2663,7 @@ def define_server(input, output, session, *,
             new_pks = extract_primary_keys(active_cfg().raw_config)
 
             cur = home_state.get()
+            _prefer = orchestrator.session_of(data_analysis_recipe_id) or (None if _wants_new else cur.get("session_id") or None)
             prev_dbh = cur.get("data_batch_hash") or ""
             prev_msig = cur.get("data_analysis_recipe_sha256") or ""
             # Only warn if the SAME data analysis recipe's source files changed.
@@ -2671,16 +2691,23 @@ def define_server(input, output, session, *,
                     # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless this view reads
                     # a copy the app kept of an upload (S5: the per-session mapping of THIS recipe, used for a file only while the file read still has that hash; the record of
                     # an upload therefore never labels a table of another recipe, finding F4 of the S4 review).
-                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files, _run.content_sha256, prefer=cur.get("session_id") or None) is None:
+                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files, _run.content_sha256, prefer=_prefer, only_prefer=_wants_new) is None:
                         # W2, D-1006: the data now read has no session yet, and the view still runs the copy of the session of the data it read before (a file changed on disk):
                         # the new session starts from the template as it is now, never from another session's copy
                         orchestrator.set_recipe_run(data_analysis_recipe_id, None)
                         _run = orchestrator.recipe_run(data_analysis_recipe_id)
-                    register = session_manager.ensure_register(data_analysis_recipe_id, new_data_files, copy=_run, prefer=cur.get("session_id") or None,
+                    register = session_manager.ensure_register(data_analysis_recipe_id, new_data_files, copy=_run, prefer=_prefer, new=_wants_new,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
                                                            source=data_source_of(orchestrator, data_analysis_recipe_id),
                                                            intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None)
                     new_session_id = (register or {}).get("session_id", "")
+                    if new_session_id:
+                        orchestrator.use_session(data_analysis_recipe_id, new_session_id)
+                        if _wants_new and set(orchestrator.dataset_schemas(data_analysis_recipe_id)) <= set(orchestrator.session_files(data_analysis_recipe_id)):
+                            orchestrator.new_session_complete(data_analysis_recipe_id)
+                    if _wants_new and session_manager.created_register and session_manager.earlier_on_same_data:
+                        with reactive.isolate():
+                            _notify_session(new_session_made_words(session_manager.earlier_on_same_data, bootloader.is_enabled("session_management_enabled")), type="message", duration=15)
                     # W4a (D-1034): the view reads the session's OWN copies of its data from now on (the same bytes as the intake copies it read; the intake copies are removed)
                     if session_manager.follow_session_data(orchestrator, data_analysis_recipe_id, register):
                         new_data_files = files_now(orchestrator, data_analysis_recipe_id)
@@ -2725,7 +2752,7 @@ def define_server(input, output, session, *,
             target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
             if target != cur:
                 home_state.set(target)
-            _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
+            _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id, same_data=cur.get("data_batch_hash") == new_dbh)
             # Small point 3: the same recipe on the same main data REOPENS the same session. Told ONCE, when the view arrives at it (an opening, or a change of the data back to data it knew),
             # and only when the session holds saved audit steps; not at every sync. PROVISIONAL words.
             if new_session_id and new_session_id != (cur.get("session_id") or "") and register is not None:
@@ -3812,7 +3839,8 @@ def define_server(input, output, session, *,
 
     # The guide of the recipe: the button above Info, the right panel, the pop-up (D-1635, D-1655, D-1658)
     define_recipe_guide_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=safe_input, guide_open=_guide_open, home_mode=home_mode,
-                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, home_visits=_home_visits.get)
+                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, home_visits=_home_visits.get,
+                               session_manager=session_manager)
 
     # ── Phase 21-F + 22-J: Filter UI + T3 audit + propagation modal ──────────
     # Moved to app/handlers/filter_and_audit_handlers.py (Phase 24-D, ADR-051).
