@@ -65,3 +65,9 @@ def test_a_step_names_its_column_and_takes_patterns():
     assert column_value_problems({"action": "polars_fill_null", "columns": ["name"], "value": "0"}, types, list(types)) == []
     assert column_value_problems({"action": "polars_fill_null", "columns": ["unknown"], "value": "0"}, types, list(types)) == []
     assert column_value_problems({"action": "polars_fill_null", "columns": ["n_1"], "strategy": "zero"}, types, list(types)) == []
+
+
+@pytest.mark.parametrize("action", [{"a": 1}, ["polars_shift"], None, 3])
+def test_an_action_that_is_not_a_name_is_left_to_the_step_check(action):
+    assert column_value_problems({"action": action, "columns": ["n"], "value": "0"}, {"n": pl.Int64}, ["n"]) == []
+    assert formula_text_problems({"action": action, "value": "pl.lit(1)"}) == []

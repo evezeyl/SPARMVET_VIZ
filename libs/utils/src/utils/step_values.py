@@ -157,7 +157,7 @@ def value_type_problem(value: Any, dtype: Any) -> Optional[Tuple[str, str]]:
 
 def column_value_problems(step: Any, types: Dict[str, Any], names: list) -> List[Tuple[str, str, str]]:
     """(argument, what is wrong, what to write) for a step that writes a value into a column of another type. `types`: the known column types; `names`: the known columns."""
-    if not isinstance(step, dict) or step.get("action") not in TYPED_VALUES:
+    if not isinstance(step, dict) or not isinstance(step.get("action"), str) or step["action"] not in TYPED_VALUES:
         return []
     param = TYPED_VALUES[step["action"]]
     value, columns = step.get(param), step.get("columns")
