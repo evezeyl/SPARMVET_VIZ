@@ -222,7 +222,7 @@ def copies_of_register(register: Mapping) -> list[dict]:
     for what, rec in _copy_records(register):
         if what == "recipe":
             name = f"the session's copy of the template {register.get('data_analysis_recipe_id')}, taken on {str(rec.get('taken_at') or '')[:10]}"
-            out.append({"what": what, "name": name, "sha256": str(rec.get("content_sha256") or ""), "copy_path": rec["copy_path"]})
+            out.append({"what": what, "name": name, "sha256": str(rec.get("file_sha256") or rec.get("content_sha256") or ""), "copy_path": rec["copy_path"]})
         else:
             out.append({"what": what, "name": f"{rec.get('id') + ' ' if what == 'metadata' else ''}{file_words(rec)}", "sha256": str(rec.get("sha256") or ""), "copy_path": rec["copy_path"]})
     return out
