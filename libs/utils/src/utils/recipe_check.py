@@ -61,6 +61,7 @@ from utils import audit_place_id, id_completion, join_keys, key_drop, portable_n
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
+from utils.step_texts import TEXT_KEYS
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
@@ -522,10 +523,10 @@ class _Check:
         elif value in (self.raw.get("id"), self.file_stem):
             self.add("I04", "info.audit_of", "a recipe cannot be the audit recipe of itself: info.audit_of is this recipe's own id", "remove it, or write the id of the original recipe")
 
-    def cut_description(self, path: str, text: Any) -> None:
+    def cut_description(self, path: str, text: Any, noun: str = "description") -> None:
         """Advice D01: a description with an open bracket is probably cut where an unquoted ' #' started a YAML comment."""
         if isinstance(text, str) and text.count("(") > text.count(")"):
-            self.add("D01", path, "The description seems cut. An unquoted ' #' starts a comment in YAML, so the text after it is lost.",
+            self.add("D01", path, f"The {noun} seems cut. An unquoted ' #' starts a comment in YAML, so the text after it is lost.",
                      "Suggestion: put the text in quotes.", "A")
 
     def entity(self, raw: dict) -> None:
@@ -1284,6 +1285,21 @@ class _Check:
             if problem:
                 self.add("ST08", f"{where}.columns", problem, "use a row filter or a removal by key instead")
 
+    def step_text_rules(self, step: dict, where: str) -> None:
+        """The heading (`ui_label`) and the sentence (`description`) of a group of steps (item 579): words for the reader, on the recipe's own steps only."""
+        given = [key for key in TEXT_KEYS if key in step]
+        if not given:
+            return
+        if recipe_tiers.is_audit_step(step):
+            self.add("ST08", f"{where}.{given[0]}", "an audit step holds no heading and no sentence; its reason is written in comment", f"remove {', '.join(given)}")
+            return
+        for key in given:
+            if not isinstance(step[key], str) or not step[key].strip():
+                self.add("ST24", f"{where}.{key}", f"{key} is a text that is not empty", f"write the text, or remove {key}")
+        if "description" in step and "ui_label" not in step:
+            self.add("ST25", f"{where}.description", "a sentence stands under a heading; this step has a description and no ui_label",
+                     "add ui_label: <heading> to this step, or move the sentence to the step that has the heading")
+
     def steps(self, steps: list, path: str, tier: str, engine: Any = None) -> None:
         """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, the one
         of a session; D-1280, D-1290); an audit id in any other profile is refused (AU05), and any other `id` is refused (the app writes ids, an author never does)."""
@@ -1314,6 +1330,7 @@ class _Check:
                 last_audit = (index, step.get("id"))
             if "comment" in step and not isinstance(step["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
+            self.step_text_rules(step, where)
             for code, message, fix in step_place_problems(step.get("action"), tier, engine, self.catalogs):   # ST05, EN03, EN02: one rule with `actions_at`
                 self.add(code, where, message, fix)
             name = step["action"]
@@ -1881,6 +1898,7 @@ class _Check:
         if "ui_label" not in plot and "label" not in plot:  # an old `label` is told as renamed (above), not also as missing
             self.add("P01", path, "ui_label is required", "add ui_label")
         self.why(plot, path, "P01")
+        self.figure_texts(plot, path)
         if "from" in plot:
             self.from_names_a_place(plot["from"], f"{path}.from", f"plot {pid}")
         elif not any(key in plot for key in ("target_dataset", "reads")):   # an old key is told as F02, not also as missing
@@ -1896,6 +1914,22 @@ class _Check:
             self.add("P01", f"{path}.taxonomy", "taxonomy is a mapping of axis to term", "write taxonomy: {family: ..., ...}")
         if "spec" not in plot:  # an old `spec` holds the content: told once as an old shape, the content is judged after the rewrite
             self.plot_content(plot, path)
+
+    def figure_texts(self, plot: dict, path: str) -> None:
+        """`figure_caption` (one text) and `figure_remarks` (a list of sentences), the texts beside the picture (D-1961 to D-1963). Shown as text only."""
+        if "figure_caption" in plot:
+            caption = plot["figure_caption"]
+            if not isinstance(caption, str) or not caption.strip():
+                self.add("P01", f"{path}.figure_caption", "figure_caption is one text, the caption for a publication", "write figure_caption: <text>, or remove it")
+            self.cut_description(f"{path}.figure_caption", caption, "figure_caption")
+        if "figure_remarks" in plot:
+            remarks = plot["figure_remarks"]
+            if not isinstance(remarks, list) or not all(isinstance(item, str) and item.strip() for item in remarks):
+                self.add("P01", f"{path}.figure_remarks", "figure_remarks is a list of sentences, each a text",
+                         "write figure_remarks: with one '- <sentence>' per line, or remove it")
+                return
+            for index, item in enumerate(remarks):
+                self.cut_description(f"{path}.figure_remarks[{index}]", item, "remark")
 
     def plot_words(self, plot: dict, pid: str) -> Dict[str, str]:
         """The words of F06 for one plot: its id, the table it reads (from `from:`, else an old `target_dataset`) and where its steps belong: a named T3 when
@@ -2083,6 +2117,13 @@ class _Check:
                     if kind == "limits" and None in value and plotnine_name_of(name).endswith("_reverse"):   # FOR_EVE item 574
                         message += " On this reversed axis the app draws from the written number to the end of the data; plotnine alone reads the free end the other way."
                     self.add("PS07", f"{where}.params.{key}", message, suggestion, "A")
+            if isinstance(name, str) and isinstance(layer.get("params"), dict) and plotnine_name_of(name) in ("labs", "ggtitle"):
+                # PS17: allowed, and said (D-1962; PROVISIONAL words): a text inside the picture, where a caption or remarks can stand beside it
+                written = [key for key in ("caption", "subtitle") if str(layer["params"].get(key) or "").strip()]
+                if written:
+                    self.add("PS17", f"{where}.params.{written[0]}", f"{name} writes a {' and a '.join(written)} inside the picture.",
+                             "Suggestion: write a caption for the figure in figure_caption, and sentences on how to read it in figure_remarks: both stand "
+                             "outside the picture. Or keep it and say why in the guide of the recipe.", "A")
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):

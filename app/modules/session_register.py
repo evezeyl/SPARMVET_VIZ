@@ -10,7 +10,7 @@ files on disk equal the data of the register). `SessionManager` does the folder 
 PROVISIONAL (the builder's, the owner has not seen them): the field names, the form of the id, every sentence of a refusal.
 
 # @deps
-# provides: function:default_label (one builder of the label: recipe name and session day, unique), function:labels_under, function:unique_label, function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event
+# provides: function:default_label (one builder of the label: recipe name and session day, unique), function:labels_under, function:unique_label, function:label_tooltip, function:recipe_file_words (D-1460: the recipe file named without its absolute path), constant:EVENT_TEMPLATE_KEPT (W7), constant:EVENT_STEPS_REAPPLIED (S7), function:copy_record, constant:EVENT_RECIPE_COPY (W2: the session's flat copy of its template), function:note_stored (S5: the same bytes uploaded again are kept; W4a: in the session's own folder), constant:SOURCES, constant:EVENT_RESTORE, constant:EVENT_EXPORT, constant:EVENT_DATA_KEPT, constant:EVENT_FOUND_ON_DISK, function:source_words, function:file_words, function:registers_of_recipe, function:found_on_disk, constant:SESSION_FORMAT_VERSION, constant:REGISTER_FILE, exception:LegacySessionError, exception:RegisterFolderMismatch, exception:StaleRegister, function:session_format_problem (D-0312), function:new_session_id, function:new_register, function:read_register, function:write_register, function:update_register, function:find_registers, function:main_data_hash_of, function:describe_files, function:data_problem, function:start_audit, function:add_event, function:change_token, function:save_lock, constant:SAVE_LOCK_FILE, exception:SessionChangedElsewhere (item 665)
 # consumes: libs/utils/src/utils/table_keys.py (batch_hash_of: the hash of the data files, ADR-101), libs/utils/src/utils/id_completion.py (METADATA_ID: the table that is the metadata)
 # consumed_by: app/modules/session_manager.py, app/modules/audit_session_save.py, app/handlers/home_theater.py, app/handlers/session_handlers.py, app/modules/session_import.py, app/tests/test_session_data_records.py, app/tests/test_session_register.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0312)
@@ -18,11 +18,14 @@ PROVISIONAL (the builder's, the owner has not seen them): the field names, the f
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
 import secrets
+import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Mapping
@@ -31,6 +34,15 @@ from app.modules import app_versions as av
 from utils.table_keys import batch_hash_of
 from utils.timestamps import now_iso, sort_key
 from utils.id_completion import METADATA_ID
+
+try:
+    import fcntl
+except ImportError:                     # pragma: no cover - Windows
+    fcntl = None                        # type: ignore[assignment]
+    import msvcrt
+
+SAVE_LOCK_FILE = ".save.lock"           # in the sessions folder (a file, so no walk of the sessions takes it for one)
+SAVE_LOCK_WAIT_SECONDS = 10.0           # PROVISIONAL
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
 # refused as a whole and nothing is converted; a refused session is deleted by the user (D-0962). Number 11 (the `from:` change, slice S6): the recipe is written in the `from:` form (a plot reads a place through `from:`; named T2 and T3 places stand in `tier2:` and `tier3:`), the seed pin of a plot is `plot_overrides`, an audit step sits at a place (`T1:<table>`, `T2:<id>`, `T3:<id>`) and no machine path is written any more (D-1460); a session or a bundle of number 10 is refused with one plain line (D-1459). Number 10 (D-1024, slice W4a): a session is a sandbox, its folder holds its own
@@ -60,6 +72,10 @@ WHO_NOT_RECORDED = "not recorded"      # the value of `who` on an event and on a
 
 class LegacySessionError(ValueError):
     """A stored session file is refused: written by another version of the app (D-0312) or with keys from before the rename (ADR-091)."""
+
+
+class SessionChangedElsewhere(RuntimeError):
+    """The session on disk holds other steps or other metadata than the ones this page loaded (another tab, another copy of the app): nothing is written over it (item 665)."""
 
 
 class RegisterFolderMismatch(LegacySessionError):
@@ -493,6 +509,57 @@ def data_problem(register: dict, current_files: Mapping | None) -> dict | None:
 
 def register_path(session_dir: Path) -> Path:
     return Path(session_dir) / REGISTER_FILE
+
+
+def change_token(register: dict) -> tuple:
+    """What a page holds of a session: the current audit, its newest save and the metadata version. Read from the record itself, never from a clock; a label, an event or a
+    record of use does not change it."""
+    audit = current_audit(register) or {}
+    saves = audit.get("saves") or []
+    return (audit.get("id"), saves[-1] if saves else None, register.get("current_metadata_version"))
+
+
+_HELD_ERRNOS = (errno.EAGAIN, errno.EACCES, errno.EWOULDBLOCK, errno.EDEADLK)      # what a lock held by somebody else raises (POSIX flock, Windows msvcrt)
+
+
+def _lock_file(path: Path):
+    """The lock file, opened so that a lock can be taken on it. The file another user of the computer made may give no right to write: a lock needs none, so it is then opened for reading."""
+    try:
+        return open(path, "a+b")
+    except PermissionError:
+        return open(path, "rb")
+
+
+@contextmanager
+def save_lock(root: Path):
+    """Yields True when the lock is held, False when the file system gives none (then nothing waits and the save goes on).
+
+    One save at a time in the sessions folder `root`, over all processes of this computer, so that "did somebody else write?" and the write are one action. An operating system
+    lock: on a network folder shared by several computers it holds only where the file system passes locks on."""
+    with _lock_file(Path(root) / SAVE_LOCK_FILE) as handle:
+        locked = False
+        end = time.monotonic() + SAVE_LOCK_WAIT_SECONDS
+        while True:
+            try:
+                if fcntl is not None:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                else:                   # pragma: no cover - Windows
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                locked = True
+                break
+            except OSError as exc:
+                if exc.errno not in _HELD_ERRNOS:
+                    break                # this file system gives no lock: the caller still checks that the session is the newest, and says that no lock was taken
+                if time.monotonic() >= end:
+                    raise TimeoutError(f"another copy of the app has held the sessions folder for {SAVE_LOCK_WAIT_SECONDS:g} seconds") from None
+                time.sleep(0.05)
+        try:
+            yield locked
+        finally:
+            if fcntl is None and locked:           # pragma: no cover - Windows (POSIX lets go when the file is closed)
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def read_register(session_dir: Path, label: str = "") -> dict | None:

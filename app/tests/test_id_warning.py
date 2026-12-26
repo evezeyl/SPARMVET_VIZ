@@ -57,9 +57,9 @@ def test_the_demo_gives_one_line_for_each_table_that_lacks_samples_with_the_numb
     run, _ = demo_run(tmp_path)
     # of the 42 ids of the metadata, the ResFinder file lacks four, the PlasmidFinder file one and the VirulenceFinder file one
     assert warning_lines(run) == [
-        "ResFinder: 4 entities missing in original table. The recipe says: The ResFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no gene. It is a sample with no reported result, counted as 0.",
-        "PlasmidFinder: 1 entity missing in original table. The recipe says: The PlasmidFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no plasmid. It is a sample with no reported result, counted as 0.",
-        "VirulenceFinder: 1 entity missing in original table. The recipe says: The sample has no line in the VirulenceFinder file: it is counted as a sample with no reported result for the listed virulence genes.",
+        "ResFinder: 4 samples missing in original table. The recipe says: The ResFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no gene. It is a sample with no reported result, counted as 0.",
+        "PlasmidFinder: 1 sample missing in original table. The recipe says: The PlasmidFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no plasmid. It is a sample with no reported result, counted as 0.",
+        "VirulenceFinder: 1 sample missing in original table. The recipe says: The sample has no line in the VirulenceFinder file: it is counted as a sample with no reported result for the listed virulence genes.",
     ]
     assert has_warning(run) and added_line_words() == "missing in original table"
 

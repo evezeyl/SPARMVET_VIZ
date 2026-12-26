@@ -1530,17 +1530,17 @@
      "pictures": {
       "plot_a_phenotype_bar": {
        "height": 600,
-       "rgba_sha256": "703d6e76999ab826431a57b4be0486d9c479e8580903d51a580ab3e99328b6f3",
+       "rgba_sha256": "92c007f73281002295c9eca44431976d00902206e08713379425afde7ea890c3",
        "width": 960
       },
       "plot_b_genotype_bar": {
        "height": 600,
-       "rgba_sha256": "eaf0443e4c78a9c654daacd27b493aa22de6a92a8b865a8932a05ca206ab1f14",
+       "rgba_sha256": "a003815d16f5f13038451ee9264605b189d032919399d89cbb154dad233cb910",
        "width": 960
       },
       "plot_c_resistance_class": {
        "height": 600,
-       "rgba_sha256": "e88f4a28595e5e59f6bc66a2e49a0035d12d85c1b50a90ac05a0d848d3a0641d",
+       "rgba_sha256": "4f434550e6ba6f29c9f58d2bb092439a0e2855b7d99a19f73a718149afe74246",
        "width": 960
       }
      }

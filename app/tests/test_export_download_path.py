@@ -73,8 +73,8 @@ class _Bootloader:
 
 
 def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, extra_values=None, flags=(), info=None, deployment_contact=None, recipe_id="tiny",
-                       **handler_kwargs):
-    """`define_export_server` with the smallest set of real and fake parts; returns the generator function of the download. `recipe_id`: the recipe of the
+                       session=None, **handler_kwargs):
+    """`define_export_server` with the smallest set of real and fake parts; returns the generator function of the download. `session`: the page, for what the download sends to it. The values the page holds are `.page_values` of the returned function (a test changes them as the page would). `recipe_id`: the recipe of the
     world's recipe folder that is exported (the open recipe of the view)."""
     captured = {}
 
@@ -99,12 +99,13 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
     values = {"export_user_name": "test", "export_preset": "web", "export_plot_format": "png",
               **(extra_values or {})}
     export_handlers.define_export_server(
-        SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, None,
+        SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, session if session is not None else mock.MagicMock(),
         bootloader=_Bootloader(world, flags, deployment_contact, recipe_id), orchestrator=world.orch, viz_factory=PlotEngines(),
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: cfg,
         tier1_anchor=tier1_anchor or (lambda: pl.DataFrame().lazy()),
         **{"home_state": None, **handler_kwargs},
         safe_input=lambda _input, key, default: default if values.get(key) is None else values[key], view_keys=lambda: view_keys)
+    captured["fn"].page_values = values
     return captured["fn"]
 
 

@@ -443,7 +443,19 @@ def test_the_screen_draws_a_plot_once_and_a_drawing_leaves_no_figure_open(tmp_pa
     drawn.figure.savefig(picture, format="png")                                   # a closed figure is still the picture the page shows
     assert picture.getvalue().startswith(b"\x89PNG")
     screen = (ROOT / "app" / "blueprint" / "screen.py").read_text(encoding="utf-8")
-    assert [line.strip() for line in screen.splitlines() if ".draw(" in line] == ["return m.draw(pid)"]
+    assert [line.strip() for line in screen.splitlines() if ".draw(" in line] == ['return m.draw(pid, before_draw=lambda name, rows: announce_drawing(session, "plot_figure", name, rows))']
+
+
+def test_a_drawing_says_the_figures_name_and_rows_before_it_is_drawn(tmp_path, monkeypatch):
+    service = PreviewService(session_of(tmp_path, CLEAN))
+    order = []
+    real = build.draw_plot
+    monkeypatch.setattr("viz_factory.checked_plot.draw_checked", lambda plot, plot_id: order.append("draw") or "figure")
+    assert preview_module.draw_plot is real
+    drawn = quiet(service.draw, "p", lambda name, rows: order.append((name, rows)))
+    assert isinstance(drawn, Drawn), drawn
+    name, rows = order[0]
+    assert order[1:] == ["draw"] and name and rows > 0, order
 
 
 # -- 6. no second executor ---------------------------------------------------------------------------------------------------------------------------------

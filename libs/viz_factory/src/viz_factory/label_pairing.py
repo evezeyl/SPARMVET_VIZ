@@ -12,7 +12,7 @@ SHOWN = 8   # pairs or names written in one message
 # @deps
 # provides: function:unpaired_labels, function:scale_values
 # consumes: libs/utils/src/utils/component_names.py
-# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/tests/test_label_pairing.py
+# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/tests/test_label_pairing.py
 # @end_deps
 
 

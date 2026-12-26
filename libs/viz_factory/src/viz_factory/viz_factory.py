@@ -1,4 +1,6 @@
 # engine: python-plotnine+python-polars (draws with plotnine; takes a Polars table and hands plotnine a pandas copy)
+from collections import OrderedDict
+
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -22,6 +24,8 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
+from viz_factory.kept_colours import KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, original_mark
+from viz_factory.palettes import VIRIDIS_NAMES
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, unshown_in
 from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
@@ -31,6 +35,7 @@ from utils.missing_values import keep_missing
 from utils.na_choice import na_of
 from utils.pipeline_error import PipelineError
 import dataclasses
+import logging
 import difflib
 
 # @deps
@@ -125,6 +130,9 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
         if text:
             raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1][:1].upper() + text[1][1:], layer=where,
                                evidence={key: value})
+
+
+logger = logging.getLogger(__name__)
 
 
 def _transformation_of(trans) -> Optional[str]:
@@ -249,6 +257,7 @@ class VizFactory:
         # Merge built-ins with deployment palettes injected by the app layer.
         # Deployment palettes override built-ins when names collide (intentional branding).
         self._palette_registry: dict = {**self._BUILTIN_PALETTES, **(palette_registry or {})}
+        self._colour_keys: OrderedDict = OrderedDict()   # mark of an original -> the colours of its categories (kept_colours.py)
 
     @property
     def default_random_state(self):
@@ -256,7 +265,7 @@ class VizFactory:
         return self._random_state
 
     def render(self, df: Any, data_analysis_recipe: Dict[str, Any], plot_id: str,
-               seed_pin: dict | None = None):
+               seed_pin: dict | None = None, colours_of: Any = None):
         """
         Main entry point for rendering a single plot by ID from a data analysis recipe.
         Supports both Polars LazyFrame and DataFrame.
@@ -271,6 +280,10 @@ class VizFactory:
         seed_pin : dict | None
             The seed pin of this plot (`random_state`, the Reshuffle). Supplied by the app from the audit pin of
             the plot (`app.modules.plot_seeds.render_seed_args`). No other key is read: the recipe decides the colours (D-1304).
+
+        colours_of : LazyFrame or DataFrame | None
+            The table of the ORIGINAL figure, given when `df` is the audited one (item 690): every category that is in both keeps the colour
+            it has in the original figure (`kept_colours.py`).
         """
         _refuse_plot_engine_not_built(data_analysis_recipe, plot_id)
 
@@ -529,14 +542,42 @@ class VizFactory:
                 "palette", {}, lambda q, _params: self._apply_palette(q, palette_name, mapping_spec, has_fill_scale, has_color_scale, warn, df_pandas, own=own),
                 label=f"the palette '{palette_name}'"))
 
-        # 9a0. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
-        for short in groups_without_a_colour(df_pandas, mapping_spec, p.scales, palette_name):
+        # 9a0. The audited figure keeps the colours of the original (item 690): read from the original plot, set on the scales as they are built.
+        kept_counts: dict = {}
+        if colours_of is not None:
+            columns = discrete_columns(df_pandas, mapping_spec, context.steps)
+            if columns:
+                try:
+                    key = self._key_of_original(colours_of, data_analysis_recipe, plot_id, seed_pin, columns)
+                    context.kept_colours, news = kept_palettes(key, df_pandas, columns)
+                    kept_counts = {look: entry["count"] for look, entry in key.items()}
+                except Exception:   # noqa: BLE001 - an original that cannot be drawn: today's colours, and that is said
+                    logger.warning("the colours of the original figure of %s could not be read", plot_id, exc_info=True)
+                    news = ["The colours of the original figure could not be read, so colours are given anew in this figure: a category can "
+                            "have another colour than in the original."]
+                for new in news:
+                    warn(PipelineError(
+                        component="VizFactory",
+                        problem=new,
+                        location=f"VizFactory.render(plot_id='{plot_id}')",
+                        fix="Suggestion: read the legend of each figure.",
+                        who="data_analysis_recipe_author",
+                        category="visualization",
+                        surface="notification",
+                        severity="warning",
+                        evidence={},
+                    ))
+
+        # 9a0b. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
+        for short in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name, resolved["palette_scope"],
+                                             kept={look: (colours, kept_counts[look]) for look, colours in context.kept_colours.items()}):
             warn(PipelineError(
                 component="VizFactory",
                 problem=short,
                 location=f"VizFactory.render(plot_id='{plot_id}')",
-                fix=("Suggestion: use a palette with more colours (Paired and Set3 have 12), write more colours in the list, or put small groups "
-                     "together in a step of the recipe."),
+                fix=("Suggestion: put small groups together in a step of the recipe, or show them in panels or with a second sign (a shape, a label). A "
+                     "palette with more colours (Paired and Set3 have 12) or a longer list also works, but so many colours are hard to tell apart for "
+                     "colour-blind readers and in grey print."),
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",
@@ -605,6 +646,18 @@ class VizFactory:
 
         return p
 
+    def _key_of_original(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> dict:
+        """The colours of the categories of the original figure, built once for one original table and one set of settings."""
+        table = colours_of() if callable(colours_of) else colours_of
+        table = table.collect() if isinstance(table, pl.LazyFrame) else table
+        mark = original_mark(table, data_analysis_recipe, plot_id, seed_pin, columns)
+        if mark not in self._colour_keys:
+            self._colour_keys[mark] = colour_key(self.render(table, data_analysis_recipe, plot_id, seed_pin), columns)
+            while len(self._colour_keys) > KEPT_ORIGINALS:
+                self._colour_keys.popitem(last=False)
+        self._colour_keys.move_to_end(mark)
+        return self._colour_keys[mark]
+
     def _apply_palette(
         self,
         p,
@@ -636,7 +689,7 @@ class VizFactory:
             return p
 
         deployment_colors = self._palette_registry.get(palette_name)
-        viridis = not deployment_colors and palette_name in {"viridis", "plasma", "magma", "inferno", "cividis"}
+        viridis = not deployment_colors and palette_name in VIRIDIS_NAMES
         kind = None if deployment_colors or viridis else brewer_type(palette_name)
         if deployment_colors or viridis or kind:
             colour_key = "color" if "color" in mapping_spec else "colour"

@@ -82,7 +82,7 @@ def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) 
         words = added_line_words()
         for t in run.report.tables:
             if t.added:
-                lines.append(f"{t.table}: {len(t.added)} {'entity' if len(t.added) == 1 else 'entities'} {words}. The recipe says: {t.meaning.strip()}")
+                lines.append(f"{t.table}: {run.words.counted(len(t.added))} {words}. The recipe says: {t.meaning.strip()}")
             if t.not_in_metadata:
                 lines.append(f"{t.table}: {len(t.not_in_metadata)} id(s) are not in the metadata.")
             if t.no_id_lines:

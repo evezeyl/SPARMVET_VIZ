@@ -41,6 +41,7 @@ fails, gives `known = False` with the reason in `why_unknown`, never a number an
 from __future__ import annotations
 
 import copy
+import logging
 import types
 import warnings
 from dataclasses import dataclass, field
@@ -48,6 +49,8 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 ROW = "spv_row_number"      # the number of the row (or of the mark, after a statistic that traces rows)
 SOURCE = "spv_source_group"  # which group of rows a computed mark came from
@@ -207,8 +210,9 @@ def rows_not_drawn(plot) -> PlotCount:
     except _CannotCount as why:
         return PlotCount(known=False, why_unknown=str(why), rows=rows)
     except Exception as exc:   # any failure inside plotnine's internals: the honest answer is "not counted", with the reason
-        return PlotCount(known=False, why_unknown=f"the build of the plot could not be watched ({type(exc).__name__}: {str(exc)[:200]})",
-                         rows=rows)
+        logger.warning("the build of a plot could not be watched", exc_info=True)
+        # The reason goes into an export: the kind of the error only, its text may hold a value of the data or a path.
+        return PlotCount(known=False, why_unknown=f"the build of the plot could not be watched ({type(exc).__name__})", rows=rows)
 
 
 def _refuse_what_was_not_studied(plot) -> None:

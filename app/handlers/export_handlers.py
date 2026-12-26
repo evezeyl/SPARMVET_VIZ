@@ -15,7 +15,7 @@ from __future__ import annotations
 # consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, plots_below), libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for), libs/utils/src/utils/place_names.py (place_namer)
 # consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 # consumes: app/modules/report_theme.py (REPORT_THEME, REPORT_THEME_NAME: the theme of report.qmd with no web font)
-# consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
+# consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/step_text_check.py (the changed headings and sentences told before an export, item 649), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text), .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/export_specification.md, .claude/design/reproducible_export_design.md
@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
@@ -45,7 +46,7 @@ from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.no_row_reason import why_no_row
-from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
+from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_notes_member, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
@@ -61,6 +62,7 @@ from app.modules.export_fields_store import (
     ExportFieldsStore,
 )
 from app.modules.plot_issue_reporter import plot_warning_text
+from app.modules.figure_notes import FigureNotes, figure_notes, notes_file_text
 from viz_factory.checked_plot import plot_warnings
 from viz_factory.checked_plot import with_sentence_below
 from viz_factory.errors import NoRowToDraw
@@ -69,6 +71,8 @@ from app.modules.import_switch import import_allowed
 from app.modules import recipe_guide_view
 from app.modules.recipe_copy import recipe_run_words
 from app.modules.trial_guard import trial_steps_refusal
+from app.modules.step_text_check import (NOT_KEPT, add_state, can_keep, changed_lines, read_record, rebuild_tables, record_path, stop_text, texts_hash, texts_of,
+                                         unknown_text)
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
@@ -101,7 +105,7 @@ from app.modules.report_theme import REPORT_THEME, REPORT_THEME_NAME
 from app.modules.report_render import render_command, render_timeout
 from app.modules.qmd_text import code as _qc, mermaid_label as _qm, plain as _qp, yaml_string as _qy
 from app.modules.plot_seeds import (
-    export_seed_plan, seed_sources_per_plot,
+    export_seed_plan, seed_caption, seed_sources_per_plot,
     seeds_per_layer_record, seeds_per_plot_record, render_seed_args, with_seed_steps,
 )
 
@@ -554,23 +558,27 @@ def plot_report_name(entry, p_id: str) -> str:
     return entry.get("ui_label") or p_id
 
 
-def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext: str, failure: str | None, data_lines: list | None = None, folder: str | None = None, picture: str | None = None) -> list:
+def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext: str, failure: str | None, data_lines: list | None = None, folder: str | None = None, picture: str | None = None,
+                      notes_lines: list | None = None) -> list:
     """The lines of one plot in `report.qmd`: the figure, or, when the plot was not drawn, a note that says so and why.
 
     A failed plot has no picture in the bundle, so a figure link would be a broken one (VIZ-STANDARD-1)."""
     named = [f"*Plot file: {_qc(f'{folder}/plots/{picture}')}*  "] if picture and folder else []      # the label with its file name (D-1506)
     below = list(data_lines or [])
+    notes = list(notes_lines or [])      # the caption and remarks of the figure, under it (D-1948); they stand with a refusal too (D-2027)
     if failure is None:
-        return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(render_name(p_id))}.{plot_ext}){{#{fig_id} width=95%}}", "", *named, *below, ""]
+        return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(render_name(p_id))}.{plot_ext}){{#{fig_id} width=95%}}", "", *notes, *named, *below, ""]
     reason = " ".join(str(failure).split())
     return [f"### {_qp(label)}", "", f"> **This plot was not drawn.** {_qp(reason)}  ",
-            f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *below, ""]
+            f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *notes, *below, ""]
 
 
-def report_rows_lines(lines: list | None) -> list:
-    """Under the figure in `report.qmd`: how many rows of its table the figure does not draw, and why (the sentences of
-    `app/shared/plot_rows_line.py`, the same as at the figure in the app)."""
-    return [part for line in lines or [] for part in (_qp(line.text), "")]
+def report_note_lines(notes: FigureNotes) -> list:
+    """The caption and the remarks of a figure in `report.qmd` (`figure_notes`, the one list of HOME, the report and the notes file): the caption as a paragraph, then the remarks as a list.
+    The texts come from a recipe or from the data: each is escaped, none is markup."""
+    lines: list = [_qp(notes.caption), ""] if notes.caption else []
+    lines += [f"- {_qp(remark)}" for remark in notes.remarks]
+    return lines + [""] if notes.remarks else lines
 
 
 def ignored_missing_lines(all_plots: list) -> list:
@@ -593,7 +601,8 @@ def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
     if unreadable:
         said.append("> **The warnings of this plot could not be read.**")
-    return [line for one in said for line in (one, "")]
+    # the empty line first: a quote written directly under a line of text is read as more of that text, with its ">" shown
+    return ([""] if said else []) + [line for one in said for line in (one, "")]
 
 
 def _embed_png_provenance(
@@ -840,6 +849,55 @@ def define_export_server(input, output, session, *,
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
     _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
+    _told_texts = {"at": None, "n": 0}          # item 649: the headings and sentences this page was told about (record path, their hash) and the number of that notice
+
+    def _texts_of_recipe(recipe_id: str):
+        """(the recipe as it is on disk for this view, its headings and sentences): what an export carries."""
+        raw = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id)).raw
+        return raw, texts_of(raw)
+
+    def _changed_texts_stop(recipe_id: str, export_keys, told) -> tuple:
+        """(the words that say the export is not made, or None; what to record when it is made). A heading or a sentence that was not checked is told first, and the tables are built
+        again (item 649, D-2063). Checked is per recipe, not per session: a changed text reaches a page with a new session.
+
+        The next press exports only when the page says it has SHOWN the notice (`export_notice_seen` = its number, export_ready.js). A press that was made before that, such as the
+        second of a double click, waits in the queue while the tables are built: it gets the notice again, never the export. No waiting time is used."""
+        raw, now = _texts_of_recipe(recipe_id)
+        path = record_path(bootloader.get_app_folder("logs"), recipe_id)
+        states = read_record(path)
+        if states and texts_hash(now) in {state["hash"] for state in states}:
+            return None, (path, now)
+        if states is None and (not now or can_keep(path)):      # the first export of this recipe: nothing to compare with
+            return None, (path, now)
+        stamp = (str(path), texts_hash(now))
+        with reactive.isolate():
+            seen = safe_input(input, "export_notice_seen", 0)
+        if _told_texts["at"] == stamp and seen == _told_texts["n"]:
+            return None, (path, now)
+        graph = build_graph(raw)
+        namer = place_namer(raw, graph)
+
+        def place_name(place):
+            return namer(place) if graph.has_node(place) else place.split(":", 1)[-1]
+
+        if _told_texts["at"] != stamp:
+            rebuild_tables(orchestrator, recipe_id, bootloader.get_app_folder("tables"), export_keys, graph, told)
+            _told_texts.update(at=stamp, n=_told_texts["n"] + 1)
+        if states:
+            return stop_text(changed_lines(states[-1]["steps"], now, place_name)), None
+        why = "The record of the words you checked cannot be read." if states == [] else NOT_KEPT
+        return unknown_text(now, why, place_name), None
+
+    def _keep_checked_texts(path, texts) -> None:
+        """The texts of the export that is made are checked from now on. An export is never lost because they cannot be kept: that is said, and they are asked about again."""
+        if not texts and not can_keep(path):      # no heading anywhere: nothing to tell the user about
+            return
+        try:
+            add_state(path, texts)
+        except OSError:
+            logging.getLogger(__name__).warning("The checked texts could not be recorded in %s", path, exc_info=True)
+            with reactive.isolate():
+                _notify(NOT_KEPT, type="warning", duration=None)
 
     def _session_key() -> str:
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
@@ -1081,9 +1139,18 @@ def define_export_server(input, output, session, *,
     async def export_bundle_download():
         """The export, with the one plain line (D-1553) for a scratch folder that cannot be written: the user gets the notification and a zip that says the export was not made,
         never a failed download with no message, and never a wrong cause."""
+        with reactive.isolate():
+            _session = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
+            if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS, writing=False):      # item 665: the bundle would hold the older steps of this page
+                _notify("\u274c " + NOT_EXPORTED_WORDS, type="error", duration=None)
+                yield blocked_export_zip(NOT_EXPORTED_WORDS)
+                return
         try:
-            async for _chunk in _export_bundle_body():
-                yield _chunk
+            # the bar of the export, which draws every figure; the page puts the time passed beside the bar (item 657)
+            with ui.Progress(session=session) as _bar:
+                _bar.set(message="Making the export bundle")
+                async for _chunk in _export_bundle_body():
+                    yield _chunk
         except WriteFailure as _write_failure:
             with reactive.isolate():
                 _notify("\u274c " + _write_failure.text, type="error", duration=None)
@@ -1239,6 +1306,15 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify(_session_refusal, type="error", duration=None)
             yield blocked_export_zip(_session_refusal)
+            return
+
+        # Item 649: a changed heading or sentence stops this press (after the refusals above, before anything of the bundle is made)
+        _texts_stop, _texts_checked_at_export = _changed_texts_stop(data_analysis_recipe_id, export_keys, _on_build_change)
+        if _texts_stop is not None:
+            with reactive.isolate():
+                _notify(_texts_stop, type="warning", duration=None)
+            await session.send_custom_message("export_texts_notice", {"n": _told_texts["n"]})      # after the notice, in the same order: the page has shown it when it answers
+            yield blocked_export_zip(_texts_stop)
             return
 
         # The audit copy (D-1456, D-1469): made once from the committed place nodes, as HOME makes it; the audit steps are applied to the plots whatever the mode on screen is.
@@ -1467,8 +1543,11 @@ def define_export_server(input, output, session, *,
                         # lf is the table of the audit copy when an audit step reaches the plot: the same table as HOME's table and plot, and the file of the bundle
 
                         # the seed pin of the plot (Reshuffle) is the only per-plot setting the render reads
+                        # an audited figure keeps the colours of the original (item 690), in the report as in HOME
+                        # read inside the drawing: an original that cannot be read leaves the audited figure in the export, with a warning (item 690)
+                        _original = (lambda p=p_id: _reader.plot(p, audited=False)) if p_id in audited_plots else None
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
-                                                 **render_seed_args(_plot_seeds[p_id]))
+                                                 colours_of=_original, **render_seed_args(_plot_seeds[p_id]))
                         # before anything draws the figure: a drawn plot cannot always be counted
                         # the place is looked up inside the call that catches: the line about a figure never costs the figure
                         picture = fig
@@ -1578,8 +1657,7 @@ def define_export_server(input, output, session, *,
                 except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
                     _audit_log_error = f"{type(_ale).__name__}: {_ale}"
                     _lost("the audit log", _ale)
-                _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
-                _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
+                _audit_unrecorded = _audit_log_mod.unrecorded_steps(_audit_records, _place_nodes_all)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records, entity_words(cfg.raw_config))
                 # the audit recipe's step ids (`audit_<8 hex>_<k>`) stand nowhere else in the bundle: the report names each step by its condition and place and gives the id audit_steps.yaml holds
@@ -1589,6 +1667,20 @@ def define_export_server(input, output, session, *,
                                for _cid, _nid in _copy_step_node.items() if _nid in _fact_of_node}
                 for _fact in _step_facts:
                     _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
+
+                # The sentences the app says at a figure, after the recipe's remarks (rows that are not drawn; a refused figure has none)
+                def _app_remarks(p_id: str) -> list[str]:
+                    return [] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []]
+
+                # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)
+                for p_id, spec in all_plots:
+                    _label = plot_report_name(spec, p_id)
+                    zf.writestr(f"{bundle_dir}/{_safe_ds_name(_ep.plot_table_of(_graph0, p_id))}/plots/{plot_notes_member(p_id)}", notes_file_text(
+                        plot_id=p_id, label=_label, recipe_id=data_analysis_recipe_id, version=(cfg.raw_config.get("info") or {}).get("version"),
+                        picture=None if p_id in failed_plots else plot_picture_member(p_id, plot_fmt), refused=failed_plots.get(p_id),
+                        notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, seed_steps=_plot_seed_steps, entity=entity_words(cfg.raw_config),
+                        warnings=[row["text"] for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
+                        seed_line=seed_caption(_plot_seeds.get(p_id, ()))))
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
@@ -1827,6 +1919,7 @@ def define_export_server(input, output, session, *,
                 '    fontsize: 11pt',
                 '  pdf:',
                 '    documentclass: article',
+                '    fig-pos: "H"',      # the figure stands where it is written, so its caption and remarks stay under it (D-1948)
                 '    toc: true',
                 '    number-sections: true',
                 '    fontsize: 11pt',
@@ -1968,10 +2061,10 @@ def define_export_server(input, output, session, *,
                     fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
-                                                   report_rows_lines(None if p_id in failed_plots else rows_lines.get(p_id))
-                                                   + report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
+                                                   report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
                                                    + _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
-                                                   _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
+                                                   _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt),
+                                                   report_note_lines(figure_notes(spec, _app_remarks(p_id))))
 
             _i_data_start = len(qmd_lines)
             qmd_lines += [
@@ -2286,6 +2379,7 @@ def define_export_server(input, output, session, *,
                 "",
                 "Contents:",
                 "  <dataset>/plots/  — rendered figures, grouped by source dataset",
+                "  <dataset>/plots/<plot>_notes.txt — beside each figure: its caption and remarks and the audit steps that change it, with their reasons. Check it before you share it",
                 "  <table>/T1.tsv — the table as the recipe builds it (every table has one)",
                 "  <table>/T2_<id>.tsv, T3_<id>.tsv — a named place of the table that has steps (a place with no steps has no file: it equals the place before it)",
                 *(["  <table>/T1_audited.tsv, T2_<id>_audited.tsv, T3_<id>_audited.tsv — the same tables with the audit steps applied (only for a place an audit step reaches, whatever the screen was when Export was pressed;",
@@ -2349,6 +2443,8 @@ def define_export_server(input, output, session, *,
         if _build_refusal is not None:
             yield _build_refusal
             return
+
+        _keep_checked_texts(*_texts_checked_at_export)      # the texts in this bundle are now the checked ones (item 649)
 
         # The bundle is handed over: now the notices of its build are shown (D-0050).
         with reactive.isolate():

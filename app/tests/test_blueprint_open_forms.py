@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 import transformer.actions  # noqa: F401
-from app.blueprint.open_forms import Held, mark
+from app.blueprint.open_forms import Drawn, Held, mark, is_there
 from app.blueprint.screen_model import Done, ScreenModel
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 from app.tests.test_blueprint_column_offers import _model
@@ -101,3 +101,14 @@ def test_another_window_that_writes_the_draft_is_seen_after_reread(tmp_path: Pat
     assert held.found(m.steps(sel)) == 1, "this window still holds what it read"
     m.session.reread()
     assert held.found(m.steps(sel)) == 0
+
+
+def test_what_a_form_was_drawn_from_is_the_values_it_writes():
+    raw = {"data_schemas": {"T": {"ui_label": "T", "source": {"type": "local_tsv"}}}}
+    paths = [("data_schemas", "T", "ui_label"), ("data_schemas", "T", "description")]
+    drawn = Drawn.of(raw, paths)
+    assert Drawn.of({"data_schemas": {"T": {"ui_label": "T", "source": {}}}}, paths) == drawn            # another part of the element is not the form's
+    assert Drawn.of({"data_schemas": {"T": {"ui_label": "U"}}}, paths) != drawn
+    assert Drawn.of({"data_schemas": {"T": {"ui_label": "T", "description": None}}}, paths) != drawn      # an empty value is written; nothing was
+    assert Drawn.of(raw, paths[:1]) != drawn                                                              # a form with other boxes is another form
+    assert is_there(raw, ("data_schemas", "T")) and not is_there(raw, ("data_schemas", "U")) and not is_there(None, ("data_schemas",))

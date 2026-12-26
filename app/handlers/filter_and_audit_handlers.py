@@ -14,7 +14,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_filter_audit_server, function:form_slots (the slots of the one form, mounted by the Filters panel), output:filter_whole_number_ui (D-0376), effect:_clear_filters_on_view_change (replaces _clear_filters_on_recipe_change, slice B), output:sidebar_filters, output:filter_rows_ui, output:filter_form_ui, output:filter_type_ui, output:filter_op_ui, output:filter_value_ui, output:filter_closed_text_ui, output:filter_na_ui, output:filter_na_text_ui, output:filter_controls_ui, input:fb_na, input:filter_apply, input:filter_remove
-# consumes: app/modules/t3_audit_engine.py (stale_filter_rows, stale_filters_notice, rows_built_on, view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
+# consumes: app/modules/recipe_copy.py (CopyError), app/modules/t3_audit_engine.py (stale_filter_rows, stale_filters_notice, rows_built_on, view_change_notice, column_is_in_frame, staged_filter_row (view=), describe_filter, op_choice_label, dialog_value, value_choices, column_types, ops_for_column, value_widget_for, value_box_kind, between_ends, BetweenIncomplete, number_widget_limits, range_line_text, column_type_line, closed_phrase, CLOSED_CHOICES, dialog_schema_signature, dialog_rows_signature, column_bounds, compose_date, compose_time, compose_datetime, compose_duration, control_hint, LIST_ON_DEMAND_FROM, list_note), libs/utils/src/utils/filter_values.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py, app/src/bootloader.py (is_enabled), shiny
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-049, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/design/spaces/HOME.md section 6
 # @end_deps
@@ -35,6 +35,7 @@ from app.modules.t3_audit_engine import (
     column_bounds, column_is_in_frame, refuse_decimal_for_whole_numbers, view_change_notice, rows_built_on, stale_filter_rows, stale_filters_notice, compose_date, compose_datetime, compose_duration, compose_time, control_hint, LIST_ON_DEMAND_FROM, list_note,
 )
 from app.modules.audit_view import AUDIT_ERRORS
+from app.modules.recipe_copy import CopyError
 from utils.filter_values import UNIT_NS, FilterValueError, kind_of
 from utils.missing_values import dialog_lines, na_choice_texts
 from utils.na_choice import default_na, na_of
@@ -754,6 +755,11 @@ def define_filter_audit_server(input, output, session, *,
         except AUDIT_ERRORS:
             # The audit steps cannot run: the table and the plot show why. The dialog offers nothing until a step is removed.
             _log.warning("filter dialog: the audit steps cannot run; no table is offered")
+            return None
+        except CopyError as exc:
+            # The recipe cannot be opened now (several sessions hold these data and none is chosen yet, or the copy of the session cannot be used): the page says why where it is (the list of
+            # sessions, the line of the Session panel), so this is a state of the page and one plain line, not a traceback. Choosing a session draws the form again.
+            _log.info("filter dialog: no table is offered while the recipe cannot be opened (%s: %s)", type(exc).__name__, exc)
             return None
         except Exception as exc:
             _log.exception("filter dialog: the table the filter acts on could not be built")

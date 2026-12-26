@@ -31,6 +31,7 @@ If a recipe file in the recipe folder is changed, you do not need to restart the
 ### Fast vs Slow Interactions
 - **Fast:** Filtering the table you look at in Exploration, or changing the table you view. A filter changes only the table that is shown, never a plot; a plot changes only by a step added to the audit with a reason. This relies on the ultra-fast cache.
 - **Slow:** Executing a `Join` command, or uploading a completely new dataset. This requires rebuilding the foundation.
+- **Large figures:** A large figure can take minutes and others wait. The page then shows what it is drawing and the time passed.
 
 ## 3. Detecting Abnormal Behavior (When to ask for help)
 

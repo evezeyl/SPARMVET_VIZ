@@ -1,0 +1,21 @@
+steps:
+  # The list of tested samples: it is the n of the gene figures. A line added for a sample with no test (completion of the ids) has no
+  # antibiotic and is left out, so such a sample is not counted as tested.
+  - action: polars_drop_nulls
+    subset: [mic_id]
+  - action: polars_select
+    exprs: [sample_id]
+  - action: polars_unique
+    subset: [sample_id]
+    keep: first
+    maintain_order: true
+  - action: polars_join
+    right_ingredient: fg_genotypes
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+  - action: polars_join
+    right_ingredient: metadata_schema
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right

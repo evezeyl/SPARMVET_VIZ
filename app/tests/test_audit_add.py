@@ -117,6 +117,8 @@ def test_the_counter_names_the_pending_places_and_says_nothing_is_written_there(
     line = counter_line("identity < 90", 2, 4, ["Table X (T2)", "Plot Y"])
     assert line == "Step 'identity < 90': written at 2 of 4 places. Still pending: Table X (T2), Plot Y. Nothing is written at a pending place."
     assert counter_line("s", 1, 1, []) == "Step 's': written at 1 of 1 place."
+    assert counter_line("s", 0, 1, ["Table X"]) == "Step 's' is not added yet. It would be written at Table X."
+    assert "written at 0 of 2 places" in counter_line("s", 0, 2, ["Table X", "Table Y"])
 
 
 def test_the_leaving_question_counts_the_pending_places():

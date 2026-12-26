@@ -16,6 +16,7 @@ from typing import Any, Callable
 from shiny import reactive, render, ui
 
 from app.blueprint import used_lists, words
+from app.blueprint.open_forms import CHANGED_MEANWHILE
 
 
 def click(ns_id: str, payload: Any) -> str:
@@ -29,9 +30,10 @@ def _link(ns: Callable[[str], str], line: used_lists.Line):
     return ui.div(ui.tags.button(line.text, type="button", class_="spv-bp-btn spv-bp-use", onclick=click(ns("pick"), line.key)), class_="spv-bp-row")
 
 
-def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Callable[[str], str]) -> Callable[[str], None]:
+def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: Callable[[str], str]) -> Callable[[str], None]:
     """Registers the outputs `old_texts_box`, `used_box` and `used_column_list`; returns the function that shows the uses of one column (the button of the Fields view)."""
     chosen = reactive.Value("")
+    drawn: dict = {}      # what "I checked it" was shown for (plain memory, set by a render)
 
     @render.ui
     def old_texts_box():
@@ -42,11 +44,14 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
         found = used_lists.old_texts(m)
         if found.problem:
             return ui.div(found.problem, class_="spv-bp-note")
-        if not found.texts and not found.guide_changed:
+        if not found.texts and not found.guide_changed and not found.compared:
             return None
         out: list = []
+        if found.compared:
+            out.append(ui.div(found.compared, class_="spv-bp-nodenote"))
         if found.guide_changed:
             out.append(ui.div(words.GUIDE_CHANGED, class_="spv-bp-note"))
+            drawn["checked"] = (m, used_lists.checked_drawn(m))
             out.append(ui.input_action_button("guide_checked_do", words.GUIDE_CHECKED, class_="spv-bp-btn"))
         if found.texts:
             out.append(ui.h5(words.OLD_TITLE))
@@ -129,9 +134,12 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
     @reactive.event(input.guide_checked_do)
     def _checked():
         m = current()
-        if m is not None:
-            used_lists.guide_checked(m)
-            changed()
+        if m is None:
+            return
+        held = drawn.get("checked")
+        if held is None or held[0] is not m or not used_lists.guide_checked(m, held[1]):
+            say(CHANGED_MEANWHILE)
+        changed()
 
     def show_column(name: str) -> None:
         chosen.set(name)

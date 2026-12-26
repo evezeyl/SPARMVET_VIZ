@@ -2947,7 +2947,23 @@
   },
   "testing/recipes/figshare_integration": {
    "joins": {
-    "figshare_triple_join": {
+    "tests_by_sample": {
+     "from": [
+      "fg_phenotypes",
+      "metadata_schema"
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "right_ingredient": "metadata_schema",
+       "on": [
+        "sample_id"
+       ],
+       "how": "left"
+      }
+     ]
+    },
+    "genes_by_sample": {
      "from": [
       "fg_phenotypes",
       "fg_genotypes",
@@ -2956,221 +2972,195 @@
      "steps": [
       {
        "action": "polars_join",
-       "how": "left",
+       "right_ingredient": "fg_genotypes",
        "on": [
         "sample_id"
        ],
-       "right_ingredient": "fg_genotypes"
+       "how": "left"
       },
       {
        "action": "polars_join",
-       "how": "left",
+       "right_ingredient": "metadata_schema",
        "on": [
         "sample_id"
        ],
-       "right_ingredient": "metadata_schema"
+       "how": "left"
       }
      ]
     }
    },
+   "tables_with_a_file": [
+    "fg_genotypes",
+    "fg_phenotypes",
+    "metadata_schema"
+   ],
+   "same_file": [],
    "keys": {
-    "places": {
-     "gene_family_named": {
-      "E": [
-       "E-7c6c40ed0da7eeb91ef29a78af39629b"
-      ],
-      "dC": [
-       "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-f7109ca9562b39163864a542a90ec8ab"
-      ],
-      "s2": [
-       "s2-3b7c2cc73879ab441c7cafce282999b8"
-      ]
-     }
-    },
-    "plots": {
-     "plot_a_phenotype_bar": {
-      "E": [
-       "E-7c6c40ed0da7eeb91ef29a78af39629b"
-      ],
-      "dC": [
-       "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-f7109ca9562b39163864a542a90ec8ab"
-      ],
-      "s2": [
-       "s2-3b7c2cc73879ab441c7cafce282999b8"
-      ]
-     },
-     "plot_b_genotype_bar": {
-      "E": [
-       "E-7c6c40ed0da7eeb91ef29a78af39629b"
-      ],
-      "dC": [
-       "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-f7109ca9562b39163864a542a90ec8ab"
-      ],
-      "s2": [
-       "s2-3b7c2cc73879ab441c7cafce282999b8"
-      ]
-     },
-     "plot_c_resistance_class": {
-      "E": [
-       "E-7c6c40ed0da7eeb91ef29a78af39629b"
-      ],
-      "dC": [
-       "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-f7109ca9562b39163864a542a90ec8ab"
-      ],
-      "s2": [
-       "s2-3b7c2cc73879ab441c7cafce282999b8"
-      ]
-     }
-    },
-    "raw": [
-     "E-7c6c40ed0da7eeb91ef29a78af39629b.rC-f7109ca9562b39163864a542a90ec8ab.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-7c6c40ed0da7eeb91ef29a78af39629b.rC-f7109ca9562b39163864a542a90ec8ab.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
-     "E-7c6c40ed0da7eeb91ef29a78af39629b.rC-f7109ca9562b39163864a542a90ec8ab.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
-     "E-7c6c40ed0da7eeb91ef29a78af39629b.rC-f7109ca9562b39163864a542a90ec8ab.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
-     "E-7c6c40ed0da7eeb91ef29a78af39629b.rC-f7109ca9562b39163864a542a90ec8ab.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
-     "E-a8fe7d08bbe7e53ebf2bfd7c334cd1e1.rC-e88391bd704f2f0bfa9a5b6d3e649fc2.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-b62dbc7cc118827b961360add506a4a4.rC-5d55904da7ca228655abe74087dd2823.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-bec1b0cfc12fdcb37d2e87671a3ea5ed.rC-e3532da9b1bc8bf5e3d14ef4210a95ad.dC-319f940b299d3f633ebaa74593c58c8a"
-    ],
     "tier1": {
      "fg_genotypes": {
       "E": [
        "E-bec1b0cfc12fdcb37d2e87671a3ea5ed"
       ],
+      "rC": [
+       "rC-4b0a10a149b84d0a39aae96a774ced1a"
+      ],
       "dC": [
        "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-e3532da9b1bc8bf5e3d14ef4210a95ad"
       ]
      },
      "fg_phenotypes": {
       "E": [
        "E-a8fe7d08bbe7e53ebf2bfd7c334cd1e1"
       ],
+      "rC": [
+       "rC-e26ca52e0ab7aa8023253767bbd01936"
+      ],
       "dC": [
        "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-e88391bd704f2f0bfa9a5b6d3e649fc2"
       ]
      },
-     "figshare_triple_join": {
+     "genes_by_sample": {
       "E": [
-       "E-7c6c40ed0da7eeb91ef29a78af39629b"
+       "E-58518e0455303c52cf5875439c0a9fbf"
+      ],
+      "rC": [
+       "rC-93c5e642b2a1de756e9703161f449f09"
       ],
       "dC": [
        "dC-319f940b299d3f633ebaa74593c58c8a"
-      ],
-      "rC": [
-       "rC-f7109ca9562b39163864a542a90ec8ab"
       ]
      },
      "metadata_schema": {
       "E": [
        "E-b62dbc7cc118827b961360add506a4a4"
       ],
+      "rC": [
+       "rC-71c052d269ddb2debcffd29dc522d6c5"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ]
+     },
+     "tests_by_sample": {
+      "E": [
+       "E-b7718319afd0c5e4033b105a8b98d709"
+      ],
+      "rC": [
+       "rC-83639f6ab38eb01e4849287e8abd1a2f"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ]
+     }
+    },
+    "places": {
+     "class_by_host": {
+      "E": [
+       "E-58518e0455303c52cf5875439c0a9fbf"
+      ],
+      "rC": [
+       "rC-93c5e642b2a1de756e9703161f449f09"
+      ],
       "dC": [
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
+      "s2": [
+       "s2-ad9499404c0e6fd8cc0bf82fa2d3fbe0"
+      ]
+     },
+     "family_by_host": {
+      "E": [
+       "E-58518e0455303c52cf5875439c0a9fbf"
+      ],
       "rC": [
-       "rC-5d55904da7ca228655abe74087dd2823"
+       "rC-93c5e642b2a1de756e9703161f449f09"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "s2": [
+       "s2-cb48fc3277627e29c1bfda233dadd697"
+      ]
+     },
+     "results_per_antibiotic": {
+      "E": [
+       "E-b7718319afd0c5e4033b105a8b98d709"
+      ],
+      "rC": [
+       "rC-83639f6ab38eb01e4849287e8abd1a2f"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "s2": [
+       "s2-b0ac207deeb3c0b22dc81a6a14eab8ab"
       ]
      }
-    }
-   },
-   "rows": {
+    },
     "plots": {
      "plot_a_phenotype_bar": {
-      "columns": [
-       "sample_id:String",
-       "mic_id:String",
-       "breakpoint:Categorical",
-       "predicted_phenotype:Categorical",
-       "fg_phenotypes_not_in_original_data:Boolean",
-       "gene:String",
-       "gene_type:String",
-       "gene_identifier:String",
-       "gene_name_family:String",
-       "resistance_class:String",
-       "fg_genotypes_not_in_original_data:Boolean",
-       "host_animal_species:String",
-       "host_animal_common:String",
-       "specimen_source_tissue:String",
-       "final_diagnosis:String",
-       "animal_infection_site_uti:String",
-       "metadata_schema_not_in_original_data:Boolean"
+      "E": [
+       "E-b7718319afd0c5e4033b105a8b98d709"
       ],
-      "rows": 203146,
-      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+      "rC": [
+       "rC-83639f6ab38eb01e4849287e8abd1a2f"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "s2": [
+       "s2-b0ac207deeb3c0b22dc81a6a14eab8ab"
+      ]
      },
      "plot_b_genotype_bar": {
-      "columns": [
-       "sample_id:String",
-       "mic_id:String",
-       "breakpoint:Categorical",
-       "predicted_phenotype:Categorical",
-       "fg_phenotypes_not_in_original_data:Boolean",
-       "gene:String",
-       "gene_type:String",
-       "gene_identifier:String",
-       "gene_name_family:String",
-       "resistance_class:String",
-       "fg_genotypes_not_in_original_data:Boolean",
-       "host_animal_species:String",
-       "host_animal_common:String",
-       "specimen_source_tissue:String",
-       "final_diagnosis:String",
-       "animal_infection_site_uti:String",
-       "metadata_schema_not_in_original_data:Boolean"
+      "E": [
+       "E-58518e0455303c52cf5875439c0a9fbf"
       ],
-      "rows": 203146,
-      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+      "rC": [
+       "rC-93c5e642b2a1de756e9703161f449f09"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "s2": [
+       "s2-cb48fc3277627e29c1bfda233dadd697"
+      ]
      },
      "plot_c_resistance_class": {
-      "columns": [
-       "sample_id:String",
-       "mic_id:String",
-       "breakpoint:Categorical",
-       "predicted_phenotype:Categorical",
-       "fg_phenotypes_not_in_original_data:Boolean",
-       "gene:String",
-       "gene_type:String",
-       "gene_identifier:String",
-       "gene_name_family:String",
-       "resistance_class:String",
-       "fg_genotypes_not_in_original_data:Boolean",
-       "host_animal_species:String",
-       "host_animal_common:String",
-       "specimen_source_tissue:String",
-       "final_diagnosis:String",
-       "animal_infection_site_uti:String",
-       "metadata_schema_not_in_original_data:Boolean"
+      "E": [
+       "E-58518e0455303c52cf5875439c0a9fbf"
       ],
-      "rows": 203146,
-      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+      "rC": [
+       "rC-93c5e642b2a1de756e9703161f449f09"
+      ],
+      "dC": [
+       "dC-319f940b299d3f633ebaa74593c58c8a"
+      ],
+      "s2": [
+       "s2-ad9499404c0e6fd8cc0bf82fa2d3fbe0"
+      ]
      }
     },
+    "raw": [
+     "E-58518e0455303c52cf5875439c0a9fbf.rC-93c5e642b2a1de756e9703161f449f09.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-58518e0455303c52cf5875439c0a9fbf.rC-93c5e642b2a1de756e9703161f449f09.dC-319f940b299d3f633ebaa74593c58c8a.s2-ad9499404c0e6fd8cc0bf82fa2d3fbe0",
+     "E-58518e0455303c52cf5875439c0a9fbf.rC-93c5e642b2a1de756e9703161f449f09.dC-319f940b299d3f633ebaa74593c58c8a.s2-ad9499404c0e6fd8cc0bf82fa2d3fbe0",
+     "E-58518e0455303c52cf5875439c0a9fbf.rC-93c5e642b2a1de756e9703161f449f09.dC-319f940b299d3f633ebaa74593c58c8a.s2-cb48fc3277627e29c1bfda233dadd697",
+     "E-58518e0455303c52cf5875439c0a9fbf.rC-93c5e642b2a1de756e9703161f449f09.dC-319f940b299d3f633ebaa74593c58c8a.s2-cb48fc3277627e29c1bfda233dadd697",
+     "E-a8fe7d08bbe7e53ebf2bfd7c334cd1e1.rC-e26ca52e0ab7aa8023253767bbd01936.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-b62dbc7cc118827b961360add506a4a4.rC-71c052d269ddb2debcffd29dc522d6c5.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-b7718319afd0c5e4033b105a8b98d709.rC-83639f6ab38eb01e4849287e8abd1a2f.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-b7718319afd0c5e4033b105a8b98d709.rC-83639f6ab38eb01e4849287e8abd1a2f.dC-319f940b299d3f633ebaa74593c58c8a.s2-b0ac207deeb3c0b22dc81a6a14eab8ab",
+     "E-b7718319afd0c5e4033b105a8b98d709.rC-83639f6ab38eb01e4849287e8abd1a2f.dC-319f940b299d3f633ebaa74593c58c8a.s2-b0ac207deeb3c0b22dc81a6a14eab8ab",
+     "E-bec1b0cfc12fdcb37d2e87671a3ea5ed.rC-4b0a10a149b84d0a39aae96a774ced1a.dC-319f940b299d3f633ebaa74593c58c8a"
+    ]
+   },
+   "rows": {
     "t1": {
-     "figshare_triple_join": {
+     "genes_by_sample": {
+      "rows": 10839,
       "columns": [
        "sample_id:String",
-       "mic_id:String",
-       "breakpoint:Categorical",
-       "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-       "fg_phenotypes_not_in_original_data:Boolean",
        "gene:String",
        "gene_type:String",
        "gene_identifier:String",
@@ -3184,42 +3174,99 @@
        "animal_infection_site_uti:String",
        "metadata_schema_not_in_original_data:Boolean"
       ],
-      "rows": 203146,
-      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+      "sha256": "103e8dda734644235fa31f86ff4e01e682421f6fda9a23ac405fd2adac03c7f8"
+     },
+     "tests_by_sample": {
+      "rows": 18437,
+      "columns": [
+       "sample_id:String",
+       "mic_id:String",
+       "breakpoint:Categorical",
+       "test_result:Enum(categories=['S', 'I', 'R', 'NI'])",
+       "fg_phenotypes_not_in_original_data:Boolean",
+       "host_animal_species:String",
+       "host_animal_common:String",
+       "specimen_source_tissue:String",
+       "final_diagnosis:String",
+       "animal_infection_site_uti:String",
+       "metadata_schema_not_in_original_data:Boolean"
+      ],
+      "sha256": "4a0c0e3a051f065e50709ca811ffc0959d85c838d6b35948553aa30c075c17aa"
      }
     },
     "t2": {
-     "gene_family_named": {
+     "results_per_antibiotic": {
+      "rows": 55,
       "columns": [
-       "sample_id:String",
        "mic_id:String",
-       "breakpoint:Categorical",
-       "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-       "fg_phenotypes_not_in_original_data:Boolean",
-       "gene:String",
-       "gene_type:String",
-       "gene_identifier:String",
-       "gene_name_family:String",
-       "resistance_class:String",
-       "fg_genotypes_not_in_original_data:Boolean",
-       "host_animal_species:String",
-       "host_animal_common:String",
-       "specimen_source_tissue:String",
-       "final_diagnosis:String",
-       "animal_infection_site_uti:String",
-       "metadata_schema_not_in_original_data:Boolean"
+       "test_result:Enum(categories=['S', 'I', 'R', 'NI'])",
+       "tests:UInt32",
+       "antibiotic_n:String"
       ],
-      "rows": 203146,
-      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+      "sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815"
+     },
+     "family_by_host": {
+      "rows": 211,
+      "columns": [
+       "host_animal_common:String",
+       "hit:String",
+       "samples_of_host:UInt32",
+       "samples_with:UInt32",
+       "percent:Float64",
+       "shown:String"
+      ],
+      "sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1"
+     },
+     "class_by_host": {
+      "rows": 108,
+      "columns": [
+       "host_animal_common:String",
+       "hit:String",
+       "samples_of_host:UInt32",
+       "samples_with:UInt32",
+       "percent:Float64",
+       "shown:String"
+      ],
+      "sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52"
+     }
+    },
+    "plots": {
+     "plot_a_phenotype_bar": {
+      "rows": 55,
+      "columns": [
+       "mic_id:String",
+       "test_result:Categorical",
+       "tests:UInt32",
+       "antibiotic_n:String"
+      ],
+      "sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815"
+     },
+     "plot_b_genotype_bar": {
+      "rows": 211,
+      "columns": [
+       "host_animal_common:String",
+       "hit:String",
+       "samples_of_host:UInt32",
+       "samples_with:UInt32",
+       "percent:Float64",
+       "shown:String"
+      ],
+      "sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1"
+     },
+     "plot_c_resistance_class": {
+      "rows": 108,
+      "columns": [
+       "host_animal_common:String",
+       "hit:String",
+       "samples_of_host:UInt32",
+       "samples_with:UInt32",
+       "percent:Float64",
+       "shown:String"
+      ],
+      "sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52"
      }
     }
-   },
-   "same_file": [],
-   "tables_with_a_file": [
-    "fg_genotypes",
-    "fg_phenotypes",
-    "metadata_schema"
-   ]
+   }
   },
   "testing/recipes/retest/retest_bad_select_column": {
    "joins": {
