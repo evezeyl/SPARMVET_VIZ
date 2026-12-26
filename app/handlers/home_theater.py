@@ -101,6 +101,7 @@ from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
 from viz_factory.viz_factory import show_draw_errors
+from app.modules.no_row_reason import why_no_row
 
 from app.modules.t3_audit_engine import (
     _apply_filter_rows, rows_built_on, source_table_identity, stored_table_identity,
@@ -1295,13 +1296,24 @@ def define_server(input, output, session, *,
             def _report_draw_error(e):
                 _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}')")
 
+            # read now: the figure is drawn after this function has returned
+            _nodes = _committed_place_nodes() if in_audit_plot else []
+            _why = (_open_recipe_id(), _recipe_plans() if _nodes else None, _trial_reaches(p_id)) if in_audit_plot else None
+
+            def _why_no_row():
+                if _why is None:
+                    return ""
+                recipe_id, plans, tried = _why
+                reason = why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans)
+                return reason or ("The step you are trying removes every row." if tried else "")      # PROVISIONAL words
+
             try:
                 # VIZ-STANDARD-1 V7: plotnine draws after this function returns, so a draw error used to escape the
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
                 return show_draw_errors(
                     viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
-                    on_error=_report_draw_error, on_warning=_report_plot_warning)
+                    on_error=_report_draw_error, on_warning=_report_plot_warning, why_no_row=_why_no_row)
             except Exception as e:
                 _report_draw_error(e)
                 return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))

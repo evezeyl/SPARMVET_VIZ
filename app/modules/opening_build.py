@@ -37,6 +37,7 @@ import polars as pl
 
 from app.shared.build import STORED_SEPARATOR, named_place_path_for, stored_stem, tier1_path_for, tier2_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
+from viz_factory.errors import NoRowToDraw
 from utils.place_names import place_name
 from utils.build_failure import machine_cause, short_engine_text
 from utils.recipe_tiers import PLOT_STEPS, collection_bodies_in_order, join_from, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
@@ -385,6 +386,8 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
                         result.warnings.append(large_plot_warning(item.ident, rows, large_rows))
                     stage = "draw"
                     draw(item.ident, table)
+        except NoRowToDraw:
+            pass   # a table with no row is valid: the recipe opens, and the figure says so where it is shown
         except Exception as error:
             kind = failure_kind(error)
             # the drawing is the plot engine's own check (`draw_checked` turns every failure of a plot into the one error form), so a failure of the drawing that is
