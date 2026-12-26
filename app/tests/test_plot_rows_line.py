@@ -244,3 +244,12 @@ def test_a_count_that_cannot_be_trusted_records_its_reason():
 def test_a_group_with_an_empty_value_is_named_empty():
     data = {"x": [1.0, 2.0, 3.0, 4.0], "y": [1.0, 3.0, 2.0, 4.0], "g": ["a", "a", "a", None]}
     assert _texts(_plot(data, {**XY, "color": "g"}, [LM])) == [_alone("the group (empty) has")]
+
+
+@pytest.mark.parametrize("data, mapping, layer, name", [
+    ({"x": ["u", "u", "u", "v"], "y": [1.0, 2.0, 3.0, 4.0]}, {**XY, "fill": "x"}, "violin", "v"),
+    ({"x": [1, 2, 3, 5], "g": ["a", "a", "a", "b"]}, {"x": "x", "color": "g", "fill": "g"}, "density", "b"),
+    ({"x": ["u", "u", "u", "v"], "y": [1.0, 2.0, 3.0, 4.0], "g": ["u", "u", "u", "v"]}, {**XY, "fill": "g"}, "violin", "v / v"),
+], ids=["fill_is_x", "colour_is_fill", "two_columns_with_the_same_words"])
+def test_a_column_that_two_looks_hold_is_named_once(data, mapping, layer, name):
+    assert _texts(_plot(data, mapping, [_layer(layer)])) == [_alone(f"the group {name} has")]

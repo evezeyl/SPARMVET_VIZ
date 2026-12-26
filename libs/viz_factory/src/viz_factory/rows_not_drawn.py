@@ -598,8 +598,10 @@ def _split_by(lay, plot) -> pd.DataFrame:
     data = lay.data
     mapped = lay.mapping.get("group")
     if mapped is None:
-        names = list(discrete_columns(data, ignore=data.columns.difference(list(SCALED_AESTHETICS))))
-        values = data[names]
+        names = discrete_columns(data, ignore=data.columns.difference(list(SCALED_AESTHETICS)))
+        # a column that two looks hold (fill and x) is named once: by what is mapped, not by equal values
+        once = {str(lay.mapping.get(name, name)): name for name in reversed(names)}
+        values = data[[name for name in names if name in once.values()]]
     elif isinstance(mapped, str) and mapped in plot.data.columns:
         values = plot.data[[mapped]].iloc[data[ROW].to_numpy(dtype=int)]
     else:   # a formula as `group`: its values are replaced by numbers in the build
