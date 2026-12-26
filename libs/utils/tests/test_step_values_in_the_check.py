@@ -35,3 +35,12 @@ def test_the_type_is_followed_through_a_cast_and_a_target_column():
 def test_right_values_and_unknown_columns_are_not_refused():
     assert _codes({"action": "polars_fill_null", "columns": ["s"], "value": "pl. as written"}, {"action": "polars_fill_null", "columns": ["n"], "value": 3},
                   {"action": "polars_with_columns", "named_exprs": {"z": "pl.col('n')"}}, {"action": "polars_fill_null", "columns": ["z"], "value": "x"}) == []
+
+
+@pytest.mark.parametrize("value,said", [("0.5", True), (True, True), (0.5, False), (1, False)])
+def test_a_number_argument_of_a_layer_that_holds_text_is_an_advice(value, said):
+    catalogs = {"components": {"plotnine_geom_point"}, "component_schemas": {"plotnine_geom_point": {"params": {"alpha": {"widget": "number"}}}}}
+    recipe = {"id": "r", "format_version": 1, "data_schemas": {"a": {"input_fields": FIELDS, "tier1": {"steps": []}}},
+              "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "a", "layers": [{"name": "plotnine_geom_point", "params": {"alpha": value}}]}}}}}
+    found = [(p.code, p.severity, p.path) for p in check_recipe(recipe, catalogs=catalogs).problems if p.code == "PS14"]
+    assert found == ([("PS14", "A", "analysis_groups.g.plots.p.layers[1].params.alpha")] if said else [])

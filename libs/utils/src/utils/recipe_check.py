@@ -2042,6 +2042,12 @@ class _Check:
                 continue
             allowed = arguments.get(name)
             params = layer.get("params") or {}
+            if isinstance(params, dict):   # an advice, as the form says it: a number written as text stays text
+                numbers = ((self.catalogs or {}).get("component_schemas", {}).get(name) or {}).get("params", {})
+                for key, value in params.items():
+                    if (numbers.get(key) or {}).get("widget") == "number" and isinstance(value, (str, bool)):
+                        self.add("PS14", f"{where}.params.{key}", f"{value!r} is not a number: {key} of {name} takes a number (written as text it stays text).",
+                                 "Suggestion: write the number without quotation marks.", "A")
             listed = label_list_refusal(name, params) if isinstance(params, dict) else None
             if listed:   # FOR_EVE item 557
                 self.add("PS04", f"{where}.params.labels", listed[0], listed[1])
