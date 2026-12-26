@@ -45,6 +45,7 @@ import numpy as np
 import pandas as pd
 from mizani.transforms import identity_trans
 from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.plot_looks import unshown_looks
 from utils.weight_use import ignored_weights
 from utils.smooth_weight import STRAIGHT_LINE, STRAIGHT_LINE_FORMULA, USES_WEIGHT, draws_smooth, ignored_weight_words, quantile_weight_words
 
@@ -71,6 +72,34 @@ ONE_PIECE = {"geom_area": "the area", "geom_ribbon": "the ribbon", "geom_density
 MARKS = {"geom_tile": "tile", "geom_raster": "cell", "geom_rect": "rectangle", "geom_bin_2d": "cell", "geom_errorbar": "error bar", "geom_errorbarh": "error bar",
          "geom_crossbar": "crossbar", "geom_linerange": "line range", "geom_pointrange": "point range", "geom_segment": "segment", "geom_spoke": "segment",
          "geom_boxplot": "boxplot"}
+
+
+def looks_taken(*parts) -> set:
+    """The looks that these geoms, statistics and positions of plotnine (classes or objects) say they take."""
+    taken: set = set()
+    for part in parts:
+        for of in ("DEFAULT_AES", "REQUIRED_AES", "NON_MISSING_AES"):
+            taken |= set(getattr(part, of, ()) or ())
+        if getattr(part, "__name__", type(part).__name__) == "geom_blank":   # it shows nothing, and widens an axis to the values it is given
+            taken |= _POSITIONS
+    return taken
+
+
+def known_looks() -> set:
+    """Every look that plotnine has: its aesthetics, and what a geom takes beside them (`ha`, `fontweight` ...)."""
+    import plotnine
+    from plotnine.mapping.aes import ALL_AESTHETICS
+    return set(ALL_AESTHETICS).union(*(looks_taken(getattr(plotnine, name)) for name in dir(plotnine) if name.startswith(("geom_", "stat_"))))
+
+
+def unshown_in(plot, mapping: dict) -> list:
+    """(look, what, fix) for the looks of the mapping of the plot that no layer of it can show (`utils.plot_looks`)."""
+    layers = [lay for lay in plot.layers if lay.inherit_aes]
+    if not layers:
+        return []
+    taken = set().union(*(looks_taken(lay.geom, lay.stat, lay.position) for lay in layers))
+    shapes = ", ".join(dict.fromkeys(type(lay.geom).__name__ for lay in layers))
+    return list(unshown_looks(mapping, taken, known_looks(), shapes))
 
 
 class FalsePlot(Refused):
@@ -326,24 +355,6 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, scales, palette_nam
             said.append(f"{what} has {have} colour{'' if have == 1 else 's'} and the column '{column}' has {groups} groups. Groups with no colour of "
                         f"their own: {groups - have}. They {drawn}.")
     return said
-
-
-def install_weight_copies() -> None:
-    """Densities and violins with a weight that is not a whole number: plotnine hands statsmodels a read-only view of the column, and statsmodels
-    divides it in place ("output array is read-only"). The library gets an array of its own; the numbers are not changed otherwise."""
-    # the modules: `plotnine.stats` holds the classes of the same names
-    stat_density = importlib.import_module("plotnine.stats.stat_density")
-    stat_ydensity = importlib.import_module("plotnine.stats.stat_ydensity")
-    original = stat_density.compute_density
-    if getattr(original, "_copies_weight", False):
-        return
-
-    def compute_density(x, weight, range, params):   # noqa: A002 - plotnine's own parameter names
-        return original(x, None if weight is None else np.array(weight, dtype=float), range, params)
-
-    compute_density._copies_weight = True
-    stat_density.compute_density = compute_density
-    stat_ydensity.compute_density = compute_density
 
 
 def weigh_the_trend_line(lay) -> None:

@@ -47,6 +47,7 @@ from utils.plot_settings import setting_advices
 from utils.scale_labels import label_list_refusal
 from utils.axis_zoom import zoom_refusals
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
+from utils.plot_looks import unshown_looks
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from utils.weight_use import ignored_weights, statistic_of
@@ -1924,6 +1925,8 @@ class _Check:
         if isinstance(mapping, dict) and mapping.get("weight") is not None:
             self.smooth_weight(mapping["weight"], layers, path)
             self.weight_use(mapping["weight"], layers, path)
+        if isinstance(mapping, dict):
+            self.unshown(mapping, layers, path)
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
             self.add("PS06", f"{path}.mapping.facet_by", f"the facet variable {shown} is not a plain column name",
@@ -1959,6 +1962,38 @@ class _Check:
         if self.catalogs is not None:
             for code, where, what, fix in setting_advices(plot, self.raw.get("plot_defaults"), self.catalogs, path):
                 self.add(code, where, what, fix, "A")
+
+    def unshown(self, mapping: dict, layers: Any, path: str) -> None:
+        """PS15: a column tied to a look that no layer of the plot can show (`utils.plot_looks`). Silent when a layer is not
+        known here: the draw judges every figure."""
+        catalog = (self.catalogs or {}).get("looks")
+        if catalog is None:
+            return
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        taken, shapes = set(), []
+        for layer in [*(everywhere if isinstance(everywhere, list) else []), *(layers if isinstance(layers, list) else [])]:
+            name = layer.get("name") if isinstance(layer, dict) else None
+            if not isinstance(name, str) or not (is_family(name, "geom") or is_family(name, "stat")):
+                continue
+            params = layer["params"] if isinstance(layer.get("params"), dict) else {}
+            if params.get("inherit_aes") is False:
+                continue
+            drawn = plotnine_name_of(name)
+            entry = catalog["objects"].get(drawn)
+            if entry is None:
+                return
+            family, other = ("geom", "stat") if drawn.startswith("geom_") else ("stat", "geom")
+            written = params.get(other) if isinstance(params.get(other), str) else entry[other]
+            with_it = catalog["objects"].get(f"{other}_{str(written).removeprefix(f'{other}_')}")
+            if with_it is None:
+                return
+            taken |= entry["takes"] | with_it["takes"]
+            shapes.append(drawn if family == "geom" else f"geom_{str(written).removeprefix('geom_')}")
+        if not shapes:
+            return
+        for look, what, fix in unshown_looks(mapping, taken, catalog["known"], ", ".join(dict.fromkeys(shapes))):
+            self.add("PS15", f"{path}.mapping.{look}", what, fix)
 
     def weight_use(self, column: Any, layers: Any, path: str) -> None:
         """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""

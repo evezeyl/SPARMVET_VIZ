@@ -91,6 +91,24 @@ def aesthetic_names() -> tuple:
     return tuple(sorted(ALL_AESTHETICS))
 
 
+def look_catalog() -> dict:
+    """What every geom and statistic of plotnine takes, for the recipe checker (`utils.plot_looks`): {"known": every look,
+    "objects": {name: {"takes": looks, "stat" or "geom": what it is drawn with when the layer writes none}}}."""
+    import plotnine
+    from viz_factory.false_plot import known_looks, looks_taken
+
+    objects = {}
+    for name in dir(plotnine):
+        family = name.split("_", 1)[0]
+        if family not in ("geom", "stat"):
+            continue
+        found = getattr(plotnine, name)
+        other = "stat" if family == "geom" else "geom"
+        default = getattr(found, "DEFAULT_PARAMS", {}).get(other)
+        objects[name] = {"takes": looks_taken(found), other: default if isinstance(default, str) or default is None else default.__name__}
+    return {"known": known_looks(), "objects": objects}
+
+
 def argument_catalog() -> dict:
     """{component: sorted argument names, or None when free-form}: plain data for the recipe checker."""
     catalog = {}

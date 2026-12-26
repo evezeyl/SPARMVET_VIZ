@@ -22,7 +22,7 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, install_weight_copies
+from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, unshown_in
 from viz_factory.errors import CannotAct, layer_label, plot_failure
 from utils.engines import engine_problem
 from utils.errors import VisualizationError
@@ -42,7 +42,6 @@ import difflib
 
 # The order of the groups of a plot (the stack of a bar, the missing values last) is the same in every process (D-1299; group_order.py).
 install_deterministic_groups()
-install_weight_copies()   # a density or a violin takes a weight with decimals (false_plot.py)
 install_owned_defaults()   # no layer shares the dict or list default of its plotnine class (own_defaults.py)
 
 # Default seed of every random plot component (jitter). With a fixed default the same data and the
@@ -478,6 +477,10 @@ class VizFactory:
             p = apply(p, step)
         if deferred:
             print(f"Applied axis text overrides: {[s.params.get('target') for s in deferred]}")
+
+        # A column tied to a look that no layer can show: the writer would believe the figure shows it.
+        for look, what, fix in unshown_in(p, mapping_spec)[:1]:
+            raise plot_failure(plot_id, what, fix[:1].upper() + fix[1:], evidence={"aesthetic": look, "column": mapping_spec[look]})
 
         # A zoom is judged against the direction and the transformation of the scales the layers have just made, whichever layer made them.
         for place, _key, what, fix in zoom_refusals(resolved["layers"], _built_transformations(p))[:1]:
