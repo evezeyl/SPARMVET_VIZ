@@ -1686,3 +1686,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **662 (2026-12-26) Where the history of rules and decisions lives (follows 661).** Her answer: in git history and also in one file, which agents are refused to read unless she authorizes it. READING, flagged: one history file, or folder, in the repository; the tool settings ask her before an agent reads it; before it is relied on, it is tested that reading and searching are really stopped, and what is not stopped is written down; the exact settings lines come to her for a yes.
 
 **663 (2026-12-26) A sample of the new form of the decision records (follows 661, 662).** Her answer: yes, one topic is prepared in the new form first, with the general decisions above it, so that she sees that she understands it before everything is converted.
+
+**664 (2026-12-26) Testing the block of the history file (question 118).** Her answer: A, small separate test sessions of Claude Code may be started, in an empty folder with invented text.
