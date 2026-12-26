@@ -457,7 +457,7 @@ def define_server(input, output, session, *,
             no_steps_text = f"No audit steps are written at {plot_name} or above it yet."
         else:
             plot_name = display_names.shown_name(display_names.shown_names(active_cfg().raw_config), display_names.PLOT, open_plot) if open_plot else "plot"
-            no_steps_text = f"No T3 adjustments for {plot_name} yet."
+            no_steps_text = "No audit step yet"
         raw_now = _raw_of_open_recipe()
         shown_places = tiers_of(graph, table_place, open_plot)[1] if graph is not None else ()
 

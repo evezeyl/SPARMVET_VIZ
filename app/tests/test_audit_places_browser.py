@@ -123,7 +123,7 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     mlst_rows = expected["mlst"]
     wait_preview_rows(page, mlst_rows, timeout=30_000)
     expect(page.locator("#plot_badge_mlst_bar")).to_contain_text("no audited step for this plot yet", timeout=20_000)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("No T3 adjustments")
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("No audit step yet")
     # back to the AMR plot: remove the step (the bin of its card) and every plot reads its original table
     show_plot(page, "amr_heatmap")
     expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
