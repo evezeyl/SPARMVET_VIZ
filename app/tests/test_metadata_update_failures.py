@@ -44,7 +44,7 @@ def _node(node_id, place="T1:T", **extra):
 
 
 class World:
-    def __init__(self, monkeypatch, tmp_path, nodes, answers, *, save_warning=None, register_error=None, log_warning=None):
+    def __init__(self, monkeypatch, tmp_path, nodes, answers, *, save_warning=None, register_error=None, log_warning=None, figures_now=None):
         self.told = []
         self.saved = []
         monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
@@ -54,7 +54,7 @@ class World:
         monkeypatch.setattr(handlers, "PlaceAudit", lambda *a, **k: None)
         FakeTrial.answers = answers
         self.log_calls = []
-        monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a, **k: self.log_calls.append(1) or log_warning)
+        monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a, **k: self.log_calls.append(k) or log_warning)
 
         def note(session_id, version, steps):
             if register_error:
@@ -71,7 +71,7 @@ class World:
 
         handlers.define_metadata_update_server(None, None, None, home_state=self.state, session_manager=manager, orchestrator=None, tables_dir=tmp_path,
                                                trial_root=tmp_path / "trials", recipe_id=lambda: "r", recipe_plans=lambda: None, save_session=save,
-                                               notification_log=None, update_report=self.report, place_name=lambda p: f"name of {p}")
+                                               notification_log=None, update_report=self.report, place_name=lambda p: f"name of {p}", figures_now=figures_now)
         self.effect = effects["_apply_steps_again_on_new_metadata"]
 
     def run(self):
