@@ -2,7 +2,7 @@
 # engine: python-polars (a script that reads and joins downloaded tables with Polars)
 # @deps
 # provides: script:figshare_triple_integration
-# consumes: testing/data/figshare.21737288/csv/, libs/transformer/tests/data/ (writes TSVs), tmp/integration/ (writes join output)
+# consumes: testing/data/figshare.21737288/csv/, tmp/integration/ (writes TSVs and join output)
 # doc: testing/data/figshare.21737288/README.md
 # @end_deps
 """
@@ -10,7 +10,8 @@ figshare_triple_integration.py
 ==============================
 Stage 1 + Stage 2 of the Figshare AMR Triple-Source Integration pipeline.
 
-Stage 1: Converts CSV sources to TSV and moves to transformer test data dir.
+Stage 1: Converts CSV sources to TSV, under tmp/integration unless --tsv-dir names another folder. The tracked
+         copies in libs/transformer/tests/data are replaced only when that folder is named.
 Stage 2: Performs a 3-way left join (metadata anchor → phenotypes → genotypes)
          and materializes the joined LazyFrame to tmp/ for @verify.
 
@@ -21,7 +22,7 @@ Usage:
     ./.venv/bin/python assets/scripts/figshare_triple_integration.py
     ./.venv/bin/python assets/scripts/figshare_triple_integration.py \\
         --csv-dir testing/data/figshare.21737288/csv \\
-        --tsv-dir libs/transformer/tests/data \\
+        --tsv-dir tmp/integration \\
         --out-dir tmp/integration
 """
 
@@ -46,8 +47,8 @@ def parse_args():
     )
     parser.add_argument(
         "--tsv-dir",
-        default="libs/transformer/tests/data",
-        help="Destination directory for normalized TSV files (default: libs/transformer/tests/data)",
+        default="tmp/integration",
+        help="Destination directory for normalized TSV files (default: tmp/integration)",
     )
     parser.add_argument(
         "--out-dir",

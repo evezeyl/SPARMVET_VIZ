@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:GuardedPlot, class:TooBig, class:Kind, constant:KINDS
-# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/false_plot.py (Watch), libs/viz_factory/src/viz_factory/axis_limits.py, plotnine, mizani
+# consumes: libs/viz_factory/src/viz_factory/errors.py (Refused), libs/viz_factory/src/viz_factory/false_plot.py (Watch), libs/viz_factory/src/viz_factory/axis_limits.py, libs/viz_factory/src/viz_factory/kept_colours.py (keep_in_build), plotnine, mizani
 # consumed_by: libs/viz_factory/src/viz_factory/checked_plot.py
 # doc: .claude/design/current_limits.md, .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -40,6 +40,7 @@ from plotnine.layer import Layers
 from utils.component_names import scale_aesthetic
 from utils.size_limits import DEFAULT_TREND_LINE_ROWS
 
+from viz_factory.kept_colours import keep_in_build
 from viz_factory.axis_limits import let_free_ends_follow, on_limit_if_rounding, pieces_of_a_stack
 from viz_factory.errors import Refused
 from viz_factory.false_plot import Watch, refuse_too_few_for_loess, weigh_the_trend_line
@@ -337,6 +338,10 @@ class _WatchedLayers(_GuardedLayers):
     def map_statistic(self, plot):
         super().map_statistic(plot)
         self.watch.computed(self, plot.scales)
+
+    def map(self, scales):
+        keep_in_build(self.plot, scales)   # the audited figure keeps the colours of the original (item 690)
+        super().map(scales)
 
     def compute_position(self, layout):
         self.watch.stacked(self, self.plot.scales)

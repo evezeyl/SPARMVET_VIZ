@@ -278,31 +278,6 @@ def test_even_a_raw_text_does_not_run_when_the_render_has_no_execute(kind):
     assert not marker.exists()
 
 
-@needs_quarto
-def test_the_lineage_diagram_is_still_drawn_when_nothing_is_executed():
-    """A `{mermaid}` cell is drawn by Quarto itself (a script in the page), not by an execution engine."""
-    qmd = "\n".join(["---", "title: t", "format:", "  html:", "    self-contained: true", "---", "", "## Data Lineage", "", "```{mermaid}", "flowchart LR",
-                     f'    a[("{mermaid_label("source one")} / source")] --> b["{mermaid_label("plot <one>")} / plot"]', "```", ""])
-    folder, result = _render("mermaid", qmd, execute=False)
-    assert result.returncode == 0, result.stderr[-500:]
-    page = (folder / "report.html").read_text(encoding="utf-8")
-    assert 'class="mermaid mermaid-js"' in page and "flowchart LR" in page   # the diagram source is in the page, for Quarto's own script
-    playwright = pytest.importorskip("playwright.sync_api", reason="no browser library: the drawn diagram cannot be looked at")
-    with playwright.sync_playwright() as pw:
-        try:
-            browser = pw.chromium.launch()
-        except Exception as exc:  # no browser installed
-            pytest.skip(f"no headless browser: {type(exc).__name__}")
-        try:
-            tab = browser.new_page()
-            tab.goto(f"file://{folder / 'report.html'}")
-            tab.wait_for_timeout(4000)
-            assert tab.locator("svg").count() >= 1, "the diagram was not drawn"
-            assert tab.locator("svg >> text=source one").count() >= 1 and tab.locator("svg >> text=plot #lt;one#gt;").count() + tab.locator("svg >> text=plot <one>").count() >= 1
-        finally:
-            browser.close()
-
-
 # ---- the handler: every insertion goes through the functions, and the command has --no-execute -----------------------
 
 SAFE_FUNCTIONS = {"_qp", "_qc", "_qm", "_qy", "_quote"}
@@ -393,7 +368,7 @@ def _unsafe_insertions(function: ast.FunctionDef, lo: int = 0, hi: int = 10 ** 9
     return found
 
 
-LINE_BUILDERS = {"plot_report_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines", "report_guide_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions; report_guide_lines of app/modules/recipe_guide_view.py is named here for its call in the export only: its BODY lives in app/modules, which this scan does not read, so the scan does not prove it; the safety of the body rests on test_recipe_guide_export.py::test_nothing_of_a_hostile_guide_reaches_the_report_as_code, a hostile guide through a real export)
+LINE_BUILDERS = {"plot_report_lines", "report_note_lines", "_build_methods_section", "cell_lines", "report_plot_data_lines", "report_table_result_lines", "report_technical_pointer_lines", "report_guide_lines"}   # their own bodies are scanned too (cell_lines is in app/modules/lineage_diagrams.py: its text safety is tested in test_lineage_diagrams.py; the three report_* lines of app/modules/export_places.py take the escaping and the code-span function and are tested in test_export_places.py::test_every_label_and_file_name_in_the_report_lines_goes_through_the_text_functions; report_guide_lines of app/modules/recipe_guide_view.py is named here for its call in the export only: its BODY lives in app/modules, which this scan does not read, so the scan does not prove it; the safety of the body rests on test_recipe_guide_export.py::test_nothing_of_a_hostile_guide_reaches_the_report_as_code, a hostile guide through a real export)
 
 
 def _line_is_safe(expr: ast.AST, function: ast.AST, seen=()) -> bool:

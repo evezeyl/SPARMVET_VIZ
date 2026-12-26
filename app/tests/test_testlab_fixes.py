@@ -216,7 +216,7 @@ def test_a_typed_value_that_is_an_existing_id_asks_before_it_counts_and_is_marke
     said = str(caught.value)
     assert "`Saac`" in said and "a.tsv" in said and "b.tsv" in said and "ONE" in said
     q = m.question()
-    assert q.text == said and q.confirm_label == "Make them one sample" and q.back_label == "Go back"
+    assert q.text == said and q.confirm_label == "Make them one entity" and q.back_label == "Go back"
     assert m.decisions() == (), "nothing was decided by the first press"
     m.confirm_question()
     assert len(m.decisions()) == 1 and m.question() is None
@@ -260,7 +260,7 @@ def test_go_back_leaves_everything_as_it_was_and_gives_the_text_back(tmp_path):
     back = m.item_view()
     assert back.item_id == first.item_id and back.typed_value == "Saac" and back.open_total == first.open_total
     with pytest.raises(StaleItem):
-        m.confirm_question()                                 # nothing is held any more: a late click on "Make them one sample" does nothing
+        m.confirm_question()                                 # nothing is held any more: a late click on "Make them one entity" does nothing
 
 
 def test_confirm_question_decides_once(tmp_path):
@@ -382,7 +382,7 @@ def test_no_sentence_is_typed_in_the_model_or_the_screen():
     assert not bad, "\n".join(bad)
 
 
-# ---------------------------------------------------------------------------------------------------- 5 the question tells whether the rows of the two samples are equal (item 341)
+# ---------------------------------------------------------------------------------------------------- 5 the question tells whether the rows of the two entities are equal (item 341)
 def _typed_id_question(m: PrepareModel) -> object:
     first = m.item_view()                                    # Saab / saab
     with pytest.raises(NeedsConfirm):
@@ -393,8 +393,8 @@ def _typed_id_question(m: PrepareModel) -> object:
 def test_the_question_says_when_the_rows_of_the_two_samples_are_identical_in_every_file(tmp_path):
     m = _two(tmp_path, b"id\tv\nSaab\t1\nSaac\t1\nTaab\t5\n", b"id\tw\nsaab\t7\nSaac\t7\nTaab\t5\n")
     q = _typed_id_question(m)
-    assert "a.tsv: the rows of the two samples are identical." in q.details
-    assert "b.tsv: the rows of the two samples are identical." in q.details
+    assert "a.tsv: the rows of the two entities are identical." in q.details
+    assert "b.tsv: the rows of the two entities are identical." in q.details
     assert not any("differ in" in d for d in q.details)
     assert any("two rows for one id with values that disagree" in d for d in q.details), "the risk is always said"
 
@@ -402,15 +402,15 @@ def test_the_question_says_when_the_rows_of_the_two_samples_are_identical_in_eve
 def test_the_question_says_in_which_columns_the_rows_differ_and_warns_of_two_rows_for_one_id(tmp_path):
     m = _two(tmp_path, b"id\tv\tx\nSaab\t1\tp\nSaac\t4\tp\nTaab\t5\tq\n", b"id\tw\nsaab\t7\nSaac\t7\nTaab\t5\n")
     q = _typed_id_question(m)
-    assert "a.tsv: the rows of the two samples differ in v." in q.details, "only the column that differs is named, not x"
-    assert "b.tsv: the rows of the two samples are identical." in q.details
+    assert "a.tsv: the rows of the two entities differ in v." in q.details, "only the column that differs is named, not x"
+    assert "b.tsv: the rows of the two entities are identical." in q.details
     assert "values that disagree" in " ".join(q.details)
 
 
 def test_a_file_that_has_only_one_of_the_samples_is_said_not_to_double_a_row(tmp_path):
     m = _two(tmp_path, b"id\tv\nSaab\t1\nSaac\t1\nTaab\t5\n", b"id\tw\nsaab\t7\nTaab\t5\nUaab\t2\n")
     q = _typed_id_question(m)
-    assert "a.tsv: only one of the samples has rows in this file, so no row is doubled there." in q.details or any("b.tsv: only one" in d for d in q.details)
+    assert "a.tsv: only one of the entities has rows in this file, so no row is doubled there." in q.details or any("b.tsv: only one" in d for d in q.details)
 
 
 def test_the_question_says_what_a_repeated_id_means_in_the_metadata_and_in_a_data_table(tmp_path):
@@ -430,7 +430,7 @@ def test_the_record_carries_what_the_user_was_told_about_the_rows(tmp_path):
     _typed_id_question(m)
     m.confirm_question()
     record = m.record_bytes().decode("utf-8")
-    assert "confirmed that the samples become one" in record and "a.tsv: the rows of the two samples differ in v." in record
+    assert "confirmed that the entities become one" in record and "a.tsv: the rows of the two entities differ in v." in record
 
 
 # ---------------------------------------------------------------------------------------------------- item 340: a shared ending of the ids
@@ -920,24 +920,24 @@ LONG = b"id\tgene\tcov\nSaab\tblaTEM\t99\nSaab\tsul1\t80\nsaab\tsul1\t80\nsaab\t
 def test_a_long_table_where_both_samples_have_the_same_several_rows_is_identical(tmp_path):
     m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", LONG.replace(b"saab", b"z001"))
     lines = m._merge_rows(m.run, {"z001"}, "Saab")
-    assert "b.tsv: the rows of the two samples are identical." in lines, lines
+    assert "b.tsv: the rows of the two entities are identical." in lines, lines
 
 
 def test_a_long_table_that_differs_says_how_many_rows_are_only_in_one_sample(tmp_path):
     m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\nSaab\ta\nSaab\tb\nz001\ta\nz001\tc\nTaab\ta\n")
-    assert "b.tsv: the rows of the two samples differ: 2 rows are only in one of them." in m._merge_rows(m.run, {"z001"}, "Saab")
+    assert "b.tsv: the rows of the two entities differ: 2 rows are only in one of them." in m._merge_rows(m.run, {"z001"}, "Saab")
 
 
 def test_a_row_that_one_sample_holds_twice_and_the_other_once_is_not_called_identical(tmp_path):
     m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\nSaab\ta\nSaab\ta\nz001\ta\nTaab\ta\n")
-    assert "b.tsv: the rows of the two samples differ: 1 row is only in one of them." in m._merge_rows(m.run, {"z001"}, "Saab")
+    assert "b.tsv: the rows of the two entities differ: 1 row is only in one of them." in m._merge_rows(m.run, {"z001"}, "Saab")
 
 
 def test_three_samples_that_meet_are_counted_and_compared_together(tmp_path):
     m = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\nSaab\ta\ny001\ta\nz001\ta\nTaab\tb\n")
-    assert "b.tsv: the rows of the 3 samples are identical." in m._merge_rows(m.run, {"y001", "z001"}, "Saab")
+    assert "b.tsv: the rows of the 3 entities are identical." in m._merge_rows(m.run, {"y001", "z001"}, "Saab")
     m2 = _two(tmp_path, b"id\tv\nSaac\t1\nTaab\t5\n", b"id\tgene\ny001\ta\nz001\tb\n")
-    assert "b.tsv: the rows of the two samples differ in gene." in m2._merge_rows(m2.run, {"y001", "z001"}, "Saab"), "the sample with no row in this file is not counted"
+    assert "b.tsv: the rows of the two entities differ in gene." in m2._merge_rows(m2.run, {"y001", "z001"}, "Saab"), "the sample with no row in this file is not counted"
 
 
 # ---- round 2, step 5: an ending that cannot be removed is said, with the ids -------------------------------------------------------

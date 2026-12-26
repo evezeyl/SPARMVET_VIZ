@@ -178,14 +178,14 @@ def test_each_earlier_state_is_read_once(model, monkeypatch):
     reopened = ScreenModel(model.session.__class__(model.session.folder), model.settings)          # the session opened again, as after the app was stopped
     found = used_lists.old_texts(reopened)
     assert earlier_reads() == 5 and found.texts
-    assert [s for s in reopened.session.earlier_recipes()] == [s for s in model.session.earlier_recipes()]
+    assert reopened.session.earlier() == model.session.earlier()
 
 def test_the_earlier_states_read_back_as_they_were_written(model):
     steps = _steps(model)
     index, name, formula = next((i, n, f) for i, s in enumerate(steps) for n, f in (s.get("named_exprs") or {}).items() if "> 90" in f)
     for limit in (91, 92, 93):                               # the files have the same size each time
         model.session.apply(SetValue(LIMIT + (index, "named_exprs", name), formula.replace("> 90", f"> {limit}")))
-    said = [state["data_schemas"]["ResFinder"]["tier1"]["steps"][index]["named_exprs"][name] for state in model.session.earlier_recipes()]
+    said = [state["data_schemas"]["ResFinder"]["tier1"]["steps"][index]["named_exprs"][name] for state in model.session.earlier().states]
     assert said == [formula.replace("> 90", f"> {limit}") for limit in (90, 91, 92)]
 
 
@@ -218,3 +218,74 @@ def test_a_table_or_step_says_in_how_many_places_it_is_used_and_no_second_count(
     assert used_lists.place_count(12) == "Used in 12 places."
     assert used_lists.place_count(1) == "Used in 1 place."
     assert used_lists.place_count(0) == words.PLACE_NOT_READ
+
+
+# -- a long history of changes is read quickly -------------------------------------------------------------------------------------------------------------
+
+def _change_limit(model, limit):
+    index, name, formula = next((i, n, f) for i, s in enumerate(_steps(model)) for n, f in (s.get("named_exprs") or {}).items() if re.search(r"> 9\d", f))
+    model.session.apply(SetValue(LIMIT + (index, "named_exprs", name), re.sub(r"> 9\d", f"> {limit}", formula)))
+
+
+def _count_reads(monkeypatch):
+    reads = []
+    real = draft_session.load_recipe
+    monkeypatch.setattr(draft_session, "load_recipe", lambda path, **kw: (reads.append(Path(path)), real(path, **kw))[1])
+    return lambda: len([p for p in reads if "earlier-states" in p.parts])
+
+
+def test_only_the_newest_changes_are_compared_and_the_list_says_so(model, monkeypatch):
+    monkeypatch.setattr(draft_session, "EARLIER_CHANGES_READ", 2)
+    reads = _count_reads(monkeypatch)
+    for limit in (91, 92, 93, 94, 95):
+        _change_limit(model, limit)
+    history = model.session.earlier()
+    assert (history.compared, history.changes, len(history.states)) == (2, 5, 2)
+    assert reads() == 3                                      # the two newest, and the first state for the guide
+    assert "> 90" in str(history.original)
+    found = used_lists.old_texts(model)
+    assert found.compared == words.OLD_COMPARED.format(n=2, total=5) and found.guide_changed
+    assert not found.texts                                   # the texts say 90, which only an older state held
+    assert len(list((model.session.folder / draft_session.STATES_DIR).glob("*.json"))) == 3
+    _change_limit(model, 96)                                 # the state that is no longer among the newest is removed
+    model.session.earlier()
+    assert len(list((model.session.folder / draft_session.STATES_DIR).glob("*.json"))) == 3
+
+
+def test_a_short_history_is_compared_whole_and_the_list_says_nothing_about_it(model):
+    _change_limit(model, 91)
+    history = model.session.earlier()
+    assert (history.compared, history.changes) == (1, 1)
+    assert used_lists.old_texts(model).compared == ""
+
+
+def test_equal_texts_are_read_once(model, monkeypatch):
+    reads = _count_reads(monkeypatch)
+    for limit in (91, 90, 91, 90, 91):
+        _change_limit(model, limit)
+        used_lists.old_texts(model)
+    assert reads() == 2 and len(model.session.earlier().states) == 5
+    assert len(list((model.session.folder / draft_session.STATES_DIR).glob("*.json"))) == 2
+
+
+def test_reading_stops_at_its_time_and_goes_on_at_the_next_one(model, monkeypatch):
+    for limit in (91, 92, 93, 94):
+        _change_limit(model, limit)
+    reads = _count_reads(monkeypatch)
+    monkeypatch.setattr(draft_session, "EARLIER_SECONDS", 0)
+    assert model.session.earlier().compared == 1             # at least one new state each time
+    assert model.session.earlier().compared == 2
+    assert reads() == 3                                      # two states and the first one
+
+
+def test_a_session_file_with_too_many_changes_is_refused(model, tmp_path):
+    for limit in (91, 92, 93):
+        _change_limit(model, limit)
+    store = DraftStore(tmp_path / "sessions")
+    archive = store.export_session(model.session.id, tmp_path / "s.zip")
+    limits = draft_session.ImportLimits(max_zip_bytes=10**8, max_unpacked_bytes=10**9, max_members=50_000, max_changes=2)
+    before = sorted(p.name for p in store.root.iterdir())
+    with pytest.raises(draft_session.SessionRefused, match="3 changes.*at most 2.*Nothing was written"):
+        store.import_session(archive, limits=limits)
+    assert sorted(p.name for p in store.root.iterdir()) == before
+    assert store.import_session(archive).session.changes()

@@ -7,6 +7,7 @@
 # consumes: app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/guide_fold.js (the fold of the recipe guide panel), app/src/www/result_lines.js (a new result line stays when the old one is fading), app/src/www/audit_folds.js (the boxes of the right panel of Audit mode), app/src/www/tab_reclick.js (a click on the open plot tab ends the pick of a table, D-1415), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel), app/src/www/column_notes.js (the explanation of a column on hover and focus)
 # consumes: app/src/www/panel_widths.js (D-0381, D-0382, D-0384: the drag of the side panels), app/modules/frame_widths.py (the widths) , app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control, when HOME is left), app/src/www/keep_click.js (STRIP-CLICK-1: a click made while a control of HOME is drawn again is kept), app/src/www/scroll_keep.js (D-1488: the scroll position of the centre column stays on a switch of Exploration and Audit)
 # consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_guide_panel_ui of the right panel; D-1655)
+# consumes: app/src/www/drawing_sign.js (the sign while a figure is drawn or a click waits), app/shared/drawing_note.py (note_holder; item 657)
 # consumed_by: app.src.main
 # doc: ADR-027, ADR-029a, ADR-030, ADR-039, ADR-052
 # @end_deps
@@ -15,7 +16,9 @@ from pathlib import Path
 from shiny import ui
 from app.src.bootloader import bootloader
 from app.handlers.recipe_guide_handlers import guide_window_ui
+from app.modules.panel_of_space import only_in_space
 from app.modules import frame_widths, home_return
+from app.shared.drawing_note import note_holder
 
 print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
 # 1. System Aesthetics (ADR-027, ADR-030)
@@ -123,6 +126,22 @@ def _blueprint_screen() -> list:
     return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.BLUEPRINT}'", blueprint_ui("bp", helper=helper), class_="theater-container-main")]
 
 
+def _home_centre():
+    """The outputs of HOME above its theater. Shown only while HOME is open: the server cannot take them away while a recipe opens, so the page does (`only_in_space`)."""
+    return only_in_space(
+        frame_widths.HOME,
+        ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
+        # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
+        ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
+        ui.output_ui("id_warning_ui"),
+        ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
+        ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
+        ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
+        ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
+        ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+    )
+
+
 def export_ready_script_tags() -> list:
     """The script of the Export button, only where the Export panel can exist (ADR-071 rule 2: positive inclusion).
 
@@ -190,6 +209,8 @@ app_ui = ui.page_fillable(
         ui.tags.script(src=_versioned("/keep_click.js")),
         # HOME keeps what the user looks at when she switches between Exploration and Audit: the block at the top of the view stays at the same distance from the top (HOME-AUDIT-ENTRY-MOVE part 1, D-1488)
         ui.tags.script(src=_versioned("/scroll_keep.js")),
+        # while a figure is drawn or a click waits, the page says so with the time passed (item 657)
+        ui.tags.script(src=_versioned("/drawing_sign.js")),
     ),
 
     # Optional deployment banner: logo, ui_label and description from branding.banner of the deployment file
@@ -211,6 +232,8 @@ app_ui = ui.page_fillable(
     )] if bootloader.get_ui_banner() else []),
 
     panel_widths_data(),
+
+    note_holder(),     # the notes of a draw that is about to start (app/shared/drawing_note.py), read by drawing_sign.js
 
     guide_window_ui(),     # the window of "Open larger" of the recipe guide: in the shell, so that no redraw of an output removes it (item 321)
 
@@ -244,15 +267,7 @@ app_ui = ui.page_fillable(
         # replacing the prior t3_sandbox_enabled flag check (ADR-053 violation, task 25-O).
         (
             ui.div(
-                ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
-                # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
-                ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
-                ui.output_ui("id_warning_ui"),
-                ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
-                ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
-                ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
-                ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
-                ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                _home_centre(),
                 *_testlab_screen(),
                 ui.output_ui("dynamic_tabs"),
                 *_blueprint_screen(),
@@ -279,14 +294,7 @@ app_ui = ui.page_fillable(
                 ),
                 # 2. Central Theater (Center)
                 ui.div(
-                    ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
-                    ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
-                    ui.output_ui("id_warning_ui"),
-                    ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
-                    ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
-                    ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
-                    ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
-                    ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                    _home_centre(),
                     *_testlab_screen(),
                     ui.output_ui("dynamic_tabs"),
                     *_blueprint_screen(),

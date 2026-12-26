@@ -58,6 +58,7 @@ import polars as pl
 
 from ingestion.ingestor import file_kind, ingest, validate_read
 from transformer.anchor import write_anchor
+from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
 from utils.place_names import place_name
 from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error, whole_column_failure, without_counts
@@ -622,16 +623,22 @@ def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "rel
 # The draw of a plot (BP-S8c)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame, *, warnings_to: Optional[list] = None):
+def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame, *, warnings_to: Optional[list] = None, lines_to: Optional[list] = None,
+              before_draw: Optional[Callable] = None):
     """Draw the plot `plot_id` of the recipe `raw` from its table `lf` and return the figure; the plot engine's own error when it cannot be drawn.
 
     The one path of a draw: the recipe the plot engine draws from is `utils.plot_render_recipe` (the plot entry with the `plot_defaults` of the recipe), the
     plot is made by `viz_factory.render` (the plot engine the recipe names, `app.shared.engines.PlotEngines`), and the checked draw (`draw_checked`) turns every
     failure of a plot into the one error form that names the plot and the layer. The caller owns the figure and closes it. `warnings_to`: a list that gets
-    the warnings of this draw (`plot_warnings`), for a screen that shows them."""
+    the warnings of this draw (`plot_warnings`), for a screen that shows them. `lines_to`: a list that gets the sentences to write under the figure.
+    `before_draw(plot)`: called once between building the plot and drawing it, for a screen that says what is about to be drawn."""
     from viz_factory.checked_plot import draw_checked, plot_warnings
     plot = viz_factory.render(lf, plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]), plot_id)
+    if before_draw is not None:
+        before_draw(plot)
     figure = draw_checked(plot, plot_id)
+    if lines_to is not None and has_no_row(plot):
+        lines_to.append(no_row_line().text)
     if warnings_to is not None:
         warnings_to.extend(plot_warnings(plot))
     return figure

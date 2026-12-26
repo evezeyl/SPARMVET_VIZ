@@ -64,7 +64,7 @@ _MANDATORY_HEADER = (
 
 PSEUDONYMISATION_WORDS = (
     "The codes replace the ids, and the columns chosen as personal are taken out; whoever has the mapping file can put the real ids back. "
-    "The other columns are not changed: dates, places or rare values can still identify a sample."
+    "The other columns are not changed: dates, places or rare values can still identify an entity."
 )
 MAPPING_FILE_WORDS = "This file links the codes back to the real ids. Keep it apart from the data you share."
 _SECRET_KEY = "pseudonymisation_secret"
@@ -643,7 +643,7 @@ README_TEXT = (
     f"- `{PRIVATE_FOLDER}/`: the mapping file (it links every code back to the real id) and the record of the run (what was done, with which settings). "
     "These are for you only.\n\n"
     f"{DO_NOT_SEND} Whoever has the mapping file can put the real ids back.\n\n"
-    "The codes replace the ids, and the columns chosen as personal are taken out. The other columns are not changed: dates, places or rare values can still identify a sample.\n"
+    "The codes replace the ids, and the columns chosen as personal are taken out. The other columns are not changed: dates, places or rare values can still identify an entity.\n"
 )
 
 

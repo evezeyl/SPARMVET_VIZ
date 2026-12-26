@@ -70,7 +70,7 @@ def test_boxes_of_which_some_would_be_drawn_like_a_missing_value_are_refused_eve
                                                ("geom_raster", "color", "fill")])
 def test_a_shape_that_has_no_such_colour_is_refused_and_the_other_name_is_given(geom, role, other):
     column = "v" if geom == "geom_raster" else "g"   # a raster has no place for the fill of a text
-    mapping = {"x": "v", "y": "v", role: column} | ({"ymin": "v", "ymax": "v"} if geom == "geom_errorbar" else {})
+    mapping = {"x": "v", role: column} | ({"ymin": "v", "ymax": "v"} if geom == "geom_errorbar" else {"y": "v"})   # an error bar takes no y
     assert f"write {other}" in refused(mapping, (geom, {}))
 
 

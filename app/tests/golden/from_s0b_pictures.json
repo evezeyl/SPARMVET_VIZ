@@ -357,7 +357,7 @@
   },
   "plotnine_geom_errorbar": {
    "height": 600,
-   "rgba_sha256": "b05a5309e584ce9287b92839dcae1897a8dc89569a52770d1d01ccd157762f33",
+   "rgba_sha256": "03f7a6f9f098cb6ae921a642c61a3766d5a637e0af03f2424dde9f9dee9aaf23",
    "width": 960
   },
   "plotnine_geom_errorbarh": {
@@ -397,7 +397,7 @@
   },
   "plotnine_geom_linerange": {
    "height": 600,
-   "rgba_sha256": "0e2e59c0f298b4f164372f1c624436a6ab2525bf38c67178a6299570626f3f12",
+   "rgba_sha256": "694612dd8353f031e2a2310b11bcf2bd1b0b9694d02c869ed797238e6fb85e0e",
    "width": 960
   },
   "plotnine_geom_path": {
@@ -452,7 +452,7 @@
   },
   "plotnine_geom_ribbon": {
    "height": 600,
-   "rgba_sha256": "e50b4bd4ed7a8b34663b5ce7fc88be383655679f91b87084e3bab764a649f47b",
+   "rgba_sha256": "b093633b719e2561653ecf83914abce7071050a595c6baad57b9501bec87db96",
    "width": 960
   },
   "plotnine_geom_rug": {
@@ -817,22 +817,22 @@
   },
   "plotnine_scale_linetype": {
    "height": 600,
-   "rgba_sha256": "460f24d1c09356e0b5bf89f6127a7004ea299a628ee614e424969aefe6ad9565",
+   "rgba_sha256": "60035785cb40448d4248499e5b15c4318b064eaa1bb4cd4ca87f77f7a72c2fa7",
    "width": 960
   },
   "plotnine_scale_linetype_discrete": {
    "height": 600,
-   "rgba_sha256": "460f24d1c09356e0b5bf89f6127a7004ea299a628ee614e424969aefe6ad9565",
+   "rgba_sha256": "60035785cb40448d4248499e5b15c4318b064eaa1bb4cd4ca87f77f7a72c2fa7",
    "width": 960
   },
   "plotnine_scale_linetype_identity": {
    "height": 600,
-   "rgba_sha256": "460f24d1c09356e0b5bf89f6127a7004ea299a628ee614e424969aefe6ad9565",
+   "rgba_sha256": "0b7956f9d519ab466f183787eb4d50824933a163e831f30bf272844b8665e5fa",
    "width": 960
   },
   "plotnine_scale_linetype_manual": {
    "height": 600,
-   "rgba_sha256": "460f24d1c09356e0b5bf89f6127a7004ea299a628ee614e424969aefe6ad9565",
+   "rgba_sha256": "cb284c838aabfdab776f7118a3af2c4c01f21db52e6f7dc58ca919775fd5b13a",
    "width": 960
   },
   "plotnine_scale_shape": {
@@ -930,7 +930,7 @@
   },
   "plotnine_scale_x_discrete": {
    "height": 600,
-   "rgba_sha256": "5065dc7f65f1034c010a952aa291b6782862689b26196c4ed6b6e2d002679445",
+   "rgba_sha256": "b9454f42e4119e2b67fac0b747d047e3d0974ad15554f205a06144512a7d256d",
    "width": 960
   },
   "plotnine_scale_x_log10": {
@@ -975,7 +975,7 @@
   },
   "plotnine_scale_y_discrete": {
    "height": 600,
-   "rgba_sha256": "5c181610100fa50a6abaffdf9ecf3a7f930115ea48e7d28ec7d51a16417f3cb3",
+   "rgba_sha256": "1b9c6d9468c77f181e3d30bd44b00d6a3aa8abd0580d088b7b4f9167951d830c",
    "width": 960
   },
   "plotnine_scale_y_log10": {
@@ -1516,7 +1516,7 @@
       },
       "missing_alleles_categories": {
        "height": 600,
-       "rgba_sha256": "69885c3b5d4f2958eef62d708b809b4265b2f06e604b83f8f9cc5a4edf73f969",
+       "rgba_sha256": "0b4ebfeba502f9e79d2b8ad54a771ee2862eca4408040981daf73657bec5d232",
        "width": 960
       },
       "pct_typed": {
@@ -1530,17 +1530,17 @@
      "pictures": {
       "plot_a_phenotype_bar": {
        "height": 600,
-       "rgba_sha256": "703d6e76999ab826431a57b4be0486d9c479e8580903d51a580ab3e99328b6f3",
+       "rgba_sha256": "92c007f73281002295c9eca44431976d00902206e08713379425afde7ea890c3",
        "width": 960
       },
       "plot_b_genotype_bar": {
        "height": 600,
-       "rgba_sha256": "eaf0443e4c78a9c654daacd27b493aa22de6a92a8b865a8932a05ca206ab1f14",
+       "rgba_sha256": "a003815d16f5f13038451ee9264605b189d032919399d89cbb154dad233cb910",
        "width": 960
       },
       "plot_c_resistance_class": {
        "height": 600,
-       "rgba_sha256": "e88f4a28595e5e59f6bc66a2e49a0035d12d85c1b50a90ac05a0d848d3a0641d",
+       "rgba_sha256": "4f434550e6ba6f29c9f58d2bb092439a0e2855b7d99a19f73a718149afe74246",
        "width": 960
       }
      }

@@ -11,7 +11,7 @@ The type of a column is the Polars type of the first 10 rows (a sample: review i
 
 Example (from the project root):
   ./.venv/bin/python assets/scripts/SF_create_data_analysis_recipe.py \\
-      --data testing/data/figshare.21737288/amr_results.tsv --output testing/recipes/figshare_amr.yaml
+      --data libs/transformer/tests/data/fg_genotypes.tsv --output testing/recipes/figshare_amr.yaml
 
 # @deps
 # provides: script:SF_create_data_analysis_recipe

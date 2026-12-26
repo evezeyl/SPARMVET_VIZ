@@ -98,6 +98,13 @@ if [ "$DEPLOY" -eq 1 ]; then
     # Replace PLACEHOLDER_APP_GUID with the actual app GUID after first deploy.
     SPARMVET_DEPLOYMENT_PATH="${SPARMVET_DEPLOYMENT_PATH:-config/deployment/connect/connect_template.yaml}"
 
+    # The uploaded folder has no git history: VERSION.txt says the release and the commit, as in a release zip (an export records them). It is removed again; the app never reads it in a git checkout.
+    # The VERSION.txt of a release build (it names a flavour) is the release's own: neither written over nor removed.
+    if [ ! -e VERSION.txt ] || { [ -e .git ] && ! grep -qE '^flavour: (full|source|container)' VERSION.txt; }; then
+        trap 'rm -f VERSION.txt' EXIT
+    fi
+    PYTHONPATH=assets/scripts $PYTHON -c "from pathlib import Path; import build_portable_release as b; b.write_connect_version_file(Path('.'))"
+
     $PYTHON -m rsconnect deploy shiny . \
         --server "$CONNECT_SERVER" \
         --api-key "$CONNECT_API_KEY" \

@@ -95,4 +95,5 @@ def test_the_accounting_property_holds_on_every_shipped_recipe_for_every_plot_an
         # tables and three plots of the two QA tables made from the metadata alone read tables the lineage does not reach)
         assert walked == 16 and no_plot == 12 * 3
     else:
-        assert walked > 0 or recipe_id in ("stress_test_master", "cgmlst_hamming")                                          # that recipe declares a key (`id`) that no plot carries
+        # no plot of these carries a declared key: the first two declare one (`id`) that none holds, and every figure of figshare_integration is a count
+        assert walked > 0 or recipe_id in ("stress_test_master", "cgmlst_hamming", "figshare_integration")

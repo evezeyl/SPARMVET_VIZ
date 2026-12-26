@@ -142,16 +142,18 @@ elements:
   # `from` is required (F01, D-1425); a plot holds no steps (F06, D-1426). `mapping` and `layers` are required too (PS03).
   plot:
     required: [ui_label, from]
-    optional: [plot_engine, description, why, comment, taxonomy, mapping, layers,
+    optional: [plot_engine, description, figure_caption, figure_remarks, why, comment, taxonomy, mapping, layers,
                theme, facet_by, palette, labels, guides, filters]
     # The keys of the entry that belong to the app, not to the plot content: the plot library takes the other keys of the
     # entry as the content of the plot and ignores these (it still refuses a key that is on neither list).
-    entry_keys: [plot_engine, ui_label, description, why, comment, taxonomy, from]
+    entry_keys: [plot_engine, ui_label, description, figure_caption, figure_remarks, why, comment, taxonomy, from]
     keys:
       ui_label: {kind: text, help: "The name of the plot (its tab, the lists and the report)"}
       from: {kind: choice, choices_from: recipe.places, help: "What the plot draws from: a table, a named place of tier 2 or a named place of tier 3"}
       plot_engine: {kind: choice, choices_from: engines.plot_engine, help: "The engine that draws this plot, when it is not the one of the recipe"}
       description: {kind: long_text, help: "What is drawn and what is counted"}
+      figure_caption: {kind: long_text, help: "The caption for a publication. It stands outside the picture, with the figure and in its exports"}
+      figure_remarks: {kind: line_list, help: "Short sentences on how to read the figure, one per line. They stand outside the picture. Only sentences that stay true; numbers are computed on the figure"}
       why: {kind: text, help: "One line: why this plot exists; the lineage shows it"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
       taxonomy: {kind: taxonomy, choices_from: gallery.terms, help: "The Gallery axes of the plot, one term per axis"}
@@ -214,6 +216,7 @@ key_kinds:
   whole_number: "a whole number"
   choice: "one value of the named source `choices_from`"
   text_list: "a list of texts (may be empty)"
+  line_list: "a list of sentences, one per line (may be empty)"
   mapping: "a mapping of a name to a value"
   element: "a nested element of this file (`element`)"
   elements: "a mapping of ids, each an element of this file (`element`)"

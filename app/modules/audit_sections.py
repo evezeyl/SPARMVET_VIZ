@@ -114,6 +114,15 @@ class AuditFolds:
         self._samples, self._note = None, note
 
 
+def removal_rows(said: Sequence) -> list:
+    """The sentences of what steps take away from the figures (`removal_facts.Line`), each with the ids it speaks of behind a fold; [] when there is nothing to say."""
+    if not said:
+        return []
+    rows = [ui.div(line.text, ui.tags.details(ui.tags.summary(line.ids_title), ", ".join(line.ids), class_="spv-trial-removal-ids") if line.ids else None, class_="spv-trial-removal-line")
+            for line in said]
+    return [ui.div(*rows, class_="spv-trial-removal", role="note")]
+
+
 def warning(text: str, kind: str = "amber"):
     """One warning of a title: words and "!", so that it does not rest on the colour. `kind`: amber (look), teal (not finished), red (not applied)."""
     return ui.tags.span(f"! {text}", class_=f"spv-sec-warn spv-sec-warn-{kind}")

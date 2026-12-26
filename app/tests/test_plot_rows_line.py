@@ -221,19 +221,19 @@ def _broken(*args, **kwargs):
 
 @pytest.mark.parametrize("function", ["rnd.nothing_can_be_lost", "rnd.rows_not_drawn", "sentences", "_of_layer",
                                       "_of_losses", "_cause_alone", "_split_detail"])
-def test_a_failure_of_the_count_or_of_the_words_gives_a_line_and_never_an_error(monkeypatch, function):
+def test_a_failure_of_the_count_or_of_the_words_gives_a_line_and_never_an_error(monkeypatch, caplog, function):
     plot = _plot(FIVE, XY, [_layer("point")])
     monkeypatch.setattr(f"app.shared.plot_rows_line.{function}", _broken)
     [line] = plot_lines(plot)
     assert line.text == f"{NOT_COUNTED} Reason: the count failed inside the app."
-    assert line.why_not_counted == "RuntimeError: injected"
+    assert line.why_not_counted == "RuntimeError" and "injected" in caplog.text      # the record has the kind, the log the text
 
 
 def test_a_failure_of_the_group_names_gives_a_line_too(monkeypatch):
     data = {"x": [1.0, 2.0, 3.0, 4.0], "y": [1.0, 2.0, 3.0, 4.0], "g": ["a", "a", "a", "b"]}
     plot = _plot(data, {**XY, "color": "g"}, [LM])
     monkeypatch.setattr("app.shared.plot_rows_line._group_names", _broken)
-    assert [line.why_not_counted for line in plot_lines(plot)] == ["RuntimeError: injected"]
+    assert [line.why_not_counted for line in plot_lines(plot)] == ["RuntimeError"]
 
 
 def test_a_count_that_cannot_be_trusted_records_its_reason():

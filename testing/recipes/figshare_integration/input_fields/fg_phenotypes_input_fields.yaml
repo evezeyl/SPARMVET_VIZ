@@ -10,7 +10,8 @@ breakpoint:
   # The one shipped Categorical field, kept on purpose as the documented example (Eve, 2026-11-15): two values over
   # 18437 rows, not plotted, not a join key. Every other nominal field of the shipped recipes is String.
   type: Categorical
-predicted_phenotype:
+# A laboratory test result read against a cut-off, not a prediction from genes.
+test_result:
   original_name: phenotype
   # Enum: the order is the clinical scale and is written here; a value outside the list stops the load (names column and value).
   type: Enum

@@ -79,6 +79,11 @@ class PlotEngines:
             self._factories[entry.engine] = entry.factory(**self._factory_arguments)
         return self._factories[entry.engine]
 
+    def palettes(self) -> list:
+        """(name, number of colours, or None for a continuous one) of every palette a recipe of this deployment can name."""
+        from viz_factory.palettes import offered_palettes
+        return offered_palettes(self._factory_arguments.get("palette_registry"))
+
     def render(self, df: Any, recipe: Dict[str, Any], plot_id: str, **render_arguments: Any):
         plots = recipe.get("plots") if isinstance(recipe, dict) else None
         own = plots.get(plot_id) if isinstance(plots, dict) else None

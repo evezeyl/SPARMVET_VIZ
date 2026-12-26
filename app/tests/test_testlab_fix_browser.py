@@ -155,7 +155,7 @@ def test_a_double_click_on_a_value_that_is_another_id_asks_and_does_not_decide(p
     _alive(page)
     question = page.locator(".spv-tl-ask[role=alertdialog]")
     expect(question).to_contain_text("already an id in a.tsv and b.tsv")
-    expect(question.locator("button")).to_have_text(["Make them one sample", "Go back"])
+    expect(question.locator("button")).to_have_text(["Make them one entity", "Go back"])
     expect(decisions).to_have_count(0)                                      # the item is still OPEN, the question is still on the screen
     expect(typed_button).to_be_visible()
     # the button that was pressed only closes the question, however often
@@ -171,10 +171,10 @@ def test_a_double_click_on_a_value_that_is_another_id_asks_and_does_not_decide(p
     expect(page.locator(".spv-tl-ask[role=alertdialog]")).to_have_count(0)
     expect(decisions).to_have_count(0)
     expect(page.locator(".spv-tl-typed")).to_have_value("S002")
-    # ask again; "Make them one sample" decides, once, even when it is double clicked, and does not touch the next item
+    # ask again; "Make them one entity" decides, once, even when it is double clicked, and does not touch the next item
     typed_button.click()
     _wait(page)
-    page.locator("button:has-text('Make them one sample')").dblclick()
+    page.locator("button:has-text('Make them one entity')").dblclick()
     _wait(page)
     _alive(page)
     expect(decisions).to_have_count(1)

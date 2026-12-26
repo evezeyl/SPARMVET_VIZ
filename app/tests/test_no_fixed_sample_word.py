@@ -17,9 +17,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORD = re.compile(r"(?<![A-Za-z0-9_])samples?(?![A-Za-z0-9_])", re.IGNORECASE)
 
-# BLUEPRINT and TEST_LAB: still to do (item 653; other branches edit these files). Take a path out of this list when its texts are done.
-STILL_TO_DO = ("app/blueprint/", "app/testlab/", "libs/test_lab/src/", "libs/transformer/src/transformer/actions/texts.py")
-
 # (file, a part of the text): why it may keep the word
 EXCEPTIONS = {
     # a key of the program, never shown
@@ -48,6 +45,11 @@ EXCEPTIONS = {
     ("app/src/help/gallery.md", "example's sample data"): "a sample of data",
     # an example introduced as an example
     ("app/src/help/home.md", "for example samples"): "introduced as an example",
+    ("app/blueprint/form_model.py", "for example the sample"): "introduced as an example",
+    ("libs/transformer/src/transformer/actions/texts.py", "for example the sample and the gene"): "introduced as an example",
+    ("libs/transformer/src/transformer/actions/texts.py", "for example the number of samples"): "introduced as an example",
+    ("libs/transformer/src/transformer/actions/texts.py", "Keep a random sample of the rows"): "a random sample of rows",
+    ("libs/test_lab/src/test_lab/dummy.py", "Example: python -m test_lab.dummy"): "a command-line example",
     # read in the module, never shown
     ("libs/utils/src/utils/engine_boundary.py", "from a sample of its file"): "the description of a place of an engine, for developers",
     ("libs/utils/src/utils/table_compare.py", "sample"): "CANNOT_CATCH: the limits of the comparison for the documentation of the code, on no screen",
@@ -76,7 +78,7 @@ def judged():
     """(the texts with the word that nothing allows, the exceptions that were used)."""
     bad, used = [], set()
     for file, line, text in texts():
-        if not WORD.search(text) or file.startswith(STILL_TO_DO):
+        if not WORD.search(text):
             continue
         keys = [(f, part) for (f, part) in EXCEPTIONS if f == file and part in text]
         # a bare key of the program ("sample", "samples") allows only that very string, never a sentence that holds it

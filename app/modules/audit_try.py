@@ -224,6 +224,10 @@ def condition_lines(rows: Iterable[dict]) -> Tuple[str, ...]:
 
 
 _END = "The trial ended: it was not applied, not saved and not exported."
+# "Start a new session" while a step is being tried (item 679): the view moves to another session, so the step is tried again there. PROVISIONAL words.
+NEW_SESSION_STARTED = "A new session is being started. The step being tried was not added."
+NOT_TRIED_AGAIN = "The step you were trying cannot be tried here, and it was not added."
+TRIED_IN_NEW_SESSION = "A new session was started. The step being tried was not added: it is tried again here, with what you typed."
 
 
 def end_cause(then: TrialWorld, now: TrialWorld) -> Optional[str]:

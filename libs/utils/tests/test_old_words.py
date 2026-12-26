@@ -7,6 +7,7 @@
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
+import ast
 import copy
 
 import pytest
@@ -121,6 +122,17 @@ def test_a_step_added_in_front_does_not_make_the_numbers_look_moved():
 def test_a_guide_sentence_says_its_line_in_the_file():
     found = old_words([_recipe(90)], _recipe(95), "# Limits\n\nText.\nA hit stays above 90 identity.\n")
     assert [f.line for f in found if f.node == "guide"] == [4]
+
+
+@pytest.mark.parametrize("calls", [500, 1500])
+def test_a_formula_beyond_the_limits_of_the_recipe_check_is_searched_as_plain_text(calls, monkeypatch):
+    def recipe(limit):
+        made = _recipe(limit)
+        made["data_schemas"]["hits"]["tier1"]["steps"][0]["named_exprs"]["ok"] = "pl.col('identity')" + ".abs()" * calls + f" > {limit}"
+        return made
+
+    monkeypatch.setattr(ast, "unparse", lambda node: pytest.fail("a formula this long is not taken apart"))
+    assert [f.node for f in old_words([recipe(90)], recipe(95))] == ["T1:hits", "P:p"]
 
 
 def test_a_heading_and_a_sentence_of_a_step_are_read():

@@ -90,7 +90,7 @@ In BLUEPRINT the format is written in the box beside the type of the field.
 | `Int64`, `Float64` (and the other integer and float types) | Whole and decimal numbers | Percentages, scores, measurements, counts |
 | `Date`, `Datetime`, `Time` | Calendar dates and times | Sampling dates, submission dates |
 | `Boolean` | True/False | Resistance flags, pass/fail status |
-| `Enum`, `Decimal` | Fixed list of levels, written in `categories` (it is also the order of axis and legend); exact decimals | Ordered levels (the figshare `predicted_phenotype` is `Enum [S, I, R, NI]`; a value outside the list stops the load); money-like values |
+| `Enum`, `Decimal` | Fixed list of levels, written in `categories` (it is also the order of axis and legend); exact decimals | Ordered levels (the figshare `test_result` is `Enum [S, I, R, NI]`; a value outside the list stops the load); money-like values |
 
 ---
 

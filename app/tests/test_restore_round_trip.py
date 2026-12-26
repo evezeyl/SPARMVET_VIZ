@@ -22,6 +22,7 @@ import json
 import subprocess
 import zipfile
 from types import SimpleNamespace
+from unittest import mock
 
 import polars as pl
 import pytest
@@ -487,7 +488,7 @@ class Page:
             return real_run(command, *a, **k)
         mp.setattr(subprocess, "run", run_without_quarto)
         kwargs = {**self.home.readers["export"], "bootloader": self.boot, "viz_factory": PlotEngines(), "current_app_features": reactive.Value("qa"), "view_keys": None}
-        export_handlers.define_export_server(self.input, self.home._output, SimpleNamespace(), **kwargs)
+        export_handlers.define_export_server(self.input, self.home._output, mock.MagicMock(), **kwargs)
 
         async def run():
             with reactive.isolate():

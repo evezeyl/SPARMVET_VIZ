@@ -19,8 +19,9 @@ import yaml
 
 from app.modules import audit_log as L
 from app.modules.audit_add import stamp_added
+from app.modules.audit_log_use import record_added, record_not_done, record_removed
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.tests.test_export_audited_tables import export, step
+from app.tests.test_export_audited_tables import export, step, world_of
 
 
 @pytest.fixture(autouse=True)
@@ -83,7 +84,32 @@ def test_an_applied_step_with_no_record_in_the_log_is_said_plainly(tmp_path, mon
 SESSION = "s_20261201T090000_abcdef"
 
 
-def _session_export(tmp_path, monkeypatch, change_the_data=False):
+@pytest.mark.parametrize("lines, unrecorded", [
+    (["add", "remove", L.NOT_REMOVED], 0),        # a removal whose save was refused
+    (["add", L.NOT_REAPPLIED], 0),                # applying the steps again was refused
+    (["add", L.NOT_ADDED, "add"], 0),             # refused, then added again
+    (["add", L.NOT_ADDED], 1),                    # refused and never added: the applied step has no record
+])
+def test_a_line_taken_back_does_not_make_an_applied_step_unrecorded(tmp_path, monkeypatch, lines, unrecorded):
+    node = step("T1:T")
+
+    def write_log(user_data, state):
+        for line in lines:
+            if line == "add":
+                said = record_added(user_data, state, "tiny", [node], what_words=lambda n: "a filter", place_words="T1: T", initials="AB")
+            elif line == "remove":
+                said = record_removed(user_data, state, "tiny", [node], place_words=lambda n: "T1: T", initials="AB", now_in_force=())
+            else:
+                said = record_not_done(user_data, state, "tiny", [node], place_words=lambda n: "T1: T", initials="AB", not_done=line, why="refused")
+            assert said.written, said.message
+
+    members, _ = _session_export(tmp_path, monkeypatch, nodes=[node], write_log=write_log, make_world=lambda root: world_of(root, False))
+    for name in ("audit_log.md", "README.txt"):
+        text = members[name].decode()
+        assert ("have NO RECORD" in text or "have no record" in text) is bool(unrecorded), name
+
+
+def _session_export(tmp_path, monkeypatch, change_the_data=False, nodes=(), write_log=None, make_world=None):
     """Run the real download with a session; returns (members of the zip or None, the records of the LIVE log, the world)."""
     from app.modules.app_root import app_folder
     from app.tests.test_export_download_path import _change_the_data_during_the_first_build, _download_function, _run
@@ -91,9 +117,11 @@ def _session_export(tmp_path, monkeypatch, change_the_data=False):
     from app.tests.test_export_unread_tables import Wide
     import io
     import zipfile
-    world = Wide(tmp_path)
-    kwargs = audit_kwargs(world, [])
+    world = (make_world or Wide)(tmp_path)
+    kwargs = audit_kwargs(world, list(nodes))
     kwargs["home_state"].get()["session_id"] = SESSION
+    if write_log:
+        write_log(world.root / "user", kwargs["home_state"].get())
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     function = _download_function(world, view, [], monkeypatch, flags=FLAGS, **kwargs)
     if change_the_data:

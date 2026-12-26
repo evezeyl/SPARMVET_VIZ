@@ -211,3 +211,26 @@ def test_after_an_unpivot_the_list_says_where_the_values_of_a_column_went():
     assert note in uses.column("DS:A", "a").cannot_follow
     for other in ("id", "b"):                                                                          # kept, and left out: neither is stacked
         assert note not in uses.column("DS:A", other).cannot_follow
+
+
+@pytest.mark.parametrize("step", [
+    {"action": "polars_remove", "predicates": ["pl.all_horizontal(pl.all().is_null())"]},
+    {"action": "polars_with_columns", "named_exprs": {"x": "pl.sum_horizontal(pl.all())"}},
+    {"action": "polars_sum"},
+    {"action": "polars_with_columns", "named_exprs": {"x": "pl.all() * 2"}},
+])
+def test_a_step_that_takes_every_column_is_one_record_whatever_the_number_of_columns(step):
+    def held(columns):
+        raw = {"data_schemas": {"t": {"input_fields": {f"c{i}": {"type": "Float64"} for i in range(columns)}, "tier1": {"steps": [dict(step)] * 3}}}}
+        uses = RecipeUses(raw, WHOLE)
+        found = uses.column("T1:t", "c1")
+        assert [(u.step, u.how) for u in found.uses] == [(1, ALL), (2, ALL), (3, ALL)] or found.cannot_follow
+        return len(uses._uses), len(uses._whole), len(uses._notes), len(uses._whole_notes)
+
+    assert held(5) == held(200)
+
+
+def test_a_step_that_names_a_column_and_takes_every_column_stays_one_line():
+    raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"a": "pl.col('gene')", "b": "pl.concat_str(pl.all())"}}])
+    found = _at(_uses(raw), "DS:main", "gene").uses
+    assert [(u.how, u.makes) for u in found] == [(FORMULA, ("a", "b"))]
