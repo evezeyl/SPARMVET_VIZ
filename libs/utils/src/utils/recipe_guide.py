@@ -26,6 +26,7 @@ Pure: no Shiny, no engine.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -267,6 +268,19 @@ class PlaceOutline:
     groups: Tuple[Group, ...] = ()      # the headed and loose groups of `steps` (`utils.step_texts`); empty when no step of the place has a heading
 
 
+def _page_groups(steps: list) -> Tuple[Group, ...]:
+    """The groups of one place as the page shows them: the audit steps that the recipe file itself holds stand under "Audit steps", as in the panel, never under a heading of the recipe."""
+    out: List[Group] = []
+    for group in step_groups(steps):
+        for audit, run in itertools.groupby(range(group.start, group.end), lambda i: recipe_tiers.is_audit_step(steps[i])):
+            indexes = list(run)
+            if audit:
+                out.append(Group("Audit steps", "", indexes[0], indexes[-1] + 1))
+            else:
+                out.append(group._replace(start=indexes[0], end=indexes[-1] + 1))
+    return tuple(out)
+
+
 def outline_of(raw: Any) -> List[PlaceOutline]:
     """The places and steps of a resolved recipe, read from the recipe itself (D-1637: the page shows them with or without a guide): every table, every named place and every plot, in the order of the
     recipe graph, with the `why` of the place and the `comment` of each step as written (D-1638), nothing added. Raises `RecipeGraphError` for a recipe that cannot be drawn as a graph."""
@@ -298,6 +312,7 @@ def outline_of(raw: Any) -> List[PlaceOutline]:
         entry = body(nid)
         why = " ".join(str(entry.get("why") or "").split()) if isinstance(entry, dict) else ""
         steps = tuple((_step_words(s, known), " ".join(str(s.get("comment") or "").split()) if isinstance(s, dict) else "") for s, known in zip(node.steps, uses.step_facts(nid)))
-        groups = tuple(step_groups(list(node.steps)))
-        out.append(PlaceOutline(nid, title(nid), tuple(title(p) for p in graph.parents(nid)), why, steps, node.kind == "P", groups if any(g.heading for g in groups) else ()))
+        groups = _page_groups(list(node.steps))
+        headed = any(g.heading for g in step_groups(list(node.steps)))
+        out.append(PlaceOutline(nid, title(nid), tuple(title(p) for p in graph.parents(nid)), why, steps, node.kind == "P", groups if headed else ()))
     return out
