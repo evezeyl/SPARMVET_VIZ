@@ -212,6 +212,11 @@ def not_recorded_lines(missing: list) -> list[str]:
     return [f"{m['detail']}: {m['why']}" for m in missing or []]
 
 
+def _copy_hashes(run) -> str:
+    """The two hashes of the copy a view runs, plainly told apart (item 667). PROVISIONAL words."""
+    return f"hash of the file, comments included: {run.file_sha256}; hash of what the recipe says, comments not counted: {run.content_sha256}"
+
+
 def build_export_provenance(
     *,
     now,
@@ -317,8 +322,8 @@ def build_export_provenance(
         _ran_on = orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None
         if _ran_on is not None:
             # W4a (D-1034): the copy is the file `<template id>.yaml` in the session's own folder; the bundle names it by the session and its hash (a path of this machine is not a reference)
-            data_analysis_recipe_path_str = (f"the session's copy of the template, sessions/{_ran_on.session_id}/{Path(_ran_on.path).name} (hash {_ran_on.content_sha256})" if _ran_on.session_id
-                                             else f"a copy of the template that is in no session yet (hash {_ran_on.content_sha256})")
+            data_analysis_recipe_path_str = (f"the session's copy of the template, sessions/{_ran_on.session_id}/{Path(_ran_on.path).name} ({_copy_hashes(_ran_on)})" if _ran_on.session_id
+                                             else f"a copy of the template that is in no session yet ({_copy_hashes(_ran_on)})")
     except Exception as exc:
         _missing("the name and the place of the recipe file", exc)
     # which recipe the figures came from, in words a reader can check (W2): the session's flat copy of its template and the day it was taken, written in every bundle
@@ -1034,6 +1039,7 @@ def define_export_server(input, output, session, *,
                 # The one line about the log of the ids (D-0582): a slot of its own, so that a change of the warning never draws this panel's fields again (R4).
                 ui.output_ui("export_id_warning_ui"),
                 raw_data_warning,
+                ui.output_ui("export_comments_line"),
                 ui.download_button(
                     "export_bundle_download",
                     "💾 Export Bundle",

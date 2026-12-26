@@ -777,7 +777,7 @@ class SessionManager:
                 record = None
                 if copy is not None:
                     from app.modules import recipe_copy as rc
-                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text, guide=getattr(copy, "guide", None)), timestamps.now_iso(), getattr(copy, "label", None))
+                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text, guide=getattr(copy, "guide", None), comments_problem=getattr(copy, "comments_problem", "")), timestamps.now_iso(), getattr(copy, "label", None))
                 held = session_data.take_into_session(folder, intake, files)
                 register = sr.new_register(recipe_id, (record or {}).get("sha256", ""), files, session_id=session_id, recipe_name=recipe_name, source=source, intake=held,
                                            recipe_copy=record, taken_labels=sr.labels_under(self.root))      # D-1709: the label is made different from every session's that exists
