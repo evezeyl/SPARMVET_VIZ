@@ -69,6 +69,10 @@ def stage(tmp_path_factory, raw_config):
     return build
 
 
+# The disinfectant genes of the demo data, written here by hand (their compounds are biocides in the drug table).
+DISINFECTANT_GENES = ["qacE", "sitABCD"]
+
+
 def _best_hits(res: pl.DataFrame) -> pl.DataFrame:
     """The rule of D-0757 applied to the raw ResFinder file, written here independently of the recipe: identity above 90 and overlap above 80, then the best hit
     (highest identity, then highest overlap, file order among ties) for each sample and gene."""
@@ -82,8 +86,8 @@ def _best_hits(res: pl.DataFrame) -> pl.DataFrame:
 
 def test_amr_canary_keeps_samples_without_a_gene(stage):
     """Since D-0757 the hit table keeps only the best hit per sample and gene with identity above 90 and overlap above 80, BEFORE it is joined. Since D-0776 a sample of
-    the file whose hits all fail the thresholds keeps ONE line with the gene empty and the status "no hit"; a sample with no line in the file still gets
-    its added line (0 genes). Both kinds have 0 genes."""
+    the file whose hits all fail the thresholds keeps ONE line with the gene empty. Since item 628 every sample has that line, the sample line, beside its hit
+    lines, so that a removal of its hits keeps it; a sample with no line in the file gets its added line (0 genes). A disinfectant gene is not counted (item 518), so a sample with only such genes has 0 too."""
     res = _tsv("test_data_ResFinder_*.tsv")
     metadata = _tsv("test_metadata_*.tsv")
     best = _best_hits(res)
@@ -92,15 +96,20 @@ def test_amr_canary_keeps_samples_without_a_gene(stage):
     best_samples = set(best["sample_id"].to_list())
     failing = in_file - best_samples
     assert len(added) == 4 and len(best_samples) == 26 and len(failing) == 12
-    per_sample = best.group_by("sample_id").len()
+    counted = best.filter(~pl.col("Gene").is_in(DISINFECTANT_GENES))
+    only_disinfectant = best_samples - set(counted["sample_id"].to_list())
+    assert counted.height == 58 and len(only_disinfectant) == 2
+    per_sample = counted.group_by("sample_id").len()
 
     tier1, tier2 = stage("QA_AMR_per_sample", "amr_genes_per_sample")
-    # T1 is long: one row per best hit, plus one empty-gene row for each sample with no hit and for each sample with no line in the file.
-    assert tier1.height == best.height + len(failing) + len(added)
+    # T1 is long: one row per best hit, plus one sample line (empty gene) for every sample, also for those with no line in the file.
+    assert tier1.height == best.height + len(best_samples) + len(failing) + len(added)
+    assert tier1.filter(pl.col("status") == "sample line").height == len(best_samples) + len(failing) + len(added)
     assert tier2.height == len(best_samples) + len(failing) + len(added), "a sample is missing, or one with only failing hits was lost"
-    assert tier2.filter(pl.col("n_amr_genes") == 0).height == len(failing) + len(added)
-    assert set(tier2.filter(pl.col("n_amr_genes") == 0)["sample_id"].cast(pl.String).to_list()) == failing | added
-    assert tier2["n_amr_genes"].sum() == best.height, "an empty gene was counted as a gene"
+    none = failing | added | only_disinfectant
+    assert tier2.filter(pl.col("n_amr_genes") == 0).height == len(none) == 18
+    assert set(tier2.filter(pl.col("n_amr_genes") == 0)["sample_id"].cast(pl.String).to_list()) == none
+    assert tier2["n_amr_genes"].sum() == counted.height, "an empty or a disinfectant gene was counted"
 
     compared = tier2.with_columns(pl.col("sample_id").cast(pl.String)).join(per_sample, on="sample_id", how="left")
     expected = compared["len"].fill_null(0).cast(pl.Int64)
@@ -220,7 +229,7 @@ def test_every_canary_plot_states_what_to_expect(raw_config):
         assert plot_id.startswith("qa_"), plot_id
         labs = [layer for layer in entry["layers"] if layer["name"] == "plotnine_labs"]      # the prefixed name of the plotnine labs component (D-0091)
         subtitle = (labs[0]["params"].get("subtitle", "") if labs else "")
-        assert subtitle.startswith(("Expect", "Inflated")), f"{plot_id}: the expected numbers must be in the plot subtitle"
+        assert subtitle.startswith(("Without an audit step, expect", "Inflated")), f"{plot_id}: the expected numbers must be in the plot subtitle"
 
 
 def test_plot_ids_are_unique_across_all_recipes():

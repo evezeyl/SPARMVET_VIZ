@@ -120,21 +120,21 @@
  },
  {
   "Category": "cleaning",
-  "Description": "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both.",
+  "Description": "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both. Before the call, a `value` that is a formula written as text, or that is not of the type of the column, is refused.",
   "Name": "`polars_fill_null`",
   "Type": "action",
   "YAML Example": "- action: polars_fill_null\n  columns: [country]\n  value: Unknown"
  },
  {
   "Category": "cleaning",
-  "Description": "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan).",
+  "Description": "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan). Before the call, a `value` that is a formula written as text, or that is not of the type of the column, is refused.",
   "Name": "`polars_fill_nan`",
   "Type": "action",
   "YAML Example": "- action: polars_fill_nan\n  columns: [identity]\n  value: 0.0"
  },
  {
   "Category": "analytical",
-  "Description": "Shift the values down by `n` rows (Polars Expr.shift).",
+  "Description": "Shift the values down by `n` rows (Polars Expr.shift). Before the call, a `fill_value` that is a formula written as text, or that is not of the type of the column, is refused.",
   "Name": "`polars_shift`",
   "Type": "action",
   "YAML Example": "- action: polars_shift\n  columns: [count]\n  n: 1"
@@ -169,7 +169,7 @@
  },
  {
   "Category": "string",
-  "Description": "Replace every match of a pattern in a text column (Polars str.replace_all).",
+  "Description": "Replace every match of a pattern in a text column (Polars str.replace_all). Before the call, a `pattern` or `value` that is a formula written as text is refused.",
   "Name": "`polars_str_replace_all`",
   "Type": "action",
   "YAML Example": "- action: polars_str_replace_all\n  columns: [name]\n  pattern: '_'\n  value: '-'\n  literal: true"

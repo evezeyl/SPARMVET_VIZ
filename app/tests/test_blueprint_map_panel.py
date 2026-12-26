@@ -15,6 +15,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_map_pane
 # @end_deps
 """
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,7 +24,7 @@ from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 from app.blueprint.map_panel import EMPTY_WORDS, file_of_selection, key_of_place, map_view, place_of_key
 from app.blueprint.new_recipe_flow import UploadedFiles, create_session
 from app.blueprint.scaffold import JoinChoice, TableChoice
-from app.blueprint.screen_model import ScreenModel
+from app.blueprint.screen_model import STEP_MARK, ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore, SessionRefused
@@ -199,3 +200,12 @@ def test_each_alerts_line_carries_the_key_of_the_place_that_fixes_it(demo):
     assert all(key == "" or demo.selection(key) is not None for _, _, key in lines)      # a key is a place of the tree or nothing
     demo.undo()
     assert not [line for line in demo.alert_lines() if line[1] == "error"]
+
+
+def test_an_alerts_line_about_a_step_carries_the_step(demo):
+    """Item 660: the line of a problem of a step ends with the step, so that a click opens its form; another line keeps the key of its place."""
+    key = next(n.key for n in demo.tree() if n.key.startswith("tier:") and demo.steps(demo.selection(n.key)))
+    sel = demo.selection(key)
+    node = SimpleNamespace(path=(*sel.steps_path, 0), element="step")
+    assert demo.alert_key(node) == f"{key}{STEP_MARK}0"
+    assert STEP_MARK not in demo.alert_key(SimpleNamespace(path=sel.steps_path[:-1], element="tier"))

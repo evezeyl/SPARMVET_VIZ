@@ -7,6 +7,11 @@ steps:
     'on': [sample_id]
     how: left
     maintain_order: left_right
+  - action: polars_remove
+    comment: "The line of the sample is only needed where no reported hit is left."
+    predicates:
+    - "pl.col('gene').is_null()"
+    - "pl.col('gene').is_not_null().any().over('sample_id')"
   - action: polars_join
     right_ingredient: VirulenceFinder
     'on': [sample_id]

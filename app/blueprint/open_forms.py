@@ -27,12 +27,14 @@ def mark(element: Any) -> str:
 
 @dataclass(frozen=True)
 class Held:
-    """The element number `index` of a list of the chosen part `key`, as it was: its `mark`, and how many elements of the list were like it."""
+    """The element number `index` of a list of the chosen part `key`, as it was: its `mark`, how many elements of the list were like it, and which of them it was (`rank`,
+    counted from the top)."""
 
     key: str
     index: int
     mark: str
     alike: int
+    rank: int
 
     @classmethod
     def of(cls, key: str, items: Sequence[Any], index: int) -> Optional["Held"]:
@@ -40,16 +42,14 @@ class Held:
         if not 0 <= index < len(items):
             return None
         own = mark(items[index])
-        return cls(key, index, own, sum(mark(item) == own for item in items))
+        places = [i for i, item in enumerate(items) if mark(item) == own]
+        return cls(key, index, own, len(places), places.index(index))
 
     def found(self, items: Sequence[Any]) -> Optional[int]:
-        """The number the element has now: the same one, or the one it moved to. None when it was changed or taken away, or when it cannot be told from another."""
+        """The number the element has now. Of elements that are alike it stays the same one in their order, wherever others are put or taken away. None when it was changed or taken
+        away, or when the number of elements like it changed (it cannot be told from them)."""
         places = [i for i, item in enumerate(items) if mark(item) == self.mark]
-        if len(places) != self.alike:
-            return None
-        if self.index in places:
-            return self.index
-        return places[0] if len(places) == 1 else None
+        return places[self.rank] if len(places) == self.alike else None
 
 
 __all__ = ["CHANGED_MEANWHILE", "Held", "mark"]

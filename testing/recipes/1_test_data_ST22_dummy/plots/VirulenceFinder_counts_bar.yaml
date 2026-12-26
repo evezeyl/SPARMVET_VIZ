@@ -1,5 +1,5 @@
 ui_label: "Virulence Bar"
-description: "One bar per sample: the number of DIFFERENT virulence genes detected in the sample (VirulenceFinder) that are on the APEC/STEC list of the recipe. It counts genes, not table rows: the table behind the figure (ST22_Anchor) has one row per sample, virulence gene and AMR gene hit, so counting its rows would make a sample with more AMR hits look more virulent. The plot's own tier 3 makes one row per sample with the genes joined into one text (virulence_genes) and their number (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them stays, with a count of 0 and no bar."
+description: "One bar per sample, one block per DIFFERENT virulence gene detected in the sample (VirulenceFinder) that is on the APEC/STEC list of the recipe. It counts genes, not table rows: a gene with two hits in a sample has two rows in the table behind the figure (ST22_Anchor), and it is counted once. The plot's own tier 3 makes one row per sample and gene (a sample with none has one row with no gene and no height, so it has a place on the axis and no block), with the number of genes of the sample (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with no reported result for any of them stays on the axis with no block."
 taxonomy: {"family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Intermediate"}
 from: virulence_genes_per_sample
 layers:
@@ -8,9 +8,32 @@ layers:
 - name: plotnine_geom_col
   params:
     width: 0.7
+    color: white
+    size: 0.3
+    # a row with no gene has no height: it is left out of the bars and of the legend, its sample stays on the axis
+    na_rm: true
+# Colours chosen to stay apart for colour-blind readers as far as 11 allow (Paul Tol's muted set, pale grey and black);
+# plotnine gives them to the genes in alphabetical order. The colours after the eleventh are spares for a longer gene list, so that a new gene
+# is drawn and named in the legend (they are not chosen for colour-blind readers); with more genes than colours plotnine refuses the figure.
+# na_translate: false leaves the rows with no gene out of the legend.
+- name: plotnine_scale_fill_manual
+  params:
+    name: Gene
+    values: ['#332288', '#88CCEE', '#44AA99', '#117733', '#999933', '#DDCC77', '#CC6677', '#882255', '#AA4499', '#DDDDDD', '#000000', '#FF7F00', '#A65628', '#F781BF', '#4DAF4A', '#FFD92F', '#1F78B4', '#B2DF8A', '#FB9A99', '#6A3D9A']
+    na_translate: false
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
+    expand: [0, 0, 0.05, 0]
+- name: step_theme_custom
+  params:
+    plot_subtitle:
+      name: element_text
+      params: {linespacing: 1.7}
 - name: plotnine_labs
   params:
     title: Virulence genes per sample (APEC/STEC list)
+    subtitle: "One block per gene. A sample without any block has no reported result\nfor a listed gene."
     x: Sample Id
     y: Number of different virulence genes
 - name: modif_element_text
@@ -22,4 +45,5 @@ layers:
     size: 6
 mapping:
   x: sample_id
-  y: virulence_gene_count
+  y: genes_in_block
+  fill: Selected_Virulence_Genes

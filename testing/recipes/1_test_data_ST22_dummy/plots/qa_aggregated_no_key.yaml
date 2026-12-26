@@ -12,6 +12,6 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: samples per country and year (aggregated, no sample_id)"
-    subtitle: "Expect 9 segments, 42 samples (Norway 2024: 19); no sample_id here"
+    subtitle: "Without an audit step, expect 9 segments,\n42 samples (Norway 2024: 19); no sample_id here"
     x: Country
     y: Samples

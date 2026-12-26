@@ -295,11 +295,10 @@ def _with_columns(step: Mapping, w: _Words) -> str:
 
 def _cast(step: Mapping, w: _Words) -> str:
     dtype = _type(step.get("dtype", "?"), w)
-    lost = "; values that cannot be converted become empty" if step.get("strict") is False else ""
     target = step.get("target_column")
     if target:
-        return f"{_first_up(w.verb(target))} {w.value(target)}: {w.columns(step.get('columns'))} changed to {dtype}{lost}"
-    return f"Changes the type of {w.columns(step.get('columns'))} to {dtype}{lost}"
+        return f"{_first_up(w.verb(target))} {w.value(target)}: {w.columns(step.get('columns'))} changed to {dtype}"
+    return f"Changes the type of {w.columns(step.get('columns'))} to {dtype}"
 
 
 def _on_columns(what: Callable[[Mapping, _Words], str]) -> Callable[[Mapping, _Words], str]:

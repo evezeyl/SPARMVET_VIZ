@@ -1,0 +1,17 @@
+name	accession	source_link	record_says	second_accession	second_source_link	second_record_says	date_read	template_length_invented
+Col(MG828)	CP134374	https://www.ncbi.nlm.nih.gov/nuccore/CP134374	definition: E. coli plasmid pMTY12357_Col-MG828-like (says 'like')				2026-12-24	152
+Col156	CP130072	https://www.ncbi.nlm.nih.gov/nuccore/CP130072	definition: Salmonella enterica plasmid Col156				2026-12-24	164
+Col440I	CP130093	https://www.ncbi.nlm.nih.gov/nuccore/CP130093	definition: Salmonella enterica plasmid Col440I				2026-12-24	171
+ColRNAI	CP195048	https://www.ncbi.nlm.nih.gov/nuccore/CP195048	definition: Klebsiella pneumoniae plasmid pCYH1535_ColRNAI				2026-12-24	189
+ColpVC	CP196703	https://www.ncbi.nlm.nih.gov/nuccore/CP196703	definition: Salmonella enterica plasmid ColpVC				2026-12-24	205
+IncB/O/K/Z	PP596853	https://www.ncbi.nlm.nih.gov/nuccore/PP596853	feature note: IncB/O/K/Z (E. coli plasmid p1RUAe11cef_A)				2026-12-24	220
+IncFIA	PX560797	https://www.ncbi.nlm.nih.gov/nuccore/PX560797	definition: E. coli plasmid IncFIA/IncFIC				2026-12-24	236
+IncFIB(AP001918)	AP001918	https://www.ncbi.nlm.nih.gov/nuccore/AP001918	definition: E. coli K-12 plasmid F; the accession is part of the replicon name	AP019676	https://www.ncbi.nlm.nih.gov/nuccore/AP019676	note: replicon type: IncFIB(AP001918), IncFII, IncFII(pSE11)	2026-12-24	250
+IncFIB(pLF82-PhagePlasmid)	CU638872	https://www.ncbi.nlm.nih.gov/nuccore/CU638872	definition: E. coli LF82 plasmid; link by the strain name LF82 only, the record names no replicon				2026-12-24	262
+IncFIC(FII)	PX560797	https://www.ncbi.nlm.nih.gov/nuccore/PX560797	definition: E. coli plasmid IncFIA/IncFIC; the record does not say (FII)				2026-12-24	280
+IncFII	CP144927	https://www.ncbi.nlm.nih.gov/nuccore/CP144927	definition: E. coli plasmid IncFII				2026-12-24	300
+IncFII(pHN7A8)	JN232517	https://www.ncbi.nlm.nih.gov/nuccore/JN232517	definition: E. coli plasmid pHN7A8; link by the plasmid name (its paper: F33:A-:B- plasmid)				2026-12-24	430
+IncFII(pSE11)	AP019676	https://www.ncbi.nlm.nih.gov/nuccore/AP019676	note: replicon type: IncFIB(AP001918), IncFII, IncFII(pSE11)				2026-12-24	480
+IncI1-I(Alpha)	AP005147	https://www.ncbi.nlm.nih.gov/nuccore/AP005147	definition: plasmid R64; its references call it the IncI1 plasmid R64 (no 'Alpha')				2026-12-24	560
+IncX1	EU370913	https://www.ncbi.nlm.nih.gov/nuccore/EU370913	reference title: nucleotide sequence of pOLA52, a conjugative IncX1 plasmid				2026-12-24	640
+IncY	CP135714	https://www.ncbi.nlm.nih.gov/nuccore/CP135714	definition: E. coli plasmid pMTY1586_IncY				2026-12-24	700

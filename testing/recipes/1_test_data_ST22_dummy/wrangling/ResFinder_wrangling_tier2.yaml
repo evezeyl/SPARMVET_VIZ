@@ -1,9 +1,57 @@
 
-ui_label: "Resistance gene hits with the gene count of their sample, most genes first"
-from: ResFinder
+ui_label: "Antimicrobial resistance gene hits with the gene count of their sample, most genes first"
+from: ResFinder_genes
 steps:
-  # Calculate total gene count per sample for sorting purposes. A line the app added for an entity with no ResFinder result is not a gene:
-  # the count only counts the lines of the file (the marker is false and the gene is not empty), so such an entity, and a sample whose hits are all below the thresholds, has 0 genes, not 1.
+  # Biocide genes (disinfectant and stress-tolerance genes) are not antimicrobial resistance genes: they have their own table and plot. A gene that is
+  # both, and a gene that is not in the drug table, stays here. A sample whose genes are all biocide genes keeps one line with no gene.
+  - action: polars_with_columns
+    comment: "True for a line that holds an antimicrobial resistance gene."
+    named_exprs:
+      _shown: (pl.col('gene').is_not_null() & (pl.col('gene_kind') != 'biocide')).fill_null(False)
+  - action: polars_with_row_index
+    comment: "Numbers the lines, to find the first line of each sample."
+    name: _line_number
+  - action: polars_with_columns
+    named_exprs:
+      _first_line_of_sample: pl.col('_line_number') == pl.col('_line_number').min().over('sample_id')
+  - action: polars_with_columns
+    comment: "Keeps every such line, and one line of a sample without such a line, so that every sample stays."
+    named_exprs:
+      _keep: pl.col('_shown') | (~pl.col('_shown').any().over('sample_id') & pl.col('_first_line_of_sample'))
+  - action: modif_filter
+    column: _keep
+    op: eq
+    value: true
+    na: remove
+  - action: polars_with_columns
+    comment: "The kept line of a sample without such a line is not a hit: its status says no reported result, and the values of the hit are emptied below."
+    named_exprs:
+      status: pl.when(pl.col('_shown')).then(pl.col('status')).otherwise(pl.lit('no reported result'))
+  - action: polars_with_columns
+    named_exprs:
+      gene: pl.when(pl.col('_shown')).then(pl.col('gene')).otherwise(pl.lit(None, dtype=pl.String))
+  - action: polars_with_columns
+    named_exprs:
+      gene_kind: pl.when(pl.col('_shown')).then(pl.col('gene_kind')).otherwise(pl.lit(None, dtype=pl.String))
+  - action: polars_with_columns
+    named_exprs:
+      predicted_phenotype: pl.when(pl.col('_shown')).then(pl.col('predicted_phenotype')).otherwise(pl.lit(None, dtype=pl.String))
+  - action: polars_with_columns
+    named_exprs:
+      cge_predicted_phenotype: pl.when(pl.col('_shown')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.lit(None, dtype=pl.String))
+  - action: polars_with_columns
+    named_exprs:
+      identity: pl.when(pl.col('_shown')).then(pl.col('identity')).otherwise(pl.lit(None, dtype=pl.Float64))
+  - action: polars_with_columns
+    named_exprs:
+      overlap: pl.when(pl.col('_shown')).then(pl.col('overlap')).otherwise(pl.lit(None, dtype=pl.Float64))
+  - action: polars_with_columns
+    named_exprs:
+      accession: pl.when(pl.col('_shown')).then(pl.col('accession')).otherwise(pl.lit(None, dtype=pl.String))
+  - action: polars_drop
+    columns: [_shown, _line_number, _first_line_of_sample, _keep]
+
+  # Calculate total gene count per sample for sorting purposes. A line with no gene is not a gene, so such a sample has 0 genes, not 1.
   - action: polars_with_columns
     named_exprs:
       total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])

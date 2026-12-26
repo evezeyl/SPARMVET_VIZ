@@ -48,11 +48,11 @@ engine_fingerprint:          ...
 git_commit:                  a3f9c81b...
 release_version:             ...
 seeds_per_plot:
-  multi_resistance_by_country: 20261109143012
+  predicted_mdr_by_country: 20261109143012
 seed_source_per_plot:
-  multi_resistance_by_country: audit   # audit | recipe | default | mixed
+  predicted_mdr_by_country: audit   # audit | recipe | default | mixed
 seeds_per_layer:
-  multi_resistance_by_country:
+  predicted_mdr_by_country:
     - {layer_index: 1, layer: geom_point, seed: 20261109143012, source: audit}
 engines:                               # which engine ran each table tier and drew each plot (section 6)
   recipe_default: {data_engine: python-polars, plot_engine: python-plotnine}

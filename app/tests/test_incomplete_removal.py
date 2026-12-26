@@ -32,6 +32,7 @@ from app.modules.incomplete_removal import (
     _removes_one_value,
     HOW_SENTENCE, LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, FIGURES_NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, PLACES_NAMED, RIGHT_SENTENCE, START_HEADING, Block, Condition, Figure, FigureRows, Part, NotChecked,
     check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of, storable)
+from app.tests.demo_data_files import demo_sample
 from app.tests.test_audit_view import RECIPE_ID, World
 
 IDS = ["S1", "S2", "S3"]
@@ -649,7 +650,7 @@ def demo(tmp_path_factory):
 def test_on_the_demo_the_note_says_a_figure_holds_rows_exactly_when_it_does(demo, start, order):
     world, originals, places = demo
     graph, plans, audit = world.graph, world.plans, world.audit()
-    victim, rnd = "10668076", random.Random(order)
+    victim, rnd = demo_sample(), random.Random(order)
     nodes = [world.node(start, value=victim)]
 
     def original(cache, key, build):

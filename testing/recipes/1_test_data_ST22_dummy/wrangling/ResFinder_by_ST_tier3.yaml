@@ -1,0 +1,42 @@
+ui_label: "Every sequence type with every gene of each panel, an empty cell where there is no reported result (for the heatmap)"
+from: resistance_share_by_st
+steps:
+  - action: polars_with_columns
+    comment: "One name for a gene of a panel, so that the panel is kept when the empty cells are made."
+    named_exprs:
+      _panel_gene: pl.col('category_heading') + pl.lit('|') + pl.col('gene')
+  - action: step_complete
+    comment: "One line for every sequence type and every gene of a panel: a combination that does not exist gets a new line, so that its cell is drawn. Every column stays."
+    columns: [sequence_type_label, _panel_gene]
+  - action: polars_with_columns
+    comment: "The new lines are empty; what belongs to the sequence type, and to the gene, is filled in from their other lines. The count and the share stay empty."
+    named_exprs:
+      sequence_type: pl.col('sequence_type').drop_nulls().first().over('sequence_type_label')
+      samples_in_sequence_type: pl.col('samples_in_sequence_type').drop_nulls().first().over('sequence_type_label')
+      after_the_genes: pl.col('after_the_genes').drop_nulls().first().over('_panel_gene')
+      amr_category: pl.col('amr_category').drop_nulls().first().over('_panel_gene')
+  - action: polars_with_columns
+    named_exprs:
+      category_heading: pl.col('_panel_gene').str.split('|').list.first()
+  - action: polars_with_columns
+    named_exprs:
+      gene: pl.col('_panel_gene').str.split('|').list.last()
+  - action: polars_drop
+    columns: [_panel_gene]
+  - action: polars_with_columns
+    named_exprs:
+      tile_count_label: pl.col('samples_with_gene').cast(pl.String).fill_null('')
+  - action: polars_with_columns
+    comment: "Non Determined at the bottom, above it the sequence types with most samples at the top."
+    named_exprs:
+      _known: (pl.col('sequence_type') != 'Non Determined').cast(pl.Int8)
+  - action: polars_sort
+    comment: "Inside a sequence type the panels in alphabetical order, the panel of the samples with no gene last: the figure draws the panels in the order in which they appear."
+    by: [_known, samples_in_sequence_type, sequence_type, after_the_genes, category_heading, gene]
+    maintain_order: true
+  - action: polars_drop
+    columns: [_known]
+  - action: polars_cast
+    comment: "Keeps the order of the panels."
+    columns: [category_heading, sequence_type_label]
+    dtype: Categorical

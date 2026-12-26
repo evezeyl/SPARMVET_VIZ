@@ -441,7 +441,7 @@ class TestFormInTheBrowser:
         _ready_on_mlst(page, shiny_app.url)
         _choose(page, "year")
         before = _renders_of(page, "filter_form_ui")
-        page.locator(".nav-link:has-text('AMR Heatmap')").first.click()   # a plot of the same group that reads a table without `year`
+        page.locator(".nav-link:has-text('Virulence genes by sequence type')").first.click()   # a plot of the same group that reads a table without `year` (one line per sequence type and gene)
         _wait_shiny(page, 30_000)
         page.wait_for_function("() => !Array.from(document.querySelectorAll('#fb_col option')).some(o => o.value === 'year')", timeout=30_000)
         _wait_shiny(page)

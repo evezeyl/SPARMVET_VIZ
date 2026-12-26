@@ -4,9 +4,9 @@ This directory contains external reference databases used to map raw genome/phen
 
 ## `test_amr_categories_phenotype.tsv`
 **Context Definition:**
-- **Purpose:** Maps a predicted antimicrobial (a drug) to the antimicrobial category it belongs to (e.g. `Aminoglycosides`). The demo recipe `1_test_data_ST22_dummy` joins it to the ResFinder hits to count, per sample, how many distinct categories have a predicted resistance (the multi-resistance flag, see below).
-- **This is an example table.** It lists the 19 drugs and the 7 category names that the demo data needs and that were already written here. It is not a complete drug list and not a clinical reference. For real use, people provide their own lookup table in the same format (one drug per row, one category per drug), written for their organism and their definition.
-- **Source / Origin:** CGE / ResFinder standard output guidelines (rows written 2026-03-08); the two rows added on 2026-11-29 are listed below.
+- **Purpose:** Maps a drug or compound to the category it belongs to (e.g. `Aminoglycosides`) and says whether it is an antimicrobial or a biocide (column `Kind`). The demo recipe `1_test_data_ST22_dummy` joins it to the ResFinder hits to keep the biocide genes out of the resistance figures and to count, per sample, how many distinct antimicrobial categories have a predicted resistance (predicted multidrug resistance, see below).
+- **This is an example table.** It lists the 19 drugs and compounds and the 7 category names that the demo data needs and that were already written here. It is not a complete drug list and not a clinical reference. For real use, people provide their own lookup table in the same format (one drug per row, one category per drug), written for their organism and their definition.
+- **Source / Origin:** the antimicrobial rows: CGE / ResFinder standard output guidelines (rows written 2026-03-08); the two rows added on 2026-11-29 are listed below. The biocide rows (`Kind` = biocide) come from the CGE **DisinFinder** database (disinfectant and biocide resistance genes, for example `qacE`, `sitABCD`), not from ResFinder's resistance classes.
 - **Update Frequency:** As needed when new resistance phenotypes are discovered.
 
 **Wrangling Instructions:**
@@ -14,20 +14,22 @@ This directory contains external reference databases used to map raw genome/phen
 
 - **Join key (the right side of the join):** `Predicted Phenotype` (a drug name). The match is made on the lower case of the name with leading and trailing spaces removed, so `Ampicillin` here matches `ampicillin` in the ResFinder file.
   - *Data Formatting Rule:* The reference dataset must be in a pure **1-to-1 mapping format**. Do not use comma-separated lists in your join keys. Each phenotype term must have its own dedicated row, and each drug has one category (a drug listed twice would multiply the hits of a sample at the join).
-- **Column to take over:** `AMR Category (Class)` (the category of the drug).
+- **Columns to take over:** `AMR Category (Class)` (the category of the drug) and `Kind`.
+- **`Kind`** is `antimicrobial` or `biocide`, written in lower case. A drug whose `Kind` is neither is told as such and is not treated as a biocide or counted.
 - `Typical Resistance Genes` is information for the reader; the recipe does not read it.
 
-## The multi-resistance rule of the demo recipe
+## Predicted multidrug resistance: the rule of the demo recipe
 
-A sample is multi-resistant when its hits predict resistance in **at least 3 antimicrobial categories** (Magiorakos et al. 2012, *Clin Microbiol Infect* 18:268-281, doi:10.1111/j.1469-0691.2011.03570.x; the definition of multidrug-resistant, MDR: non-susceptible to at least one agent in three or more antimicrobial categories). Rules of this recipe:
+A sample is predicted multidrug-resistant (from genes) when its hits predict resistance to at least one drug in **3 or more antimicrobial categories**. The rule is adapted from Magiorakos et al. 2012 (*Clin Microbiol Infect* 18:268-281, doi:10.1111/j.1469-0691.2011.03570.x), whose definition rests on measured non-susceptibility; no susceptibility test is done here. Rules of this recipe:
 
-- Only a **detected** hit counts (status `Detected`; a sample with no hit is not multi-resistant).
-- A predicted phenotype written `unknown[...]` (for example `unknown[qacE_1_X68232]`, `unknown[sitABCD_1_AY598030]`) is a **non-detection** of an antibiotic: ResFinder found the marker but no drug is predicted. It is never counted as a drug or a category.
-- Biocide and other non-antibiotic markers (qacE, sitABCD) are **not antimicrobial categories**. In the demo data they reach the recipe only as `unknown[...]` values, which are non-detections (previous point), so they are never counted. The biocide rows of this table (`Biocides / Disinfectants ...`, `Oxidative Stress Agents / Biocides`) come from the CGE table of drug names (they match the column `CGE Predicted Phenotype`, not the column `Predicted Phenotype` that the recipe reads); the recipe does not exclude a category by its name. A table for real use should hold antimicrobial categories only, or the recipe maker adds a step that leaves the biocide categories out.
-- A hit whose drug is not in this table has no category. It is **not hidden**: the join table has the column `hits_without_category` (per sample) and the column `category_note` (per hit: `non-detection`, `not in the reference table`, or empty when the hit has a category). A drug missing from the table can hide a resistance, so these numbers are shown with the figure.
-- Genotype predicts and does not prove resistance; a phenotypic test is the reference (Magiorakos defines the categories on susceptibility tests).
+- Only a **detected** hit counts (status `Detected`; a sample with no hit is not predicted multidrug-resistant).
+- Only a drug whose `Kind` is `antimicrobial` gives a category. A biocide drug is never counted.
+- A hit whose `Predicted Phenotype` is not a drug of this table has no category (for example `unknown[qacE_1_X68232]`: ResFinder found the marker and predicts no drug). The drugs of such a hit are read from the second column (`CGE Predicted Phenotype`) to say whether its gene is an antimicrobial or a biocide gene (not to count it).
+- A gene is a **biocide gene** when its drugs are biocides and none is an antimicrobial. A biocide gene is kept out of the resistance heatmap, the figure by sequence type and the number of resistance genes per sample, and has its own heatmap. A gene that is both is in both. A gene in neither class (its drugs are not in this table) stays in the resistance figures and is said to be not in the table: it is never dropped without a word.
+- A hit whose drug is not in this table has no category. It is **not hidden**: the join table has the column `hits_without_category` (per sample) and the column `category_note` (per hit: `non-detection`, `biocide (not counted)`, `not in the reference table`, or empty when the hit has a category). A drug missing from the table can hide a resistance, so these numbers are shown with the figure.
+- A gene predicts resistance, it does not prove it.
 
-**Difference to Magiorakos, to be known (not decided):** Magiorakos 2012 counts the sulfonamides and trimethoprim together as ONE category (*folate pathway inhibitors*), and it separates penicillins from 1st and 2nd generation cephalosporins. This table keeps `Sulfonamides` and `Trimethoprim (Diaminopyrimidines)` as two categories and has one `Beta-lactams (Penicillins & 1st Gen Cephalosporins)` category. With the demo data the number of multi-resistant samples is the same either way (checked 2026-11-29); with other data it can differ.
+**Sulfonamides and trimethoprim:** the table keeps `Sulfonamides` and `Trimethoprim (Diaminopyrimidines)` as two categories of drugs; the demo recipe counts them as ONE category, `Folate pathway inhibitors`, and only for a sample with genes against both (steps of `wrangling/ResFinder_Metadata_wrangling.yaml`; the whole rule is in the guide of the recipe). **Other differences to Magiorakos:** streptomycin and spectinomycin are counted; penicillins and 1st generation cephalosporins are one category here, two in the standard. **Not comparable with EFSA figures**, which count sulfonamides and trimethoprim as two classes. With the demo data 5 of 42 samples are predicted multidrug-resistant; without streptomycin and spectinomycin it would be 1 of 42 (checked 2026-12-24).
 
 ## Rows added on 2026-11-29 (source of each)
 
@@ -36,4 +38,4 @@ A sample is multi-resistant when its hits predict resistance in **at least 3 ant
 | Kanamycin | Aminoglycosides | ResFinder database, `phenotypes.txt` (class of the aminoglycoside resistance genes lists kanamycin); CARD drug class "aminoglycoside antibiotic"; Magiorakos 2012 category "Aminoglycosides" |
 | Sulfisoxazole | Sulfonamides | ResFinder database, `phenotypes.txt` (class "Sulphonamide" lists sulfisoxazole for the sul genes); CARD drug class "sulfonamide antibiotic"; Magiorakos 2012 (sulfonamides belong to "Folate pathway inhibitors", see above) |
 
-The 17 earlier rows keep their original source (CGE / ResFinder output guidelines). The drugs of the demo data and where each is covered: trimethoprim, tetracycline, ampicillin, gentamicin, spectinomycin, streptomycin (earlier rows); kanamycin, sulfisoxazole (added).
+The 17 earlier rows keep their original source: the antimicrobial drugs from the CGE / ResFinder output guidelines, the biocide compounds from the CGE DisinFinder database. The drugs of the column `Predicted Phenotype` of the demo data: trimethoprim, doxycycline, sulfamethoxazole, gentamicin, spectinomycin, amoxicillin, streptomycin; each has a row in this table (checked 2026-12-24).

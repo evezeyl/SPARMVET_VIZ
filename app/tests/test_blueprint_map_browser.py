@@ -176,9 +176,24 @@ def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
         page.close()
 
 
+def _make_an_advice(page: Page) -> None:
+    """Give the draft one advice (information, never an error): a step that keeps at most k rows (ST14) at the tier 1 of MLST, added through the recipe text."""
+    _dot(page, "T1:MLST").dispatch_event("click")
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    _wait(page)
+    expect(page.locator("#bp-shared_text, .spv-bp-right h5").first).to_contain_text("MLST")
+    box = page.locator("#bp-text_edit")
+    expect(box).to_have_value(re.compile("sequence_type"), timeout=15000)
+    box.fill(box.input_value().rstrip() + "\n  - action: polars_top_k\n    k: 1000\n    by: [sample_id]\n")
+    page.click("#bp-text_apply")
+    _wait(page)
+
+
 def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo(demo_page: Page):
     """The check judges a text edit that names an action nobody registered: the dot of that place gets a "!" (not drawn again), Undo takes it away."""
     page = demo_page
+    _make_an_advice(page)
     _dot(page, "T1:Summary").dispatch_event("click")
     _wait(page)
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
@@ -191,17 +206,20 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     page.click("#bp-text_apply")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=30000)
-    # The mark is the text element right after the dot of its place. The demo recipe also carries an advice, which the map marks with "i"
+    # The mark is the text element right after the dot of its place. The draft also carries an advice, which the map marks with "i"
     # (information, D-1405) and never with "!": the error and the information are told apart.
-    info = page.locator(".spv-bp-map .spv-lin-dotmark.spv-lin-info", has_text="i")
-    expect(info.first).to_be_attached(timeout=15000)      # the advice of the demo recipe is marked "i", never "!" (the place that carries it is not named here)
+    info = _dot(page, "T1:MLST").locator("xpath=following-sibling::*[1]")
+    expect(info).to_have_text("i", timeout=15000)
     mark = _dot(page, "T1:Summary").locator("xpath=following-sibling::*[1]")
     expect(mark).to_have_text("!", timeout=15000)
     page.click("#bp-undo")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
     expect(mark).not_to_have_text("!", timeout=15000)
-    expect(info.first).to_be_attached()
+    expect(info).to_have_text("i")
+    page.click("#bp-undo")                                                # the advice goes too: the draft is as it was opened
+    _wait(page)
+    expect(info).not_to_have_text("i", timeout=15000)
 
 
 def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_stays_left(demo_page: Page):

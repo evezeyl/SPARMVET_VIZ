@@ -1,17 +1,11 @@
 steps:
   # RELATIONAL ANCHOR: Master Cross-Dataset Integration
-  # Purpose: Create a "Wide" Anchor table with metadata + AMR + MLST + Virulence.
+  # Purpose: Create a "Wide" Anchor table with metadata + MLST + Virulence. The resistance genes are not in it (their figures read ResFinder).
   # The table starts from an original data table (FastP: one line per sample) and the metadata is brought in by a left join, so every
-  # line of the data stays (the recipe does not start from the metadata, D-0586).
+  # line of the data stays (the recipe does not start from the metadata).
 
   - action: polars_join
     right_ingredient: metadata_schema
-    'on': [sample_id]
-    how: left
-    maintain_order: left_right
-
-  - action: polars_join
-    right_ingredient: ResFinder
     'on': [sample_id]
     how: left
     maintain_order: left_right
@@ -22,7 +16,7 @@ steps:
     how: left
     maintain_order: left_right
 
-  # One number for each line of the table so far (a sample and one of its AMR hits). The join with VirulenceFinder repeats such a line once
+  # One number for each line of the table so far (a sample). The join with VirulenceFinder repeats such a line once
   # for each virulence gene; the number says which lines came from the same one.
   - action: polars_with_row_index
     name: line_before_virulence
@@ -53,18 +47,12 @@ steps:
       VF_protein: pl.when(pl.col('on_the_list')).then(pl.col('VF_protein'))
 
   - action: polars_remove
-    comment: "A line without a listed gene is removed when another gene of the same line is listed, and otherwise all but the first are removed: a sample with no listed virulence gene stays, once for each of its AMR hits, with an empty gene name."
+    comment: "A line without a listed gene is removed when another gene of the same line is listed, and otherwise all but the first are removed: a sample with no listed virulence gene stays, once, with an empty gene name."
     predicates:
       - "pl.col('VF_gene').is_null() & (pl.col('VF_gene').is_not_null().any().over('line_before_virulence') | ~pl.col('line_before_virulence').is_first_distinct())"
 
   - action: polars_rename
     mapping:
       VF_gene: Selected_Virulence_Genes
-  # The AMR phenotype of the ResFinder hit was published as `phenotype` by the old contract, whose hidden alias rule
-  # is gone: the rename is a step now (ResFinder declares it as `predicted_phenotype`, "Predicted Phenotype").
-  - action: polars_rename
-    mapping:
-      predicted_phenotype: phenotype
-    strict: true
   - action: polars_select
-    exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "Selected_Virulence_Genes", "VF_protein", "gene", "identity", "overlap", "status", "phenotype"]
+    exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "Selected_Virulence_Genes", "VF_protein"]

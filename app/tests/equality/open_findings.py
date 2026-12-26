@@ -10,6 +10,7 @@ OPEN_FINDINGS: set[str] = {
     "dirty_no_null_text-refused-metadata_schema",
     "dirty_no_null_text-refused-ResFinder",
     "dirty_no_null_text-refused-PlasmidFinder",
+    "dirty_no_null_text-refused-ResFinder_genes",
     "dirty_no_null_text-refused-ResFinder_with_metadata",
     "dirty_no_null_text-refused-PlasmidFinder_with_metadata",
 }

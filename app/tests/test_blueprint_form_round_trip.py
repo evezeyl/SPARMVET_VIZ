@@ -10,6 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_form_rou
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
+import datetime
 import difflib
 from pathlib import Path
 
@@ -18,7 +19,7 @@ import pytest
 
 from app.blueprint import screen_model
 from app.blueprint.form_text import (EMPTY_TOKEN, NOT_A_COLUMN, NOT_IN_LIST, as_browser, element_control, format_list, format_text, param_control, parse_list,
-                                     parse_text, untouched)
+                                     param_value, parse_text, untouched)
 from app.blueprint.screen_model import Done, ScreenModel, Shared, coerce_param
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
@@ -330,3 +331,19 @@ def test_a_list_slice_still_refuses_what_is_neither_a_number_nor_a_column_name(v
     step = {"action": "polars_list_slice", "columns": ["x"], "offset": value}
     with pytest.raises(TransformationError):
         AVAILABLE_WRANGLING_ACTIONS["polars_list_slice"](pl.LazyFrame({"x": [[5, 6]]}), step).collect()
+
+
+@pytest.mark.parametrize("written,shown", [("0", '"0"'), ("true", '"true"'), ("2020-01-31", '"2020-01-31"'), (0, "0"), (0.5, "0.5"), (True, "true"), ("no hit", "no hit"), ("007", "007")])
+def test_a_value_of_a_step_keeps_its_type_through_the_box(written, shown):
+    """Item 660: without quotation marks a number is a number, with them a text; an untouched box is not read."""
+    control = param_control("column_or_literal", False, written)
+    assert control.shown == shown and untouched(control, as_browser(control))
+    again = param_value(control, "column_or_literal", False, control.shown)
+    assert again == written and type(again) is type(written)
+
+
+@pytest.mark.parametrize("typed,value", [("0", 0), ("-2.5", -2.5), ('"0"', "0"), ("false", False), ("no", "no"), ("yes", "yes"), ("1.50", "1.50"), ("nan", "nan"),
+                                         ("2020-01-31", datetime.date(2020, 1, 31)), ("2020-01-31 13:00:00", datetime.datetime(2020, 1, 31, 13)), (" 7 ", 7)])
+def test_what_is_typed_as_the_value_of_a_step(typed, value):
+    got = param_value(param_control("column_or_literal", False, None), "column_or_literal", False, typed)
+    assert got == value and type(got) is type(value)

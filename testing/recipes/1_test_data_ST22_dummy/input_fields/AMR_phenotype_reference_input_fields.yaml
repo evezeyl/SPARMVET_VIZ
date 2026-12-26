@@ -6,3 +6,7 @@ amr_class:
   original_name: "AMR Category (Class)"
   type: String
   ui_label: "Antimicrobial category"
+drug_kind:
+  original_name: "Kind"
+  type: String
+  ui_label: "Antimicrobial or biocide"

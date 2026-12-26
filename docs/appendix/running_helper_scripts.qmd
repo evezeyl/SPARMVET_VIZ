@@ -23,18 +23,19 @@ PYTHON="./.venv/bin/python"
 
 **Script:** `assets/scripts/create_data_analysis_recipe.py`
 
-Scaffolds a new pipeline data analysis recipe from a directory of TSV files. Inspects column headers and infers a starting Rich Dictionary `input_fields` block. The flags use underscores, not hyphens, and `--primary_key_data` is required — the engine needs at least one primary-key column name to generate PK hints.
+Scaffolds a new pipeline data analysis recipe from a directory of TSV files. Inspects column headers and infers a starting Rich Dictionary `input_fields` block. The flags use underscores, not hyphens, and `--primary_key_data` is required: the column or columns it names are marked as the entity id. The data files are tab-separated and lie inside the project.
 
 ```bash
 PYTHONPATH=. ./.venv/bin/python assets/scripts/create_data_analysis_recipe.py \
-    --data_dir assets/test_data/my_data_analysis_recipe/ \
-    --primary_key_data sample_id \
+    --data_files libs/transformer/tests/data/fg_genotypes.tsv libs/transformer/tests/data/fg_phenotypes.tsv \
+    --metadata_file libs/transformer/tests/data/fg_metadata.tsv \
+    --primary_key_data sample_id --primary_key_metadata sample_id \
     --out_file testing/recipes/my_data_analysis_recipe.yaml
 ```
 
 **Arguments:** `--data_dir` (a directory of TSV/CSV files) or `--data_files` (explicit file list) —
 one of the two; `--metadata_file` (optional); `--primary_key_data` (**required**, one or more column
-names, checked against each file in turn); `--primary_key_metadata` (optional); `--out_file` (alias
+names, looked for in each data file); `--primary_key_metadata` (optional); `--out_file` (alias
 `--outfile`, optional — defaults to a timestamped file under `assets/template_data_analysis_recipes/`).
 
 ---
@@ -43,11 +44,11 @@ names, checked against each file in turn); `--primary_key_metadata` (optional); 
 
 **Script:** `assets/scripts/SF_create_data_analysis_recipe.py`
 
-Variant of `create_data_analysis_recipe.py` tailored for Figshare and other external dataset structures. The required flag is `--data` (a file path), not `--data-dir`.
+Variant of `create_data_analysis_recipe.py` tailored for Figshare and other external dataset structures. It reads one file: the required flags are `--data` and `--output`.
 
 ```bash
 ./.venv/bin/python assets/scripts/SF_create_data_analysis_recipe.py \
-    --data testing/data/figshare.21737288/amr_results.tsv \
+    --data libs/transformer/tests/data/fg_genotypes.tsv \
     --output testing/recipes/figshare_amr.yaml
 ```
 
@@ -74,7 +75,7 @@ Generates an **ADR-048 compliant** deployment file for local testing. The deploy
     --project_root /mnt/data/sparmvet
 ```
 
-The deployment defines `deployment_type`, `locations` (raw data, data analysis recipes, curated data, gallery), `default_data_analysis_recipe`, and `default_app_features`.
+The deployment defines `deployment_type`, `locations` (data analysis recipes, user data, gallery), `default_data_analysis_recipe`, and `default_app_features`.
 
 ---
 
@@ -82,13 +83,13 @@ The deployment defines `deployment_type`, `locations` (raw data, data analysis r
 
 **Script:** `assets/scripts/generate_demo_data.py`
 
-Writes three synthetic tables (metadata, MLST, ResFinder) in which every id comes from ONE common set of sample ids, so the tables describe the same samples. The values are drawn from the ground-truth ST22 test data. MLST has one row per sample and scheme; ResFinder may have several rows per sample (one per gene). The draws use a written seed: the same command gives the same files, byte for byte.
+Writes the ten invented tables of the demo recipe `1_test_data_ST22_dummy` (42 samples), all from one list of facts per sample, so that the tables agree. Gene, type and replicon names come from `assets/demo_reference/`; everything else is invented. The same seed gives the same files, byte for byte.
 
 ```bash
-./.venv/bin/python assets/scripts/generate_demo_data.py --seed 20261117 --out-dir tmp/demo_data_generated
+./.venv/bin/python assets/scripts/generate_demo_data.py --seed 20261117 --out tmp/demo_data_generated
 ```
 
-The output folder defaults to `tmp/demo_data_generated`; files that exist are not replaced unless `--overwrite` is given. The script checks that every id is in the common set and that MLST has no repeated sample and scheme, and stops if not. `--help` lists all options.
+`--out` is required (there is no default folder); files that exist are not replaced unless `--overwrite` is given. `--help` lists all options.
 
 ---
 
