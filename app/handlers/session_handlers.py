@@ -20,7 +20,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
-from app.modules.changed_elsewhere import LOAD_ID, NOT_EXPORTED_WORDS, refuse_if_changed
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
@@ -1100,7 +1100,7 @@ def define_session_server(input, output, session, *,
         return run, wanted, current_files
 
     @reactive.Effect
-    @reactive.event(input[LOAD_ID])
+    @reactive.event(input.session_load_newest)      # `changed_elsewhere.LOAD_ID`
     def _load_newest():
         """Item 665: read the open session again, as it is on disk now."""
         ui.modal_remove()

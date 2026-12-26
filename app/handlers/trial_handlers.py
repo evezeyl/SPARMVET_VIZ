@@ -56,7 +56,6 @@ from typing import Callable, Optional
 
 from shiny import reactive, render, ui
 
-from app.modules.changed_elsewhere import LOAD_ID
 from app.modules.metadata_update import stamp as stamp_measured
 from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
@@ -701,7 +700,7 @@ def define_trial_server(input, output, session, *,
     _again = reactive.Value(None)
 
     @reactive.Effect(priority=10)      # before the Restore of the session handlers, which ends any trial
-    @reactive.event(input[LOAD_ID])
+    @reactive.event(input.session_load_newest)      # `changed_elsewhere.LOAD_ID`
     def _hold_trial():
         record = trial_state.get()
         if record is not None and trial_has_state(record):
