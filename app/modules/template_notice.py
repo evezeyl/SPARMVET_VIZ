@@ -24,7 +24,7 @@ If deleted: a session cannot be told that its template changed.
 
 # @deps
 # provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:internal_names, function:question_lines
-# consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), libs/utils/src/utils/timestamps.py
+# consumes: libs/utils/src/utils/step_texts.py (recipe_texts, without_recipe_step_texts), app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), libs/utils/src/utils/timestamps.py
 # consumed_by: app/handlers/template_notice_handlers.py, app/handlers/session_handlers.py, app/tests/test_template_notice.py
 # doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061), D-1029)
 # @end_deps
@@ -44,6 +44,7 @@ from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from utils.place_names import place_name
+from utils.step_texts import recipe_texts, without_recipe_step_texts
 from utils.step_for_one_plot import with_places_for_plots
 
 KEEP_BUTTON = "template_keep"                    # the ids of the two buttons of the notice (the handler draws them, the session handler listens to the second)
@@ -82,6 +83,7 @@ class TemplateNotice:
     parts: tuple                     # the top-level parts that differ, as (key, words)
     problems: tuple                  # why the template does not pass its gate or cannot be read; empty when it does
     other_guide: bool = False        # the recipe has another guide now than the session keeps (item 636)
+    texts_changed: bool = False      # headings or sentences of recipe steps differ; they are no part of `parts` (item 649)
 
     @property
     def can_start_new(self) -> bool:
@@ -93,6 +95,17 @@ def differing_parts(copy_raw: Mapping, template_raw: Mapping) -> list[tuple[str,
     """The top-level parts of the two flat recipes that are not equal, in the template's order and then those only the copy has: `[(key, words)]`. Reads nothing else."""
     keys = list(template_raw) + [k for k in copy_raw if k not in template_raw]
     return [(str(k), _PART_WORDS.get(str(k), str(k))) for k in keys if copy_raw.get(k) != template_raw.get(k)]
+
+
+def _texts_differ(copy_raw: Mapping, template_raw: Mapping, *, same_without_texts: bool) -> bool:
+    """True when headings or sentences of recipe steps differ: the comparison of the export (`utils.step_texts.recipe_texts`), and also two recipes that differ in nothing else (a heading moved to
+    another step). A template that cannot be read as a recipe graph is judged by the second alone."""
+    if same_without_texts and dict(copy_raw) != dict(template_raw):
+        return True
+    try:
+        return recipe_texts(copy_raw) != recipe_texts(template_raw)
+    except Exception:      # noqa: BLE001 - the check of the template says what is wrong with it
+        return False
 
 
 def changed_on(template_path: Path) -> str:
@@ -131,6 +144,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
     problems: list[str] = []
     parts: list[tuple[str, str]] = []
     label = run.label
+    texts_changed = False
     try:
         fresh = rc.fresh_template(template_path, run.recipe_id)      # kept while no file of the template changed: HOME asks on every redraw
     except rc.CopyError as exc:
@@ -143,7 +157,9 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
         template_raw = fresh.raw
         info = template_raw.get("info") if isinstance(template_raw, dict) else None
         label = str((info or {}).get("ui_label") or run.recipe_id) if isinstance(info, dict) else run.recipe_id
-        parts = differing_parts(copy.raw, template_raw)
+        bare_copy, bare_template = without_recipe_step_texts(copy.raw), without_recipe_step_texts(template_raw)
+        parts = differing_parts(bare_copy, bare_template)
+        texts_changed = _texts_differ(copy.raw, template_raw, same_without_texts=not parts)
         try:
             problems = [str(p) for p in gate(str(template_path))]
         except Exception as exc:      # noqa: BLE001 - a check that raises refuses the template, as the gate does
@@ -158,7 +174,8 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
     if kept_key(register) == key:
         return None
     return TemplateNotice(recipe_id=run.recipe_id, label=label, session_id=run.session_id, template_key=key, copy_content_sha256=run.content_sha256,
-                          changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems), other_guide=rc.newer_guide(run, template_path) is not None)
+                          changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems), other_guide=rc.newer_guide(run, template_path) is not None,
+                          texts_changed=texts_changed)
 
 
 def pending(session_manager, orchestrator, recipe_id: str, gate: Callable[[str], Sequence[str]]) -> TemplateNotice | None:
@@ -182,7 +199,12 @@ def notice_lines(notice: TemplateNotice, *, sessions_offered: bool) -> list[str]
     day = notice.changed_on or "an unknown day"
     lines = [f"The template '{notice.label}' has changed since this session took its copy (the template file was last changed on {day})."]
     if notice.parts:
-        lines.append("Parts that differ: " + ", ".join(words for _key, words in notice.parts) + ".")
+        lines.append("Parts that differ: " + ", ".join(words for _key, words in notice.parts) + "."
+                     + (" Headings or sentences of recipe steps changed too." if notice.texts_changed else ""))
+    elif notice.texts_changed:
+        kept = "'Keep my copy' keeps the old words"
+        lines.append("Only headings or sentences of recipe steps differ: no table and no figure changes. "
+                     + (f"{kept}; a new session on the new template shows the new ones." if notice.can_start_new else f"{kept}."))
     elif notice.can_start_new:
         lines.append("No top-level part differs; the template is written differently from the copy.")
     if notice.problems:
