@@ -20,6 +20,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
+from app.shared import dialogs
 from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
@@ -255,6 +256,7 @@ def define_session_server(input, output, session, *,
                     class_="btn-outline-primary btn-sm w-100 mb-1",
                 ),
                 ui.tags.small("The data files go into the zip.", class_="text-muted d-block mb-1"),   # D-1792; PROVISIONAL words
+                ui.output_ui("session_comments_line"),
             )
             if active_key
             else ui.div()
@@ -440,7 +442,7 @@ def define_session_server(input, output, session, *,
         except SessionIdExists as exc:
             _waiting_import["zip"] = zip_bytes
             _waiting_import["expect"] = expect
-            ui.modal_show(ui.modal(
+            ui.modal_show(dialogs.modal(
                 ui.p("A session with this key already exists. Replace it, keep both, or cancel?"),
                 ui.p(f"Key: {exc.session_id}"),
                 ui.p("Replace: the stored session is replaced by the imported one. Keep both: the imported one is stored "
@@ -787,7 +789,7 @@ def define_session_server(input, output, session, *,
             copies = session_manager.session_contents([sk])
         except Exception:      # noqa: BLE001 - the list is information
             copies = None
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
             ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
@@ -859,7 +861,7 @@ def define_session_server(input, output, session, *,
             mapping = orchestrator.session_files(recipe_id)
             question = template_notice.new_session_question(session_manager, sk, mapping)
             lines = template_notice.question_lines(question, sessions_offered=bootloader.is_enabled("session_management_enabled"))
-            ui.modal_show(ui.modal(
+            ui.modal_show(dialogs.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
                 ui.p(lines[2], id="template_new_session_data"),
@@ -914,7 +916,7 @@ def define_session_server(input, output, session, *,
             copies = session_manager.session_contents([x["session_id"] for x in listed])
         except Exception:      # noqa: BLE001 - information only
             copies = None
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
             ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
             ui.p(NEWER_DELETED_WORDS, class_="spv-changed-elsewhere") if any(_holds_newer(x["session_id"]) for x in listed) else None,
@@ -1241,11 +1243,11 @@ def define_session_server(input, output, session, *,
             _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
 
         def _switch_recipe_run() -> None:
-            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when it is another copy."""
+            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when its file is another (comments included)."""
             if orchestrator is None or not recipe_id or run is None:
                 return
             orchestrator.set_recipe_run(recipe_id, run)
-            if run_before is not None and run_before.content_sha256 == run.content_sha256:
+            if not recipe_copy.other_text(run_before, run):
                 return
             if recipe_run_version is not None:
                 recipe_run_version.set(recipe_run_version.get() + 1)
@@ -1315,7 +1317,7 @@ def define_session_server(input, output, session, *,
                 notification_log.set(restore_home_lines(notification_log.get(), saved_log))      # D-1412: a session holds HOME's lines only
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
+                            recipe=(f"ran on the session's copy of the template (hash of what the recipe says, comments not counted: {run.content_sha256[:12]})" if run else "ran on the template in the list"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -1336,7 +1338,7 @@ def define_session_server(input, output, session, *,
             if state.get("session_id") != session_id and data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
+                            recipe=(f"ran on the session's copy of the template (hash of what the recipe says, comments not counted: {run.content_sha256[:12]})" if run else "ran on the template in the list"))
             if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
                 _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(

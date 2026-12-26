@@ -64,7 +64,7 @@ def _table_paths(recipe_file: Path) -> list[tuple[str, str]]:
     for folder_key in ("tables", "audit_tables", "audit_trial"):
         folder = app_folder(USER, folder_key)
         if folder_key == "audit_trial":
-            folder = folder / ("0" * 12)                    # the trial folder of a session: `audit_trial/<12 hex>/` (audit_trial.new_token)
+            folder = folder / ("0" * 12)                    # the trial folder of a session: `audit_trial/<12 hex>/` (steps_effect.new_token)
         for collection in collections:
             t1 = tier1_path_for(folder, rid, collection)
             found.append((f"{folder_key} T1 of {rid}@{collection}", _after_user(t1)))

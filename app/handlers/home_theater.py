@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/modules/log_wait.py and app/modules/audit_log_use.py (a Reshuffle and the removal of its pin write their line first, item 577), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/modules/log_wait.py and app/modules/audit_log_use.py (a Reshuffle and the removal of its pin write their line first, item 577), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/steps_effect.py (figures_and_every: what the steps take away from the figures), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
@@ -54,25 +54,35 @@ import json
 import secrets
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Callable, NamedTuple, Optional
+
+from typing import NamedTuple
 
 import polars as pl
 from shiny.types import SilentException
 from shiny import reactive, render, ui
 from shiny.session import session_context
+from app.shared import dialogs
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
-from app.shared.drawing_note import announce_drawing, rows_of
+from app.shared.drawing_note import announce_drawing
 from app.modules import frame_widths
+from app.modules.panel_of_space import panel_of_space
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
+from app.shared import column_note_view
 from app.shared.safe_markdown import plain_markdown
 from utils.entity_words import entity_words
 from utils.error_notice import notice
 from utils import recipe_tiers
+from utils.column_notes import column_notes
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
-from app.modules.figure_notes import figure_notes, notes_block, plot_entry_of
-from app.shared.build import inputs_changed_during_build_notice
+from app.modules.figure_notes import facts_block, figure_audit_line, figure_notes, notes_block, plot_entry_of
+from app.modules.incomplete_removal import ROW_STEP_TYPES
+from app.shared.plot_rows_line import place_origins, plot_lines
+from viz_factory.checked_plot import plot_warnings
+from app.shared.build import inputs_changed_during_build_notice, rows_of
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
@@ -95,7 +105,8 @@ from app.modules.audit_places import audited_shape, effective_place, nodes_reach
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
-from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial, figures_between
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import TRIAL_FOLDER, figures_and_every
 from app.modules.metadata_update import SET_ASIDE
 from app.modules.removal_facts import figure_records
 from app.modules import audit_try
@@ -108,10 +119,12 @@ from app.handlers.opening_handlers import define_server as define_opening_server
 from utils.missing_values import column_missing_words
 from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
-from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
+from app.modules.plot_seeds import RESHUFFLE_TITLE, export_seed_plan, reshuffle_offered, seed_caption, seed_in_use, seed_pin_steps
 from viz_factory.errors import NoRowToDraw
+from viz_factory.checked_plot import can_be_drawn
 from viz_factory.viz_factory import show_draw_errors
 from app.modules.no_row_reason import why_no_row
+from app.shared.plot_rows_line import has_no_row, no_row_line
 
 from app.modules.t3_audit_engine import (
     _apply_filter_rows, rows_built_on, source_table_identity, stored_table_identity,
@@ -143,6 +156,16 @@ from app.handlers.metadata_update_handlers import define_metadata_update_server
 # avoid a circular import (main.py imports server, which imports this module).
 _DOCS_AVAILABLE = (Path(__file__).parent.parent.parent / "docs" / "_site").exists()
 _GITHUB_REPO_URL = "https://github.com/evezeyl/SPARMVET_VIZ"
+class _Built(NamedTuple):
+    """The figure of a plot before it is drawn: `plot` (what `viz_factory.render` returned), or `failed` (the title and the words of the figure that says why there
+    is none). `why_no_row` says which audit step took every row of the table."""
+    plot: object = None
+    failed: tuple = ()
+    on_error: Optional[Callable] = None
+    why_no_row: Optional[Callable] = None
+    spec: Optional[dict] = None      # the plot entry: its `ui_label` is said while it is drawn and on the lines under it
+
+
 # D-1097: the documentation is linked twice. The copy that ships with the app is linked RELATIVELY (no leading slash), so the link works behind a reverse proxy or under a path
 # of a server; the online documentation (GitHub Pages) is linked as well, also when the app has no copy of its own.
 _DOCS_BUNDLED_HREF = "docs/index.html"
@@ -203,6 +226,13 @@ def _collect_all_group_plot_ids(bootloader) -> list[tuple[str, dict]]:
             # into the Shiny connection handler — bad data analysis recipes are silently skipped here.
             pass
     return results
+
+
+class Picture(NamedTuple):
+    """One figure of HOME as it is now: what is drawn (None when the recipe has no such plot), its plot entry, and the lines the app says about its drawing."""
+    figure: object
+    spec: dict | None = None
+    lines: tuple = ()
 
 
 def define_server(input, output, session, *,
@@ -297,11 +327,16 @@ def define_server(input, output, session, *,
 
     # A plot's error or warning goes to the Processing issues table and to the Alerts panel, once, after the flush and under
     # reactive.isolate() (a render may not write a reactive value; app/modules/plot_issue_reporter.py). VIZ-STANDARD-1, V7.
-    from app.modules.plot_issue_reporter import entry_of_error, make_issue_reporter, plot_warning_text, without_session_choice
+    from app.modules.plot_issue_reporter import entry_of_error, make_issue_reporter, figure_sentence, plot_warning_text, without_session_choice
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
     def _report_plot_exception(exc, component, location):
-        _report_issue(entry_of_error(exc, component, location), str(exc), "message" if isinstance(exc, NoRowToDraw) else "error")   # an empty table is information
+        no_row = isinstance(exc, NoRowToDraw)
+        # an empty table is information. One entry per figure: without the step that took the rows, whose words change between a tried and an added step and stand at the figure;
+        # the record names the figure, which the sentence at the figure does not have to
+        if no_row:
+            exc = NoRowToDraw(exc.plot_id)
+        _report_issue(entry_of_error(exc, component, location), exc.pipeline_error.problem if no_row else str(exc), "message" if no_row else "error")
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
     _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
@@ -389,6 +424,28 @@ def define_server(input, output, session, *,
             data_refresh_trigger.get()
         data_analysis_recipe_id = _open_recipe_id()
         return orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id)
+
+    def _comments_travel_line():
+        """Beside the export buttons: the export holds the recipe's comments, said only when the copy that runs keeps them (`recipe_copy.comments_travel_words`)."""
+        from app.modules import recipe_copy as _rc
+        for moved in (recipe_run_version, data_refresh_trigger):
+            if moved is not None:
+                moved.get()
+        try:
+            words = _rc.comments_travel_words(orchestrator.recipe_run(_open_recipe_id()))
+        except Exception:      # noqa: BLE001 - `recipe_copy.CopyError`: the theater says why (`view_data_status`)
+            words = ""
+        return ui.tags.small(words, class_="text-muted d-block mb-1", style="font-size:0.7em;") if words else ui.div()
+
+    @output
+    @render.ui
+    def export_comments_line():
+        return _comments_travel_line()
+
+    @output
+    @render.ui
+    def session_comments_line():
+        return _comments_travel_line()
 
     def _resolve_t1_lf(spec: dict | None):
         """Return the T1 LazyFrame for spec, whatever the data choice."""
@@ -531,6 +588,54 @@ def define_server(input, output, session, *,
             raise KeyError("No plot is open, so no source table can be listed.")
         return source_tables_of_plot(_open_graph(), p_id)
 
+    @reactive.Calc
+    def _column_notes_of_recipe() -> dict:
+        """{place: {column: lines}} of the open recipe (items 645, 649). A recipe that cannot be read has no explanations: the gate and the data status say why."""
+        try:
+            return column_notes(active_cfg().raw_config)
+        except SilentException:
+            raise
+        except Exception as exc:
+            _reader_fault(exc, "_column_notes_of_recipe", "the explanations of the columns are not shown", TOLD_BY_THE_TABLE)
+            return {}
+
+    def _source_column_notes(table: str | None) -> dict:
+        """The explanations of the file of the source table `table`, by the name the recipe gives a column and by its header in the file."""
+        notes = dict(_column_notes_of_recipe().get(f"DS:{table}", {}))
+        fields = (recipe_tiers.schema_bodies(active_cfg().raw_config).get(table) or {}).get("input_fields") if notes else None
+        for name, field in (fields.items() if isinstance(fields, dict) else []):
+            header = field.get("original_name") if isinstance(field, dict) else None
+            if header and name in notes:
+                notes.setdefault(str(header), notes[name])
+        return notes
+
+    def _shown_column_notes() -> dict:
+        """{column: lines} of the table that is shown now (Exploration: the data choice; Audit mode: the item shown; a figure: the table it reads). {} when none can be named."""
+        try:
+            if _in_audit():
+                shown = _audit_viewed_safe()
+                node = None if shown is None else (shown.place if shown.tier == "Source" else shown.data_place)
+            else:
+                p_id = _open_plot_id()
+                view = _exploration_view()
+                node = f"DS:{_effective_source_table(p_id)}" if view == "SRC" else _place_of_choice(_resolve_view_spec(p_id), view)
+            if node and node.startswith("DS:"):
+                return _source_column_notes(node[3:])
+            if node and node.startswith("P:"):
+                node = _open_graph().parents(node)[0]
+            return dict(_column_notes_of_recipe().get(node, {}))
+        except SilentException:
+            raise
+        except Exception as exc:
+            _reader_fault(exc, "_shown_column_notes", "the explanations of the columns of the table shown are not shown", TOLD_BY_THE_TABLE)
+            return {}
+
+    @output
+    @render.ui
+    def home_column_notes_ui():
+        """The explanations of the columns of the data preview, for the page script that marks its headers."""
+        return column_note_view.grid_map("home_data_preview", _shown_column_notes())
+
     def _held_files_ui(recipe_id: str):
         """The files the session already holds, shown as read (read-only) while the recipe waits for the others (Eve, 2026-12-06; `held_files_view`). Never raises: a recipe or a file
         that cannot be read is told in its place; with nothing to show the block is empty."""
@@ -549,7 +654,8 @@ def define_server(input, output, session, *,
             elif b.problem:
                 parts.append(ui.tags.p(f"{b.table} ({b.file_name}): {b.problem}", class_="small mb-1", id=f"held_file_{_bid(b.table)}"))
             else:
-                head = ui.tags.tr(*[ui.tags.th(c, class_="pe-3") for c in b.columns])
+                notes = _source_column_notes(b.table)
+                head = ui.tags.tr(*[ui.tags.th(column_note_view.header(c, notes.get(c, ())), class_="pe-3") for c in b.columns])
                 body = [ui.tags.tr(*[ui.tags.td(v, class_="pe-3") for v in row]) for row in b.rows]
                 shown = f"first {len(b.rows)} of {b.total_rows} rows" if b.total_rows and b.total_rows > len(b.rows) else f"{b.total_rows} rows"
                 parts.append(ui.div(ui.tags.p(f"{b.table} ({b.file_name}), {shown}", class_="small fw-semibold mb-0"),
@@ -1336,14 +1442,65 @@ def define_server(input, output, session, *,
                 f"Click again on the plot shown now.", type="warning", duration=12)      # PROVISIONAL words
         return False
 
+    def _lines_of(raw: dict, p_id: str, built, figure) -> tuple:
+        """The lines about a figure that come with its drawing: the rows it does not draw (the function of the export), then the warnings of the draw (grey groups, colours).
+        A figure whose table has no row has the sentence that says so instead (question 117 A): none when it cannot be drawn at all, since it then holds the sentence itself."""
+        try:
+            empty = has_no_row(figure)
+        except Exception:      # noqa: BLE001 - a line about the figure never costs the figure; `plot_lines` then says that the rows could not be counted
+            empty = False
+        if empty:
+            said = ()
+            if can_be_drawn(built.plot, p_id):
+                said = (no_row_line(built.why_no_row() if built.why_no_row is not None else "").text,)
+        else:
+            rows = plot_lines(figure, lambda columns: place_origins(raw, _open_graph(), _recipe_plans, _open_graph().plot_from(p_id))(columns))
+            said = tuple(line.text for line in rows)
+        return said + tuple(figure_sentence(warning.problem) for warning in plot_warnings(figure))
+
+    def _audit_line_of(p_id: str) -> str | None:
+        """The line about the audit steps of the figure `p_id` (`figure_notes.figure_audit_line`, the line of the report)."""
+        try:
+            raw = active_cfg().raw_config
+            state = home_state.get() if home_state is not None else {}
+            nodes = _committed_place_nodes()
+            reaching = nodes_reaching_plot(_open_graph(), nodes, p_id)
+            entry = plot_entry_of(raw, p_id)
+            seeds = export_seed_plan({p_id: entry}, state, default=viz_factory.default_random_state, recipe_default=(raw.get("plot_defaults") or {}).get("random_state"))
+            pins = len(seed_pin_steps(seeds).get(p_id, []))
+            every = None
+            if any(node.get("node_type") in ROW_STEP_TYPES for node in reaching):
+                every = _removal_both([], [n for n in nodes if not n.get(SET_ASIDE)])[1]
+            return figure_audit_line(p_id, [node.get("node_type") for node in reaching], pins, every, entity_words(raw).short())
+        except SilentException:
+            raise
+        except Exception as exc:      # noqa: BLE001 - a line about the figure never costs the figure
+            _reader_fault(exc, "_audit_line_of", "the line about the audit steps of a figure is not given", TOLD_BY_THE_TABLE)      # it reads tables: the figure says their failure
+            return "The app could not count the audit steps that change this figure."
+
+    def _picture_of(built, raw: dict, p_id: str) -> Picture:
+        """What HOME shows for a `_Built`: the plot that explains its own draw errors, with its lines, or the figure that says why there is none."""
+        if built is None:
+            return Picture(None)
+        if built.plot is None:
+            return Picture(error_figure(*built.failed))
+        # VIZ-STANDARD-1 V7: plotnine draws after the handler returns; `show_draw_errors` draws the one-form message in the place of the plot and
+        # reports it to the alerts panel. The plot itself is drawn once, by Shiny. The lines are asked before it is drawn: a drawn plot cannot always be counted.
+        try:
+            figure = show_draw_errors(built.plot, on_error=built.on_error, on_warning=_report_plot_warning, why_no_row=built.why_no_row)
+            return Picture(figure, built.spec, _lines_of(raw, p_id, built, figure))
+        except Exception as e:      # noqa: BLE001 - told: `on_error` is the report of this plot (the alerts panel), and the figure says why
+            built.on_error(e)
+            return Picture(error_figure("Render error", plot_error_line(raw, p_id, e)))
+
+
     def _make_group_plot_handler(p_id: str):
-        """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
+        """Factory: the outputs plot_group_{p_id} (the figure) and plot_facts_{p_id} (the lines under it), built from one figure."""
         this_subtab = f"subtab_{p_id}"
 
-        @output(id=f"plot_group_{_bid(p_id)}")
-        @render.plot(alt=f"Plot: {p_id}")
-        def _group_plot_handler():
-            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+        @reactive.Calc
+        def _built_plot():
+            """The figure before it is drawn (`_Built`), or None for a plot the recipe no longer names."""
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             # Find the spec for this p_id across all groups
@@ -1388,7 +1545,7 @@ def define_server(input, output, session, *,
             except AUDIT_ERRORS as e:
                 # a step that cannot run is shown in the plot's place and in the Alerts panel, never skipped (D-0102)
                 _report_plot_exception(e, "T3Audit", f"audit steps of plot '{p_id}'")
-                return error_figure("Audit step error", readable_error(e))
+                return _Built(failed=("Audit step error", readable_error(e)))
             except Exception as e:
                 # ADR-094: data materialization (ingestion/assembly) failures get the same
                 # session_processing_issues capture the VizFactory render path already has
@@ -1398,7 +1555,7 @@ def define_server(input, output, session, *,
                 # kwarg, PIPELINE-ERROR-WIRE-2) when the exception has one; falls back to the
                 # exception's own message otherwise — same as before this change.
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}')")
-                return error_figure("Data error", readable_error(e))
+                return _Built(failed=("Data error", readable_error(e)))
 
             # VIZFAC-T3-OVERRIDE-1: Extract the per-plot override from home_state (the Reshuffle pin; the render reads nothing else of it, D-1304). D-0341: only the audited plot of
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
@@ -1428,17 +1585,42 @@ def define_server(input, output, session, *,
                 return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans, tried=bool(tried))
 
             try:
-                # VIZ-STANDARD-1 V7: plotnine draws after this function returns, so a draw error used to escape the
-                # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
-                # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
-                figure = show_draw_errors(
-                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides, colours_of=_original),
-                    on_error=_report_draw_error, on_warning=_report_plot_warning, why_no_row=_why_no_row)
-                announce_drawing(session, f"plot_group_{_bid(p_id)}", spec.get("ui_label"), rows_of(figure))
-                return figure
+                plot = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides, colours_of=_original)
             except Exception as e:
                 _report_draw_error(e)
-                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
+                return _Built(failed=("Render error", plot_error_line(cfg.raw_config, p_id, e)))
+            return _Built(plot=plot, on_error=_report_draw_error, why_no_row=_why_no_row, spec=spec)
+
+        # The figure and the lines the app says about it are made together, once: the picture output draws the one and the output under it writes the other, so a line can never stand
+        # under the figure of another state (a calc, not a value written by a render, R1).
+        @reactive.Calc
+        def _picture():
+            return _picture_of(_built_plot(), active_cfg().raw_config, p_id)
+
+        @output(id=f"plot_group_{_bid(p_id)}")
+        @render.plot(alt=f"Plot: {p_id}")
+        def _group_plot_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+            picture = _picture()
+            if picture.spec is not None:
+                announce_drawing(session, f"plot_group_{_bid(p_id)}", picture.spec.get("ui_label"), rows_of(picture.figure))
+            return picture.figure
+
+        @output(id=f"plot_facts_{_bid(p_id)}")
+        @render.ui
+        def _plot_facts_ui():
+            """What the app says about the figure as it is now: the audit steps that change it (Audit mode, not under a trial), the rows it does not draw, the warnings of its drawing."""
+            home_mode.get()      # as the figure above it
+            picture = _picture()
+            lines = list(picture.lines)
+            if _in_audit() and not _trial_reaches(p_id):
+                said = _audit_line_of(p_id)
+                if said:
+                    lines.insert(0, said)
+            entry = plot_entry_of(active_cfg().raw_config, p_id)
+            if not entry:
+                return ui.div()      # as the notes: the recipe open now has no such plot
+            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}")
 
         return _group_plot_handler
 
@@ -1450,11 +1632,9 @@ def define_server(input, output, session, *,
     # Identical to the regular handlers but skips all T3 audit nodes: always the plot's own table,
     # so the user can see what the audited steps did.
     def _make_cmp_baseline_handler(p_id: str):
-        """Factory: renders plot_group_{p_id}_cmp_base WITHOUT audited steps (the original plot of Compare)."""
-        @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
-        @render.plot(alt=f"Baseline: {p_id}")
-        def _cmp_baseline_handler():
-            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+        """Factory: the left pane of Compare, plot_group_{p_id}_cmp_base and the lines under it: WITHOUT audited steps (the original plot), or beside a trial the steps already added."""
+        @reactive.Calc
+        def _built_original():
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             spec = None
@@ -1473,12 +1653,17 @@ def define_server(input, output, session, *,
             # No audited steps — this is the original plot (the Result)
             # the recipe the plot engine draws from: the same call as the opening's proof of drawing (`utils.plot_render_recipe`)
             synthetic_data_analysis_recipe = plot_render_recipe(cfg.raw_config, p_id, spec)
+            before_trial = None      # what took the rows, when this pane holds the audit steps already added (beside a trial)
             _original = None   # the pane "before this step" shows the audited state: it keeps the colours of the original, as the pane beside it
             try:
                 if _in_audit() and _trial_reaches(p_id) and not _trial_left_original.get():
                     # Compare beside a trial (D-0671): the left pane is "before this step", the audited state as it is now (the applied steps, no trial); the switch shows the original instead
                     lf = _resolve_active_lf(spec, tier="T3")
                     _original = _colours_of(p_id, spec)
+                    nodes, plans, recipe_id = _committed_place_nodes(), _recipe_plans(), _open_recipe_id()
+
+                    def before_trial():
+                        return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, nodes, plans)
                 else:
                     lf = _resolve_active_lf(spec, tier="T3", original=True)  # original = the Result plot (D-0147): the table the plot reads, no exploration, no audit nodes
             except Exception as e:
@@ -1486,7 +1671,7 @@ def define_server(input, output, session, *,
                 # capture at all) — the comparison-mode twin of _group_plot_handler's
                 # already-fixed first except block, previously missed.
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}', mode='cmp_base')")
-                return error_figure("Data error", readable_error(e))
+                return _Built(failed=("Data error", readable_error(e)))
 
             # SEED-HOLDS-1: the original pane draws with the same seeds as the audited plot (recipe numbers, the factory's
             # seed); an audit pin is a change the user made and is not applied here.
@@ -1494,14 +1679,34 @@ def define_server(input, output, session, *,
                 _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}', mode='cmp_base')")
 
             try:
-                # VIZ-STANDARD-1 V7: a draw error is shown in the plot's place, as in the main plot handler.
-                figure = show_draw_errors(viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, colours_of=_original),
-                                          on_error=_report_cmp_error, on_warning=_report_plot_warning)
-                announce_drawing(session, f"plot_group_{_bid(p_id)}_cmp_base", spec.get("ui_label"), rows_of(figure))
-                return figure
+                plot = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, colours_of=_original)
             except Exception as e:
                 _report_cmp_error(e)
-                return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
+                return _Built(failed=("Render error", plot_error_line(cfg.raw_config, p_id, e)))
+            return _Built(plot=plot, on_error=_report_cmp_error, why_no_row=before_trial, spec=spec)
+
+        @reactive.Calc
+        def _original_picture():
+            return _picture_of(_built_original(), active_cfg().raw_config, p_id)
+
+        @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
+        @render.plot(alt=f"Baseline: {p_id}")
+        def _cmp_baseline_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
+            picture = _original_picture()
+            if picture.spec is not None:
+                announce_drawing(session, f"plot_group_{_bid(p_id)}_cmp_base", picture.spec.get("ui_label"), rows_of(picture.figure))
+            return picture.figure
+
+        @output(id=f"plot_facts_{_bid(p_id)}_cmp_base")
+        @render.ui
+        def _cmp_facts_ui():
+            home_mode.get()      # as the figure above it
+            picture = _original_picture()
+            entry = plot_entry_of(active_cfg().raw_config, p_id)
+            if not entry:
+                return ui.div()
+            return facts_block(list(picture.lines), label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}-cmp-base")
 
         return _cmp_baseline_handler
 
@@ -1688,9 +1893,9 @@ def define_server(input, output, session, *,
                 return ui.div()      # the recipe open now has no such plot (the cell of the recipe before is still on the page)
             return notes_block(figure_notes(entry), label=plot_tab_label(p_id, entry), trial=_in_audit() and _trial_reaches(p_id))
 
-        def _figure(plot_output):
-            """The picture, tied to its caption and remarks for a screen reader."""
-            return ui.div(plot_output, role="figure", aria_describedby=f"plot_notes_{_bid(p_id)}")
+        def _figure(plot_output, pane: str = ""):
+            """The picture, tied to its caption and remarks, and to the lines of its own pane, for a screen reader."""
+            return ui.div(plot_output, role="figure", aria_describedby=f"plot_notes_{_bid(p_id)} plot_facts_{_bid(p_id)}{pane}")
 
         @output(id=f"plot_cell_{_bid(p_id)}")
         @render.ui
@@ -1719,11 +1924,13 @@ def define_server(input, output, session, *,
                 content = ui.div(ui.output_ui(f"plot_seed_{_bid(p_id)}"), ui.layout_columns(
                     ui.div(
                         ui.output_ui(f"plot_cmp_left_label_{_bid(p_id)}"),
-                        _figure(ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px")),
+                        _figure(ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px"), "_cmp_base"),
+                        ui.output_ui(f"plot_facts_{_bid(p_id)}_cmp_base"),
                     ),
                     ui.div(
                         ui.output_ui(f"plot_cmp_label_{_bid(p_id)}"),
                         _figure(ui.output_plot(f"plot_group_{_bid(p_id)}", height="440px")),
+                        ui.output_ui(f"plot_facts_{_bid(p_id)}"),
                     ),
                     col_widths=[6, 6],
                     class_="spv-compare-panes",
@@ -1738,6 +1945,7 @@ def define_server(input, output, session, *,
                     ui.output_ui(f"plot_seed_{_bid(p_id)}"),
                     _figure(ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px")),
                     ui.output_ui(f"plot_notes_{_bid(p_id)}"),
+                    ui.output_ui(f"plot_facts_{_bid(p_id)}"),
                 )
 
             return ui.accordion(
@@ -2033,6 +2241,7 @@ def define_server(input, output, session, *,
                     # Phase 21-F-3: Column selector above the DataGrid
                     ui.output_ui("home_col_selector_ui"),
                     ui.output_data_frame("home_data_preview"),
+                    ui.output_ui("home_column_notes_ui"),
                     value="data_panel",
                 ),
                 id="acc_home_data",
@@ -2073,6 +2282,7 @@ def define_server(input, output, session, *,
                         ui.nav_panel(
                             tab_label,
                             ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px"),
+                            ui.output_ui(f"plot_facts_{_bid(p_id)}"),
                             value=f"subtab_{p_id}"
                         )
                     )
@@ -2750,7 +2960,7 @@ def define_server(input, output, session, *,
             orchestrator.set_recipe_run(recipe_id, None)
             return None
         orchestrator.set_recipe_run(recipe_id, new_run)
-        if run is None or run.content_sha256 != new_run.content_sha256:
+        if _rc.other_text(run, new_run):
             with reactive.isolate():
                 if recipe_run_version is not None:
                     recipe_run_version.set(recipe_run_version.get() + 1)
@@ -3375,7 +3585,7 @@ def define_server(input, output, session, *,
             md_text = md_file.read_text(encoding="utf-8")
         except Exception:      # the page says so itself: the help text says "No help available" for this user space
             md_text = f"No help available for **{frame_widths.SPACE_LABELS.get(ws, ws)}**."
-        m = ui.modal(
+        m = dialogs.modal(
             plain_markdown(md_text),
             title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help",
             easy_close=True,
@@ -3665,17 +3875,17 @@ def define_server(input, output, session, *,
             )
 
         if active_sidebar == "Test Lab":
-            return _build_left_sidebar("test_lab", open_panels=[])
+            return panel_of_space(frame_widths.TEST_LAB, _build_left_sidebar("test_lab", open_panels=[]))
 
         if active_sidebar == "Gallery":
-            return _build_left_sidebar("gallery", open_panels=[])
+            return panel_of_space(frame_widths.GALLERY, _build_left_sidebar("gallery", open_panels=[]))
 
         if active_sidebar == frame_widths.BLUEPRINT:
-            return _build_left_sidebar("blueprint", open_panels=[])   # D-1383: the Alerts panel of HOME (the screen has its own tree panel)
+            return panel_of_space(frame_widths.BLUEPRINT, _build_left_sidebar("blueprint", open_panels=[]))   # D-1383: the Alerts panel of HOME (the screen has its own tree panel)
 
         _has_data_analysis_recipe = bootloader.get_data_analysis_recipe_selector().get("visible", True)
         open_panels = ["Data analysis templates"] if _has_data_analysis_recipe else []
-        return _build_left_sidebar("home", open_panels=open_panels, keep_user_panels=True)
+        return panel_of_space(frame_widths.HOME, _build_left_sidebar("home", open_panels=open_panels, keep_user_panels=True))
 
     # --- Right Sidebar Context Matrix (ADR-039 / ADR-044) ---
     @output
@@ -3945,6 +4155,7 @@ def define_server(input, output, session, *,
         _spec_discrete_axes=_spec_discrete_axes,
         _table_identity=_dialog_table_identity,
         notification_log=notification_log,
+        column_notes_of_shown=_shown_column_notes,
         trial_alive=lambda: trial_state.get() is not None,
     )
 
@@ -3958,12 +4169,17 @@ def define_server(input, output, session, *,
     _removal_memo: dict = {}
 
     def _removal_between(applied: list[dict], tried: list[dict]):
-        """(facts, why) of `figures_between` for the open recipe and data, kept while the steps, the recipe and the data are the same (an audit run is not repeated at every draw of a panel)."""
+        """(facts, why) of the figures that are told of (`figures_and_every`) for the open recipe and data, kept while the steps, the recipe and the data are the same (an audit run is not repeated at every draw of a panel)."""
+        told, _every, why = _removal_both(applied, tried)
+        return told, why
+
+    def _removal_both(applied: list[dict], tried: list[dict]):
+        """(told, every, why) of `figures_and_every`, remembered."""
         try:
             keys = _data_analysis_recipe_keys()
             key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, nodes_signature(applied), nodes_signature(tried))
             if key not in _removal_memo:
-                found = figures_between(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans())
+                found = figures_and_every(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans())
                 if found[0] is None:
                     return found      # not kept: a table that could not be read is read again
                 if len(_removal_memo) >= 8:
@@ -3971,7 +4187,7 @@ def define_server(input, output, session, *,
                 _removal_memo[key] = found
             return _removal_memo[key]
         except Exception as exc:      # noqa: BLE001 - told where it is asked (the panel, the record of the log); nothing else is stopped by it
-            return None, f"{type(exc).__name__}: {exc}"
+            return None, None, f"{type(exc).__name__}: {exc}"
 
     def _removal_now():
         """The figures with the steps in force against the original recipe. A set-aside step does not run, so it takes nothing away."""

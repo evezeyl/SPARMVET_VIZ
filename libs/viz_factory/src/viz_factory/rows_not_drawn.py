@@ -125,6 +125,7 @@ class LayerCount:
 class PlotCount:
     known: bool
     why_unknown: str = ""
+    error_kind: str = ""   # the kind of an unforeseen error, for the run record only: no text of a report holds it
     rows: int = 0                          # M: the rows of the table the plot is drawn from
     layers: tuple[LayerCount, ...] = ()    # only the layers that draw rows of that table
     empty_panels: tuple[int, ...] = ()     # the numbers (from 1) of the panels that show nothing at all
@@ -212,7 +213,7 @@ def rows_not_drawn(plot) -> PlotCount:
     except Exception as exc:   # any failure inside plotnine's internals: the honest answer is "not counted", with the reason
         logger.warning("the build of a plot could not be watched", exc_info=True)
         # The reason goes into an export: the kind of the error only, its text may hold a value of the data or a path.
-        return PlotCount(known=False, why_unknown=f"the build of the plot could not be watched ({type(exc).__name__})", rows=rows)
+        return PlotCount(known=False, why_unknown="the build of the plot could not be watched", rows=rows, error_kind=type(exc).__name__)
 
 
 def _refuse_what_was_not_studied(plot) -> None:
@@ -1002,7 +1003,8 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
         for name in places:
             has_place &= ~no_place[name]
     flat = _flat_at_the_edge(final, at_infinity) if layer.geom in _RECTANGLES else np.zeros(len(final), dtype=bool)
-    no_width = final["size"].isna().to_numpy() if layer.geom in _LINES_ONLY else np.zeros(len(final), dtype=bool)
+    # a word with no size is a speck: plotnine draws no letters for it
+    no_width = final["size"].isna().to_numpy() if layer.geom in _LINES_ONLY | _WORDS else np.zeros(len(final), dtype=bool)
     if layer.geom == "geom_crossbar":
         no_width = no_width & ~_paints(final["fill"])   # its box is still seen when it is filled
     visible = has_place & ~in_empty & ~no_panel & ~flat & ~no_width

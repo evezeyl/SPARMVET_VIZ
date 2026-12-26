@@ -46,11 +46,11 @@ def test_the_note_names_the_full_output_id_the_figure_and_the_rows_and_goes_out_
 
 def test_a_figure_with_no_table_is_not_announced(monkeypatch):
     sent = _sent(monkeypatch)
-    drawing_note.announce_drawing(SimpleNamespace(ns=str), "plot_figure", "x", drawing_note.rows_of(SimpleNamespace()))
-    drawing_note.announce_drawing(SimpleNamespace(ns=str), "plot_figure", "x", drawing_note.rows_of("figure"))
+    drawing_note.announce_drawing(SimpleNamespace(ns=str), "plot_figure", "x", build.rows_of(SimpleNamespace()))
+    drawing_note.announce_drawing(SimpleNamespace(ns=str), "plot_figure", "x", build.rows_of("figure"))
     assert sent == []
-    assert drawing_note.rows_of(SimpleNamespace(data=pl.DataFrame({"a": [1, 2]}))) == 2
-    assert drawing_note.rows_of(SimpleNamespace(data=pl.DataFrame({"a": []}))) == 0, "an empty table has 0 rows, which is said"
+    assert build.rows_of(SimpleNamespace(data=pl.DataFrame({"a": [1, 2]}))) == 2
+    assert build.rows_of(SimpleNamespace(data=pl.DataFrame({"a": []}))) == 0, "an empty table has 0 rows, which is said"
 
 
 def test_the_shell_has_the_holder_and_loads_the_script():

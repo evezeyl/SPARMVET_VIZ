@@ -42,7 +42,7 @@ def test_the_prefill_is_one_edit_shown_before_it_is_applied_and_undone_in_one_st
     assert recipe.read_bytes() == before                                   # shown, not written
     shown = yaml.safe_load(change.files[0].after)["data_schemas"]["T"]["input_fields"]
     assert list(shown) == ["sample_id", "year", "country"]
-    assert shown["year"] == {"type": "Int64", "ui_label": "Year", "original_name": "Year"}
+    assert shown["year"] == {"type": "Int64", "original_name": "Year"}
     assert all("is_entity_id" not in f for f in shown.values())             # no column is an id by its name (D-1181): the maker picks it
     assert shown["sample_id"]["type"] == "String" and shown["country"]["type"] == "String"      # text that is not a number, a boolean or a date is String (no Categorical)
     journal = Journal(recipe.parent, tmp_path / "j")

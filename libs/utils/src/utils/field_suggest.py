@@ -69,8 +69,8 @@ class ColumnSuggestion:
     format: str = ""
 
     def field(self) -> Dict[str, Any]:
-        """The input field this column gets: type, label, the exact file header."""
-        field = {"type": self.type, "ui_label": self.header.replace("_", " ").title(), "original_name": self.header}
+        """The input field this column gets: type and the exact file header."""
+        field = {"type": self.type, "original_name": self.header}
         if self.format:
             field["format"] = self.format
         return field

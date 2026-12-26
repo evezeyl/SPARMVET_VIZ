@@ -94,9 +94,8 @@ def test_grey_stays_grey_a_coloured_one_never_becomes_grey_and_the_sentence_is_t
     figure, said = render(rest, bars(palette="Dark2"), original=full)
     after = colours(figure)
     assert [c for c in after if after[c] == GREY] == ["c09", "c10", "c11"] == [c for c in before if before[c] == GREY]
-    sentence = next(s for s in said if "no colour of their own" in s)
-    assert "has 8 colours. The colours are those of the original figure." in sentence
-    assert "of their own: 'c09', 'c10', 'c11'. Column 'g': 3 of its 10 groups" in sentence
+    sentence = next(s for s in said if "list of colours of the original figure is too short" in s)
+    assert "too short: 'c09', 'c10', 'c11' (column g)." in sentence
 
 
 def test_colour_and_fill_of_two_columns_are_both_kept():
@@ -158,7 +157,7 @@ def test_when_no_colour_is_left_a_new_category_is_grey_and_it_is_said():
     figure, said = render(table(["b", "c", "zz"]), bars(palette="five"), original=full)
     assert colours(figure)["zz"] == GREY
     assert any("'zz'. It has no colour: none of the palette is left." in s for s in said)
-    assert any("of their own: 'zz'." in s for s in said)
+    assert any("of the original figure is too short: 'zz' (column g)." in s for s in said)
 
 
 def test_a_list_by_name_is_left_as_it_is():
@@ -219,3 +218,52 @@ def test_the_colours_of_few_originals_are_kept():
     for i in range(kept.KEPT_ORIGINALS + 3):
         factory._key_of_original(table([f"a{i}", "b"]), {"plots": {"p": bars()}}, "p", None, {"fill": "g"})
     assert len(factory._colour_keys) == kept.KEPT_ORIGINALS
+
+
+# -- a colour scale of numbers (line 5 of the figure lines) ---------------------------------------------------------------------------------------------------------
+DIFFERS = "The colour scale of this figure differs from the original: the same colour can stand for another number."
+
+
+def numbers(names, values):
+    return pl.DataFrame({"g": names, "y": [1.0] * len(names), "n": values})
+
+
+DOTS = {"mapping": {"x": "g", "y": "y", "color": "n"}, "layers": [{"name": "plotnine_geom_point"}]}
+FULL = numbers(["a", "b", "c"], [1.0, 2.0, 10.0])
+
+
+def test_a_number_colour_scale_with_another_range_is_said():
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=FULL)
+    assert sum(line.endswith(DIFFERS) for line in said) == 1
+
+
+def test_a_number_colour_scale_with_the_same_range_is_not_said():
+    _, said = render(numbers(["a", "c"], [1.0, 10.0]), DOTS, original=FULL)
+    assert not any(line.endswith(DIFFERS) for line in said)
+
+
+def test_a_written_range_of_a_number_colour_scale_is_the_same_in_both():
+    spec = {**DOTS, "layers": [{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_color_gradient", "params": {"limits": [0, 20]}}]}
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), spec, original=FULL)
+    assert not any(line.endswith(DIFFERS) for line in said)
+
+
+def test_a_colour_that_is_a_computed_count_is_compared_too():
+    spec = {"mapping": {"x": "n", "y": "m"}, "layers": [{"name": "plotnine_geom_bin_2d", "params": {"bins": 2}}]}
+    full = numbers(["a"] * 6, [1.0, 1.0, 1.0, 1.0, 1.0, 9.0]).with_columns(m=pl.col("n"))
+    _, said = render(full.slice(4), spec, original=full)
+    assert any(line.endswith(DIFFERS) for line in said)
+
+
+def test_an_original_that_cannot_be_built_is_said_and_nothing_is_guessed():
+    def broken():
+        raise ValueError("no table")
+
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=broken)
+    assert any(line.endswith("could not be read, so the two cannot be compared: the same colour can stand for another number.") for line in said)
+
+
+def test_an_audited_figure_with_no_row_says_nothing_about_colours():
+    for original in (FULL, lambda: (_ for _ in ()).throw(ValueError("no table"))):
+        _, said = render(FULL.clear(), DOTS, original=original)
+        assert not any("colour" in line.lower() for line in said), said

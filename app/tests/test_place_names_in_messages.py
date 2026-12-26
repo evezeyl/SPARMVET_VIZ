@@ -15,6 +15,7 @@ from shiny import reactive
 from app.handlers import audit_stack
 from app.modules import audit_log, export_audit_check, template_notice
 from app.shared import opening_build
+from app.modules.audit_log_use import LogResult
 from app.modules.audit_log import EVENT_ADDED, EVENT_REMOVED  # noqa: F401 - the two events the log view names places in
 from app.modules.audit_run import RecipeFault
 from app.modules.session_manager import key_drop_notice, split_key_drops
@@ -134,7 +135,7 @@ def test_the_removal_notice_and_the_stored_log_record_name_a_made_place(world, m
         home.effects["_sync_shape_key"]()
     recorded, clicks = [], {}
     monkeypatch.setattr(audit_stack, "save_audit_session", lambda state, manager, notif_log=None: None)
-    monkeypatch.setattr(audit_stack, "record_removed", lambda *a, **k: recorded.append(k["place_words"]))
+    monkeypatch.setattr(audit_stack, "record_removed", lambda user_data, state, recipe_id, nodes, **k: recorded.extend(k["place_words"](n) for n in nodes) or LogResult(True, None))
     button = f"t3_delete_{audit_stack._delete_suffix(AT_MADE)}"
 
     class Input:

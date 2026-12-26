@@ -28,7 +28,7 @@ def _report(tmp_path, monkeypatch, layers: str, data: str | None = None, group_t
     return z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()
 
 
-def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_type: str = "Categorical") -> zipfile.ZipFile:
+def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_type: str = "Categorical", values: dict | None = None) -> zipfile.ZipFile:
     """The zip of an export of the tiny recipe whose plot draws `group` against `sample_id` with `layers`."""
     world = World(tmp_path)
     if data:
@@ -41,7 +41,7 @@ def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_t
     recipe.write_text(text.replace(old, "        mapping: {x: sample_id, y: group}\n        layers:\n" + layers))
     clear_data_analysis_recipe_cache()
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    return zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch))[0]))
+    return zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, extra_values=values))[0]))
 
 
 POINTS = "          - name: plotnine_geom_point\n            params: {}\n"
@@ -57,19 +57,19 @@ def test_a_figure_that_draws_every_row_has_no_line(tmp_path, monkeypatch):
 
 def test_the_sentence_stands_under_the_figure(tmp_path, monkeypatch):
     report = _report(tmp_path, monkeypatch, POINTS + UP_TO_5, data=ONE_HIGH, group_type="Float64")
-    sentence = "1 of 3 rows not drawn: outside the axis limits you set. Check the limits in the recipe."
+    sentence = "1 of 3 rows is not drawn: it is outside the axis limits you set. Check the limits in the recipe."
     assert report.index("![") < report.index(sentence) < report.index("## Data files")
 
 
 def test_an_empty_value_of_the_data_is_told_as_empty_in_the_data(tmp_path, monkeypatch):
     report = _report(tmp_path, monkeypatch, POINTS, data="sample_id\tgroup\ns1\t1\ns2\t\ns3\t3\n", group_type="Float64")
-    assert "1 of 3 rows not drawn: no value in column group. 1 is empty in the data." in report
+    assert "1 of 3 rows is not drawn: it has no value in the column group. 1 is empty in the data." in report
 
 
 def test_na_rm_gives_no_sentence_and_one_line_in_methods_without_any_audit_step(tmp_path, monkeypatch):
     report = _report(tmp_path, monkeypatch, "          - name: plotnine_geom_point\n            params: {na_rm: true}\n",
                      data="sample_id\tgroup\ns1\t1\ns2\t\ns3\t3\n", group_type="Float64")
-    assert "rows not drawn" not in report
+    assert "not drawn" not in report
     assert "## Methods" in report
     assert "Missing values were ignored on layer 1 (point) of plot *P*, as the recipe says (`na_rm: true`)." in report
     assert "analyst adjustments" not in report

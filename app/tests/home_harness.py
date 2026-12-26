@@ -54,9 +54,9 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: String, ui_label: Group}}
-      score: {{original_name: score, type: Int64, ui_label: Score}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      group: {{original_name: group, type: String}}
+      score: {{original_name: score, type: Int64}}
     tier1: {{steps: [{json.dumps({"action": "modif_filter", "column": "score", "op": "le", "value": 4, "na": "remove"})}]}}
   M:
     source: {{type: local_tsv, path: {self.data_dir / "M.tsv"}}}
@@ -64,8 +64,8 @@ data_schemas:
     strip: false
     completion: {{marker: M_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      site: {{original_name: site, type: String, ui_label: Site}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      site: {{original_name: site, type: String}}
     tier1: {{steps: []}}
 joins:
   J:
@@ -180,6 +180,7 @@ class Home:
             self.drawn_kw[plot_id] = kw
             return "figure"
         factory.render.side_effect = draw
+        self.factory = factory
         self._output = output
         self.bootloader = bootloader
         self.open_recipe = {}          # the handle HOME publishes to the audit panel (`audit_stack`): its graph, recipe and check

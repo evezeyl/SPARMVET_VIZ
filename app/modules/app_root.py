@@ -1,7 +1,7 @@
 # @deps
 # provides: function:blueprint_folder_inside_home, constant:APP_ROOT_NAME, constant:FOLDERS, function:app_root, function:app_folder, function:build_app_root, class:AppRootError, class:AppRootReport
 # consumes: app/modules/session_data.py (SESSIONS_README_TEXT: the README of `sessions`)
-# consumed_by: app/src/bootloader.py, app/modules/session_manager.py, app/modules/id_check_run.py, app/modules/audit_trial.py, app/tests/test_app_root.py
+# consumed_by: app/src/bootloader.py, app/modules/session_manager.py, app/modules/id_check_run.py, app/modules/steps_effect.py, app/tests/test_app_root.py
 # doc: .claude/design/session_register.md#5b, .claude/knowledge/decision_ledger.md (D-0720, D-0731, D-0739, D-1034)
 # @end_deps
 """The ONE app-owned folder inside the user's place (`locations.user_data`), and the names of what is inside it (session register slice S2).

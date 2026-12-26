@@ -10,9 +10,9 @@ No file, no engine call; Shiny only for the tags of the block under a figure. Co
 figures lose their caption and remarks in the app and in the export.
 
 # @deps
-# provides: class:FigureNotes, function:figure_notes, function:step_lines, function:notes_file_text, function:notes_block, function:plot_entry_of
-# consumes: app/modules/audit_steps_table.py (readme_line: the one wording of an audit step), libs/utils/src/utils/entity_words.py (EntityWords)
-# consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/tests/test_figure_notes.py, app/tests/test_figure_notes_browser.py
+# provides: class:FigureNotes, function:figure_notes, function:figure_audit_line, function:step_lines, function:notes_file_text, function:notes_block, function:facts_block, function:plot_entry_of
+# consumes: app/modules/audit_steps_table.py (readme_line: the one wording of an audit step), app/modules/removal_facts.py (FigureFacts), app/modules/incomplete_removal.py (ROW_STEP_TYPES), libs/utils/src/utils/entity_words.py (EntityWords)
+# consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/tests/test_figure_notes.py, app/tests/test_figure_notes_browser.py, app/tests/test_figure_lines.py
 # doc: .claude/design/export_specification.md, .claude/design/recipe_format_spec.md section 7.7
 # @end_deps
 """
@@ -25,6 +25,8 @@ from shiny import ui
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from app.modules.audit_steps_table import readme_line
+from app.modules.incomplete_removal import ROW_STEP_TYPES
+from app.modules.removal_facts import NO_ID, NOT_RUN, ROWS_AFTER, STEP_BETWEEN, FigureFacts
 from utils.entity_words import EntityWords
 
 SHARE_WARNING = "This file holds the reasons of audit steps. Check it before you share it."   # PROVISIONAL words (D-1964)
@@ -55,6 +57,37 @@ def figure_notes(plot_entry: Any, app_remarks: Iterable[str] = ()) -> FigureNote
     own = list(written) if isinstance(written, list) else []
     remarks = tuple(t for t in (_clean(r) for r in [*own, *app_remarks]) if t)
     return FigureNotes(caption=_clean(entry.get("figure_caption")), remarks=remarks)
+
+
+# -- the line about the audit steps of a figure (items 650, 689; D-1960). One function for HOME, the report and the notes file, so the three cannot differ. PROVISIONAL words. --------------
+NOT_COUNTED_WHY = {
+    NO_ID: "no table of this figure holds an id to count by",
+    STEP_BETWEEN: "an audit step is written between the table that holds the ids and the figure",
+    NOT_RUN: "a step of the recipe could not be run on the table that holds the ids",
+    ROWS_AFTER: "a later step can take rows out, so which ids the figure shows is not known",
+}
+
+
+def figure_audit_line(plot_id: str, kinds: Sequence[str], seed_pins: int, every: Optional[Sequence[FigureFacts]], entity: EntityWords) -> Optional[str]:
+    """How many audit steps change the figure `plot_id` and what they take away: numbers only, never an id (item 650). None when no step changes it.
+    `kinds`: the kind (`node_type`) of each step at a place the figure is built from, one for each place written; `seed_pins`: its Reshuffle steps; `every`: the facts of
+    `steps_effect.figures_and_every` for the steps in force against the recipe, None when they could not be computed."""
+    steps = len(kinds) + seed_pins
+    if not steps:
+        return None
+    one = steps == 1
+    said, who = f"{steps} audit step{'' if one else 's'} change{'s' if one else ''} this figure.", "it" if one else "they"
+    if not set(kinds) & set(ROW_STEP_TYPES):
+        return f"{said} {'It removes no rows' if one else 'None of them removes rows'}."
+    facts = next((f for f in every or () if f.plot == plot_id), None)
+    if facts is None or facts.why:
+        why = NOT_COUNTED_WHY.get(facts.why if facts else "", "the count failed inside the app")
+        return f"{said} The app cannot tell how many {entity.plural} {who} removed: {why}."
+    gone, fewer = len(facts.gone), len(facts.fewer)
+    said += f" {who.capitalize()} removed {gone or 'none'} of {'the ' if not gone else ''}{facts.before} {entity.word(facts.before)}"
+    if fewer:
+        said += f"; {fewer}{' more' if gone else ''} {'has' if fewer == 1 else 'have'} fewer rows"
+    return f"{said}."
 
 
 def _items(lines: Sequence[str], none: str) -> list:
@@ -134,3 +167,11 @@ def notes_block(notes: FigureNotes, *, label: str, trial: bool = False):
         parts.append(ui.tags.p(TRIAL_LINE, class_="spv-figure-trial"))
     return ui.div(*parts, class_="spv-figure-notes", role="note", aria_label=f"Caption and remarks of the figure {label}")
 
+
+
+def facts_block(lines: Sequence[str], *, label: str, ident: str):
+    """The sentences of the app under one figure (audit steps, rows not drawn, warnings of the drawing). Text nodes only. An empty box when there is nothing to say."""
+    if not lines:
+        return ui.div()
+    return ui.div(ui.tags.ul(*[ui.tags.li(_clean(line)) for line in lines], class_="spv-figure-remarks"), class_="spv-figure-notes spv-figure-facts", id=ident, role="note",
+                  aria_label=f"What the app says about the figure {label}")

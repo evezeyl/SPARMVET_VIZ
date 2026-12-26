@@ -31,12 +31,11 @@ from utils.recipe_factory import minimal_recipe, minimal_schema, recipe_text, wr
 
 
 def input_fields_of(schema) -> Dict[str, dict]:
-    """One field per column: its Polars type name, the name in the file and a label."""
+    """One field per column: its Polars type name and the name in the file."""
     return {
         col_name: {
             "original_name": col_name,
             "type": dtype.base_type().__name__,
-            "ui_label": col_name.replace('_', ' ').title(),
         }
         for col_name, dtype in schema.items()
     }

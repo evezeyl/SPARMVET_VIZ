@@ -337,7 +337,7 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 |---|---|
 | Table | how the file is read (`source.type`); what an added line means (`completion`, data tables and metadata); the engine of tier 1 |
 | Fields | "All keys" of a field opens every key it may hold (a key of another type is offered only when the field holds it); "Add a field" (name and type, the type is not guessed) |
-| Join | `from` (chosen tables, in the order chosen); display names of columns (`labels`); the engine of tier 1 |
+| Join | `from` (chosen tables, in the order chosen); the engine of tier 1 |
 | Plot | the mapping (aesthetic and column); the layers (add, up, down, remove; "Arguments" opens the boxes of the component); the Gallery axes of a recipe that is a Gallery example |
 | Info card, Entity, Plot defaults | offered also when the recipe does not have them; the first value written makes the section. Plot defaults has the layers too |
 
@@ -421,7 +421,7 @@ With these, BLUEPRINT can write every shape of recipe HOME builds (D-1145). Test
 
 Only what is on screen is computed (the place shown and its plot). Errors: only the recipe's errors (`RECIPE_FAULT_TYPES`) are shown as the recipe's; another exception is shown as "a fault of the app, not of your recipe: report it" (D-0068).
 
-**Its own folder (trial-folder pattern, `audit_trial.py:8-27`):** the stored tables of a preview are written in `<session>/preview/`, named and keyed by the same functions as HOME's tables, emptied when the session opens and when the recipe text or the data change. It is never inside HOME's folders and never shared by two sessions (fixes B6 of the scout page by construction). Whether a disk store is needed at all is measured in S13; an in-memory result per (text hash, data hash, place, step) may be enough (PROPOSAL). Measured: see the Built state below.
+**Its own folder (trial-folder pattern, `steps_effect.py`):** the stored tables of a preview are written in `<session>/preview/`, named and keyed by the same functions as HOME's tables, emptied when the session opens and when the recipe text or the data change. It is never inside HOME's folders and never shared by two sessions (fixes B6 of the scout page by construction). Whether a disk store is needed at all is measured in S13; an in-memory result per (text hash, data hash, place, step) may be enough (PROPOSAL). Measured: see the Built state below.
 
 **Example data (D-1022, W5, D-1052; D-1025 gives BLUEPRINT sessions):**
 - the draft has its own example-data file `recipe/<id>.data.yaml`; its paths are relative to the session folder (`./data/<file>`), read with `read_example_data(..., base=<session folder>)`, so the path checks PA01 and PA02 hold unchanged;

@@ -17,6 +17,7 @@ from app.blueprint.open_forms import CHANGED_MEANWHILE
 from app.tests.test_blueprint_form_on_element_browser import page  # noqa: F401 - the fixture: a fresh draft in window A
 from app.tests.test_blueprint_screen_browser import FOLDER, _wait
 
+BLUEPRINT_FOLDER = FOLDER      # conftest sets SPARMVET_TEST_BLUEPRINT_FOLDER to it for this module only, before the app starts, and restores it
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_edit_text_app.py"), scope="module")
 
 

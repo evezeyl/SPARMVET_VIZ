@@ -71,7 +71,7 @@ data_schemas:
     ui_label: A
     source: {type: local_tsv, path: a.tsv}
     input_fields:
-      id: {type: String, ui_label: Sample}
+      id: {type: String, label: Sample}
 joins:
   J:
     ui_label: Joined
@@ -248,7 +248,7 @@ def test_a_gallery_bundle_is_planned_like_a_recipe(tree):
 
 def test_counts_per_file_kind(tree):
     plan = tool.build_plan(tree)
-    assert plan.kind_counts["recipes"]["changes"] == 7 and plan.kind_counts["recipes"]["files"] == 2
+    assert plan.kind_counts["recipes"]["changes"] == 6 and plan.kind_counts["recipes"]["files"] == 2
     assert plan.kind_counts["deployment files"]["changes"] == 4          # the banner title, the subtitle, the name, the comment block
     assert plan.kind_counts["app features files"]["changes"] == 3          # the ui_title block, display_name -> ui_label, the name key
 
@@ -426,13 +426,14 @@ def test_open_rule_never_changes_a_file(tree, monkeypatch):
     assert "ui_label: \"My recipe\"" not in plan.texts[tree / "config/data_analysis_recipes/pipelines/r.yaml"]
 
 
-def test_the_label_of_a_table_a_join_and_a_field_becomes_ui_label(tree):
+def test_the_label_of_a_table_and_a_join_becomes_ui_label_and_a_field_label_is_left_for_the_check(tree):
     plan = tool.build_plan(tree)
     rules = {c.rule: c for c in plan.changes if c.rule in ("R10", "R11", "R12")}
-    assert set(rules) == {"R10", "R11", "R12"}
+    assert set(rules) == {"R10", "R11"}
     assert rules["R10"].line == 12 and rules["R10"].old == "data_schemas.A.label"
-    assert rules["R12"].old == "data_schemas.A.input_fields.id.label" and rules["R11"].old == "joins.J.label"
+    assert rules["R11"].old == "joins.J.label"
     assert all(c.ledger == "D-0468" for c in rules.values())
+    assert not any("input_fields" in c.old for c in plan.changes)
     assert not any(c.case == "OC08" for c in plan.cases)
 
 

@@ -17,7 +17,6 @@ data_schemas:
     input_fields:
       old:
         type: String
-        ui_label: old
     tier1:
       steps:
         - action: polars_rename

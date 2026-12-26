@@ -17,16 +17,12 @@ data_schemas:
     input_fields:
       id:
         type: String
-        ui_label: id
       site:
         type: String
-        ui_label: site
       t:
         type: Int64
-        ui_label: t
       x:
         type: Int64
-        ui_label: x
     tier1:
       steps: []
     tier2:
@@ -39,13 +35,10 @@ data_schemas:
     input_fields:
       site:
         type: String
-        ui_label: site
       t:
         type: Int64
-        ui_label: t
       v:
         type: Int64
-        ui_label: v
     tier1:
       steps: []
 joins:

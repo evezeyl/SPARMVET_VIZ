@@ -40,6 +40,7 @@ steps:
     named_exprs:
       _biocide: (pl.col('drug_kind') == 'biocide').fill_null(False).any().over('_hit')
   - action: polars_with_columns
+    column_descriptions: {gene_kind: "Gene kind (antimicrobial or biocide)"}
     comment: "The kind of the gene. A gene whose drugs are in neither class is said so and stays with the antimicrobial resistance genes; no gene, no kind (words PROVISIONAL)."
     named_exprs:
       gene_kind: pl.when(pl.col('gene').is_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_antimicrobial') & pl.col('_biocide')).then(pl.lit('antimicrobial and biocide')).when(pl.col('_antimicrobial')).then(pl.lit('antimicrobial')).when(pl.col('_biocide')).then(pl.lit('biocide')).otherwise(pl.lit('not in the drug table'))

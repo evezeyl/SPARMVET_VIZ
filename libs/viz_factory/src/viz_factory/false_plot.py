@@ -316,7 +316,7 @@ def outside_look_limits(df: pd.DataFrame, mappings: list, scales) -> list:
                     drawn = "drawn in the colour of a missing value (" + ("grey" if str(without).lower() == "#7f7f7f" else str(without)) + ")"
                 count = int(out.sum())
                 line = (f"{_rows(count, len(df))} of '{column}' ({_values_said(df[column][out])}) {'is' if count == 1 else 'are'} not in the limits "
-                        f"written for {look}: {'it is' if count == 1 else 'they are'} {drawn}.")
+                        f"written for {'colour' if look == 'color' else look}: {'it is' if count == 1 else 'they are'} {drawn}.")
                 if line not in said:
                     said.append(line)
     return said
@@ -334,6 +334,36 @@ def brewer_type(name) -> Optional[str]:
     return None
 
 
+# A cell that is empty in the column of a look that plotnine cannot draw without a value (D-1972 reading, PROVISIONAL words): the look, the scale
+# component that takes `na_value`, and a value that draws it rightly.
+_NA_VALUES = {"size": "0.5", "shape": "x", "linetype": "dotted", "alpha": "0.3"}
+_LOOK_WORDS = {"size": "size", "shape": "shape", "linetype": "line type", "alpha": "transparency"}
+EMPTY_LOOKS = tuple(_NA_VALUES)
+LINE_SHAPES = ("geom_boxplot", "geom_violin", "geom_crossbar")   # without a width they keep their fill and lose their lines, the median included
+
+
+def _groups_of(df: pd.DataFrame, mapping: dict, empty: pd.Series) -> str:
+    """'g: a, b', the groups (x, fill or colour) that the empty rows belong to; '' when none of them holds texts."""
+    for key in ("x", "fill", "color"):
+        column = mapping.get(key)
+        if isinstance(column, str) and column in df.columns and _holds_text(df[column]):
+            return f" ({column}: {_values_said(df[column][empty])})"
+    return ""
+
+
+def empty_look_words(df: pd.DataFrame, mapping: dict, look: str) -> tuple:
+    """(what, fix) for a layer that cannot be drawn rightly because the column of `look` has no value in some rows."""
+    column = mapping[look]
+    empty = df[column].isna()
+    kind = "continuous" if pd.api.types.is_numeric_dtype(df[column]) and look in ("size", "alpha") else "discrete"
+    what = (f"the column '{column}' is the {_LOOK_WORDS[look]} of the figure, and it has no value in {_rows(int(empty.sum()), len(df))}"
+            f"{_groups_of(df, mapping, empty)}: these shapes cannot be drawn correctly")
+    fix = (f"write na_value in the scale of {_LOOK_WORDS[look]} (add the layer plotnine_scale_{look}_{kind} with na_value: {_NA_VALUES[look]}, "
+           f"or write na_value in the scale the recipe already has), or fill the empty cells of '{column}' in a step of the recipe, "
+           f"or fill them in your data file if they are empty there, or take {look} out of the mapping of the plot")
+    return what, fix
+
+
 _NO_COLOUR = "#010203"   # stands for "the scale has no colour for this value" while a copy of the scale is asked; never drawn
 
 
@@ -342,6 +372,8 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, pale
     """What to tell when a discrete colour or fill scale has no colour for some groups of the data (item 689): a palette or a list with fewer
     colours than groups, or a list by name that leaves a value out. plotnine draws those groups in the colour of a missing value without a word.
     The sentence names them as the legend does; nothing is written into the picture. PROVISIONAL words.
+
+    Returns [(sentence, more)].
 
     A copy of the scale is trained with the column and asked for the colour of each value, so the answer is plotnine's own. A value outside the
     written `limits` of the scale is not judged here (its cause is the limits, not the number of colours).
@@ -373,8 +405,8 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, pale
     return said
 
 
-def _without_colour(values: pd.Series, scale, column: str, palette_name, look: str, kept: Optional[tuple] = None) -> Optional[str]:
-    """The sentence for one column on one scale, or None when every value of the data has a colour."""
+def _without_colour(values: pd.Series, scale, column: str, palette_name, look: str, kept: Optional[tuple] = None) -> Optional[tuple]:
+    """(the sentence under the figure, with what a reader must know; what the recipe maker is told beside it) for one column on one scale; None when every value of the data has a colour."""
     trial = copy.deepcopy(scale)
     trial.na_value = _NO_COLOUR
     if kept is not None:
@@ -392,29 +424,37 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
     breaks = list(trial.get_breaks())
     labels = dict(zip(breaks, trial.get_labels(breaks) or []))
     names = ", ".join(_name_in_marks(labels.get(value, value)) for value in without[:5]) + (f" and {len(without) - 5:,} more" if len(without) > 5 else "")
-    what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {look} scale"
     colours = None if kept is not None else trial.palette(len(limits))   # every place of the scale; `shown`: the groups the data has
-    one = len(without) == 1
     na = scale.na_value
     hidden = na is None or str(na).lower() == "none"
     colour = None if hidden else "grey" if str(na).lower() == "#7f7f7f" else str(na)
-    # What matters first (which groups, then the column): the Alerts panel of HOME shows only the first lines without scrolling.
-    first = "Not visible" if hidden else colour.capitalize() if colour == "grey" else f"Drawn in {colour}"
-    text = f"{first}, with no colour of their own: {names}. "
+    first = "Not shown" if hidden else f"Shown in {colour}"
+    groups = f"{len(shown)} group{'' if len(shown) == 1 else 's'} of the column {column}"
+    more = []
     if isinstance(colours, dict):
-        text += f"Column '{column}': {what} gives colours by name and names none for {len(without)} of its {len(shown)} groups."
+        sentence = f"{first}, because the list of colours does not name them: {names} (no colour for {len(without)} of {groups})."
     else:
         have = kept[1] if kept is not None else sum(colour is not None for colour in list(colours)[:len(limits)])
-        text += f"Column '{column}': {len(without)} of its {len(shown)} groups, because {what} has {have} colour{'' if have == 1 else 's'}."
-    if kept is not None:
-        text += " The colours are those of the original figure."
-    if hidden:
-        return text
-    text += (f" {colour.capitalize()} is also the colour of a missing value." if one else
-             f" {colour.capitalize()} is also the colour of a missing value, and colour does not tell these groups apart.")
-    if values.isna().any():
-        text += f" The rows with no value in '{column}' are drawn in the same {colour}."
-    return text
+        counted = f"{have} colour{'' if have == 1 else 's'}"
+        if kept is not None:    # the groups left out are those the original figure had no colour for
+            sentence = f"{first}, because the list of colours of the original figure is too short: {names} (column {column})."
+            more.append(f"The list has {counted}.")
+        elif have < len(shown):
+            sentence = f"{first}, because the list of colours is too short: {names} ({counted} for {groups})."
+        else:   # values that no row holds take colours too: the groups alone would not explain it
+            sentence = (f"{first}, because the list of colours is too short: {names} "
+                        f"({counted} for {len(limits)} values of the column {column}, {len(shown)} of them in the data).")
+    if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")):
+        more.append(f"The colours are those of the palette '{palette_name}'.")
+    if not hidden:      # said under the figure, so that the report and the notes file hold it too: the reader would take every mark of this colour for one of the named groups
+        if values.isna().any():
+            apart = ("colour does not tell them from this group" if len(without) == 1
+                     else "colour does not tell these groups apart, nor tell them from the rows with no value")
+            sentence += f" The rows with no value in the column {column} are {colour} too: {apart}."
+        else:
+            sentence += (f" {colour.capitalize()} is also the colour of a missing value"
+                         + ("." if len(without) == 1 else ", and colour does not tell these groups apart."))
+    return sentence, " ".join(more)
 
 
 def _name_in_marks(value, width: int = 60) -> str:
@@ -804,6 +844,22 @@ class Watch:
                     lost = lost or (index, _lost_shape_words(lay, role, (index, role) in self.texts))
             if lost and not shown:
                 raise FalsePlot(*lost[1], layer_index=lost[0])
+
+    def widths(self, layers, table: pd.DataFrame) -> None:
+        """A box, violin or crossbar with no value of the size has no lines: a dark block without its median reads as a result."""
+        for index, lay in enumerate(layers):
+            column = lay.mapping.get("size")
+            if not (isinstance(column, str) and column in table.columns and "size" in lay.data):
+                continue
+            if type(lay.geom).__name__ not in LINE_SHAPES:
+                continue
+            drawn = lay.data[[ae for ae in lay.geom.REQUIRED_AES if ae in lay.data]].notna().all(axis=1)   # a row without its place draws nothing with any size
+            if not lay.data.loc[drawn, "size"].isna().any():
+                continue
+            if table[column].isna().any():
+                raise FalsePlot(*empty_look_words(table, dict(lay.mapping), "size"), layer_index=index)
+            raise FalsePlot(f"the scale of size gives no size to some values of '{column}': these shapes cannot be drawn correctly",
+                            "name every value in the scale of size, or take size out of the mapping of the plot", layer_index=index)
 
     def coordinates(self, plot) -> None:
         """`coord_trans` transforms the finished picture, the start of every bar at 0 included: one value without a place empties the whole panel."""

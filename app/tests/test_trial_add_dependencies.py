@@ -25,7 +25,8 @@ import pytest
 from shiny import reactive, ui
 
 from app.modules.audit_places import nodes_signature
-from app.modules.audit_trial import PlaceEffect, TrialRefused, TrialResult
+from app.modules.audit_trial import TrialRefused
+from app.modules.steps_effect import PlaceEffect, TrialResult
 from app.modules.audit_try import TrialRecord, condition_lines, world_of
 from app.modules.session_manager import make_audit_step
 from app.tests.test_trial_panel_dependencies import ROW, _flush, _peek, _set, _world

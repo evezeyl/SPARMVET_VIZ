@@ -27,9 +27,9 @@ ROWS = [("s1", "X", 99), ("s1", "X", 80), ("s2", "X", 99), ("s3", "X", 99), ("s4
 
 def _schema(label):
     return {"ui_label": label, "source": {"type": "local_tsv"}, "null_values": [""], "strip": True, "completion": {"marker": f"{label}_not_in_original_data", "meaning": "an added line"},
-            "input_fields": {"sample_id": {"original_name": "sample_id", "type": "String", "ui_label": "Sample", "is_entity_id": True},
-                             "gene": {"original_name": "gene", "type": "String", "ui_label": "Gene"},
-                             "identity": {"original_name": "identity", "type": "Float64", "ui_label": "Identity"}},
+            "input_fields": {"sample_id": {"original_name": "sample_id", "type": "String", "is_entity_id": True},
+                             "gene": {"original_name": "gene", "type": "String"},
+                             "identity": {"original_name": "identity", "type": "Float64"}},
             "tier1": {"steps": []}}
 
 

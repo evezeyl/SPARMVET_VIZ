@@ -266,7 +266,7 @@ def test_a_fault_of_the_app_in_the_drop_rules_leaves_the_views_data_as_it_was(tm
 
     screen, view, _ = _scene(tmp_path, monkeypatch, listed=True, open_recipe=DEMO, extra={"recipe_raw": recipe, "recipe_plans": broken})
     _keep_upload(screen)
-    held = SimpleNamespace(content_sha256="the view's own copy")
+    held = SimpleNamespace(content_sha256="the view's own copy", file_sha256="the bytes of the view's own copy")
     view.set_recipe_run(DEMO, held)
     with reactive.isolate():
         before = dict(screen.home_state.get())

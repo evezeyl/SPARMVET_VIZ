@@ -65,9 +65,9 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: String, ui_label: Group}}
-      score: {{original_name: score, type: Float64, ui_label: Score}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      group: {{original_name: group, type: String}}
+      score: {{original_name: score, type: Float64}}
     tier1: {{steps: {_steps(t1)}}}
 {t_tier2}metadata_schema:
   ui_label: Metadata
@@ -76,8 +76,8 @@ data_schemas:
   strip: false
   completion: {{marker: metadata_schema_not_in_original_data, meaning: no metadata for this entity}}
   input_fields:
-    sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-    country: {{original_name: country, type: String, ui_label: Country}}
+    sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+    country: {{original_name: country, type: String}}
   tier1: {{steps: []}}
 joins:
   C:

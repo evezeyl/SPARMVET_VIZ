@@ -43,7 +43,7 @@ def valid():
             "A": {"ui_label": "A", "description": "One row per sample.",
                   "source": {"type": "local_tsv"}, "null_values": [], "strip": True,
                   "completion": {"marker": "not_in_original_data", "meaning": "no result for this entity"},
-                  "input_fields": {"id": {"type": "String", "is_entity_id": True, "ui_label": "Id"}, "v": {"type": "Float64"}},
+                  "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}},
                   "tier1": {"steps": []}},
             "B": {"ui_label": "B", "description": "One row per sample.",
                   "source": {"type": "local_tsv"}, "null_values": [], "strip": False,
@@ -361,7 +361,7 @@ def test_the_entry_keys_and_the_content_keys_split_the_keys_the_checker_accepts(
     plot = spec()["elements"]["plot"]
     assert set(entry) | set(content) == set(plot["required"]) | set(plot["optional"])
     assert not set(entry) & set(content)
-    assert set(entry) == {"plot_engine", "ui_label", "description", "why", "comment", "taxonomy", "from"}
+    assert set(entry) == {"plot_engine", "ui_label", "description", "figure_caption", "figure_remarks", "why", "comment", "taxonomy", "from"}      # the texts beside the picture: D-1961 to D-1963
     assert {"mapping", "layers", "theme", "palette", "facet_by", "labels", "guides", "filters"} == set(content)
 
 

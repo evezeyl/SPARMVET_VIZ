@@ -15,8 +15,8 @@ Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
 # provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:trial_lines, function:figure_records, function:heading_warning, class:Line
-# consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
-# consumed_by: app/modules/audit_trial.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
+# consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (the action names), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
+# consumed_by: app/modules/steps_effect.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
 """
@@ -28,6 +28,7 @@ from typing import Any, Callable, Collection, List, Optional, Sequence, Tuple
 import polars as pl
 
 from app.modules.audit_readers import AGGREGATING_ACTIONS
+from utils import action_names as A
 from utils.entity_words import EntityWords
 from utils.filter_values import FilterValueError, filter_condition
 from utils.missing_values import keep_missing, na_choice_texts
@@ -42,11 +43,11 @@ ROWS_AFTER = "rows_after"        # something after the counting table can take r
 # The actions after which every group of the lines is still there (lines may be added, renamed or re-valued, never taken out). A step not named here may take rows out: "cannot tell". A join keeps
 # them only as a left join.
 _KEEPS_EVERY_LINE = frozenset({
-    "polars_group_by", "polars_group_by_dynamic", "step_complete", "step_top_n_other", "polars_sort", "polars_reverse", "polars_rename", "polars_cast", "polars_drop", "polars_with_columns",
-    "polars_with_row_index", "polars_fill_null", "polars_fill_nan", "polars_interpolate", "polars_shift", "polars_rank", "polars_round", "polars_cum_sum", "polars_cum_count", "polars_coalesce",
-    "polars_all_horizontal", "polars_any_horizontal", "polars_max_horizontal", "polars_mean_horizontal", "polars_min_horizontal", "polars_sum_horizontal", "polars_unnest", "polars_explode",
-    "polars_unpivot", "polars_dt_truncate", "polars_list_join", "polars_list_slice", "polars_str_extract", "polars_str_replace_all", "polars_str_split", "polars_str_splitn",
-    "polars_str_strip_chars",
+    A.GROUP_BY, A.GROUP_BY_DYNAMIC, A.COMPLETE, A.TOP_N_OTHER, A.SORT, A.REVERSE, A.RENAME, A.CAST, A.DROP, A.WITH_COLUMNS,
+    A.WITH_ROW_INDEX, A.FILL_NULL, A.FILL_NAN, A.INTERPOLATE, A.SHIFT, A.RANK, A.ROUND, A.CUM_SUM, A.CUM_COUNT, A.COALESCE,
+    A.ALL_HORIZONTAL, A.ANY_HORIZONTAL, A.MAX_HORIZONTAL, A.MEAN_HORIZONTAL, A.MIN_HORIZONTAL, A.SUM_HORIZONTAL, A.UNNEST, A.EXPLODE,
+    A.UNPIVOT, A.DT_TRUNCATE, A.LIST_JOIN, A.LIST_SLICE, A.STR_EXTRACT, A.STR_REPLACE_ALL, A.STR_SPLIT, A.STR_SPLITN,
+    A.STR_STRIP_CHARS,
 })
 
 
@@ -99,7 +100,7 @@ def _leading(steps: Sequence[Any]) -> List[dict]:
 
 def _may_take_rows(step: Any) -> bool:
     action = step.get("action") if isinstance(step, dict) else None
-    if action == "polars_join":
+    if action == A.JOIN:
         return step.get("how") != "left"
     return action not in _KEEPS_EVERY_LINE
 

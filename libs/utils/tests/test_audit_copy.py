@@ -89,7 +89,7 @@ def original() -> dict:
             "AB": {"ui_label": "AB", "description": "One row per sample, A with B.", "from": ["A", "B"],
                    "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]},
                    "tier2": {"ab_t2": {"ui_label": "AB cleaned", "from": "AB", "steps": [FILTER_W]}},
-                   "tier3": {"ab_t3": {"ui_label": "AB summary", "from": "ab_t2", "steps": [FILTER_V]}}, "labels": {"v": "Value"}},
+                   "tier3": {"ab_t3": {"ui_label": "AB summary", "from": "ab_t2", "steps": [FILTER_V]}}},
         },
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
             "p": plot("ab_t3", "P"), "p2": plot("ab_t3", "P two"), "s": plot("ab_t2", "S"), "q": plot("A", "Q"), "u": plot("C", "U"), "w": plot("d_t2", "W"), "z": plot("D", "Z")}}},

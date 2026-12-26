@@ -489,4 +489,14 @@ def test_the_warnings_of_the_drawing_come_with_the_figure(tmp_path):
     session.recipe_file.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
     drawn = quiet(service.draw, "p")
     assert isinstance(drawn, Drawn), drawn
-    assert any("has 1 colour and the column" in text and "Suggestion" in text for text in drawn.warnings), drawn.warnings
+    assert any("list of colours is too short" in text and "(1 colour for" in text and "Suggestion" in text for text in drawn.warnings), drawn.warnings
+
+
+def test_the_plot_of_a_table_with_no_row_says_so_under_the_figure(tmp_path):
+    steps = dict(CLEAN, p3=[NOT_GROUP_B, {"action": "modif_filter", "column": "sample_id", "op": "eq", "value": "no such sample", "na": "remove"}])
+    drawn = quiet(PreviewService(session_of(tmp_path, steps)).draw, "p")
+    assert isinstance(drawn, Drawn) and len(drawn.lines) == 1 and drawn.lines[0].startswith("This table has no row"), drawn
+    from app.blueprint.screen import plot_note_ui
+    assert drawn.lines[0] in str(plot_note_ui(drawn))
+    with_rows = quiet(PreviewService(session_of(tmp_path / "other", CLEAN)).draw, "p")
+    assert isinstance(with_rows, Drawn) and with_rows.lines == (), with_rows

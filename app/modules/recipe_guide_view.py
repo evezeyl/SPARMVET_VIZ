@@ -36,9 +36,9 @@ def guide_view(orchestrator, recipe_id: str, run, raw: Any) -> GuideView:
 
 
 def guide_failed(recipe_id: str, error: BaseException) -> GuideView:
-    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence with the kind of error. The export writes no guide and says this (PROVISIONAL words)."""
+    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence; the log has the error. The export writes no guide and says this (PROVISIONAL words)."""
     return GuideView(recipe_id, recipe_guide.guide_name(recipe_id),
-                     notices=(f"The guide of the recipe could not be read for this export ({type(error).__name__}), so the bundle holds no guide. The rest of the export is complete.",))
+                     notices=(f"The guide of the recipe could not be read for this export (a fault inside the app), so the bundle holds no guide. The rest of the export is complete.",))
 
 
 def readme_lines(view: GuideView) -> list[str]:
@@ -66,10 +66,12 @@ NO_GUIDE_PANEL = "This recipe has no guide. Ask whoever wrote it before you rely
 READ_GUIDE_LINK = "Read the recipe guide"
 HELD_TEXT_NOTE = "Read only. This is the recipe this session runs: its own copy, taken on {day}. An edit of the recipe file after that day is not in it."
 READ_TEXT_NOTE = "Read only. This is the recipe as the app read it for this view."
-FLAT_TEXT_NOTE = "The files the recipe includes are written in their places, and the comment lines of the files are not kept."
+FLAT_TEXT_NOTE = "The files the recipe includes are written in their places, with their comment lines, shown in another colour and in italics."
+NO_COMMENTS_NOTE = "The files the recipe includes are written in their places. The comment lines of the files are not in this text: {why}."
+OLD_COPY_NOTE = "The files the recipe includes are written in their places. This session's copy holds no comment lines: it was made before the app kept them."
 AUDIT_TEXT_NOTE = "The steps you add in Audit mode are not in this text. They are listed in the Pipeline Audit panel, and an export writes them in the file audit_steps.yaml."
 HIDDEN_FOLDER = "(a folder of this computer)"
-HIDDEN_NOTE = f"A folder of this computer that was written in the text is shown as {HIDDEN_FOLDER}."
+HIDDEN_NOTE = f"A folder of this computer that was written in the text is shown as {HIDDEN_FOLDER}. The recipe file itself, and an export of it, holds the text as it was written."
 
 
 def _copy_in_use(orchestrator, recipe_id: str):
@@ -148,7 +150,11 @@ def recipe_shown(orchestrator, recipe_id: str) -> RecipeShown:
         told = [HELD_TEXT_NOTE.format(day=run.taken_at[:10] or "an unknown day")]
     else:
         told = [READ_TEXT_NOTE]
-    told.append(FLAT_TEXT_NOTE)
+    if run is not None and "comments" not in run.record:      # a session made before item 667
+        told.append(OLD_COPY_NOTE)
+    else:
+        problem = run.comments_problem if run is not None else copy.comments_problem
+        told.append(NO_COMMENTS_NOTE.format(why=problem) if problem else FLAT_TEXT_NOTE)
     text = without_machine_paths(copy.text)
     if text != copy.text:
         told.append(HIDDEN_NOTE)

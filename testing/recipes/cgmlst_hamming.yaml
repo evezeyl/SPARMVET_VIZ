@@ -31,43 +31,33 @@ data_schemas:
       isolate1:
         original_name: isolate1
         type: String
-        ui_label: isolate1
       isolate2:
         original_name: isolate2
         type: String
-        ui_label: isolate2
       hamming:
         original_name: hamming
         type: Int64
-        ui_label: hamming
       compared_alleles_pair:
         original_name: compared_alleles_pair
         type: Int64
-        ui_label: compared alleles pair
       typed_alleles_pair:
         original_name: typed_alleles_pair
         type: Int64
-        ui_label: typed alleles pair
       missing_alleles_pair:
         original_name: missing_alleles_pair
         type: Int64
-        ui_label: missing alleles pair
       typed_alleles_isolate1:
         original_name: typed_alleles_isolate1
         type: Int64
-        ui_label: typed alleles isolate1
       typed_alleles_isolate2:
         original_name: typed_alleles_isolate2
         type: Int64
-        ui_label: typed alleles isolate2
       missing_alleles_isolate1:
         original_name: missing_alleles_isolate1
         type: Int64
-        ui_label: missing alleles isolate1
       missing_alleles_isolate2:
         original_name: missing_alleles_isolate2
         type: Int64
-        ui_label: missing alleles isolate2
     tier1:
       steps:
         # Her "if empty row: delete". Only a line with NO isolate id is removed (subset), never a line with one
@@ -95,15 +85,12 @@ additional_datasets_schemas:
       species:
         original_name: Species
         type: String
-        ui_label: Species
       schema:
         original_name: Schema
         type: String
-        ui_label: Schema
       schema_origin:
         original_name: Schema origin
         type: String
-        ui_label: Schema origin
     tier1:
       steps:
         - action: polars_with_columns
@@ -118,13 +105,6 @@ joins:
     why: "The two joins of the first form (typing_qc and pairs) had the same tables and the same first level; one table now holds both."
     description: "One row per pair of isolates, with what the additional file says about each isolate. Its two second-level tables hold one row per isolate and one row per pair."
     from: [hamming, additional_information]
-    labels:
-      isolate: Isolate
-      typed_alleles_isolate: Typed alleles Isolate
-      missing_alleles_isolate: Missing alleles Isolate
-      scheme_size: Scheme size
-      pair_id: Pair ID
-      missing_alleles_pair: Missing alleles pair
     tier1:
       steps:
         # m:1: a second line in the additional file fails loudly instead of doubling every row.

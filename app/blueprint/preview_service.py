@@ -14,7 +14,7 @@ and `tier3_frames`, `draw_plot`, and the failure explanations `explain_*_failure
 the order HOME builds in (a source table, or the tables of `from:` then the join; then tier 2; then tier 3) and a prefix of the steps of a tier, the way the failure
 explanations already run one. `app/tests/test_blueprint_preview_service.py` compares the tables with HOME's build on the same files.
 
-ITS OWN FOLDER (D-1144; the trial-folder pattern of `app/modules/audit_trial.py`). The full table of a tier is stored in `<session>/preview/` with the names of
+ITS OWN FOLDER (D-1144; the trial-folder pattern of `app/modules/steps_effect.py`). The full table of a tier is stored in `<session>/preview/` with the names of
 `tier1_path_for`, `tier2_path_for`, `tier3_path_for` and the keys of `utils.table_keys` (the key in the footer, served again only under the same key, ADR-089,
 ADR-101), so a tier 2 or a plot reads the stored tier 1 and does not build it again. The folder is refused when it does not lie inside the session's own folder
 (a link could point it at HOME's folders); it is emptied when the service starts and when the recipe's files or the data change (the file-set hash of the recipe
@@ -53,10 +53,9 @@ from typing import Any, Callable, Optional
 import polars as pl
 
 from app.blueprint.draft_reader import DraftTableReader
-from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
+from app.shared.build import (rows_of, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
                               explain_tier3_failure, draw_plot, draw_plot_proof, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
                               tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
-from app.shared.drawing_note import rows_of
 from app.shared.engines import PlotEngines
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from app.shared.opening_build import OpeningResult, run_opening
@@ -126,10 +125,14 @@ class StepRows:
 @dataclass(frozen=True)
 class Drawn:
     """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it.
-    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have."""
+    `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have.
+    `name_advices`: the comparison of the names given to labels and colours with the data (`viz_factory.checked_plot.NameAdvice`, one per scale layer that differs);
+    for the recipe maker only, HOME does not read it."""
     plot_id: str
     figure: Any
     warnings: tuple = ()
+    lines: tuple = ()      # the sentences to write under the figure (a table with no row)
+    name_advices: tuple = ()
 
 
 class _Refused(Exception):
@@ -470,9 +473,11 @@ class PreviewService:
             place = self.place_of_plot(loaded.raw, plot_id)
             lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
             found: list = []
+            under: list = []
+            names: list = []
             hook = None if before_draw is None else lambda plot: before_draw(plot_entries(loaded.raw)[plot_id].get("ui_label"), rows_of(plot))
-            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found, before_draw=hook)
-            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found))
+            figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found, lines_to=under, name_advices_to=names, before_draw=hook)
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found), lines=tuple(under), name_advices=tuple(names))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
 

@@ -643,9 +643,12 @@ class SessionManager:
     def _read_current_json(path: Path, label: str) -> dict:
         """Read a stored session file; refuse one written before the rename, naming the fix."""
         from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise sr.SessionFileRefused(f"a file of the session is damaged: {label} ({path.name}) cannot be read") from exc      # PROVISIONAL words
         if not isinstance(data, dict):
-            raise ValueError(not_a_mapping_line(f"{label} ({path.name})", data))
+            raise sr.SessionFileRefused(not_a_mapping_line(f"{label} ({path.name})", data))
         problem = (session_format_problem(data, f"{label} ({path.name})")
                    or legacy_session_problem(data, f"{label} ({path.name})")
                    or refused_audit_step_in_ghost(data, f"{label} ({path.name})"))
@@ -777,7 +780,7 @@ class SessionManager:
                 record = None
                 if copy is not None:
                     from app.modules import recipe_copy as rc
-                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text, guide=getattr(copy, "guide", None)), timestamps.now_iso(), getattr(copy, "label", None))
+                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text, guide=getattr(copy, "guide", None), comments_problem=getattr(copy, "comments_problem", "")), timestamps.now_iso(), getattr(copy, "label", None))
                 held = session_data.take_into_session(folder, intake, files)
                 register = sr.new_register(recipe_id, (record or {}).get("sha256", ""), files, session_id=session_id, recipe_name=recipe_name, source=source, intake=held,
                                            recipe_copy=record, taken_labels=sr.labels_under(self.root))      # D-1709: the label is made different from every session's that exists

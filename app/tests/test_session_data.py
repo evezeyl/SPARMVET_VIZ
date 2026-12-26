@@ -238,7 +238,8 @@ def test_every_reader_reads_the_kept_copy_and_the_users_file_is_unchanged(demo_u
 
 
 def test_the_trial_reads_the_kept_copy(demo_upload):
-    from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
+    from app.modules.audit_trial import PlaceTrial
+    from app.modules.steps_effect import TRIAL_FOLDER
     from app.modules.audit_view import PlaceAudit
     from app.modules.plan_composer import compose_plan_book
     from app.modules.session_manager import make_audit_step

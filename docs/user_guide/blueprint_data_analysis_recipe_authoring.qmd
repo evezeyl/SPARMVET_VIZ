@@ -68,13 +68,10 @@ data_schemas:
     input_fields:
       sample_id:
         type: String
-        ui_label: "Sample ID"
       Year:
         type: Int64
-        ui_label: "Year collected"
       predicted_phenotype:
         type: String
-        ui_label: "Predicted resistance phenotype"
     tier1:
       steps: []
 ```
@@ -263,7 +260,7 @@ Add computed columns after the join (columns of the right table are available af
 ```
 
 ::: {.callout-important}
-**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {predicted_mdr: Predicted multidrug resistant}`) to give a computed column its display name.
+**All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. A column has one name, so give it a clear one in the step that makes it. When the name is not enough, write an explanation on that step (`column_descriptions: {predicted_mdr: "Predicted resistant to several drug classes"}`); it is shown when you point at the column name.
 :::
 
 A column may be the exponent of a power, alone or with a minus sign in front (the usual qPCR formula). Write the column as `pl.col('name')`, not inside a calculation. A row with no value in the column gives no value in the result. Cast a whole-number exponent column to decimal numbers (`Float64`) first: with whole numbers a very large result can wrap around to a wrong number with no error, and the recipe check says so when it knows the column holds whole numbers.
@@ -387,6 +384,12 @@ layers:
 
 ---
 
+### Names of labels and colours
+
+When a scale of a plot gives `labels` or colour `values` by name, BLUEPRINT holds them against the data of the plot and writes an "i" under the figure and under the list of layers. It names the layer, the names that fit no value of the data, and the values without a name. When the figure cannot be drawn from its data, it says that the names were not compared. HOME and the export do not show this list: they warn only when a name is almost a value of the data (capitals, spaces at the ends or doubled, or the same text in another kind, such as `"1"` for the number 1). So a real misspelling in `labels` is told only to you. A misspelled colour name is also told in HOME: the value it was meant for is drawn grey, and a grey line under the figure says so to everybody.
+
+Shapes, line types, sizes and transparencies have no default for a group that is left out. When a layer of the figure draws with one of them, and a group of the data has no entry (by name) or the list is shorter than the number of groups, the figure is not drawn, and the message names what is left out. This also holds where the figure could be drawn without the group, for example a line or an error bar without its width. A list is given to the groups in their order: the order of the categories of an `Enum` or `Categorical` column, otherwise sorted (text by character, `false` before `true`, numbers by size). The message names the groups in that order. A category that the column declares and no row holds can need an entry too: the figure can fail without it, and the message then names it. An empty cell of the data is no fault of the recipe: it is not refused for itself, but plotnine cannot draw some of these figures, and then the message says so.
+
 ## The guide of your recipe
 
 A guide is the text that tells the reader of the figures what the recipe is for, what it does not show and where their own filter belongs. You write it outside the app. The app finds it by the name of the file, beside the recipe file; the tab **Guide** (or the button **?Recipe guide**) tells you that name.
@@ -487,7 +490,6 @@ Suppose you have a working recipe and want to add a bar chart of resistance coun
 | `data_schema` | One source file — describes its columns and cleaning |
 | `input_fields` | The columns you declare for ingestion (must match TSV headers) |
 | `wrangling` | Cleaning and transformation steps (`tier1` of a table; named places in `tier2` and `tier3`) |
-| `labels` | On a join: the display name of columns, shown in the audit dialog and as plot titles |
 | `joins` | A named joined table assembled from multiple data schemas |
 | `steps` | The list of join and derivation steps of `tier1` (or of a named place); in a joined table the last step of `tier1` publishes the columns |
 | `from` | Where a table, a named place or a plot reads its data: a list of table ids for a join, one id for the others |

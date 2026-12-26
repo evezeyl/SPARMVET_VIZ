@@ -50,6 +50,7 @@
  *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
  *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
  *  52. HOME Audit mode: the foldable boxes of the right panel (items 495, 578, 581 to 584, 637)
+ *  53. Explanations of columns: the marked name and the box of its text (items 645, 649)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -319,6 +320,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .header-controls .form-check-input { margin-top: 0 !important; }
 .header-controls label              { margin-bottom: 0 !important; }
 .ultra-small { font-size: 0.65rem; color: #6c757d; }
+.spv-coming-line { font-size: 0.65rem; color: #1a1a1a; }     /* "This panel comes when the app is free.": dark, to be read on the grey side panel */
 .table-container { border-top: 1px solid #dee2e6; padding-top: 4px; margin-top: 4px; }
 
 /* ── 9. Wrangle Studio ──────────────────────────────────────────────────── */
@@ -1126,10 +1128,14 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* The whole right panel and the bodies of the left panels that belong to the open recipe are hidden, not only a header line: no text of the previous recipe and
    no control of it (Apply, filters, export) can be seen or clicked (visibility hidden takes the children and the clicks). The recipe selector and its notes stay. */
 body:has(#home_opening_cover) #right_sidebar_content_ui,
+body:has(#home_opening_cover) #recipe_guide_panel_ui,      /* the guide or the recipe read beside: its warnings are those of the recipe before */
 body:has(#home_opening_cover) #data_analysis_recipe_info_ui,
 body:has(#home_opening_cover) #sidebar_filters,
 body:has(#home_opening_cover) #data_import_ui,
 body:has(#home_opening_cover) #system_tools_ui,
+body:has(#home_opening_cover) #recipe_guide_window,      /* the same window, "Open larger": hidden with the card, it shows the new recipe after */
+body:has(#home_opening_cover) #recipe_guide_status_ui,      /* the line under "?Recipe" about the guide of the recipe before */
+body:has(#home_opening_cover) #recipe_guide_status_folded_ui,
 body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 
 /* ── 26. Side panel drag handle (D-0375, D-0381) ────────────────────────── */
@@ -1676,6 +1682,10 @@ body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab
 .spv-recipe-line-folded .spv-guide-entry { max-width: 340px; margin-left: 40px; }      /* clear of the button that opens the left panel again */
 .spv-recipe-text { font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .spv-recipe-text:focus-visible { outline: 2px solid #345beb; }
+.spv-recipe-text { font-family: var(--bs-font-monospace, monospace); }
+.spv-recipe-comment { color: #6c757d; font-style: italic; }
+.spv-recipe-fold > summary { cursor: pointer; color: #345beb; font-style: italic; }
+.spv-recipe-fold > summary:focus-visible { outline: 2px solid #1a1a1a; }
 /* BLUEPRINT's tabs lie below the map: the browser side of Shiny notices that an output is shown from a change of its own size, which an output without a box (display: contents) has not. Without
    a box, a tab opened below the fold keeps the old content until it is scrolled to */
 .spv-bp-centre .tab-content .shiny-html-output { display: block; }
@@ -1740,3 +1750,8 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 .spv-figure-remarks { padding-left: 18px; }
 .spv-figure-remarks li { white-space: pre-wrap; }
 
+/* ── 55. Explanations of columns: the marked column name and the one box of its text (items 645, 649; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a to 1e, 2, 3) ──── */
+.spv-colnote { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.spv-colnote:focus-visible { outline: 2px solid #345beb; }
+.spv-colnote-tip { position: fixed; z-index: 2000; max-width: 360px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; overflow-wrap: anywhere; background: #ffffff; color: #1a1a1a;
+  border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 6px 8px; font-size: 0.75rem; font-weight: 400; text-align: left; }

@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.20'
+  version: '1.21'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -30,32 +30,30 @@ data_schemas:
       sample_id:
         original_name: sample_id
         type: String
-        ui_label: Sample ID
         is_entity_id: true
       gene:
         original_name: Gene
         type: String
-        ui_label: Gene (ResFinder)
+        description: Gene (ResFinder)
       predicted_phenotype:
         original_name: Predicted Phenotype
         type: String
-        ui_label: Predicted Phenotype
       identity:
         original_name: '%Identity'
         type: Float64
-        ui_label: Identity %
+        description: Identity %
       overlap:
         original_name: '%Overlap'
         type: Float64
-        ui_label: Overlap %
+        description: Overlap %
       accession:
         original_name: Accession
         type: String
-        ui_label: NCBI Accession
+        description: NCBI Accession
       cge_predicted_phenotype:
         original_name: CGE Predicted Phenotype
         type: String
-        ui_label: Drugs (second phenotype column)
+        description: Drugs (second phenotype column)
     tier1:
       steps:
       - action: polars_with_columns
@@ -187,24 +185,22 @@ data_schemas:
       sample_id:
         original_name: sample_id
         type: String
-        ui_label: Sample ID
         is_entity_id: true
       plasmid_name:
         original_name: Plasmid
         type: String
-        ui_label: Plasmid name
       identity:
         original_name: '%Identity'
         type: Float64
-        ui_label: Identity %
+        description: Identity %
       overlap:
         original_name: '%Overlap'
         type: Float64
-        ui_label: Overlap %
+        description: Overlap %
       accession:
         original_name: Accession
         type: String
-        ui_label: NCBI Accession
+        description: NCBI Accession
     tier1:
       steps:
       - action: polars_with_columns
@@ -326,58 +322,50 @@ data_schemas:
       sample_id:
         original_name: sample_id
         type: String
-        ui_label: Sample ID
         is_entity_id: true
       scheme:
         original_name: Scheme
         type: String
         null_values:
         - N/A
-        ui_label: MLST Scheme
+        description: MLST Scheme
       sequence_type:
         original_name: Sequence Type
         type: String
         null_values:
         - '-'
-        ui_label: Sequence Type
+        description: MLST Sequence Type
       locus_1:
         original_name: Locus 1
         type: String
         null_values:
         - '-'
-        ui_label: Locus 1
       locus_2:
         original_name: Locus 2
         type: String
         null_values:
         - N/A
-        ui_label: Locus 2
       locus_3:
         original_name: Locus 3
         type: String
-        ui_label: Locus 3
       locus_4:
         original_name: Locus 4
         type: String
         null_values:
         - N/A
-        ui_label: Locus 4
       locus_5:
         original_name: Locus 5
         type: String
-        ui_label: Locus 5
       locus_6:
         original_name: Locus 6
         type: String
         null_values:
         - '-'
-        ui_label: Locus 6
       locus_7:
         original_name: Locus 7
         type: String
         null_values:
         - ''
-        ui_label: Locus 7
     tier1:
       steps:
       - action: polars_select
@@ -406,15 +394,15 @@ additional_datasets_schemas:
       phenotype_name:
         original_name: Predicted Phenotype
         type: String
-        ui_label: Drug
+        description: Drug
       amr_class:
         original_name: AMR Category (Class)
         type: String
-        ui_label: Antimicrobial category
+        description: Antimicrobial category
       drug_kind:
         original_name: Kind
         type: String
-        ui_label: Antimicrobial or biocide
+        description: Antimicrobial or biocide
     tier1:
       steps:
       - action: polars_with_columns
@@ -439,20 +427,19 @@ metadata_schema:
       null_values:
       - ''
       - '-'
-      ui_label: Sample ID
       is_entity_id: true
     source:
       original_name: Source
       type: String
-      ui_label: Biological Source
+      description: Biological Source
     year:
       original_name: Year
       type: Float64
-      ui_label: Collection Year
+      description: Collection Year
     country:
       original_name: Country
       type: String
-      ui_label: Origin Country
+      description: Origin Country
   tier1:
     steps: []
 joins:
@@ -504,6 +491,8 @@ joins:
         named_exprs:
           _biocide: (pl.col('drug_kind') == 'biocide').fill_null(False).any().over('_hit')
       - action: polars_with_columns
+        column_descriptions:
+          gene_kind: Gene kind (antimicrobial or biocide)
         comment: The kind of the gene. A gene whose drugs are in neither class is said so and stays with the antimicrobial resistance genes; no gene, no kind (words PROVISIONAL).
         named_exprs:
           gene_kind: pl.when(pl.col('gene').is_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_antimicrobial') & pl.col('_biocide')).then(pl.lit('antimicrobial and biocide')).when(pl.col('_antimicrobial')).then(pl.lit('antimicrobial')).when(pl.col('_biocide')).then(pl.lit('biocide')).otherwise(pl.lit('not in the drug table'))
@@ -662,9 +651,9 @@ joins:
           - predicted_phenotype
           value: gene reported, no phenotype given
         - action: polars_with_columns
-          comment: A gene whose drugs are not in the drug table is said so (words PROVISIONAL).
+          comment: A gene whose drugs are not in the drug table is said so (words PROVISIONAL). A gene with no predicted drug gets nothing added.
           named_exprs:
-            predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
+            predicted_phenotype: pl.when((pl.col('gene_kind') == 'not in the drug table') & (pl.col('predicted_phenotype') != 'gene reported, no phenotype given')).then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
         - action: step_complete
           comment: 'One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays.'
           columns:
@@ -784,8 +773,6 @@ joins:
           columns:
           - gene_finding
           dtype: Categorical
-    labels:
-      gene_kind: Gene kind (antimicrobial or biocide)
   ResFinder_with_metadata:
     ui_label: ResFinder with metadata
     description: 'One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample''s source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no reported result (none within the limits, none in the file, or none left after your steps) keeps one line with the status ''sample line''. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and the table one row per sample (T2) has for each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it.'
@@ -871,6 +858,8 @@ joins:
         named_exprs:
           _unlisted: pl.when(pl.col('category_note') == 'not in the reference table').then(pl.col('_drug').str.strip_chars()).otherwise(pl.lit(None, dtype=pl.String))
       - action: polars_with_columns
+        column_descriptions:
+          countable: Categories of the hit that can be counted (biocides left out)
         comment: The antimicrobial categories of the hit (a biocide is not an antimicrobial), for the count per sample in tier 2.
         named_exprs:
           countable: pl.when(pl.col('drug_kind') == 'biocide').then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('amr_category')).drop_nulls().unique(maintain_order=True).str.join('|').over('_hit')
@@ -901,8 +890,6 @@ joins:
         comment: A line that stands for a sample is not a hit, so it has no value here, and the box for rows with no value keeps it in a filter. A hit with nothing to count (a biocide, a non-detection) keeps an empty text.
         named_exprs:
           countable: pl.when(pl.col('status') != 'sample line').then(pl.col('countable')).otherwise(pl.lit(None, dtype=pl.String))
-    labels:
-      countable: Categories of the hit that can be counted (biocides left out)
     tier2:
       one_row_per_sample:
         ui_label: Samples, one row per sample, with predicted MDR (gene columns show the first hit only)

@@ -135,8 +135,8 @@ class TwoTables(World):
     strip: false
     completion: {{marker: {tid.replace('-', '_')}_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: Categorical, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: Categorical, ui_label: Group}}
+      sample_id: {{original_name: sample_id, type: Categorical, is_entity_id: true}}
+      group: {{original_name: group, type: Categorical}}
     tier1: {{steps: []}}""")
             groups.append(f"""      {self.plot_ids[number]}:
         ui_label: Plot {tid}

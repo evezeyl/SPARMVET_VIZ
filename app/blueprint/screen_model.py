@@ -29,6 +29,7 @@ import os
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+import copy
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import yaml
@@ -40,7 +41,8 @@ from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.form_text import Control, coerce_param, element_control, palette_control, param_control, param_value, parse_lines, parse_list, untouched
+from app.blueprint.form_text import (Control, coerce_param, element_control, format_yaml, palette_control, param_control, param_value, parse_lines, parse_list,
+                                     untouched)
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
@@ -51,7 +53,8 @@ from app.shared.catalogues import checker_catalogs
 from app.shared.engines import PlotEngines
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import action_names, recipe_branch, recipe_tiers
-from utils.step_texts import HEADING, SENTENCE, TEXT_KEYS
+from utils.column_notes import column_notes
+from utils.step_texts import COLUMN_TEXTS, HEADING, SENTENCE, STEP_WORD_KEYS
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
@@ -63,6 +66,7 @@ from utils.recipe_check import actions_at, spec
 from utils.recipe_forms import Form, choices, form_of, place_actions, place_engine, step_form
 from utils.recipe_uses import RIGHT_TABLE_PARAMS, RecipeUses, whole_table_actions
 from utils.step_words import Known
+from viz_factory.label_pairing import gives_names
 
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
@@ -196,7 +200,7 @@ def _sha(data: bytes) -> str:
 # -- the model ----------------------------------------------------------------------------------------------------------------------------------------------
 
 # the keys of a step that are words for the maker or the reader and no argument of its action
-NOTE_KEYS = ("comment",) + TEXT_KEYS
+NOTE_KEYS = ("comment",) + STEP_WORD_KEYS      # the words of a step for the reader; the last holds {column: explanation}
 
 _KIND_WORDS = {KIND_DATA: "a data table", KIND_ADDITIONAL: "additional data", KIND_METADATA: "the metadata"}
 
@@ -616,6 +620,18 @@ class ScreenModel(FormParts):
         return None
 
     # -- the steps of a tier -------------------------------------------------------------------------------------------------------------------------------
+    def column_notes_at(self, node_id: str, *, sel: Optional[Selection] = None, after: Optional[int] = None) -> Dict[str, List[str]]:
+        """{column: the lines of its explanation} at a place of the draft (items 645, 649). With `after`, the place `sel` is read as it is after that many steps, as the preview shows it."""
+        raw = self.raw()
+        if raw is None:
+            return {}
+        if after is not None and sel is not None:
+            raw = copy.deepcopy(raw)
+            steps = self._at(raw, sel.steps_path)
+            if isinstance(steps, list):
+                del steps[after:]
+        return column_notes(raw).get(node_id, {})
+
     def steps(self, sel: Selection) -> List[dict]:
         raw = self.raw()
         body = self._at(raw, sel.path)
@@ -787,6 +803,8 @@ class ScreenModel(FormParts):
                         columns = columns or self.columns_for_step(sel, index)
                         known = columns
                 controls[f.key] = param_control(f.widget, f.multi, f.value, f.choices or (), known.names, complete=known.complete)
+            elif f.key == COLUMN_TEXTS:
+                controls[f.key] = Control("textarea", format_yaml(f.value) if f.value else "", "yaml")
             elif f.key in NOTE_KEYS:
                 text = str(f.value or "")
                 controls[f.key] = Control("textarea" if "\n" in text else "text", text, "text")
@@ -802,8 +820,10 @@ class ScreenModel(FormParts):
             if key not in got or untouched(control, got[key]):
                 continue
             text = got[key]
-            if key in NOTE_KEYS:
-                value: Any = str(text or "").strip() or None
+            if key == COLUMN_TEXTS:
+                value: Any = param_value(control, "mapping", False, text) if str(text or "").strip() else None
+            elif key in NOTE_KEYS:
+                value = str(text or "").strip() or None
             else:
                 value = param_value(control, *widgets[key], text)
             if value is None:
@@ -1223,6 +1243,13 @@ class ScreenModel(FormParts):
 
     def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Union[Drawn, PreviewFailed]:
         return self.preview_service.draw(plot_id, before_draw)
+
+    def gives_names(self, plot_id: str) -> bool:
+        """True when a scale of the plot or of the plot defaults gives labels or colours by name (item 610): said as not compared when the figure is not drawn."""
+        raw = self.raw() or {}
+        entry = recipe_tiers.plot_entries(raw).get(plot_id) or {}
+        defaults = raw.get("plot_defaults") if isinstance(raw.get("plot_defaults"), dict) else {}
+        return bool(gives_names(list(entry.get("layers") or []) + list(defaults.get("layers") or [])))
 
     # -- undo and redo, the journal ------------------------------------------------------------------------------------------------------------------------
     def can_undo(self) -> bool:

@@ -26,18 +26,20 @@ import json
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import polars as pl
 from shiny import module, reactive, render, ui
 from shiny.module import ResolvedId
 from shiny.types import SilentException
 
+from app.shared import dialogs
 from app.shared.drawing_note import announce_drawing
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
+from app.shared import column_note_view
 from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
@@ -59,7 +61,8 @@ MISSING = object()                       # a box that is not drawn: the value it
 
 
 # the boxes of the words of a step (heading and sentence: item 579; PROVISIONAL words)
-NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps", "description": "Sentence under the heading"}
+NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps", "description": "Sentence under the heading",
+               "column_descriptions": "What columns mean, as {column: sentence}"}
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -78,9 +81,9 @@ def _esc(value: Any) -> str:
     return html.escape(str(value))
 
 
-def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
+def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN, notes: Mapping[str, Sequence[str]] = {}) -> str:
     df = exact_times_as_text(df)
-    head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
+    head = "".join(f"<th>{column_note_view.header_html(c, notes.get(c, ()))}</th>" for c in df.columns)
     body = []
     for row in df.head(limit).iter_rows():
         body.append("<tr>" + "".join(f"<td>{_esc('' if v is None else v)}</td>" for v in row) + "</tr>")
@@ -167,6 +170,11 @@ def blueprint_ui(helper=None):
         ui.panel_conditional(when("work"), _work_layout(helper)),
         class_="spv-bp-screen",
     )
+
+
+def plot_note_ui(drawn: Drawn, *after):
+    """What stands under the drawn plot: the sentences about the figure, then what the drawing warns about, then `after`."""
+    return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)), *after)
 
 
 @module.server
@@ -698,7 +706,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(h, ui.tags.br(), ui.tags.span(t, class_="spv-bp-note")) for h, t in zip(pv.headers, pv.types)]))
         body = ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(v) for v in row]) for row in pv.first_rows])
         notes = [f"{h}: {n}" for h, n in zip(pv.headers, pv.notes) if n]
-        return ui.modal(ui.div(ui.div(words.preview_line(len(pv.first_rows), pv.rows), class_="spv-bp-note"),
+        return dialogs.modal(ui.div(ui.div(words.preview_line(len(pv.first_rows), pv.rows), class_="spv-bp-note"),
                                ui.div(ui.tags.table(head, body, class_="spv-bp-table"), class_="spv-bp-tablewrap"),
                                *([ui.div(ui.strong("Notes on the proposed types"), ui.tags.ul(*[ui.tags.li(n) for n in notes]), class_="spv-bp-note")] if notes else []),
                                id="new_recipe_preview"),
@@ -1074,12 +1082,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 out.append(ui.HTML(_table_html(result.before.head)))
             return ui.div(*out)
         assert isinstance(result, Preview)
+        notes = m.column_notes_at(f"T{result.place.tier}:{result.place.name}", sel=sel, after=after)
         out.append(ui.div(f"{result.place.name}, tier {result.place.tier}: {result.rows} rows, {len(result.columns)} columns.", class_="spv-bp-note", id=ns("table_line")))
         if sel.kind == "fields":
             line = m.not_imported_line(sel)
             if line:
                 out.append(ui.div(line, class_="spv-bp-note"))
-        out.append(ui.HTML(_table_html(result.head)))
+        out.append(ui.HTML(_table_html(result.head, notes=notes)))
         counts = m.step_rows(sel) if sel.kind == "tier" and steps else None
         if counts is not None and counts.rows:
             lines = []
@@ -1136,8 +1145,22 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if drawn is None:
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
         if isinstance(drawn, PreviewFailed):
-            return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
-        return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.warnings))
+            lines = [ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")]
+            if m.gives_names(_plot_id(shown_sel())):
+                lines.append(_name_note(words.NAMES_NOT_COMPARED))
+            return ui.div(*lines)
+        return plot_note_ui(drawn, *(_name_note(f"{a.layer}: {a.text}") for a in drawn.name_advices))
+
+    def _name_note(text: str):
+        """An advice of information (mark "i", D-1405) on the names a scale is given; never part of what HOME says."""
+        return ui.div(ui.span("i ", class_="spv-bp-info"), text, class_="spv-bp-note", **{"data-part": "name advice"})
+
+    @render.ui
+    def layer_advices():
+        """The same advices where the layers are edited (the plot's own form)."""
+        rev.get()
+        drawn = drawn_plot()
+        return ui.div(*(_name_note(f"{a.layer}: {a.text}") for a in drawn.name_advices) if isinstance(drawn, Drawn) else ())
 
     @reactive.effect
     @reactive.event(input.show_recipe)
@@ -1783,13 +1806,14 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.append(ui.input_action_button("propose", "Propose the fields from the data file", class_="spv-bp-btn spv-bp-primary"))
         elif not rows:
             out.append(ui.div(f"Table {sel.ident} has no input field and no data file in this session. Upload one, or name it in the example data.", class_="spv-bp-note"))
+        notes = m.column_notes_at(f"DS:{sel.ident}")
         body = []
         for r in rows:
             k = _key(r["name"])
             panels.remember(m, sel, f"row:{r['name']}", [_field_path(sel, r["name"])])
             uses, places, complete = used_lists.column_count(m, sel, r["name"])
             used = used_lists.counted(uses, places) + ("" if complete else " or more")
-            body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else ""), ui.br(),
+            body.append(ui.tags.tr(ui.tags.td(column_note_view.header(r["name"], notes.get(r["name"], ())), "  (id of each row)" if r["is_entity_id"] else "", ui.br(),
                                               ui.tags.button(used, type="button", class_="spv-bp-btn", onclick=_click(ns("used_field"), r["name"]))),
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
                                               _format_input(sel.key, r["name"], r["type"], r["format"]),

@@ -82,16 +82,16 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: {left_type}, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: Categorical, ui_label: Group}}
+      sample_id: {{original_name: sample_id, type: {left_type}, is_entity_id: true}}
+      group: {{original_name: group, type: Categorical}}
     tier1: {{steps: []}}
   R:
     source: {{type: local_tsv, path: {world.data_dir / "R.tsv"}}}
     null_values: []
     strip: false
     input_fields:
-      {right_key}: {{original_name: {right_key}, type: {right_type}, ui_label: Sample}}
-      year: {{original_name: year, type: Int64, ui_label: Year}}
+      {right_key}: {{original_name: {right_key}, type: {right_type}}}
+      year: {{original_name: year, type: Int64}}
     tier1: {{steps: []}}
 joins:
   C:

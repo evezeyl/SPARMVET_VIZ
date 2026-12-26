@@ -75,7 +75,7 @@ def with_an_unused_source(world) -> None:
     listing = world.data_analysis_recipes_dir / "tiny.data.yaml"
     listing.write_text(listing.read_text() + "  U: {path: ../data/U.tsv}\n")
     path = world.data_analysis_recipes_dir / "tiny.yaml"
-    unused = "  U:\n    source: {type: local_tsv}\n    null_values: []\n    strip: false\n    input_fields:\n      k: {original_name: k, type: String, ui_label: K}\n    tier1: {steps: []}\n"
+    unused = "  U:\n    source: {type: local_tsv}\n    null_values: []\n    strip: false\n    input_fields:\n      k: {original_name: k, type: String}\n    tier1: {steps: []}\n"
     text = path.read_text()
     assert "joins:\n" in text
     path.write_text(text.replace("joins:\n", unused + "joins:\n", 1))

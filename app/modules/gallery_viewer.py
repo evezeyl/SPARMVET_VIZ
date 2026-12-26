@@ -36,7 +36,7 @@ class GalleryViewer:
                         ui.nav_panel("Plot Preview",
                                      ui.output_ui("gallery_preview_img")),
                         ui.nav_panel("Data Sample",
-                                     ui.div(ui.output_ui("gallery_static_data"),
+                                     ui.div(ui.output_ui("gallery_static_data"), ui.output_ui("gallery_column_notes_ui"),
                                             style="max-height: 650px; overflow: auto;")),
                         ui.nav_panel("YAML Example",
                                      ui.output_ui("gallery_yaml_preview")),

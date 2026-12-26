@@ -21,10 +21,11 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, posi
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
-from viz_factory.label_pairing import scale_values, unpaired_labels
+from viz_factory.label_pairing import name_comparison, near_miss_sentence, near_misses, scale_values
 from viz_factory.checked_plot import (
-    CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.kept_colours import KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, original_mark
+    CheckedPlot, NameAdvice, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_name_advices, plot_warnings, show_draw_errors)
+from viz_factory.kept_colours import (KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, may_colour_by_number, number_ranges, original_mark,
+                                      ranges_differ)
 from viz_factory.palettes import VIRIDIS_NAMES
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, unshown_in
 from viz_factory.errors import CannotAct, layer_label, plot_failure
@@ -544,7 +545,7 @@ class VizFactory:
 
         # 9a0. The audited figure keeps the colours of the original (item 690): read from the original plot, set on the scales as they are built.
         kept_counts: dict = {}
-        if colours_of is not None:
+        if colours_of is not None and len(df_pandas):
             columns = discrete_columns(df_pandas, mapping_spec, context.steps)
             if columns:
                 try:
@@ -569,7 +570,7 @@ class VizFactory:
                     ))
 
         # 9a0b. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
-        for short in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name, resolved["palette_scope"],
+        for short, more in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name, resolved["palette_scope"],
                                              kept={look: (colours, kept_counts[look]) for look, colours in context.kept_colours.items()}):
             warn(PipelineError(
                 component="VizFactory",
@@ -577,13 +578,27 @@ class VizFactory:
                 location=f"VizFactory.render(plot_id='{plot_id}')",
                 fix=("Suggestion: put small groups together in a step of the recipe, or show them in panels or with a second sign (a shape, a label). A "
                      "palette with more colours (Paired and Set3 have 12) or a longer list also works, but so many colours are hard to tell apart for "
-                     "colour-blind readers and in grey print."),
+                     "colour-blind readers and in grey print. " + more).rstrip(),
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",
                 severity="warning",
                 evidence={},
             ))
+
+        # 9a0c. An audited figure whose colour scale of numbers stands for another range than in the original: the same colour means another number. PROVISIONAL words; FOR_EVE question 141 is open.
+        if colours_of is not None and len(df_pandas) and may_colour_by_number(df_pandas, mapping_spec, context.steps):   # no row: no colour to compare
+            try:
+                differs = self._colour_range_differs(p, colours_of, data_analysis_recipe, plot_id, seed_pin)
+                said = "The colour scale of this figure differs from the original: the same colour can stand for another number." if differs else None
+            except Exception:   # noqa: BLE001 - an original that cannot be built: said, never guessed
+                logger.warning("the colour scale of the original figure of %s could not be read", plot_id, exc_info=True)
+                said = ("The colour scale of the original figure could not be read, so the two cannot be compared: the same colour can stand for "
+                        "another number.")
+            if said:
+                warn(PipelineError(
+                    component="VizFactory", problem=said, location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
+                    who="data_analysis_recipe_author", category="visualization", surface="notification", severity="warning", evidence={}))
 
         # 9a1. Written limits of a look that do not name every value: said (on x or y they are refused at the draw).
         mappings = [mapping_spec] + [step.params["mapping"] for step in context.steps if isinstance(step.params.get("mapping"), dict)]
@@ -614,19 +629,22 @@ class VizFactory:
                 evidence={"column": str(mapping_spec.get("weight"))},
             ))
 
-        # 9b. Labels given by name that do not pair with the values of the data are not seen on the picture as a fault: said (D-0278 point 3).
-        for step, aesthetic, sentence, unknown, bare in unpaired_labels(df_pandas, mapping_spec, context.steps):
+        # 9b. Names of labels or colours that are almost a value of the data are a likely mistake, said to everybody (item 610). The full comparison is for
+        # the recipe maker only: it is kept in a list of its own (`plot_name_advices`), which HOME does not read.
+        for step, aesthetic, parameter, name, value in near_misses(df_pandas, mapping_spec, context.steps):
             warn(PipelineError(
                 component="VizFactory",
-                problem=f"In {step.where}, {sentence}",
+                problem=f"In {step.where}, {near_miss_sentence(parameter, name, value)}",
                 location=f"VizFactory.render(plot_id='{plot_id}')",
-                fix="Suggestion: write each name in `labels` exactly as the data writes the value, capitals included, and give a label to each value you want renamed.",
+                fix="Suggestion: write the name in the recipe exactly as the data writes the value, capitals and spaces included.",
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",
                 severity="warning",
-                evidence={"aesthetic": aesthetic, "names_not_in_data": unknown, "values_without_label": bare},
+                evidence={"aesthetic": aesthetic, "name_in_recipe": name, "value_in_data": value},
             ))
+        context.name_advices = [NameAdvice(step.where, step.tier, step.layer_no, sentence)
+                                for step, sentence in name_comparison(df_pandas, mapping_spec, context.steps)]
 
         # 10. A font family that is not installed is replaced by another font when the picture is drawn, with a log line only:
         # the user is told here (D-0050). The plot still draws, so it is a warning, not an error.
@@ -645,6 +663,22 @@ class VizFactory:
             ))
 
         return p
+
+    def _colour_range_differs(self, p, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin) -> bool:
+        """Whether a colour scale of numbers stands for another range in the figure `p` than in the original one. The original's range is remembered."""
+        mine = number_ranges(p)
+        if not mine:
+            return False
+        table = colours_of() if callable(colours_of) else colours_of
+        if isinstance(table, pl.LazyFrame):
+            table = table.collect()
+        mark = original_mark(table, data_analysis_recipe, plot_id, seed_pin, {"numbers": ""})
+        if mark not in self._colour_keys:
+            self._colour_keys[mark] = number_ranges(self.render(table, data_analysis_recipe, plot_id, seed_pin))
+            while len(self._colour_keys) > KEPT_ORIGINALS:
+                self._colour_keys.popitem(last=False)
+        self._colour_keys.move_to_end(mark)
+        return ranges_differ(mine, self._colour_keys[mark])
 
     def _key_of_original(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> dict:
         """The colours of the categories of the original figure, built once for one original table and one set of settings."""

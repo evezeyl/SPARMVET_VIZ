@@ -600,6 +600,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('filter_and_audit_handlers.py', 'filter.filter_value_ui', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_audit_nodes_for', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_audit_view_state', 'TOLD_BY_THE_TABLE'): 1,
+    ('home_theater.py', '_audit_line_of', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_audit_viewed_safe', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', '_badge_words', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', '_chooser_key', '()'): 2,

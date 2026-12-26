@@ -14,11 +14,13 @@ A step (added, removed, the pinned seed of a Reshuffle) is made only when its li
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, Callable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
+from app.modules.export_fault import reader_reason
 from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
 
 
@@ -49,7 +51,9 @@ DAMAGED_WORDS = ("The audit log of this session is damaged, so no step can be ad
 
 
 def _plain(error: BaseException) -> str:
-    return f"The audit log could not be written ({type(error).__name__}: {error})."
+    """The line for the screen; the log of the app keeps the error with its name."""
+    logging.getLogger(__name__).warning("The audit log could not be written", exc_info=error)
+    return f"The audit log could not be written ({reader_reason(error, 'write')})."
 
 
 def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "", wait: Optional[float] = None) -> Optional[L.AuditLog]:

@@ -4,7 +4,7 @@ One place for the sentences that are new in the step by step way of making a rec
 HOME's own (`app/shared/file_check.py`).
 
 # @deps
-# provides: constant:KIND_NOT_CHOSEN, constant:METADATA_JOIN_LINE, function:kind_not_chosen, constant:FILES_TAKEN, constant:NEXT_JOIN_LINE, constant:KIND_CHOICES, function:files_taken, function:created_line, function:preview_title, function:preview_line
+# provides: constant:NAMES_NOT_COMPARED, constant:KIND_NOT_CHOSEN, constant:METADATA_JOIN_LINE, function:kind_not_chosen, constant:FILES_TAKEN, constant:NEXT_JOIN_LINE, constant:KIND_CHOICES, function:files_taken, function:created_line, function:preview_title, function:preview_line
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_steps.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
 # @end_deps
@@ -115,6 +115,9 @@ GUIDE_AT = "Framed below: line {line} of the guide, which still says {word}."
 GUIDE_AT_GONE = "That sentence is no longer in the list, so nothing is framed."
 GUIDE_UNREAD = "The places and steps of the recipe cannot be listed, and its version not compared: the recipe does not read as it is now."
 OLD_UNREADABLE = "The list of texts that may be old cannot be made: {why}"
+
+# item 610: the figure could not be drawn, so the names a scale is given were not held against the values (PROVISIONAL)
+NAMES_NOT_COMPARED = "The names given to labels or colours were not compared with the data: the figure was not drawn from its data."
 
 # "Apply this text" when the file changed since the box was drawn (PROVISIONAL)
 TEXT_CHANGED = "This file was changed meanwhile. Nothing was changed. What you typed is still in the box: copy what you need, then press \"Show the file as it is now\"."

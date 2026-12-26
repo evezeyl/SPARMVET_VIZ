@@ -31,9 +31,11 @@ _KEPT = 128
 
 
 def why_no_row(orchestrator: Any, recipe_id: str, original_dir: Path, raw: dict, plot_id: str, nodes: Iterable[dict],
-               plans: Optional[Any] = None, tried: bool = False) -> str:
+               plans: Optional[Any] = None, tried: bool = False, in_picture: bool = False) -> str:
     """'After the audit step "..." at ..., no row is left.', the sentence about the step being tried (`tried`: a trial reaches the plot), or "" when no step
-    is to be named: the table had no row before the steps, it is too large, or the steps cannot be run (their own error is told)."""
+    is to be named: the table had no row before the steps, it is too large, or the steps cannot be run (their own error is told).
+
+    `in_picture`: the step is named by its column and place only. A picture travels alone and never holds the values of a condition, which can be names of samples."""
     listed = list(nodes)
     if not listed and not tried:
         return ""
@@ -44,20 +46,21 @@ def why_no_row(orchestrator: Any, recipe_id: str, original_dir: Path, raw: dict,
             _ANSWERS[signature] = _found(orchestrator, recipe_id, original_dir, raw, plot_id, listed, plans, tried)
             while len(_ANSWERS) > _KEPT:
                 _ANSWERS.popitem(last=False)
-        return _ANSWERS[signature]
+        return _ANSWERS[signature][1 if in_picture else 0]
     except Exception:                   # noqa: BLE001 - this only adds to a sentence: its own failure (disk full, no folder) must not replace that sentence
         logging.getLogger(__name__).warning("no step could be named for the empty table of plot %s", plot_id, exc_info=True)
         return ""
 
 
-def _found(orchestrator: Any, recipe_id: str, original_dir: Path, raw: dict, plot_id: str, listed: list, plans: Optional[Any], tried: bool) -> str:
+def _found(orchestrator: Any, recipe_id: str, original_dir: Path, raw: dict, plot_id: str, listed: list, plans: Optional[Any], tried: bool) -> tuple[str, str]:
+    """(the sentence that names the step in full, the one for a picture)."""
     rows = row_count(orchestrator.materialize_plot_table(recipe_id, plot_id, original_dir))
     if rows == 0:
-        return ""
+        return "", ""
     if not listed:
-        return TRIAL_SENTENCE           # the table has rows and no step was added: the trial takes them
+        return TRIAL_SENTENCE, TRIAL_SENTENCE           # the table has rows and no step was added: the trial takes them
     if rows > ROW_LIMIT:
-        return ""
+        return "", ""
     with temporary_folder() as folder:
         audit = PlaceAudit(orchestrator, original_dir, Path(folder) / "audit")
 
@@ -66,7 +69,7 @@ def _found(orchestrator: Any, recipe_id: str, original_dir: Path, raw: dict, plo
             return table is not None and row_count(table) == 0
 
         if not empty_after(len(listed)):
-            return TRIAL_SENTENCE if tried else ""
+            return (TRIAL_SENTENCE, TRIAL_SENTENCE) if tried else ("", "")
         with_rows, without = 0, len(listed)
         while without - with_rows > 1:
             middle = (with_rows + without) // 2
@@ -74,4 +77,6 @@ def _found(orchestrator: Any, recipe_id: str, original_dir: Path, raw: dict, plo
     node = listed[without - 1]
     named = with_places_for_plots(raw, [node["for_plot"]] if node.get("for_plot") else [])
     record = place_step_records(build_graph(named), [node], named)[0]
-    return f'After the audit step "{what_words(record)}" at {record["place_words"]}, no row is left.'
+    column = (record.get("params") or {}).get("column")
+    short = f"After an audit step{f' on the column {column}' if column else ''} at {record['place_words']}, no row is left."
+    return f'After the audit step "{what_words(record)}" at {record["place_words"]}, no row is left.', short

@@ -80,6 +80,41 @@ def colour_key(plot, columns: dict) -> dict:
     return found
 
 
+_COMPUTED_FILL = ("bin_2d", "bin2d", "hex", "density_2d")   # geoms and stats that colour by a number they compute, without a column being mapped
+
+
+def may_colour_by_number(df: pd.DataFrame, mapping: dict, steps) -> bool:
+    """Whether the plot can have a colour scale of numbers (a number or date column for colour or fill, a computed one): the cheap test that decides whether the two figures are built to compare."""
+    for look in LOOKS:
+        for column in _columns(look, mapping, steps):
+            if column not in df.columns or not (df[column].dtype.kind in "Ob" or isinstance(df[column].dtype, pd.CategoricalDtype)):
+                return True
+    return any(word in step.name for step in steps for word in _COMPUTED_FILL) or "after_stat" in repr((mapping, [step.params for step in steps]))
+
+
+def number_ranges(plot) -> dict:
+    """{look: (lowest, highest)} of the colour and fill scales of numbers of the built `plot` (the range the colours stand for)."""
+    from plotnine.scales.scale_continuous import scale_continuous
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if not len(plot.data):
+            raise ValueError("the table has no row")
+        built = copy.deepcopy(plot)
+        built._build()
+        found = {}
+        for scale in built.scales:
+            if isinstance(scale, scale_continuous):
+                for look in {ae.replace("colour", "color") for ae in scale.aesthetics} & set(LOOKS):
+                    found[look] = tuple(float(limit) for limit in scale.final_limits)
+    return found
+
+
+def ranges_differ(one: dict, other: dict) -> bool:
+    """Whether a look the two figures both colour by numbers stands for another range."""
+    same = lambda a, b: a == b or (a != a and b != b)   # noqa: E731 - not-a-number equals itself here
+    return any(not all(same(a, b) for a, b in zip(one[look], other[look])) for look in set(one) & set(other))
+
+
 def _farthest(candidates: list, used: list) -> str:
     """The candidate farthest from every used colour (the first of equals), so that a new category does not look like an old one."""
     def distance(colour):

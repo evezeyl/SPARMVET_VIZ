@@ -6,7 +6,7 @@
 """
 from app.modules import audit_log as L
 from app.modules.audit_log_use import record_added, record_removed
-from app.modules.audit_trial import figures_between
+from app.modules.steps_effect import figures_between
 from app.modules.removal_facts import FigureFacts, figure_records
 from app.tests.test_audit_view import RECIPE_ID, World
 from utils.entity_words import entity_words

@@ -28,12 +28,15 @@ import tempfile
 from pathlib import Path
 
 import yaml
+from utils.column_notes import column_notes
+from utils.recipe_graph import build_graph
 from utils.strict_yaml import load_no_shortcuts
-from typing import Optional, Tuple, Union
+from typing import Dict, Optional, Tuple, Union
 
 import polars as pl
 
 from app.shared.catalogues import checker_catalogs
+from app.shared.plot_rows_line import has_no_row, no_row_line, plot_lines
 from viz_gallery.gallery_manager import RECIPE_FILE, Examples, GalleryManager
 from viz_gallery.taxonomy import the_plot
 
@@ -132,14 +135,21 @@ def example_sample(example_dir: Union[str, Path]) -> pl.DataFrame:
         return example_table(example_dir, work_dir)
 
 
+def example_column_notes(raw: dict) -> Dict[str, list]:
+    """{column: the lines of its explanation} of the table the plot of an example reads (items 645, 649); {} when the recipe has no plot."""
+    graph = build_graph(raw)
+    plot = next((node for node in graph.nodes() if graph.node(node).kind == "P"), None)
+    return column_notes(raw).get(graph.parents(plot)[0], {}) if plot else {}
+
+
 def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], out_path: Union[str, Path],
-                   size: Optional[dict] = None) -> Path:
+                   size: Optional[dict] = None, rows_to: Optional[list] = None) -> Path:
     """Draw the plot of an example by the app's path and save it as a PNG; returns `out_path`.
 
     The data is the bundle's own example_data.tsv (W5: the recipe names no data file). `work_dir` receives the copy of the
     recipe and the stored tables; nothing is written into the example folder unless `out_path` is inside it.
     `size` is `{width, height, dpi}`; without it the picture has the standard size (`PREVIEW_SIZE`). Another size is
-    only for comparing with a picture that was drawn at that size.
+    only for comparing with a picture that was drawn at that size. `rows_to`: gets the sentences about the rows the picture does not draw (D-1965: under the picture in the Gallery).
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -149,6 +159,9 @@ def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], ou
     with contextlib.redirect_stdout(io.StringIO()):
         raw, plot_id, table = _build(Path(example_dir), Path(work_dir))
         plot = PlotEngines().render(table, raw, plot_id)
+        if rows_to is not None:
+            lines = [no_row_line()] if has_no_row(plot) else plot_lines(plot)      # asked before the plot is drawn
+            rows_to.extend(line.text for line in lines)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         plot.save(out_path, verbose=False, **(size or PREVIEW_SIZE))
     return out_path

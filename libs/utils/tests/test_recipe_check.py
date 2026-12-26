@@ -64,7 +64,6 @@ def valid():
                 "ui_label": "AB", "description": "One row per sample, A with B.",
                 "from": ["A", "B"],
                 "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]},
-                "labels": {"v": "Value"},
             }
         },
         "analysis_groups": {
@@ -215,7 +214,6 @@ CASES = [
     ("J05", "E", lambda r: r["joins"]["AB"]["tier1"]["steps"][0].update(right_ingredient="Ghost"), "run"),
     ("J05", "E", lambda r: r["joins"]["AB"]["tier1"]["steps"][0].pop("on"), "run"),
     ("J05", "E", lambda r: r["joins"]["AB"]["tier1"]["steps"][0].update(left_on="id", right_on="id"), "run"),
-    ("J06", "E", lambda r: r["joins"]["AB"].update(labels=["v"]), "run"),
     ("J07", "E", lambda r: r["joins"]["AB"].update(tier1=[{"action": "polars_join"}]), "run"),
     ("J07", "E", lambda r: r["joins"]["AB"].update(steps={"tier1": []}), "run"),
     ("J07", "E", lambda r: r["joins"]["AB"].pop("tier1"), "run"),

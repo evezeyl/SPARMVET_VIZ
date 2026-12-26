@@ -58,8 +58,8 @@ def _source(name: str, field: str, ftype: str = "String", file: str | None = Non
     null_values: []
     strip: false
 {completion}    input_fields:
-      sample_id: {{original_name: sample_id, type: Categorical, ui_label: Sample{entity_mark}}}
-      {field}: {{original_name: {field}, type: {ftype}, ui_label: {field}}}
+      sample_id: {{original_name: sample_id, type: Categorical{entity_mark}}}
+      {field}: {{original_name: {field}, type: {ftype}}}
     tier1: {{steps: []}}
 """
 

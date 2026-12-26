@@ -43,7 +43,8 @@ def test_the_left_sidebar_of_blueprint_is_the_alerts_panel_only():
 
 def test_the_home_theater_builds_the_blueprint_left_sidebar_from_the_registry():
     text = (REPO / "app" / "handlers" / "home_theater.py").read_text(encoding="utf-8")
-    assert 'if active_sidebar == frame_widths.BLUEPRINT:\n            return _build_left_sidebar("blueprint", open_panels=[])' in text
+    assert ('if active_sidebar == frame_widths.BLUEPRINT:\n            return panel_of_space(frame_widths.BLUEPRINT, '
+            '_build_left_sidebar("blueprint", open_panels=[]))') in text
 
 
 def test_the_map_script_is_in_www_and_every_page_points_there():

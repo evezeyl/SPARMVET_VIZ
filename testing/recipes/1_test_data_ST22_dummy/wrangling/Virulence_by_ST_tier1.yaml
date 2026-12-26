@@ -19,6 +19,7 @@ steps:
     maintain_order: left_right
 
   - action: polars_with_columns
+    column_descriptions: {Selected_Virulence_Genes: "Gene (VirulenceFinder)"}
     named_exprs:
       Selected_Virulence_Genes: pl.when(pl.col('on_the_list')).then(pl.col('VF_gene'))
 

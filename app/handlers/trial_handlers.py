@@ -56,6 +56,7 @@ from typing import Callable, Optional
 
 from shiny import reactive, render, ui
 
+from app.shared import dialogs
 from app.modules.metadata_update import stamp as stamp_measured
 from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
@@ -376,7 +377,7 @@ def define_trial_server(input, output, session, *,
 
     def _ask_leave(pending, then=None) -> None:
         _after_leave[0] = then
-        ui.modal_show(ui.modal(ui.p(leave_question(len(pending))), ui.p("No step is written at: " + ", ".join(place_name(p) for p in pending) + ".", class_="text-muted"),
+        ui.modal_show(dialogs.modal(ui.p(leave_question(len(pending))), ui.p("No step is written at: " + ", ".join(place_name(p) for p in pending) + ".", class_="text-muted"),
                                ui.input_action_button("leave_pending_yes", "Leave them out", class_="btn-primary btn-sm"),
                                ui.input_action_button("leave_pending_no", "Keep going", class_="btn-outline-secondary btn-sm ms-2"),
                                title="Places without the step", easy_close=False, footer=None))

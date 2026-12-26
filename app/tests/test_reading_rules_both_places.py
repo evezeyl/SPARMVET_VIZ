@@ -47,7 +47,7 @@ def pattern(columns, dtype):
 
 def field(definition):
     def change(doc):
-        doc["data_schemas"]["T"]["input_fields"]["group"] = {"original_name": "group", "ui_label": "Group", **definition}
+        doc["data_schemas"]["T"]["input_fields"]["group"] = {"original_name": "group", **definition}
     return change
 
 
@@ -70,7 +70,7 @@ def joined(*steps):
 def joined_copy(*steps):
     def change(doc):
         other = copy.deepcopy(doc["data_schemas"]["T"])
-        other["input_fields"]["group"] = {"original_name": "group", "ui_label": "Group", "type": "String"}
+        other["input_fields"]["group"] = {"original_name": "group", "type": "String"}
         doc["data_schemas"]["U"] = other
         doc["joins"] = {"J": {"ui_label": "J", "from": ["T", "U"], "tier1": {"steps": [
             {"action": "polars_join", "right_ingredient": "U", "on": ["sample_id"], "how": "left", "maintain_order": "left", "suffix": "_u"}, *steps]}}}
