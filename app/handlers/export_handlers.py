@@ -1671,12 +1671,14 @@ def define_export_server(input, output, session, *,
                 "seeds_per_layer": seeds_per_layer_record(_plot_seeds),
                 "plot_warnings": _plot_warning_rows,
                 "plot_warnings_unreadable": list(_warnings_unreadable),
-                "rows_not_counted": {p: line.why_not_counted for p, lines in rows_lines.items() for line in lines if line.why_not_counted},
                 # the audit log of the session (D-0681): the hash of its last record, so that a later cut of the end of the log can be seen; a block of its own, not one of the fields compared to prove "same analysis"
                 "audit_log": {"file": "audit_log.jsonl", "records": len(_audit_records), "last_record_hash": _audit_last_hash, "session_id": _audit_log_session, "error": _audit_log_error},
                 # S10: the ids and versions of the register the export was made from (a block of its own: not a field compared to prove "same analysis")
                 "session": _session_record(),
             }
+            _not_counted = {p: line.why_not_counted for p, lines in rows_lines.items() for line in lines if line.why_not_counted}
+            if _not_counted:
+                effective_run["rows_not_counted"] = _not_counted
             # effective_run.yaml is written at the very end (after the README and the session part), because it holds the fingerprint of every other file of the bundle (D-1324).
 
             # data_analysis_recipe_sha, data_sha, tiers_exported, prov — all computed before tmpdir block.
