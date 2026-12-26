@@ -33,6 +33,7 @@ from assets.scripts import recipe_pictures  # noqa: E402
 from utils.audit_copy import add_step, start_audit  # noqa: E402
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe  # noqa: E402
 from viz_factory.checked_plot import draw_checked, show_draw_errors  # noqa: E402
+from shiny import reactive  # noqa: E402
 from viz_factory.errors import NO_ROW_SENTENCE, NoRowToDraw  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -205,6 +206,21 @@ def test_home_hands_the_step_to_the_figure(tmp_path, monkeypatch):
         assert home.plot("p_plain").height == 0
         reason = handed["why_no_row"]()
     assert reason.startswith('After the audit step "') and reason.endswith("no row is left."), reason
+    clear_data_analysis_recipe_cache()
+
+
+def test_an_empty_table_in_exploration_is_reported_with_where_it_was_found(tmp_path, monkeypatch):
+    """The same figure on other data, recipe or session is another finding: the report carries them also with no audit step."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        world = _facet_world(tmp_path)
+        reported, handed = [], {}
+        monkeypatch.setattr("app.modules.plot_issue_reporter.make_issue_reporter", lambda *a, **kw: lambda entry, message, kind="error", scope=None: reported.append(scope))
+        home = Home(world, monkeypatch, mode="exploration", subtab="subtab_p_plain")
+        monkeypatch.setattr(home_theater, "show_draw_errors", lambda figure, **kw: handed.update(kw) or figure)
+        home.plot("p_plain")
+        with reactive.isolate():
+            handed["on_error"](NoRowToDraw("p_plain"))
+    assert len(reported) == 1 and reported[0] is not None and len(reported[0]) == 3 and reported[0][2], reported
     clear_data_analysis_recipe_cache()
 
 

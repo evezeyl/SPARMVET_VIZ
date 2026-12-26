@@ -51,12 +51,15 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 """
 from __future__ import annotations
 
+import logging
+
 import dataclasses
 from typing import Callable, Optional
 
 from shiny import reactive, render, ui
 
 from app.shared import dialogs
+from app.shared.machine_text import bundle_text
 from app.modules.metadata_update import stamp as stamp_measured
 from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
@@ -99,7 +102,7 @@ def define_trial_server(input, output, session, *,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
                         get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None,
                         restore_gate=None, audit_folds=None, home_visits=None, refuses_changed=lambda: False, new_session_outcome=None,
-                        log_wait=None):
+                        log_wait=None, shown=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -127,6 +130,7 @@ def define_trial_server(input, output, session, *,
       new_session_outcome   reactive.Value written by HOME's sync each time it was to make a new session: (recipe id, the id of the session made, "" when none was made)
       home_visits()         the number of returns of HOME from another user space: the panel, the entry and the places are drawn again at a return (`home_return.py`)
     """
+    clean_text = shown or bundle_text()
     audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # which boxes of the right panel are open (this page's)
     _notify = make_notifier(notification_log, "audit")
     log_wait = log_wait if log_wait is not None else LogWait()
@@ -662,7 +666,8 @@ def define_trial_server(input, output, session, *,
             try:                                                # the entities that lost all their rows at this place, read BEFORE apply empties the trial's folder (D-0688)
                 removed = get_trial().removed_ids(_effect_place(record, place), entity_id_columns(recipe_raw() if recipe_raw is not None else {}))
             except Exception as exc:      # told: the record of the step says "not computed" with the cause
-                removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
+                logging.getLogger(__name__).warning("The lost ids of a step could not be counted", exc_info=exc)
+                removed = {"column": None, "ids": None, "distinct": None, "why": clean_text(f"not computed: {exc}")}      # the record goes into a bundle: no folder of this computer
         effects = {place: e for e in record.result.effects[:1]} if _effect_place(record, place) != place else {e.place: e for e in record.result.effects}    # a step for one plot: its one effect is the place's
         state = home_state.get()
         # S7: the step was measured on the metadata the view reads now; a later metadata update applies it again and re-measures it (`metadata_update_handlers`)
@@ -693,7 +698,7 @@ def define_trial_server(input, output, session, *,
         def not_added(why: str) -> None:        # the line is on the disk and the step is not made: a second line says so (item 577)
             if user_data is None:
                 return
-            said = record_not_done(user_data(), state, recipe_id(), planned, place_words=lambda node: place_name(place), initials=initials_text.get(), not_done=NOT_ADDED, why=why)
+            said = record_not_done(user_data(), state, recipe_id(), planned, place_words=lambda node: place_name(place), initials=initials_text.get(), not_done=NOT_ADDED, why=why, shown=clean_text)
             if not said.written:
                 _notify(f"{said.message} The log holds a line for this step, which was NOT added.", type="error", duration=None)
 
