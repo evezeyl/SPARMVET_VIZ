@@ -29,11 +29,15 @@ from utils.step_texts import recipe_texts
 
 FOLDER = "step_texts"
 KEPT = 20      # checked states kept for a recipe
+NAME_LIMIT = 100      # characters of the recipe in the name of its record: short enough for every file system and for the path budget of Windows
 
 
 def record_path(logs_folder: Path, recipe_id: str) -> Path:
     """The record of one recipe: one for every session and every page, because a changed text reaches the app with a new session."""
-    return Path(logs_folder) / FOLDER / f"{ascii_token(recipe_id)}.json"
+    name = ascii_token(recipe_id)
+    if len(name) > NAME_LIMIT:      # a long id (each accented letter takes four characters here) is cut and told apart by its digest; no token holds a "-", so a cut name is never another's
+        name = f"{name[:NAME_LIMIT]}-{hashlib.sha256(recipe_id.lower().encode('utf-8')).hexdigest()[:16]}"
+    return Path(logs_folder) / FOLDER / f"{name}.json"
 
 
 def texts_of(raw: Any) -> dict:
