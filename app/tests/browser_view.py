@@ -340,3 +340,13 @@ def drop_columns(page: Page, columns: list, reason: str, expected_places: int | 
     page.locator("#step_try_drop").click()
     wait_shiny(page, 90_000)
     add_to_pipeline(page, reason, expected_places)
+
+
+def demo_words():
+    """The demo recipe's words for what is counted (`utils.entity_words`): "entity" and "entities" until the recipe names its own (section `entity`)."""
+    from pathlib import Path
+
+    from utils.config_loader import ConfigManager
+    from utils.entity_words import entity_words
+    recipe = Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
+    return entity_words(ConfigManager(str(recipe)).raw_config)

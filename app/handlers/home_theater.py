@@ -35,7 +35,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
+# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
 # consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
@@ -64,6 +64,7 @@ from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
+from utils.entity_words import entity_words
 from utils.error_notice import notice
 from utils import recipe_tiers
 from app.modules.recipe_banner import recipe_banner_title
@@ -113,8 +114,6 @@ from utils import display_names, portable_names
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller, memory_for
 from app.modules import tables_list
-from utils.filter_words import no_value_words, value_text
-from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
 from app.modules.orchestrator_helpers import accordion_open
@@ -122,6 +121,7 @@ from app.handlers.recipe_guide_handlers import define_recipe_guide_server
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
+from app.modules.audit_sections import AuditFolds
 from app.handlers.lineage_handlers import define_server as define_lineage_server
 from app.handlers.step_bar_handlers import define_step_bar_server
 from app.handlers.trial_handlers import define_trial_server
@@ -207,7 +207,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None):
+                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None, audit_folds=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -254,6 +254,7 @@ def define_server(input, output, session, *,
     shown_recipe : reactive.Value | None
         The recipe HOME shows in this session; the opening writes the recipe it opens, so the gate follower can name it when it is refused on the first screen.
     """
+    audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # the boxes of the right panel of Audit mode that are open
 
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
@@ -812,7 +813,7 @@ def define_server(input, output, session, *,
                 return lineage.node(node_id).shown
             return plot_id
 
-        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here)
+        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here, entity=entity_words(raw).short())
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
@@ -3259,6 +3260,8 @@ def define_server(input, output, session, *,
     # browser first gives it the LAST value the render sent (its cache), which may be older than what the user did since (the render reads the user's choice isolated, R4). The renders
     # that mount such controls read this counter, so that they are drawn again with the choice as it is now when HOME returns, and never otherwise (HOME-RETURN-STATE, Eve 2026-12-02).
     _home_visits = reactive.Value(0)
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
 
     @reactive.Effect
     def _sync_active_space():
@@ -3562,14 +3565,13 @@ def define_server(input, output, session, *,
                         style="background:#fffde7;"
                     ),
                     ui.div(
-                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         ui.output_ui("audit_nodes_header_ui"),
-                        # PROP-2: effective filter summary (sidebar + T3 nodes)
-                        ui.output_ui("filter_inventory_ui"),
+                        ui.output_ui("recipe_guide_link_ui"),     # "Read the recipe guide", above the recipe steps (item 638)
+                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         ui.output_ui("audit_nodes_tier3"),
                         class_="p-2 spv-scroll-flex",
                     ),
-                    class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto",
+                    class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto spv-audit-card",
                 ),
             )
 
@@ -3647,74 +3649,7 @@ def define_server(input, output, session, *,
             class_="sidebar-content p-0"
         )
 
-    # ── PROP-2: Filter Inventory Panel ────────────────────────────────────────
-    # The one-line summary of the audit steps (row conditions and exclusions) that reach the active plot, at the top of the right panel. The right panel lists audit steps only (D-1497): the
-    # exploration filters stay in the Filters panel on the left and are not listed here. Read-only, no state writes. Per-step tooltips carry full detail.
-
-    @output
-    @render.ui
-    def filter_inventory_ui():
-        t3_nodes: list[dict] = []
-        if home_state is not None:
-            active_sub = home_state.get().get("active_plot_subtab", "")
-            t3_nodes = [n for n in _audit_nodes_for(active_sub) if n.get("node_type") in ("filter_row", "exclusion_row")]
-
-        if not t3_nodes:
-            return ui.div()
-
-        _OP = {"eq": "=", "ne": "≠", "gt": ">", "ge": "≥",
-               "lt": "<", "le": "≤", "in": "∈", "not_in": "∉", "between": "↔"}
-
-        def _fmt_val(v) -> str:
-            if isinstance(v, (list, tuple)):
-                items = [value_text(x) for x in v]
-                suffix = f", +{len(items) - 3}" if len(items) > 3 else ""
-                return "{" + ", ".join(items[:3]) + suffix + "}"
-            s = value_text(v)
-            return s if len(s) <= 24 else s[:24] + "…"
-
-        _ROW = (
-            "display:flex;align-items:center;gap:4px;"
-            "font-size:0.75rem;padding:1px 4px;"
-        )
-        _BADGE_T3 = (
-            "font-size:0.65rem;padding:0 3px;border-radius:3px;"
-            "background:#e6f7f5;color:#0b6358;margin-left:auto;white-space:nowrap;"
-        )
-        _MONO = (
-            "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"
-            "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-        )
-
-        rows: list = [ui.div(
-            "Audit steps: row conditions",
-            class_="spv-text-xs text-muted fw-bold",
-            style="padding:2px 4px 1px;",
-        )]
-        for n in t3_nodes:
-            nt  = n.get("node_type", "")
-            p   = n.get("params", {})
-            col = p.get("column", "?")
-            op  = _OP.get(p.get("op", "eq"), p.get("op", "eq"))
-            val = _fmt_val(p.get("value", ""))
-            icon   = "🚫" if nt == "exclusion_row" else "🔍"
-            pk_pfx = "⚠️" if n.get("primary_key_warning") else ""
-            reason = (n.get("reason") or "").strip() or "no reason yet"
-            written_at = _place_words_of(n.get("place") or "")      # the place the step is written at, never a fixed "T3" (walk W2)
-            rows.append(ui.tooltip(
-                ui.div(
-                    ui.span(f"{pk_pfx}{icon} {col} {op} {val} · {no_value_words(na_of(p), col)}", style=_MONO),
-                    ui.span(written_at or "audit", style=_BADGE_T3),
-                    style=_ROW,
-                ),
-                f"Audit step at {written_at or 'an unknown place'} | {col} {op} {val} | {no_value_words(na_of(p), col)} | Reason: {reason}",
-                placement="left",
-            ))
-
-        return ui.div(
-            *rows,
-            style="padding:2px 0 4px;border-bottom:1px solid #e9ecef;",
-        )
+    _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
 
     # ── UX-NOTIF-1: Persistent Alert Log ──────────────────────────────────────
     # One output for each user space, each with the lines of its space. Why not one output that reads the open space: its new value reached the panel of the space being left, and the
@@ -3827,6 +3762,7 @@ def define_server(input, output, session, *,
         recipe_run_version=recipe_run_version,
         home_visits=_home_visits.get,
         drop_steps_set_aside=lambda ids: [_steps_set_aside.pop(i, None) for i in ids],
+        steps_restored=audit_folds.restored,
     )
 
     # S7: the result of the last metadata update of the session (the check of the file, then the steps applied again), shared by Data Import and the effect of the update
@@ -3913,6 +3849,7 @@ def define_server(input, output, session, *,
         user_data=lambda: bootloader.get_location("user_data"),
         initials_state=audit_initials,
         restore_gate=_restore_gate,
+        audit_folds=audit_folds,
         home_visits=_home_visits.get,
     )
 

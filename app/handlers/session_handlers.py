@@ -97,7 +97,7 @@ def define_session_server(input, output, session, *,
                           session_processing_issues=None,
                           recipe_raw=None, recipe_plans=None,
                           orchestrator=None, data_refresh_trigger=None, recipe_run_version=None, session_list_version=None,
-                          home_visits=None, drop_steps_set_aside=None, restore_gate=None):
+                          home_visits=None, drop_steps_set_aside=None, restore_gate=None, steps_restored=None):
     """Register session-management UI + import/restore/delete reactive handlers.
 
     Parameters
@@ -1275,6 +1275,8 @@ def define_session_server(input, output, session, *,
                 "t3_ghost_file": latest.get("file", ""),
                 "t3_ghost_saved_at": latest.get("saved_at", ""),
             }
+            if steps_restored is not None:
+                steps_restored()      # the boxes of the right panel that hold these steps open (item 495)
             home_state.set(new_state)
             _view_is_on(recipe_id, session_id)
             saved_log = latest.get("notification_log", [])

@@ -21,7 +21,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import add_condition_step, add_to_pipeline, drop_columns, in_audit_mode, open_export_panel, open_plot, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, try_staged, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import demo_words, add_condition_step, add_to_pipeline, drop_columns, in_audit_mode, open_export_panel, open_plot, preview_rows, set_compare, set_mode, set_view, show_place, show_plot, try_staged, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_shiny_smoke import (_load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel, _choose_fb_op, _wait_shiny)
@@ -35,6 +35,7 @@ RESFINDER_T2_WORDS = "T2: Resistance gene hits with the gene count of their samp
 REASON = "keep only the hits with an identity below 99 for this check"
 
 
+WORDS = demo_words()      # what the demo recipe calls what it counts
 @pytest.fixture(scope="module")
 def expected(tmp_path_factory):
     """The rows the data tables must have, computed in this process from the same recipe and data (the engine builds the original tables)."""
@@ -111,7 +112,7 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     wait_preview_rows(page, rows_after, timeout=30_000)
     expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, audited", timeout=20_000)
     # D-1650: the right panel says the samples before and after at the table shown (different ids, not rows)
-    expect(page.locator("#audit_nodes_tier3 .spv-audit-samples")).to_have_text("samples: 42 before, 23 after", timeout=20_000)      # counted in test_place_samples.py from the raw files and the tables
+    expect(page.locator("#audit_nodes_tier3 .spv-audit-samples")).to_have_text(f"{WORDS.plural}: 42 before, 23 after", timeout=20_000)      # counted in test_place_samples.py from the raw files and the tables
     show_plot(page, "amr_heatmap")      # a table was shown: the table the plot reads is shown from the lineage (no plot tabs in Audit mode)
     wait_preview_rows(page, rows_after, timeout=30_000)
     # Compare: the Original and the Audited pane
@@ -123,7 +124,7 @@ def test_a_filter_at_tier1_of_resfinder_changes_the_plots_below_and_not_the_plot
     mlst_rows = expected["mlst"]
     wait_preview_rows(page, mlst_rows, timeout=30_000)
     expect(page.locator("#plot_badge_mlst_bar")).to_contain_text("no audited step for this plot yet", timeout=20_000)
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("No T3 adjustments")
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text("No audit step yet")
     # back to the AMR plot: remove the step (the bin of its card) and every plot reads its original table
     show_plot(page, "amr_heatmap")
     expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)

@@ -21,6 +21,8 @@ from typing import Any, Optional, Sequence
 
 import polars as pl
 
+from utils.entity_words import EntityWords
+
 
 @dataclass(frozen=True)
 class SampleCounts:
@@ -50,11 +52,11 @@ def sample_counts(before: Any, after: Optional[Any], id_columns: Sequence[str]) 
     return SampleCounts(column, count_before, _distinct(after, column))
 
 
-def samples_line(counts: SampleCounts) -> str:
-    """The one line of the panel (PROVISIONAL words)."""
-    return f"samples: {counts.before} before, {counts.after} after"
+def samples_line(counts: SampleCounts, entity: EntityWords) -> str:
+    """The one line of the panel, in the recipe's word for what is counted (PROVISIONAL words)."""
+    return f"{entity.plural}: {counts.before} before, {counts.after} after"
 
 
-def samples_title(counts: SampleCounts) -> str:
+def samples_title(counts: SampleCounts, entity: EntityWords) -> str:
     """The tooltip of the line: which column is counted (PROVISIONAL words)."""
-    return f"different values of {counts.column}, the first sample id column of this table"
+    return f"different values of {counts.column}, the first {entity.noun} id column of this table"
