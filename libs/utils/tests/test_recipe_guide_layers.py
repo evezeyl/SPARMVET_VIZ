@@ -10,7 +10,7 @@ from utils import recipe_guide as rg
 HEAD = f"Written for recipe version: 1\n\n{rg.FIRST_SENTENCE}\n\n"
 QUESTION = "## The question this recipe answers\n\nHow many?\n\n"
 DOS = "## Do\n\nRemove it in both columns.\n\n## Do not do\n\nRemove it in one.\n\n"
-WARNING = f"{rg.OTHER_USES_WARNING}\n\n"
+WARNING = f"{rg.OTHER_USES_WARNING}\n\n## What each figure counts\n\nOne line.\n\n"
 DETAILS = "## Details\n\n### What was tried\n\nTwo removals.\n"
 QUICK = HEAD + QUESTION + DOS + WARNING
 OLD = HEAD + QUESTION + "## The data it expects\n\nFiles.\n\n## The steps and places, and what happens there\n\nSteps.\n"
@@ -18,7 +18,7 @@ OLD = HEAD + QUESTION + "## The data it expects\n\nFiles.\n\n## The steps and pl
 
 def test_the_details_are_split_from_the_quick_guide_at_their_heading():
     parts = rg.layers(QUICK + DETAILS)
-    assert parts.quick.rstrip().endswith(rg.OTHER_USES_WARNING) and parts.details.strip().startswith("### What was tried")
+    assert parts.quick.rstrip().endswith("One line.") and parts.details.strip().startswith("### What was tried")
     assert (QUICK + DETAILS).splitlines()[parts.offset - 1] == "## Details"
     assert (QUICK + DETAILS).splitlines()[parts.offset] == parts.details.split("\n")[0]
 

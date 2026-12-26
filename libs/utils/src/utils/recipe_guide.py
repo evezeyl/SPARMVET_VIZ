@@ -21,7 +21,7 @@ followed), at most `MAX_BYTES` long (PROVISIONAL limit), in UTF-8. The page turn
 Pure: no Shiny, no engine.
 
 # @deps
-# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, constant:QUICK_FORM, constant:FIGURES_HEADING, constant:MORE_HEADING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, libs/utils/tests/test_recipe_guide_layers.py, app/shared/guide_page.py, app/blueprint/guide_tab.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
@@ -57,9 +57,13 @@ HEADINGS = (                                        # D-1661; (the heading, whet
 )
 
 DO_HEADING, DONT_HEADING, DETAILS_HEADING = "Do", "Do not do", "Details"      # PROVISIONAL wording
+FIGURES_HEADING, MORE_HEADING = "What each figure counts", "Where to read more"      # PROVISIONAL wording
 QUICK_WORDS_MAX = 600                                                        # Eve, item 693: the quick guide, without its version line
 OTHER_USES_WARNING = ("Other uses than the ones listed here can give a figure that says something false. "
                       "Check such a use yourself before you rely on the figure.")      # item 694; PROVISIONAL words
+# The quick guide, in order (item 694): (text, whether it is a heading; else a sentence). The advice to the writer, BLUEPRINT's words for a recipe with no guide and the test of the template page
+# read this one list, so that they cannot drift apart. `MORE_HEADING` and `DETAILS_HEADING` follow only when there are details.
+QUICK_FORM = ((HEADINGS[0][0], True), (DO_HEADING, True), (DONT_HEADING, True), (OTHER_USES_WARNING, False), (FIGURES_HEADING, True))
 
 _VERSION = re.compile(r"^\s*written for recipe version\s*:?(.*)$", re.IGNORECASE)
 _FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
@@ -305,11 +309,11 @@ def form_notices(text: str) -> List[str]:
 
 
 def writer_advices(text: str) -> List[str]:
-    """What is advised to the one who writes the guide, in BLUEPRINT only (never refused): "Do" or "Do not do" missing in the quick guide, and a quick guide longer than `QUICK_WORDS_MAX` words.
-    PROVISIONAL words."""
+    """What is advised to the one who writes the guide, in BLUEPRINT only (never refused): nothing under a heading of `QUICK_FORM` in the quick guide, and a quick guide longer than `QUICK_WORDS_MAX`
+    words. The question and the warning are not advised here: `form_notices` tells them to every reader. PROVISIONAL words."""
     parts = layers(text)
     found = _found(parts.quick)
-    advices = [f"The quick guide has nothing under \"{title}\"." for title in (DO_HEADING, DONT_HEADING) if not any(found.get(_plain(title), ()))]
+    advices = [f"The quick guide has nothing under \"{title}\"." for title, heading in QUICK_FORM[1:] if heading and not any(found.get(_plain(title), ()))]
     if _is_quick(found) and (words := quick_words(text)) > QUICK_WORDS_MAX:
         advices.append(f"The quick guide has {words} words; it should have at most {QUICK_WORDS_MAX}. Move what a reader can do without under the heading \"{DETAILS_HEADING}\".")
     return advices

@@ -19,7 +19,7 @@ from typing import Any, Callable, List, Optional
 from shiny import reactive, ui
 
 from app.blueprint.form_text import LIST_HELP, NOT_SET
-from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
+from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, is_there, mark
 from app.blueprint.screen_model import Done, Refused
 from app.blueprint.used_panel import click as _click
 
@@ -39,6 +39,7 @@ class FormPanels:
         self.val, self.finish, self.say, self.changed, self.box, self.typed = val, finish, say, changed, box, typed
         self.layer = reactive.value(None)        # `Held`: the layer whose arguments are shown
         self.field = reactive.value(None)        # (selection key, name of the field whose keys are shown)
+        self.drawn = {}                          # (selection key, form) -> `Drawn`: plain memory, written while a form is drawn
 
     # -- ids -------------------------------------------------------------------------------------------------------------------------------------------------
     @staticmethod
@@ -78,8 +79,36 @@ class FormPanels:
             found += [part] if part else []
         return {p.ident: p for p in found}
 
+    # -- what a form was drawn from -------------------------------------------------------------------------------------------------------------------------
+    def remember(self, m: Any, sel: Any, form: str, paths: List[Any]) -> None:
+        self.drawn[(sel.key, form)] = Drawn.of(m.raw(), paths)
+
+    def guard(self, m: Any, sel: Any, form: str, paths: Callable[[], Optional[List[Any]]]) -> Callable[[], bool]:
+        """A test, to be made before each write of the form, that the draft still holds what the form showed when it was clicked. It reads the draft again (another
+        window may have written it). `paths`: the places the form writes now; None when the form is not there any more."""
+        drawn = self.drawn.get((sel.key, form))
+
+        def unchanged() -> bool:
+            m.session.reread()
+            if drawn is None or (sel.path and not is_there(m.raw(), sel.path)):
+                return False
+            now = paths()
+            return now is not None and Drawn.of(m.raw(), now) == drawn
+        return unchanged
+
+    def part_paths(self, m: Any, sel: Any, ident: str) -> Callable[[], Optional[List[Any]]]:
+        def paths() -> Optional[List[Any]]:
+            part = self._all_parts(m, sel).get(ident)
+            return None if part is None else [row.path for row in part.rows]
+        return paths
+
+    def refuse(self) -> None:
+        self.say(CHANGED_MEANWHILE)
+        self.changed()
+
     # -- drawing ---------------------------------------------------------------------------------------------------------------------------------------------
-    def part_view(self, sel: Any, part: Any, *, heading: bool = True) -> Any:
+    def part_view(self, m: Any, sel: Any, part: Any, *, heading: bool = True) -> Any:
+        self.remember(m, sel, part.ident, [row.path for row in part.rows])
         out: List[Any] = [ui.div(part.title, class_="spv-bp-h")] if heading else []
         if part.note:
             out.append(ui.div(part.note, class_="spv-bp-nodenote"))
@@ -152,15 +181,15 @@ class FormPanels:
         for ident, part in parts.items():
             if ident == "layer":
                 continue
-            out.append(self.part_view(sel, part))
+            out.append(self.part_view(m, sel, part))
             if ident == "mapping":
                 out.append(self.layers_view(m, sel))
                 if "layer" in parts:
-                    out.append(self.part_view(sel, parts["layer"]))
+                    out.append(self.part_view(m, sel, parts["layer"]))
         if sel.element == "plot_defaults":
             out.append(self.layers_view(m, sel))
             if "layer" in parts:
-                out.append(self.part_view(sel, parts["layer"]))
+                out.append(self.part_view(m, sel, parts["layer"]))
         return out
 
     def field_view(self, m: Any, sel: Any) -> List[Any]:
@@ -169,7 +198,7 @@ class FormPanels:
         name = self.open_field(sel)
         part = m.field_part(sel, name) if name else None
         if part is not None:
-            out.append(self.part_view(sel, part))
+            out.append(self.part_view(m, sel, part))
         types = {"": "Choose a type..."} | {t: t for t in m.type_names()}
         name_id, type_id = self.box_id(sel, "new field", "name"), self.box_id(sel, "new field", "type")
         out.append(ui.div(ui.div("Add a field (a column of the file)", class_="spv-bp-h"),
@@ -198,12 +227,17 @@ class FormPanels:
                 return
             ident = str(input.part_save())
             held = self.layer.get() if ident == "layer" else None
-            if held is not None:
+            unchanged = None
+            if held is None:
+                unchanged = self.guard(m, sel, ident, self.part_paths(m, sel, ident))
+                if not unchanged():
+                    self.refuse()
+                    return
+            else:
                 m.session.reread()
                 if sel.key != held.key or held.found(m.layers_of(sel)) != held.index:
                     self.settle(m, sel)
-                    self.say(CHANGED_MEANWHILE)
-                    self.changed()
+                    self.refuse()
                     return
             part = self._all_parts(m, sel).get(ident)
             if part is None:
@@ -211,7 +245,7 @@ class FormPanels:
             got = {row.name: self.val(self.box_id(sel, part.ident, row.name), _MISSING) for row in part.rows if row.control is not None}
             got = {name: value for name, value in got.items() if value is not _MISSING}
             if held is None:
-                do(lambda both: m.save_part(part, got, change_shared=both), (part.ident,))
+                do(lambda both: m.save_part(part, got, change_shared=both) if unchanged() else Refused(CHANGED_MEANWHILE), (part.ident,))
                 return
 
             def save_layer(both: bool) -> Any:
@@ -231,10 +265,15 @@ class FormPanels:
             if m is None:
                 return
             act = input.part_remove()
+            unchanged = self.guard(m, sel, act["part"], self.part_paths(m, sel, act["part"]))
+            if not unchanged():
+                self.refuse()
+                return
             part = self._all_parts(m, sel).get(act["part"])
             row = next((r for r in part.rows if r.name == act["row"]), None) if part else None
             if row is not None:
-                do(lambda both: m.remove_key_at(row.path, f"Remove {row.label} of {sel.label[0].lower() + sel.label[1:]}", change_shared=both))
+                what = f"Remove {row.label} of {sel.label[0].lower() + sel.label[1:]}"
+                do(lambda both: m.remove_key_at(row.path, what, change_shared=both) if unchanged() else Refused(CHANGED_MEANWHILE))
 
         @reactive.effect
         @reactive.event(input.part_add)

@@ -8,6 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_guide_layers.py -q
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/spaces/BLUEPRINT.md (the tab Guide)
 # @end_deps
 """
+import html
 import re
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def test_a_shipped_guide_is_a_quick_guide_with_details(name):
     raw = load_recipe(RECIPES / f"{name}.yaml")[0]
     parts = rg.layers(text)
     headings = [title for _, level, title in rg._headings(parts.quick.split("\n")) if level == 2]
-    assert headings == ["The question this recipe answers", "Do", "Do not do", "What each figure counts", "Where to read more"]
+    assert headings == [part for part, heading in rg.QUICK_FORM if heading] + [rg.MORE_HEADING]
     assert parts.details and rg.quick_words(text) <= rg.QUICK_WORDS_MAX
     assert parts.quick.index("## Do not do") < parts.quick.index(rg.OTHER_USES_WARNING) < parts.quick.index("## What each figure counts")
     assert rg.form_notices(text) == [] == rg.writer_advices(text)
@@ -75,5 +76,21 @@ def test_the_tab_guide_of_blueprint_advises_the_writer_and_refuses_nothing(model
     rg.find_guide(model.session.recipe_file).write_text(NEW.replace("## Do not do", "## Do") + "", encoding="utf-8")
     markup = str(guide_tab.guide_tab_ui(model)[0])
     assert "Do not do" in markup.split("spv-guide-advice", 1)[1].split("</div>")[0] and "quick words" in markup
-    rg.find_guide(model.session.recipe_file).write_text(NEW.replace("## Do not do", "## Do\n\nx\n\n## Do not do"), encoding="utf-8")
+    rg.find_guide(model.session.recipe_file).write_text(NEW.replace("## Do not do", "## What each figure counts\n\nx\n\n## Do\n\nx\n\n## Do not do"), encoding="utf-8")
     assert "spv-guide-advice" not in str(guide_tab.guide_tab_ui(model)[0])
+
+
+def test_the_template_page_writes_the_form_the_app_knows():
+    page = (RECIPES.parents[1] / "docs" / "user_guide" / "good_practice_recipes.qmd").read_text(encoding="utf-8")
+    example = page.split("## Write a guide for the reader", 1)[1].split("```markdown\n", 1)[1].split("```", 1)[0]
+    headings = [title for _, level, title in rg._headings(example.split("\n")) if level == 2]
+    assert headings == [part for part, heading in rg.QUICK_FORM if heading] + [rg.MORE_HEADING, rg.DETAILS_HEADING]
+    order = [example.index(f"## {part}\n" if heading else part) for part, heading in rg.QUICK_FORM]
+    assert order == sorted(order)
+
+
+def test_a_draft_with_no_guide_is_told_the_quick_guide_form(model):
+    rg.find_guide(model.session.recipe_file).unlink()
+    markup = html.unescape(str(guide_tab.guide_tab_ui(model)[0]))
+    at = [markup.index(f'"{part}"') for part, _ in rg.QUICK_FORM]
+    assert at == sorted(at) and f'"{rg.DETAILS_HEADING}"' in markup and "The data it expects" not in markup.split("What a user of this recipe")[0]
