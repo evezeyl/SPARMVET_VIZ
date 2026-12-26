@@ -6,9 +6,10 @@
 # @end_deps
 """
 import pytest
+import yaml
 
 from utils.recipe_edit import same_recipe
-from utils.recipe_flat_text import Unplaced, comment_spans, one_text
+from utils.recipe_flat_text import Unplaced, as_yaml_lines, comment_spans, one_text
 from utils.recipe_loader import load_recipe
 
 
@@ -92,3 +93,24 @@ def test_comments_are_found_outside_values_only():
     text = "a: '# no'  # yes\nb: |  # beside the bar\n  # no\nc: x#no\n# yes\nd: http://h/#no\n"
     assert [text[a:b] for a, b in comment_spans(text)] == ["# yes", "# beside the bar", "# yes"]
     assert comment_spans("a: 'open\n# x") == []
+
+
+# -- line ends ----------------------------------------------------------------------------------------------------------------
+
+LINE_ENDS = ["\n", "\r\n", "\r", "\x85", "\u2028", "\u2029"]
+
+
+@pytest.mark.parametrize("sep", LINE_ENDS, ids=ascii)
+def test_a_comment_ends_where_yaml_ends_the_line(sep):
+    text = f"a: 1  # note{sep}b: 2\n"
+    assert yaml.safe_load(text) == {"a": 1, "b": 2}
+    assert [text[a:b].rstrip("\r") for a, b in comment_spans(text)] == ["# note"]
+    read = as_yaml_lines(text)
+    assert len(read) == len(text) and yaml.safe_load(read) == {"a": 1, "b": 2} and read.split("\n")[1] == "b: 2"
+
+
+@pytest.mark.parametrize("sep", LINE_ENDS, ids=ascii)
+def test_a_block_header_comment_ends_where_yaml_ends_the_line(sep):
+    text = f"k: |  # c{sep}  # in the value\nb: 1\n"
+    assert yaml.safe_load(text)["k"].strip() == "# in the value"
+    assert [text[a:b].rstrip("\r") for a, b in comment_spans(text)] == ["# c"]

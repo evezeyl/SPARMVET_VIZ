@@ -1674,7 +1674,7 @@ body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab
 .spv-recipe-text { font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .spv-recipe-text:focus-visible { outline: 2px solid #345beb; }
 .spv-recipe-text { font-family: var(--bs-font-monospace, monospace); }
-.spv-recipe-comment { color: #5a6270; font-style: italic; }
+.spv-recipe-comment { color: #6c757d; font-style: italic; }
 .spv-recipe-fold > summary { cursor: pointer; color: #345beb; font-style: italic; }
 .spv-recipe-fold > summary:focus-visible { outline: 2px solid #1a1a1a; }
 /* BLUEPRINT's tabs lie below the map: the browser side of Shiny notices that an output is shown from a change of its own size, which an output without a box (display: contents) has not. Without

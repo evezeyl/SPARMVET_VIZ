@@ -10,7 +10,7 @@ the reason (`Unplaced`) and the caller writes the parsed recipe as before, and s
 `comment_spans(text)` says where the comments of a YAML text are, for a page that shows them apart from the settings. It reads tokens only: nothing is built from the text.
 
 # @deps
-# provides: class:Unplaced, function:one_text, function:comment_spans
+# provides: class:Unplaced, function:one_text, function:comment_spans, function:as_yaml_lines
 # consumes: libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/strict_yaml.py (_StrictLoader), libs/utils/src/utils/recipe_edit.py (same_recipe)
 # consumed_by: app/modules/recipe_copy.py, app/shared/recipe_text_view.py, libs/utils/tests/test_recipe_flat_text.py
 # doc: .claude/design/session_workspace.md (W2), .claude/knowledge/decision_ledger.md (D-0975, D-0977, D-0979, D-1034)
@@ -116,9 +116,25 @@ def one_text(path: Union[str, Path], recipe: Optional[dict] = None) -> str:
     return text if text.endswith("\n") else text + "\n"
 
 
+def as_yaml_lines(text: str) -> str:
+    """`text` with every line end YAML reads written as a newline, the length unchanged (a `\r` before a newline stays). Where a line ends is asked of the parser's own reader (it counts the
+    lines), so that what is told apart or shown line by line is what the loader reads. A text the parser cannot read at all comes back as it is."""
+    try:
+        reader = yaml.reader.Reader(text)
+        out, line = list(text), 0
+        for at in range(len(text)):
+            reader.forward()
+            if reader.line != line:
+                out[at], line = "\n", reader.line
+    except yaml.YAMLError:
+        return text
+    return "".join(out)
+
+
 def comment_spans(text: str) -> List[Tuple[int, int]]:
     """(first, after last) of every comment of the YAML `text`, the `#` included; [] for a text that does not scan as YAML (nothing is then told apart, the text is shown whole).
     A `#` is a comment at the start of a line or after a blank, outside every value."""
+    text = as_yaml_lines(text)
     values: List[Tuple[int, int]] = []
     try:
         for token in yaml.scan(text, Loader=yaml.SafeLoader):

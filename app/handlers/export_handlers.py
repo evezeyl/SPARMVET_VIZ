@@ -971,6 +971,7 @@ def define_export_server(input, output, session, *,
                 # The one line about the log of the ids (D-0582): a slot of its own, so that a change of the warning never draws this panel's fields again (R4).
                 ui.output_ui("export_id_warning_ui"),
                 raw_data_warning,
+                ui.output_ui("export_comments_line"),
                 ui.download_button(
                     "export_bundle_download",
                     "💾 Export Bundle",

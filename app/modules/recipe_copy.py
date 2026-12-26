@@ -27,7 +27,7 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/session_impo
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: function:content_matches, function:other_text, class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
+# provides: function:content_matches, function:other_text, class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, function:comments_travel_words
 # consumes: libs/utils/src/utils/recipe_guide.py (Guide, find_guide, read_guide, guide_name: the guide beside a template and beside its copy), app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), libs/utils/src/utils/recipe_flat_text.py (one_text: the copy with the comments, item 667), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/recipe_guide_view.py, app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/session_import.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
@@ -117,11 +117,11 @@ class FlatCopy:
 
     Two hashes (item 667). `content_sha256`: what the recipe SAYS, the hash of the parsed recipe written again, so a comment changes it not (D-0979): it finds the session of a template and tells
     that a template changed. `file_sha256`: the bytes of this text, comments included: it tells that the kept file is the file that was made. `comments_problem`: why the comment lines of the
-    template's files are not in the text ("" when they are)."""
+    template's files are not in the text ("" when they are, None when that was never recorded)."""
     recipe_id: str
     text: str
     guide: Guide | None = field(default=None, compare=False, repr=False)
-    comments_problem: str = field(default="", compare=False)
+    comments_problem: str | None = field(default="", compare=False)      # None: the record it was taken from says nothing about comments (a session made before item 667)
 
     @cached_property
     def content_sha256(self) -> str:
@@ -226,6 +226,11 @@ def _keep_guide(session_dir: Path, recipe_id: str, guide: Guide | None) -> dict 
     return {**record, "stored": True, "reason": ""}
 
 
+def _comments_of(copy: FlatCopy) -> dict:
+    """The record's `comments` key; no key when it was never recorded, so that a record never says more about a copy than the one it came from."""
+    return {} if copy.comments_problem is None else {"comments": copy.comments_problem}
+
+
 def keep(session_dir: Path, copy: FlatCopy, now: str, label: str | None = None) -> dict:
     """Write `copy` into the session folder as `<template id>.yaml` and return the record the register holds: `{recipe_id, sha256 (the recipe hash), content_sha256, copy_path (relative to
     the session folder, D-1036 point 2), file_sha256 (the bytes of the file), comments ("" when the comment lines are kept, else why not), stored, original_name (the words the deletion uses), taken_at, label, guide (the record of the guide beside it, `_keep_guide`)}`. Written once, in one step; a file of that name already in the folder is
@@ -235,7 +240,7 @@ def keep(session_dir: Path, copy: FlatCopy, now: str, label: str | None = None) 
     data = copy.text.encode("utf-8")
     if not session_data.write_once(target, lambda temporary: temporary.write_bytes(data)) and target.read_bytes() != data:
         raise CopyError(f"the session folder already holds another copy of the template {copy.recipe_id}")
-    return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "file_sha256": copy.file_sha256, "comments": copy.comments_problem,
+    return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "file_sha256": copy.file_sha256, **_comments_of(copy),
             "copy_path": rel, "stored": True,
             "original_name": f"the template {copy.recipe_id} as taken on {now[:10]}", "taken_at": now, "label": label or copy.recipe_id,
             "guide": _keep_guide(session_dir, copy.recipe_id, copy.guide)}
@@ -244,7 +249,7 @@ def keep(session_dir: Path, copy: FlatCopy, now: str, label: str | None = None) 
 def fresh_record(copy: FlatCopy, now: str, label: str | None = None) -> dict:
     """The record of a copy that is in no session yet (the template was just imported for data that has no session; HOME's sync writes it into the new session's folder, `keep`). Also the
     record of a view whose user folder cannot be written (no session is saved then, D-0581): the view still runs the flat copy, never the template."""
-    return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "file_sha256": copy.file_sha256, "comments": copy.comments_problem,
+    return {"recipe_id": copy.recipe_id, "sha256": copy.sha256, "content_sha256": copy.content_sha256, "file_sha256": copy.file_sha256, **_comments_of(copy),
             "copy_path": None, "stored": False,
             "original_name": f"the template {copy.recipe_id} as taken on {now[:10]}", "taken_at": now, "label": label or copy.recipe_id}
 
@@ -263,7 +268,7 @@ def read_kept(session_dir: Path, record: Mapping | None) -> FlatCopy:
     if session_data.sha256_of(path) != (record.get("file_sha256") or record.get("content_sha256")):      # a session made before item 667 records one hash: its file is the parsed recipe written again
         raise CopyError("the session's copy of its template was changed outside the app and is no longer the one that was kept")
     try:
-        copy = FlatCopy(recipe_id=str(record.get("recipe_id") or ""), text=path.read_bytes().decode("utf-8"))
+        copy = FlatCopy(recipe_id=str(record.get("recipe_id") or ""), text=path.read_bytes().decode("utf-8"), comments_problem=record.get("comments"))
         held = copy.raw
     except (UnicodeDecodeError, yaml.YAMLError) as exc:
         raise CopyError(f"the session's copy of its template cannot be read ({exc})") from exc
@@ -312,8 +317,9 @@ class RecipeRun:
         return _sha_of_text(self.text)
 
     @property
-    def comments_problem(self) -> str:
-        return str(self.record.get("comments") or "")
+    def comments_problem(self) -> str | None:
+        """Why the comment lines are not in the copy ("" when they are); None when the record does not say (a session made before item 667)."""
+        return str(self.record["comments"] or "") if "comments" in self.record else None
 
     def ensure(self) -> Path:
         """The file to run. The session's own copy is read and must still be the copy (D-0960: a copy deleted or changed outside the app raises `CopyError`, it is never written again or
@@ -508,6 +514,14 @@ def run_banner_words(run: RecipeRun) -> str:
             "An edit of the template file does not change this session's tables, plots or export.")
 
 
+COMMENTS_TRAVEL = "The export holds your recipe with its comments."      # PROVISIONAL
+
+
+def comments_travel_words(run: RecipeRun | None) -> str:
+    """The line beside an export button: said only when the copy that runs keeps the comment lines ("" for a copy without them, or whose record does not say)."""
+    return COMMENTS_TRAVEL if run is not None and run.comments_problem == "" else ""
+
+
 def template_absent_words(recipe_id: str) -> str:
     """The one plain line that says a session runs on its own copy because the deployment has no template of that id (D-1252; PROVISIONAL words)."""
     return f"The template '{recipe_id}' itself is not in this deployment: this session runs on its own copy only."
@@ -526,4 +540,5 @@ def recipe_run_words(record: Mapping) -> str:
     if record.get("ran_on") != "the session's copy of the template":
         return f"the recipe file (hash {str(record.get('recipe_sha256') or 'not known')[:12]})"
     return (f"the session's copy of the template '{record.get('recipe_id')}', one flat file taken on {str(record.get('taken_on') or 'an unknown day')[:10]} "
-            f"(hash {str(record.get('recipe_sha256'))[:12]}); an edit of the template after that day is not in these figures")
+            f"(hash of what the recipe says, comments not counted: {str(record.get('copy_content_sha256'))[:12]}; hash of the copy's file, comments included: "
+            f"{str(record.get('copy_file_sha256'))[:12]}); an edit of the template after that day is not in these figures")

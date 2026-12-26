@@ -364,6 +364,28 @@ def define_server(input, output, session, *,
         data_analysis_recipe_id = _open_recipe_id()
         return orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id)
 
+    def _comments_travel_line():
+        """Beside the export buttons: the export holds the recipe's comments, said only when the copy that runs keeps them (`recipe_copy.comments_travel_words`)."""
+        from app.modules import recipe_copy as _rc
+        for moved in (recipe_run_version, data_refresh_trigger):
+            if moved is not None:
+                moved.get()
+        try:
+            words = _rc.comments_travel_words(orchestrator.recipe_run(_open_recipe_id()))
+        except Exception:      # noqa: BLE001 - `recipe_copy.CopyError`: the theater says why (`view_data_status`)
+            words = ""
+        return ui.tags.small(words, class_="text-muted d-block mb-1", style="font-size:0.7em;") if words else ui.div()
+
+    @output
+    @render.ui
+    def export_comments_line():
+        return _comments_travel_line()
+
+    @output
+    @render.ui
+    def session_comments_line():
+        return _comments_travel_line()
+
     def _resolve_t1_lf(spec: dict | None):
         """Return the T1 LazyFrame for spec, whatever the data choice."""
         # Subscribe to data_refresh_trigger so imports invalidate this computation.

@@ -252,6 +252,7 @@ def define_session_server(input, output, session, *,
                     class_="btn-outline-primary btn-sm w-100 mb-1",
                 ),
                 ui.tags.small("The data files go into the zip.", class_="text-muted d-block mb-1"),   # D-1792; PROVISIONAL words
+                ui.output_ui("session_comments_line"),
             )
             if active_key
             else ui.div()
@@ -1285,7 +1286,7 @@ def define_session_server(input, output, session, *,
                 notification_log.set(restore_home_lines(notification_log.get(), saved_log))      # D-1412: a session holds HOME's lines only
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
+                            recipe=(f"ran on the session's copy of the template (hash of what the recipe says, comments not counted: {run.content_sha256[:12]})" if run else "ran on the template in the list"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -1305,7 +1306,7 @@ def define_session_server(input, output, session, *,
             if state.get("session_id") != session_id and data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
+                            recipe=(f"ran on the session's copy of the template (hash of what the recipe says, comments not counted: {run.content_sha256[:12]})" if run else "ran on the template in the list"))
             if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
                 _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(

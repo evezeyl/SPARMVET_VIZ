@@ -9,6 +9,8 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_comments.py
 # @end_deps
 """
 import hashlib
+import html as html_text
+import re
 import shutil
 from pathlib import Path
 
@@ -23,7 +25,7 @@ from app.modules import session_register as sr
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
 from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionManager, data_source_of, files_now
-from app.shared.recipe_text_view import FOLD_LINES, recipe_text_ui
+from app.shared.recipe_text_view import FOLD_CHARS, FOLD_LINES, recipe_text_ui
 from app.tests.register_seed import data_files, tiny_recipe_text
 from app.tests.test_restore_round_trip import RID, Page, recipes  # noqa: F401 - `recipes` is a fixture
 from app.tests.test_session_flat_copy import DEMO, _edit_template, _sync, _template, _view, world  # noqa: F401 - `world` is a fixture
@@ -185,3 +187,84 @@ def test_home_reads_again_when_it_moves_to_a_session_whose_copy_differs_in_comme
         assert all(now.tier1_key_of(t) == keys.tier1_key_of(t) for t in page.raw()["data_schemas"])
     finally:
         page.close()
+
+
+# -- line ends, folds, hashes, the export --------------------------------------------------------------------------------------
+
+def _outside_comments(html: str) -> str:
+    """The text of the page without the comment spans and without the folds."""
+    html = re.sub(r"<details.*?</details>", "", html, flags=re.S)
+    return html_text.unescape(re.sub(r'<span class="spv-recipe-comment">.*?</span>', "", html, flags=re.S))
+
+
+@pytest.mark.parametrize("sep", ["\n", "\r\n", "\r", "\x85", "\u2028", "\u2029"], ids=ascii)
+def test_the_page_ends_a_comment_where_yaml_ends_the_line(sep):
+    for comment in ("# short", "# " + "x" * FOLD_CHARS):
+        page = str(recipe_text_ui(f"a: 1  {comment}{sep}b: 2\n"))
+        assert "b: 2" in _outside_comments(page)
+        assert ("<details" in page) == (len(comment) > FOLD_CHARS)
+    lines = sep.join(f"# line {n}" for n in range(FOLD_LINES + 1))
+    assert f"{FOLD_LINES + 1} comment lines" in str(recipe_text_ui(f"{lines}{sep}k: 1\n"))
+
+
+def test_one_long_comment_is_folded_and_its_first_line_is_shown_as_text():
+    long = "# <img src=x> & " + "y" * FOLD_CHARS
+    page = str(recipe_text_ui(f"{long}\nk: 1\n"))
+    summary = page.split("<summary")[1].split("</summary>")[0]
+    assert "<img" not in summary and "&lt;img src=x&gt; &amp;" in summary
+    assert "<details" not in str(recipe_text_ui("# " + "y" * (FOLD_CHARS - 2) + "\nk: 1\n"))
+
+
+def test_the_kept_copy_is_refused_when_only_the_recorded_content_hash_is_wrong(world):
+    _comment_template(world.template)
+    register = _sync(_view(world.recipes, world.manager), world.manager)
+    folder = world.manager.folder_of(register["session_id"])
+    record = sr.copy_record(register)
+    assert rc.read_kept(folder, record).text
+    with pytest.raises(rc.CopyError):
+        rc.read_kept(folder, {**record, "content_sha256": "0" * 64})
+
+
+def _as_made_before(world) -> str:
+    """A session in the form an earlier version wrote: the parsed recipe, no record of comments."""
+    register = _sync(_view(world.recipes, world.manager), world.manager)
+    folder = world.manager.folder_of(register["session_id"])
+    plain = recipe_text(flat_recipe_of(load_data_analysis_recipe(world.template).raw))
+    (folder / f"{DEMO}.yaml").write_text(plain, encoding="utf-8")
+    old = rc.FlatCopy(DEMO, plain)
+    record = {k: v for k, v in register["recipe_copy"].items() if k not in ("file_sha256", "comments")}
+    register.update(recipe_copy={**record, "sha256": old.sha256, "content_sha256": old.content_sha256}, data_analysis_recipe_sha256=old.sha256)
+    sr.write_register(folder, register)
+    return register["session_id"]
+
+
+def test_a_session_made_before_is_exported_and_imported_without_saying_it_holds_comments(world, tmp_path):
+    sid = _as_made_before(world)
+    view = _view(world.recipes, world.manager)
+    assert rc.comments_travel_words(view.recipe_run(DEMO)) == ""
+    other = SessionManager(tmp_path / "dst" / "user")
+    new = other.import_session_zip(world.manager.export_session_zip(sid), limits=BIG)
+    assert "comments" not in sr.copy_record(world.manager.read_register(sid)) and "comments" not in sr.copy_record(other.read_register(new))
+    copy = rc.read_kept(other.folder_of(new), sr.copy_record(other.read_register(new)))
+    assert copy.comments_problem is None and "comments" not in rc.fresh_record(copy, "2026-01-01")
+
+
+def test_the_export_says_comments_travel_only_for_a_copy_that_keeps_them(world, monkeypatch):
+    _comment_template(world.template)
+    kept = _view(world.recipes, world.manager).recipe_run(DEMO)
+    assert rc.comments_travel_words(kept) == rc.COMMENTS_TRAVEL
+
+    def refuse(path, recipe=None):
+        raise rc.Unplaced("a reason")
+    monkeypatch.setattr(rc, "one_text", refuse)
+    clear_data_analysis_recipe_cache()
+    other = _view(world.recipes, SessionManager(world.tmp / "other"))
+    assert rc.comments_travel_words(other.recipe_run(DEMO)) == ""
+
+
+def test_the_words_of_a_run_name_the_hash_of_the_method_and_the_hash_of_the_file_apart(world):
+    _comment_template(world.template)
+    run = _view(world.recipes, world.manager).recipe_run(DEMO)
+    words = rc.recipe_run_words(rc.run_record(run, DEMO, ""))
+    assert f"comments not counted: {run.content_sha256[:12]}" in words
+    assert f"comments included: {run.file_sha256[:12]}" in words and run.content_sha256 != run.file_sha256

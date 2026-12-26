@@ -5,7 +5,7 @@ item 667) where they stand, beside the part they belong to, and a long one is fo
 
 # @deps
 # provides: function:recipe_text_ui
-# consumes: config/ui/theme.css (section 51), libs/utils/src/utils/recipe_flat_text.py (comment_spans)
+# consumes: config/ui/theme.css (section 51), libs/utils/src/utils/recipe_flat_text.py (comment_spans, as_yaml_lines)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/blueprint/screen.py, app/handlers/gallery_handlers.py, app/tests/test_recipe_text_page.py
 # doc: .claude/design/spaces/HOME.md (the recipe and its guide)
 # @end_deps
@@ -17,7 +17,7 @@ from html import escape
 
 from shiny import ui
 
-from utils.recipe_flat_text import comment_spans
+from utils.recipe_flat_text import as_yaml_lines, comment_spans
 
 
 FOLD_LINES = 8          # PROVISIONAL: a block of more comment lines than this is folded
@@ -42,7 +42,8 @@ def _blocks(text: str) -> list:
 
 @lru_cache(maxsize=8)      # a long recipe takes about half a second to scan, and the page is drawn again at every change of mode
 def _markup(text: str) -> str:
-    """The text escaped, with each comment marked and a long one in a closed fold. Only the tags written here are markup."""
+    """The text escaped, with each comment marked and a long one in a closed fold. Only the tags written here are markup. Lines are shown as YAML reads them (`as_yaml_lines`)."""
+    text = as_yaml_lines(text)
     out, done = [], 0
     for first, last, lines in _blocks(text):
         out.append(escape(text[done:first]))
