@@ -28,8 +28,10 @@ import tempfile
 from pathlib import Path
 
 import yaml
+from utils.column_notes import column_notes
+from utils.recipe_graph import build_graph
 from utils.strict_yaml import load_no_shortcuts
-from typing import Optional, Tuple, Union
+from typing import Dict, Optional, Tuple, Union
 
 import polars as pl
 
@@ -131,6 +133,13 @@ def example_sample(example_dir: Union[str, Path]) -> pl.DataFrame:
     """
     with tempfile.TemporaryDirectory(prefix="gallery_sample_") as work_dir:
         return example_table(example_dir, work_dir)
+
+
+def example_column_notes(raw: dict) -> Dict[str, list]:
+    """{column: the lines of its explanation} of the table the plot of an example reads (items 645, 649); {} when the recipe has no plot."""
+    graph = build_graph(raw)
+    plot = next((node for node in graph.nodes() if graph.node(node).kind == "P"), None)
+    return column_notes(raw).get(graph.parents(plot)[0], {}) if plot else {}
 
 
 def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], out_path: Union[str, Path],

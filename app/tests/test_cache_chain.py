@@ -74,8 +74,8 @@ data_schemas:
     strip: false
     completion: {{marker: not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: Categorical, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: {group_type}, ui_label: Group}}
+      sample_id: {{original_name: sample_id, type: Categorical, is_entity_id: true}}
+      group: {{original_name: group, type: {group_type}}}
     tier1: !include 'tiny/wrangling/T_tier1.yaml'
 joins:
   C:

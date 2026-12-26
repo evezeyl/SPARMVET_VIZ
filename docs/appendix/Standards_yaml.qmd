@@ -14,7 +14,7 @@ Every column defined in `input_fields` or `metadata_schema` follows the **Rich D
 column_slug:          # snake_case internal name, used for lookup and joins
   original_name: "RawColumnName"   # exact column header in the source TSV file
   type: String                     # a Polars type name, see the type table below
-  ui_label: "Human Label"             # displayed in UI filters and axis labels (ui_label is the short name)
+  description: "What the column holds"  # optional: the explanation shown where the column name is shown
 ```
 
 The `column_slug` is the key the engine uses internally after renaming. `original_name` is what the ingestor looks for in your actual data file. They can differ:
@@ -24,11 +24,10 @@ input_fields:
   sample_id:
     original_name: "SampleName"   # source file has "SampleName"
     type: String
-    ui_label: "Sample ID"
   identity_score:
     original_name: "%Identity"    # source file has "%Identity"
     type: Float64
-    ui_label: "Sequence Identity (%)"
+    description: "Sequence identity to the reference, in percent"
 ```
 
 Only the columns written in `input_fields` are read. A declared column that is missing from the file stops the load, and the import reports how many file columns were not declared.
@@ -44,7 +43,7 @@ Only the columns written in `input_fields` are read. A declared column that is m
 | Property | Description | Example |
 | --- | --- | --- |
 | `original_name` | Exact column header in the source file when it differs from the slug. Drives the rename step in the ingestor. | `original_name: "SampleName"` |
-| `ui_label` | Human-readable label for UI filters and plot axes (also the default axis title of a plot). | `ui_label: "Sample ID"` |
+| `description` | A sentence that explains the column. It is shown where the column name is shown; it does not rename the column (a column has one name, the field key). | `description: "Identity to the reference, in percent"` |
 | `is_entity_id` | Marks the column that identifies the entity (on the demo, the sample). It is the column used to join a table with the metadata and to find the entity's rows, for example to remove an entity from the analysis. If its values are unique in the table, it is also the key of the table: one row per entity. If its values repeat, the table has several rows per entity (a long table, for example one row per sample and gene). The column then refers to the entity, and a row is identified by the entity id together with the other columns that distinguish the rows. It does not drive the join (join keys are written in the join step), but it is not only informational: the app uses it, with the key pairs of the joins, to find the key for "remove from all the data" (see [Good Practice for Writing Recipes](../user_guide/good_practice_recipes.qmd), "Declare the ID key"). (Was `is_primary_key`, then `is_entity_key`: both are refused with the new name.) | `is_entity_id: true` |
 | `null_values`, `strip` | Override the schema's setting for this field. | `null_values: ["", "NA"]` |
 | `categories` | The levels of an `Enum` field. | `categories: [low, high]` |
@@ -257,14 +256,12 @@ joins:
     ui_label: "ResFinder with metadata"
     from: [ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1: !include 1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml
-    labels:
-      Year: "Year of sampling"
 ```
 
 - `from` is a **list of table ids**; the first is the base table.
 - `tier1` (required) is written in the join, as in a table: a mapping with `steps` (and an optional `data_engine`). `tier2` and `tier3` hold named places. Each tier may be inline or `!include`-ed on its own.
 - The published columns are the last step of `tier1` (a plain `polars_select` or `polars_drop`). There is no `final_contract`.
-- `labels` is a `{column: text}` mapping of display names (display only).
+- A column keeps the name the step that makes it gives it: there are no display names. `column_descriptions` on that step says what the column means.
 
 ---
 
@@ -289,7 +286,6 @@ A fragment file holds the content of the key it is included under and does not r
 sample_id:
   original_name: sample_id
   type: String
-  ui_label: Sample ID
 ```
 
 NOT this (the wrapper key repeats the include key; refused by the data analysis recipe check, T13):
@@ -301,7 +297,6 @@ input_fields:
   sample_id:
     original_name: sample_id
     type: String
-    ui_label: Sample ID
 ```
 
 The `!include` path is always **relative to the master data analysis recipe file's directory**, and may not reach outside the project.

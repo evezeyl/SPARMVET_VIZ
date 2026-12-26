@@ -203,7 +203,7 @@ def test_when_only_a_heading_or_sentence_changed_no_data_table_is_said_to_differ
     notice = _notice(headed_world)
     assert notice.parts == () and notice.texts_changed and notice.can_start_new
     said = " ".join(tn.notice_lines(notice, sessions_offered=True))
-    assert "Only headings or sentences of recipe steps differ: no table and no figure changes." in said, said
+    assert "Only headings or sentences of recipe steps, or explanations of columns, differ: no table and no figure changes." in said, said
     assert "Parts that differ" not in said and "data tables" not in said and "written differently" not in said, said
     assert "'Keep my copy' keeps the old words" in said and "shows the new ones" in said, said
     assert tn.internal_names(notice) == []
@@ -214,7 +214,7 @@ def test_when_a_step_and_its_heading_changed_both_are_said(headed_world):
     notice = _notice(headed_world)
     assert [k for k, _ in notice.parts] == ["data_schemas"] and notice.texts_changed
     said = " ".join(tn.notice_lines(notice, sessions_offered=True))
-    assert "Parts that differ: the data tables." in said and "Headings or sentences of recipe steps changed too." in said, said
+    assert "Parts that differ: the data tables." in said and "Headings or sentences of recipe steps, or explanations of columns, changed too." in said, said
     assert "no table and no figure changes" not in said
 
 

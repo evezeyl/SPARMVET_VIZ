@@ -53,7 +53,7 @@ def test_a_shipped_table_and_plot_are_written_through_the_forms(tmp_path):
     _save(model, "table:example", {"ui_label": table["ui_label"], "description": table["description"], "strip": "true"})
     for name in table["input_fields"]:
         part = model.field_part(model.selection("fields:example"), name)
-        _done(model.save_part(part, {"field.ui_label": "", "field.original_name": ""}))
+        _done(model.save_part(part, {"field.original_name": ""}))
     _save(model, "defaults", {"theme": target["plot_defaults"]["theme"]})
 
     _done(model.branch(model.selection("tier:schema:example:tier1"), "new_plot", new_id="bar_grouped", group="example", group_label="Example"))

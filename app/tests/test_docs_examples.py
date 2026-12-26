@@ -161,7 +161,7 @@ def _catalogs():
 # -- sorting a block and putting it into a small recipe
 
 STEP = {"action": "polars_sort", "by": ["a"], "maintain_order": True}
-ENTITY = {"type": "String", "ui_label": "Sample", "is_entity_id": True}
+ENTITY = {"type": "String", "is_entity_id": True}
 ELIDED = "..."
 
 
@@ -172,7 +172,7 @@ def _stand_in(node, key=None, parent=None):
         if key == "tier1":
             return {"steps": [dict(STEP)]}
         if key == "input_fields":
-            return {"a": {"type": "String", "ui_label": "A"}}
+            return {"a": {"type": "String"}}
         if parent == "plots":
             return minimal_plot("A", {"x": "a"})
         if parent in ("tier2", "tier3"):
@@ -191,15 +191,15 @@ def _stand_in(node, key=None, parent=None):
 
 def _schema(table_id: str, columns=()) -> dict:
     """A complete table: the entity column `sample_id`, the column `a`, and the columns a join of the block names."""
-    fields = {"sample_id": dict(ENTITY), "a": {"type": "String", "ui_label": "A"}}
-    fields.update({name: {"type": "String", "ui_label": name} for name in columns})
+    fields = {"sample_id": dict(ENTITY), "a": {"type": "String"}}
+    fields.update({name: {"type": "String"} for name in columns})
     return minimal_schema(fields, label=table_id, table_id=table_id)
 
 
 def _base() -> dict:
     schema = _schema("A", ("x", "y"))
-    schema["input_fields"]["x"] = {"type": "Float64", "ui_label": "X"}
-    schema["input_fields"]["y"] = {"type": "Float64", "ui_label": "Y"}
+    schema["input_fields"]["x"] = {"type": "Float64"}
+    schema["input_fields"]["y"] = {"type": "Float64"}
     return minimal_recipe("m", label="M", schemas={"A": schema}, plots={"p": minimal_plot("A", {"x": "a"})})
 
 

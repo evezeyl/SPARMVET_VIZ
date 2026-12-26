@@ -43,7 +43,7 @@ def valid():
             "A": {"ui_label": "A", "description": "One row per sample.",
                   "source": {"type": "local_tsv"}, "null_values": [], "strip": True,
                   "completion": {"marker": "not_in_original_data", "meaning": "no result for this entity"},
-                  "input_fields": {"id": {"type": "String", "is_entity_id": True, "ui_label": "Id"}, "v": {"type": "Float64"}},
+                  "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}},
                   "tier1": {"steps": []}},
             "B": {"ui_label": "B", "description": "One row per sample.",
                   "source": {"type": "local_tsv"}, "null_values": [], "strip": False,

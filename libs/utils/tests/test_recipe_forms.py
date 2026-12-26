@@ -218,7 +218,7 @@ def test_step_place_problems_codes():
 def test_step_form_reads_the_registry_entry():
     problems = [Problem("ST04", "E", "s.col", "missing")]
     form = step_form("act_any", {"action": "act_any", "zzz": 1}, catalogs=catalogs(), path="s", problems=problems)
-    assert [f.key for f in form.fields] == ["action", "comment", "ui_label", "description", "col"]
+    assert [f.key for f in form.fields] == ["action", "comment", "ui_label", "description", "column_descriptions", "col"]
     col = form.field("col")
     assert (col.widget, col.label, col.help, col.required) == ("string", "Column", "The column", True)
     assert [p.code for p in col.problems] == ["ST04"]

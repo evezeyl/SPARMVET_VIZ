@@ -389,8 +389,8 @@ def _two_sources_world(tmp_path, *, a_column="nonexistent_a", c_column="nonexist
     strip: false
     completion: {{marker: {name}_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      {column}: {{original_name: {column}, type: String, ui_label: Col}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      {column}: {{original_name: {column}, type: String}}
     tier1: {{steps: []}}
 """
     plot = "        ui_label: {n}\n        from: {t}\n        mapping: {{x: sample_id}}\n        layers:\n          - name: plotnine_geom_bar\n            params: {{}}\n"

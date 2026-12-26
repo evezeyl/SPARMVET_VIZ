@@ -59,9 +59,9 @@ def _fresh_cache():
 def table(name: str) -> dict:
     return {"ui_label": name, "source": {"type": "local_tsv"}, "null_values": [], "strip": False,
             "completion": {"marker": f"{name}_not_in_original_data", "meaning": "no result for this entity"},
-            "input_fields": {"id": {"original_name": "id", "type": "String", "ui_label": "Id", "is_entity_id": True},
-                             "group": {"original_name": "group", "type": "Categorical", "ui_label": "Group"},
-                             "note": {"original_name": "note", "type": "String", "ui_label": "Note"}},
+            "input_fields": {"id": {"original_name": "id", "type": "String", "is_entity_id": True},
+                             "group": {"original_name": "group", "type": "Categorical"},
+                             "note": {"original_name": "note", "type": "String"}},
             "tier1": {"steps": []}}
 
 

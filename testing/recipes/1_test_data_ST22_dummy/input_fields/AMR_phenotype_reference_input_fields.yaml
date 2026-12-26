@@ -1,12 +1,12 @@
 phenotype_name:
   original_name: "Predicted Phenotype"
   type: String
-  ui_label: "Drug"
+  description: "Drug"
 amr_class:
   original_name: "AMR Category (Class)"
   type: String
-  ui_label: "Antimicrobial category"
+  description: "Antimicrobial category"
 drug_kind:
   original_name: "Kind"
   type: String
-  ui_label: "Antimicrobial or biocide"
+  description: "Antimicrobial or biocide"

@@ -9,7 +9,7 @@ The rules it applies (one table, `RULES` in this file, each with the ledger line
   recipes (and the files they include, Gallery bundles, templates, test fixtures):
     info.label, info.name, info.ui_title  ->  info.ui_label                       (D-0410)
     the `ui_title` of a group and of a plot entry is removed, its text printed   (D-0409, D-0410)
-    the `label` of tables, joins and input fields -> ui_label                     (D-0468)
+    the `label` of tables and joins -> ui_label                                   (D-0468)
   deployment files:
     branding.banner.title -> ui_label, branding.banner.subtitle -> description    (D-0411)
     deployment_name is removed from every deployment file, no name key in its place (D-0411, D-0479);
@@ -133,7 +133,6 @@ RULES: List[Rule] = [
     Rule("R09", "app_features.top", "ui_title", None, "D-0411", "The app features key `ui_title {text, subtitle, visible}` ... is REMOVED (re-check row 1)"),
     Rule("R10", "recipe.schema", "label", "ui_label", "D-0468", "her words: 2.I think yes because we need to differentiate the recipe and the python code. (the review session's reading, not hers: the display keys `label` of RECIPE files (`info`, table, join, field) become `ui_label`)"),
     Rule("R11", "recipe.join", "label", "ui_label", "D-0468", "her words: 2.I think yes because we need to differentiate the recipe and the python code. (the review session's reading, not hers: the display keys `label` of RECIPE files (`info`, table, join, field) become `ui_label`)"),
-    Rule("R12", "recipe.field", "label", "ui_label", "D-0468", "her words: 2.I think yes because we need to differentiate the recipe and the python code. (the review session's reading, not hers: the display keys `label` of RECIPE files (`info`, table, join, field) become `ui_label`)"),
     Rule("R13", "app_features.top", "display_name", "ui_label", "D-0480", "her words: display_name to ui_label. (D-0407: every display key carries the prefix; the key `name`, the id of the file, is not touched)"),
     Rule("R14", "deployment.switch", "ui_title.visible: false", "branding.show_recipe_name: false", "D-0474",
          "her words: H1 proposal accepted. (D-0472: the switch sits in the deployment file; the key `branding.show_recipe_name: true|false`, read as true when absent)"),
@@ -579,12 +578,6 @@ class Builder:
 
     def schema(self, doc: Doc, mapping, place: str, where: str) -> None:
         self.apply_place(doc, mapping, place, where, watch=DISPLAYISH - {"description"})
-        fields = find(mapping, "input_fields")
-        res = self.mapping_of(doc, fields[1]) if fields else None
-        for k, v in pairs(res[1]) if res else []:
-            r = self.mapping_of(res[0], v)
-            if r:
-                self.apply_place(r[0], r[1], "recipe.field", f"{where}.input_fields.{key_text(k)}")
 
     def deployment(self, doc: Doc) -> None:
         top = doc.root

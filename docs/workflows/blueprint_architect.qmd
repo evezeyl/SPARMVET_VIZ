@@ -40,7 +40,7 @@ This page is the architecture reference: how the screen is built and why. For th
 
 - a **table**: how its file is read, and what an added line means (`completion`);
 - its **fields**: "All keys" on a field, and "Add a field" (you choose the type; the app does not guess it);
-- a **join**: the tables it reads (`from`, in the order you choose them) and the display names of its columns;
+- a **join**: the tables it reads (`from`, in the order you choose them);
 - a **plot**: which column is drawn by what (`mapping`), and the layers, which you add, order, remove and give arguments;
 - **Info card**, **Entity** and **Plot defaults** are offered also when the recipe does not have them yet.
 

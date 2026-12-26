@@ -161,7 +161,7 @@ The form of `analysis_groups`, the group and plot ids and the `!include` of a pl
 
 ### 3-E. The published columns: the last `polars_select`
 
-`final_contract` is removed (D-0034, DEC23; built: the checker refuses it and names the replacement). The last step of the collection's tier 1 is a plain `polars_select` (see the example of 3-B) that lists ONLY the columns that should appear in the output, in their order. Intermediate columns (e.g., `is_multi_resistant_bool`) must NOT appear there. Identity/traceability columns (`sample_id`, `gene`, `Accession`) SHOULD be retained unless explicitly agreed to drop them. Display names of computed columns go in a `labels: {column: text}` mapping on the collection.
+`final_contract` is removed (D-0034, DEC23; built: the checker refuses it and names the replacement). The last step of the collection's tier 1 is a plain `polars_select` (see the example of 3-B) that lists ONLY the columns that should appear in the output, in their order. Intermediate columns (e.g., `is_multi_resistant_bool`) must NOT appear there. Identity/traceability columns (`sample_id`, `gene`, `Accession`) SHOULD be retained unless explicitly agreed to drop them. A column has one name: give a made column its short name in the step that makes it, and when the name is not enough write an explanation in `column_descriptions: {column: sentence}` on that step (for a column of a file: `description` of its field). A joined table takes no `labels`.
 
 Types come from the steps (`polars_cast` → verify dtype). If the `polars_select` names a column that the step list did not produce, the step fails with a `ColumnNotFoundError`.
 

@@ -37,7 +37,7 @@ data_schemas:
     completion: {marker: not_in_original_data, meaning: no result for this entity}
     input_fields:
       id: {type: String, is_entity_id: true}
-      v: {type: Float64, label: A value}
+      v: {type: Float64}
     wrangling:
       tier1: []
 analysis_groups:
@@ -167,10 +167,6 @@ def expected_new(old: dict) -> dict:
     for section in ("data_schemas", "additional_datasets_schemas"):
         for table in (new.get(section) or {}).values():
             table["ui_label"] = table.pop("label")
-            fields = table.get("input_fields")
-            for field in (fields.values() if isinstance(fields, dict) else []):
-                if isinstance(field, dict) and "label" in field:
-                    field["ui_label"] = field.pop("label")
     for join in (new.get("joins") or {}).values():
         join["ui_label"] = join.pop("label")
     for group in (new.get("analysis_groups") or {}).values():
@@ -475,21 +471,21 @@ def test_label_becomes_ui_label_at_every_place_that_is_named(tmp_path):
     run([path])
     new = read(path)
     assert "    ui_label: G\n" in new and "        ui_label: P\n" in new
-    assert "info:\n  ui_label: R\n" in new and "  A:\n    ui_label: A\n" in new and "      v: {type: Float64, ui_label: A value}" in new
+    assert "info:\n  ui_label: R\n" in new and "  A:\n    ui_label: A\n" in new and "      v: {type: Float64}" in new
     assert "label: " not in new.replace("ui_label: ", "")
 
 
-def test_the_fields_of_an_included_file_and_a_join_are_renamed_too(tmp_path):
+def test_a_join_is_renamed_and_the_fields_of_an_included_file_are_not(tmp_path):
     write(tmp_path / "r" / "fields.yaml", "id: {type: String, is_entity_id: true}\nv: {type: Float64, label: A value}\n")
     text = JOIN_OLD.replace("""    input_fields:
       id: {type: String, is_entity_id: true}
-      v: {type: Float64, label: A value}
+      v: {type: Float64}
 """, "    input_fields: !include r/fields.yaml\n")
     path = write(tmp_path / "r.yaml", text)
     run([path])
     new = read(path)
     assert "info:\n  ui_label: R\n" in new and "  A:\n    ui_label: A\n" in new and "  J:\n    ui_label: J\n" in new
-    assert read(tmp_path / "r" / "fields.yaml") == "id: {type: String, is_entity_id: true}\nv: {type: Float64, ui_label: A value}\n"
+    assert read(tmp_path / "r" / "fields.yaml") == "id: {type: String, is_entity_id: true}\nv: {type: Float64, label: A value}\n"
 
 
 # -- d. the old title -----------------------------------------------------------------------------------------------------------------

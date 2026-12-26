@@ -44,7 +44,7 @@ from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from utils.place_names import place_name
-from utils.step_texts import recipe_texts, without_recipe_step_texts
+from utils.step_texts import column_texts, recipe_texts, without_recipe_step_texts
 from utils.step_for_one_plot import with_places_for_plots
 
 KEEP_BUTTON = "template_keep"                    # the ids of the two buttons of the notice (the handler draws them, the session handler listens to the second)
@@ -105,12 +105,12 @@ def words_only(copy_raw: Mapping, template_raw: Mapping) -> bool:
 
 
 def _texts_differ(copy_raw: Mapping, template_raw: Mapping, *, same_without_texts: bool) -> bool:
-    """True when headings or sentences of recipe steps differ: the comparison of the export (`utils.step_texts.recipe_texts`), and also two recipes that differ in nothing else (a heading moved to
+    """True when texts for the reader differ: the comparison of the export (`utils.step_texts.recipe_texts`, `column_texts`), and also two recipes that differ in nothing else (a heading moved to
     another step). A template that cannot be read as a recipe graph is judged by the second alone."""
     if same_without_texts and dict(copy_raw) != dict(template_raw):
         return True
     try:
-        return recipe_texts(copy_raw) != recipe_texts(template_raw)
+        return recipe_texts(copy_raw) != recipe_texts(template_raw) or column_texts(copy_raw) != column_texts(template_raw)
     except Exception:      # noqa: BLE001 - the check of the template says what is wrong with it
         return False
 
@@ -208,13 +208,13 @@ def notice_lines(notice: TemplateNotice, *, sessions_offered: bool) -> list[str]
     lines = [f"The template '{notice.label}' has changed since this session took its copy (the template file was last changed on {day})."]
     if notice.parts:
         lines.append("Parts that differ: " + ", ".join(words for _key, words in notice.parts) + "."
-                     + (" Headings or sentences of recipe steps changed too." if notice.texts_changed else ""))
+                     + (" Headings or sentences of recipe steps, or explanations of columns, changed too." if notice.texts_changed else ""))
     elif notice.only_words:
         kept = "'Keep my copy' keeps the old words"
-        lines.append("Only headings or sentences of recipe steps differ: no table and no figure changes. "
+        lines.append("Only headings or sentences of recipe steps, or explanations of columns, differ: no table and no figure changes. "
                      + (f"{kept}; a new session on the new template shows the new ones." if notice.can_start_new else f"{kept}."))
     elif notice.texts_changed:
-        lines.append("Headings or sentences of recipe steps differ. The template is also written differently from the copy (an order or the kind of a value), so a table or a figure can differ.")
+        lines.append("Headings or sentences of recipe steps, or explanations of columns, differ. The template is also written differently from the copy (an order or the kind of a value), so a table or a figure can differ.")
     elif notice.can_start_new:
         lines.append("No top-level part differs; the template is written differently from the copy.")
     if notice.problems:

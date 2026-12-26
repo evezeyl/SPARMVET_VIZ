@@ -33,10 +33,10 @@ def with_unread_columns(world: FromWorld) -> None:
     m_file.write_text("\n".join(f"{line}\t{'note' if i == 0 else 'n' + str(i)}" for i, line in enumerate(lines)) + "\n")
     recipe = world.data_analysis_recipes_dir / "tiny.yaml"
     text = recipe.read_text()
-    text = text.replace("      score: {original_name: score, type: Int64, ui_label: Score}\n",
-                        "      score: {original_name: score, type: Int64, ui_label: Score}\n      extra: {original_name: extra, type: String, ui_label: Extra}\n", 1)
-    text = text.replace("      site: {original_name: site, type: String, ui_label: Site}\n",
-                        "      site: {original_name: site, type: String, ui_label: Site}\n      note: {original_name: note, type: String, ui_label: Note}\n", 1)
+    text = text.replace("      score: {original_name: score, type: Int64}\n",
+                        "      score: {original_name: score, type: Int64}\n      extra: {original_name: extra, type: String}\n", 1)
+    text = text.replace("      site: {original_name: site, type: String}\n",
+                        "      site: {original_name: site, type: String}\n      note: {original_name: note, type: String}\n", 1)
     assert "extra:" in text and "note:" in text
     recipe.write_text(text)
     clear_data_analysis_recipe_cache()

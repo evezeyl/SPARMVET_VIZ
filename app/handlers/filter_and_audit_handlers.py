@@ -24,6 +24,7 @@ import logging
 
 from shiny import reactive, render, ui
 
+from app.shared import column_note_view
 from app.src.bootloader import bootloader
 from app.modules.button_words import ADD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from app.modules.recipe_start import recipe_choice
@@ -145,7 +146,7 @@ def define_filter_audit_server(input, output, session, *,
                                 _resolve_active_spec, _resolve_active_lf,
                                 _spec_discrete_axes, _table_identity,
                                 notification_log=None,
-                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None, recipe_open=None, home_visits=None):
+                                audit_write_ok=None, trial_alive=None, recipe_missing_words=None, recipe_open=None, home_visits=None, column_notes_of_shown=None):
     """Register the filter UI (the condition builder, Exploration's Apply, the button Try of Audit mode).
 
     Reactive deps (kwargs) — all shared with home_theater.define_server:
@@ -472,7 +473,8 @@ def define_filter_audit_server(input, output, session, *,
         _lf, types, _disc = _dialog_table_now()
         col = _selected_column(types)
         text = column_type_line(col, types[col]) if col in types else ""
-        return ui.tags.small(text, class_="text-muted d-block spv-text-meta", id="fb_col_type")
+        lines = column_notes_of_shown().get(col, ()) if column_notes_of_shown is not None and col in types else ()
+        return ui.div(ui.tags.small(text, class_="text-muted d-block spv-text-meta", id="fb_col_type"), column_note_view.under(lines) if lines else None)
 
     @output
     @render.ui

@@ -43,7 +43,7 @@ def valid():
         return {"ui_label": sid, "description": "One row per sample.", "source": {"type": "local_tsv"},
                 "null_values": [], "strip": True,
                 "completion": {"marker": f"{sid}_not_in_original_data", "meaning": "no result for this entity"},
-                "input_fields": {"id": {"type": "String", "is_entity_id": True, "ui_label": "Id"}, "v": {"type": "Float64", "ui_label": "Value"}},
+                "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}},
                 "tier1": {"steps": []}}
     return {
         "id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine",
@@ -84,7 +84,6 @@ OLD_NAMES = [
     ("info.ui_title", lambda r: r["info"].update(ui_title="x"), "I03", "info.ui_title"),
     ("schema label", lambda r: r["data_schemas"]["A"].update(label="x"), "S01", "data_schemas.A.label"),
     ("join label", lambda r: r["joins"]["AB"].update(label="x"), "J01", "joins.AB.label"),
-    ("input field label", lambda r: r["data_schemas"]["A"]["input_fields"]["v"].update(label="x"), "FD01", "input_fields.v.label"),
     ("group label", lambda r: r["analysis_groups"]["g"].update(label="x"), "G01", "analysis_groups.g.label"),
     ("group ui_title", lambda r: r["analysis_groups"]["g"].update(ui_title="x"), "G01", "analysis_groups.g.ui_title"),
     ("plot label", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(label="x"), "P01", "plots.p.label"),
@@ -99,6 +98,11 @@ def test_an_old_name_is_refused_and_the_new_name_is_told(name, change, code, pat
     code_, severity, _, message, fix = found[0]
     assert severity == "E"
     assert "ui_label" in (message + fix), (name, message, fix)
+
+
+def test_an_old_field_label_is_refused_and_the_explanation_is_told():
+    found = [p for p in problems(with_(lambda r: r["data_schemas"]["A"]["input_fields"]["v"].update(label="x"))) if p[0] == "FD01" and p[2].endswith("input_fields.v.label")]
+    assert found and found[0][1] == "E" and "description" in found[0][4]
 
 
 def test_the_old_name_at_the_top_of_a_recipe_is_told_as_info_ui_label():

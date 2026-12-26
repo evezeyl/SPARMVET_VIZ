@@ -29,6 +29,7 @@ import os
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+import copy
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import yaml
@@ -40,7 +41,8 @@ from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.form_text import Control, coerce_param, element_control, palette_control, param_control, param_value, parse_lines, parse_list, untouched
+from app.blueprint.form_text import (Control, coerce_param, element_control, format_yaml, palette_control, param_control, param_value, parse_lines, parse_list,
+                                     untouched)
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
@@ -51,7 +53,8 @@ from app.shared.catalogues import checker_catalogs
 from app.shared.engines import PlotEngines
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import action_names, recipe_branch, recipe_tiers
-from utils.step_texts import HEADING, SENTENCE, TEXT_KEYS
+from utils.column_notes import column_notes
+from utils.step_texts import COLUMN_TEXTS, HEADING, SENTENCE, STEP_WORD_KEYS
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
@@ -197,7 +200,7 @@ def _sha(data: bytes) -> str:
 # -- the model ----------------------------------------------------------------------------------------------------------------------------------------------
 
 # the keys of a step that are words for the maker or the reader and no argument of its action
-NOTE_KEYS = ("comment",) + TEXT_KEYS
+NOTE_KEYS = ("comment",) + STEP_WORD_KEYS      # the words of a step for the reader; the last holds {column: explanation}
 
 _KIND_WORDS = {KIND_DATA: "a data table", KIND_ADDITIONAL: "additional data", KIND_METADATA: "the metadata"}
 
@@ -617,6 +620,18 @@ class ScreenModel(FormParts):
         return None
 
     # -- the steps of a tier -------------------------------------------------------------------------------------------------------------------------------
+    def column_notes_at(self, node_id: str, *, sel: Optional[Selection] = None, after: Optional[int] = None) -> Dict[str, List[str]]:
+        """{column: the lines of its explanation} at a place of the draft (items 645, 649). With `after`, the place `sel` is read as it is after that many steps, as the preview shows it."""
+        raw = self.raw()
+        if raw is None:
+            return {}
+        if after is not None and sel is not None:
+            raw = copy.deepcopy(raw)
+            steps = self._at(raw, sel.steps_path)
+            if isinstance(steps, list):
+                del steps[after:]
+        return column_notes(raw).get(node_id, {})
+
     def steps(self, sel: Selection) -> List[dict]:
         raw = self.raw()
         body = self._at(raw, sel.path)
@@ -788,6 +803,8 @@ class ScreenModel(FormParts):
                         columns = columns or self.columns_for_step(sel, index)
                         known = columns
                 controls[f.key] = param_control(f.widget, f.multi, f.value, f.choices or (), known.names, complete=known.complete)
+            elif f.key == COLUMN_TEXTS:
+                controls[f.key] = Control("textarea", format_yaml(f.value) if f.value else "", "yaml")
             elif f.key in NOTE_KEYS:
                 text = str(f.value or "")
                 controls[f.key] = Control("textarea" if "\n" in text else "text", text, "text")
@@ -803,8 +820,10 @@ class ScreenModel(FormParts):
             if key not in got or untouched(control, got[key]):
                 continue
             text = got[key]
-            if key in NOTE_KEYS:
-                value: Any = str(text or "").strip() or None
+            if key == COLUMN_TEXTS:
+                value: Any = param_value(control, "mapping", False, text) if str(text or "").strip() else None
+            elif key in NOTE_KEYS:
+                value = str(text or "").strip() or None
             else:
                 value = param_value(control, *widgets[key], text)
             if value is None:

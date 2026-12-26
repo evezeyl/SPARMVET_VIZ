@@ -111,10 +111,11 @@ def test_the_refusal_has_the_same_file_and_form_as_the_refusal_for_a_change_sinc
 
 def test_the_export_refuses_at_the_end_before_it_hands_over_the_bundle():
     """The download checks the list the builds fill, after the bundle is made and before it is yielded. Every build of the export goes through ONE reader (`export_places.PlaceReader`), which
-    is handed the callback once and passes it to the T1, T2 and T3 builds and to the one read of the table a plot reads (`materialize_plot_table`)."""
+    is handed the callback once and passes it to the T1, T2 and T3 builds and to the one read of the table a plot reads (`materialize_plot_table`). The check of the changed headings and
+    sentences builds tables too and is handed the same callback."""
     source = (ROOT / "app" / "handlers" / "export_handlers.py").read_text()
-    assert "export_keys, _on_build_change," in source and "_ep.PlaceReader(" in source and source.count("_on_build_change") == 3
-    assert "_changed_texts_stop(data_analysis_recipe_id, export_keys, _on_build_change)" in source      # it rebuilds the tables when a text of a step changed: those builds report too
+    assert "export_keys, _on_build_change," in source and "_ep.PlaceReader(" in source and "_changed_texts_stop(data_analysis_recipe_id, export_keys, _on_build_change)" in source
+    assert source.count("_on_build_change") == 3      # the definition and the two places it is handed on
     reader = (ROOT / "app" / "modules" / "export_places.py").read_text()
     assert reader.count("on_inputs_changed=self.told") == 3 and "materialize_plot_table(self.recipe_id, plot_id, folder, keys, self.told, loaded)" in reader
     check = source.index("refusal_for_build_changes(_build_changes")

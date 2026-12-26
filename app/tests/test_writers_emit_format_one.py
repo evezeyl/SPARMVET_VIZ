@@ -210,7 +210,7 @@ def test_a_column_header_that_is_not_a_plain_name_keeps_its_original_name(projec
     path = project / "recipes" / "scaffold.yaml"
     assert judged(path, catalogs) == []
     fields = load_recipe(path)[0]["data_schemas"]["odd"]["input_fields"]
-    assert fields["sample_id"] == {"type": "String", "original_name": "Sample ID", "ui_label": "Sample Id", "is_entity_id": True}
+    assert fields["sample_id"] == {"type": "String", "original_name": "Sample ID", "is_entity_id": True}
     assert fields["read_count_n"]["original_name"] == "Read-Count (n)"
     assert validate_data_analysis_recipe_data(path) == []
 

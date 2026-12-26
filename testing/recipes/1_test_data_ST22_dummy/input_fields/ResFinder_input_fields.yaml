@@ -1,29 +1,27 @@
 sample_id:
   original_name: "sample_id"
   type: String
-  ui_label: "Sample ID"
   is_entity_id: true
 gene:
   original_name: "Gene"
   type: String
-  ui_label: "Gene (ResFinder)"
+  description: "Gene (ResFinder)"
 predicted_phenotype:
   original_name: "Predicted Phenotype"
   type: String
-  ui_label: "Predicted Phenotype"
 identity:
   original_name: "%Identity"
   type: Float64
-  ui_label: "Identity %"
+  description: "Identity %"
 overlap:
   original_name: "%Overlap"
   type: Float64
-  ui_label: "Overlap %"
+  description: "Overlap %"
 accession:
   original_name: "Accession"
   type: String
-  ui_label: "NCBI Accession"
+  description: "NCBI Accession"
 cge_predicted_phenotype:
   original_name: "CGE Predicted Phenotype"
   type: String
-  ui_label: "Drugs (second phenotype column)"
+  description: "Drugs (second phenotype column)"
