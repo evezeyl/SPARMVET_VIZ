@@ -15,7 +15,7 @@ Pure: resolved recipes (dictionaries) and the guide's text in, plain records out
 
 # @deps
 # provides: function:step_signature, class:Finding, constant:STEPS_CHANGED, function:old_words, function:recipe_mark, function:place_of
-# consumes: libs/utils/src/utils/formula_check.py (parse_formula), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
+# consumes: libs/utils/src/utils/formula_check.py (parse_formula), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/plot_settings.py (text_params, guide_titles), libs/utils/src/utils/word_spans.py
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_old_words.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
@@ -32,8 +32,9 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from utils import recipe_tiers
-from utils.component_names import is_family
+from utils.component_names import is_family, plotnine_name_of
 from utils.formula_check import parse_formula
+from utils.plot_settings import guide_titles, text_params
 from utils.word_spans import word_spans
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
@@ -363,10 +364,15 @@ def _texts(raw: Any, graph: Optional[RecipeGraph]) -> Iterable[Tuple[str, str, s
             for field, text in _own(entry):
                 yield node_id, field, text, ()
             for layer in entry.get("layers") or []:
-                if isinstance(layer, Mapping) and is_family(str(layer.get("name") or ""), "labs"):
-                    for field, text in (layer.get("params") or {}).items():
-                        if isinstance(text, str) and text.strip():
-                            yield node_id, f"figure {field}", text, ()
+                if isinstance(layer, Mapping) and isinstance(layer.get("params"), dict):
+                    name = str(layer.get("name") or "")
+                    of = "" if is_family(name, "labs") else f"{plotnine_name_of(name)} "
+                    for key in text_params(name, layer["params"]):
+                        value = layer["params"][key]
+                        text = "\n".join(str(v) for v in value) if isinstance(value, list) else value
+                        if text.strip():
+                            yield node_id, f"figure {of}{key}", text, ()
+            yield from ((node_id, f"figure title of the {aesthetic} legend", str(title), ()) for aesthetic, title in guide_titles(entry))
             yield from ((node_id, f"display name of {name}", text, ()) for name, text in (entry.get("labels") or {}).items() if isinstance(text, str))
             continue
         body = graph.place_entry(node_id) if node.kind in ("T2", "T3", "PS") else recipe_tiers.collection_body(raw, node.name)

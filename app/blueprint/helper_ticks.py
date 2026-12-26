@@ -31,7 +31,7 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 from app.blueprint.helper_proposal import Proposal, ProposedEdit
 from utils.component_names import is_family, plotnine_name_of
 from utils.old_words import step_signature
-from utils.plot_settings import text_params
+from utils.plot_settings import guide_titles, text_params
 from utils.recipe_edit import AddKey, InsertItem, MoveItem, RemoveItem, RemoveKey, SetValue, apply_in_memory
 
 TEXT_KEYS = ("ui_label", "description", "why", "comment", "subtitle", "figure_caption", "figure_remarks", "meaning")
@@ -77,9 +77,7 @@ def _layer_texts(node: dict) -> Tuple[str, ...]:
 
 def _guide_titles(node: dict) -> Dict[Path, Any]:
     """The titles of the `guides` block of a plot."""
-    guides = node.get("guides")
-    return {("guides", aesthetic, "title"): guide["title"] for aesthetic, guide in (guides.items() if isinstance(guides, dict) else ())
-            if isinstance(guide, dict) and _is_text(guide.get("title"))}
+    return {("guides", aesthetic, "title"): title for aesthetic, title in guide_titles(node) if _is_text(title)}
 
 
 def _slots(node: dict) -> Dict[Path, Any]:
@@ -162,9 +160,12 @@ def _compare(before: Any, after: Any, path: Path, before_path: Optional[Path], o
         if now.get(slot) != then.get(slot):
             out.append(TextItem(path + slot, None if held is None else before_path, then.get(slot), now.get(slot), slot))
     for key, value in after.items():
-        if key in NAME_MAPS or key in _NAMES or key == "guides" or (key == "params" and _layer_texts(after)) or (key in TEXT_KEYS and _is_text(value)):
+        if key in NAME_MAPS or key in _NAMES or key == "guides" or (key in TEXT_KEYS and _is_text(value)):
             continue
         inner = held.get(key) if held is not None else None
+        if key == "params" and isinstance(value, dict):                # the layer's own texts are told above; a `labels` mapping in params has entries of its own
+            value = {k: v for k, v in value.items() if k not in _layer_texts(after)}
+            inner = {k: v for k, v in inner.items() if k not in _layer_texts(held)} if isinstance(inner, dict) else inner
         _compare(inner, value, path + (key,), None if inner is None else before_path + (key,), out)
 
 

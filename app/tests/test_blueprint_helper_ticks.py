@@ -237,12 +237,22 @@ def test_an_unticked_heading_of_a_new_step_is_not_in_the_step(session):
 @pytest.mark.parametrize("name, params, key", [
     ("plotnine_labs", {"x": "Group"}, "x"), ("plotnine_labs", {"caption": "A caption."}, "caption"), ("plotnine_ggtitle", {"subtitle": "Under."}, "subtitle"),
     ("plotnine_xlab", {"label": "Group"}, "label"), ("plotnine_scale_fill_brewer", {"name": "Legend"}, "name"), ("plotnine_annotate", {"geom": "text", "label": "n=6"}, "label"),
+    ("plotnine_geom_text", {"label": "all"}, "label"), ("plotnine_geom_label", {"label": "all"}, "label"),
 ])
 def test_a_text_of_a_figure_has_its_own_tick(session, name, params, key):
     layers = ("analysis_groups", "g", "plots", "p", "layers")
     parts = _split(session, InsertItem(layers, 1, {"name": name, "params": params}))
     assert [t.slot for t in parts.texts] == [("params", key)] and parts.changes
     assert chosen(parts, True, set()).edits[0].edit.value["params"] == {k: v for k, v in params.items() if k != key}
+
+
+def test_the_names_of_the_values_of_a_scale_have_their_own_ticks_beside_its_name(session):
+    layers = ("analysis_groups", "g", "plots", "p", "layers")
+    scale = {"name": "plotnine_scale_fill_manual", "params": {"name": "Legend", "labels": {"A": "Group A", "B": "Group B"}, "values": ["red", "blue"]}}
+    parts = _split(session, InsertItem(layers, 1, scale))
+    assert sorted(t.path[-1] for t in parts.texts) == ["A", "B", "name"]
+    wanted = {n for n, t in enumerate(parts.texts) if t.path[-1] == "A"}
+    assert chosen(parts, True, wanted).edits[0].edit.value["params"] == {"labels": {"A": "Group A"}, "values": ["red", "blue"]}
 
 
 # -- the draft changed since the proposal ----------------------------------------------------------------------------------------------------------------

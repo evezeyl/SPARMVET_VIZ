@@ -17,7 +17,7 @@ Not judged: whether a column is numbers or text (the data are not read), and a s
 The rows of `_PARTNERS` are the settings known to do nothing whatever the data.
 
 # @deps
-# provides: function:text_params, function:setting_advices
+# provides: function:text_params, function:guide_titles, function:setting_advices
 # consumes: libs/utils/src/utils/component_names.py, libs/utils/src/utils/plot_text_check.py; catalogues `partial_themes` and `component_creates` (app/shared/catalogues.py)
 # consumed_by: libs/utils/src/utils/recipe_check.py
 # doc: .claude/design/plot_config_cascade.md (section 3.2), .claude/design/recipe_format_spec.md
@@ -414,13 +414,14 @@ def _guides(figure: _Figure, scales: Dict[str, _Writing]) -> Tuple[set, Dict[str
 
 
 def text_params(name: str, params: dict) -> Tuple[str, ...]:
-    """The parameters of the layer `name` that hold a text the reader of the figure sees."""
+    """The parameters of the layer `name` that hold a text the reader of the figure sees. A `guides` layer holds none: its values are the kind of each
+    guide (a word) or false."""
     plain = plotnine_name_of(name)
     if plain == "labs":
         keys = tuple(params)
     elif plain in _TITLE_SHORTCUTS:
         keys = (_TITLE_SHORTCUTS[plain], "label", "value") + (("subtitle",) if plain == "ggtitle" else ())
-    elif plain == "annotate":
+    elif plain in ("annotate", "geom_text", "geom_label"):          # a `label` in params is one fixed text; a column is named under `mapping`
         keys = ("label",)
     elif is_family(name, "scale"):
         keys = ("name",)
@@ -431,6 +432,13 @@ def text_params(name: str, params: dict) -> Tuple[str, ...]:
     else:
         keys = ()
     return tuple(key for key in keys if isinstance(params.get(key), (str, list)))
+
+
+def guide_titles(plot: dict) -> Tuple[Tuple[str, object], ...]:
+    """(aesthetic, title) of each legend title written in the `guides` block of a plot."""
+    guides = plot.get("guides")
+    return tuple((aesthetic, guide["title"]) for aesthetic, guide in (guides.items() if isinstance(guides, dict) else ())
+                 if isinstance(guide, dict) and isinstance(guide.get("title"), (str, list)))
 
 
 # -- titles ------------------------------------------------------------------------------------------------------------

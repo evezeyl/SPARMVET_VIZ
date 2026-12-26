@@ -227,3 +227,31 @@ def test_another_join_kind_or_missing_value_handling_lists_the_heading(setting, 
     for recipe, value in ((before, was), (after, now)):
         recipe["data_schemas"]["hits"]["tier1"]["steps"][0][setting] = value
     assert [f.field for f in old_words([before], after)] == [f"step 1, {STEPS_CHANGED}"]
+
+
+@pytest.mark.parametrize("layer, field", [
+    ({"name": "plotnine_labs", "params": {"x": "Each gene"}}, "figure x"),
+    ({"name": "plotnine_ggtitle", "params": {"title": "Each gene"}}, "figure ggtitle title"),
+    ({"name": "plotnine_ggtitle", "params": {"title": "T", "subtitle": "Each gene"}}, "figure ggtitle subtitle"),
+    ({"name": "plotnine_xlab", "params": {"label": "Each gene"}}, "figure xlab label"),
+    ({"name": "plotnine_ylab", "params": {"y": "Each gene"}}, "figure ylab y"),
+    ({"name": "plotnine_scale_fill_brewer", "params": {"name": "Each gene"}}, "figure scale_fill_brewer name"),
+    ({"name": "plotnine_annotate", "params": {"geom": "text", "label": "Each gene"}}, "figure annotate label"),
+    ({"name": "plotnine_annotate", "params": {"geom": "text", "label": ["n = 2", "Each gene"]}}, "figure annotate label"),
+    ({"name": "plotnine_guide_legend", "params": {"title": "Each gene", "mapping": "fill"}}, "figure guide_legend title"),
+    ({"name": "plotnine_geom_text", "params": {"label": "Each gene"}}, "figure geom_text label"),
+    (None, "figure title of the fill legend"),
+])
+def test_an_old_name_is_found_in_every_kind_of_figure_text(layer, field):
+    before = _recipe()
+    plot = before["analysis_groups"]["g"]["plots"]["p"]
+    if layer is None:
+        plot["guides"] = {"fill": {"title": "Each gene"}}
+    else:
+        plot["layers"].append(layer)
+    after = copy.deepcopy(before)
+    for body in after["data_schemas"].values():
+        body["input_fields"] = {("locus" if k == "gene" else k): v for k, v in body["input_fields"].items()}
+    after["data_schemas"]["other"]["tier1"]["steps"][0]["column"] = "locus"
+    after["analysis_groups"]["g"]["plots"]["p"]["mapping"]["x"] = "locus"
+    assert [(f.field, f.word) for f in old_words([before], after)] == [(field, "gene")]
