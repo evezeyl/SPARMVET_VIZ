@@ -1,6 +1,10 @@
-"""A long formatted text is drawn quickly, and a guide is drawn once for a text."""
+"""A long formatted text is drawn quickly, and a guide is drawn once for a text; a very long contact is not searched."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+from app.blueprint import helper_contact
+from app.blueprint.helper_tab import unread_sentence
 from app.shared import guide_page, safe_markdown
 
 BARE = "see https://example.org/page now"
@@ -54,3 +58,27 @@ def test_a_guide_is_drawn_once_for_a_text(monkeypatch):
         guide_page.guide_page_ui(view)
     assert sorted(calls) == ["the other text", "the text of the guide"]
     guide_page.guide_text_html.cache_clear()
+
+
+def test_a_very_long_contact_is_not_searched_and_not_sent_and_the_person_is_told(tmp_path, monkeypatch):
+    searched = []
+    real = helper_contact._ADDRESS
+
+    class Watched:
+        def findall(self, text):
+            searched.append(len(text))
+            return real.findall(text)
+
+    monkeypatch.setattr(helper_contact, "_ADDRESS", Watched())
+    long = "a" * helper_contact.MAX_SEARCHED + "@example.test"
+    recipe = tmp_path / "r.yaml"
+    recipe.write_text(f"info:\n  contact:\n    - {long}\n    - Short Person\n", encoding="utf-8")
+    safe = helper_contact.redact(recipe)
+    assert safe.too_long and "example.test" not in safe.texts[recipe] and safe.values == ("Short Person",)
+    assert searched == [len("Short Person")]
+    told = unread_sentence(SimpleNamespace(recipe_folder=tmp_path, recipe_file=recipe))
+    assert f"longer than {helper_contact.MAX_SEARCHED} characters" in told
+
+    recipe.write_text("info:\n  contact: Short Person\n", encoding="utf-8")
+    assert not helper_contact.redact(recipe).too_long
+    assert unread_sentence(SimpleNamespace(recipe_folder=tmp_path, recipe_file=recipe)) == ""

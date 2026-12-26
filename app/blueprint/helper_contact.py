@@ -10,11 +10,14 @@ Free text (a description, a comment) may name a person too; it is sent as writte
 The person's message and the conversation are sent as written: the helper never saw the contact, so only the person can have typed it. In the
 texts the app makes from the recipe (the problems), a whole value of the contact and a mail or web address in it are replaced, never single words.
 
-PROVISIONAL (the builder's): the marker, the withholding of a file that does not read, and the 3 characters a value needs to be replaced.
+A part of the contact longer than `MAX_SEARCHED` characters is not searched for addresses (the search grows with the square of one long word): it is
+not sent either, `too_long` says so, and the person is told (`helper_tab.unread_sentence`).
+
+PROVISIONAL (the builder's): the marker, that length, the withholding of a file that does not read, and the 3 characters a value needs to be replaced.
 
 # @deps
-# provides: function:redact, class:Redacted, constant:NOT_SENT
-# consumed_by: app/blueprint/helper_request.py
+# provides: function:redact, class:Redacted, constant:NOT_SENT, constant:MAX_SEARCHED
+# consumed_by: app/blueprint/helper_request.py, app/blueprint/helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 7), FOR_EVE/QUESTIONS.md (item 561)
 # @end_deps
 """
@@ -29,6 +32,7 @@ from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 import yaml
 
 NOT_SENT = "(contact not sent)"          # words nobody writes by accident, so a proposal that holds them can be told
+MAX_SEARCHED = 500                        # characters of one part of a contact; a name, an address of mail and of a page are far shorter
 _EMPTY = ("", "~", "null", "Null", "NULL")
 _ADDRESS = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+|(?:https?://|www\.)[^\s<>()\[\],;\"']*[^\s<>()\[\],;\"'.:]")
 
@@ -38,6 +42,7 @@ class Redacted:
     texts: Dict[Path, str]          # the files of the recipe read here, without the contact
     withheld: FrozenSet[Path]       # files that do not read as YAML and may hold it: none of their text is sent
     values: Tuple[str, ...]         # the whole values of the contact and the addresses in them, to take out of the texts the app makes from the recipe
+    too_long: bool = False          # a part of the contact was not searched: a text the app makes from the recipe may hold it and is not sent
 
     def clean(self, text: str) -> str:
         """`text` with a whole contact value, or a mail or web address of it, replaced (whatever the capitals or the line breaks)."""
@@ -57,6 +62,7 @@ def redact(recipe_file: Path) -> Redacted:
     spans: Dict[Path, Set[Tuple[int, int]]] = {}
     withheld: Set[Path] = set()
     values: Set[str] = set()
+    unsearched = False
 
     def walk(file: Path, node: yaml.Node, role: str) -> None:
         """`role`: what the node stands for: the recipe, its `info`, or the contact (or a part of it)."""
@@ -83,11 +89,14 @@ def redact(recipe_file: Path) -> Redacted:
                 walk(file, item, role)
 
     def take(file: Path, node: yaml.Node) -> None:
+        nonlocal unsearched
         if isinstance(node, yaml.ScalarNode):
             if node.value in _EMPTY:
                 return
+            searched = len(node.value) <= MAX_SEARCHED
+            unsearched = unsearched or not searched
             # the whole value and the addresses in it, never single words: a word of a contact can be an ordinary word
-            for part in (node.value, *_ADDRESS.findall(node.value)):
+            for part in (node.value, *_ADDRESS.findall(node.value)) if searched else ():
                 if len(part.strip()) >= 3:
                     values.add(" ".join(part.split()))
         elif isinstance(node, yaml.MappingNode):
@@ -121,7 +130,7 @@ def redact(recipe_file: Path) -> Redacted:
     for file, found in spans.items():
         texts[file] = _replaced(texts[file], found)
     # longest first, so that a whole value is taken before one of its lines
-    return Redacted(texts, frozenset(withheld), tuple(sorted(values, key=len, reverse=True)))
+    return Redacted(texts, frozenset(withheld), tuple(sorted(values, key=len, reverse=True)), unsearched)
 
 
 def _replaced(text: str, spans: Set[Tuple[int, int]]) -> str:
