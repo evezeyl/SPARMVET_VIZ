@@ -259,6 +259,10 @@ class DraftSession:
             self._read = load_recipe(self.recipe_file, include_root=self.recipe_folder, cache=self._cache)
         return self._read
 
+    def reread(self) -> None:
+        """Read the recipe from its files again at the next `recipe()`: another window that holds this session may have written them."""
+        self._read = None
+
     def change(self, edit: Edit, *, change_shared: bool = False) -> Change:
         """The change one edit makes, computed and checked, NOT written (to be shown before it is applied)."""
         try:

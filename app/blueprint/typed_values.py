@@ -3,6 +3,7 @@
 The panel is drawn again after many clicks that change nothing in a box ("See why", a button that opens a sub-form, a change elsewhere in the draft). A box that
 is drawn again shows what is in it as long as its saved value is the same; when the saved value changed (Save, Undo, another writer) it shows the saved one.
 A screen forgets boxes when they stop being the same box: another place is chosen, another step is edited, what they were for is done.
+What was typed and is not saved never goes without a word (`drop`, and `shown` when another writer changed the saved value).
 
 # @deps
 # provides: class:TypedValues, function:resend_after_redraw
@@ -21,6 +22,15 @@ from shiny import reactive, ui
 from shiny.types import SilentException
 
 from app.blueprint.form_text import Control
+
+NOT_SAVED = "What you had typed and not saved was not saved."
+
+
+def _same(value: Any) -> Any:
+    """What a box holds and what it was drawn with, in one form (a list the browser sends is a tuple; nothing chosen is "", None or an empty list)."""
+    if isinstance(value, (list, tuple)):
+        return tuple(str(one) for one in value) or ""
+    return "" if value is None else str(value).replace("\r\n", "\n")
 
 
 def resend_after_redraw(panel_class: str) -> Any:
@@ -44,6 +54,8 @@ class TypedValues:
         """The value to draw in the box `box_id` whose saved value is `saved`."""
         held = self._drawn.get(box_id)
         if held is None or held[0] != saved:
+            if held is not None and self._typed(box_id, held[0], saved):
+                self.say_not_saved()          # another writer changed the value under the box
             self._drawn[box_id] = (saved, group)
             self._input[box_id].freeze()          # what the server still holds of an older box of this id is not what this one shows
             return saved
@@ -64,10 +76,29 @@ class TypedValues:
             choices = dict(choices) | {one: one for one in picked if one not in choices and not any(one in held for held in choices.values() if isinstance(held, dict))}
         return dataclasses.replace(control, shown=value, choices=choices)
 
-    def forget(self, *groups: str, keep: Optional[str] = None) -> None:
-        """Forget the boxes of `groups` (every box when no group is named), but not the box `keep`."""
-        for box_id in [b for b, (_saved, group) in self._drawn.items() if (not groups or group in groups) and b != keep]:
+    def _typed(self, box_id: str, *saved: Any) -> bool:
+        """True when the box holds something that is none of the `saved` values."""
+        with reactive.isolate():
+            try:
+                value = self._input[box_id]()
+            except SilentException:
+                return False
+        return _same(value) not in [_same(one) for one in saved]
+
+    def forget(self, *groups: str) -> None:
+        """Forget the boxes of `groups` (every box when no group is named): what was typed in them was saved or given up by the person."""
+        for box_id in [b for b, (_saved, group) in self._drawn.items() if not groups or group in groups]:
             del self._drawn[box_id]
+
+    def drop(self, *groups: str) -> None:
+        """`forget` for a form that goes away by another click or another writer: says so when something typed in it was not saved."""
+        if any(self._typed(box_id, saved) for box_id, (saved, group) in self._drawn.items() if not groups or group in groups):
+            self.say_not_saved()
+        self.forget(*groups)
+
+    @staticmethod
+    def say_not_saved() -> None:
+        ui.notification_show(NOT_SAVED, id="spv-bp-not-saved", type="warning", duration=12)
 
 
 __all__ = ["TypedValues"]
