@@ -1,13 +1,20 @@
-ui_label: "Plot B Genotype Bar"
-description: "Bars count the rows of the joined table for each host animal, coloured by gene family; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more."
+ui_label: "Samples with each gene family, by host"
+description: "Share of the tested samples of each host with at least one reported gene; the text in a tile is samples with / tested samples of the host. Plasmid replicons are not counted. An empty tile means no reported result."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Beginner"}
-from: gene_family_named
+from: family_by_host
 mapping:
   x: host_animal_common
-  fill: gene_name_family
+  y: hit
+  fill: percent
+  label: shown
 layers:
-- name: plotnine_geom_bar
+- name: plotnine_geom_tile
   params: {}
+- name: plotnine_geom_text
+  params: {size: 7, color: black}
+- name: plotnine_scale_fill_gradient
+  params: {low: "#f0f0f0", high: "#4a90d9"}
 - name: plotnine_labs
-  params:
-    title: Resistance Gene Families by Host
+  params: {title: "Samples with each gene family, by host", x: "Host", y: "", fill: "% of samples"}
+- name: plotnine_theme
+  params: {figure_size: [9, 11]}

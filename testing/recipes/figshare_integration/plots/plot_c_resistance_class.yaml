@@ -1,13 +1,20 @@
-ui_label: "Plot C Resistance Class"
-description: "Bars count the rows of the joined table for each resistance class, coloured by host animal; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more."
+ui_label: "Samples with a gene of each class, by host"
+description: "Share of the tested samples of each host with at least one reported gene; the text in a tile is samples with / tested samples of the host. Plasmid replicons are not counted. An empty tile means no reported result."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Beginner"}
-from: gene_family_named
+from: class_by_host
 mapping:
-  x: resistance_class
-  fill: host_animal_common
+  x: host_animal_common
+  y: hit
+  fill: percent
+  label: shown
 layers:
-- name: plotnine_geom_bar
+- name: plotnine_geom_tile
   params: {}
+- name: plotnine_geom_text
+  params: {size: 7, color: black}
+- name: plotnine_scale_fill_gradient
+  params: {low: "#f0f0f0", high: "#4a90d9"}
 - name: plotnine_labs
-  params:
-    title: Resistance Class by Host Animal
+  params: {title: "Samples with a gene of each class, by host", x: "Host", y: "", fill: "% of samples"}
+- name: plotnine_theme
+  params: {figure_size: [9, 7]}

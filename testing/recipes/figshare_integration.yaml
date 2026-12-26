@@ -14,7 +14,7 @@ info:
   - demo
   description: 'Triple-source integration of AMR metadata, phenotypic resistance,
     and genotypic resistance data from Chung (2023). CC-BY 4.0. https://doi.org/10.6084/m9.figshare.21737288.v1'
-  version: '1.0'
+  version: '1.1'
   data_credit:
     data: "Sample information for AMR analysis. (the three tables fg_metadata, fg_phenotypes and fg_genotypes)"
     authors: "Henri Chung"
@@ -32,7 +32,7 @@ entity: {noun: sample, plural: samples, population: metadata_schema}
 data_schemas:
   fg_phenotypes:
     ui_label: "fg phenotypes"
-    description: "One row per sample and antibiotic test (MIC id) with the breakpoint and the predicted phenotype."
+    description: "One row per sample and antibiotic test (MIC id) with the kind of cut-off (breakpoint) and the test result."
     source:
       type: local_tsv
     null_values: []
@@ -71,16 +71,23 @@ metadata_schema:
   tier1: !include 'figshare_integration/wrangling/fg_metadata_wrangling.yaml'
 
 # ── Assembly Data Analysis Recipes ────────────────────────────────────────────────────────
+# Tests and genes are never joined to each other: a sample has many of both, so one joined table would count every test once per gene line.
 joins:
-  figshare_triple_join:
-    ui_label: "figshare triple join"
-    description: '3-way left join: phenotypes (data table first) -> genotypes -> metadata (a left join).
-      Phenotypes expand rows per antibiotic (MIC). Genotypes expand rows per detected
-      gene. The join is intentionally "long" to enable faceted visualisation.'
-    from: [fg_phenotypes, fg_genotypes, metadata_schema]
-    tier1: !include 'figshare_integration/wrangling/figshare_triple_join_steps.yaml'
+  tests_by_sample:
+    ui_label: "tests, one line per test"
+    description: "One line per sample and antibiotic test, with the metadata of the sample. Genes are not joined."
+    from: [fg_phenotypes, metadata_schema]
+    tier1: !include 'figshare_integration/wrangling/tests_by_sample_steps.yaml'
     tier2:
-      gene_family_named: !include 'figshare_integration/wrangling/figshare_triple_join_tier2.yaml'
+      results_per_antibiotic: !include 'figshare_integration/wrangling/results_per_antibiotic_tier2.yaml'
+  genes_by_sample:
+    ui_label: "reported genes, one line per gene line of a sample"
+    description: "One line per gene line of a tested sample, with the metadata of the sample; a tested sample with no gene line keeps one line without a gene. Antibiotic results are not joined."
+    from: [fg_phenotypes, fg_genotypes, metadata_schema]
+    tier1: !include 'figshare_integration/wrangling/genes_by_sample_steps.yaml'
+    tier2:
+      family_by_host: !include 'figshare_integration/wrangling/family_by_host_tier2.yaml'
+      class_by_host: !include 'figshare_integration/wrangling/class_by_host_tier2.yaml'
 
 plot_defaults:
   theme: modif_theme_bw
