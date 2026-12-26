@@ -1706,3 +1706,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **672 (2026-12-26) Plasmid replicons in the figshare figures (question 120, part 2; changes D-1327).** Her answer: A, they leave the figures of resistance families and classes; they may need their own processing and figure, since a replicon means something, for example how easily resistance genes on it can move between bacteria. She asks to check how this is usually done. READING, flagged: a literature check comes to her before a replicon figure is built, including what replicon data can and cannot show.
 
 **673 (2026-12-26) The two kinds of test result (question 120, part 3).** Her answer: A, two panels, never added together. What the code "iq" means was not answered. READING, flagged: the figure keeps "cut-off coded iq" until it is confirmed from a source.
+
+**674 (2026-12-26) "Not interpretable" results (question 120, part 4), and what the figshare recipe is for.** Her answer: A, they stay visible. She does not know what "iq" means: the figshare data are only an example she took to test whether the app can use a large dataset.
