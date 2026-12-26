@@ -120,7 +120,7 @@ def sentences(count, plot, origins_of=None) -> list[Line]:
 
 def _layer_name(layer, count) -> str:
     number = layer.number if layer.number is not None else count.layers.index(layer) + 1
-    return f"{layer.geom.removeprefix('geom_').replace('_', ' ').capitalize()} (layer {number})"
+    return f"{layer.geom.split('_', 1)[-1].replace('_', ' ').capitalize()} (layer {number})"
 
 
 def _rows(n: int) -> str:
