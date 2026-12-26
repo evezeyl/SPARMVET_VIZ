@@ -169,6 +169,7 @@ _CUT_OFF = {
     "geom_dotplot": "a dot plot cuts off the stacks that are higher than its panel, and how high they are is known only in the picture",
     "geom_abline": "the axes are not made for the lines of a geom_abline, so a line of the table can lie outside the panel",
 }
+_NOT_SEEN = 1e-6   # a line shorter than this share of the drawn axis, along x and along y, shows nothing: a hundredth of a pixel on a panel of 10,000
 _NEAR = 0.01   # this near the edge (a share of the axis), a text that points outwards is cut off
 _NOT_BY_GROUP = {"stat_unique", "stat_sum", "stat_summary"}   # they work on a whole panel; every other statistic group by group
 # The steps of plotnine's build, for each layer. The cause of a loss is read from the step at which the value went, so a
@@ -970,7 +971,7 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     partly = []
     if layer.draws in (_PATH, _STEP, _RIBBON, _POLYGON):
         joined = _joined(layer, final, visible, no_place, panels)
-        point = _without_length(layer, final, joined, panels)
+        point = _without_length(layer, final, joined, plot, panels)
         alone, visible = visible & ~joined, visible & joined & ~point
     elif layer.draws == _RASTER:
         taken = _tile_taken(final, plot, panels, visible)
@@ -1086,18 +1087,23 @@ def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dic
     return joined
 
 
-def _without_length(layer: _Layer, final: pd.DataFrame, joined: np.ndarray, panels: np.ndarray) -> np.ndarray:
-    """The values of a line or step whose points are all at one place: it has no length, so nothing of it is seen (a line
-    of equal rows, a trend or quantile line of a group with one value). An area or a polygon is not judged here."""
+def _without_length(layer: _Layer, final: pd.DataFrame, joined: np.ndarray, plot, panels: np.ndarray) -> np.ndarray:
+    """The values of a line or step whose points are all at one place of the page: it has no length, so nothing of it is seen
+    (a line of equal rows, a trend or quantile line of a group with one value). An area or a polygon is not judged here.
+
+    Judged against the part of the axis that is drawn, never against the size of the values: a line over one second of a
+    date-time, or over 1 at 1,700,000,000, fills its axis and is seen."""
     point = np.zeros(len(final), dtype=bool)
     if layer.draws not in (_PATH, _STEP):
         return point
-    places = pd.DataFrame({"panel": panels, "group": final["group"].to_numpy(), "x": pd.to_numeric(final["x"], errors="coerce").to_numpy(dtype=float),
-                           "y": pd.to_numeric(final["y"], errors="coerce").to_numpy(dtype=float)})[joined]
-    for _, line in places.groupby(["panel", "group"], sort=False):
-        spread = line[["x", "y"]].max() - line[["x", "y"]].min()
-        if (spread <= 1e-9 * line[["x", "y"]].abs().max().clip(lower=1)).all():
-            point[line.index] = True
+    for panel in np.unique(panels[joined & ~np.isnan(panels)]):
+        here = np.flatnonzero(joined & (panels == panel))
+        view = plot.layout.panel_params[int(panel) - 1]
+        moved = plot.coordinates.transform(final.iloc[here][["x", "y"]].copy(), view)
+        lines = moved.astype(float).groupby(final["group"].to_numpy()[here], sort=False)
+        spread = lines.transform("max") - lines.transform("min")
+        room = np.array([abs(view.x.range[1] - view.x.range[0]), abs(view.y.range[1] - view.y.range[0])])
+        point[here] = (spread[["x", "y"]].to_numpy() <= _NOT_SEEN * room).all(axis=1)
     return point
 
 

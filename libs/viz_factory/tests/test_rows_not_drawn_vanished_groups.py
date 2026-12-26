@@ -6,8 +6,10 @@
 
 Group `b` is drawn red, group `a` black: the picture is the witness that nothing of `b` is in it, the count must say so.
 """
-import pytest
+import datetime
+
 import polars as pl
+import pytest
 from plot_rows_cases import layer, make, picture, read_count
 
 from viz_factory import rows_not_drawn as counting
@@ -54,3 +56,32 @@ def test_a_group_of_which_nothing_is_seen_is_counted_with_its_reason(mapping, na
 def test_equal_rows_beside_another_value_are_drawn(name):
     found, red = counted(XY, layer(name, size=2), ONE + ONE + [("b", 5.0, 3.0)])
     assert red > 0 and read_count(found) == {}
+
+
+# A line that is short beside the size of its values and long on its axis: it is seen, so it is not counted (review of 2026-12-26).
+_DAY = datetime.datetime(2026, 3, 1, 12, 0, 0)
+FLAT = [7.0] * 10        # the other axis holds one value: a line that is called too short on one axis is called lost
+SEEN = {
+    "x about 1.7e9 with a spread of 1": ([1.7e9 + 0.1 * i for i in range(10)], FLAT),
+    "y about 1e10 with a spread of 1": (FLAT, [1e10 + 0.1 * i for i in range(10)]),
+    "a date-time x that spans one second": ([_DAY + datetime.timedelta(milliseconds=111 * i) for i in range(10)], FLAT),
+}
+
+
+@pytest.mark.parametrize("name", sorted(SEEN))
+@pytest.mark.parametrize("geom", ["geom_line", "geom_step"])
+def test_a_line_that_is_seen_is_not_counted_however_large_its_values_are(name, geom):
+    x, y = SEEN[name]
+    plot = make(pl.DataFrame({"x": x, "y": y}), XY, layer(geom, size=2, color="#ff0000"))
+    count = counting.rows_not_drawn(plot)
+    assert count.known and read_count(count.layers[0]) == {}, count
+    pixels = picture(make(pl.DataFrame({"x": x, "y": y}), XY, layer(geom, size=2, color="#ff0000"))).astype(int)
+    assert int(((pixels[..., 0] > 200) & (pixels[..., 0] - pixels[..., 1] > 40)).sum()) > 100, "the picture holds the line"
+
+
+def test_equal_points_far_from_zero_are_still_counted():
+    found, red = counted(XY, layer("geom_line", size=2), [("b", 4.0, 7.0)] * 3)
+    assert red == 0 and read_count(found) == {(counting.ONE_VALUE, ()): [7, 8, 9]}
+    table = pl.DataFrame({"x": [1.7e9] * 3, "y": [1e10] * 3})
+    count = counting.rows_not_drawn(make(table, XY, layer("geom_line", size=2)))
+    assert read_count(count.layers[0]) == {(counting.ONE_VALUE, ()): [0, 1, 2]}, count
