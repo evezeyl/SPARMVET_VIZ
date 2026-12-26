@@ -133,3 +133,13 @@ def test_a_formula_beyond_the_limits_of_the_recipe_check_is_searched_as_plain_te
 
     monkeypatch.setattr(ast, "unparse", lambda node: pytest.fail("a formula this long is not taken apart"))
     assert [f.node for f in old_words([recipe(90)], recipe(95))] == ["T1:hits", "P:p"]
+
+
+def test_a_heading_and_a_sentence_of_a_step_are_read():
+    """Item 579: the words of a group of steps can name an old value too."""
+    def with_texts(limit):
+        recipe = _recipe(limit)
+        recipe["data_schemas"]["hits"]["tier1"]["steps"][0].update(ui_label="Above 90 only", description="A hit needs 90 identity.", comment="")
+        return recipe
+    found = [(f.field, f.word) for f in old_words([with_texts(90)], with_texts(95), "") if f.node == "T1:hits"]
+    assert found == [("step 1, ui_label", "90"), ("step 1, description", "90")]

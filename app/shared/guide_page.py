@@ -87,13 +87,31 @@ def guide_text_html(text: str, *, mark: Optional[Tuple[int, str]] = None) -> str
     return plain_markdown_html(text, mark=mark)
 
 
+def _step_lists(place) -> list:
+    """The numbered steps of one place; where the recipe writes headings (item 579), one list for each group under its heading and sentence, the numbers running on."""
+    def items(steps):
+        return [ui.tags.li(words, ui.div(f"Why this step: {comment}", class_="spv-guide-muted") if comment else None) for words, comment in steps]
+    if not place.steps:
+        return []
+    if not place.groups:
+        return [ui.tags.ol(*items(place.steps))]
+    out = []
+    for group in place.groups:
+        if group.heading:
+            out.append(ui.tags.h5(group.heading, class_="spv-guide-step-heading"))
+            if group.sentence:
+                out.append(ui.p(group.sentence))
+        out.append(ui.tags.ol(*items(place.steps[group.start:group.end]), start=str(group.start + 1)))
+    return out
+
+
 def _place_ui(place):
     reads = f"reads {', '.join(place.reads)}" if place.reads else ""
     return ui.tags.li(
         ui.tags.span(place.title, class_="spv-guide-place"),
         ui.tags.span(f" ({'figure, ' if place.is_plot else ''}{reads})" if reads else "", class_="spv-guide-muted"),
         ui.div(f"Why: {place.why}") if place.why else None,
-        ui.tags.ol(*[ui.tags.li(words, ui.div(f"Why this step: {comment}", class_="spv-guide-muted") if comment else None) for words, comment in place.steps]) if place.steps else None)
+        *_step_lists(place))
 
 
 def _newer_ui(newer: NewerGuide):

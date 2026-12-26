@@ -99,7 +99,7 @@ def test_a_column_of_a_place_is_listed_with_the_line_of_the_tree_it_opens(model)
 # The one exception to the guard below. It is for the WORDS of a step, never for a judgement: the right panel of Audit mode says "Makes x" or "Changes x",
 # which needs the column names before the step, and `RecipeUses.step_facts` is where they are told. The two tests after the guard hold what it rests on.
 _WORDS_ONLY = ("app/modules/audit_tiers.py", "recipe_uses")
-_LINE_MAKERS = {"recipe_lines", "file_audit_lines", "_facts_of"}      # the functions of audit_tiers that reach those names
+_LINE_MAKERS = {"recipe_lines", "recipe_groups", "file_audit_lines", "_facts_of"}      # the functions of audit_tiers that reach those names
 
 
 def test_home_does_not_read_these_lists():
@@ -151,7 +151,9 @@ def test_no_function_that_judges_takes_the_lines_made_with_those_names():
         visit(ast.parse(path.read_text(encoding="utf-8")), "", relative)
     assert users == {("app/modules/audit_tiers.py", "recipe_lines", "_facts_of"), ("app/modules/audit_tiers.py", "file_audit_lines", "_facts_of"),
                      ("app/handlers/audit_stack.py", "import", "recipe_lines"), ("app/handlers/audit_stack.py", "import", "file_audit_lines"),
-                     ("app/handlers/audit_stack.py", "_tier_boxes", "recipe_lines"), ("app/handlers/audit_stack.py", "_tier_boxes", "file_audit_lines")}
+                     ("app/handlers/audit_stack.py", "_tier_boxes", "recipe_lines"), ("app/handlers/audit_stack.py", "_tier_boxes", "file_audit_lines"),
+                     ("app/modules/audit_tiers.py", "recipe_groups", "recipe_lines"), ("app/modules/recipe_steps_block.py", "import", "recipe_groups"),     # the block of the same panel, drawing only
+                     ("app/modules/recipe_steps_block.py", "recipe_steps_block", "recipe_groups")}
 
 
 def test_each_earlier_state_is_read_once(model, monkeypatch):

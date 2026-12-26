@@ -203,6 +203,8 @@ named_places:
 step_keys:
   action: {kind: choice, choices_from: place.actions, help: "The action of the step; only the actions the check accepts at this place are offered"}
   comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+  ui_label: {kind: text, help: "A heading for this step and the steps below it, up to the next heading; the reader sees it; it changes no result"}
+  description: {kind: long_text, help: "One or two sentences under the heading, for the reader (needs a heading); it changes no result"}
 
 # The kinds of a key in the `keys:` blocks: what a form shows for it. The value of a key is judged by the checker, not by the kind.
 key_kinds:

@@ -15,7 +15,7 @@ from __future__ import annotations
 # consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, plots_below), libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for), libs/utils/src/utils/place_names.py (place_namer)
 # consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 # consumes: app/modules/report_theme.py (REPORT_THEME, REPORT_THEME_NAME: the theme of report.qmd with no web font)
-# consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
+# consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/step_text_check.py (the changed headings and sentences told before an export, item 649), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text), .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/export_specification.md, .claude/design/reproducible_export_design.md
@@ -68,6 +68,8 @@ from app.modules.import_switch import import_allowed
 from app.modules import recipe_guide_view
 from app.modules.recipe_copy import recipe_run_words
 from app.modules.trial_guard import trial_steps_refusal
+from app.modules.step_text_check import (NOT_KEPT, add_state, can_keep, changed_lines, read_record, rebuild_tables, record_path, stop_text, texts_hash, texts_of,
+                                         unknown_text)
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
@@ -839,6 +841,55 @@ def define_export_server(input, output, session, *,
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
     _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
+    _told_texts = {"at": None, "n": 0}          # item 649: the headings and sentences this page was told about (record path, their hash) and the number of that notice
+
+    def _texts_of_recipe(recipe_id: str):
+        """(the recipe as it is on disk for this view, its headings and sentences): what an export carries."""
+        raw = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id)).raw
+        return raw, texts_of(raw)
+
+    def _changed_texts_stop(recipe_id: str, export_keys, told) -> tuple:
+        """(the words that say the export is not made, or None; what to record when it is made). A heading or a sentence that was not checked is told first, and the tables are built
+        again (item 649, D-2063). Checked is per recipe, not per session: a changed text reaches a page with a new session.
+
+        The next press exports only when the page says it has SHOWN the notice (`export_notice_seen` = its number, export_ready.js). A press that was made before that, such as the
+        second of a double click, waits in the queue while the tables are built: it gets the notice again, never the export. No waiting time is used."""
+        raw, now = _texts_of_recipe(recipe_id)
+        path = record_path(bootloader.get_app_folder("logs"), recipe_id)
+        states = read_record(path)
+        if states and texts_hash(now) in {state["hash"] for state in states}:
+            return None, (path, now)
+        if states is None and (not now or can_keep(path)):      # the first export of this recipe: nothing to compare with
+            return None, (path, now)
+        stamp = (str(path), texts_hash(now))
+        with reactive.isolate():
+            seen = safe_input(input, "export_notice_seen", 0)
+        if _told_texts["at"] == stamp and seen == _told_texts["n"]:
+            return None, (path, now)
+        graph = build_graph(raw)
+        namer = place_namer(raw, graph)
+
+        def place_name(place):
+            return namer(place) if graph.has_node(place) else place.split(":", 1)[-1]
+
+        if _told_texts["at"] != stamp:
+            rebuild_tables(orchestrator, recipe_id, bootloader.get_app_folder("tables"), export_keys, graph, told)
+            _told_texts.update(at=stamp, n=_told_texts["n"] + 1)
+        if states:
+            return stop_text(changed_lines(states[-1]["steps"], now, place_name)), None
+        why = "The record of the words you checked cannot be read." if states == [] else NOT_KEPT
+        return unknown_text(now, why, place_name), None
+
+    def _keep_checked_texts(path, texts) -> None:
+        """The texts of the export that is made are checked from now on. An export is never lost because they cannot be kept: that is said, and they are asked about again."""
+        if not texts and not can_keep(path):      # no heading anywhere: nothing to tell the user about
+            return
+        try:
+            add_state(path, texts)
+        except OSError:
+            logging.getLogger(__name__).warning("The checked texts could not be recorded in %s", path, exc_info=True)
+            with reactive.isolate():
+                _notify(NOT_KEPT, type="warning", duration=None)
 
     def _session_key() -> str:
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
@@ -1238,6 +1289,15 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify(_session_refusal, type="error", duration=None)
             yield blocked_export_zip(_session_refusal)
+            return
+
+        # Item 649: a changed heading or sentence stops this press (after the refusals above, before anything of the bundle is made)
+        _texts_stop, _texts_checked_at_export = _changed_texts_stop(data_analysis_recipe_id, export_keys, _on_build_change)
+        if _texts_stop is not None:
+            with reactive.isolate():
+                _notify(_texts_stop, type="warning", duration=None)
+            await session.send_custom_message("export_texts_notice", {"n": _told_texts["n"]})      # after the notice, in the same order: the page has shown it when it answers
+            yield blocked_export_zip(_texts_stop)
             return
 
         # The audit copy (D-1456, D-1469): made once from the committed place nodes, as HOME makes it; the audit steps are applied to the plots whatever the mode on screen is.
@@ -2340,6 +2400,8 @@ def define_export_server(input, output, session, *,
         if _build_refusal is not None:
             yield _build_refusal
             return
+
+        _keep_checked_texts(*_texts_checked_at_export)      # the texts in this bundle are now the checked ones (item 649)
 
         # The bundle is handed over: now the notices of its build are shown (D-0050).
         with reactive.isolate():
