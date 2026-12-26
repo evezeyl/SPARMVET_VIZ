@@ -36,6 +36,16 @@ This page is the architecture reference: how the screen is built and why. For th
 
 **Tiers.** A plot holds no steps: BLUEPRINT writes the data steps in the table, in `tier1` or in a named place of `tier2` or `tier3`, and the plot names that place in `from:`. Steps that only one plot needs go in a named place that only that plot reads. When all the plots descend from the same node and nothing else depends on it, write the steps once, in the table of that common level. When plots share some steps and each also needs steps of its own, give each plot its own named T3, write the shared steps again in each, and say in `why:` that they are repeated and for what reason. HOME's audit steps are HOME's and are not written here.
 
+**Writing with the forms.** The right panel shows the keys of the chosen part with one Save: a box you leave as it is writes nothing, a box you empty takes its key away, and Undo takes back one Save. Below them:
+
+- a **table**: how its file is read, and what an added line means (`completion`);
+- its **fields**: "All keys" on a field, and "Add a field" (you choose the type; the app does not guess it);
+- a **join**: the tables it reads (`from`, in the order you choose them) and the display names of its columns;
+- a **plot**: which column is drawn by what (`mapping`), and the layers, which you add, order, remove and give arguments;
+- **Info card**, **Entity** and **Plot defaults** are offered also when the recipe does not have them yet.
+
+The forms do not yet write every key (for example `palette`, `guides` or `filters` of a plot, and the submission keys of a Gallery example); write those in the Recipe text tab.
+
 **The columns a step offers.** A step's column boxes offer the columns of the table before that step; you can also type one. "(not a column here)" means the app knows every column and this is none; "(the app cannot know this column)" means the columns come from the data or a step the app cannot follow.
 
 **What HOME would say.** "See why" runs HOME's check and then, as HOME does when it opens a recipe, builds every table and draws every plot once. It takes some seconds. A plot that cannot be drawn is listed; HOME still opens the recipe.

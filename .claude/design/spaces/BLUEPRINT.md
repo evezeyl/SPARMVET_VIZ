@@ -331,6 +331,20 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 | `renamed`, `old_shapes`, `removed`, `renamed_types`, `type_suggestions` | (data) | not forms: the check's messages for an imported old recipe show them with the rewrite tool; BLUEPRINT does not migrate a recipe itself (no shim) |
 | `gallery` | `axes`, `terms`, `display`, `companion_files`, `required_info` | taxonomy choices; the Gallery check |
 
+**Built 2026-12-26 (item 464, D-1878; words PROVISIONAL).** The right panel holds, under the single keys of the chosen part (one Save, one change), groups of boxes with a Save each:
+
+| Chosen part | Groups |
+|---|---|
+| Table | how the file is read (`source.type`); what an added line means (`completion`, data tables and metadata); the engine of tier 1 |
+| Fields | "All keys" of a field opens every key it may hold (a key of another type is offered only when the field holds it); "Add a field" (name and type, the type is not guessed) |
+| Join | `from` (chosen tables, in the order chosen); display names of columns (`labels`); the engine of tier 1 |
+| Plot | the mapping (aesthetic and column); the layers (add, up, down, remove; "Arguments" opens the boxes of the component); the Gallery axes of a recipe that is a Gallery example |
+| Info card, Entity, Plot defaults | offered also when the recipe does not have them; the first value written makes the section. Plot defaults has the layers too |
+
+Rules of these boxes: a box left as it is writes nothing; a box emptied takes its key away (never writes false); one Save is one change that Undo takes back; the recipe text keeps its comments and order. A column list offers only what a step makes or a table declares, never a name that a step only reads. The joined table of a join step is chosen from the tables of the recipe. A recipe counts as a Gallery example for the axes when a plot already has `taxonomy` or `info` holds `submission_date` or `source_url` (the builder's reading, to be decided).
+
+No form yet (edit the recipe text): `info.submission_date` and `info.source_url`, so a new Gallery example and its axes cannot be made by the forms; `facet_by` of a plot when it is not written in the mapping, `palette`, `labels`, `guides`, `filters` of a plot (section 2.3); an empty list written as `[]` in a key of a field. Proof: `app/tests/test_blueprint_rebuild_from_forms.py` writes a shipped Gallery table and plot again through the form objects and compares the two.
+
 ### 2.3 What is missing so that BLUEPRINT adds no rule of its own (verified unless marked)
 
 1. **No kind and no description per key in `recipe_spec.yaml`.** The file lists only required and optional keys per element. The kind (text, yes/no, list of texts, mapping, choice), the allowed values and the help line of each key are only in the prose of `recipe_format_spec.md` section 7. A form that knew them from that prose would hold rules of its own. **DECIDED D-1140 (i):** a `keys:` block per element, for example `strip: {kind: bool, help: "strip whitespace of text before the missing-value words are applied"}`, `type: {kind: choice, choices_from: polars_text_types}`, `from: {kind: choice, choices_from: recipe.places}`. A named source (`choices_from`) is given by the caller as data, like the checker's catalogues. The checker can read the same block for its type checks (one source). No `format_version` bump, **DECIDED D-1140 (iii)**, on the condition below. Why the condition: the header of the file says a key, a requirement or the engine names change it; a `keys:` block adds no key to a recipe, but if the checker reads it and becomes stricter than today, the meaning changes. The condition: every shipped and retest recipe gives the identical check result before and after (a test in S11).
