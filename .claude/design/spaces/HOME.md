@@ -478,6 +478,8 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **Removing a step** (D-0780, D-0790, D-0817, D-0684; built). The bin removes the step at that place only; the other places keep it until the user removes it there. No reason is asked. The session is saved, the audit log records the removal, and the notice names where the step is still written.
 
+**The audit log comes first** (item 577; built, words PROVISIONAL). "Confirm and add", the bin and the seed pin of Reshuffle write their line in the audit log first and change the result only when the line is on the disk. When it cannot be written a box "Waiting for the audit log" says why, with "Try again" and "Cancel"; the trial, the reason and the chosen places stay, also after Cancel. A step that fails after its line was written gets a second line "STEP NOT ADDED" (the log is only added to).
+
 **Exploration.** The panel is empty there (D-0383), except for the guide of the recipe when the user opened it (section 3, D-1655). The Pending badge and Apply no longer exist (D-0377, D-0672).
 
 **Seen elsewhere:** a step written at a table no plot reads is listed on every plot with "No plot is built from there, so no figure changes. ..." (D-0627).

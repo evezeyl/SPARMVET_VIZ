@@ -3,7 +3,7 @@
 
 # @deps
 # provides: class:LogWait, constant:TRY_ID, constant:CANCEL_ID
-# consumed_by: app/handlers/log_wait_handlers.py, app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py
+# consumed_by: app/src/server.py, app/handlers/log_wait_handlers.py, app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py
 # @end_deps
 """
 from __future__ import annotations

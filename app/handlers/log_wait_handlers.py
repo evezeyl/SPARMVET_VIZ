@@ -3,7 +3,7 @@
 # @deps
 # provides: function:define_log_wait_server
 # consumes: app/modules/log_wait.py
-# consumed_by: app/handlers/home_theater.py
+# consumed_by: app/src/server.py
 # @end_deps
 """
 from __future__ import annotations

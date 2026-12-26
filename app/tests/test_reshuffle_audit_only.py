@@ -92,14 +92,27 @@ def test_a_stored_pin_is_neither_applied_nor_announced_in_exploration(tmp_path, 
         assert "plot_reshuffle_btn_p_jitter" not in str(audit.outputs["plot_reshuffle_p_jitter"]()), "already pinned: not offered again"
 
 
+def pinned_after_click(tmp_path, monkeypatch, mode, session):
+    h = home(tmp_path, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table", session=session), session_id=session)
+    with reactive.isolate():
+        h.effects["_handle_reshuffle"]()
+        overrides = h.home_state.get().get("plot_overrides", {})
+    return "random_state" in overrides.get("subtab_p_table", {})
+
+
+def test_a_pin_whose_line_cannot_be_written_in_the_log_is_not_made_and_the_app_asks(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr("shiny.ui.modal_show", lambda m: asked.append(m))
+    assert pinned_after_click(tmp_path, monkeypatch, "audit", session="") is False, "a view with no session has no log (item 577)"
+    assert asked
+
+
 def test_the_click_pins_nothing_in_exploration_and_pins_in_audit_mode(tmp_path, monkeypatch):
     # the first plot of the recipe is p_table: its Reshuffle handler is the one captured by name
     for mode, pinned in (("exploration", False), ("audit", True)):
-        h = home(tmp_path / mode, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table"))
-        with reactive.isolate():
-            h.effects["_handle_reshuffle"]()
-            overrides = h.home_state.get().get("plot_overrides", {})
-        assert (("subtab_p_table" in overrides) and "random_state" in overrides["subtab_p_table"]) is pinned, mode
+        assert pinned_after_click(tmp_path / mode, monkeypatch, mode, session="s_pin") is pinned, mode
+    logs = list(tmp_path.rglob("s_pin.audit_log.jsonl"))
+    assert len(logs) == 1 and logs[0].read_text(encoding="utf-8").count('"step_added"') == 1, "the line of the one pin, written in Audit mode only"
 
 
 @pytest.mark.parametrize("recipe, session", [("another_recipe", ""), ("tiny", "another_session")])

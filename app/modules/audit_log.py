@@ -60,7 +60,6 @@ NOT_RECORDED = "not recorded"
 WHO_NOTE = "typed in the app, not checked"
 SEED_STEP = "reshuffle_seed"          # the `action` of the records of a pinned seed (Reshuffle): an audit step that changes the picture and no row
 NOT_ADDED = "not added"               # the `not_done` field of a `step_removed` record: the line of a step is written first (item 577), and the step then failed
-NOT_REMOVED = "not removed"
 MARK_WORDS = "user verified - marked"                      # D-0681
 # PROVISIONAL limits (bytes) of the size warning (D-0689: the numbers are not decided; named here so that they change in one place). Nothing is blocked or cut at any of them.
 LIMITS = {"record_notice": 1_000_000, "record_strong": 10_000_000, "log_notice": 10_000_000, "log_strong": 50_000_000}

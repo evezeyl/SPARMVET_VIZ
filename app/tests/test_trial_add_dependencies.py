@@ -457,7 +457,7 @@ def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and
     assert [r["place_number"] for r in log.read() if r["event"] == L.EVENT_ADDED] == [[1, 3], [2, 3]], "one record for each place, in the order written"
 
 
-def test_a_log_that_cannot_be_written_is_told_and_the_step_is_still_added(monkeypatch, tmp_path):
+def test_a_log_that_cannot_be_written_is_told_and_no_step_is_added(monkeypatch, tmp_path):
     blocked = tmp_path / "a_file"
     blocked.write_text("x")                                                  # the app folder cannot be made under a file
     w = _setup(monkeypatch, user_data=blocked)
@@ -466,5 +466,5 @@ def test_a_log_that_cannot_be_written_is_told_and_the_step_is_still_added(monkey
     w.live.set("trial_reason_0", "r")
     _flush()
     _click(w, 0, 0)
-    assert [n["place"] for n in _nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1, "D-0581: nothing blocks"
+    assert _nodes(w) == [] and w.saved == [] and w.modals, "item 577: no line, no step; the app asks"
     assert any("The audit log could not be written" in n for n in w.notes)
