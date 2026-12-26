@@ -1716,3 +1716,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **677 (2026-12-26) Colours tied to category names (question 102, part 4).** Her answer, an addition to 676: a colour is tied to a category name only when that has a defined purpose and is absolutely necessary. The rest of item 676 as understood is confirmed.
 
 **678 (2026-12-26) The guide in BLUEPRINT goes out of date (question 112).** Her answer: A, a button "Read the guide again". A good way of working with the guide is still needed; how the guide will work is not settled and is hard to judge without trying it herself. READING, flagged: the button is built; the way of working with the guide is provisional until she has tried it in the app.
+
+**679 (2026-12-26) Where "Start a new session" stands (question 116).** Her answer: A, the button is also in the Session panel while a session is open.
