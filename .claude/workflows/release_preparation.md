@@ -81,7 +81,8 @@ Before the first release, once, by someone with admin rights there:
 - [ ] [hand] Run the build workflow by hand on the institute's repository (it publishes nothing) and see it green.
 - [ ] [hand] Actions settings: which actions are allowed, and whether a job may get `packages: write`.
 - [ ] [hand] Secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, if the workflow is to publish to Docker Hub.
-- [ ] [hand] The image would be `ghcr.io/norwegianveterinaryinstitute/sparmvet-demo`: the organisation must allow a public package, and the pages that name `ghcr.io/evezeyl/...` or the fork (the container guide, the app's online documentation link, the Dockerfile label) are decided and corrected.
+- [ ] [hand] The image would be `ghcr.io/norwegianveterinaryinstitute/sparmvet-demo`: the organisation must allow a public package, and the pages that name `ghcr.io/evezeyl/...` or the fork (the container guide, the Dockerfile labels) are decided and corrected.
+- [ ] [hand] The online documentation address `https://evezeyl.github.io/SPARMVET_VIZ/` (no longer updated) is changed only after the maintainer's yes (open question 134). Then make it ONE constant and use it in all places: `app/handlers/home_theater.py` (`_DOCS_ONLINE_URL`), `app/modules/name_budget.py`, `app/shared/file_check.py`, `assets/scripts/smoke_release_image.py`, and what expects it: `app/tests/test_docs_links.py` and the texts in `app/tests/golden/`. Search for the address again before.
 - [ ] [hand] Pages is on with source "GitHub Actions"; after the push to its `main`, the site is read.
 - [ ] [hand] Protection of its `main` and of `release-*` tags.
 

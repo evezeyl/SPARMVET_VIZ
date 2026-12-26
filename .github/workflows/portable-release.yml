@@ -14,7 +14,7 @@
 # rendered by the Quarto INSIDE the release (the Windows zip holds the Windows Quarto, the Linux zip the Linux one; the uv way fetches the one of its runner at the first start;
 # a decoy `quarto` put first on the PATH of the app must never run, so the Quarto of the runner cannot be the one that rendered).
 #
-# A fourth job, publish-image, runs ONLY when a tag "release-..." is pushed, and only after the zips and the image have passed their smoke tests. It builds the
+# A fourth job, publish-image, runs ONLY when a tag "release-..." is pushed to the institute's repository, and only after the zips and the image have passed their smoke tests. It builds the
 # image once, smoke-tests those same bytes, and pushes them to ghcr.io/<owner>/sparmvet-demo (with the token of the job) and, when the repository secrets
 # DOCKERHUB_USERNAME and DOCKERHUB_TOKEN exist, to Docker Hub as <DOCKERHUB_USERNAME>/sparmvet-demo (evezeyl). linux/amd64 only. What the owner sets up once: docs/deployment/release_howto.qmd, section 7.
 #
@@ -189,7 +189,7 @@ jobs:
 
   # Only on a pushed tag release-*, and only when the zips and the image above passed. Builds the image once, smoke-tests those same bytes, then pushes them.
   publish-image:
-    if: startsWith(github.ref, 'refs/tags/release-')
+    if: startsWith(github.ref, 'refs/tags/release-') && github.repository == 'NorwegianVeterinaryInstitute/SPARMVET_VIZ'
     needs: [build-and-smoke-test, container-image]
     runs-on: ubuntu-latest
     timeout-minutes: 90
