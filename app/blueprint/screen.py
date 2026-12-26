@@ -36,7 +36,7 @@ from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
-from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
+from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_panels import FormPanels
@@ -1157,9 +1157,31 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         """A click on a BLUEPRINT line of BLUEPRINT's Alerts panel opens the place that fixes it: the same `pick` as a tree click (D-1407). A key the tree no longer has (the line is older than the
         draft) changes nothing."""
         m = model.get()
-        key = str(input.alert_pick())
-        if m is not None and key and m.selection(key) is not None:
-            pick(key)
+        key, _, step = str(input.alert_pick()).partition(STEP_MARK)
+        if m is None or not key or m.selection(key) is None:
+            return
+        pick(key)
+        if step:
+            open_step(m, int(step))
+
+    def open_step(m: ScreenModel, index: int) -> None:
+        """Open the form of step `index` of the place chosen, where its problem is shown at its box; a step whose action is not offered here has no form (it is shown in the list), and a
+        form already open on that step keeps what is typed in it."""
+        with reactive.isolate():
+            sel = sel_of(m)
+            if sel is None or sel.kind != "tier":
+                return
+            steps = m.steps(sel)
+            if not 0 <= index < len(steps) or steps[index].get("action") not in m.actions_here(sel):
+                return
+            held = editing.get()
+            if held is not None and held.key == sel.key and held.index == index:
+                return
+        typed.drop("step", "comment")
+        adding.set(False)
+        chosen_action.set(str(steps[index]["action"]))
+        editing.set(Held.of(sel.key, steps, index))
+        changed()
 
     guide_tab.mount(input, output, session, current=current, rev=rev, bring=bring)      # the tab "Guide" and the ways to it (item 634)
 
