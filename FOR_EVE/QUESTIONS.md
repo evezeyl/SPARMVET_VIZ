@@ -1662,3 +1662,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **650 (2026-12-26) Names of the samples a removal takes away (question 113, part 1).** Her answer: the names appear in the audit steps (so that they can be verified), in the report and in the audit log, but not in the figure, so that the figure can be exported ready for publication. READING, flagged: A with the names added to the report; the exported picture holds none of these lines (as item 533); the line under the figure on screen gives numbers only; in the report the names stand with the audit steps; the exported files keep them.
 
 **651 (2026-12-26) A hint when removed lines had no value in the column (question 113, part 2).** Her answer: A, while trying, the app says how many removed lines had no value and how to keep them.
+
+**652 (2026-12-26) Samples that stay but lose some lines (question 113, part 3).** Her answer: A, one line with their number each time.
