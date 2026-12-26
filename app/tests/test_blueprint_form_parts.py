@@ -154,6 +154,19 @@ def test_the_sections_info_entity_and_plot_defaults_are_made_by_the_first_value(
         assert model.raw()[section] == {key: int(typed) if typed.isdigit() else typed}
 
 
+def test_the_two_keys_of_a_gallery_example_have_a_box_on_the_info_card(model):
+    part = model.keys_part(model.selection("info"))
+    rows = {row.name: row for row in part.rows}
+    for name in ("submission_date", "source_url"):
+        assert rows[name].control is not None and rows[name].help.startswith("Only for a Gallery example"), rows[name]
+    assert not model.is_gallery_recipe(model.raw())                                  # an empty box writes nothing
+    assert model.save_part(part, _got(part)) == Done("Nothing changed.")
+    model.save_part(part, _got(part, submission_date="2026-12-26", source_url="https://example.org/m"))
+    info = model.raw()["info"]
+    assert info["submission_date"] == "2026-12-26" and info["source_url"] == "https://example.org/m"
+    assert model.is_gallery_recipe(model.raw())
+
+
 # -- a join ------------------------------------------------------------------------------------------------------------------------------------------------------
 def test_the_from_of_a_join_keeps_the_order_chosen_and_labels_are_added_and_removed(model):
     sel = _sel(model, "join")
