@@ -361,7 +361,7 @@ def test_the_entry_keys_and_the_content_keys_split_the_keys_the_checker_accepts(
     plot = spec()["elements"]["plot"]
     assert set(entry) | set(content) == set(plot["required"]) | set(plot["optional"])
     assert not set(entry) & set(content)
-    assert set(entry) == {"plot_engine", "ui_label", "description", "why", "comment", "taxonomy", "from"}
+    assert set(entry) == {"plot_engine", "ui_label", "description", "figure_caption", "figure_remarks", "why", "comment", "taxonomy", "from"}      # the texts beside the picture: D-1961 to D-1963
     assert {"mapping", "layers", "theme", "palette", "facet_by", "labels", "guides", "filters"} == set(content)
 
 

@@ -82,6 +82,7 @@ sparmvet/
     1_test_data_ST22_dummy/      # the files that recipe includes (same name as the recipe)
     figshare_integration.yaml
     figshare_integration.data.yaml
+    figshare_integration_readme.md   # its guide
     figshare_integration/
     cgmlst_hamming.yaml
     cgmlst_hamming_readme.md     # its guide

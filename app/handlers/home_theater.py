@@ -64,7 +64,7 @@ from shiny import reactive, render, ui
 from shiny.session import session_context
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
-from app.shared.drawing_note import announce_drawing, rows_of
+from app.shared.drawing_note import announce_drawing
 from app.modules import frame_widths
 from app.modules.panel_of_space import panel_of_space
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
@@ -79,7 +79,7 @@ from app.modules.figure_notes import facts_block, figure_audit_line, figure_note
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from app.shared.plot_rows_line import place_origins, plot_lines
 from viz_factory.checked_plot import plot_warnings
-from app.shared.build import inputs_changed_during_build_notice
+from app.shared.build import inputs_changed_during_build_notice, rows_of
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
