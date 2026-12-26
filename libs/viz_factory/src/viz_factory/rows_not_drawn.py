@@ -4,7 +4,7 @@
 # @deps
 # provides: function:rows_not_drawn, function:nothing_can_be_lost, class:PlotCount, class:LayerCount, class:Loss, class:MarksLost
 # consumes: plotnine, pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py
-# consumed_by: libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
+# consumed_by: libs/viz_factory/tests/test_rows_not_drawn_vanished_groups.py, libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513)
 # @end_deps
 
@@ -59,7 +59,7 @@ AXIS = "axis_cannot_show"        # the transformation of the axis has no place f
 LIMITS = "outside_limits"        # the author wrote limits and the value is outside them
 NOT_IN_SCALE = "not_in_scale"    # a shape, size or similar scale gives nothing for the value
 OUTSIDE_BINS = "outside_bins"    # the author wrote `breaks` or `clip` and the statistic leaves the value out
-ONE_VALUE = "one_value_in_group"  # the statistic gives no shape for a group with one value
+ONE_VALUE = "one_value_in_group"  # no shape for a group with one value: the statistic gives none, or its line has no length
 EMPTY_PANEL = "empty_panel"      # the panel has no finite range: nothing in it is drawn
 ALONE = "alone_between_gaps"     # the value is there, but a line needs two neighbours
 OTHER = "other"                  # lost, and none of the causes above is proven
@@ -169,6 +169,7 @@ _CUT_OFF = {
     "geom_dotplot": "a dot plot cuts off the stacks that are higher than its panel, and how high they are is known only in the picture",
     "geom_abline": "the axes are not made for the lines of a geom_abline, so a line of the table can lie outside the panel",
 }
+_NOT_SEEN = 1e-6   # a line shorter than this share of the drawn axis, along x and along y, shows nothing: a hundredth of a pixel on a panel of 10,000
 _NEAR = 0.01   # this near the edge (a share of the axis), a text that points outwards is cut off
 _NOT_BY_GROUP = {"stat_unique", "stat_sum", "stat_summary"}   # they work on a whole panel; every other statistic group by group
 # The steps of plotnine's build, for each layer. The cause of a loss is read from the step at which the value went, so a
@@ -704,7 +705,8 @@ def _group(layer: _Layer, compute_group, data: pd.DataFrame, scales):
         order = np.argsort(data["sample"].to_numpy(), kind="stable") if layer.stat == "stat_qq" else np.arange(len(data))
         if len(data) != len(of_group):
             raise _CannotCount(f"the rows of a group of {layer.stat} could not be followed")
-    few = len(of_group) < 2
+    # one row, or one value only of a position (a trend line needs two x, a two-dimensional density two of each)
+    few = len(of_group) < 2 or any(data[axis].nunique() == 1 for axis in ("x", "y") if axis in data)
     bins_of_rows = _bins_of_rows(layer.lay.stat, compute_group, data, scales) if "weight" in data else None
     result = compute_group(data, scales)
     if not len(result):
@@ -964,11 +966,13 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
         no_width = no_width & ~_paints(final["fill"])   # its box is still seen when it is filled
     visible = has_place & ~in_empty & ~no_panel & ~flat & ~no_width
     alone = np.zeros(len(final), dtype=bool)
+    point = np.zeros(len(final), dtype=bool)
     taken = np.zeros(len(final), dtype=bool)
     partly = []
     if layer.draws in (_PATH, _STEP, _RIBBON, _POLYGON):
         joined = _joined(layer, final, visible, no_place, panels)
-        alone, visible = visible & ~joined, visible & joined
+        point = _without_length(layer, final, joined, plot, panels)
+        alone, visible = visible & ~joined, visible & joined & ~point
     elif layer.draws == _RASTER:
         taken = _tile_taken(final, plot, panels, visible)
         visible &= ~taken
@@ -994,6 +998,7 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     for cause, at, rows in _at_infinity(blame, at_infinity, flat, ids, rows_of):
         blame.lose(rows, set(), otherwise=cause, by=at)
     blame.lose(rows_of(ids[alone]), set(), otherwise=ALONE)
+    blame.lose(rows_of(ids[point]), set(), otherwise=ONE_VALUE)
     blame.lose(rows_of(ids[taken]), set())
     blame.lose(rows_of(ids[~visible]), layer.needed | {"x", "y"})
     if not _zoom_written(plot) and (visible & _outside_the_view(final, plot, panels, places, infinite_too=False)).any():
@@ -1080,6 +1085,26 @@ def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dic
     piece[:-1] = same[:-1] & good[:-1] & good[1:]
     joined[lines] = piece | np.concatenate([[False], piece[:-1]])
     return joined
+
+
+def _without_length(layer: _Layer, final: pd.DataFrame, joined: np.ndarray, plot, panels: np.ndarray) -> np.ndarray:
+    """The values of a line or step whose points are all at one place of the page: it has no length, so nothing of it is seen
+    (a line of equal rows, a trend or quantile line of a group with one value). An area or a polygon is not judged here.
+
+    Judged against the part of the axis that is drawn, never against the size of the values: a line over one second of a
+    date-time, or over 1 at 1,700,000,000, fills its axis and is seen."""
+    point = np.zeros(len(final), dtype=bool)
+    if layer.draws not in (_PATH, _STEP):
+        return point
+    for panel in np.unique(panels[joined & ~np.isnan(panels)]):
+        here = np.flatnonzero(joined & (panels == panel))
+        view = plot.layout.panel_params[int(panel) - 1]
+        moved = plot.coordinates.transform(final.iloc[here][["x", "y"]].copy(), view)
+        lines = moved.astype(float).groupby(final["group"].to_numpy()[here], sort=False)
+        spread = lines.transform("max") - lines.transform("min")
+        room = np.array([abs(view.x.range[1] - view.x.range[0]), abs(view.y.range[1] - view.y.range[0])])
+        point[here] = (spread[["x", "y"]].to_numpy() <= _NOT_SEEN * room).all(axis=1)
+    return point
 
 
 def _joined_steps(layer: _Layer, lines: np.ndarray, same: np.ndarray, no_place: dict, joined: np.ndarray) -> np.ndarray:

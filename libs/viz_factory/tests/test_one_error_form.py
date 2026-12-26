@@ -15,6 +15,7 @@ matplotlib.use("Agg")
 from matplotlib.figure import Figure
 from plotnine import aes, geom_point, ggplot
 from utils.errors import VisualizationError
+from viz_factory.errors import NO_ROW_SENTENCE
 from viz_factory.viz_factory import VizFactory, draw_checked, show_draw_errors
 
 DF = pl.DataFrame({"x": [1.0, 2.0, 3.0, 4.0], "y": [3.0, 1.0, 2.0, 5.0], "g": ["a", "b", "a", "b"]})
@@ -142,7 +143,8 @@ def test_the_error_figure_survives_the_save_path_that_shiny_uses(tmp_path):
 
 def test_a_plot_that_fails_in_the_build_step_is_shown_as_its_message_through_the_shiny_path(tmp_path):
     """An empty table under a log scale fails inside plotnine's build, not in a layer's draw. Shiny rebuilds a copy of the plot after
-    drawing it (`get_coordmap_plotnine`); that rebuild must not raise the original error again (PLOT-BUILD-ERROR-RAW-TEXT)."""
+    drawing it (`get_coordmap_plotnine`); that rebuild must not raise the original error again (PLOT-BUILD-ERROR-RAW-TEXT). The message of an
+    empty table is the one sentence that says so, not the name of the layer that could not work with it."""
     from shiny.render._coordmap import get_coordmap_plotnine
     plot = VizFactory().render(DF.clear(), recipe([{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_y_log10"}]), "p")
     seen = []
@@ -151,12 +153,12 @@ def test_a_plot_that_fails_in_the_build_step_is_shown_as_its_message_through_the
     result.figure.savefig(**result.kwargs)
     coordmap = get_coordmap_plotnine(shown, result.figure)   # raised the build error again before the fix
     assert coordmap is not None and coordmap["panels"] == []
-    assert len(seen) == 1 and "layer 2 (plotnine_scale_y_log10)" in str(seen[0]) and "Fix:" in str(seen[0])
-    text = " ".join(t.get_text() for t in result.figure.findobj(matplotlib.text.Text))
-    assert "layer 2" in text
+    assert len(seen) == 1 and str(seen[0]) == NO_ROW_SENTENCE
+    text = " ".join(" ".join(t.get_text() for t in result.figure.findobj(matplotlib.text.Text)).split())
+    assert NO_ROW_SENTENCE in text
     # drawn again, the plot is still the failing plot (never an empty picture without a message)
     again = shown.draw(show=False)
-    assert len(seen) == 2 and "layer 2" in " ".join(t.get_text() for t in again.findobj(matplotlib.text.Text))
+    assert len(seen) == 2 and NO_ROW_SENTENCE in " ".join(" ".join(t.get_text() for t in again.findobj(matplotlib.text.Text)).split())
 
 
 def test_without_show_draw_errors_saving_a_failing_plot_raises(tmp_path):

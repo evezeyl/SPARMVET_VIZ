@@ -39,7 +39,7 @@ from plotnine import aes, ggplot
 from utils.component_names import is_family
 from utils.errors import VisualizationError
 
-from viz_factory.errors import CannotAct, Refused, layer_label, plot_failure
+from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
 from viz_factory.false_plot import FalsePlot
 from viz_factory.plot_size import GuardedPlot, TooBig
 
@@ -126,6 +126,10 @@ def _default_of(name: str, key: str):
 _NO_OUTLINE = "At least one value in the dash list must be positive"
 _NO_OUTLINE_WORDS = ("linetype asks for dashes, and a shape without an outline has no line to draw them on",
                      "write color in the params of that layer (for example color: black), or tie color to a column, or take linetype out")
+
+# a violin is the shape of a spread: a group with one value (or one value many times) has none, and an axis then has nothing to take its range from
+_NO_VIOLIN_WORDS = ("no violin can be drawn: a violin needs at least two different values in a group, and no group has them",
+                    "keep rows so that a group holds two different values, or write plotnine_geom_point in the place of the violin")   # PROVISIONAL words
 
 
 def _has_dashes_without_width(figure) -> bool:
@@ -249,14 +253,16 @@ class PlotContext:
         self.in_place = False
         self.shown_as_message = False   # set when the draw failed and the message was drawn in place (see CheckedPlot._build)
         self.on_error: Optional[Callable[[VisualizationError], None]] = None
+        self.why_no_row: Optional[Callable[[], str]] = None   # for a screen: what took the rows of a table that has none
 
     def __deepcopy__(self, memo):
         return self   # the data and the steps are shared by every copy of the plot; only `with_in_place` makes another
 
-    def with_in_place(self, on_error) -> "PlotContext":
+    def with_in_place(self, on_error, why_no_row=None) -> "PlotContext":
         other = copy.copy(self)
         other.in_place = True
         other.on_error = on_error
+        other.why_no_row = why_no_row
         return other
 
     def build(self, count: int, skip: Optional[tuple] = None):
@@ -305,12 +311,18 @@ class PlotContext:
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
     def explain_draw(self, exc: BaseException) -> VisualizationError:
+        if len(self.df) == 0 and not isinstance(exc, VisualizationError):   # nothing to draw: a layer or a parameter is not the cause
+            return NoRowToDraw(self.plot_id)
         if isinstance(exc, Refused):
             return self._refused(exc)
         if isinstance(exc, VisualizationError):
             return exc
         if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
             return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        violin = next((step for step in self.steps if "violin" in step.name), None)
+        if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
+            return plot_failure(self.plot_id, *_NO_VIOLIN_WORDS, layer=violin.where,
+                                evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         try:
             found = self.locate()
         except TooBig as refused:
@@ -357,6 +369,8 @@ class CheckedPlot(GuardedPlot):
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")
             if context is not None and context.in_place:
+                if isinstance(error, NoRowToDraw) and context.why_no_row is not None:
+                    error = error.because(context.why_no_row())
                 if context.on_error is not None:
                     context.on_error(error)
                 try:
@@ -439,7 +453,7 @@ def applied_theme(plot) -> Optional[dict]:
 
 
 def show_draw_errors(plot: CheckedPlot, on_error: Optional[Callable[[VisualizationError], None]] = None,
-                     on_warning: Optional[Callable[[Any], None]] = None) -> CheckedPlot:
+                     on_warning: Optional[Callable[[Any], None]] = None, why_no_row: Optional[Callable[[], str]] = None) -> CheckedPlot:
     """A copy of the plot that, when drawing fails, draws the error message in its place and calls `on_error(error)`.
 
     `on_warning(pipeline_error)` is called once for each warning found while the plot was built (the plot still draws).
@@ -454,5 +468,5 @@ def show_draw_errors(plot: CheckedPlot, on_error: Optional[Callable[[Visualizati
         for warning in context.warnings:
             on_warning(warning)
     other = copy.deepcopy(plot)
-    other._sparmvet = context.with_in_place(on_error)
+    other._sparmvet = context.with_in_place(on_error, why_no_row)
     return other
