@@ -26,6 +26,37 @@ Before the release: **ARGS-REFUSE-RC-FNAME-1** (a recipe can pass `fname` and `r
 To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date values), **VIZ-NOT-ADDABLE-15-1** (theme and position layers lost silently). Parts are built in task/merge-1224c (see the two tasks).
 
 
+## Added 2026-12-26 (items 642 to 684, ledger D-2056 to D-2098; and findings)
+
+Words on screen are PROVISIONAL. Briefs are in `tmpAI/briefs/`. Built with merge 12 (19564fa1c): 643, 648, 653 (RIGHT-PANEL-578-584), 660 (FORMULA-WRITTEN-AS-TEXT), 680 and 681 (f0a0b2663, 17ac6e661). Items with their line elsewhere in this list: 644 (the line of the demo branch), 645 to 647 (COLUMN-EXPLANATIONS-318), 649 (STEPS-IN-WORDS-579), 650 to 652 (REMOVAL-WARNINGS-628), 658 (TESTLAB-LARGE-FILES-MEASURE), 659 (RECIPE-MAKER-ADVICE-562), 661 (DECISION-RECORDS-IN-FORCE-DECIDED), 667 (RECIPE-COMMENTS-667), 684 (TASK-REVIEW-SECOND-684).
+
+- [ ] **PLOT-REFUSALS-AND-LIMITS-666** `[sonnet/medium]` (666, 575, 576): a column tied to a look no part can show is refused; a weight in a density, violin or box figure is refused for now; with the fault of limits on a discrete axis. Brief `tmpAI/briefs/refuse_unshown_666.md`, branch task/refuse-unshown.
+- [ ] **LONG-TEXTS-WRAP-655** `[sonnet/medium]` (655): the app breaks a too long title, subtitle or caption into lines, every recipe. Brief `tmpAI/briefs/wrap_long_texts_655.md`.
+- [ ] **FIGSHARE-CORRECT-656** `[opus/high then sonnet]` (656): the figshare figure counts each test once and stays correct after any removal; the proposal comes to her before building. Brief `tmpAI/briefs/figshare_correct_656.md`.
+- [ ] **FIGSHARE-BUILD-671** `[sonnet/medium]` (671 to 674, 682, 683): shares with the number behind them; replicons out of the resistance figures and no replicon figure (check how they are usually shown); only clinical cut-off results, said on the figure; 'not interpretable' stays visible; a guide with limits. Brief `tmpAI/briefs/figshare_build_671.md`.
+- [ ] **DRAWING-SIGN-657** `[sonnet/medium]` (657): while a large figure is drawn: a moving sign, a sentence and the time passed (no percentage), checked to keep moving. Brief `tmpAI/briefs/drawing_sign_build_657.md`.
+- [ ] **DECISION-HISTORY-FILE-662** `[sonnet/medium]` (662, 664): one history file in the repository that agents are refused to read without her yes; tested first; the settings lines come to her. Brief `tmpAI/briefs/history_file_662.md`.
+- [ ] **DECISION-RECORDS-SAMPLE-663** `[sonnet/medium]` (663): one topic of the decisions in the new form, general decisions above, before converting all. Brief `tmpAI/briefs/decision_records_sample_663.md`.
+- [ ] **TWO-TABS-665-679** `[sonnet/high]` (665, 679): a second tab never saves over a newer session state (says so, offers the newest, keeps condition and reason); 'Start a new session' also in the Session panel. Brief `tmpAI/briefs/two_tabs_665.md`, branch task/two-tabs.
+- [ ] **BLUEPRINT-COMPLETE-RUN-668** `[opus/high plan]` (668, 669, 670): previews of figures and tables, a test that HOME can read the recipe, a complete run with HOME's code; no export of a recipe that fails in HOME or lacks example data. Brief `tmpAI/briefs/blueprint_complete_run_668.md`.
+- [ ] **GUIDE-STUDY-671** `[sonnet/high]` (670, 671, 675, 677): a guide template and a testing procedure for recipe guides, to her before a rule. Brief `tmpAI/briefs/guide_study_671.md`.
+- [ ] **PALETTES-676** `[sonnet/medium]` (676, 677): BLUEPRINT offers palettes as a list; a fallback is evaluated against good practice. Brief `tmpAI/briefs/palettes_676.md`; question 127.
+- [ ] **GUIDE-RELOAD-678** `[sonnet/low]` (678): button 'Read the guide again' in BLUEPRINT (the way of working is provisional until tried). Brief `tmpAI/briefs/guide_reload_678.md`, branch task/guide-reload.
+
+Small findings of merge 12:
+
+- [ ] **DRAWN-TWICE-ON-CHANGE** `[sonnet/medium]`: a change of recipe draws the Try area 2 to 4 times, the filter form 3 to 6 times and the cards twice; a change of mode the filter form 3 times and the cards twice. Protects: a click or a typed value is not lost, and the page does not flicker. Source: `tmpAI/reports/review_drawn_twice.md`.
+- [ ] **RETURN-LIST-GUARD** `[sonnet/low]`: the guard of the return list has a gap, and the text about the return list in `ui_implementation_contract.md` is to follow. Protects: a choice of the user is not undone when she comes back to HOME. Source: `tmpAI/briefs/return_guard_gap.md`.
+- [ ] **NEW-SESSION-PANEL-OFF** `[sonnet/low]`: two sessions on the same data can exist when the Session panel is off. Protects: the user knows which session she works in. Source: `tmpAI/reports/review_new_session.md`.
+- [ ] **TWO-BLUEPRINT-WINDOWS** `[sonnet/medium]`: two BLUEPRINT windows on one recipe (in work, branch task/guide-reload). Protects: one window does not silently overwrite the other. Source: `tmpAI/reports/review_new_session.md`.
+- [ ] **WHOLE-STEP-PROBLEM-IN-FORM** `[sonnet/low]`: a problem of a whole step is not shown inside its form in BLUEPRINT. Protects: the maker sees why the step is refused where she corrects it. Source: `tmpAI/reports/review_silent_steps.md`.
+- [ ] **DATETIME-AXIS-UNDER-A-SECOND** `[sonnet/low]`: a date-time axis with a span under one second fails to draw ('microsecond must be in 0..999999'). Protects: a figure of valid data can be drawn, or says why not. Source: `tmpAI/reports/silent_faults_b.md`.
+- [ ] **FIXED-WORD-SAMPLE-20-TEXTS** `[sonnet/low]`: the fixed word 'sample' is left in 20 texts of BLUEPRINT, TEST_LAB and the step help (653). Protects: the app does not call the user's entities by a wrong word. Source: `tmpAI/reports/item653_still_to_do_a3782.md`.
+- [ ] **MISSING-CLASS-OUTSIDE-AXIS-LIMITS** `[sonnet/medium]`: a value outside the written limits of an axis (in work, branch task/refuse-unshown), and the class 'missing' of the cgMLST figure drawn on the '31+' bar. Protects: a figure never shows a value in a wrong class without a word. Source: `tmpAI/reports/palettes_676.md`.
+- [ ] **PALETTE-TOO-FEW-COLOURS** `[sonnet/low]`: a palette with too few colours: the warning names the grey categories; the grey of over the limit equals the grey of a missing value; 'nan' stands in the legend (waits for question 127). Protects: two different things do not look the same. Source: `tmpAI/reports/palettes_676.md`.
+- [ ] **ENTITY-WORD-TITLE-AND-HOVER** `[haiku/low]`: the title function of `entity_words` turns 'mRNA' into 'MRNA'; cut words in the removal notes have no hover text. Protects: the recipe's word is shown as written and can be read in full. Source: `tmpAI/reports/review_right_panel_last.md`.
+- [ ] **UML-ROW-CONDITIONS-LIST** `[haiku/low]`: check in `docs/UML/app.mdj` that the removed second list of row conditions of the audit panel is gone. Protects: the model shows the app as it is. Source: `tmpAI/reports/review_right_panel_last.md`.
+
 ## Added 2026-12-25 (answers 527 to 639, ledger D-1942 to D-2054; and findings)
 
 Words on screen are PROVISIONAL. Briefs are in `tmpAI/briefs/`. An item of 527 to 639 without a line here is answered with nothing to build (530, 605, 616) or has its line elsewhere in this list (566 below, 585 at GUARD-HOLES-490, 606 at GRAPH-REFUSES-JOIN-OF-JOINS, 626 at UML-AFTER-FROM-REDRAW).
