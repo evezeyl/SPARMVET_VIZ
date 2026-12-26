@@ -1183,7 +1183,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         editing.set(Held.of(sel.key, steps, index))
         changed()
 
-    guide_tab.mount(input, output, session, current=current, rev=rev, bring=bring)      # the tab "Guide" and the ways to it (item 634)
+    guide_tab.mount(input, output, session, current=current, rev=rev, bring=bring, changed=changed)      # the tab "Guide" and the ways to it (item 634)
 
     # ------------------------------------------------------------------ the right panel: the form of the part chosen
     @render.ui

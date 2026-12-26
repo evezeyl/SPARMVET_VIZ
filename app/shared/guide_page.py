@@ -110,12 +110,17 @@ def _newer_ui(newer: NewerGuide):
         class_="spv-guide-newer")
 
 
-def guide_page_ui(view: GuideView, *, mark: Optional[Tuple[int, str]] = None):
-    """The page: the notices, the author's text, the places and steps of the recipe (open when the author wrote nothing)."""
+def guide_page_ui(view: GuideView, *, mark: Optional[Tuple[int, str]] = None, writer_note: str = ""):
+    """The page: the notices, the author's text, the places and steps of the recipe (open when the author wrote nothing). `writer_note`: what BLUEPRINT says to the one
+    who writes the recipe when there is no guide, instead of what a reader is told."""
+    notices = view.notices
+    missing_note = WHY_A_GUIDE if view.missing else ""
+    if view.missing and writer_note:
+        notices, missing_note = tuple(line for line in notices if line != NO_GUIDE), writer_note
     return ui.div(
-        *[ui.div(line, class_="spv-guide-note", role="note") for line in view.notices],
+        *[ui.div(line, class_="spv-guide-note", role="note") for line in notices],
         ui.div(view.newer.note, class_="spv-guide-note", role="note") if view.newer else None,
-        ui.div(WHY_A_GUIDE, class_="spv-guide-note", role="note") if view.missing else None,
+        ui.div(missing_note, class_="spv-guide-note", role="note") if missing_note else None,
         ui.div(ui.HTML(guide_text_html(view.text, mark=mark)), class_="spv-guide-text") if view.text else None,
         ui.tags.details(
             ui.tags.summary("The places and steps, read from the recipe"),

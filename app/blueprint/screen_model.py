@@ -49,6 +49,7 @@ from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
+from utils.recipe_guide import guide_name
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
                                delete_field, prefill_input_fields, same_recipe, set_field_format, set_field_scale, set_field_type)
 from utils.recipe_check import actions_at, spec
@@ -226,12 +227,13 @@ class ScreenModel(FormParts):
         return list(self.session.recipe()[1])
 
     def _stamp(self) -> tuple:
-        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, and of every data file the example-data
-        file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder and of its guide, and of every data file the
+        example-data file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
         folder = self.session.recipe_folder
         found = []
+        guide = guide_name(self.session.recipe_id)      # read again from outside (the tab Guide): the list of old sentences follows
         for path in folder.rglob("*"):
-            if path.is_file() and path.suffix in (".yaml", ".yml"):
+            if path.is_file() and (path.suffix in (".yaml", ".yml") or path.name == guide):
                 stat = path.stat()
                 found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
         for entry in DraftTableReader(self.session.recipe_file, self.session.data_folders).entries().values():
