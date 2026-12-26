@@ -140,3 +140,27 @@ def test_the_report_holds_the_sentence_that_home_holds():
     home = [plot_warning_text(w) for w in plot_warnings(plot)]
     report = "\n".join(report_warning_lines([{"text": text} for text in home]))
     assert "t03" in home[0] and "t04" in home[0] and "t03" in report and "t04" in report
+
+
+@pytest.mark.parametrize("layer", [
+    {"name": "plotnine_scale_fill_brewer", "params": {"type": "qual", "palette": "Set1"}},
+    manual(["red", "blue"]),
+    manual({"t00": "red"}),
+])
+def test_a_palette_is_not_named_when_the_plot_draws_a_scale_of_its_own(layer):
+    """The palette of plot_defaults is not the list that is drawn: the sentence names the fill scale."""
+    plot = VizFactory(palette_registry=THREE).render(table(names(12)), {"plot_defaults": {"palette": "three"}, "plots": {"p": bars("fill", layer)}}, "p")
+    said = [warning.problem for warning in plot_warnings(plot) if "no colour of their own" in warning.problem]
+    assert len(said) == 1 and "Plot 'p': the fill scale " in said[0] and "'three'" not in said[0], said
+
+
+def test_a_palette_is_named_when_the_app_added_its_scale():
+    _marks, said = draw(table(names(7)), bars(palette="three"))
+    assert "the palette 'three' has 3 colours" in said[0]
+
+
+def test_names_with_commas_and_apostrophes_stay_apart_and_a_long_name_is_shortened():
+    odd = ["a0", "a1", "a2", "b, c", "d's e", "f" * 200]
+    _marks, said = draw(table(odd), bars(palette="three"))
+    assert """'b, c', "d's e", '""" + "f" * 57 + "...'." in said[0], said
+    assert "f" * 58 not in said[0]

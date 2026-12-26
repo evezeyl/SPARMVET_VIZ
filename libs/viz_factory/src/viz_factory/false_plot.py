@@ -243,13 +243,16 @@ def brewer_type(name) -> Optional[str]:
 _NO_COLOUR = "#010203"   # stands for "the scale has no colour for this value" while a copy of the scale is asked; never drawn
 
 
-def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, palette_name) -> list:
+def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, palette_name, palette_looks=frozenset()) -> list:
     """What to tell when a discrete colour or fill scale has no colour for some groups of the data (item 689): a palette or a list with fewer
     colours than groups, or a list by name that leaves a value out. plotnine draws those groups in the colour of a missing value without a word.
     The sentence names them as the legend does; nothing is written into the picture. PROVISIONAL words.
 
     A copy of the scale is trained with the column and asked for the colour of each value, so the answer is plotnine's own. A value outside the
-    written `limits` of the scale is not judged here (its cause is the limits, not the number of colours)."""
+    written `limits` of the scale is not judged here (its cause is the limits, not the number of colours).
+
+    `palette_looks`: the looks ("fill", "color") whose scale the app added from `palette_name`; a scale of the plot's own layers is not named
+    after the palette, which is not the list that is drawn."""
     from plotnine.scales.scale_discrete import scale_discrete
     said = []
     for scale in scales:
@@ -263,7 +266,7 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, pale
                 with warnings.catch_warnings():   # plotnine's own warnings go to the console only; ours says it to the user
                     warnings.simplefilter("ignore")
                     try:
-                        sentence = _without_colour(df[column], scale, column, palette_name, look)
+                        sentence = _without_colour(df[column], scale, column, palette_name if look in palette_looks else None, look)
                     except Exception:   # noqa: BLE001 - a setting plotnine cannot use: it is refused when the plot is drawn, which names it
                         continue
                 if sentence and sentence not in said:
@@ -287,7 +290,7 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
         return None
     breaks = list(trial.get_breaks())
     labels = dict(zip(breaks, trial.get_labels(breaks) or []))
-    names = _first([labels.get(value, value) for value in without])
+    names = ", ".join(_named(labels.get(value, value)) for value in without[:5]) + (f" and {len(without) - 5:,} more" if len(without) > 5 else "")
     what = f"the palette '{palette_name}'" if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")) else f"the {look} scale"
     colours = trial.palette(len(limits))   # every place of the scale; `shown`: the groups the data has
     if isinstance(colours, dict):
@@ -307,6 +310,12 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
     if values.isna().any():
         text += f" The rows with no value in '{column}' are drawn in the same {colour}."
     return text
+
+
+def _named(value, width: int = 60) -> str:
+    """A name in quotation marks, a long one shortened. `repr` takes the other marks for a name with an apostrophe, so two names never run together."""
+    text = str(value)
+    return repr(text if len(text) <= width else text[:width - 3] + "...")
 
 
 def install_weight_copies() -> None:

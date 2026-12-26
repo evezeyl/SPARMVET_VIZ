@@ -528,7 +528,7 @@ class VizFactory:
                 label=f"the palette '{palette_name}'"))
 
         # 9a0. More groups than the colour scale has colours: the others share one grey, which is said (never silently).
-        for short in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name):
+        for short in groups_without_a_colour(df_pandas, mapping_spec, context.steps, p.scales, palette_name, resolved["palette_scope"]):
             warn(PipelineError(
                 component="VizFactory",
                 problem=short,
