@@ -1708,3 +1708,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **673 (2026-12-26) The two kinds of test result (question 120, part 3).** Her answer: A, two panels, never added together. What the code "iq" means was not answered. READING, flagged: the figure keeps "cut-off coded iq" until it is confirmed from a source.
 
 **674 (2026-12-26) "Not interpretable" results (question 120, part 4), and what the figshare recipe is for.** Her answer: A, they stay visible. She does not know what "iq" means: the figshare data are only an example she took to test whether the app can use a large dataset.
+
+**675 (2026-12-26) A list of colours that names a category not in the data (question 102, part 2).** Her answer: B, the figure is drawn and the note names the category; the app cannot refuse. Her addition: colours should not be fixed by category name in a recipe (good practice), unless the recipe is meant to single out particular categories of the results. READING, flagged: written in the good-practice page for recipe makers and in the guide template; nothing is refused.
