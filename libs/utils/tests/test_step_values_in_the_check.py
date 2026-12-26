@@ -1,5 +1,6 @@
 """Item 660 in the recipe check: ST21 (a formula as text, no data needed) and ST22 (a value of another type, where the recipe tells the type)."""
 import pytest
+import yaml
 
 from utils.recipe_check import check_recipe
 
@@ -44,3 +45,18 @@ def test_a_number_argument_of_a_layer_that_holds_text_is_an_advice(value, said):
               "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "a", "layers": [{"name": "plotnine_geom_point", "params": {"alpha": value}}]}}}}}
     found = [(p.code, p.severity, p.path) for p in check_recipe(recipe, catalogs=catalogs).problems if p.code == "PS14"]
     assert found == ([("PS14", "A", "analysis_groups.g.plots.p.layers[1].params.alpha")] if said else [])
+
+
+@pytest.mark.parametrize("op,value", [("eq", "pl.col('n')"), ("in", ["x", "pl.col('n')"])])
+def test_a_filter_value_that_reads_as_a_formula_is_an_advice_and_not_an_error(op, value):
+    step = {"action": "modif_filter", "column": "s", "op": op, "value": value, "na": "remove"}
+    recipe = {"id": "r", "format_version": 1, "data_schemas": {"a": {"input_fields": FIELDS, "tier1": {"steps": [step]}}}}
+    found = [(p.code, p.severity, p.path) for p in check_recipe(recipe).problems if p.code in ("ST21", "ST23")]
+    assert found == [("ST23", "A", "data_schemas.a.tier1.steps[1].value")]
+
+
+def test_a_number_written_as_yaml_text_is_told_in_the_form_to_write():
+    recipe = {"id": "r", "format_version": 1, "data_schemas": {"a": {"input_fields": {**FIELDS, "f": {"type": "Float64"}}, "tier1": {"steps": [
+        yaml.safe_load("{action: polars_fill_null, columns: [f], value: 1e5}")]}}}}
+    fixes = [p.fix for p in check_recipe(recipe).problems if p.code == "ST22"]
+    assert len(fixes) == 1 and "write 100000.0." in fixes[0], fixes

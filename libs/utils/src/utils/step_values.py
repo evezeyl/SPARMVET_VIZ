@@ -5,6 +5,9 @@ Two cases, both refused by the recipe check and again when the step runs; the li
 1. a formula written as text where a value belongs (`value: "pl.col('b')"`): the words themselves would be used;
 2. a value of another type than the column (the text '0' in a column of numbers): the column would get another type, or the cells would stay empty.
 
+A filter is not one of these: its value is chosen by the user and only compared, never run (`modif_filter`). A filter value that reads as a formula is an advice of the check
+and stops nothing.
+
 The check of the value is made BEFORE the Polars call; the call itself is unchanged (D-0036).
 
 | column holds            | a value that fits                                              |
@@ -37,16 +40,16 @@ from utils.filter_values import type_words
 from utils.polars_types import columns_named
 
 # @deps
-# provides: function:is_formula_text, function:formula_text_problems, function:value_type_problem, function:column_value_problems, constant:TYPED_VALUES
+# provides: function:is_formula_text, function:formula_text_problems, function:filter_formula_text, function:float_text, function:value_type_problem, function:column_value_problems, constant:TYPED_VALUES
 # consumes: libs/utils/src/utils/action_names.py, libs/utils/src/utils/filter_values.py (type_words)
-# consumed_by: libs/utils/src/utils/recipe_check.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/transformer/src/transformer/actions/modified.py, libs/transformer/src/transformer/actions/composite.py
+# consumed_by: app/blueprint/form_text.py (float_text), libs/utils/src/utils/recipe_check.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/transformer/src/transformer/actions/modified.py, libs/transformer/src/transformer/actions/composite.py
 # @end_deps
 
 # The arguments that hold a value or a piece of text, never a formula: a formula written there is used as words.
 VALUE_ARGUMENTS: Dict[str, Tuple[str, ...]] = {
     action_names.FILL_NULL: ("value",), action_names.FILL_NAN: ("value",), action_names.SHIFT: ("fill_value",),
     action_names.STR_REPLACE_ALL: ("pattern", "value"), action_names.STR_STRIP_CHARS: ("characters",), action_names.LIST_JOIN: ("separator",),
-    action_names.STR_SPLIT: ("by",), action_names.STR_SPLITN: ("by",), action_names.TOP_N_OTHER: ("other_label",), action_names.FILTER: ("value",),
+    action_names.STR_SPLIT: ("by",), action_names.STR_SPLITN: ("by",), action_names.TOP_N_OTHER: ("other_label",),
 }
 # The steps that write one value into the cells of a column: the value must fit the type of the column.
 TYPED_VALUES: Dict[str, str] = {action_names.FILL_NULL: "value", action_names.FILL_NAN: "value", action_names.SHIFT: "fill_value"}
@@ -89,6 +92,23 @@ def formula_text_problems(step: Any) -> List[Tuple[str, str, str]]:
     return found
 
 
+def filter_formula_text(step: Any) -> Optional[str]:
+    """What to say when the value of a filter step reads as a formula (an advice: the filter compares with these letters); None when it does not."""
+    if not isinstance(step, dict) or step.get("action") != action_names.FILTER:
+        return None
+    value = step.get("value")
+    for item in (value if isinstance(value, list) else [value]):
+        if is_formula_text(item):
+            return f"value is {item!r}: it reads as a formula, and a filter does not calculate it; it compares with these letters"
+    return None
+
+
+def float_text(value: float) -> str:
+    """A number with decimals as it is written so that a step box and a YAML file both read it back as that number (YAML needs the point of `1.0e+20`)."""
+    text = repr(value)
+    return text.replace("e", ".0e") if "e" in text and "." not in text else text
+
+
 def _integer_fits(value: int, dtype: Any) -> bool:
     try:
         return pl.Series([value], dtype=dtype, strict=True)[0] == value
@@ -96,11 +116,24 @@ def _integer_fits(value: int, dtype: Any) -> bool:
         return False
 
 
-def _reads_as_number(text: str) -> bool:
+def _number_fix(text: str, dtype: Any) -> Optional[str]:
+    """What to write when a text stands where a column of numbers needs the number: the form of that number (`0.50` is written `0.5`). None when the text reads as no
+    number, or as one the column cannot take."""
     try:
-        return math.isfinite(float(text))
+        value: Any = int(text)
     except ValueError:
-        return False
+        try:
+            value = float(text)
+        except ValueError:
+            return None
+        if not math.isfinite(value):
+            return None
+        if value.is_integer() and not dtype.is_float():
+            value = int(value)
+    if value_type_problem(value, dtype) is not None:
+        return None
+    form = str(value) if isinstance(value, int) else float_text(value)
+    return "write the number without quotation marks" if form == text else f"write {form}"
 
 
 def _value_words(value: Any) -> str:
@@ -122,7 +155,7 @@ def value_type_problem(value: Any, dtype: Any) -> Optional[Tuple[str, str]]:
     text, boolean = isinstance(value, str), isinstance(value, bool)
     whole = isinstance(value, int) and not boolean
     number = whole or isinstance(value, float)
-    number_fix = "write the number without quotation marks" if text and _reads_as_number(value) else None
+    number_fix = _number_fix(value, dtype) if text and dtype.is_numeric() else None
     if dtype == pl.Categorical:
         fits, fix = text, "write a text, in quotation marks"
     elif dtype == pl.Enum:
@@ -137,7 +170,7 @@ def value_type_problem(value: Any, dtype: Any) -> Optional[Tuple[str, str]]:
     elif dtype.is_float():
         fits, fix = number, number_fix or "write a number"
     elif dtype.is_decimal():
-        fits, fix = whole, number_fix if number_fix and "." not in value else "write a whole number, or first change the column with polars_cast to Float64"
+        fits, fix = whole, number_fix or "write a whole number, or first change the column with polars_cast to Float64"
     elif dtype == pl.Boolean:
         fits, fix = boolean, "write true or false, without quotation marks"
     elif dtype == pl.Date:

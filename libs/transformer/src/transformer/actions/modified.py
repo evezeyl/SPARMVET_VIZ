@@ -17,7 +17,6 @@ from transformer.actions.base import ACTION_SCHEMAS, register_action
 from transformer.actions.polars_calls import _checked
 from utils.errors import TransformationError
 from utils.filter_values import FilterValueError, filter_condition
-from utils.step_values import formula_text_problems
 
 # @deps
 # provides: action:modif_filter
@@ -64,8 +63,6 @@ MODIF_FILTER_SCHEMA = {
 def action_modif_filter(lf: pl.LazyFrame, spec: Dict[str, Any]) -> pl.LazyFrame:
     """Keep the rows where `column` <op> `value`; `na` decides the rows whose column is null."""
     clean = _checked("modif_filter", spec)
-    for _param, what, fix in formula_text_problems({**clean, "action": "modif_filter"}):
-        raise TransformationError(f"step modif_filter: {what}", tip=fix)
     column = clean["column"]
     schema = lf.collect_schema()
     if column not in schema.names():

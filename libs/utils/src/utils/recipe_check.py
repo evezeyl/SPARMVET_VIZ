@@ -58,7 +58,7 @@ from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
-from utils.step_values import column_value_problems, formula_text_problems
+from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
@@ -1319,6 +1319,9 @@ class _Check:
                 continue
             for param, what, fix in formula_text_problems(step):
                 self.add("ST21", f"{where}.{param}", what, fix)
+            compared = filter_formula_text(step)
+            if compared:
+                self.add("ST23", f"{where}.value", compared, "Suggestion: keep it if the cells hold these letters. A filter cannot compare with another column.", "A")
             if actions is None:
                 continue
             if name not in actions:

@@ -3,7 +3,9 @@ import datetime as dt
 
 import polars as pl
 import pytest
+import yaml
 
+from app.blueprint.form_text import literal_of
 from utils.step_values import column_value_problems, formula_text_problems, is_formula_text, value_type_problem
 
 DATE, MOMENT = dt.date(2020, 1, 31), dt.datetime(2020, 1, 31, 13)
@@ -21,7 +23,8 @@ def test_words_are_not_a_formula(text):
 
 def test_every_value_argument_is_judged_and_named():
     assert [p[0] for p in formula_text_problems({"action": "polars_str_replace_all", "pattern": "pl.col('a')", "value": "pl.col('b')"})] == ["pattern", "value"]
-    assert [p[0] for p in formula_text_problems({"action": "modif_filter", "value": ["x", "pl.col('b')"]})] == ["value"]
+    assert [p[0] for p in formula_text_problems({"action": "step_top_n_other", "other_label": "pl.col('b')"})] == ["other_label"]
+    assert not formula_text_problems({"action": "modif_filter", "value": ["x", "pl.col('b')"]})        # a filter value is never run: told as an advice
     assert not formula_text_problems({"action": "polars_with_columns", "named_exprs": {"x": "pl.col('b')"}})
 
 
@@ -71,3 +74,32 @@ def test_a_step_names_its_column_and_takes_patterns():
 def test_an_action_that_is_not_a_name_is_left_to_the_step_check(action):
     assert column_value_problems({"action": action, "columns": ["n"], "value": "0"}, {"n": pl.Int64}, ["n"]) == []
     assert formula_text_problems({"action": action, "value": "pl.lit(1)"}) == []
+
+
+@pytest.mark.parametrize("text,dtype,write", [
+    ("0.50", pl.Float64, "0.5"), ("1.50", pl.Float64, "1.5"), (".5", pl.Float64, "0.5"), ("5.", pl.Float64, "5.0"), ("1e5", pl.Float64, "100000.0"),
+    ("1e-3", pl.Float64, "0.001"), ("+1", pl.Float64, "1"), ("1_000", pl.Float64, "1000"), ("-0", pl.Float64, "0"), ("1e20", pl.Float64, "1.0e+20"),
+    ("1e5", pl.Int64, "100000"), ("+1", pl.Int64, "1"), ("007", pl.Int64, "7"), ("1e2", pl.Decimal(10, 2), "100"),
+])
+def test_a_number_that_stayed_text_is_told_in_the_form_to_write(text, dtype, write):
+    fix = value_type_problem(text, dtype)[1]
+    assert fix.startswith(f"Suggestion: write {write}. "), fix
+    assert value_type_problem(literal_of(write), dtype) is None                 # the step box reads what is named as that number
+    assert value_type_problem(yaml.safe_load(write), dtype) is None             # and so does a recipe written by hand
+
+
+@pytest.mark.parametrize("text", ["0", "0.5", "100000.0"])
+def test_a_number_written_in_quotation_marks_is_told_to_lose_them(text):
+    assert "write the number without quotation marks" in value_type_problem(text, pl.Float64)[1]
+
+
+@pytest.mark.parametrize("text,dtype", [("1.50", pl.Int64), ("1.50", pl.Decimal(10, 2)), ("1e5", pl.Int8)])
+def test_no_form_is_named_that_the_column_cannot_take(text, dtype):
+    fix = value_type_problem(text, dtype)[1]
+    assert "write a whole number" in fix, fix
+
+
+@pytest.mark.parametrize("text", ["007", "1e5", "0.50"])
+def test_a_text_column_keeps_the_text(text):
+    assert value_type_problem(text, pl.String) is None
+    assert literal_of(text) is None

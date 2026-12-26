@@ -467,6 +467,18 @@ def test_the_trial_of_a_step_at_a_tier_1_is_the_table_the_trial_reader_gives_the
 # ---------------------------------------------------------------------------------------------------------------------
 
 
+
+def test_a_filter_value_that_reads_as_a_formula_is_a_value_to_compare_with(world, tmp_path):
+    """Item 660: a filter value chosen by the user is never run as a formula, so the step is not refused; it compares with these letters."""
+    audit, trial = fresh(world, tmp_path)
+    tried = [step("T1:ResFinder", value="pl.col('sample_id')", op="ne")]
+    result = trial.try_step(RECIPE_ID, [], tried, world.plans)
+    assert result.error is None, result.error
+    assert result.effects[0].rows_removed == 0                                   # no id is these letters
+    stored = trial.apply_trial(RECIPE_ID, [], tried, "a value with these letters", world.plans)
+    assert [n["params"]["value"] for n in stored] == ["pl.col('sample_id')"]
+
+
 def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fallback(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
     tried = [step("T1:ResFinder", value=world.victim, created_at="2020-01-01T08:00:00")]

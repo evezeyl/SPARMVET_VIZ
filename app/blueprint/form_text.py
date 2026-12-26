@@ -11,7 +11,7 @@ For a changed control, the texts below can say every value:
 
 # @deps
 # provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text, function:coerce_param, function:param_value
-# consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain)
+# consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain), libs/utils/src/utils/step_values.py (float_text)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/form_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_round_trip.py
 # @end_deps
 """
@@ -25,6 +25,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from utils.plan_book import is_pattern
 import yaml
+from utils.step_values import float_text
 from utils.strict_yaml import dump_plain, load_no_shortcuts
 
 EMPTY_TOKEN = "(empty cell)"              # words PROVISIONAL
@@ -65,7 +66,9 @@ def literal_of(text: str) -> Any:
             value = read(text)
         except ValueError:
             continue
-        if write(value) == text and not (isinstance(value, float) and not math.isfinite(value)):
+        if isinstance(value, float) and not math.isfinite(value):
+            continue
+        if write(value) == text or (isinstance(value, float) and float_text(value) == text):
             return value
     return None
 

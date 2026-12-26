@@ -26,7 +26,6 @@ def run(spec, table=TABLE):
     {"action": "polars_shift", "columns": ["d"], "n": 1, "fill_value": 0},
     {"action": "polars_str_replace_all", "columns": ["s"], "pattern": "a", "value": "pl.col('n')"},
     {"action": "polars_str_strip_chars", "columns": ["s"], "characters": "pl.col('n')"},
-    {"action": "modif_filter", "column": "s", "op": "eq", "value": "pl.col('n')", "na": "remove"},
     {"action": "step_top_n_other", "column": "s", "n": 1, "other_label": "pl.col('n')", "new_column": "t"},
 ])
 def test_the_step_refuses(spec):
@@ -44,3 +43,10 @@ def test_the_step_refuses(spec):
 ])
 def test_a_right_value_gives_the_polars_result(spec, expression):
     assert_frame_equal(run(spec), TABLE.with_columns(expression))
+
+
+def test_a_filter_compares_with_a_value_that_reads_as_a_formula():
+    table = pl.DataFrame({"s": ["pl.col('n')", "a", None]})
+    spec = {"action": "modif_filter", "column": "s", "op": "eq", "value": "pl.col('n')", "na": "remove"}
+    assert run(spec, table)["s"].to_list() == ["pl.col('n')"]
+    assert run({**spec, "op": "not_in", "value": ["pl.col('n')"]}, table)["s"].to_list() == ["a"]
