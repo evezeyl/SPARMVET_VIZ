@@ -15,10 +15,11 @@ from pathlib import Path
 from playwright.sync_api import Page, expect
 
 from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
-from app.tests.browser_view import wait_preview_rows, wait_shiny
+from app.tests.browser_view import set_mode, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_audit_add_browser import (ADD, CARDS, REASON, reason_box, remove_every_step, try_at_resfinder)
 from app.tests.test_audit_try_browser import (NEEDS_AUDIT, PANEL, app_dir, back_to_a_clean_page, ready, tables, user_data, world)  # noqa: F401
+from app.tests.test_shiny_smoke import _open_filters_panel
 
 MODAL = ".modal-dialog"
 
@@ -101,6 +102,8 @@ def test_a_damaged_log_names_start_a_new_session_and_a_step_can_be_added_there(r
         button.click()
         wait_shiny(page, 120_000)
         expect(page.locator(CARDS)).not_to_contain_text("Written at T1: ResFinder", timeout=60_000)
+        set_mode(page, "exploration")      # the page stays in Audit mode after the new session, and the walk below starts from Exploration
+        _open_filters_panel(page)
         try_at_resfinder(page, tables)
         reason_box(page).fill(REASON)
         reason_box(page).press("Tab")

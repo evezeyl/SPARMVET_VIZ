@@ -23,7 +23,7 @@ from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
 from app.tests.browser_view import show_place
 from app.tests.test_audit_try_browser import HEATMAP_PLACE, _open_panel, build_condition, press_try
 from app.tests.test_shiny_session_restore import OPEN_RECIPE, _RECORD_NOTICES, _seed
-from app.tests.test_shiny_smoke import _wait_shiny
+from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
 
 pytestmark = pytest.mark.usefixtures("no_stored_sessions")
 
@@ -226,6 +226,7 @@ def test_start_a_new_session_from_the_session_panel_while_one_is_open(page: Page
         _audit_mode(page)
         _open_panel(page)
         show_place(page, HEATMAP_PLACE, keep_chosen=False)
+        _open_filters_panel(page)      # the form of the condition is in the Filters panel
         build_condition(page, "identity", "lt", 95.0)
         press_try(page)
         reason = page.locator("input[id^=trial_reason_]")

@@ -50,8 +50,8 @@ def test_the_demo_condition_tells_the_samples_lost_before_and_after_the_add(read
         page.locator(ADD).click()
         wait_shiny(page, 120_000)
         box = page.locator("#audit_sidebar details[data-fold='samples']")
-        expect(box.locator("summary")).to_contain_text(f"{lost} samples no longer counted in", timeout=60_000)
-        box.locator("summary").click()
+        expect(box.locator("> summary")).to_contain_text(f"{lost} samples no longer counted in", timeout=60_000)
+        box.locator("> summary").click()
         expect(box).to_contain_text(f"{lost} of {len(every)} samples are no longer counted in:")
         expect(box.locator(".spv-trial-removal")).not_to_contain_text("would")
     finally:
