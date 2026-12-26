@@ -34,7 +34,7 @@ gives the rows of the table as read from its file (the Source view: declared typ
 as text inside one message (each turn of a backend is one call, the app keeps the conversation, design section 7).
 
 # @deps
-# provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, function:mask_folders, function:holds_a_path, function:paths_in, function:recipe_paths, function:talk_paths, function:row_paths, constant:OTHER_FOLDER, constant:APP_INSTRUCTIONS_FILE
+# provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, function:mask_folders, function:holds_a_path, function:paths_in, function:recipe_paths, function:talk_paths, function:row_paths, function:problem_paths, constant:NAMED_LIMIT, constant:OTHER_FOLDER, constant:APP_INSTRUCTIONS_FILE
 # consumes: libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble, named_details), libs/utils/src/utils/config_loader.py (project_root_of), app/shared/catalogues.py (checker_catalogs), app/shared/build.py (read_plain, schemas_of), app/blueprint/check_service.py (CheckService.build_check), app/blueprint/draft_reader.py (DraftTableReader), app/blueprint/helper_proposal.py (DataRequest), libs/utils/src/utils/recipe_edit.py (include_places, EditRefused)
 # consumed_by: app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_list.py, app/tests/test_blueprint_helper_paths.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.1, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1153)
@@ -167,25 +167,33 @@ def holds_a_path(text: str) -> bool:
     return bool(_FULL_PATH.search(str(text)))
 
 
-# What follows the sign that made a path: up to a space or a quote; a space belongs to a folder name when a slash comes within a few words after it.
-_PATH_REST = re.compile(r"""(?:[^\s'"`<>|]| (?=[\w(][\w.\-$~()]*(?: [\w(][\w.\-$~()]*){0,2}[\\/]))*""")
+# In what is sent, the rest of a path stands after the words that replaced a folder the app knows: it can hold a name, so it is named too.
+_RECIPE_MARK = "(the recipe folder)"                      # only in what the warning looks at: the request writes such a path relative
+_NAMED_START = re.compile(_FULL_PATH.pattern + "|(?:" + re.escape(OTHER_FOLDER) + "|" + re.escape(_RECIPE_MARK) + r""")(?=[\\/][^\\/\s'"`])""", re.I)
+NAMED_LIMIT = 300
 
 
 def paths_in(text: str) -> List[Tuple[int, str]]:
-    """The paths `holds_a_path` sees in the text, each with its line number (from 1). A last name with a space is named up to the space."""
+    """The paths of the text to be named to the person, each with its line number (from 1). A path has no certain end in free text, so more is named
+    rather than less: from its start to the quote that closes it, else to the end of the line, at most `NAMED_LIMIT` characters (then "...")."""
     found = []
     for number, line in enumerate(str(text).split("\n"), 1):
         at = 0
-        while match := _FULL_PATH.search(line, at):
-            at = _PATH_REST.match(line, match.end()).end()
-            found.append((number, line[match.start():at].rstrip(".,;:!?)]}")))
+        while match := _NAMED_START.search(line, at):
+            start = match.start()
+            quote = line[start - 1] if start and line[start - 1] in "'\"`" else ""
+            closing = re.compile(quote + r"(?!\w)").search(line, match.end()) if quote else None
+            end = closing.start() if closing else len(line)
+            at = max(match.end(), min(end, start + NAMED_LIMIT))
+            found.append((number, line[start:at].rstrip(" .,;:!?") + (" ..." if at < end else "")))
     return found
 
 
-def mask_folders(text: str, recipe_folders: Sequence[str], other_folders: Sequence[str]) -> str:
+def mask_folders(text: str, recipe_folders: Sequence[str], other_folders: Sequence[str], recipe_mark: str = "") -> str:
     """The text with no folder of this computer: a path inside one of `recipe_folders` (the recipe folder as written and as resolved) is written
     relative to it, with `/`; one of `other_folders` is written as `OTHER_FOLDER`. Capitals, the kind of slash and doubled backslashes make no
-    difference. A longer folder is taken before a shorter one that holds it. The root of a disk is not a folder that can be taken out."""
+    difference. A longer folder is taken before a shorter one that holds it. The root of a disk is not a folder that can be taken out.
+    `recipe_mark` is written before what is left of a path inside the recipe folder, so that the warning can find it."""
     folders = [(str(f), True) for f in recipe_folders] + [(str(f), False) for f in other_folders]
     for folder, is_recipe in sorted(dict(reversed(folders)).items(), key=lambda item: -len(item[0])):
         parts = re.split(r"[\\/]+", folder.rstrip("\\/"))
@@ -196,14 +204,15 @@ def mask_folders(text: str, recipe_folders: Sequence[str], other_folders: Sequen
             found += r"((?:[\\/]+[^\\/\s'\"():]+)*)[\\/]*"
 
             def relative(match: "re.Match[str]") -> str:
-                return re.sub(r"[\\/]+", "/", match.group(1)).strip("/") or RECIPE_FOLDER_WORDS
+                rest = re.sub(r"[\\/]+", "/", match.group(1)).strip("/")
+                return f"{recipe_mark}/{rest}" if rest and recipe_mark else rest or RECIPE_FOLDER_WORDS
             text = re.sub(found, relative, text, flags=re.I)
         else:
             text = re.sub(found, lambda _: OTHER_FOLDER, text, flags=re.I)
     return text
 
 
-def _masker(session: Any) -> Any:
+def _masker(session: Any, recipe_mark: str = "") -> Any:
     """`mask_folders` with the folders of this session and this computer."""
     def both(folder: Any) -> list:
         return [str(Path(folder).absolute()), str(Path(folder).resolve())]
@@ -215,7 +224,7 @@ def _masker(session: Any) -> Any:
         pass                                              # no home folder is known: there is none to name
     recipe_folders = both(session.recipe_folder)
     other_folders = [form for folder in others for form in both(folder)]
-    return lambda text: mask_folders(text, recipe_folders, other_folders)
+    return lambda text: mask_folders(text, recipe_folders, other_folders, recipe_mark)
 
 
 # -- the request ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -278,11 +287,16 @@ def recipe_files_text(session: Any) -> str:
 # -- the paths that would be sent as written (item 598) ------------------------------------------------------------------------------------------------------
 
 def recipe_paths(session: Any) -> List[Tuple[str, str]]:
-    """The paths the recipe text of a request holds, as `(path, where)`: looked for in the text as it is sent (known folders replaced, lines kept).
-    The problems of the check hold none: a field with a path is replaced whole (`_problems_text`)."""
-    mask = _masker(session)
+    """The paths the recipe text of a request holds, as `(path, where)`: looked for in the text as it is sent (known folders replaced, lines kept)."""
+    mask = _masker(session, _RECIPE_MARK)
     return [(path, f"in the recipe, file {name} line {line}")
             for name, body, _ in _recipe_files(session) if body is not None for line, path in paths_in(mask(body))]
+
+
+def problem_paths(session: Any) -> List[Tuple[str, str]]:
+    """What is left of a path in the problems of the check as they are sent: a field with a full path is replaced whole, one in a folder the app knows
+    keeps its rest (`_problems_text`)."""
+    return list(dict.fromkeys((path, "in the problems of the check") for _, path in paths_in(_problems_text(session))))
 
 
 def row_paths(rows: str) -> List[Tuple[str, str]]:
@@ -292,7 +306,7 @@ def row_paths(rows: str) -> List[Tuple[str, str]]:
 
 def talk_paths(session: Any, message: str, conversation: Sequence[Turn] = ()) -> List[Tuple[str, str]]:
     """The paths the message and the conversation of a request hold, as `(path, where)`, each once."""
-    mask = _masker(session)
+    mask = _masker(session, _RECIPE_MARK)
     texts = [(str(message), "in your message")]
     texts += [(t.text, "in the conversation, " + ("in your words" if t.role == "person" else "in Claude's words")) for t in conversation]
     return list(dict.fromkeys((path, where) for text, where in texts for _, path in paths_in(mask(text))))
