@@ -4,8 +4,10 @@ Two readers. `plot_warnings` (HOME, the export) holds a line only for a NEAR-MIS
 or doubled), naming both. `plot_name_advices` (BLUEPRINT only) holds the full comparison: names that fit no value and values without a name. The grey-groups
 line of a colour (item 689) is a warning of its own and stays.
 """
+import io
 from decimal import Decimal
 
+import matplotlib.pyplot as plt
 import polars as pl
 import pytest
 
@@ -310,6 +312,25 @@ def test_an_unused_category_at_the_end_of_a_list_is_not_refused():
 
 def test_an_empty_cell_is_not_refused_where_the_figure_can_be_drawn():
     drawn("plotnine_geom_line", "size", TWO["size"], ["a", "b", None, "b"])
+
+
+def test_a_box_plot_is_the_same_picture_with_and_without_a_shape_entry():
+    """Why a box plot's shape is not refused: a group without an entry loses nothing, its box and its outliers included."""
+    frame = pl.DataFrame({"x": ["u"] * 12 + ["v"] * 12, "y": [*range(1, 12), 100] * 2, "g": ["a"] * 12 + ["b"] * 12})
+
+    def picture(values):
+        recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", "shape": "g"},
+                                  "layers": [{"name": "plotnine_geom_boxplot", "params": {}}, {"name": "plotnine_scale_shape_manual", "params": {"values": values}}]}}}
+        figure = VizFactory().render(frame, recipe, "p").draw()
+        points = sorted(tuple(xy) for c in figure.axes[0].collections if type(c).__name__ == "PathCollection" for xy in c.get_offsets().tolist())
+        buffer = io.BytesIO()
+        figure.savefig(buffer, format="png")
+        plt.close(figure)
+        return points, buffer.getvalue()
+
+    full, without = picture({"a": "o", "b": "s"}), picture({"a": "o"})
+    assert [y for _, y in full[0]] == [100, 100]   # one outlier in each of the two boxes
+    assert without == full
 
 
 def test_limits_say_which_groups_need_a_mark():
