@@ -145,6 +145,7 @@ def test_each_picture_of_an_export_has_its_notes_file_in_the_fingerprints_and_th
     fingerprints = yaml.safe_load(members["effective_run.yaml"])["fingerprints"]["output_files"]
     assert all(fingerprints[n] == sha(members[n]) for n in notes)
     report = members["report.qmd"].decode()
+    assert 'fig-pos: "H"' in report      # in the PDF the figure does not float away from its text
     assert "Cap of P." in report and "Each bar is a group, counted." in report and "<b>not bold" not in report
     assert "_notes.txt" in members["README.txt"].decode()
 

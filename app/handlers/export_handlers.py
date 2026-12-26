@@ -1837,6 +1837,7 @@ def define_export_server(input, output, session, *,
                 '    fontsize: 11pt',
                 '  pdf:',
                 '    documentclass: article',
+                '    fig-pos: "H"',      # the figure stands where it is written, so its caption and remarks stay under it (D-1948)
                 '    toc: true',
                 '    number-sections: true',
                 '    fontsize: 11pt',
