@@ -179,16 +179,28 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     def recipe_guide_status_folded_ui():
         return _status()
 
+    link_shown = reactive.value(None)      # (the recipe has no guide, the line about its guide), or None: all the link of the right panel is drawn from
+
+    @reactive.Effect
+    def _link_follows_the_guide():
+        """A press reads the guide again (`_view`); the link is drawn again only when what it says changes, so it keeps the keyboard focus when it is pressed."""
+        view = _view()
+        now = None if view is None else (view.missing, "" if view.missing else recipe_guide_view.status_line(view))
+        with reactive.isolate():
+            current = link_shown.get()
+        if current != now:      # idempotent (R3)
+            link_shown.set(now)
+
     @output
     @render.ui
     def recipe_guide_link_ui():
         """Above the recipe steps of the right panel: the link that opens the guide (the same page as "?Recipe guide"), or the sentence for a recipe without one."""
-        view = _view()
-        if view is None:
+        told = link_shown.get()
+        if told is None:
             return None
-        if view.missing:
+        missing, line = told
+        if missing:
             return ui.div(recipe_guide_view.NO_GUIDE_PANEL, class_="spv-guide-status spv-guide-link-line", role="note")
-        line = recipe_guide_view.status_line(view)
         return ui.div(ui.input_action_button(PANEL_LINK_ID, recipe_guide_view.READ_GUIDE_LINK, class_="spv-guide-link"),
                       ui.div(line, class_="spv-guide-status") if line else None, class_="spv-guide-link-line")
 

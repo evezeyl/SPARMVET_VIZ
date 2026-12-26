@@ -84,6 +84,13 @@ def test_the_guide_in_both_modes_the_pop_up_and_nothing_of_it_runs(browser: Brow
             g.wait_shiny(page, 60_000)      # both stand in outputs the change of mode draws again
             expect(card).to_be_visible()
             assert card.bounding_box()["y"] < page.locator(".spv-audit-card").bounding_box()["y"], "the guide stands above the audit panel, and both are there"
+            link = page.locator("#btn_recipe_guide_panel")      # "Read the recipe guide" of the panel, from the keyboard
+            link.focus()
+            link.evaluate("e => { window.linkBefore = e; }")
+            page.keyboard.press("Enter")
+            expect(card).to_contain_text("Which samples carry the gene?")
+            g.wait_shiny(page, 60_000)
+            assert page.evaluate("() => window.linkBefore.isConnected && document.activeElement === window.linkBefore"), "the link is not drawn again when it is pressed: the focus stays on it"
             set_mode(page, "exploration")
             g.wait_shiny(page, 60_000)
             assert _panel_is_open(page), "the guide keeps the panel open when Audit mode is left"
