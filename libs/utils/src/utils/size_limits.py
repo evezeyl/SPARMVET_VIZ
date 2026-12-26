@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 MB = 1024 * 1024
 BLOCK = "size_limits"
@@ -32,12 +32,24 @@ class SizeLimits:
     max_data_file_mb: int = 200
     max_step_rows: int = 10_000_000
 
+    def __post_init__(self):
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if not _whole_above_0(value):
+                raise ValueError(f"{BLOCK}.{field.name} must be a whole number above 0, not {value!r}.")
+
     @property
     def max_data_file_bytes(self) -> int:
         return self.max_data_file_mb * MB
 
 
 _KEYS = ("max_data_file_mb", "max_step_rows")
+
+
+def _whole_above_0(value) -> bool:
+    return not isinstance(value, bool) and isinstance(value, int) and value > 0
+
+
 _current = SizeLimits()
 
 
@@ -54,7 +66,7 @@ def size_limits_from(deployment_config: dict, deployment_path: str = "") -> Size
     for key, value in block.items():
         if key not in _KEYS:
             raise ValueError(f"{BLOCK}.{key} in {where} is not a known key; the keys are {' and '.join(f'{BLOCK}.{name}' for name in _KEYS)}.")
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        if not _whole_above_0(value):
             raise ValueError(f"{BLOCK}.{key} in {where} must be a whole number above 0, not {value!r}.")
     return SizeLimits(**block)
 
@@ -66,6 +78,8 @@ def current() -> SizeLimits:
 def use(limits: SizeLimits) -> None:
     """The app hands in the limits of its deployment; they hold for the whole process (one process serves one deployment)."""
     global _current
+    if not isinstance(limits, SizeLimits):      # a wrong value would sit here until a file or a step is judged by it
+        raise TypeError(f"The size limits must be a SizeLimits, not {limits!r}.")
     _current = limits
 
 

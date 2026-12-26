@@ -104,6 +104,12 @@ def test_the_s0b_file_now_is_the_frozen_one_with_the_new_names(old):
 
 # -- the gate can fail --------------------------------------------------------------------------
 
+def test_a_removed_component_is_left_out_only_when_its_record_is_a_refusal():
+    def compare(record):
+        return gate.compare_pictures({"sets": {}, "components": {"guide_label": record}}, {"sets": {}, "components": {}}, {})
+    assert compare({"error": "guide_label cannot work"}) == []
+    assert compare({"sha256": "abc"}) == ["component guide_label: not recorded under guide_label"]
+
 def test_a_dropped_plot_a_dropped_table_and_a_dropped_recipe_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
     rec = broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]
