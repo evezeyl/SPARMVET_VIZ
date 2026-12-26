@@ -59,8 +59,6 @@ def recipe_with_limits(name, axis, cut):
     """The example of the component, with limits that cut a tenth or a fifth of the axis at the upper end, the lower end or both (or a category there)."""
     recipe = recipe_of(name)
     plot = recipe["plots"]["p"]
-    if name.endswith(("geom_errorbar", "geom_linerange", "geom_ribbon")):
-        del plot["mapping"]["y"]   # they do not need it, and it would stretch the axis far beyond their ends
     plot["layers"] = [one for one in plot["layers"] if is_family(one["name"], "geom", "stat", "position")]
     free = copy.deepcopy(VizFactory().render(TABLE, recipe, "p"))
     free._build()

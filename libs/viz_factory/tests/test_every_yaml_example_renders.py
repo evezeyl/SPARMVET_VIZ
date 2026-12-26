@@ -60,7 +60,8 @@ def shape_of(name, layers):
     name = plotnine_name_of(name)   # the shape depends on the plotnine object, never on the prefix of the component name
     names = [plotnine_name_of(layer["name"]) for layer in layers]
     geom = next((n for n in names if is_family(n, "geom", "stat")), None)
-    base = None if geom else "plotnine_geom_point"
+    # a line shows a line type, a point does not
+    base = None if geom else "plotnine_geom_line" if "linetype" in name else "plotnine_geom_point"
     mapping = {"x": "x", "y": "y"}
     focus = geom or name
     if focus in ("geom_bar", "stat_count") or name.startswith("position_") and focus in ("geom_bar", "stat_count"):
@@ -73,6 +74,8 @@ def shape_of(name, layers):
         mapping = {"x": "x", "y": "y", "ymin": "lo", "ymax": "hi"}
         if focus == "geom_crossbar":
             mapping["x"] = "g"
+        elif focus in ("geom_errorbar", "geom_linerange", "geom_ribbon"):
+            del mapping["y"]   # they do not draw it
     elif focus == "geom_errorbarh":
         mapping = {"y": "g", "xmin": "xlo", "xmax": "xhi"}
     elif focus == "geom_rect":

@@ -68,17 +68,20 @@ def test_the_record_holds_every_component_once():
     assert {name for name, entry in BEFORE.items() if entry["sha256"] is None} == NOT_DRAWN
 
 
-# The recorded recipe writes limits that name no value of its data: the record shows values drawn where they do not belong. Refused now.
-REFUSED_ON_PURPOSE = {"scale_x_discrete", "scale_y_discrete"}
+# Recorded recipes that are refused now (old name -> words of the refusal): limits that name no value of the data (the record shows values
+# drawn where they do not belong), and a column tied to a look that no layer shows (the record shows a figure without it).
+REFUSED_ON_PURPOSE = {name: "name every category in the limits" for name in ("scale_x_discrete", "scale_y_discrete")} | {
+    name: "no layer of this figure shows" for name in ("geom_errorbar", "geom_linerange", "geom_ribbon", "scale_linetype", "scale_linetype_discrete",
+                                                       "scale_linetype_identity", "scale_linetype_manual")}
 
 
 @pytest.mark.parametrize("old", sorted(REFUSED_ON_PURPOSE))
-def test_a_recorded_recipe_whose_limits_name_no_value_is_refused(old):
-    with pytest.raises(Exception, match="name every category in the limits"):
+def test_a_recorded_recipe_that_would_show_something_false_is_refused(old):
+    with pytest.raises(Exception, match=REFUSED_ON_PURPOSE[old]):
         pixels(renamed(BEFORE[old]["recipe"]))
 
 
-@pytest.mark.parametrize("old", sorted(set(BEFORE) - NOT_DRAWN - REFUSED_ON_PURPOSE))
+@pytest.mark.parametrize("old", sorted(set(BEFORE) - NOT_DRAWN - set(REFUSED_ON_PURPOSE)))
 def test_a_renamed_component_draws_the_same_picture_as_before(old):
     expected = CHANGED_ON_PURPOSE.get(old, BEFORE[old]["sha256"])
     assert pixels(renamed(BEFORE[old]["recipe"])) == expected, f"{old} -> {OLD_TO_NEW[old]} draws another picture"

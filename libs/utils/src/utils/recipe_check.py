@@ -1983,13 +1983,13 @@ class _Check:
             entry = catalog["objects"].get(drawn)
             if entry is None:
                 return
-            family, other = ("geom", "stat") if drawn.startswith("geom_") else ("stat", "geom")
+            family, other = ("geom", "stat") if is_family(drawn, "geom") else ("stat", "geom")
             written = params.get(other) if isinstance(params.get(other), str) else entry[other]
-            with_it = catalog["objects"].get(f"{other}_{str(written).removeprefix(f'{other}_')}")
+            with_it = catalog["objects"].get(f"{other}_{str(written).split(f'{other}_')[-1]}")
             if with_it is None:
                 return
             taken |= entry["takes"] | with_it["takes"]
-            shapes.append(drawn if family == "geom" else f"geom_{str(written).removeprefix('geom_')}")
+            shapes.append(drawn if family == "geom" else f"geom_{str(written).split('geom_')[-1]}")
         if not shapes:
             return
         for look, what, fix in unshown_looks(mapping, taken, catalog["known"], ", ".join(dict.fromkeys(shapes))):

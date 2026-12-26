@@ -80,7 +80,8 @@ def looks_taken(*parts) -> set:
     for part in parts:
         for of in ("DEFAULT_AES", "REQUIRED_AES", "NON_MISSING_AES"):
             taken |= set(getattr(part, of, ()) or ())
-        if getattr(part, "__name__", type(part).__name__) == "geom_blank":   # it shows nothing, and widens an axis to the values it is given
+        # geom_blank shows nothing and widens an axis to the values it is given; geom_rug reads x, y or both. Neither says so in its looks.
+        if getattr(part, "__name__", type(part).__name__) in ("geom_blank", "geom_rug"):
             taken |= _POSITIONS
     return taken
 
@@ -89,7 +90,7 @@ def known_looks() -> set:
     """Every look that plotnine has: its aesthetics, and what a geom takes beside them (`ha`, `fontweight` ...)."""
     import plotnine
     from plotnine.mapping.aes import ALL_AESTHETICS
-    return set(ALL_AESTHETICS).union(*(looks_taken(getattr(plotnine, name)) for name in dir(plotnine) if name.startswith(("geom_", "stat_"))))
+    return set(ALL_AESTHETICS).union(*(looks_taken(getattr(plotnine, name)) for name in dir(plotnine) if name.split("_")[0] in ("geom", "stat")))
 
 
 def unshown_in(plot, mapping: dict) -> list:
