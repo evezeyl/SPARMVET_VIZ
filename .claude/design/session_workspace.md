@@ -100,7 +100,7 @@ What the user sees: the left panel says "Data analysis templates"; at the choice
 
 ## 4. The places that change (READ, grouped by slice)
 
-Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`orchestrator.py:218-225`; guarded by `app/tests/test_recipe_file_authority.py`) and most readers of data through `locate_dataset_file` (`orchestrator.py:276-300`; `dev` `:245`). They do not change: `opening_handlers.py:108`, `home_theater.py:391`, `:431`, `audit_view.py:69`, `:98`, `:115`, `steps_effect.py:262`, `audit_trial.py:127`, `audit_run.py:463`, `export_handlers.py:1685`, `:1877`.
+Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`orchestrator.py:191-203`; guarded by `app/tests/test_recipe_file_authority.py`) and most readers of data through `locate_dataset_file` (`orchestrator.py:395-414`). They do not change: `opening_handlers.py:145`, `home_theater.py:500`, `:719`, `:853`, `:3001`, `audit_view.py:69`, `:98`, `:115`, `steps_effect.py:262`, `audit_trial.py:127`, `audit_run.py:711`, `:730`, `export_handlers.py:318`, `:940`, `:1422`, `:1627`, `:1919`.
 
 **Z (zip limits)**
 - `app/modules/session_manager.py:1078-1079` (defaults 500 MB / 2048 MB, D-0972, D-0973), `:1127` (`session_import_limits_from`), `:1168` (`check_zip_limits`, shared by the session and the bundle import), `export_size_warning` (D-1004), `app/src/bootloader.py:692` (`get_session_import_limits`), `config/deployment/templates/deployment_template.yaml:88` (`session_import:`).
