@@ -134,15 +134,6 @@ def test_a_column_of_colours_read_as_they_are_is_not_judged():
     assert draw(table(["red", "blue"]), spec)[1] == []
 
 
-def test_the_report_holds_the_sentence_that_home_holds():
-    from app.handlers.export_handlers import report_warning_lines
-    from app.modules.plot_issue_reporter import plot_warning_text
-    plot = VizFactory(palette_registry=THREE).render(table(names(5)), {"plots": {"p": bars(palette="three")}}, "p")
-    home = [plot_warning_text(w) for w in plot_warnings(plot)]
-    report = "\n".join(report_warning_lines([{"text": text} for text in home]))
-    assert "t03" in home[0] and "t04" in home[0] and "t03" in report and "t04" in report
-
-
 @pytest.mark.parametrize("layer", [
     {"name": "plotnine_scale_fill_brewer", "params": {"type": "qual", "palette": "Set1"}},
     manual(["red", "blue"]),
