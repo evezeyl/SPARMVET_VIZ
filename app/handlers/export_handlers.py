@@ -1132,8 +1132,11 @@ def define_export_server(input, output, session, *,
         """The export, with the one plain line (D-1553) for a scratch folder that cannot be written: the user gets the notification and a zip that says the export was not made,
         never a failed download with no message, and never a wrong cause."""
         try:
-            async for _chunk in _export_bundle_body():
-                yield _chunk
+            # the bar of the export, which draws every figure; the page puts the time passed beside the bar (item 657)
+            with ui.Progress(session=session) as _bar:
+                _bar.set(message="Making the export bundle")
+                async for _chunk in _export_bundle_body():
+                    yield _chunk
         except WriteFailure as _write_failure:
             with reactive.isolate():
                 _notify("\u274c " + _write_failure.text, type="error", duration=None)

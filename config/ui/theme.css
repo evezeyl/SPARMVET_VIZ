@@ -1722,3 +1722,10 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 .spv-guide-link { display: inline-block; background: none; border: none; padding: 2px 0; font-size: 0.75rem; font-weight: 600; color: #345beb; text-decoration: underline; }
 .spv-guide-link:focus-visible { outline: 2px solid #345beb; }
 .spv-guide-link-line { margin-bottom: 4px; }
+
+/* ── 53. The sign while a figure is drawn or a click waits, and the clock beside a progress bar (item 657; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1e, 3a) ──── */
+/* At the bottom in the middle, never at the top, where the warnings about the data are; narrow enough to stay beside the notifications (bottom right, about 400px wide) from a 1100px window up and under them where they meet; clicks pass through it. */
+.spv-drawing-sign { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 99998; width: max-content; max-width: max(220px, min(520px, calc(100vw - 890px)));
+    pointer-events: none; font-size: 0.8rem; }
+.spv-drawing-sign.spv-drawing-shown { padding: 8px 12px; background-color: #fff3cd; color: #856404; border: 1px solid #ffc107; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.spv-bar-clock { font-size: 0.75rem; color: #856404; background-color: #fff3cd; border-radius: 4px; padding: 2px 4px; }

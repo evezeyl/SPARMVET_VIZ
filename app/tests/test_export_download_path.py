@@ -99,7 +99,7 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
     values = {"export_user_name": "test", "export_preset": "web", "export_plot_format": "png",
               **(extra_values or {})}
     export_handlers.define_export_server(
-        SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, session,
+        SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, session if session is not None else mock.MagicMock(),
         bootloader=_Bootloader(world, flags, deployment_contact, recipe_id), orchestrator=world.orch, viz_factory=PlotEngines(),
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: cfg,
         tier1_anchor=tier1_anchor or (lambda: pl.DataFrame().lazy()),

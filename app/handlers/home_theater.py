@@ -61,6 +61,7 @@ from shiny import reactive, render, ui
 from shiny.session import session_context
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
+from app.shared.drawing_note import announce_drawing, rows_of
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
@@ -1336,9 +1337,11 @@ def define_server(input, output, session, *,
                 # VIZ-STANDARD-1 V7: plotnine draws after this function returns, so a draw error used to escape the
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
-                return show_draw_errors(
+                figure = show_draw_errors(
                     viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
                     on_error=_report_draw_error, on_warning=_report_plot_warning, why_no_row=_why_no_row)
+                announce_drawing(session, f"plot_group_{_bid(p_id)}", spec.get("ui_label"), rows_of(figure))
+                return figure
             except Exception as e:
                 _report_draw_error(e)
                 return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
@@ -1396,8 +1399,10 @@ def define_server(input, output, session, *,
 
             try:
                 # VIZ-STANDARD-1 V7: a draw error is shown in the plot's place, as in the main plot handler.
-                return show_draw_errors(viz_factory.render(lf, synthetic_data_analysis_recipe, p_id),
-                                        on_error=_report_cmp_error, on_warning=_report_plot_warning)
+                figure = show_draw_errors(viz_factory.render(lf, synthetic_data_analysis_recipe, p_id),
+                                          on_error=_report_cmp_error, on_warning=_report_plot_warning)
+                announce_drawing(session, f"plot_group_{_bid(p_id)}_cmp_base", spec.get("ui_label"), rows_of(figure))
+                return figure
             except Exception as e:
                 _report_cmp_error(e)
                 return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))

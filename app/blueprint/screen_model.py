@@ -1211,8 +1211,8 @@ class ScreenModel(FormParts):
         place = self.place_of(sel)
         return self.preview_service.step_rows(place) if place is not None and sel.kind == "tier" else None
 
-    def draw(self, plot_id: str) -> Union[Drawn, PreviewFailed]:
-        return self.preview_service.draw(plot_id)
+    def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Union[Drawn, PreviewFailed]:
+        return self.preview_service.draw(plot_id, before_draw)
 
     # -- undo and redo, the journal ------------------------------------------------------------------------------------------------------------------------
     def can_undo(self) -> bool:
