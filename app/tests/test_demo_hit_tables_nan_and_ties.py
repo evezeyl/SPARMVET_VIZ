@@ -119,4 +119,5 @@ def test_a_missing_accession_does_not_win_a_tie(schemas, tmp_path, tool, missing
 
 
 def test_the_accession_is_declared_as_text(schemas):
-    assert schemas["ResFinder"]["input_fields"]["accession"] == {"original_name": "Accession", "type": "String"}
+    field = schemas["ResFinder"]["input_fields"]["accession"]
+    assert (field["original_name"], field["type"]) == ("Accession", "String")

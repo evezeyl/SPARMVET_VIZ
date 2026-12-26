@@ -47,7 +47,7 @@ def pattern(columns, dtype):
 
 def field(definition):
     def change(doc):
-        doc["data_schemas"]["T"]["input_fields"]["group"] = {"original_name": "group", "ui_label": "Group", **definition}
+        doc["data_schemas"]["T"]["input_fields"]["group"] = {"original_name": "group", **definition}
     return change
 
 
