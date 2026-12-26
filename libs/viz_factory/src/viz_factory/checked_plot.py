@@ -36,11 +36,11 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 from plotnine import aes, element_text, ggplot, labs, theme
-from utils.component_names import is_family
+from utils.component_names import is_family, scale_aesthetic
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
-from viz_factory.false_plot import EMPTY_LOOKS, FalsePlot, empty_look_words
+from viz_factory.false_plot import COLOUR_LOOKS, EMPTY_LOOKS, FalsePlot, empty_look_words
 from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words, used_looks
 from viz_factory.plot_size import GuardedPlot, TooBig
 
@@ -292,7 +292,8 @@ class PlotContext:
     def _empty_look(self) -> Optional[tuple]:
         """(look, layer or None) when the empty cells of a look's column are what makes the draw fail: the plot draws without those rows (when every
         cell is empty: without the look). None when it is not proven."""
-        for look in EMPTY_LOOKS:
+        identity = self._identity_looks()
+        for look in (*EMPTY_LOOKS, *(colour for colour in COLOUR_LOOKS if colour in identity)):
             column = self.mapping.get(look)
             if not (isinstance(column, str) and column in self.df.columns):
                 continue
@@ -312,6 +313,11 @@ class PlotContext:
                 continue
             return look, self.steps[found[0]].where if found else None
         return None
+
+    def _identity_looks(self) -> set:
+        """The looks whose scale in force (the last one written) is an identity scale."""
+        acting = {scale_aesthetic(step.name): step.name for step in self.steps if scale_aesthetic(step.name)}
+        return {aesthetic for aesthetic, name in acting.items() if name.endswith("_identity")}
 
     def locate(self) -> Optional[tuple]:
         """(step index, (parameter, value) or None) of the step whose layer first makes drawing fail, or None."""
@@ -431,7 +437,7 @@ class PlotContext:
         cause = self._empty_look()
         if cause is not None:
             look, layer = cause
-            return plot_failure(self.plot_id, *empty_look_words(self.df, self.mapping, look), layer=layer,
+            return plot_failure(self.plot_id, *empty_look_words(self.df, self.mapping, look, look in self._identity_looks()), layer=layer,
                                 evidence={"aesthetic": look, "error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         violin = next((step for step in self.steps if "violin" in step.name), None)
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause

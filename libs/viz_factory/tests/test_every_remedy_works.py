@@ -163,6 +163,12 @@ def without_role(case, role):
     return case.changed(mapping={key: column for key, column in case.mapping.items() if key != role})
 
 
+def filled(values):
+    """The empty cells filled with the first value that the column has."""
+    first = next(value for value in values if value is not None)
+    return [first if value is None else value for value in values]
+
+
 def as_text(case, column):
     return case.changed(table={**case.table, column: [str(value) for value in case.table[column]]})
 
@@ -228,8 +234,9 @@ WAYS = [
     (r"write na_value in the scale of size \(add the layer (plotnine_scale_size_\w+) with na_value: ([\d.]+), or write na_value in the scale the recipe already has\)",
      lambda case, found: [(case.changed(layers=[*case.layers, layer(found[1].removeprefix("plotnine_"), na_value=float(found[2]))]), DRAWN)]),
     (r"fill the empty cells of '(\w+)' in a step of the recipe, or fill them in your data file if they are empty there",
-     lambda case, found: [(case.changed(table={**case.table, found[1]: [1.0 if value is None else value for value in case.table[found[1]]]}), DRAWN)]),
-    (r"take size out of the mapping of the plot", lambda case, found: [(without_role(case, "size"), DRAWN)]),
+     lambda case, found: [(case.changed(table={**case.table, found[1]: filled(case.table[found[1]])}), DRAWN)]),
+    (r"take (size|alpha|shape|linetype|color|fill) out of the mapping of the plot", lambda case, found: [(without_role(case, found[1]), DRAWN)]),
+    (r"the scale of (?:size|transparency|shape|line type|colour|fill colour) takes the values as they are \(identity\), so na_value does not fill them:", lambda case, found: []),
     (r"name every value in the scale of size",
      lambda case, found: [(case.changed(layers=[case.layers[0], layer("scale_size_discrete", limits=sorted(set(case.table[case.mapping["size"]])))]), DRAWN)]),
 ]
@@ -590,6 +597,24 @@ EMPTY_SIZES = [
 @pytest.mark.parametrize("case, words", EMPTY_SIZES, ids=repr)
 def test_a_box_or_crossbar_without_a_size(case, words):
     assert words in follow_every_way(case)
+
+
+IDENTITY = {"size": [1.0, 3.0, 2.0], "alpha": [0.2, 0.9, 0.5], "linetype": ["solid", "dashed", "solid"], "color": ["red", "blue", "red"], "fill": ["red", "blue", "red"]}
+IDENTITY_GEOMS = {"size": ["geom_boxplot"], "alpha": ["geom_point", "geom_col", "geom_boxplot"], "linetype": ["geom_col", "geom_boxplot"],
+                  "color": ["geom_col", "geom_boxplot"], "fill": ["geom_point", "geom_col", "geom_boxplot"]}
+NINE = {"g": list("aaabbbccc"), "y": [1.0, 2.0, 4.0] * 3}
+EMPTY_IDENTITIES = [
+    Case({**NINE, "w": [one] * 3 + [two] * 3 + [None] * 3}, {"x": "g", "y": "y", look: "w"}, layer(geom), layer(f"scale_{look}_identity", **params), hint=hint)
+    for look, (one, two, _) in IDENTITY.items() for geom in IDENTITY_GEOMS[look]
+    for hint, params in (("", {}), ("na_value_written", {"na_value": one}))
+]
+
+
+@pytest.mark.parametrize("case", EMPTY_IDENTITIES, ids=repr)
+def test_an_empty_cell_in_a_look_that_an_identity_scale_takes(case):
+    text = follow_every_way(case)
+    assert "fill the empty cells of 'w'" in text and "out of the mapping" in text, text
+    assert "na_value does not fill them" in refusal(case.plot()) and "plotnine_scale" not in refusal(case.plot()).split(" Fix: ")[1]
 
 
 def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
