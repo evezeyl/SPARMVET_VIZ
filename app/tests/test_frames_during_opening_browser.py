@@ -35,7 +35,7 @@ def test_blueprint_and_test_lab_show_their_frame_while_the_recipe_opens(page: Pa
             page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
             expect(page.locator("#bp-top_bar .spv-bp-title")).to_be_visible(timeout=FRAME_WAIT_MS)
             expect(page.locator("#bp-sessions_list")).to_contain_text("No session yet", timeout=FRAME_WAIT_MS)
-            expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible(timeout=FRAME_WAIT_MS)      # the Alerts panel of the left panel
+            expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible(timeout=FRAME_WAIT_MS)      # HOME's Alerts panel: the left panel is not drawn again while the opening runs, so BLUEPRINT's own arrives only when it ends
 
             page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
             expect(page.locator("#tl-menu button").first).to_be_visible(timeout=FRAME_WAIT_MS)
