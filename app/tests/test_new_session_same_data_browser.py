@@ -50,7 +50,7 @@ def _audit_mode(page: Page) -> None:
     if not page.locator("#home_mode input[value=audit]:checked").count():
         page.locator("#home_mode input[value=audit]").check()
     _wait_shiny(page, 120_000)
-    page.wait_for_selector("#audit_nodes_tier3 details", timeout=120_000)
+    page.wait_for_selector("#audit_nodes_tier3 .audit-node-tier2", state="attached", timeout=120_000)      # the recipe lines stand in the folded boxes
     _wait_shiny(page, 120_000)
 
 
