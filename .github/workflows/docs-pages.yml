@@ -1,7 +1,7 @@
 # Publishes the Quarto book docs/ as a website on GitHub Pages, so that the documentation can be read before installing.
-# URL: https://<owner>.github.io/<repository>/ (for the fork: https://evezeyl.github.io/SPARMVET_VIZ/).
+# Only the institute's repository publishes: https://norwegianveterinaryinstitute.github.io/SPARMVET_VIZ/.
 # Runs at every push to main (the release line) and when started by hand from the Actions tab.
-# One-time setting by the owner: Settings > Pages > Source = "GitHub Actions" (README, "For maintainers").
+# One-time setting of that repository: Settings > Pages > Source = "GitHub Actions" (README, "For maintainers").
 name: docs-pages
 
 on:
@@ -9,40 +9,47 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# The workflow as a whole only reads; each job asks for what it needs.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deployment at a time; a newer run replaces a waiting one but never cancels one that is deploying.
 concurrency:
   group: pages
   cancel-in-progress: false
 
-# Action versions checked 2026-12-07 (gh api repos/<action>/releases/latest).
+# Each action is named by its commit, the version behind it (looked up 2026-12-26 with gh api repos/<action>/git/ref/tags/<tag>).
 jobs:
   build:
+    # The one file is the same in both repositories; only the institute's repository publishes. deploy needs build, so it is skipped with it.
+    if: github.repository == 'NorwegianVeterinaryInstitute/SPARMVET_VIZ'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read      # configure-pages reads the site of the repository
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: quarto-dev/quarto-actions/setup@v2.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b # v2.2.0
         with:
           version: "1.8.27"
       # The same command as the project's own render (rules_toolchain.md): no code cells are executed.
       - name: Render the book
         run: quarto render docs --no-execute
-      - uses: actions/configure-pages@v6.0.0
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs/_site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5.0.1
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
