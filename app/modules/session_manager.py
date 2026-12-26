@@ -555,16 +555,19 @@ class SessionManager:
         self._unloaded.discard(register["session_id"])
         self._replaced.discard(register["session_id"])
 
-    def steps_not_loaded(self, session_id: str) -> int:
-        """How many saved steps the newest save of a session holds that this page never put into its view (0 when the page has loaded it, or there is none). A page opened later, or
-        reloaded, holds no step: its save would hide the saved ones."""
+    def not_loaded(self, session_id: str) -> tuple[int, int]:
+        """(saved steps, pinned figures) of the newest save of a session that this page never put into its view; (0, 0) when the page has loaded it, or there is none. A page opened later,
+        or reloaded, holds neither: its save would hide both (a pinned seed is a recorded choice that changes a figure, D-0341)."""
         if session_id not in self._unloaded:
-            return 0
+            return 0, 0
         try:
             saves = self.list_t3_ghosts(session_id)
         except Exception:      # noqa: BLE001 - not a question to ask: the write reads the record again and reports it
-            return 0
-        return len({node.get("id") for node in saves[0]["audit_pipeline"]}) if saves else 0
+            return 0, 0
+        if not saves:
+            return 0, 0
+        pins = sum(1 for override in saves[0]["plot_overrides"].values() if (override or {}).get("random_state") is not None)
+        return len({node.get("id") for node in saves[0]["audit_pipeline"]}), pins
 
     def replaced_by_own_import(self, session_id: str) -> bool:
         return session_id in self._replaced
@@ -887,8 +890,8 @@ class SessionManager:
             if register is None:
                 raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
             self._refuse_changed(session_id)      # item 665: never over what another tab or app wrote
-            if self.steps_not_loaded(session_id):
-                raise sr.SessionChangedElsewhere(f"The session {session_id} holds saved steps that this page has not loaded.")
+            if any(self.not_loaded(session_id)):
+                raise sr.SessionChangedElsewhere(f"The session {session_id} holds saved steps or pinned seeds that this page has not loaded.")
             replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
             steps = normalise_audit_steps(audit_steps or [])
             refuse_trial_steps(steps)      # trial slice T0: a tried step is never saved

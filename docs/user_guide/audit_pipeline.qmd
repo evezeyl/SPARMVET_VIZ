@@ -236,7 +236,7 @@ Nothing is restored or loaded by itself. When you choose a template, the app lis
 
 **The same session in two tabs** (or in two copies of the app on one folder): no tab saves over what the other wrote. When you add or remove a step, pin or unpin a seed, update the metadata or export in the older tab, the app says that the session was changed somewhere else and offers **Load the newest state**. A step you are trying keeps its condition, reason and notes and is tried again on the newest state; look at it, then add it.
 
-**A page that has not loaded the saved steps** (a tab opened later, or after a reload): at your first change (add a step, pin a seed, update the metadata) the app says how many saved steps are not loaded and asks you to choose **Load the newest state** or **Start a new session**. Nothing is asked at opening.
+**A page that has not loaded the saved steps** (a tab opened later, or after a reload): at your first change (add a step, pin a seed, update the metadata) the app says how many saved steps and pinned figures are not loaded and asks you to choose **Load the newest state** or **Start a new session**. Nothing is asked at opening.
 
 A session made from example data whose files have changed since (or are no longer there) says **Made with earlier example data** in the list. Continuing it runs on its own copy of the data, so it gives the same result as before. You can also open the **Session** panel in the left sidebar and press **Restore** on a session.
 

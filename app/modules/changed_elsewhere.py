@@ -8,7 +8,7 @@ PROVISIONAL words.
 
 # @deps
 # provides: function:refuse_if_changed, constant:CHANGED_WORDS, constant:LOAD_ID
-# consumes: app/modules/session_manager.py (changed_elsewhere, steps_not_loaded, replaced_by_own_import), app/modules/session_choice.py (the click "Start a new session")
+# consumes: app/modules/session_manager.py (changed_elsewhere, not_loaded, replaced_by_own_import), app/modules/session_choice.py (the click "Start a new session")
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py,
 #              app/handlers/session_handlers.py, app/modules/audit_session_save.py
 # doc: .claude/design/session_register.md
@@ -24,7 +24,7 @@ CHANGED_WORDS = ("This session was changed somewhere else (another tab or anothe
                  "load the newest state first.")
 NOT_EXPORTED_WORDS = ("This session was changed somewhere else (another tab or another copy of the app) since this page loaded it, so no export was made from the older steps: "
                       "load the newest state first.")
-NEWER_DELETED_WORDS = "This session holds newer work than this page knows (saved steps that are not on this page): deleting it removes that too."
+NEWER_DELETED_WORDS = "This session holds newer work than this page knows (saved steps or pinned seeds that are not on this page): deleting it removes that too."
 REPLACED_WORDS = ("You replaced this session with an import, and this page still holds the earlier one, so nothing was saved over the imported session: "
                   "load the newest state first.")
 NO_LOCK_WORDS = ("This drive gives no file lock: the steps were saved, after a check that nobody else had written. Two copies of the app that save at the same moment can still "
@@ -32,12 +32,14 @@ NO_LOCK_WORDS = ("This drive gives no file lock: the steps were saved, after a c
 LOAD_ID = "session_load_newest"
 LOAD_WORDS = "Load the newest state"
 KEPT_WORDS = "A step you are trying is tried again on the newest state."
-KEPT_NOT_LOADED_WORDS = "A step you are trying is kept: it is tried again on the loaded steps, or in the new session. The saved steps stay in this session."
+KEPT_NOT_LOADED_WORDS = "A step you are trying is kept: it is tried again on the loaded steps, or in the new session. What is saved stays in this session."
 
 
-def not_loaded_words(count: int) -> str:
-    return (f"This session has {count} saved {'step that is' if count == 1 else 'steps that are'} not loaded on this page, so nothing was saved over "
-            f"{'it' if count == 1 else 'them'}.")
+def not_loaded_words(steps: int, pins: int) -> str:
+    there = [f"{n} {one if n == 1 else many}" for n, one, many in ((steps, "saved step", "saved steps"), (pins, "pinned figure", "pinned figures")) if n]
+    one_only = steps + pins == 1
+    return (f"This session has {' and '.join(there)} that {'is' if one_only else 'are'} not loaded on this page, so nothing was saved over "
+            f"{'it' if one_only else 'them'}.")
 
 
 def _dialog(words: str, kept: str, title: str, *extra):
@@ -47,7 +49,7 @@ def _dialog(words: str, kept: str, title: str, *extra):
 
 
 def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WORDS, *, writing: bool = True) -> bool:
-    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) it holds saved steps this page never loaded. The question is put on the page."""
+    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) it holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
     if session_manager is None or not session_id:
         return False
     if session_manager.changed_elsewhere(session_id):
@@ -55,10 +57,10 @@ def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WOR
             words = REPLACED_WORDS
         ui.modal_show(_dialog(words, KEPT_WORDS, "Changed somewhere else"))
         return True
-    count = session_manager.steps_not_loaded(session_id) if writing else 0
-    if not count:
+    steps, pins = session_manager.not_loaded(session_id) if writing else (0, 0)
+    if not (steps or pins):
         return False
     recipe_id = session_manager.read_register(session_id).get("data_analysis_recipe_id") or ""
     new = ui.tags.button(NEW_WORDS_NO_UPLOAD, type="button", id="session_not_loaded_new", class_="btn btn-outline-secondary", onclick=choice_js(recipe_id, NEW), data_bs_dismiss="modal")
-    ui.modal_show(_dialog(not_loaded_words(count), KEPT_NOT_LOADED_WORDS, "Saved steps are not loaded", new))
+    ui.modal_show(_dialog(not_loaded_words(steps, pins), KEPT_NOT_LOADED_WORDS, "Saved work is not loaded", new))
     return True

@@ -76,7 +76,7 @@ def test_one_tab_never_gets_the_alarm_and_a_restart_holds_no_step(tmp_path, file
     assert not tab.changed_elsewhere(sid)
     again, same = _tab(tmp_path, files)      # a reload or a restart of the app: a new page over saves it did not write
     assert same == sid and not again.changed_elsewhere(sid)
-    assert again.steps_not_loaded(sid) == 2 and tab.steps_not_loaded(sid) == 0      # no alarm at opening; the page holds none of the two saved steps
+    assert again.not_loaded(sid) == (2, 0) and tab.not_loaded(sid) == (0, 0)      # no alarm at opening; the page holds none of the two saved steps
 
 
 def test_older_metadata_are_not_written_back(tmp_path, files):
@@ -134,16 +134,16 @@ def test_a_tab_opened_later_does_not_save_over_the_saved_steps(tmp_path, files):
     one, sid = _tab(tmp_path, files)
     one.write_t3_ghost(sid, [_step(1)])
     later, _ = _tab(tmp_path, files)                  # opened (or reloaded) after the save: its view holds no step
-    assert later.steps_not_loaded(sid) == 1 and not later.changed_elsewhere(sid)
+    assert later.not_loaded(sid) == (1, 0) and not later.changed_elsewhere(sid)
     with pytest.raises(sr.SessionChangedElsewhere):
         later.write_t3_ghost(sid, [_step(2)])
     assert _newest_values(tmp_path, sid) == [1]
-    assert save_audit_session({"session_id": sid, "audit_pipeline": [_step(2)]}, later) == "⚠️ " + not_loaded_words(1)
+    assert save_audit_session({"session_id": sid, "audit_pipeline": [_step(2)]}, later) == "⚠️ " + not_loaded_words(1, 0)
     later.ensure_register(RECIPE, {**files, METADATA_ID: _file(tmp_path, "m3.tsv", "a\nz\n")}, prefer=sid)      # a new metadata file does not load the steps
-    assert later.steps_not_loaded(sid) == 1
+    assert later.not_loaded(sid) == (1, 0)
     later.loaded(sr.read_register(later.root / sid))      # "Load the newest state"
     later.write_t3_ghost(sid, [_step(1), _step(2)])
-    assert later.steps_not_loaded(sid) == 0 and _newest_values(tmp_path, sid) == [1, 2]
+    assert later.not_loaded(sid) == (0, 0) and _newest_values(tmp_path, sid) == [1, 2]
 
 
 def test_the_newest_save_is_the_one_the_register_names_last(tmp_path, files, monkeypatch):
@@ -201,3 +201,18 @@ def test_the_question_for_a_page_without_the_saved_steps_and_none_for_an_export(
     assert changed_elsewhere.refuse_if_changed(later, sid)
     html = shown[0]
     assert "2 saved steps" in html and "Start a new session" in html and changed_elsewhere.LOAD_WORDS in html and RECIPE in html
+
+
+def test_a_save_that_holds_only_a_pinned_seed_is_not_saved_over_either(tmp_path, files, monkeypatch):
+    one, sid = _tab(tmp_path, files)
+    one.write_t3_ghost(sid, [], {"subtab_p": {"random_state": 7}}, from_reshuffle=True)
+    later, _ = _tab(tmp_path, files)
+    assert later.not_loaded(sid) == (0, 1)
+    with pytest.raises(sr.SessionChangedElsewhere):
+        later.write_t3_ghost(sid, [_step(1)])
+    shown = []
+    monkeypatch.setattr(changed_elsewhere.ui, "modal_show", lambda m: shown.append(str(m)))
+    assert changed_elsewhere.refuse_if_changed(later, sid)
+    assert "1 pinned figure that is not loaded" in shown[0] and "saved step " not in shown[0]
+    assert not_loaded_words(2, 1) == "This session has 2 saved steps and 1 pinned figure that are not loaded on this page, so nothing was saved over them."
+    assert one.list_t3_ghosts(sid)[0]["plot_overrides"] == {"subtab_p": {"random_state": 7}}

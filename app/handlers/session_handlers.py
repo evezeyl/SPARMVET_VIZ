@@ -728,7 +728,7 @@ def define_session_server(input, output, session, *,
 
     def _holds_newer(sk: str) -> bool:
         """The session holds work this page does not know: saved since it looked, or saved steps it never loaded (the delete question says so)."""
-        return session_manager.changed_elsewhere(sk) or bool(session_manager.steps_not_loaded(sk))
+        return session_manager.changed_elsewhere(sk) or any(session_manager.not_loaded(sk))
 
     def _forget_runs_of(session_ids) -> None:
         """W2: a view that ran the copy of a deleted session forgets that run: its next read imports the template again into a new session (D-1006), never the deleted session's copy."""
