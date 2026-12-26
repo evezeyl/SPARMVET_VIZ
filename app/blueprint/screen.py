@@ -36,7 +36,7 @@ from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
-from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
+from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_panels import FormPanels
@@ -53,6 +53,10 @@ from utils.recipe_uses import RIGHT_TABLE_PARAMS
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
 MISSING = object()                       # a box that is not drawn: the value it stands for stays as it is
+
+
+# the boxes of the words of a step (heading and sentence: item 579; PROVISIONAL words)
+NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps", "description": "Sentence under the heading"}
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -1374,8 +1378,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             control = controls.get(f.key)
             if control is None:
                 continue
-            label = "Comment" if f.key == "comment" else f.label + (" (required)" if f.required else "")
-            out.append(box(f"sp_{f.key}", label, control, rows=2, group="comment" if f.key == "comment" else "step"))
+            note = f.key in NOTE_KEYS
+            label = NOTE_LABELS[f.key] if note else f.label + (" (required)" if f.required else "")
+            out.append(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"))      # the notes stay while the action is chosen again
             if f.help:
                 out.append(ui.div(f.help, class_="spv-bp-nodenote"))
             if control.read == "list":
