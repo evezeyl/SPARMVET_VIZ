@@ -1576,6 +1576,8 @@ def define_server(input, output, session, *,
             """The caption and remarks of this figure (D-1948): its own output, so that drawing the figure again never takes them away. They stay when the figure is refused (D-2027)."""
             raw = active_cfg().raw_config
             entry = plot_entry_of(raw, p_id)
+            if not entry:
+                return ui.div()      # the recipe open now has no such plot (the cell of the recipe before is still on the page)
             return notes_block(figure_notes(entry), label=plot_tab_label(p_id, entry), trial=_in_audit() and _trial_reaches(p_id))
 
         def _figure(plot_output):
