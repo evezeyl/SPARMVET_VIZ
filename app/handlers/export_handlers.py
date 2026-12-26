@@ -782,7 +782,8 @@ def define_export_server(input, output, session, *,
                          notification_log=None,
                          session_processing_issues=None,
                          view_keys=None,
-                         session_manager=None):
+                         session_manager=None,
+                         home_visits=None):
     """Register export-bundle + system-tools handlers.
 
     Reactive deps (kwargs):
@@ -795,6 +796,7 @@ def define_export_server(input, output, session, *,
       home_state         : reactive.Value[dict] | None
       safe_input         : helper (input, key, default) → value
       view_keys          : reactive.Calc[DataAnalysisRecipeKeys]  the keys the open view was built on
+      home_visits        : () -> int, the returns of HOME from another user space: the panel is drawn again at each (`home_return.py`)
     The export makes the audit copy of the recipe itself from the committed audit steps (`audit_places.audit_copy_for`) and reads the tables of its places and plots through
     `export_places.PlaceReader` (the orchestrator): the same reader as HOME's plot, so a table file equals the table its plot is drawn from. The audit steps are applied to the
     plots whatever the mode on screen is: the export is the Result plus the audit.
@@ -821,12 +823,12 @@ def define_export_server(input, output, session, *,
         if not bootloader.is_enabled("export_enabled"):
             return ui.div()
 
-        # What the panel shows when it is drawn (first time, or again after a user-space switch): the remembered fields of the
-        # session that is loaded now. A switch of user space is the only thing that draws it again (the user space is read
-        # here on purpose: Shiny sends an output that is not drawn again as it was last drawn, which would bring back old
-        # values the fields were not holding any more). A recipe switch or a plot tab change never draws it again, the
-        # effects below set the fields in place (EXPORT-FLAKE-1). The label always starts empty (D-0296).
-        safe_input(input, "sidebar_nav", "Home")
+        # What the panel shows when it is drawn (first time, or again after a user-space switch): the remembered fields of the session that is loaded now. A return to HOME is the only thing
+        # that draws it again. The page forgets the panel's last draw when HOME is left (`home_return.py`), so that one draw is made and nothing typed or chosen is wiped by a second one; the
+        # user space itself is not read here, because a draw made when HOME is left would be replayed, old, on the return. A recipe switch or a plot tab change never draws it again, the
+        # effects below set the fields in place (EXPORT-FLAKE-1). The label always starts empty (D-0296, D-0300).
+        if home_visits is not None:
+            home_visits()
         with reactive.isolate():
             remembered = _fields_store.fields_for(_session_key())
 

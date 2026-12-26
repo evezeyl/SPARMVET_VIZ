@@ -1,13 +1,13 @@
 """
 @deps
-provides: constant:RETURN_OUTPUTS, function:covers, function:script_tags
+provides: constant:RETURN_OUTPUTS, constant:MODE_OUTPUTS, function:covers, function:script_tags
 consumes: none
 consumed_by: app/src/ui.py, app/tests/test_home_return_state.py
 doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules, .claude/rules/ui_implementation_contract.md#14
 @end_deps
 
 The outputs of HOME that mount a control and draw it from a choice the app reads isolated (ui_implementation_contract.md section 14, R4): the data choice, the tabs, the Compare switch, the
-column chooser, the step bar, the lineage panel, the session groups. Pure logic, no Shiny (HOME-RETURN-STATE, Eve 2026-12-02).
+column chooser, the step bar, the lineage panel, the session groups, the export panel, the entry, places and cards of an audit step, the buttons Try. Pure logic, no Shiny (HOME-RETURN-STATE, Eve 2026-12-02).
 
 WHY THIS LIST EXISTS. When the user goes to another user space HOME's page is taken away, and when she returns it is put up again. The browser keeps the last value of every output and gives it
 back to an output that is mounted again. For an output like these the last value is the last DRAW, which can be older than what the user did since (the draw reads the choice isolated, so a
@@ -21,6 +21,12 @@ from typing import Tuple
 
 # An id; an id that ends with an underscore is a prefix (one output for each plot: `plot_cell_<plot id>`).
 RETURN_OUTPUTS: Tuple[str, ...] = (
+    # a box of text or a button: drawn twice at a return, what was typed or pressed between the draws was lost
+    "system_tools_ui",
+    "trial_places_ui",
+    "trial_panel_ui",
+    "step_try_ui",
+    "step_bar_drop_actions_ui",
     "home_plots_area_ui",
     "plot_cell_",
     "data_strip_ui",
@@ -37,6 +43,15 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "filter_form_ui",
     "filter_op_ui",
     "filter_value_ui",
+    "audit_nodes_tier3",
+    "trial_entry_ui",
+)
+
+# The plots, forgotten by the page at a change of mode too: the plot is mounted again, and the browser would first show its copy of the last draw, the figure of the OTHER mode under the new
+# one's name. Each of them reads the mode, so the app draws it again. Prefixes, as above.
+MODE_OUTPUTS: Tuple[str, ...] = (
+    "plot_cell_",
+    "plot_group_",
 )
 
 
@@ -47,4 +62,4 @@ def covers(output_id: str) -> bool:
 
 def data_script(home_value: str) -> str:
     """The inline script that hands the list and the value of the nav that means HOME to `return_state.js`."""
-    return f"window.__spvReturn = {json.dumps({'outputs': list(RETURN_OUTPUTS), 'home': home_value})};"
+    return f"window.__spvReturn = {json.dumps({'outputs': list(RETURN_OUTPUTS), 'modeOutputs': list(MODE_OUTPUTS), 'home': home_value})};"

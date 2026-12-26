@@ -1226,6 +1226,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_group_{_bid(p_id)}")
         @render.plot(alt=f"Plot: {p_id}")
         def _group_plot_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             # Find the spec for this p_id across all groups
@@ -1332,6 +1333,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
         @render.plot(alt=f"Baseline: {p_id}")
         def _cmp_baseline_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             spec = None
@@ -1570,6 +1572,7 @@ def define_server(input, output, session, *,
         @render.ui
         def _plot_cell_ui():
             _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
+            home_mode.get()        # drawn again at every change of mode: the page forgot the last draw (`home_return.MODE_OUTPUTS`)
             _picked_holder = _pick_holder()
             if _picked_holder:
                 # D-1397, D-1413, D-1416: a table is picked in the Tables section: the plot area draws no plot; it lists the plots built from the table, or says there is none. The table is in the Data Preview below.
@@ -3266,6 +3269,8 @@ def define_server(input, output, session, *,
                 _active_space.set(now)
                 if now == frame_widths.HOME:
                     _home_visits.set(_home_visits.get() + 1)
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
 
     # What the last draw of the left sidebar held (plain memory of the render, not a reactive value: nothing reads it reactively)
     _left_drawn = {"space": None, "existing": None}
@@ -3506,7 +3511,7 @@ def define_server(input, output, session, *,
                 # config at the same time (ui_reachability_map.md §5), same reasoning as
                 # F-26/Processing Issues: the right sidebar doesn't exist at all in
                 # pipeline-static/pipeline-exploration-simple.
-                ui.output_ui("notification_log_panel_ui") if include_notification_log else ui.div(),
+                (ui.output_ui("notification_log_panel_ui") if workspace_key == "home" else ui.output_ui(f"notification_log_{workspace_key}_ui")) if include_notification_log else ui.div(),
                 # items 638, 639: "?Recipe" and "?Recipe guide", above the Info panel and outside the accordion, so that they are there when Info is folded
                 ui.output_ui("recipe_line_ui") if workspace_key == "home" else None,
                 ui.accordion(
@@ -3602,7 +3607,7 @@ def define_server(input, output, session, *,
             for slot in sidebar_cfg.panels:
                 ptype = slot.get("type", "")
                 if ptype == "notification_log":
-                    parts.append(ui.output_ui("notification_log_panel_ui"))
+                    parts.append(ui.output_ui("notification_log_panel_ui" if workspace_key == "home" else f"notification_log_{workspace_key}_ui"))
                     continue
                 if not is_panel_active(ptype, bootloader):
                     continue
@@ -3711,24 +3716,19 @@ def define_server(input, output, session, *,
             style="padding:2px 0 4px;border-bottom:1px solid #e9ecef;",
         )
 
-    _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
-
     # ── UX-NOTIF-1: Persistent Alert Log ──────────────────────────────────────
-    @output(suspend_when_hidden=False)      # part of the left panel of every user space, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
-    @render.ui
-    def notification_log_panel_ui():
-        """Render the last-20 notifications as a collapsible accordion in the left sidebar,
-        between Navigation and the panel accordion (moved from the right sidebar 2026-11-08 —
-        Eve: the right sidebar doesn't exist at all in pipeline-static/pipeline-exploration-simple,
-        see ui_reachability_map.md §5)."""
+    # One output for each user space, each with the lines of its space. Why not one output that reads the open space: its new value reached the panel of the space being left, and the
+    # panel of the space being entered was then given that value and, a moment later, drawn again (DRAWN-TWICE). HOME's keeps the plain name.
+    def _alerts_panel(space: str):
+        """The last-20 notifications of `space` as a collapsible accordion in the left sidebar, between Navigation and the panel accordion (moved from the right sidebar 2026-11-08 -
+        Eve: the right sidebar doesn't exist at all in pipeline-static/pipeline-exploration-simple, see ui_reachability_map.md section 5)."""
         _type_color = {
             "success": "#10a395",
             "warning": "#ca6f00",
             "error": "#dc3545",
             "message": "#345beb",
         }
-        # Each user space shows only its own lines (D-1412): the space is the open `sidebar_nav`; a BLUEPRINT line with a place is a button there (D-1407).
-        space = _ALERT_SPACE_OF_NAV.get(safe_input(input, "sidebar_nav", frame_widths.HOME), HOME_SPACE)
+        # Each user space shows only its own lines (D-1412); a BLUEPRINT line with a place is a button there (D-1407).
         entries = lines_of_space(notification_log.get(), space) if notification_log is not None else []
         count = len(entries)
         rows = []
@@ -3748,6 +3748,16 @@ def define_server(input, output, session, *,
             id="notification_log_accordion",
             open=False,
         )
+
+    def _register_alerts(output_id: str, space: str) -> None:
+        @output(id=output_id, suspend_when_hidden=False)      # part of the left panel, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
+        @render.ui
+        def _alerts_ui():
+            return _alerts_panel(space)
+
+    _register_alerts("notification_log_panel_ui", HOME_SPACE)
+    for space_key, space in (("blueprint", BLUEPRINT_SPACE), ("gallery", "gallery"), ("test_lab", "test_lab")):      # (the key of the sidebar, the space tag of the lines)
+        _register_alerts(f"notification_log_{space_key}_ui", space)
 
     # ── The opening of the recipe (D-0326): build, store, draw once ────────────
     if recipe_gate_version is not None:
@@ -3790,6 +3800,7 @@ def define_server(input, output, session, *,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
+        home_visits=_home_visits.get,
         session_manager=session_manager,
     )
 
@@ -3902,6 +3913,7 @@ def define_server(input, output, session, *,
         user_data=lambda: bootloader.get_location("user_data"),
         initials_state=audit_initials,
         restore_gate=_restore_gate,
+        home_visits=_home_visits.get,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──

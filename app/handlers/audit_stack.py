@@ -324,14 +324,14 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def audit_nodes_tier3():
+        home_visits = (open_recipe or {}).get("home_visits")
+        if home_visits:
+            home_visits()      # drawn again when HOME returns from another user space, with the boxes as they are now (HOME-RETURN-STATE)
         if not active_cfg().raw_config:
             return ui.div()      # no usable recipe on data (the session was deleted, or a file is missing): the plot kept in the state is not open, so no steps are listed for it
-        # The cards are drawn again each time the panel comes back (the mode returns to Audit, the user space returns to HOME). These two reads are the only reason for the dependency.
+        # The cards are drawn again each time the mode returns to Audit. This read is the only reason for the dependency. The user space is not read: a draw made when HOME is left would be
+        # replayed, old, on the return.
         home_mode.get()
-        try:
-            input.sidebar_nav()
-        except Exception:      # a read for the dependency only: nothing here uses its value, and the cards below are drawn either way
-            pass
         state = home_state.get()
         # The steps this plot is built from, at any tier: written at its own tier 3 or at a table it is built from (the audit copy runs them all in one order).
         # One step is one card here; a decision written at several places has one node per place and the card of this item is its node (the place line says which).
