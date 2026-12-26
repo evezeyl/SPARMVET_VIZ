@@ -6,6 +6,8 @@ Marks: **[auto]** a script or test does it · **[hand]** a person does it · **[
 Update this file when a release shows a gap.
 
 ## How the order works
+Before a release is prepared: remove the code that nothing uses, once, after the current corrections. Each removal is checked and is a commit of its own. Trap: some names only look unused (a read such as `p = current_app_features.get()` tells Shiny when to redraw; functions registered by a decorator or called by name).
+
 1. **Candidate:** make a release branch from `dev`. New work goes on in `dev` and does not enter the release.
 2. **Check and fix:** run sections 2 to 7. Fix on the release branch and bring each fix back to `dev`.
 3. **Final commit:** when nothing more has to change, run sections 6 and 8 in full on that commit, and repeat any earlier check that a fix touched.
@@ -14,7 +16,9 @@ Update this file when a release shows a gap.
 ## 1. Decide and start
 Protects from: publishing something that nobody can identify later.
 - [ ] [hand] The maintainer decides that a release is made.
+- [ ] [hand] The unused code has been removed (above).
 - [ ] [missing] Give the release its own version number (RELEASE-VERSIONS-465). The tag must start with `release-`, or the workflow does not publish.
+- [ ] [hand] Decide regular version updates (Dependabot for packages and `github-actions`, with `target-branch: dev`), so that the release tests cover what they change.
 - [ ] [hand] Make the release branch.
 - [ ] [hand] Go through the open "before a release" tasks in `tasks.md` (NEXT-RELEASE).
 - [ ] [hand] Changelog written.
@@ -41,7 +45,7 @@ Protects the users' computers and data.
 - [ ] [hand] Review again the reading of recipes and imported files if that code changed.
 - [ ] [auto] Secret scan (`check_secrets.py`, pre-push hook).
 - [ ] [hand] Branch protection and secret push protection are active on GitHub.
-- [ ] [hand] Build workflow has pinned actions and minimal permissions.
+- [ ] [auto] Build workflow has pinned actions and minimal permissions (`test_workflow_files.py`).
 - [ ] [missing] `SECURITY.md` with a way to report a flaw (SECURITY-MD).
 
 ## 5. Data and privacy
@@ -71,12 +75,22 @@ Protects from: testing one file and publishing another.
 - [ ] [hand] One walk through the app as a new user. When possible on a real office computer (antivirus, proxy, OneDrive).
 
 ## 9. Publish
+Releases are made at the institute's repository (`release_howto.qmd` section 9).
+
+Before the first release, once, by someone with admin rights there:
+- [ ] [hand] Run the build workflow by hand on the institute's repository (it publishes nothing) and see it green.
+- [ ] [hand] Actions settings: which actions are allowed, and whether a job may get `packages: write`.
+- [ ] [hand] Secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, if the workflow is to publish to Docker Hub.
+- [ ] [hand] The image would be `ghcr.io/norwegianveterinaryinstitute/sparmvet-demo`: the organisation must allow a public package, and the pages that name `ghcr.io/evezeyl/...` or the fork (the container guide, the app's online documentation link, the Dockerfile label) are decided and corrected.
+- [ ] [hand] Pages is on with source "GitHub Actions"; after the push to its `main`, the site is read.
+- [ ] [hand] Protection of its `main` and of `release-*` tags.
+
 - [ ] [hand] Publish the image only after the last licence audit.
 - [ ] [hand] Make and attach `SHA256SUMS.txt`; download one file back and compare.
 - [ ] [hand] Check that the release exists and that each file has the right size (a failed command can look successful).
 - [ ] [hand] Pull the published image and start it.
 - [ ] [hand] Keep a list of who is given the release.
-- [ ] [hand] Bring `dev` and `main` in step on both repositories; record the release in the handoff.
+- [ ] [hand] The release commit is on `dev`, on both `main` branches and tagged at the institute (`release_howto.qmd` section 9); record the release in the handoff.
 
 ## 10. Withdraw a release
 - [ ] Keep a private copy of the published files.

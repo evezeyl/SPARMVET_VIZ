@@ -85,7 +85,7 @@ It approximates a user without rights (uv and Python in a temporary folder, noth
 
 # 4. Publish a release
 
-Nothing is published automatically. Before each release, read Anthropic's terms for Claude again ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) and check that the texts about the helper still hold; write the date here. Last reading: 2026-12-24.
+Releases are made at the institute's repository (section 9 says how the code gets there). Nothing is published automatically. Before each release, read Anthropic's terms for Claude again ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) and check that the texts about the helper still hold; write the date here. Last reading: 2026-12-24.
 
 When the run is green:
 
@@ -93,7 +93,7 @@ When the run is green:
 2. Make a GitHub release and attach the zips (the maker of the repository does this):
 
 ```bash
-gh release create release-2026-12-demo --title "SPARMVET-VIZ demo, December 2026" \
+gh release create release-2026-12-demo --repo NorwegianVeterinaryInstitute/SPARMVET_VIZ --title "SPARMVET-VIZ demo, December 2026" \
   --notes "Download the zip for your system and follow README.txt (it is inside the zip)." \
   sparmvet-demo-*-windows.zip sparmvet-demo-*-linux.zip sparmvet-demo-*-source.zip
 ```
@@ -175,15 +175,15 @@ Then check on hub.docker.com that the repository `sparmvet-demo` is public. A pu
 *What you do once* (your accounts; nothing here can do it for you):
 
 1. **Docker Hub token.** On hub.docker.com: your name at the top right, Account settings, Personal access tokens, Generate new token. Give it the permission **Read & Write** (not Delete). Copy the token now: it is shown once.
-2. **Two repository secrets.** On GitHub, in the repository: Settings, Secrets and variables, Actions, New repository secret. Make `DOCKERHUB_USERNAME` (your Docker Hub user name, `evezeyl`, not your e-mail address) and `DOCKERHUB_TOKEN` (the token of step 1). Without them the workflow still publishes to ghcr.io and says in its summary that Docker Hub was skipped. You do **not** make any secret for ghcr.io: the job uses the token every run has, and may write packages only in that one job.
+2. **Two repository secrets.** On GitHub, in the repository that makes the release (the institute's): Settings, Secrets and variables, Actions, New repository secret. Make `DOCKERHUB_USERNAME` (your Docker Hub user name, `evezeyl`, not your e-mail address) and `DOCKERHUB_TOKEN` (the token of step 1). Without them the workflow still publishes to ghcr.io and says in its summary that Docker Hub was skipped. You do **not** make any secret for ghcr.io: the job uses the token every run has, and may write packages only in that one job.
 3. **After the first release: make the ghcr.io package public.** A new package starts **private**. On GitHub open your profile, Packages, `sparmvet-demo`, Package settings, Danger Zone, Change visibility, Public. Until you do this, nobody but you can pull it. The package is linked to the repository by itself (the label `org.opencontainers.image.source` of the image). Check also that the Docker Hub repository `sparmvet-demo`, which Docker Hub creates at the first push, is public.
 
 *Making a release.* Push a tag that starts with `release-`; the part after `release-` becomes the image's release tag, so use letters, digits, dot, underscore and hyphen, for example `release-0.1.0`:
 
 ```bash
-git tag release-0.1.0 && git push origin release-0.1.0     # starts the workflow: zips and image are built and smoke-tested, then the image is pushed
+git tag release-0.1.0 && git push upstream release-0.1.0   # to the institute only (the remote `upstream`); starts the workflow: zips and image are built and smoke-tested, then the image is pushed
 # when the run is green, the GitHub release page for the zips (section 4); the tag already exists, so this does not start the workflow again
-gh release create release-0.1.0 --title "SPARMVET-VIZ 0.1.0" --notes "Zips and image: see the documentation, Deployment." sparmvet-demo-*-windows.zip sparmvet-demo-*-linux.zip sparmvet-demo-*-source.zip
+gh release create release-0.1.0 --repo NorwegianVeterinaryInstitute/SPARMVET_VIZ --title "SPARMVET-VIZ 0.1.0" --notes "Zips and image: see the documentation, Deployment." sparmvet-demo-*-windows.zip sparmvet-demo-*-linux.zip sparmvet-demo-*-source.zip
 ```
 
 The job pushes **three tags**: the release (`0.1.0`), the short commit hash and `latest`; all for `linux/amd64` only (the runner's own platform; no `arm64`, so Apple Silicon runs it under emulation). The image holds the labels `org.opencontainers.image.source` (the repository), `.revision` (the commit) and `.version` (the version in `pyproject.toml`). **Where to find the images afterwards:** the run's summary page lists what was pushed; on GitHub the repository's page, Packages; on Docker Hub your repository `sparmvet-demo`. Testers need only the name and the page [Run SPARMVET-VIZ in a container](container.qmd).
@@ -233,3 +233,14 @@ It builds `sparmvet-sbx-*` images, runs each scenario (`glibc`, `unzip`, `start`
 The walk asks for **one new browser page per group of checks** (after a crash of the page it opens another and goes on), and the Windows and Linux machines must not be busy with other heavy work: on a host that swaps (memory full) the first tests lost the virtual machine twice and the browser pages several times.
 
 **Read the report like this.** FAIL is a defect of the release or of its guide that a colleague would meet; INFO lines are facts to read (the start text, the dialogs Windows showed, the message of the cgMLST recipe, the time to the first answer). The test cannot prove that a company's rules (AppLocker, antivirus, a proxy, a locked-down Edge) let the program run: that stays a test on the company computer. Run it again for every release, and after every change of `build_portable_release.py`, the start scripts, the settings or `_tester_guide.md`. The Windows evaluation licence runs 90 days; `down --purge` and `up` make a fresh one.
+
+# 9. Branches and the way to a release
+
+Two repositories: the development repository `evezeyl/SPARMVET_VIZ` (remote `origin`) and the institute's `NorwegianVeterinaryInstitute/SPARMVET_VIZ` (remote `upstream`).
+
+1. **Work is done on `dev`.**
+2. **The development repository's `main` follows `dev`**, so that GitHub's own checks, which read `main`, read present code: `git push origin dev:main`. Only a `dev` whose whole browser list is green goes there. `main` takes no commit and no pull request of its own, so that this stays a plain fast-forward. It is not a release, and it publishes no documentation. Once, before the first time: merge `origin/main` and `upstream/main` into `dev`; each holds merge commits of earlier pull requests that `dev` does not have, and without them these pushes are refused.
+3. **A release** passes `.claude/workflows/release_preparation.md`. Its final commit is merged into `dev` (a merge, not a copy), goes to the development repository's `main`, and from there to the institute's `main`: `git push upstream <commit>:main`.
+4. **The release commit is findable:** its message says which release it is, and it has a tag `release-<version>`. The tag is pushed **to the institute only, by name** (`git push upstream release-0.1.0`): a `release-*` tag starts the build workflow, which publishes the image. Never `git push --tags`, and no such tag on the development repository.
+5. **Updates proposed by Dependabot** go into `dev` first. A security update always targets `main`: do not merge it. Make the same change on `dev` (`uv lock --upgrade-package NAME==VERSION`, or the commit number and version of an action in the workflow file), test it, and close the pull request if GitHub has not.
+6. **Building blocks of the workflows** are named by their commit, the version in a comment behind it (`app/tests/test_workflow_files.py`).
