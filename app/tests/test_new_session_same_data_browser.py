@@ -20,6 +20,8 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
+from app.tests.browser_view import show_place
+from app.tests.test_audit_try_browser import HEATMAP_PLACE, _open_panel, build_condition, press_try
 from app.tests.test_shiny_session_restore import OPEN_RECIPE, _RECORD_NOTICES, _seed
 from app.tests.test_shiny_smoke import _wait_shiny
 
@@ -43,12 +45,12 @@ def _open_list(page: Page, url: str) -> None:
 
 
 def _audit_mode(page: Page) -> None:
-    """Audit mode, where the steps of the session are cards in the right panel."""
+    """Audit mode, with the right panel filled."""
     page.wait_for_selector("#home_mode input[value=audit]", timeout=120_000)
     if not page.locator("#home_mode input[value=audit]:checked").count():
         page.locator("#home_mode input[value=audit]").check()
     _wait_shiny(page, 120_000)
-    page.wait_for_selector("#audit_nodes_header_ui .audit-node-tier2", timeout=120_000)
+    page.wait_for_selector("#audit_nodes_tier3 details", timeout=120_000)
     _wait_shiny(page, 120_000)
 
 
@@ -202,6 +204,55 @@ def test_start_a_new_session_on_the_same_data_and_go_back_and_forth(page: Page, 
         _audit_mode(page)
         page.wait_for_timeout(3000)
         assert APPLIED not in page.locator("body").inner_text() and sm.read_register(b)["audits"] == []
+    finally:
+        for key in (a, *new_ids):
+            if (sm.root / key).exists():
+                shutil.rmtree(sm.root / key)
+
+
+def test_start_a_new_session_from_the_session_panel_while_one_is_open(page: Page, shiny_app: ShinyAppProc):
+    """Item 679: the button of the panel does what the button of the list does. The session left keeps its step; a condition that is being tried (with its reason typed) ends
+    with a sentence; the new session has its own copies of the data. MUTATION: no button in the panel -> fails."""
+    from app.modules import session_register as sr
+    from app.modules.session_manager import SessionManager
+    from app.src.bootloader import bootloader
+    sm = SessionManager(bootloader.get_location("user_data"))
+    a = _seed(sm, "earlier", with_step=True)
+    new_ids: list = []
+    try:
+        page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
+        _open_list(page, shiny_app.url)
+        _continue(page, a)
+        _audit_mode(page)
+        _open_panel(page)
+        show_place(page, HEATMAP_PLACE, keep_chosen=False)
+        build_condition(page, "identity", "lt", 95.0)
+        press_try(page)
+        reason = page.locator("input[id^=trial_reason_]")
+        reason.fill("a reason not added yet")
+        _wait_shiny(page, 60_000)
+        before = _tree(sm.root / a)
+
+        page.locator("#nav_accordion .accordion-button").filter(has_text="Session").first.click()
+        _wait_shiny(page)
+        if os.environ.get("SPARMVET_PICTURES"):
+            page.set_viewport_size({"width": 1400, "height": 900})
+            page.wait_for_timeout(1500)
+            page.screenshot(path=os.path.join(os.environ["SPARMVET_PICTURES"], "session_panel_new_button.png"))
+        page.locator("#session_panel_new").click()
+        page.wait_for_function("() => (window.__seenNotices || []).some(t => t.includes('Your earlier session is still in the list'))", timeout=180_000)
+        _wait_shiny(page, 120_000)
+        said = " ".join(page.evaluate("() => window.__seenNotices"))
+        assert "The trial ended" in said, said
+        expect(page.locator("input[id^=trial_reason_]")).to_have_count(0, timeout=60_000)
+        _no_note(page)
+
+        new_ids = [p.name for p in sm.root.glob("s_*") if p.name != a and (p / sr.REGISTER_FILE).is_file()]
+        assert len(new_ids) == 1, new_ids
+        b = sm.read_register(new_ids[0])
+        assert b["audits"] == [] and b["main_data"]["data_hash"] == sm.read_register(a)["main_data"]["data_hash"]
+        assert _tree(sm.root / a) == before, "the session left is not written"
+        assert any(p.suffix == ".tsv" for p in (sm.root / new_ids[0]).rglob("*")), "its own copies of the data"
     finally:
         for key in (a, *new_ids):
             if (sm.root / key).exists():

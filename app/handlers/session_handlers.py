@@ -25,6 +25,8 @@ from app.modules import audit_log
 from app.modules import recipe_copy
 from app.modules import session_data
 from app.modules import template_notice
+from app.modules import session_choice
+from app.handlers.session_list_handlers import NEW, choice_js
 from app.modules import session_register as sr
 from app.modules.audit_log_use import record_restored
 from utils.error_notice import issue_entry, notice
@@ -257,7 +259,13 @@ def define_session_server(input, output, session, *,
             else ui.div()
         )
 
+        # item 679: while a session is open the list of sessions is not on the page, so the panel has its button. It sends the list's own click (`session_list_handlers._choice`): one action, one path
+        recipe_id = _open_recipe_id() if active_key and session_manager.writable else None
+        new_btn = (ui.tags.button(session_choice.NEW_WORDS_NO_UPLOAD, type="button", id="session_panel_new", class_="btn btn-outline-secondary btn-sm w-100 mb-1",
+                                  onclick=choice_js(recipe_id, NEW)) if recipe_id else ui.div())
+
         header = ui.div(
+            new_btn,
             ui.p("Export or import a session", class_="ultra-small fw-bold mb-1"),
             export_active_btn,
             # D-1334: off means the control is not created
