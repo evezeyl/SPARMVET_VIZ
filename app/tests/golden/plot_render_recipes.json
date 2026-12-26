@@ -3547,6 +3547,7 @@
        "name": "plotnine_labs",
        "params": {
         "fill": "Test result",
+        "subtitle": "NI = not interpretable",
         "title": "Test results per antibiotic: clinical cut-off results only",
         "x": "Antibiotic",
         "y": "Share of the tests"
@@ -3608,6 +3609,7 @@
        "name": "plotnine_labs",
        "params": {
         "fill": "% of samples",
+        "subtitle": "Empty tile: no sample of this host has a reported gene of this family",
         "title": "Samples with each gene family, by host",
         "x": "Host",
         "y": ""
@@ -3670,6 +3672,7 @@
        "name": "plotnine_labs",
        "params": {
         "fill": "% of samples",
+        "subtitle": "Empty tile: no sample of this host has a reported gene of this class",
         "title": "Samples with a gene of each class, by host",
         "x": "Host",
         "y": ""

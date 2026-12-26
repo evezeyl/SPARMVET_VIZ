@@ -15,6 +15,6 @@ layers:
 - name: plotnine_scale_fill_gradient
   params: {low: "#f0f0f0", high: "#4a90d9"}
 - name: plotnine_labs
-  params: {title: "Samples with a gene of each class, by host", x: "Host", y: "", fill: "% of samples"}
+  params: {title: "Samples with a gene of each class, by host", subtitle: "Empty tile: no sample of this host has a reported gene of this class", x: "Host", y: "", fill: "% of samples"}
 - name: plotnine_theme
   params: {figure_size: [9, 7]}

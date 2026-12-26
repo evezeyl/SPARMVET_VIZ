@@ -17,6 +17,7 @@ import polars as pl
 import pytest
 
 import transformer.actions  # noqa: F401
+import yaml
 from app.modules.audit_view import PlaceAudit
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
@@ -176,14 +177,32 @@ def test_genes_removed_by_a_condition_on_the_joined_gene_table_take_samples_out_
 def test_a_kind_of_result_removed_from_the_counted_table_stays_in_n(app):
     out = app.figures(("T2:results_per_antibiotic", "test_result", "ne", "NI"))
     assert out[A] == {k: v for k, v in counts()[A].items() if k[1] != "NI"}, "n still counts the NI tests"
-    right = app.figures(("T1:fg_phenotypes", "test_result", "ne", "NI"))
-    assert right[A] == counts(P.filter(col("phenotype") != "NI"))[A]
+    right = app.figures(("T1:tests_by_sample", "test_result", "ne", "NI"))
+    assert right[A] == counts(P.filter(col("phenotype") != "NI"))[A] and right[B] == counts()[B] and right[C] == counts()[C]
 
 
 def test_small_counts_removed_from_a_counted_gene_table_leave_an_empty_tile(app):
     out = app.figures(("T2:family_by_host", "samples_with", "ge", 5))
     expected = counts()[B]
     assert out[B] == {k: v for k, v in expected.items() if v[0] >= 5} and len(out[B]) < len(expected)
+
+
+def test_a_sample_removed_at_the_gene_file_table_only_stays_in_every_n_and_in_the_antibiotic_figure(app):
+    out = app.figures(("T1:fg_genotypes", "sample_id", "ne", SAMPLE))
+    assert out == counts(genes=G.filter(col("sample_id") != SAMPLE))
+    assert out[A] == counts()[A] and out[B] != counts()[B]
+    assert all(out[B][key][1] == counts()[B][key][1] for key in out[B]), "the sample stays in n"
+
+
+@pytest.mark.parametrize("column, file_column, value", [("test_result", "phenotype", "R"), ("mic_id", "mic_id", "ampicillin")])
+def test_a_result_filter_changes_the_gene_figures_at_the_test_file_table_and_not_at_the_table_of_tests(app, column, file_column, value):
+    kept = P.filter(col(file_column) == value)
+    at_file = app.figures(("T1:fg_phenotypes", column, "eq", value))
+    assert at_file == counts(kept), "n of the gene figures counts only the samples that keep a test"
+    assert sum(n for _, n in set((key[0], v[1]) for key, v in at_file[B].items())) < len(HOST)
+    at_table = app.figures(("T1:tests_by_sample", column, "eq", value))
+    assert at_table[A] == counts(kept)[A]
+    assert at_table[B] == counts()[B] and at_table[C] == counts()[C]
 
 
 # -- what a sample with no line in a file does ------------------------------------------------------------------------------------
@@ -208,6 +227,16 @@ def test_a_sample_with_no_test_is_not_in_n_and_one_with_no_gene_line_is(tmp_path
     assert out == counts(tests, genes)
 
 
+# -- what the figures say about themselves ---------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("figure, words", [(A, "NI = not interpretable"), (B, "Empty tile: no sample of this host has a reported gene of this family"),
+                                           (C, "Empty tile: no sample of this host has a reported gene of this class")])
+def test_the_figure_itself_says_what_its_mark_means(figure, words):
+    plot = yaml.safe_load((RECIPES / RID / "plots" / f"{figure}.yaml").read_text(encoding="utf-8"))
+    [labs] = [layer["params"] for layer in plot["layers"] if layer["name"] == "plotnine_labs"]
+    assert labs["subtitle"] == words
+
+
 # -- the numbers the guide gives for the example data --------------------------------------------------------------------------
 
 def test_the_numbers_of_the_guide_are_those_of_the_example_data():
@@ -221,3 +250,34 @@ def test_the_numbers_of_the_guide_are_those_of_the_example_data():
     assert f"{len(samples_without)} of the {P['sample_id'].n_unique()} samples have no result with a clinical cut-off" in text
     assert f"{resistant} resistant is {resistant / doxy.height:.0%} of all {doxy.height} tests, but {resistant / readable:.0%} of the {readable}".replace("%", " %") in text
     assert f"the smallest n is {min(n for _, n in count_a(P).values())}" in text
+
+
+def test_the_hosts_the_guide_names_behind_each_bar_are_those_of_the_data():
+    text = GUIDE.read_text(encoding="utf-8")
+    behind: dict = {}
+    for sample, antibiotic, breakpoint in P.select("sample_id", "mic_id", "breakpoint").iter_rows():
+        if breakpoint == "clsi":
+            behind.setdefault(antibiotic, set()).add(HOST[sample])
+    rows: dict = {}
+    for antibiotic, hosts in behind.items():
+        rows.setdefault(", ".join(sorted(hosts)), []).append(antibiotic)
+    for hosts, antibiotics in rows.items():
+        assert f"| {hosts} | {', '.join(sorted(antibiotics))} |" in text, hosts
+    assert not any("swine" in hosts for hosts in behind.values())
+    swine = sum(1 for host in HOST.values() if host == "swine")
+    assert f"none of its {swine} samples is in this figure" in text
+
+
+def test_the_rows_the_guide_calls_near_100_percent_are_those_and_leaf_rust_is_what_the_file_holds():
+    text = GUIDE.read_text(encoding="utf-8")
+    for figure, named in ((B, {"MFS", "ampC"}), (C, {"MULTI-DRUG", "beta-lactam"})):
+        shares: dict = {}
+        for (_, hit), (with_, of) in counts()[figure].items():
+            shares.setdefault(hit, []).append(with_ / of)
+        assert {hit for hit, values in shares.items() if len(values) == len(set(HOST.values())) and min(values) > 0.9} == named
+        assert all(name in text for name in named)
+    for gene in ("mdf(A)", "blaEC"):
+        rows = G.filter(col("gene") == gene)
+        assert set(rows["gene_type"]) == {"chromosome"} and f"{rows['sample_id'].n_unique()} of the 980 samples" in text
+    [leaf] = G.filter(col("resistance_class") == "LEAF RUST").select("gene", "sample_id").rows()
+    assert leaf[0] == "rph" and HOST[leaf[1]] == "dog" and "one line, one dog sample, gene `rph`" in text
