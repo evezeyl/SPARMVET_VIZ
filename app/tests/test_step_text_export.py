@@ -18,6 +18,7 @@ from app.modules.session_manager import SessionManager
 from app.modules.step_text_check import add_state, changed_lines, read_record, record_path
 from app.tests.test_cache_chain import World
 from app.tests.test_export_download_path import _Bootloader, _download_function, _run
+from utils.portable_names import name_length_problem
 from utils.table_keys import clear_data_analysis_recipe_cache, dataset_file_hashes
 
 
@@ -323,3 +324,12 @@ def test_the_record_keeps_the_last_checked_words_last_and_not_for_ever(tmp_path)
     states = read_record(path)
     assert len(states) == 20 and states[-1]["steps"] == {"T1:a": [["h7", ""]]} and len({state["hash"] for state in states}) == 20
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_recipe_id_too_long_for_a_file_name_still_has_its_own_record(tmp_path):
+    long = "p\u00e5" * 60      # 120 letters, 420 characters as an ASCII token
+    path, other = record_path(tmp_path, long + "a"), record_path(tmp_path, long + "b")
+    assert path != other and name_length_problem(path.name) is None and len(path.name) <= 122
+    add_state(path, {"T1:a": [["h", ""]]})
+    assert read_record(path)[-1]["steps"] == {"T1:a": [["h", ""]]} and read_record(other) is None
+    assert record_path(tmp_path, "short").name == "short.json"
