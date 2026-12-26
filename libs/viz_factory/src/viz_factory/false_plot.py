@@ -81,20 +81,58 @@ COLOUR_ROLES = ("color", "fill")   # aes() writes `colour` as `color`
 
 
 def _groups_holding(data: pd.DataFrame, role: str) -> set:
-    """(panel, group) of the shapes that hold at least one value of the colour or the fill."""
-    if role not in data:
+    """(panel, group) of the shapes that hold at least one value of the colour or the fill. A table with no row has no group."""
+    if role not in data or "group" not in data:
         return set()
     held = data[data[role].notna()]
     return set(zip(held["PANEL"], held["group"]))
 
 
-def _lost_shape_words(lay, role: str) -> tuple:
-    column = lay.mapping.get(role)
-    group = ", or take group out of the mapping of the plot" if lay.mapping.get("group") is not None else ""
-    return (f"the column '{column}' is the {role} of the plot, and this layer draws one shape from several rows that hold different values of it: "
-            "the shape would be drawn without its colour, as if the value were missing",
-            f"write as {role} a column that holds one value in each shape (a number made into a text with a polars_cast step gives one shape "
-            f"for each value){group}, or take {role} out of the mapping of the plot")
+def _holds_text(column: pd.Series) -> bool:
+    """A column that splits the rows into shapes of its own; a number or a date does not."""
+    return not (pd.api.types.is_numeric_dtype(column) or pd.api.types.is_datetime64_any_dtype(column)) or pd.api.types.is_bool_dtype(column)
+
+
+def _only_takes_it_out(role: str) -> str:
+    return f"take {role} out of the mapping of the plot"
+
+
+def _lost_shape_words(lay, role: str, text: bool) -> tuple:
+    """Only a remedy that works for this figure is named (a column that is also an axis cannot be turned into a text)."""
+    column, grouped = lay.mapping.get(role), lay.mapping.get("group") is not None
+    why = ("group is written in the mapping, so the rows of one shape can hold different values of it" if text and grouped else
+           "it holds numbers, and a number does not split the rows into shapes" if not text else
+           "one shape of this layer is made from rows with different values of it")
+    elsewhere = any(value == column for key, value in lay.mapping.items() if key not in (*COLOUR_ROLES, "group"))
+    ways = []
+    if text and grouped:
+        ways.append("take group out of the mapping of the plot")
+    elif not text and not grouped and not elsewhere:
+        ways.append(f"write as {role} a column of texts (a polars_cast step makes one from the numbers: each value then has shapes of its own)")
+    ways.append(_only_takes_it_out(role))
+    return (f"the column '{column}' is the {role} of the plot, and {why}: a shape of this layer would be drawn without its colour, as if the value "
+            "were missing", ", or ".join(ways))
+
+
+def _ribbon_takes(lay, role: str, other: str) -> bool:
+    """One ribbon (an area too) has one colour. A ribbon whose values are not at hand here is taken as one that would refuse."""
+    if other in lay.geom.aes_params:   # the layer sets it itself: the mapping does not reach it
+        return True
+    return role in lay.data and "group" in lay.data and bool((lay.data.groupby(["PANEL", "group"])[role].nunique() <= 1).all())
+
+
+def _no_such_colour_words(lay, layers, role: str, had: set) -> tuple:
+    """A layer without a fill (or a colour). The other of the two is named only where it would be drawn."""
+    from plotnine import geom_raster, geom_ribbon
+    column, other = lay.mapping.get(role), "color" if role == "fill" else "fill"
+    works = (other not in lay.mapping and (other in lay.geom.DEFAULT_AES or other in lay.geom.REQUIRED_AES)
+             and _groups_holding(lay.data, role) >= had)   # the statistic keeps the column
+    if works:   # the other name reaches every layer of the plot
+        works = all(_ribbon_takes(each, role, other) for each in layers if isinstance(each.geom, geom_ribbon))
+    if works and isinstance(lay.geom, geom_raster):
+        works = not _holds_text(lay.data[role])
+    fix = f"write {other} in the place of {role}, or {_only_takes_it_out(role)}" if works else _only_takes_it_out(role)
+    return f"the column '{column}' is the {role} of the plot, and this layer has no {role}: nothing would show it", fix
 
 
 def _present(column: pd.Series) -> np.ndarray:
@@ -494,6 +532,7 @@ class Watch:
         self.placed: dict = {}   # layer index -> the position columns of a layer with bars or another shape, on their axes and before any limit
         self.ends: dict = {}     # layer index -> the ends of each bar or shape, before the limits
         self.coloured: dict = {}   # layer index -> {color or fill: the shapes that hold a value of it before the statistic}
+        self.texts: set = set()    # (layer index, color or fill) that holds texts
 
     # --- a weight that a trend line would ignore, or cannot be fitted with
     @staticmethod
@@ -555,6 +594,7 @@ class Watch:
         before = [{ae: lay.data[ae].copy() for _, ae in _continuous(scales, lay.data)} for lay in layers]
         self.coloured = {index: {role: _groups_holding(lay.data, role) for role in COLOUR_ROLES if role in lay.mapping}
                          for index, lay in enumerate(layers)}
+        self.texts = {(index, role) for index, lay in enumerate(layers) for role in COLOUR_ROLES if role in lay.data and _holds_text(lay.data[role])}
         transform()
         for index, (lay, columns) in enumerate(zip(layers, before)):
             found = _NoPlace(index, lay)
@@ -591,9 +631,7 @@ class Watch:
                 column = lay.mapping.get(role)
                 bandless = role == "fill" and isinstance(lay.geom, geom_smooth) and not lay.stat.params.get("se")   # only the band takes the fill
                 if bandless or (role not in lay.geom.DEFAULT_AES and role not in lay.geom.REQUIRED_AES):
-                    other = "color" if role == "fill" else "fill"
-                    lost = lost or (index, (f"the column '{column}' is the {role} of the plot, and this layer has no {role}: nothing would show it",
-                                            f"write {other} in the place of {role}, or take {role} out of the mapping of the plot"))
+                    lost = lost or (index, _no_such_colour_words(lay, layers, role, had))
                     continue
                 if role in lay.stat.DEFAULT_AES and role not in lay.mapping._calculated:   # plotnine puts its own count in the column's place
                     raise FalsePlot(f"this layer colours by a count or a density of rows that it calculates itself, and the legend would name it '{column}'",
@@ -603,9 +641,9 @@ class Watch:
                 if not missing:
                     shown = True
                 elif held:
-                    raise FalsePlot(*_lost_shape_words(lay, role), layer_index=index)
+                    raise FalsePlot(*_lost_shape_words(lay, role, (index, role) in self.texts), layer_index=index)
                 else:
-                    lost = lost or (index, _lost_shape_words(lay, role))
+                    lost = lost or (index, _lost_shape_words(lay, role, (index, role) in self.texts))
             if lost and not shown:
                 raise FalsePlot(*lost[1], layer_index=lost[0])
 

@@ -215,7 +215,7 @@ WAYS = [
      lambda case, found: [((renamed(in_a_colour(case), "fill", "color") if found[1] else in_a_colour(case)).first("plotnine_geom_line"), VALUES)]),
     (r"write (color|fill) in the place of (color|fill)", lambda case, found: [(renamed(case, found[2], found[1]), DRAWN)]),
     (r"take (color|fill|group) out(?: of the mapping of the plot)?", lambda case, found: [(without_role(case, found[1]), DRAWN)]),
-    (r"write as (color|fill) a column that holds one value in each shape \(a number made into a text with a polars_cast step gives one shape for each value\)",
+    (r"write as (color|fill) a column of texts \(a polars_cast step makes one from the numbers: each value then has shapes of its own\)",
      lambda case, found: [(as_text(case, case.mapping[found[1]]), DRAWN)]),
     (r"For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place", lambda case, found: []),   # `in_a_colour`
     (r"write `trans` in the scale of the axis \((\w+)\) and not in plotnine_coord_trans(: the statistic is then calculated from the transformed values)?", transformed_scale),
@@ -546,8 +546,8 @@ def test_a_weight_that_a_trend_line_cannot_use(case, words):
 TWO_EACH = {"g": list("aabb"), "n": [1, 2, 1, 2], "y": [1.0, 2, 3, 4]}
 ONE_GROUP_MIXED = {"g": list("aabb"), "n": [1, 1, 1, 2], "y": [1.0, 2, 3, 4]}
 LOST_COLOUR = [
-    (Case(TWO_EACH, {"x": "g", "fill": "n"}, layer("geom_bar")), "one value in each shape | take fill out"),
-    (Case(ONE_GROUP_MIXED, {"x": "g", "fill": "n"}, layer("geom_bar")), "one value in each shape | take fill out"),
+    (Case(TWO_EACH, {"x": "g", "fill": "n"}, layer("geom_bar")), "a column of texts | take fill out"),
+    (Case(ONE_GROUP_MIXED, {"x": "g", "fill": "n"}, layer("geom_bar")), "a column of texts | take fill out"),
     (Case(TWO_EACH, {"x": "g", "y": "y", "fill": "g"}, layer("geom_line")), "write color in the place of fill | take fill out"),
     (Case(TWO_EACH, {"x": "n", "y": "y", "fill": "g"}, layer("geom_bin_2d")), "take fill out"),
 ]

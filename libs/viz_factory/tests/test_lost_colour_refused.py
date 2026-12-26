@@ -69,8 +69,18 @@ def test_boxes_of_which_some_would_be_drawn_like_a_missing_value_are_refused_eve
 @pytest.mark.parametrize("geom, role, other", [("geom_line", "fill", "color"), ("geom_errorbar", "fill", "color"),
                                                ("geom_raster", "color", "fill")])
 def test_a_shape_that_has_no_such_colour_is_refused_and_the_other_name_is_given(geom, role, other):
-    mapping = {"x": "v", "y": "v", role: "g"} | ({"ymin": "v", "ymax": "v"} if geom == "geom_errorbar" else {})
+    column = "v" if geom == "geom_raster" else "g"   # a raster has no place for the fill of a text
+    mapping = {"x": "v", "y": "v", role: column} | ({"ymin": "v", "ymax": "v"} if geom == "geom_errorbar" else {})
     assert f"write {other}" in refused(mapping, (geom, {}))
+
+
+@pytest.mark.parametrize("mapping, layers", [
+    ({"x": "v", "y": "v", "color": "g"}, [("geom_raster", {})]),   # a raster has no place for the fill of a text
+    ({"x": "v", "y": "v", "fill": "v"}, [("geom_area", {"fill": "red"}), ("geom_line", {})]),   # the area would take the colour, and it varies
+], ids=repr)
+def test_the_other_name_is_not_given_where_it_would_not_draw(mapping, layers):
+    message = refused(mapping, *layers)
+    assert "in the place of" not in message and "out of the mapping" in message, message
 
 
 def test_the_fill_of_a_trend_line_without_a_band_is_refused():
