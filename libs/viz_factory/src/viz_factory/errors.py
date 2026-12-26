@@ -96,7 +96,7 @@ class NoRowToDraw(VisualizationError):
         self.plot_id = plot_id
         text = f"{NO_ROW_SENTENCE} {reason}".strip()
         record = PipelineError(component="VizFactory", problem=f"Plot '{plot_id}': {text}", location=f"VizFactory plot '{plot_id}'", fix="",
-                               who="analyst", category="visualization", surface="plot_overlay", severity="error", evidence={}, reference="")
+                               who="analyst", category="visualization", surface="plot_overlay", severity="warning", evidence={}, reference="")
         super().__init__(text, tip="", pipeline_error=record)
 
     def because(self, reason: str) -> "NoRowToDraw":

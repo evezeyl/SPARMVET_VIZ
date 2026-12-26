@@ -51,12 +51,43 @@ class MapView:
     problem: str = ""
 
 
+def _without_loops(raw: dict) -> dict:
+    """The recipe without the entries of a `from:` that lead a joined table back to itself (a loop cannot be drawn). The loop is told by the check (F05), and the joined table
+    carries its mark on the map; the recipe itself is not changed."""
+    joins = raw.get("joins")
+    if not isinstance(joins, dict):
+        return raw
+
+    def reads(start: Any, target: str) -> bool:
+        seen, todo = set(), [start]
+        while todo:
+            name = todo.pop()
+            if name == target:
+                return True
+            if isinstance(name, str) and name not in seen:
+                seen.add(name)
+                body = joins.get(name)
+                listed = body.get("from") if isinstance(body, dict) else None
+                todo.extend(listed if isinstance(listed, list) else [])
+        return False
+
+    trimmed = {}
+    for jid, body in joins.items():
+        listed = body.get("from") if isinstance(body, dict) else None
+        trimmed[jid] = dict(body, **{"from": [n for n in listed if not reads(n, jid)]}) if isinstance(listed, list) else body
+    return dict(raw, joins=trimmed)
+
+
 def map_view(raw: Any) -> MapView:
     """The map of a resolved recipe: the shared lineage and layout, or the words why it cannot be drawn. Never raises for a recipe the checker can read."""
     if not isinstance(raw, dict):
         return MapView(None, EMPTY_WORDS)
     try:
-        graph = build_graph(raw)
+        try:
+            graph = build_graph(raw)
+        except RecipeGraphError:
+            raw = _without_loops(raw)
+            graph = build_graph(raw)
         lineage = lineage_of(raw, declared_plan_book(graph))
         shown = view_data(lineage) if lineage.nodes else None
     except RecipeGraphError as error:

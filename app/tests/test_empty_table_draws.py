@@ -15,7 +15,10 @@ matplotlib.use("Agg")
 import app.handlers.home_theater as home_theater  # noqa: E402
 from app.modules.audit_run import run_audit  # noqa: E402
 from app.modules.no_row_reason import why_no_row  # noqa: E402
-from app.modules.opening_build import run_opening  # noqa: E402
+from app.modules import no_row_reason  # noqa: E402
+from app.modules.audit_view import PlaceAudit  # noqa: E402
+from app.modules.no_row_reason import TRIAL_SENTENCE  # noqa: E402
+from app.shared.opening_build import run_opening  # noqa: E402
 from app.modules.session_manager import make_audit_step  # noqa: E402
 from app.shared.build import draw_plot_proof  # noqa: E402
 from app.tests.audit_export_harness import FLAGS, audit_kwargs  # noqa: E402
@@ -136,9 +139,9 @@ def _violin(rows, **layers_extra):
 def test_the_figure_in_home_holds_the_sentence_and_what_took_the_rows_and_no_remedy():
     seen = []
     with contextlib.redirect_stdout(io.StringIO()):
-        plot = show_draw_errors(_violin({"g": [], "v": []}), on_error=seen.append, why_no_row=lambda: "The audit step S removes every row.")
+        plot = show_draw_errors(_violin({"g": [], "v": []}), on_error=seen.append, why_no_row=lambda: "After the audit step S, no row is left.")
         words = _picture_words(plot.draw())
-    assert f"{NO_ROW_SENTENCE} The audit step S removes every row." in " ".join(words.split()), words
+    assert f"{NO_ROW_SENTENCE} After the audit step S, no row is left." in " ".join(words.split()), words
     assert "Fix" not in words and "Suggestion" not in words and "facet" not in words, words
     assert seen[0].pipeline_error.problem.startswith("Plot 'v': ")      # the Alerts panel says which plot
 
@@ -179,7 +182,7 @@ def test_the_step_that_took_the_last_row_is_named_and_not_an_earlier_one(tmp_pat
         some, rest = _step(4), _step(9)
         reason = why_no_row(world.orch, "tiny", world.anchors, raw, "p_plain", [some, rest])
         none = why_no_row(world.orch, "tiny", world.anchors, raw, "p_plain", [some])
-    assert reason.startswith('The audit step "') and reason.endswith("removes every row.") and "9" in reason and "4" not in reason.split('"')[1], reason
+    assert reason.startswith("After the audit step \"") and reason.endswith("no row is left.") and "9" in reason and "4" not in reason.split('"')[1], reason
     assert none == ""
     clear_data_analysis_recipe_cache()
 
@@ -193,7 +196,7 @@ def test_home_hands_the_step_to_the_figure(tmp_path, monkeypatch):
         monkeypatch.setattr(home_theater, "show_draw_errors", lambda figure, **kw: handed.update(kw) or figure)
         assert home.plot("p_plain").height == 0
         reason = handed["why_no_row"]()
-    assert reason.startswith('The audit step "') and reason.endswith("removes every row."), reason
+    assert reason.startswith('After the audit step "') and reason.endswith("no row is left."), reason
     clear_data_analysis_recipe_cache()
 
 
@@ -208,8 +211,84 @@ def test_the_export_says_the_same_sentence_at_the_place_of_the_figure(tmp_path, 
     stub = next(text for name, text in members.items() if name.endswith("p_plain_ERROR.txt"))
     for text in (stub, members["report.qmd"]):
         flat = " ".join(text.split()).replace("\\", "")
-        assert NO_ROW_SENTENCE in flat and "removes every row" in flat, text[-800:]
+        assert NO_ROW_SENTENCE in flat and "no row is left" in flat, text[-800:]
     assert "facet" not in stub
+    clear_data_analysis_recipe_cache()
+
+
+def _counted_replays(monkeypatch):
+    """The number of audit steps of each replay `why_no_row` makes."""
+    no_row_reason._ANSWERS.clear()
+    replays = []
+    real = PlaceAudit.plot_lazy
+    monkeypatch.setattr(PlaceAudit, "plot_lazy", lambda self, rid, pid, nodes, plans=None: replays.append(len(nodes)) or real(self, rid, pid, nodes, plans))
+    return replays
+
+
+def _ask(world, nodes, tried=False):
+    raw = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml").raw
+    with contextlib.redirect_stdout(io.StringIO()):
+        return why_no_row(world.orch, "tiny", world.anchors, raw, "p_plain", nodes, tried=tried)
+
+
+def test_the_step_being_tried_is_named_only_when_the_table_had_rows_before_it(tmp_path):
+    no_row_reason._ANSWERS.clear()
+    with contextlib.redirect_stdout(io.StringIO()):
+        world = _facet_world(tmp_path)
+    assert _ask(world, [], tried=True) == TRIAL_SENTENCE
+    assert _ask(world, [_step(4)], tried=True) == TRIAL_SENTENCE          # the added step leaves rows: the trial takes the rest
+    assert "audit step" in _ask(world, [_step(9)], tried=True)            # an added step left no row: it is named, not the trial
+    world.write_data("sample_id\tgroup\tscore\n")
+    clear_data_analysis_recipe_cache()
+    assert _ask(world, [], tried=True) == "" and _ask(world, [_step(4)], tried=True) == ""
+    clear_data_analysis_recipe_cache()
+
+
+def test_the_step_is_found_in_few_replays_and_the_answer_is_kept(tmp_path, monkeypatch):
+    with contextlib.redirect_stdout(io.StringIO()):
+        world = _facet_world(tmp_path)
+    replays = _counted_replays(monkeypatch)
+    nodes = [_step(n) for n in (0, 1, 2, 3, 4, 9, 0, 1)]                 # the sixth leaves no row
+    first = _ask(world, nodes)
+    assert '"' in first and "9" in first.split('"')[1], first
+    assert 0 < len(replays) <= 4, replays
+    replays.clear()
+    assert _ask(world, nodes) == first and replays == [], "the same steps and data are not run again"
+    assert _ask(world, nodes[:5] + nodes[6:]) == "" and replays, "other steps are"
+    replays.clear()
+    world.write_data("sample_id\tgroup\tscore\ns1\ta\t5\n")
+    clear_data_analysis_recipe_cache()
+    _ask(world, nodes)
+    assert replays, "other data are"
+    clear_data_analysis_recipe_cache()
+
+
+def test_a_large_table_has_no_step_named(tmp_path, monkeypatch):
+    with contextlib.redirect_stdout(io.StringIO()):
+        world = _facet_world(tmp_path)
+    replays = _counted_replays(monkeypatch)
+    monkeypatch.setattr(no_row_reason, "ROW_LIMIT", 1)
+    assert _ask(world, [_step(9)]) == "" and replays == []
+    clear_data_analysis_recipe_cache()
+
+
+def test_a_fault_of_the_replay_leaves_the_sentence_of_the_figure(tmp_path, monkeypatch):
+    with contextlib.redirect_stdout(io.StringIO()):
+        world = _facet_world(tmp_path)
+    no_row_reason._ANSWERS.clear()
+
+    def full(*args, **kwargs):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(PlaceAudit, "plot_lazy", full)
+    assert _ask(world, [_step(9)]) == ""
+    seen = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        plot = show_draw_errors(_violin({"g": [], "v": []}), on_error=seen.append, why_no_row=lambda: _ask(world, [_step(9)]))
+        plot.draw(show=False)
+    matplotlib.pyplot.close("all")
+    assert [str(e) for e in seen] == [NO_ROW_SENTENCE]
+    assert NoRowToDraw("p").pipeline_error.severity == "warning", "an empty table is valid: not listed as an error"
     clear_data_analysis_recipe_cache()
 
 

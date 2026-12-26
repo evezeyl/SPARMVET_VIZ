@@ -13,7 +13,7 @@ from pathlib import Path
 
 from shiny import run_app
 
-from app.modules import opening_build
+from app.shared import opening_build
 
 GATE_ENV = "SPARMVET_TEST_OPENING_GATE"
 HELD_LINE = "[test] the opening is held"
