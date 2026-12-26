@@ -4,6 +4,7 @@ import copy
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import pandas as pd
 import polars as pl
 import pytest
 
@@ -123,3 +124,62 @@ def test_the_heatmap_fills_only_the_lines_it_adds():
     assert sorted(without_id["source"].to_list(), key=str) == ["Layer", None] and sorted(without_id["total_gene_count"].to_list(), key=str) == [1, None]
     assert "_added" not in built.columns
 
+
+
+WHITE, GREY = "#FFFFFF", "#BBBBBB"
+HEATMAPS = [("amr_heatmap", NO_GENE, "trimethoprim", "sulfamethoxazole"),
+            ("disinfectant_heatmap", "no disinfectant gene reported", "gene reported", "gene reported")]
+
+
+def _tile_colours(plot_id: str, column: str, grey_name: str, values: list, original: list | None = None) -> dict:
+    """{value: colour drawn} of a heatmap with one tile per value; `original`: the values of the figure before the audit step (item 690)."""
+    def table(found):
+        return pl.DataFrame({"sample_id": [f"s{n}" for n in range(len(found))], "gene": [grey_name if v == grey_name else "geneA" for v in found],
+                             column: pl.Series(found, dtype=pl.Categorical), "no_hit_column": [int(v == grey_name) for v in found]})
+
+    raw = ConfigManager(RECIPE).raw_config
+    spec = copy.deepcopy(plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]))
+    figure = VizFactory().render(table(values).lazy(), spec, plot_id, colours_of=None if original is None else table(original).lazy())
+    figure = copy.deepcopy(figure)
+    figure._build()
+    scale = figure.scales.get_scales("fill")
+    drawn = dict(zip(values, scale.map(pd.Series(values, dtype=object))))
+    assert set(figure.layers[0].data["fill"]) == set(drawn.values())
+    return drawn
+
+
+@pytest.mark.parametrize("plot_id,grey_name,drug,other", HEATMAPS)
+@pytest.mark.parametrize("states", [("white", "grey"), ("grey",), ("white",), ()], ids=["both", "no white cell", "no grey column", "neither"])
+def test_white_and_grey_stay_with_their_two_states_whatever_is_in_the_data(plot_id, grey_name, drug, other, states):
+    """The text under the figure says what white and grey mean: without one of the two in the data, a result must not be drawn in its colour."""
+    column = "gene_finding" if plot_id == "disinfectant_heatmap" else "predicted_phenotype"
+    named = {"white": (NOT_FOUND, WHITE), "grey": (grey_name, GREY)}
+    values = list(dict.fromkeys([named[state][0] for state in states] + [drug, other]))   # the order of the rows of the figure's table
+    drawn = _tile_colours(plot_id, column, grey_name, values)
+    for state in states:
+        assert drawn[named[state][0]] == named[state][1]
+    assert not [colour for value, colour in drawn.items() if value in (drug, other) and colour in (WHITE, GREY)]
+
+
+def test_a_cell_left_white_by_an_audit_step_is_white_when_the_original_had_none():
+    original = [NO_GENE, "trimethoprim", "sulfamethoxazole"]
+    drawn = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, [NOT_FOUND, NO_GENE, "trimethoprim"], original=original)
+    assert (drawn[NOT_FOUND], drawn[NO_GENE]) == (WHITE, GREY)
+    assert drawn["trimethoprim"] not in (WHITE, GREY)
+
+
+def test_every_antimicrobial_of_the_drug_table_has_a_colour_of_its_own():
+    drugs = pl.read_csv("config/references/amr_phenotypes/test_amr_categories_phenotype.tsv", separator="\t")
+    drugs = [name.lower() for name in drugs.filter(pl.col("Kind") == "antimicrobial")["Predicted Phenotype"]]
+    colours = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, drugs)
+    assert len(set(colours.values())) == len(drugs)
+    assert not set(colours.values()) & {WHITE, GREY, "#FF00FF"}
+
+
+def test_a_drug_with_no_colour_of_its_own_is_magenta_and_told():
+    """It is never drawn white or grey; the text under the figure says what magenta is."""
+    drawn = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, ["colistin", "trimethoprim"])
+    assert drawn["colistin"] == "#FF00FF" != drawn["trimethoprim"]
+    raw = ConfigManager(RECIPE).raw_config
+    caption = next(layer for layer in plot_entries(raw)["amr_heatmap"]["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
+    assert "Magenta: a predicted drug with no colour of its own in this figure" in caption

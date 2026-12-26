@@ -1943,31 +1943,32 @@
       {
        "name": "plotnine_scale_fill_manual",
        "params": {
-        "values": [
-         "#FFFFFF",
-         "#BBBBBB",
-         "#E69F00",
-         "#56B4E9",
-         "#009E73",
-         "#F0E442",
-         "#0072B2",
-         "#D55E00",
-         "#CC79A7",
-         "#000000",
-         "#882255",
-         "#117733",
-         "#88CCEE",
-         "#AA4499",
-         "#999933",
-         "#661100",
-         "#888888"
-        ]
+        "na_value": "#FF00FF",
+        "values": {
+         "amoxicillin": "#CC79A7",
+         "ampicillin": "#000000",
+         "cephalothin": "#882255",
+         "doxycycline": "#D55E00",
+         "gene reported, no phenotype given": "#DDCC77",
+         "gentamicin": "#0072B2",
+         "kanamycin": "#999933",
+         "no AMR gene reported": "#BBBBBB",
+         "no reported result": "#FFFFFF",
+         "piperacillin": "#117733",
+         "spectinomycin": "#F0E442",
+         "streptomycin": "#009E73",
+         "sulfamethoxazole": "#56B4E9",
+         "sulfisoxazole": "#661100",
+         "tetracycline": "#AA4499",
+         "ticarcillin": "#88CCEE",
+         "trimethoprim": "#E69F00"
+        }
        }
       },
       {
        "name": "plotnine_labs",
        "params": {
-        "caption": "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample.",
+        "caption": "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample.\nMagenta: a predicted drug with no colour of its own in this figure; two such drugs look the same.",
         "fill": "Predicted drug",
         "title": "Antimicrobial resistance genes in each sample, coloured by predicted drug"
        }
