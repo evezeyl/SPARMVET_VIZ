@@ -46,7 +46,7 @@ class Line:
     """One sentence, or one group of sentences, under a figure, and the rows (positions in the plot's table) it is about."""
     text: str
     rows: tuple[int, ...] = ()
-    why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record
+    why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -97,7 +97,7 @@ def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = Non
         return sentences(rnd.rows_not_drawn(plot), plot, origins_of)
     except Exception as error:
         logger.warning("the rows that a plot does not draw could not be counted", exc_info=True)
-        return [Line(f"{NOT_COUNTED} Reason: the count failed inside the app.", why_not_counted=f"{type(error).__name__}: {error}")]
+        return [Line(f"{NOT_COUNTED} Reason: the count failed inside the app.", why_not_counted=type(error).__name__)]
 
 
 def sentences(count, plot, origins_of=None) -> list[Line]:
