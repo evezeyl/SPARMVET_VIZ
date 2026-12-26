@@ -232,7 +232,7 @@ LEVELS = ["low", "mid", "high"]   # text sorts them high, low, mid: not the orde
 ])
 def test_a_short_list_names_the_groups_in_the_order_the_marks_are_given(column, order):
     said = refused("shape", "plotnine_geom_point", ["o", "s"], column)
-    assert f"which take them in this order: {order}." in said
+    assert f"which take them in this order: {order}" in said
 
 
 def test_a_short_list_of_true_and_false_names_false_first():
@@ -336,8 +336,8 @@ def test_a_box_plot_is_the_same_picture_with_and_without_a_shape_entry():
 def test_limits_say_which_groups_need_a_mark():
     frame = pl.DataFrame({"g": THREE}).to_pandas()
     step = Step("plotnine_scale_size_manual", {"values": {"a": 2}, "limits": ["a", "b", "z"]}, None, "layer 2")
-    [(_, _, _, shown, bare, _)] = gap_scales(frame, {"size": "g"}, [step])
-    assert shown == ["a", "b", "z"] and bare == ["b"]   # 'c' is not shown; 'z' has no row
+    [(_, _, _, shown, bare, _, empty)] = gap_scales(frame, {"size": "g"}, [step])
+    assert shown == ["a", "b", "z"] and bare == ["b"] and empty == ["z"]   # 'c' is not shown; 'z' has no row
 
 
 def test_names_of_another_kind_are_said_in_the_refusal():
@@ -348,3 +348,45 @@ def test_names_of_another_kind_are_said_in_the_refusal():
 def test_a_failure_that_the_names_do_not_cause_is_not_blamed_on_them():
     said = refused("shape", "plotnine_geom_point", {"a": "no such mark", "b": "o"}, ["a", "a", "b", "b"])
     assert "have no entry" not in said
+
+
+FOUR_LOOKS = [("shape", ["o", "s", "^"]), ("size", [2, 3, 4]), ("linetype", ["solid", "dashed", "dotted"]), ("alpha", [0.4, 0.7, 1.0])]
+
+
+def of_an_enum(look, values, levels, data=("a", "a", "b", "b"), geom=None, **scaled):
+    """A figure of a column that declares `levels` and holds `data`. A line type is a line's; the other looks are drawn with points."""
+    drawn(geom or ("plotnine_geom_line" if look == "linetype" else "plotnine_geom_point"), look, values, pl.Series(list(data), dtype=pl.Enum(list(levels))), **scaled)
+
+
+@pytest.mark.parametrize("levels", [["a", "never", "b"], ["a", "b", "never"]])
+@pytest.mark.parametrize("look, marks", FOUR_LOOKS)
+def test_a_declared_category_with_no_row_and_no_entry_is_named(look, marks, levels):
+    with pytest.raises(VisualizationError) as caught:
+        of_an_enum(look, {"a": marks[0], "b": marks[1]}, levels)
+    said = str(caught.value)
+    assert "have no entry: 'never' (no row holds 'never'; the column or the scale still lists it)." in said
+    assert "Fix: add an entry under values in this layer for 'never', written as the data writes it." in said
+    of_an_enum(look, dict(zip(levels, marks)), levels)   # every declared category named: the figure is drawn
+
+
+@pytest.mark.parametrize("look, marks", FOUR_LOOKS)
+def test_a_list_that_leaves_only_a_category_with_no_row_out_is_refused_in_plain_words(look, marks):
+    with pytest.raises(VisualizationError) as caught:
+        of_an_enum(look, marks[:2], ["a", "b", "never"])
+    said = str(caught.value)
+    assert "which take them in this order: 'a', 'b', 'never' (no row holds 'never'" in said and "write 3 under values" in said
+    of_an_enum(look, marks, ["a", "b", "never"])
+
+
+@pytest.mark.parametrize("look, marks", FOUR_LOOKS)
+def test_a_group_with_rows_and_a_category_with_none_are_named_in_one_message(look, marks):
+    with pytest.raises(VisualizationError) as caught:
+        of_an_enum(look, {"a": marks[0]}, ["a", "never", "b"])
+    said = str(caught.value)
+    assert "for 'b', 'never', written as the data writes it" in said and "no row holds 'never'" in said
+
+
+def test_a_category_that_the_figure_does_not_need_is_not_named_beside_a_group_with_rows():
+    with pytest.raises(VisualizationError) as caught:
+        of_an_enum("size", {"a": 2}, ["a", "never", "b"], geom="plotnine_geom_line")
+    assert "have no entry: 'b'." in str(caught.value)

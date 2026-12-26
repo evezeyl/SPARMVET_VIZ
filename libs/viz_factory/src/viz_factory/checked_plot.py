@@ -329,9 +329,30 @@ class PlotContext:
         if not gaps:
             return
         used = used_looks(layers, self.mapping)
-        for index, aesthetic, names, groups, bare, _missing in gaps:
+        for index, aesthetic, names, groups, bare, _missing, empty in gaps:
             if aesthetic in used:
-                raise plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, False), layer=self.steps[index].where)
+                # name a category with no row only when the figure fails without its mark too, so that one message says all that is to be written
+                needed = empty if empty and self._draws_with_marks(False, False) is False and self._draws_with_marks(True, False) else []
+                raise plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, False, needed), layer=self.steps[index].where)
+
+    def _draws_with_marks(self, with_empty: bool, with_missing: bool) -> Optional[bool]:
+        """Whether the figure draws once the groups left out get a mark (those with rows always; those with no row, and the missing values, as asked)."""
+        trial = copy.copy(self)
+        trial.steps = list(self.steps)
+        for index, aesthetic, names, _groups, bare, missing, empty in gap_scales(self.df, self.mapping, self.steps):
+            mark = LOOK_WORDS[aesthetic][1]
+            added = [*bare, *(empty if with_empty else [])]
+            more = {**names, **dict.fromkeys(added, mark)} if isinstance(names, dict) else [*names, *[mark] * len(added)]
+            params = dict(self.steps[index].params, values=more)
+            if with_missing and missing:
+                params["na_value"] = mark
+            trial.steps[index] = replace(trial.steps[index], params=params)
+        try:
+            return _drawable(trial.build(len(trial.steps)))
+        except TooBig:
+            raise
+        except Exception:
+            return False
 
     def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
         """The plain refusal when the shapes, line types, sizes or transparencies written (by name, or as a list) leave groups of the data out. Said only when
@@ -339,30 +360,13 @@ class PlotContext:
         gaps = gap_scales(self.df, self.mapping, self.steps)
         if not gaps:
             return None
-        for with_missing in (False, True):
-            filled = []
-            for index, aesthetic, names, _groups, bare, missing in gaps:
-                mark = LOOK_WORDS[aesthetic][1]
-                more = {**names, **dict.fromkeys(bare, mark)} if isinstance(names, dict) else [*names, *[mark] * len(bare)]
-                params = dict(self.steps[index].params, values=more)
-                if with_missing and missing:
-                    params["na_value"] = mark
-                filled.append((index, params))
-            trial = copy.copy(self)
-            trial.steps = list(self.steps)
-            for index, params in filled:
-                trial.steps[index] = replace(trial.steps[index], params=params)
-            try:
-                drawn = _drawable(trial.build(len(trial.steps)))
-            except TooBig:
-                raise
-            except Exception:
+        for with_empty, with_missing in ((False, False), (False, True), (True, False), (True, True)):
+            if not self._draws_with_marks(with_empty, with_missing):
                 continue
-            if drawn:
-                index, aesthetic, names, groups, bare, missing = gaps[0]
-                missing = missing and with_missing
-                return plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, missing), layer=self.steps[index].where,
-                                    evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+            index, aesthetic, names, groups, bare, missing, empty = gaps[0]
+            missing = missing and with_missing
+            return plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, missing, empty if with_empty else []), layer=self.steps[index].where,
+                                evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         return None
 
     def explain_draw(self, exc: BaseException) -> VisualizationError:
