@@ -20,7 +20,7 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence, function:path_warning, function:path_keys
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence, function:path_warning, function:path_keys, function:file_paths, function:offer_box
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_paths.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
@@ -104,6 +104,20 @@ def unread_sentence(session: Any) -> str:
         said.append(f"The contact of the recipe is longer than {MAX_SEARCHED} characters, so the app does not search it: it is not sent, and of each problem "
                     "of the check only its kind and line are sent. Shorten the contact under Info card.")
     return " ".join(said)
+
+
+def file_paths(session: Any) -> List[Tuple[str, str]]:
+    """The paths the parts of a request that are read from the draft hold: the recipe text and the problems of the check."""
+    return recipe_paths(session) + problem_paths(session)
+
+
+def offer_box(held: Any, ident: Callable[[str], str]) -> Any:
+    """The question about rows: the rows that would be sent, the warnings and the two buttons."""
+    return ui.div(ui.div(held.question, id=ident("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
+                  ui.div(DATA_WARNING, class_="spv-bp-warn", id=ident("helper_warning")),
+                  path_warning(row_paths(held.text), ident("helper_row_paths")),
+                  ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
+                  ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared")
 
 
 def path_keys(found: Sequence[Tuple[str, str]]) -> List[str]:
@@ -379,7 +393,7 @@ class HelperPanel:
         def _file_paths():
             hooks.rev.get()
             m = hooks.model()
-            return [] if m is None else recipe_paths(m.session) + problem_paths(m.session)
+            return [] if m is None else file_paths(m.session)
 
         def _sent_paths(m: Any, message: str) -> list:
             return _file_paths() + talk_paths(m.session, message, convo.get() if owner.get() is m.session else ())
@@ -567,12 +581,7 @@ class HelperPanel:
                 for turn in convo.get():
                     parts.append(ui.div(ui.span("You: " if turn.role == "person" else "Claude: ", class_="spv-bp-h"), ui.span(turn.text), class_="spv-bp-helper-turn"))
                 if offer.get() is not None:
-                    held = offer.get()
-                    parts.append(ui.div(ui.div(held.question, id=hooks_id("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
-                                        ui.div(DATA_WARNING, class_="spv-bp-warn", id=hooks_id("helper_warning")),
-                                        path_warning(row_paths(held.text), hooks_id("helper_row_paths")),
-                                        ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
-                                        ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared"))
+                    parts.append(offer_box(offer.get(), hooks_id))
                 p = pending.get()
                 if p is not None and p["session"] is m.session:
                     parts.append(_proposal_box(p))

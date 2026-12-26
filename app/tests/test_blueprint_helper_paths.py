@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.blueprint.helper_request import NAMED_LIMIT, Turn, build_request, paths_in, recipe_paths, row_paths, talk_paths
-from app.blueprint.helper_tab import path_warning
+from app.blueprint.helper_tab import file_paths, offer_box, path_warning
 from app.tests.test_blueprint_helper import SHIPPED, session  # noqa: F401 - the fixture
 
 FOREIGN = "/srv/Kari Nordmann/runs/a.tsv"
@@ -48,6 +48,13 @@ def test_a_formula_a_web_address_and_a_date_are_not_paths(text):
 
 def test_lines_are_counted_from_one():
     assert paths_in(f"a\nb\n{FOREIGN}") == [(3, FOREIGN)]
+
+
+@pytest.mark.parametrize("gap", [3, 20, 200])
+def test_a_second_path_near_the_cut_is_named_apart_not_cut_short(gap):
+    line = "/srv/a " + "x" * (NAMED_LIMIT - 7 - gap) + " /home/Jane Doe/data" + " y" * 100
+    named = [path for _, path in paths_in(line)]
+    assert named[-1].startswith("/home/Jane Doe/data") and named[0].endswith(" ...") and "Jan" not in named[0]
 
 
 def test_no_shipped_recipe_is_warned_about():
@@ -94,6 +101,20 @@ def test_a_folder_the_app_knows_alone_is_not_warned_about(session):
 
 def test_a_path_in_the_offered_rows_is_named_with_its_line():
     assert row_paths(f"isolate\tfile\na\t{FOREIGN}") == [(FOREIGN, "in these rows, line 2")]
+
+
+def test_the_recipe_text_is_among_the_paths_the_tab_names(session):
+    main = Path(session.recipe_file)
+    main.write_text(main.read_text(encoding="utf-8") + f"# made from {FOREIGN}\n", encoding="utf-8")
+    assert [path for path, _ in file_paths(session)] == [FOREIGN]
+
+
+def test_the_question_about_rows_names_their_paths():
+    ident = "x-{}".format
+    shown = str(offer_box(SimpleNamespace(question="May Claude see these rows?", text=f"isolate\tfile\na\t{FOREIGN}"), ident))
+    assert 'id="x-helper_row_paths"' in shown and "in these rows, line 2" in shown and "Yes, send these rows" in shown
+    plain = str(offer_box(SimpleNamespace(question="?", text="isolate\na"), ident))
+    assert "helper_row_paths" not in plain
 
 
 def test_the_warning_names_the_path_and_promises_nothing():

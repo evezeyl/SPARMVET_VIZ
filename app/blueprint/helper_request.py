@@ -175,7 +175,8 @@ NAMED_LIMIT = 300
 
 def paths_in(text: str) -> List[Tuple[int, str]]:
     """The paths of the text to be named to the person, each with its line number (from 1). A path has no certain end in free text, so more is named
-    rather than less: from its start to the quote that closes it, else to the end of the line, at most `NAMED_LIMIT` characters (then "...")."""
+    rather than less: from its start to the quote that closes it, else to the end of the line, at most `NAMED_LIMIT` characters (then "..."), and before
+    the last path that begins within them."""
     found = []
     for number, line in enumerate(str(text).split("\n"), 1):
         at = 0
@@ -184,7 +185,10 @@ def paths_in(text: str) -> List[Tuple[int, str]]:
             quote = line[start - 1] if start and line[start - 1] in "'\"`" else ""
             closing = re.compile(quote + r"(?!\w)").search(line, match.end()) if quote else None
             end = closing.start() if closing else len(line)
-            at = max(match.end(), min(end, start + NAMED_LIMIT))
+            at = end
+            if end - start > NAMED_LIMIT:            # the cut falls between paths: a path that begins before it is named apart, not cut short
+                later = [m.start() for m in _NAMED_START.finditer(line, match.end()) if m.start() < start + NAMED_LIMIT]
+                at = later[-1] if later else max(match.end(), start + NAMED_LIMIT)
             found.append((number, line[start:at].rstrip(" .,;:!?") + (" ..." if at < end else "")))
     return found
 
