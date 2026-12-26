@@ -176,6 +176,8 @@ def test_a_button_drawn_again_after_a_user_space_switch_is_grey_before_it_is_rea
     _expect_ready(page)
     page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
     _wait_shiny(page)
+    # "Not busy" can be true before the server has begun: the button of HOME stays on the page for a moment, ready. What follows is recorded only once it is gone.
+    expect(page.locator(BTN)).to_have_count(0, timeout=60_000)
     page.evaluate("() => { window.__states = []; }")
     page.get_by_text("Home", exact=True).first.click()
     _wait_shiny(page)
