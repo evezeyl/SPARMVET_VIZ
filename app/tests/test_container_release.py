@@ -344,7 +344,7 @@ def _steps(job: dict) -> str:
 def test_the_image_is_pushed_only_by_a_job_that_runs_only_on_a_release_tag_after_the_smoke_jobs():
     jobs = _workflow()["jobs"]
     publish = jobs["publish-image"]
-    assert publish["if"] == "startsWith(github.ref, 'refs/tags/release-')", "the job runs only on a pushed tag release-*; a manual run is a test and pushes nothing"
+    assert publish["if"] == "startsWith(github.ref, 'refs/tags/release-') && github.repository == 'NorwegianVeterinaryInstitute/SPARMVET_VIZ'", "the job runs only on a pushed tag release-* at the institute; a manual run is a test and pushes nothing"
     assert set(publish["needs"]) == {"build-and-smoke-test", "container-image"}, "the zips and the image must have passed first"
     for name, job in jobs.items():
         if name != "publish-image":
