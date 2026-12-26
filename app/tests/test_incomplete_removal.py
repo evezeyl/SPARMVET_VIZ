@@ -28,6 +28,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules import audit_readers
 from app.modules.audit_places import effective_place
 from app.modules.incomplete_removal import (
+    _removes_one_value,
     HOW_SENTENCE, LIMIT_SENTENCE, MAX_CONDITIONS_CHECKED, MAX_FIGURES_CHECKED, NAMED, FIGURES_NAMED, NOT_FIT, NOT_FOLLOWED, NOT_READ, OVER_FIGURES, PLACES_NAMED, RIGHT_SENTENCE, START_HEADING, Block, Condition, Figure, FigureRows, Part, NotChecked,
     check_conditions, lookalike_sentence, lookalikes_remaining, no_column, note_of, storable)
 from app.tests.test_audit_view import RECIPE_ID, World
@@ -239,7 +240,7 @@ def test_a_count_of_the_other_branch_still_includes_the_sample_and_the_note_says
     assert got.counted == ("Pb",) and got.totals_clean == ("Pa",) and got.unknown == () and got.holds == () and got.not_checked == ()
     assert got.places and set(got.places) <= {"T1:S", "T1:E", "T1:J", "T2:b"}
     text = _text(_note([got]))
-    assert "may still be counted in 1 figure" in text and "1 figure with totals does not count the removed samples." in text and END not in text
+    assert "may still be counted in 1 figure" in text and "1 figure with totals does not count the removed sample." in text and END not in text
 
 
 def test_a_step_above_both_branches_leaves_no_count_with_the_sample():
@@ -620,7 +621,7 @@ def test_the_shared_end_line_keeps_the_number_that_cannot_be_checked():
     nodes = [_step(node_id=v, value=(v,), place="T1:S") for v in ("S2", "S3")]
     got = sim.check(nodes, figure=lambda p: sim.figure("Ps", nodes).lazy())
     (box,) = _note(got).blocks
-    assert box.parts[1:] == (Part("Look at 1 figure", ("The app cannot tell if it holds the same samples.",), figures=(Figure("Pz", "Pz"),)),)
+    assert box.parts[1:] == (Part("Look at 1 figure", ("The app cannot tell if it holds the same sample.",), figures=(Figure("Pz", "Pz"),)),)
     differ = [got[0], replace(got[1], not_checked=got[1].not_checked * 2)]
     heads = [p.head for p in _note(differ).blocks[0].parts[1:]]
     assert heads == [got[0].short, "Look at 1 figure", got[1].short, "Look at 2 figures"]
@@ -938,3 +939,18 @@ def test_one_sample_or_several_follows_the_samples_and_not_the_figures():
     assert two_figures_one_sample == "Removed sample still in 2 figures"
     assert two_figures_two_samples == "Removed samples still in 2 figures"
 
+
+@pytest.mark.parametrize("value, one", [(("S2",), True), (("S2", "S3"), False)])
+def test_only_a_condition_that_names_one_sample_to_remove_speaks_of_one_sample(value, one):
+    (got,) = Counts().check([_step(place="T2:a", value=value)])
+    assert got.counted == ("Pb",) and got.one is one
+    note = _note([got])
+    said = "The removed sample may" if one else "What was removed may"
+    assert said in _text(note) and note.warnings == (f"{said.removesuffix(' may')} may still be counted in 1 figure",)
+    assert ("The removed samples" in _text(note)) is False      # no number of samples is said where none is known
+
+
+@pytest.mark.parametrize("params, one", [({"op": "ne", "value": "S2"}, True), ({"op": "ne", "value": ["S2"]}, True), ({"op": "not_in", "value": ["S2"]}, True),
+                                         ({"op": "not_in", "value": ["S2", "S3"]}, False), ({"op": "eq", "value": "S2"}, False), ({"op": "lt", "value": 2}, False)])
+def test_how_many_are_removed_is_known_only_for_a_condition_that_names_one_value_to_remove(params, one):
+    assert _removes_one_value(params) is one

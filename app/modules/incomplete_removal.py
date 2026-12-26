@@ -130,6 +130,7 @@ class Condition:
     unknown: Tuple[str, ...] = ()           # figures without the column for which the app cannot tell
     short: str = ""
     on_id: bool = False      # the condition is on an entity id column of the recipe, under one of the names it has where it is written
+    one: bool = False      # the condition can remove one sample only (it is on an id column and names one value to remove)
     read_fault: bool = False      # a read of a table failed: what is said may be different at the next read
 
 
@@ -464,6 +465,12 @@ def _totals(graph: RecipeGraph, followed: _Followed, called: Sequence[str], plot
     return tuple(counted), tuple(clean), tuple(unknown)
 
 
+def _removes_one_value(params: Dict[str, Any]) -> bool:
+    """True for a condition that names one value to remove ("is not x", "is none of [x]"): no other condition says how many it removes."""
+    value = params.get("value")
+    return params.get("op") in ("ne", "not_in") and len(value if isinstance(value, (list, tuple)) else [value]) == 1
+
+
 def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[str, Any]], written_of: Callable[[str], Sequence[str]], figure_table: Callable[[str], Any],
                      place_table: Callable[[str], Any], id_columns: Sequence[str], faults: Tuple[type, ...] = (), max_conditions: int = MAX_CONDITIONS_CHECKED,
                      max_figures: int = MAX_FIGURES_CHECKED) -> List[Condition]:
@@ -520,8 +527,9 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
                 clean += 1
         counted, totals_clean, unknown = _totals(graph, followed, called, without, params, place_table, id_columns, faults, condition.written, unread)
         act, no_place = _where_to_act(graph, places, followed, [*(f.plot for f in holds), *counted], params, place_table, id_columns, faults, unread)
-        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=any(c in id_columns for c in called),
-                             counted=counted, totals_clean=totals_clean, unknown=unknown, read_fault=bool(unread)))
+        on_id = any(c in id_columns for c in called)
+        out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=on_id,
+                             counted=counted, totals_clean=totals_clean, unknown=unknown, read_fault=bool(unread), one=on_id and _removes_one_value(params)))
     return out
 
 
@@ -595,12 +603,33 @@ def _named(plots: Sequence[str], figure_name: Callable[[str], str]) -> Tuple[Tup
 
 
 def _thing(item: Condition) -> str:
-    return "samples" if item.on_id else "rows"
+    return ("sample" if item.one else "samples") if item.on_id else "rows"
+
+
+def _several_held(holds: Sequence[FigureRows], on_id: bool) -> bool:
+    """True when the figures that still hold what was removed show more than one sample (rows, for a condition on another column)."""
+    ids = len({i for f in holds for i in f.first_ids}) if on_id else 0
+    return ids > 1 or any((f.samples if on_id and f.samples is not None else f.rows) > 1 for f in holds)
+
+
+def _removed(item: Condition) -> Tuple[str, str]:
+    """(what was removed, "is" or "are"), for a sentence about figures that show no rows of it: a number is said only when it is known."""
+    if not item.on_id:
+        return "the removed rows", "are"
+    if item.one:
+        return "the removed sample", "is"
+    if _several_held(item.holds, True):
+        return "the removed samples", "are"
+    return "what was removed", "is"
+
+
+def _capital(words: str) -> str:
+    return words[:1].upper() + words[1:]
 
 
 def _counted_part(item: Condition, figure_name: Callable[[str], str]) -> Part:
     figures, more = _named(item.counted, figure_name)
-    return Part(f"The removed {_thing(item)} may still be counted in {_plural(len(item.counted), 'figure')}", figures=figures, more=more)
+    return Part(f"{_capital(_removed(item)[0])} may still be counted in {_plural(len(item.counted), 'figure')}", figures=figures, more=more)
 
 
 def _not_checked_parts(item: Condition, figure_name: Callable[[str], str]) -> Tuple[Part, ...]:
@@ -619,19 +648,19 @@ def _not_checked_parts(item: Condition, figure_name: Callable[[str], str]) -> Tu
     if item.unknown:
         number = len(item.unknown)
         figures, more = _named(item.unknown, figure_name)
-        parts.append(Part(lines=(f"{_plural(number, 'figure')} {'shows' if number == 1 else 'show'} totals: the app cannot tell if the removed {_thing(item)} are counted in {'it' if number == 1 else 'them'}.",),
+        what, be = _removed(item)
+        parts.append(Part(lines=(f"{_plural(number, 'figure')} {'shows' if number == 1 else 'show'} totals: the app cannot tell if {what} {be} counted in {'it' if number == 1 else 'them'}.",),
                           figures=figures, more=more))
     if item.totals_clean:
         number = len(item.totals_clean)
-        parts.append(Part(lines=(f"{_plural(number, 'figure')} with totals {'does' if number == 1 else 'do'} not count the removed {_thing(item)}.",)))
+        parts.append(Part(lines=(f"{_plural(number, 'figure')} with totals {'does' if number == 1 else 'do'} not count {_removed(item)[0]}.",)))
     return tuple(parts)
 
 
 def _still_head(holds: Sequence[FigureRows], on_id: bool) -> str:
     """The head of the box: what is still there, then in how many figures. "samples" is the word of the samples line of the panel; a condition on another column removes rows, not samples. One or
     several follows the number of samples (or rows) still there, never the number of figures: several when a figure holds several, or the figures hold different ones."""
-    several = len({i for f in holds for i in f.first_ids}) > 1 if on_id else False
-    several = several or any((f.samples if on_id and f.samples is not None else f.rows) > 1 for f in holds)
+    several = _several_held(holds, on_id)
     figures = len({f.plot for f in holds})
     return f"Removed {'sample' if on_id else 'row'}{'s' if several else ''} still in {_plural(figures, 'figure')}"
 
@@ -664,7 +693,7 @@ def _full_account(item: Condition, label: str, figure_name: Callable[[str], str]
     if item.holds:
         out.append((f"Figures that still hold rows{tail}", tuple(Figure(f.plot, figure_name(f.plot), f" ({_rows_words(f, item.column)})") for f in item.holds)))
     if item.counted:
-        out.append((f"Figures with totals that may still count the removed {_thing(item)}{tail}", figures(item.counted)))
+        out.append((f"Figures with totals that may still count {_removed(item)[0]}{tail}", figures(item.counted)))
     if item.places:
         out.append((f"Where to remove them{tail}", tuple(place_name(p) for p in item.places)))
         out.append((f"How{tail}", (HOW_SENTENCE,)))
@@ -676,9 +705,10 @@ def _full_account(item: Condition, label: str, figure_name: Callable[[str], str]
     for why, plots in other.items():
         out.append((f"Not checked, {why}{tail}", figures(plots)))
     if item.unknown:
-        out.append((f"Figures with totals: the app cannot tell if the removed {_thing(item)} are counted{tail}", figures(item.unknown)))
+        what, be = _removed(item)
+        out.append((f"Figures with totals: the app cannot tell if {what} {be} counted{tail}", figures(item.unknown)))
     if item.totals_clean:
-        out.append((f"Figures with totals that do not count the removed {_thing(item)}{tail}", figures(item.totals_clean)))
+        out.append((f"Figures with totals that do not count {_removed(item)[0]}{tail}", figures(item.totals_clean)))
     return out
 
 
@@ -692,7 +722,8 @@ def _title_warnings(conditions: Sequence[Condition], lookalikes: str) -> Tuple[s
     if holds:
         out.append(_still_head([f for c in conditions for f in c.holds], on_id) + (f"; may still be counted in {len(counted)} other{'s' if len(counted) != 1 else ''}" if counted else ""))
     elif counted:
-        out.append(f"Removed {'samples' if on_id else 'rows'} may still be counted in {_plural(len(counted), 'figure')}")
+        said = {_removed(c)[0] for c in conditions if c.counted}
+        out.append(f"{_capital(said.pop() if len(said) == 1 else 'what was removed')} may still be counted in {_plural(len(counted), 'figure')}")
     if any(c.skipped or c.not_checked or c.unknown or not (c.holds or c.counted or c.clean or c.totals_clean) for c in conditions):
         out.append("Not every figure could be checked")
     if lookalikes:

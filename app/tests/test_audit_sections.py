@@ -145,7 +145,16 @@ def _condition(holds=(), counted=(), **more):
 def test_the_title_of_the_samples_gives_both_numbers_and_never_counts_a_figure_twice():
     note = removal.note_of([_condition(holds=("P1", "P2"), counted=("P2", "P3"))], None, str, str)
     assert note.warnings == ("Removed sample still in 2 figures; may still be counted in 1 other",)
-    assert removal.note_of([_condition(counted=("P3",))], None, str, str).warnings == ("Removed samples may still be counted in 1 figure",)
+    assert removal.note_of([_condition(counted=("P3",))], None, str, str).warnings == ("What was removed may still be counted in 1 figure",)      # how many samples were removed is not known
+    assert removal.note_of([_condition(counted=("P3",), one=True)], None, str, str).warnings == ("The removed sample may still be counted in 1 figure",)
     assert removal.note_of([_condition(clean=2)], None, str, str).warnings == ()
     assert removal.note_of([_condition(holds=("P1",), not_checked=(removal.NotChecked("P4", removal.NOT_READ),))], None, str, str).warnings == (
         "Removed sample still in 1 figure", "Not every figure could be checked")
+
+
+def test_the_title_of_a_box_reads_with_spaces_between_its_words_and_its_number():
+    html = str(section(AuditFolds(), "k", "Tier 1", "body", sub="20 recipe", count=3))
+    head = html.split("<summary")[1].split(">", 1)[1].split("</summary>")[0]
+    assert " ".join(re.sub(r"<[^>]*>", "", head).split()) == "Tier 1 20 recipe 3"
+    plain = str(section(AuditFolds(), "s", "Samples", "body", count="42 before"))
+    assert "Samples 42 before" in " ".join(re.sub(r"<[^>]*>", "", plain.split("</summary>")[0].split(">", 2)[2]).split())
