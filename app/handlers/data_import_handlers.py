@@ -40,6 +40,7 @@ from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.recipe_start import recipe_choice
 from app.modules import data_import_session as dis
+from app.modules.session_choice import several_hold_the_data
 from app.modules.data_import_check import Candidate, apply_import, check_candidates, missing_copies, offered_tables, picker_accept, refresh_replaced
 from app.src.bootloader import bootloader
 from utils.id_completion import METADATA_ID
@@ -370,6 +371,13 @@ def define_data_import_server(input, output, session, *,
             for i, entry in enumerate(pending)
         ]
 
+    def _session_words(recipe_id: str) -> str:
+        """What the upload means for the session, as far as it is true now (PROVISIONAL words): where several sessions hold these data the app opens none and makes none (item 633)."""
+        if (session_manager is not None and getattr(session_manager, "writable", False) and not orchestrator.wants_new_session(recipe_id)
+                and several_hold_the_data(session_manager, orchestrator, recipe_id)):
+            return "Several sessions already hold this data, so none is opened and none is made: continue one, or start a new one, in the list of sessions."
+        return "This data is a session of its own (Session panel)."
+
     def _impact_of(recipe_id: str, verdicts: list) -> "dis.ImportImpact":
         """What this Apply does to the session (S8), read only. When the files the view reads now cannot be read the impact says so (and asks)."""
         from app.modules.session_manager import files_now
@@ -458,7 +466,7 @@ def define_data_import_server(input, output, session, *,
                  f"The copy of {', '.join(repr(n) for n in gone)} is still gone, so what reads it stays empty. Upload the same file again.")
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. {plots} {names}. "
-            "This data is a session of its own (Session panel)." + ("".join(" ⚠️ " + w for w in warnings)),
+            f"{_session_words(data_analysis_recipe_id)}" + ("".join(" ⚠️ " + w for w in warnings)),
             type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file

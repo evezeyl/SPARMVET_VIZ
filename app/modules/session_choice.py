@@ -28,6 +28,7 @@ NEW_WORDS = "Start a new session with data I choose"
 NEW_WORDS_NO_UPLOAD = "Start a new session"      # where data cannot be uploaded: the new session takes the template's example data
 OLDER_WORDS = "made on an older version of this template: continuing runs its own copy"
 OLDER_EXAMPLE_WORDS = "made with earlier example data"
+LOADED_DATA_WORDS = "Made on the data now loaded."
 NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session panel."
 
 
@@ -41,7 +42,7 @@ def new_session_words(has_example: bool, data_upload: bool) -> str | None:
 def intro_words(new_words: str | None, several: bool = False) -> str:
     """The sentence above the list: it offers what the buttons below it do. `several`: files are loaded and more than one session holds them (PROVISIONAL words)."""
     if several:
-        return "Several sessions were made on the data now loaded, and the app does not choose between them. Continue one" + (", or start a new one." if new_words else ".")
+        return "Several sessions were made on the data now loaded (marked below), and the app does not choose between them. Continue one" + (", or start a new one." if new_words else ".")
     if new_words is None:
         return f"{_INTRO}."
     return f"{_INTRO}, or start a new one{' with data you choose' if new_words == NEW_WORDS else ''}."
@@ -96,6 +97,7 @@ class SessionRow:
     changed_by: str = ""   # who last changed it: "not recorded" while the app has no user identity (D-1325)
     same_as: tuple = ()    # the labels of the listed sessions that are identical to this one: the same recipe, data and audit steps (D-1339)
     older_example: bool = False      # the files it copied from the example data differ from the ones listed now
+    loaded_data: bool = False        # made on the main data the view holds now (item 633: said only when several sessions hold them)
 
 
 def _when(text: str) -> str:
@@ -103,11 +105,12 @@ def _when(text: str) -> str:
     return (text or "")[:16].replace("T", " ")
 
 
-def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_id: str, template_content: str, older_example=None) -> tuple[list[SessionRow], int]:
+def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_id: str, template_content: str, older_example=None,
+             loaded_hash: str = "") -> tuple[list[SessionRow], int]:
     """`(rows, not_openable)`: the sessions of `recipe_id` the user can continue, newest first (the order of `sessions`), and how many of this template are refused (a session
     with `legacy_problem`: another format or app version; they are in the session panel with their Delete button). A row is marked older when its register records a copy
     content and the template now has another one; a register that records none, or a template that cannot be read now (`template_content` ""), is not marked. `older_example(register)`
-    says whether the session was made from other example data than is listed now."""
+    says whether the session was made from other example data than is listed now. `loaded_hash`: the hash of the main data the view holds, to mark the sessions made on them ("" marks none)."""
     from app.modules import session_register as sr
     from app.modules.session_manager import identical_sessions
     identical = identical_sessions([s for s in sessions if s.get("data_analysis_recipe_id") == recipe_id])
@@ -127,7 +130,8 @@ def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_
                                changed_by=s.get("last_changed_by") or sr.WHO_NOT_RECORDED,
                                older_template=bool(recorded and template_content and recorded != template_content),
                                older_example=bool(older_example and registers.get(sid) and older_example(registers[sid])),
-                               same_as=tuple(f"{labels[o]} (id {o})" for o in identical.get(sid, ()))))
+                               same_as=tuple(f"{labels[o]} (id {o})" for o in identical.get(sid, ())),
+                               loaded_data=bool(loaded_hash and ((registers.get(sid) or {}).get("main_data") or {}).get("data_hash") == loaded_hash)))
     return rows, refused
 
 
@@ -138,6 +142,8 @@ def row_lines(row: SessionRow) -> list[str]:
              (row.metadata[0].upper() + row.metadata[1:] if row.metadata else "Metadata: none"),
              f"Audit steps: {row.steps}",
              f"Last changed: {row.last_used or 'not recorded'}, by {row.changed_by or 'not recorded'}"]
+    if row.loaded_data:
+        lines.append(LOADED_DATA_WORDS)
     if row.same_as:
         lines.append(f"Same as session {', '.join(row.same_as)}: same recipe, data and audit steps. You can continue either one.")      # D-1339, PROVISIONAL words
     if row.older_template:
@@ -171,7 +177,7 @@ def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True)
         return [], 0
     from app.modules import example_data_use as edu
     from app.modules import recipe_copy as rc
-    from app.modules.session_register import SOURCE_EXAMPLE
+    from app.modules.session_register import SOURCE_EXAMPLE, main_data_hash_of as sr_main_data_hash_of
     sessions = [s for s in session_manager.list_all_sessions() if s.get("data_analysis_recipe_id") == recipe_id]
     if not sessions:
         return [], 0
@@ -191,5 +197,7 @@ def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True)
             listed.append(orchestrator.example_data_of(recipe_id))
         return edu.made_on_earlier_example(register, listed[0])
 
-    rows, refused = rows_for(sessions, registers, recipe_id, rc.template_content_sha256(orchestrator, recipe_id), older_example)
+    files = {t: {"sha256": f.sha256} for t, f in orchestrator.session_files(recipe_id).items()}      # held only when several sessions hold them (above)
+    loaded = sr_main_data_hash_of(files) if files else ""
+    rows, refused = rows_for(sessions, registers, recipe_id, rc.template_content_sha256(orchestrator, recipe_id), older_example, loaded)
     return (rows, refused) if rows else ([], 0)

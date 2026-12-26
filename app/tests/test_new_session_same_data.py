@@ -24,6 +24,7 @@ from app.modules import session_choice as sc
 from app.modules import session_register as sr
 from app.modules.session_data import session_intake
 from app.modules.session_manager import DuplicateSessions, SessionManager, data_source_of, files_now, make_audit_step
+from app.tests.test_session_choice import _s
 from app.tests.test_template_notice import DEMO, _template, _tree, _view
 from utils.table_keys import clear_data_analysis_recipe_cache
 
@@ -114,6 +115,22 @@ def test_after_a_restart_both_are_there_none_is_opened_and_the_list_asks(two):
     assert "Several sessions were made on the data now loaded" in sc.intro_words("Start a new session", several=True)
     view.use_session(DEMO, two.b)
     assert not sc.several_hold_the_data(manager, view, DEMO) and sc.pending(manager, view, DEMO) == ([], 0)
+
+
+def test_the_list_marks_which_sessions_are_on_the_loaded_data(two):
+    """The list also holds sessions on other data, so the sentence may not say that all of them are on the loaded data. MUTATION: `loaded_data` never set -> fails."""
+    manager = SessionManager(two.tmp / "user")
+    view = _view(two.recipes, manager)
+    view.set_recipe_run(DEMO, None)
+    register = manager.read_register(two.a)
+    mine = register["main_data"]["data_hash"]
+    listed = [_s("s_mine", rid=DEMO), _s("s_other", rid=DEMO)]
+    registers = {"s_mine": register, "s_other": {**register, "main_data": {**register["main_data"], "data_hash": "0" * 64}}}
+    rows = {r.session_id: r for r in sc.rows_for(listed, registers, DEMO, "", loaded_hash=mine)[0]}
+    assert rows["s_mine"].loaded_data and not rows["s_other"].loaded_data
+    assert sc.LOADED_DATA_WORDS in sc.row_lines(rows["s_mine"]) and sc.LOADED_DATA_WORDS not in sc.row_lines(rows["s_other"])
+    pending, _ = sc.pending(manager, view, DEMO)
+    assert pending and all(r.loaded_data for r in pending)
 
 
 def test_each_session_zip_holds_its_own_steps_only(two):
