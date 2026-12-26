@@ -265,7 +265,7 @@ def define_server(input, output, session, *,
                 counted, has_ids, fault = open_recipe["step_counts"](place, groups)
             except SilentException:
                 raise
-            except Exception as exc:
+            except Exception as exc:      # any fault: the counts are said as not counted and the fault is told just below
                 counted, has_ids, fault = {}, False, exc
             if fault is not None:
                 _reader_fault(fault, "audit_stack.step_counts", "the counts beside the recipe steps are not given", TOLD_BY_THE_TABLE)
