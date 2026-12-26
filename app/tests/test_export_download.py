@@ -266,7 +266,8 @@ def test_a_table_with_named_places_has_a_file_and_a_key_for_each_and_the_files_h
     tables = _app_tables(["hits_by_gene_count", "hits_no_hit_labelled"])
     _same_table(files["ResFinder_genes/T2_hits_by_gene_count.tsv"], tables["hits_by_gene_count"])
     _same_table(files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"], tables["hits_no_hit_labelled"])
-    assert "no hit" in files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"].decode(), "the T3 holds its own step (an empty gene shown as no hit), not the table of the T2"
+    assert "no AMR gene reported" in files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"].decode(), "the T3 holds its own step (an empty gene named), not the table of the T2"
+    assert "no AMR gene reported" not in files["ResFinder_genes/T2_hits_by_gene_count.tsv"].decode()
     assert files["ResFinder_genes/T2_hits_by_gene_count.tsv"] != files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"]
 
 
