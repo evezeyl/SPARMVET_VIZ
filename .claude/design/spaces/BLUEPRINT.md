@@ -116,7 +116,7 @@ libs/utils (Tier 1, pure: polars + pyyaml only)
   recipe_forms (NEW: form descriptions from the spec and the catalogues; actions_at(place))
   lineage_layout (MOVED from app/modules/lineage_view.py: layout and words of the map)
   build_failure (pure part MOVED from app/modules/build_failure.py: first failing step, plain error texts)
-  plot_render_recipe (MOVED from app/modules/opening_build.py)
+  plot_render_recipe (MOVED from app/shared/opening_build.py)
   t3_translator (MOVED from libs/blueprint_arch: used by HOME's audit only)
   table_keys (MOVED from app/modules/cache_keys.py: the keys of stored tables, ADR-089/ADR-101; imports utils only)
   timestamps, error_notice (MOVED from app/modules: pure helpers the screen needs)
@@ -160,7 +160,7 @@ What BLUEPRINT needs from HOME's build: reading a source table as HOME reads it 
   session.yaml          the session card: id, name, created, recipe id, where it was imported from (path and SHA-256), session format 1, spec format_version
   recipe/<id>.yaml      the recipe file
   recipe/<id>/...       its included fragments, at the same relative paths as the original
-  recipe/<id>_readme.md the guide of the recipe, when the imported recipe has one (D-1634); BLUEPRINT does not show it, edit it or ask for it (D-1656, D-1657)
+  recipe/<id>_readme.md the guide of the recipe, when the imported recipe has one (D-1634); the tab Guide shows it for reading only (section 8.5); BLUEPRINT does not edit it or ask for it (D-1656, D-1657)
   recipe/<id>.data.yaml the example-data file of the draft (D-1022), paths relative to the session folder
   recipe/data/          copies of the data files (uploads, or the files of an imported example-data file); paths start at the recipe's folder and the export carries `data/` (D-1148)
   journal/              the edit journal (one line per change) and the earlier texts of the changed files (by SHA-256)
@@ -331,6 +331,20 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 | `renamed`, `old_shapes`, `removed`, `renamed_types`, `type_suggestions` | (data) | not forms: the check's messages for an imported old recipe show them with the rewrite tool; BLUEPRINT does not migrate a recipe itself (no shim) |
 | `gallery` | `axes`, `terms`, `display`, `companion_files`, `required_info` | taxonomy choices; the Gallery check |
 
+**Built 2026-12-26 (item 464, D-1878; words PROVISIONAL).** The right panel holds, under the single keys of the chosen part (one Save, one change), groups of boxes with a Save each:
+
+| Chosen part | Groups |
+|---|---|
+| Table | how the file is read (`source.type`); what an added line means (`completion`, data tables and metadata); the engine of tier 1 |
+| Fields | "All keys" of a field opens every key it may hold (a key of another type is offered only when the field holds it); "Add a field" (name and type, the type is not guessed) |
+| Join | `from` (chosen tables, in the order chosen); display names of columns (`labels`); the engine of tier 1 |
+| Plot | the mapping (aesthetic and column); the layers (add, up, down, remove; "Arguments" opens the boxes of the component); the Gallery axes of a recipe that is a Gallery example |
+| Info card, Entity, Plot defaults | offered also when the recipe does not have them; the first value written makes the section. Plot defaults has the layers too |
+
+Rules of these boxes: a box left as it is writes nothing; a box emptied takes its key away (never writes false); one Save is one change that Undo takes back; the recipe text keeps its comments and order. A column list offers only what a step makes or a table declares, never a name that a step only reads. The joined table of a join step is chosen from the tables of the recipe. A recipe counts as a Gallery example for the axes when a plot already has `taxonomy` or `info` holds `submission_date` or `source_url` (the builder's reading, to be decided).
+
+No form yet (edit the recipe text): `info.submission_date` and `info.source_url`, so a new Gallery example and its axes cannot be made by the forms; `facet_by` of a plot when it is not written in the mapping, `palette`, `labels`, `guides`, `filters` of a plot (section 2.3); an empty list written as `[]` in a key of a field. Proof: `app/tests/test_blueprint_rebuild_from_forms.py` writes a shipped Gallery table and plot again through the form objects and compares the two.
+
 ### 2.3 What is missing so that BLUEPRINT adds no rule of its own (verified unless marked)
 
 1. **No kind and no description per key in `recipe_spec.yaml`.** The file lists only required and optional keys per element. The kind (text, yes/no, list of texts, mapping, choice), the allowed values and the help line of each key are only in the prose of `recipe_format_spec.md` section 7. A form that knew them from that prose would hold rules of its own. **DECIDED D-1140 (i):** a `keys:` block per element, for example `strip: {kind: bool, help: "strip whitespace of text before the missing-value words are applied"}`, `type: {kind: choice, choices_from: polars_text_types}`, `from: {kind: choice, choices_from: recipe.places}`. A named source (`choices_from`) is given by the caller as data, like the checker's catalogues. The checker can read the same block for its type checks (one source). No `format_version` bump, **DECIDED D-1140 (iii)**, on the condition below. Why the condition: the header of the file says a key, a requirement or the engine names change it; a `keys:` block adds no key to a recipe, but if the checker reads it and becomes stricter than today, the meaning changes. The condition: every shipped and retest recipe gives the identical check result before and after (a test in S11).
@@ -364,6 +378,7 @@ Tests (S11c): the suggestions of `utils.field_suggest` equal TEST_LAB's before t
 **Choosing a place** (PROPOSAL): two ways that select the same thing.
 - **The map** (a foldable block of the CENTRAL panel, above the tabs; D-1385): `utils.lineage_of(draft raw, declared_plan_book(graph))` laid out by `utils.lineage_layout` (moved from `lineage_view.py`, D-1136). Verified by run (`probe1.py`): `lineage_of`, `places_of`, `declared_plan_book` and `check_recipe` work on a half-built draft dictionary with no app import. A click on a dot selects that table, join or plot.
 - **The recipe tree** (left panel): elements as the spec lists them; under each table "Tier 1" and its named T2s and named T3s; a plot shows what it reads (`from:`) and its drawing. The map offers "New named T2", "New named T3", "New plot", "New join" and "Copy plot" (`app/blueprint/map_panel.py:44`).
+- **A joined table that reads a joined table** (refused, F05) is drawn and marked "!"; where the joins lead back to themselves the looping entries of `from:` are left out of the drawing only (items 605, 606).
 - **When the graph cannot be drawn** (for example a join names a table that does not exist: `build_graph` raises, verified), the map says "The map cannot be drawn: <the check's problem>" and the tree and the forms keep working (D-0009, D-0079: never blocking).
 
 **Adding a step** (right panel): the form says where the step sits and what follows from it, in plain words (DECIDED that the user sees where each step sits, D-0308):
@@ -371,7 +386,7 @@ Tests (S11c): the suggestions of `utils.field_suggest` equal TEST_LAB's before t
 - what is built from here: `built_from_sentence` of the layout ("Built from here: 2 other tables and 3 plots");
 - for tier 2 of a table: it runs only when a plot reads this table directly (spec 7.3, DEC16), with the list of those plots ("none" is said);
 - for a named T3: data steps that prepare one result; steps that several places need belong in tier 1 or in a named T2 (D-1426);
-- the action choice offers `actions_at(place)`; the column choices offer the columns at that place and step (from the preview when data is there, else the declared plan book);
+- the action choice offers `actions_at(place)`; the column choices offer the columns BEFORE that step (built, item 464; from the preview when the steps before it run on the data, else those the recipe declares, `RecipeUses.columns_before`), and those of the joined table for `right_on` and `by_right`; a column that is not in the list can be typed; a value the check takes (`*`, a column pattern, a formula) is not marked, another is marked "(not a column here)" when every column is known and "(the app cannot know this column)" when not (words PROVISIONAL);
 - the step is inserted at the position the user chooses (end by default); "Add" makes one edit (one undo).
 
 **Adding a new element** (D-1105: "add and choose places"; D-1135: every element): the tree has "Add" on each container the spec allows: a table (data, additional, or the one metadata table), a join (choose the base table and the others), a group, a plot in a group (choose what it reads: `from:`, a table, a named T2 or a named T3), a layer, an entity block, `plot_defaults`. A new element is written with the factory's pieces (`minimal_schema`, `minimal_join`, `minimal_plot`), so it starts in the shape the format asks for, and the check says at once what is still missing (for example a plot with no geom layer, PS03). The id is typed by the user; a repeated id is refused before writing (the check's own rule, X1, shown in the form).
@@ -434,6 +449,8 @@ Only what is on screen is computed (the place shown and its plot). Errors: only 
 - shown as one line at the top: "2 errors, 3 warnings" (error and warning look different, D-0059), and as a list grouped by element; each problem opens the form at its path.
 
 **What HOME would say** (on request, and always in the export dialog): HOME's gate run on the draft's files, the same function HOME uses at start (moved to `app/shared/gate.py` in S9): the `run` profile with `home_gate=True` (S11, D-0773), the coverage HOME requires (`REQUIRED_COVERAGE`, `data_analysis_recipe_validator.py:58`), the engine load, and the data check on the draft's example data. Shown with HOME's own words: "HOME would refuse this recipe: ..." or "HOME would open this recipe (3 warnings, listed in its report)". A check that cannot run counts as a refusal there, as in HOME (`validate_data_analysis_recipe` "the one guard of the gate", :425-427).
+
+**The figures (built, item 624, D-1133, D-0335):** when the maker opens "See why", and only then, HOME's own opening (`app/shared/opening_build.run_opening`: every table built, every plot drawn once) runs on the draft, with a progress bar, and its problems and warnings are listed in HOME's words. HOME opens a recipe whose figure cannot be drawn and reports it (D-0766), so this is said, and it is no refusal. It is not run when HOME would refuse the recipe or cannot read its data. The check line and Export for HOME use the gate only. After a change the figures are said to be not checked.
 
 **Other profiles** (PROPOSAL): "Check as a Gallery example" runs the `gallery` profile on request (the info keys of `gallery.required_info`). The `audit` profile is never used: an audit recipe (`info.audit_of`) is HOME's; importing one is refused with "This is an audit copy made by HOME of recipe X. BLUEPRINT edits original recipes." (D-0143; CONFIRM C16 of the scout page).
 
@@ -666,7 +683,7 @@ What these tests do not catch: a key copied by the person into a recipe comment 
 |   Tables             |    o Quality --/  \                             | Built from here:        |
 |    Summary           |                    o plot                       |  1 table, 2 plots       |
 |     Fields           |    [action bar of the chosen node]              | Steps:                  |
-|     Tier 1  (!)      |  [Table] [Plot] [Recipe text] [Claude]          |  1 polars_with_columns  |
+|     Tier 1  (!)      |  [Table] [Plot] [Recipe text] [Guide] [Claude]  |  1 polars_with_columns  |
 |     Tier 2 (empty)   |  Table Summary, after step 2 of 3 (tier 1)      |  2 modif_filter         |
 |   Joins              |  412 rows -> 380 rows at step 2                 |  3 modif_filter  (!)    |
 |   Groups and plots   |  +------------------------------------------+   | [+ Add a step here]     |
@@ -721,11 +738,22 @@ Tests: for every action and component the help resolves (no "No description prov
 
 ### 8.4 "Where is it used?" and "These texts still say ..." (built; words, colours and the limit of 6 are PROVISIONAL)
 
-Both lists are in the right panel, above and below the form of the part. They inform: nothing is refused and no file of the recipe or of the guide is written. HOME reads neither. Code: `utils/recipe_uses.py`, `utils/old_words.py`, `app/blueprint/used_lists.py` and `used_panel.py`.
+Both lists are in the right panel, above and below the form of the part. They inform: nothing is refused and no file of the recipe or of the guide is written. HOME reads neither list. Code: `utils/recipe_uses.py`, `utils/old_words.py`, `app/blueprint/used_lists.py` and `used_panel.py`.
 
 - **Used in.** For a table or step: "Used in N places": the places that read it and the figures built from it. For a column: one line per use, headed "N uses in M places", each line opening its place; "Made in ..." names the step that makes the column and is not counted. A step that summarises the whole table (the registry's aggregation actions that ask for no column) and a formula that takes columns without naming them (a type, a position, a selector) are listed as taking every column. What cannot be followed is said, and the head then says there may be more.
-- **Texts that may be old.** After a change, the texts of the recipe and the sentences of the guide that say a value the recipe has less often than before, or that stands elsewhere now (a number is judged per place and per argument, so swapped limits are found). "Open" goes to the place; "This is right" is kept in the session, outside the recipe. A guide sentence says its heading and line number (BLUEPRINT shows no guide, so there is no link). Six or more guide sentences for one word are closed under one line with their number. A recipe that does not read says that the list cannot be made.
+- **Texts that may be old.** After a change, the texts of the recipe and the sentences of the guide that say a value the recipe has less often than before, or that stands elsewhere now (a number is judged per place and per argument, so swapped limits are found). "Open" goes to the place; "This is right" is kept in the session, outside the recipe. A guide sentence says its heading and line number; its "Open" shows the tab Guide at that sentence (8.5). Six or more guide sentences for one word are closed under one line with their number. A recipe that does not read says that the list cannot be made.
 - **Earlier states** are read once and kept in the session folder `read-states` (not exported; a copy that only saves time).
+
+### 8.5 The tab Guide (item 634; words and layout PROVISIONAL)
+
+For reading only. It is there only with BLUEPRINT; the button "?Recipe guide" beside "?Recipe" and the "Open" of a guide sentence (8.4) lead to it.
+
+- **The same page as HOME.** The notices about the guide, the author's text and the places and steps read from the recipe are drawn by one component, `app/shared/guide_page.py`, with HOME's safety rules for text of others. So the recipe maker reads what a user of the recipe reads.
+- **Which file.** The guide beside the draft's recipe file, found by `utils.recipe_guide.find_guide`; the tab names it by its file name only (from `guide_name`). It is written outside the app.
+- **The draft holds a copy**, made at the import (6.3). A change to the original file later is not in the draft, and there is no way to bring a guide into an open draft: import the recipe again. The tab says both.
+- **At a sentence.** The part of the text written on that line (paragraph, list item, table row, heading, block of code) has a frame, the old word is bold and underlined, the line and the sentence are said above, and the page scrolls there once for each click. The sentence is looked up in the list as it is now: after an edit that removes it from the list, nothing is framed and the tab says so.
+- **In view.** The tabs lie below the map, so what opens one brings it into view: "?Recipe", "?Recipe guide" and the map's "Show in the recipe text" scroll to the tab bar once the tab is drawn (`app/blueprint/into_view.py`, one way for all; an "Open" of a sentence scrolls to the sentence). A tab opened below the fold shows the draft as it is now: the outputs in the tabs have a box of their own (`config/ui/theme.css`), without which the browser side of Shiny does not notice that they are shown.
+- **Code:** `app/blueprint/guide_tab.py`. Tests: `app/tests/test_blueprint_guide_tab.py`, `test_blueprint_guide_tab_browser.py`.
 
 ---
 

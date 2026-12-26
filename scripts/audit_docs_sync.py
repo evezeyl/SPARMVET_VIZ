@@ -19,7 +19,7 @@ has not been touched for several weeks.
 
 Usage:
   .venv/bin/python scripts/audit_docs_sync.py
-  .venv/bin/python scripts/audit_docs_sync.py --output .claude/logs/audits/audit_docs_sync_2026-05-12.md
+  .venv/bin/python scripts/audit_docs_sync.py --output .claude/logs/audits/audit_docs_sync.md
   .venv/bin/python scripts/audit_docs_sync.py --project-root /path/to/project --output report.md
   .venv/bin/python scripts/audit_docs_sync.py --skip-violet  # skip Violet Law check (slow on large doc trees)
 """

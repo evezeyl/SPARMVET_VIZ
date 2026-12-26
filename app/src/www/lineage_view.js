@@ -684,7 +684,9 @@
     panels.push({ paint: paint, ns: ns, single: single, select: select, setProblems: function (m) { problems = m || {}; paint(); } });
     paint();
     remember();
-    if (!single) sendNs("lineage_chosen", flat());
+    // At a build the choice is sent WITHOUT priority "event": Shiny then drops a value the app already holds. Sent as an event it drew again what reads the choice (the Try button was drawn twice
+    // at a return to HOME, DRAWN-TWICE); a choice that did change is sent as before.
+    if (!single && window.Shiny && Shiny.setInputValue) Shiny.setInputValue((ns || "") + "lineage_chosen", flat());
     sendNs("lineage_ready", Date.now());
   }
 

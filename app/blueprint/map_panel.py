@@ -51,12 +51,43 @@ class MapView:
     problem: str = ""
 
 
+def _without_loops(raw: dict) -> dict:
+    """The recipe without the entries of a `from:` that lead a joined table back to itself (a loop cannot be drawn). The loop is told by the check (F05), and the joined table
+    carries its mark on the map; the recipe itself is not changed."""
+    joins = raw.get("joins")
+    if not isinstance(joins, dict):
+        return raw
+
+    def reads(start: Any, target: str) -> bool:
+        seen, todo = set(), [start]
+        while todo:
+            name = todo.pop()
+            if name == target:
+                return True
+            if isinstance(name, str) and name not in seen:
+                seen.add(name)
+                body = joins.get(name)
+                listed = body.get("from") if isinstance(body, dict) else None
+                todo.extend(listed if isinstance(listed, list) else [])
+        return False
+
+    trimmed = {}
+    for jid, body in joins.items():
+        listed = body.get("from") if isinstance(body, dict) else None
+        trimmed[jid] = dict(body, **{"from": [n for n in listed if not reads(n, jid)]}) if isinstance(listed, list) else body
+    return dict(raw, joins=trimmed)
+
+
 def map_view(raw: Any) -> MapView:
     """The map of a resolved recipe: the shared lineage and layout, or the words why it cannot be drawn. Never raises for a recipe the checker can read."""
     if not isinstance(raw, dict):
         return MapView(None, EMPTY_WORDS)
     try:
-        graph = build_graph(raw)
+        try:
+            graph = build_graph(raw)
+        except RecipeGraphError:
+            raw = _without_loops(raw)
+            graph = build_graph(raw)
         lineage = lineage_of(raw, declared_plan_book(graph))
         shown = view_data(lineage) if lineage.nodes else None
     except RecipeGraphError as error:
@@ -176,7 +207,7 @@ def map_ui():
     return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
 
 
-def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, place_act: Optional[Callable[[str], None]] = None, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text") -> None:
+def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, place_act: Optional[Callable[[str], None]] = None, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text", text_opened: Optional[Callable[[], None]] = None) -> None:
     """Register the map and its menu inside the screen's server. `model`: reactive.Value of the ScreenModel; `rev`: the counter that goes up after each change; `selected`: the key chosen in
     the tree; `pick(key)`: what a click on a tree line does (the screen's own function, so the map and the tree make the same selection); `text_wanted`: reactive.Value the Recipe text tab
     reads to choose its file."""
@@ -291,3 +322,5 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
         if name:
             text_wanted.set(name)
         ui.update_navset(centre_tab_id, selected=text_tab_name, session=session)
+        if text_opened is not None:
+            text_opened()

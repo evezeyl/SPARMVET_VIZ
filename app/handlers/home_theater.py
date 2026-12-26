@@ -35,7 +35,7 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
+# provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:tables_list_ui (the Tables section of the left panel, D-1397), effect:_track_table_pick, effect:_open_plot_from_pick, effect:_end_pick_on_reclick, calc:_pick_holder, effect:_clear_pick_on_tab, effect:_mark_the_list, output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_mode_input, effect:_track_data_view_input, effect:_track_source_table_input, effect:_track_compare_input, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
 # consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN: the one definition of "the recipe cannot be opened now"), app/modules/tables_list.py (tables_listed, pick_from_choice, exploration_view, plots_of_table, plot_buttons: the pure parts of the Tables section), libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Confirm and add), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the reason and Confirm and add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/incomplete_removal.py (check_conditions, note_of: the note "incomplete removal" under the counts, questions 322, 367, 368 and 412), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
@@ -43,7 +43,7 @@ from __future__ import annotations
 # consumes: app/shared/safe_markdown.py (plain_markdown: every text shown as plain formatted text)
 # consumes: app/handlers/recipe_guide_handlers.py (the slot recipe_line_ui above the Info panel; define_recipe_guide_server: the recipe and its guide, D-1635, items 638, 639)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385, and the guide of the recipe, D-1655; HOME, BLUEPRINT: the nav values)
-# consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
+# consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/shared/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
 # consumes: app/shared/notices.py (alert_row, lines_of_space: each user space shows only its own Alerts lines, D-1412; a BLUEPRINT line is a button that opens the place that fixes it, D-1407)
 # consumed_by: app/src/server.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-043, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-047, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-073, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/architecture_decisions.md#ADR-097, .claude/knowledge/architecture_decisions.md#ADR-099, .claude/design/spaces/HOME.md sections 2 to 14, .claude/design/spaces/HOME.md sections 2 to 14
@@ -64,6 +64,7 @@ from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
+from utils.entity_words import entity_words
 from utils.error_notice import notice
 from utils import recipe_tiers
 from app.modules.recipe_banner import recipe_banner_title
@@ -71,14 +72,14 @@ from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
 from app.shared.build import inputs_changed_during_build_notice
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
-from app.modules.session_choice import left_out_remedy, reopened_words
+from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, plot_badge, view_badge
-from app.modules.opening_build import opening_signature
+from app.shared.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
@@ -100,7 +101,9 @@ from utils.missing_values import column_missing_words
 from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
+from viz_factory.errors import NoRowToDraw
 from viz_factory.viz_factory import show_draw_errors
+from app.modules.no_row_reason import why_no_row
 
 from app.modules.t3_audit_engine import (
     _apply_filter_rows, rows_built_on, source_table_identity, stored_table_identity,
@@ -111,8 +114,6 @@ from utils import display_names, portable_names
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN, NoRecipeChosen
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, make_reader_fault_teller, memory_for
 from app.modules import tables_list
-from utils.filter_words import no_value_words, value_text
-from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
 from app.modules.sidebar_open_panels import open_panels_after_redraw
 from app.modules.orchestrator_helpers import accordion_open
@@ -120,6 +121,7 @@ from app.handlers.recipe_guide_handlers import define_recipe_guide_server
 from app.handlers.session_handlers import define_session_server
 from app.handlers.export_handlers import define_export_server
 from app.handlers.filter_and_audit_handlers import define_filter_audit_server
+from app.modules.audit_sections import AuditFolds
 from app.handlers.lineage_handlers import define_server as define_lineage_server
 from app.handlers.step_bar_handlers import define_step_bar_server
 from app.handlers.trial_handlers import define_trial_server
@@ -205,7 +207,7 @@ def define_server(input, output, session, *,
                   notification_log=None,
                   session_processing_issues=None,
                   recipe_gate_version=None, shown_recipe=None,
-                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None):
+                  gallery_state=None, audit_initials=None, recipe_run_version=None, open_recipe=None, audit_folds=None):
     """Register all Home Theater reactive handlers.
 
     Parameters
@@ -252,6 +254,7 @@ def define_server(input, output, session, *,
     shown_recipe : reactive.Value | None
         The recipe HOME shows in this session; the opening writes the recipe it opens, so the gate follower can name it when it is refused on the first screen.
     """
+    audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # the boxes of the right panel of Audit mode that are open
 
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
@@ -287,7 +290,7 @@ def define_server(input, output, session, *,
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
     def _report_plot_exception(exc, component, location):
-        _report_issue(capture_entry(exc, component, location), str(exc), "error")
+        _report_issue(capture_entry(exc, component, location), str(exc), "message" if isinstance(exc, NoRowToDraw) else "error")   # an empty table is information
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
     _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
@@ -810,7 +813,7 @@ def define_server(input, output, session, *,
                 return lineage.node(node_id).shown
             return plot_id
 
-        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here)
+        return incomplete_removal.note_of(conditions, found, figure_name, _place_name, here, entity=entity_words(raw).short())
 
     def _place_of_choice(spec: dict | None, view: str) -> str | None:
         """The graph node the data choice `view` of Exploration stands for (`place_path.resolve`): with a plot open the path of the plot decides, with a table picked the places of that table.
@@ -1224,6 +1227,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_group_{_bid(p_id)}")
         @render.plot(alt=f"Plot: {p_id}")
         def _group_plot_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             # Find the spec for this p_id across all groups
@@ -1295,13 +1299,23 @@ def define_server(input, output, session, *,
             def _report_draw_error(e):
                 _report_plot_exception(e, "VizFactory", f"render(plot_id='{p_id}')")
 
+            # read now: the figure is drawn after this function has returned
+            _nodes = _committed_place_nodes() if in_audit_plot else []
+            _why = (_open_recipe_id(), _recipe_plans() if _nodes else None, _trial_reaches(p_id)) if in_audit_plot else None
+
+            def _why_no_row():
+                if _why is None:
+                    return ""
+                recipe_id, plans, tried = _why
+                return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans, tried=bool(tried))
+
             try:
                 # VIZ-STANDARD-1 V7: plotnine draws after this function returns, so a draw error used to escape the
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
                 return show_draw_errors(
                     viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
-                    on_error=_report_draw_error, on_warning=_report_plot_warning)
+                    on_error=_report_draw_error, on_warning=_report_plot_warning, why_no_row=_why_no_row)
             except Exception as e:
                 _report_draw_error(e)
                 return error_figure("Render error", plot_error_line(cfg.raw_config, p_id, e))
@@ -1320,6 +1334,7 @@ def define_server(input, output, session, *,
         @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
         @render.plot(alt=f"Baseline: {p_id}")
         def _cmp_baseline_handler():
+            home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             cfg = active_cfg()
             groups = cfg.raw_config.get("analysis_groups", {})
             spec = None
@@ -1558,6 +1573,7 @@ def define_server(input, output, session, *,
         @render.ui
         def _plot_cell_ui():
             _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
+            home_mode.get()        # drawn again at every change of mode: the page forgot the last draw (`home_return.MODE_OUTPUTS`)
             _picked_holder = _pick_holder()
             if _picked_holder:
                 # D-1397, D-1413, D-1416: a table is picked in the Tables section: the plot area draws no plot; it lists the plots built from the table, or says there is none. The table is in the Data Preview below.
@@ -2358,6 +2374,7 @@ def define_server(input, output, session, *,
     # audited plot the steps were made for. The restore (`session_handlers._restore_session`) writes `t3_ghost_file` into `home_state`, and
     # only a restore does; this effect follows a change of it. A second restore of the same file does not change it, so it opens nothing.
     _seen_ghost_file = {"file": None}
+    _restored_for = {"session": None}      # the session the band's note "Restored session" is about
 
     @reactive.Effect
     def _open_audit_mode_after_restore():
@@ -2376,7 +2393,19 @@ def define_server(input, output, session, *,
                 # slice 3a (PROVISIONAL): a restored session shows what the open tab's plot reads (nothing shown yet, the default), so that Send to Audit keeps writing at the open plot, and the
                 # band says that the restored steps are applied (the design page proposed the first plot of the recipe: the plot area shows the open tab's plot, so the two would disagree)
                 shown_item.set(None)
+                _restored_for["session"] = home_state.get().get("session_id")
                 restored_steps.set(len({n.get("id") for n in restored}))
+
+    @reactive.Effect
+    def _forget_restored_note_of_another_session():
+        """The band's note belongs to one session: when the view is on another (a Restore, "Start a new session", other data) it says nothing about steps that are not applied there. The one
+        place for it, whatever moved the view; it gives the same result before or after the effect above in one flush (R3)."""
+        if home_state is None:
+            return
+        session_id = home_state.get().get("session_id")
+        with reactive.isolate():
+            if restored_steps.get() and session_id != _restored_for["session"]:
+                restored_steps.set(0)
 
     # The shown item is forgotten when Audit mode is left or the recipe changes: it is not saved (D-0302), and a place of another recipe means nothing. Idempotent (R3).
     _shown_recipe = {"id": None, "mode": None}
@@ -2438,15 +2467,19 @@ def define_server(input, output, session, *,
         n = len({node.get("id") for node in place_nodes(leaving)})
         # the seed pins (`plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
         after = _steps_swap(after, {**cur, "audit_pipeline": leaving}, _steps_set_aside, prev_key, new_key, n)
+        # the save that was restored belongs to the session left: kept, a later Continue of that session would be taken for no restore and the band would not say its steps are applied
+        after = {**after, "t3_ghost_file": None, "t3_ghost_saved_at": None}
         return after, n, prev_recipe
 
-    def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str) -> None:
+    def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str, *, same_data: bool = False) -> None:
         """One plain notice when steps were set aside (`n` > 0). Isolated: `_notify` reads and sets the notification log."""
         if not n:
             return
         if prev_recipe is not None and prev_recipe != recipe:
             text = (f"The audit steps of the recipe '{prev_recipe}' ({n}) are not applied to '{recipe}': a step is written at a table or a plot by name, and another recipe can hold one of the "
                     f"same name. They are kept for '{prev_recipe}' and are back when you return to it.")
+        elif same_data:
+            text = steps_left_on_same_data_words(n, bootloader.is_enabled("session_management_enabled"))
         else:
             text = (f"The audit steps of the data that were loaded before ({n}) are not applied to the data now loaded: this is another session. They stay in the session of the earlier data "
                     "and are back when that data is loaded again; you can also restore them from the session panel.")
@@ -2625,6 +2658,8 @@ def define_server(input, output, session, *,
             from utils.table_keys import batch_hash_of as _batch_hash_of
             # W2 (D-0954, D-0975): the view runs the flat copy of the template of the session of this data (`recipe_file` opens it at the first read: found, or imported now)
             _run = orchestrator.recipe_run(data_analysis_recipe_id)
+            # item 633: which session is meant where several hold the same data: the one this view is on; after "Start a new session" no earlier one
+            _wants_new = orchestrator.wants_new_session(data_analysis_recipe_id)
             new_data_files = files_now(orchestrator, data_analysis_recipe_id)
             new_dbh = _batch_hash_of({k: v["sha256"] for k, v in new_data_files.items()}) if new_data_files else ""
             data_analysis_recipe_path = orchestrator.recipe_file(data_analysis_recipe_id)
@@ -2632,6 +2667,7 @@ def define_server(input, output, session, *,
             new_pks = extract_primary_keys(active_cfg().raw_config)
 
             cur = home_state.get()
+            _prefer = orchestrator.session_of(data_analysis_recipe_id) or (None if _wants_new else cur.get("session_id") or None)
             prev_dbh = cur.get("data_batch_hash") or ""
             prev_msig = cur.get("data_analysis_recipe_sha256") or ""
             # Only warn if the SAME data analysis recipe's source files changed.
@@ -2659,16 +2695,23 @@ def define_server(input, output, session, *,
                     # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless this view reads
                     # a copy the app kept of an upload (S5: the per-session mapping of THIS recipe, used for a file only while the file read still has that hash; the record of
                     # an upload therefore never labels a table of another recipe, finding F4 of the S4 review).
-                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files, _run.content_sha256, prefer=cur.get("session_id") or None) is None:
+                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files, _run.content_sha256, prefer=_prefer, only_prefer=_wants_new) is None:
                         # W2, D-1006: the data now read has no session yet, and the view still runs the copy of the session of the data it read before (a file changed on disk):
                         # the new session starts from the template as it is now, never from another session's copy
                         orchestrator.set_recipe_run(data_analysis_recipe_id, None)
                         _run = orchestrator.recipe_run(data_analysis_recipe_id)
-                    register = session_manager.ensure_register(data_analysis_recipe_id, new_data_files, copy=_run, prefer=cur.get("session_id") or None,
+                    register = session_manager.ensure_register(data_analysis_recipe_id, new_data_files, copy=_run, prefer=_prefer, new=_wants_new,
                                                            recipe_name=((active_cfg().raw_config.get("info") or {}).get("ui_label") or None),
                                                            source=data_source_of(orchestrator, data_analysis_recipe_id),
                                                            intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None)
                     new_session_id = (register or {}).get("session_id", "")
+                    if new_session_id:
+                        orchestrator.use_session(data_analysis_recipe_id, new_session_id)
+                        if _wants_new and set(orchestrator.dataset_schemas(data_analysis_recipe_id)) <= set(orchestrator.session_files(data_analysis_recipe_id)):
+                            orchestrator.new_session_complete(data_analysis_recipe_id)
+                    if _wants_new and session_manager.created_register and session_manager.earlier_on_same_data:
+                        with reactive.isolate():
+                            _notify_session(new_session_made_words(session_manager.earlier_on_same_data, bootloader.is_enabled("session_management_enabled")), type="message", duration=15)
                     # W4a (D-1034): the view reads the session's OWN copies of its data from now on (the same bytes as the intake copies it read; the intake copies are removed)
                     if session_manager.follow_session_data(orchestrator, data_analysis_recipe_id, register):
                         new_data_files = files_now(orchestrator, data_analysis_recipe_id)
@@ -2713,7 +2756,7 @@ def define_server(input, output, session, *,
             target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
             if target != cur:
                 home_state.set(target)
-            _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id)
+            _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id, same_data=cur.get("data_batch_hash") == new_dbh)
             # Small point 3: the same recipe on the same main data REOPENS the same session. Told ONCE, when the view arrives at it (an opening, or a change of the data back to data it knew),
             # and only when the session holds saved audit steps; not at every sync. PROVISIONAL words.
             if new_session_id and new_session_id != (cur.get("session_id") or "") and register is not None:
@@ -3217,6 +3260,8 @@ def define_server(input, output, session, *,
     # browser first gives it the LAST value the render sent (its cache), which may be older than what the user did since (the render reads the user's choice isolated, R4). The renders
     # that mount such controls read this counter, so that they are drawn again with the choice as it is now when HOME returns, and never otherwise (HOME-RETURN-STATE, Eve 2026-12-02).
     _home_visits = reactive.Value(0)
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
 
     @reactive.Effect
     def _sync_active_space():
@@ -3227,6 +3272,8 @@ def define_server(input, output, session, *,
                 _active_space.set(now)
                 if now == frame_widths.HOME:
                     _home_visits.set(_home_visits.get() + 1)
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
 
     # What the last draw of the left sidebar held (plain memory of the render, not a reactive value: nothing reads it reactively)
     _left_drawn = {"space": None, "existing": None}
@@ -3467,7 +3514,7 @@ def define_server(input, output, session, *,
                 # config at the same time (ui_reachability_map.md §5), same reasoning as
                 # F-26/Processing Issues: the right sidebar doesn't exist at all in
                 # pipeline-static/pipeline-exploration-simple.
-                ui.output_ui("notification_log_panel_ui") if include_notification_log else ui.div(),
+                (ui.output_ui("notification_log_panel_ui") if workspace_key == "home" else ui.output_ui(f"notification_log_{workspace_key}_ui")) if include_notification_log else ui.div(),
                 # items 638, 639: "?Recipe" and "?Recipe guide", above the Info panel and outside the accordion, so that they are there when Info is folded
                 ui.output_ui("recipe_line_ui") if workspace_key == "home" else None,
                 ui.accordion(
@@ -3518,14 +3565,13 @@ def define_server(input, output, session, *,
                         style="background:#fffde7;"
                     ),
                     ui.div(
-                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         ui.output_ui("audit_nodes_header_ui"),
-                        # PROP-2: effective filter summary (sidebar + T3 nodes)
-                        ui.output_ui("filter_inventory_ui"),
+                        ui.output_ui("recipe_guide_link_ui"),     # "Read the recipe guide", above the recipe steps (item 638)
+                        ui.output_ui("trial_entry_ui"),          # the step being added: counter, reason, initials, "Confirm and add" at each pending place (D-0778, D-0782)
                         ui.output_ui("audit_nodes_tier3"),
                         class_="p-2 spv-scroll-flex",
                     ),
-                    class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto",
+                    class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto spv-audit-card",
                 ),
             )
 
@@ -3563,7 +3609,7 @@ def define_server(input, output, session, *,
             for slot in sidebar_cfg.panels:
                 ptype = slot.get("type", "")
                 if ptype == "notification_log":
-                    parts.append(ui.output_ui("notification_log_panel_ui"))
+                    parts.append(ui.output_ui("notification_log_panel_ui" if workspace_key == "home" else f"notification_log_{workspace_key}_ui"))
                     continue
                 if not is_panel_active(ptype, bootloader):
                     continue
@@ -3603,93 +3649,21 @@ def define_server(input, output, session, *,
             class_="sidebar-content p-0"
         )
 
-    # ── PROP-2: Filter Inventory Panel ────────────────────────────────────────
-    # The one-line summary of the audit steps (row conditions and exclusions) that reach the active plot, at the top of the right panel. The right panel lists audit steps only (D-1497): the
-    # exploration filters stay in the Filters panel on the left and are not listed here. Read-only, no state writes. Per-step tooltips carry full detail.
-
-    @output
-    @render.ui
-    def filter_inventory_ui():
-        t3_nodes: list[dict] = []
-        if home_state is not None:
-            active_sub = home_state.get().get("active_plot_subtab", "")
-            t3_nodes = [n for n in _audit_nodes_for(active_sub) if n.get("node_type") in ("filter_row", "exclusion_row")]
-
-        if not t3_nodes:
-            return ui.div()
-
-        _OP = {"eq": "=", "ne": "≠", "gt": ">", "ge": "≥",
-               "lt": "<", "le": "≤", "in": "∈", "not_in": "∉", "between": "↔"}
-
-        def _fmt_val(v) -> str:
-            if isinstance(v, (list, tuple)):
-                items = [value_text(x) for x in v]
-                suffix = f", +{len(items) - 3}" if len(items) > 3 else ""
-                return "{" + ", ".join(items[:3]) + suffix + "}"
-            s = value_text(v)
-            return s if len(s) <= 24 else s[:24] + "…"
-
-        _ROW = (
-            "display:flex;align-items:center;gap:4px;"
-            "font-size:0.75rem;padding:1px 4px;"
-        )
-        _BADGE_T3 = (
-            "font-size:0.65rem;padding:0 3px;border-radius:3px;"
-            "background:#e6f7f5;color:#0b6358;margin-left:auto;white-space:nowrap;"
-        )
-        _MONO = (
-            "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"
-            "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
-        )
-
-        rows: list = [ui.div(
-            "Audit steps: row conditions",
-            class_="spv-text-xs text-muted fw-bold",
-            style="padding:2px 4px 1px;",
-        )]
-        for n in t3_nodes:
-            nt  = n.get("node_type", "")
-            p   = n.get("params", {})
-            col = p.get("column", "?")
-            op  = _OP.get(p.get("op", "eq"), p.get("op", "eq"))
-            val = _fmt_val(p.get("value", ""))
-            icon   = "🚫" if nt == "exclusion_row" else "🔍"
-            pk_pfx = "⚠️" if n.get("primary_key_warning") else ""
-            reason = (n.get("reason") or "").strip() or "no reason yet"
-            written_at = _place_words_of(n.get("place") or "")      # the place the step is written at, never a fixed "T3" (walk W2)
-            rows.append(ui.tooltip(
-                ui.div(
-                    ui.span(f"{pk_pfx}{icon} {col} {op} {val} · {no_value_words(na_of(p), col)}", style=_MONO),
-                    ui.span(written_at or "audit", style=_BADGE_T3),
-                    style=_ROW,
-                ),
-                f"Audit step at {written_at or 'an unknown place'} | {col} {op} {val} | {no_value_words(na_of(p), col)} | Reason: {reason}",
-                placement="left",
-            ))
-
-        return ui.div(
-            *rows,
-            style="padding:2px 0 4px;border-bottom:1px solid #e9ecef;",
-        )
-
     _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
 
     # ── UX-NOTIF-1: Persistent Alert Log ──────────────────────────────────────
-    @output(suspend_when_hidden=False)      # part of the left panel of every user space, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
-    @render.ui
-    def notification_log_panel_ui():
-        """Render the last-20 notifications as a collapsible accordion in the left sidebar,
-        between Navigation and the panel accordion (moved from the right sidebar 2026-11-08 —
-        Eve: the right sidebar doesn't exist at all in pipeline-static/pipeline-exploration-simple,
-        see ui_reachability_map.md §5)."""
+    # One output for each user space, each with the lines of its space. Why not one output that reads the open space: its new value reached the panel of the space being left, and the
+    # panel of the space being entered was then given that value and, a moment later, drawn again (DRAWN-TWICE). HOME's keeps the plain name.
+    def _alerts_panel(space: str):
+        """The last-20 notifications of `space` as a collapsible accordion in the left sidebar, between Navigation and the panel accordion (moved from the right sidebar 2026-11-08 -
+        Eve: the right sidebar doesn't exist at all in pipeline-static/pipeline-exploration-simple, see ui_reachability_map.md section 5)."""
         _type_color = {
             "success": "#10a395",
             "warning": "#ca6f00",
             "error": "#dc3545",
             "message": "#345beb",
         }
-        # Each user space shows only its own lines (D-1412): the space is the open `sidebar_nav`; a BLUEPRINT line with a place is a button there (D-1407).
-        space = _ALERT_SPACE_OF_NAV.get(safe_input(input, "sidebar_nav", frame_widths.HOME), HOME_SPACE)
+        # Each user space shows only its own lines (D-1412); a BLUEPRINT line with a place is a button there (D-1407).
         entries = lines_of_space(notification_log.get(), space) if notification_log is not None else []
         count = len(entries)
         rows = []
@@ -3709,6 +3683,16 @@ def define_server(input, output, session, *,
             id="notification_log_accordion",
             open=False,
         )
+
+    def _register_alerts(output_id: str, space: str) -> None:
+        @output(id=output_id, suspend_when_hidden=False)      # part of the left panel, mounted by `sidebar_tools_ui`: drawn in advance, so it is there while a recipe opens
+        @render.ui
+        def _alerts_ui():
+            return _alerts_panel(space)
+
+    _register_alerts("notification_log_panel_ui", HOME_SPACE)
+    for space_key, space in (("blueprint", BLUEPRINT_SPACE), ("gallery", "gallery"), ("test_lab", "test_lab")):      # (the key of the sidebar, the space tag of the lines)
+        _register_alerts(f"notification_log_{space_key}_ui", space)
 
     # ── The opening of the recipe (D-0326): build, store, draw once ────────────
     if recipe_gate_version is not None:
@@ -3751,6 +3735,7 @@ def define_server(input, output, session, *,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
+        home_visits=_home_visits.get,
         session_manager=session_manager,
     )
 
@@ -3777,6 +3762,7 @@ def define_server(input, output, session, *,
         recipe_run_version=recipe_run_version,
         home_visits=_home_visits.get,
         drop_steps_set_aside=lambda ids: [_steps_set_aside.pop(i, None) for i in ids],
+        steps_restored=audit_folds.restored,
     )
 
     # S7: the result of the last metadata update of the session (the check of the file, then the steps applied again), shared by Data Import and the effect of the update
@@ -3800,7 +3786,8 @@ def define_server(input, output, session, *,
 
     # The guide of the recipe: the button above Info, the right panel, the pop-up (D-1635, D-1655, D-1658)
     define_recipe_guide_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=safe_input, guide_open=_guide_open, home_mode=home_mode,
-                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, home_visits=_home_visits.get)
+                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger, home_visits=_home_visits.get,
+                               session_manager=session_manager)
 
     # ── Phase 21-F + 22-J: Filter UI + T3 audit + propagation modal ──────────
     # Moved to app/handlers/filter_and_audit_handlers.py (Phase 24-D, ADR-051).
@@ -3862,6 +3849,8 @@ def define_server(input, output, session, *,
         user_data=lambda: bootloader.get_location("user_data"),
         initials_state=audit_initials,
         restore_gate=_restore_gate,
+        audit_folds=audit_folds,
+        home_visits=_home_visits.get,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──

@@ -247,7 +247,7 @@ Kind: exact.
 
 #### `polars_cast`
 
-Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).
+Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.
 
 Kind: wrapper.
 
@@ -255,8 +255,17 @@ Kind: wrapper.
 - action: polars_cast
   columns: [year]
   dtype: Int64
-  strict: true
 ```
+
+A value that cannot be converted stops the step and is named; nothing is turned into an empty value without saying. So `strict: false`, and `strict=False` inside a formula
+(`cast`, `str.to_date`, `str.to_datetime`, `str.to_time`, `str.strptime`, `str.to_integer`, `str.decode`), are refused. A word that means an empty value, such as `n/a`, is added to
+`null_values` of its column in `input_fields`, together with the other words that mean empty there: the list of a column takes the place of the list of
+the table. Another known value is rewritten in a step before the change of type.
+
+In a formula these are refused too, because each loses a value without a word: `str.to_decimal` (write `.cast(pl.Decimal(10, 2))`, which stops on a text that is
+no number and rounds the decimals beyond the number you write), `dt.cast_time_unit` (write `.cast(pl.Datetime('ms'))`), `dt.epoch('ns')` and
+`dt.timestamp('ns')`, `ambiguous='null'` and `non_existent='null'` of a time zone, and a calculation of numbers on a text column (`sqrt`, `log`, `exp`,
+`pct_change`, `cut`, `qcut`, a rolling or exponential mean and the like: write `.cast(pl.Float64)` before it).
 
 ### 1.6 String
 

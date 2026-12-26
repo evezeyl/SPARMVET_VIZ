@@ -113,7 +113,7 @@ def test_leftover_process_of_the_own_group_is_ended(tmp_path):
         try:
             if Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z":
                 return
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):     # no file to open, or gone while it was read
             return      # the process vanished between the two reads: that is the success of this test
         time.sleep(0.05)
     os.kill(pid, signal.SIGKILL)

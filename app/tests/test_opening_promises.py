@@ -1,4 +1,4 @@
-"""The promises of the opening of a recipe (`app/modules/opening_build.py`) that nothing held after the recipe format changed, written again for the `from:` form (task CLINE-LOST-PROMISES, part D).
+"""The promises of the opening of a recipe (`app/shared/opening_build.py`) that nothing held after the recipe format changed, written again for the `from:` form (task CLINE-LOST-PROMISES, part D).
 
 All pin a promise (the module text and the docstrings of `opening_signature`, `run_opening`, `orphan_tier3_files`; D-0326, D-0334, D-0771); none pins a sentence:
 - a recipe with no plot has only its tables and places, a recipe with nothing has an empty plan and an opening that does nothing;
@@ -26,7 +26,7 @@ import polars as pl
 import pytest
 
 import app.modules.orchestrator as orchestrator_module
-from app.modules.opening_build import PLOT, TIER1, BuildItem, build_plan, collections_of, opening_signature, orphan_tier3_files, plan_places, run_opening
+from app.shared.opening_build import PLOT, TIER1, BuildItem, build_plan, collections_of, opening_signature, orphan_tier3_files, plan_places, run_opening
 from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import TIER1_KEY_META, named_place_path_for, tier1_path_for
 from app.tests.plot_table_world import KEEP_FROM_2, T3_ID, Tier3World

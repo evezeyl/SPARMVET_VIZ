@@ -29,7 +29,7 @@ The data engine turns a recipe and its data files into tables that a plot can re
 | The engine never changes the user's data or ids and does no data cleaning. A read problem refuses the FILE, never the recipe | D-0593, D-0595, D-0596, D-0597, D-0763 |
 | The missing-value words and the trim of values are the recipe's, not the app's; a user who does not follow the guidelines of the app has been warned | D-0594, D-0583 |
 
-Words. A **table** is one table of the recipe. A **collection** is a joined table, a table a plot reads (directly or through a named place written in it), or a source table that holds a named place with steps (D-1365): the engine builds the tier 1 of each (`app/modules/opening_build.py`, `collections_of`). A **place** is what a `from:` can name (D-1424): the tier 1 of a table or a joined table, a named T2 or a named T3 written inside its table (D-1452); in an audit copy also the place "steps for this plot" (D-1612; section 10). A plot is no place of data: it reads one place and stores no table (D-1426). **Stored table** is a Parquet file of the engine in its folder (section 6). **Key** is the text that says what a stored table was built from (section 7).
+Words. A **table** is one table of the recipe. A **collection** is a joined table, a table a plot reads (directly or through a named place written in it), or a source table that holds a named place with steps (D-1365): the engine builds the tier 1 of each (`app/shared/opening_build.py`, `collections_of`). A **place** is what a `from:` can name (D-1424): the tier 1 of a table or a joined table, a named T2 or a named T3 written inside its table (D-1452); in an audit copy also the place "steps for this plot" (D-1612; section 10). A plot is no place of data: it reads one place and stores no table (D-1426). **Stored table** is a Parquet file of the engine in its folder (section 6). **Key** is the text that says what a stored table was built from (section 7).
 
 ## 2. The read of a source table
 
@@ -324,6 +324,7 @@ Also shared, in `app/shared/`: `engines.py` (the choice of the engine), `failure
 |---|---|---|
 | Plain message | A failure says which table or place, which step, which column, and a way out, in words; never a raw engine error | D-0176, ADR-104 point 1 |
 | Where | `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`, `explain_tier3_failure` (`build.py:401-435`); `utils/build_failure.py` | D-0326 |
+| Counts and values | Those of the whole column: after a failure the failing step is run again on the table before it in one piece, one column or formula at a time (`whole_column_failure`); where that cannot be done the sentence gives no number (`without_counts`) | ADR-090 |
 | Whose fault | `failure_kind` returns RECIPE (a fault of the recipe or its data), MACHINE (not the recipe) or UNKNOWN (neither: the opening says it could not finish); the recipe's own faults are listed in `RECIPE_FAULT_TYPES` | `app/shared/failure_kind.py` |
 | The error class | A library raises a SPARMVET error that carries a `tip`; a missing column suggests the closest name in the schema (ADR-034) | ADR-034 |
 | A recipe error never exits the app | `ConfigManager` still ends the process (`exit_if_errors`) on a broken recipe, but HOME and the gate never hand it one: the shape problems (missing `analysis_groups`, a missing include, a YAML error) raise `DeploymentFailure`, which `validate_data_analysis_recipe` catches and turns into a reported problem; command-line scripts and audits print the block and exit themselves. A dataset the collection needs that cannot be loaded makes `materialize_tier1` raise `IngestionError` naming it | ADR-087, ADR-107; `rules_data_analysis_recipe_structure.md` 11, 11b |
@@ -380,7 +381,7 @@ Tests: `app/tests/test_audit_keys.py`, `test_audit_run_places.py`, `test_audit_t
 
 ## 11. The opening of a recipe
 
-Code: `app/modules/opening_build.py` (`collections_of` line 74, `plan_places` 88, `build_plan` 105, `check_store` 165, `orphan_tier3_files` 175, `sweep_orphan_tier3` 197, `stopped_text` 206, `run_opening` 229), `app/handlers/opening_handlers.py` (the HOME side). Decided: D-0326, D-0335, D-0343, D-0766, ADR-107.
+Code: `app/shared/opening_build.py` (`collections_of` line 74, `plan_places` 88, `build_plan` 105, `check_store` 165, `orphan_tier3_files` 175, `sweep_orphan_tier3` 197, `stopped_text` 206, `run_opening` 229), `app/handlers/opening_handlers.py` (the HOME side). Decided: D-0326, D-0335, D-0343, D-0766, ADR-107.
 
 | Point | What it is | Source |
 |---|---|---|
@@ -418,7 +419,7 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 | Actions and engine | `libs/transformer/src/transformer/` (`actions/`, `registry.py`, `engine_python_polars.py`, `anchor.py`); `libs/utils/src/utils/action_names.py`, `engines.py`, `step_effects.py` |
 | Execution of the steps | `data_wrangler.py` (a tier's steps on one table, atomic), `data_assembler.py` (the relational assembly of a join: `polars_join` and its keys, `maintain_order`), `join_diagnosis.py` (the plain diagnosis of a failed join) in `libs/transformer/src/transformer/` |
 | Shared build | `app/shared/build.py`, `engines.py`, `failure_kind.py`, `gate.py`, `file_check.py` |
-| HOME's build | `app/modules/orchestrator.py`, `opening_build.py`, `plan_composer.py` |
+| HOME's build | `app/modules/orchestrator.py`, `app/shared/opening_build.py`, `app/modules/plan_composer.py` |
 | Audit | `libs/utils/src/utils/audit_copy.py`, `key_drop.py`; `app/modules/audit_run.py`, `audit_trial.py`, `audit_places.py`, `audit_view.py` |
 | Folders | `app/modules/app_root.py` (`FOLDERS`); start sweeps `app/src/bootloader.py:264-301` |
 

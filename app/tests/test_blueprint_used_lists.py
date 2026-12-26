@@ -151,7 +151,7 @@ def test_no_function_that_judges_takes_the_lines_made_with_those_names():
         visit(ast.parse(path.read_text(encoding="utf-8")), "", relative)
     assert users == {("app/modules/audit_tiers.py", "recipe_lines", "_facts_of"), ("app/modules/audit_tiers.py", "file_audit_lines", "_facts_of"),
                      ("app/handlers/audit_stack.py", "import", "recipe_lines"), ("app/handlers/audit_stack.py", "import", "file_audit_lines"),
-                     ("app/handlers/audit_stack.py", "_tier_accordion", "recipe_lines"), ("app/handlers/audit_stack.py", "_tier_accordion", "file_audit_lines")}
+                     ("app/handlers/audit_stack.py", "_tier_boxes", "recipe_lines"), ("app/handlers/audit_stack.py", "_tier_boxes", "file_audit_lines")}
 
 
 def test_each_earlier_state_is_read_once(model, monkeypatch):

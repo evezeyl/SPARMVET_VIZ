@@ -80,7 +80,8 @@ def test_what_must_not_ship_is_not_in_the_image_context(container_stage):
     assert not [f for f in shipped if f.startswith("libs/test_lab")], "no Test Lab"
     assert not [f for f in shipped if f.startswith("config/app_features/") and f != "config/app_features/release.yaml"], "no developer or qa app features"
     assert not [f for f in shipped if "blueprint_standard" in f or f.startswith("config/ui/agents")], "no BLUEPRINT sidebars, no agent prompts"
-    assert not [f for f in shipped if "cgmlst" in f.lower() and f != "recipes/cgmlst_hamming.yaml"], "the cgMLST data is not public: the recipe ships alone"
+    cgmlst_files = ("recipes/cgmlst_hamming.yaml", "recipes/cgmlst_hamming_readme.md")    # the recipe and its guide, no data
+    assert not [f for f in shipped if "cgmlst" in f.lower() and f not in cgmlst_files], "the cgMLST data is not public: the recipe ships with its guide only"
     assert not [f for f in shipped if f.endswith(".pyc") or "__pycache__" in f or f.endswith((".env", ".key", ".pem"))]
     build.refuse_build_machine_paths(container_stage)
 

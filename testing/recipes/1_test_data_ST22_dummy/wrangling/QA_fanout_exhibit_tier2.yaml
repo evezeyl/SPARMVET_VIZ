@@ -6,4 +6,4 @@ steps:
     by: [sample_id]
     maintain_order: true
     named_aggs:
-      rows_per_sample: pl.col('VF_gene').count()
+      rows_per_sample: pl.len()

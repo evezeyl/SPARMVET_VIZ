@@ -71,14 +71,16 @@ def test_an_added_step_is_saved_and_restored_from_the_session_card_after_a_reloa
     expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
     assert _saves(dev_app.user) == [], "nothing is saved by a trial"
     page.locator(ADD).click()
+    # the line stays some seconds and the page can compute longer than that: it is read BEFORE waiting for the quiet page (as in `browser_view.add_to_pipeline`)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=90_000)
     wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
     expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=30_000)
     # the save on Add (D-0302): one file, holding the step with its place, its reason and its mark
     saves = _saves(dev_app.user)
     assert len(saves) == 1, saves
     steps = json.loads(saves[-1].read_text())["audit_pipeline"]
     assert [(n["place"], n["reason"], n["user_verified"]) for n in steps] == [("T1:ResFinder", REASON, True)]
+    [saved] = [r.parent.name for r in (dev_app.user / "SPARMVET-VIZ_APP" / "sessions").glob("s_*/session.json")]
     # a new page: the view starts with no step
     _open(page, dev_app)
     set_mode(page, "exploration")
@@ -87,11 +89,14 @@ def test_an_added_step_is_saved_and_restored_from_the_session_card_after_a_reloa
     wait_shiny(page)
     assert page.locator("[id^='t3_delete_']").count() == 0, "a reload does not bring the step back by itself"
     # Restore from the card
-    restore = page.locator("button[id^='session_restore_']")
+    restore = page.locator(f"button[id^='session_restore_'][id*='{saved}']")      # item 633: the new session stands beside the saved one, each with its card
     if restore.count() == 0 or not restore.first.is_visible():
         page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         wait_shiny(page)
     expect(restore).to_have_count(1, timeout=30_000)
+    group = page.locator("#session_groups_accordion .accordion-item").filter(has=restore).first.locator(".accordion-button")
+    if group.count() and group.get_attribute("aria-expanded") != "true":
+        group.click()
     restore.first.click()
     wait_shiny(page, 60_000)
     show_place(page, "T1:ResFinder", keep_chosen=False)

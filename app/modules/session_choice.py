@@ -28,6 +28,7 @@ NEW_WORDS = "Start a new session with data I choose"
 NEW_WORDS_NO_UPLOAD = "Start a new session"      # where data cannot be uploaded: the new session takes the template's example data
 OLDER_WORDS = "made on an older version of this template: continuing runs its own copy"
 OLDER_EXAMPLE_WORDS = "made with earlier example data"
+LOADED_DATA_WORDS = "Made on the data now loaded."
 NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session panel."
 
 
@@ -38,8 +39,10 @@ def new_session_words(has_example: bool, data_upload: bool) -> str | None:
     return NEW_WORDS_NO_UPLOAD if has_example else None
 
 
-def intro_words(new_words: str | None) -> str:
-    """The sentence above the list: it offers what the buttons below it do."""
+def intro_words(new_words: str | None, several: bool = False) -> str:
+    """The sentence above the list: it offers what the buttons below it do. `several`: files are loaded and more than one session holds them (PROVISIONAL words)."""
+    if several:
+        return "Several sessions were made on the data now loaded (marked below), and the app does not choose between them. Continue one" + (", or start a new one." if new_words else ".")
     if new_words is None:
         return f"{_INTRO}."
     return f"{_INTRO}, or start a new one{' with data you choose' if new_words == NEW_WORDS else ''}."
@@ -61,6 +64,20 @@ def reopened_words(sessions_offered: bool) -> str:
     return f"This template on this data already has a session: it was reopened. Its saved audit steps are not applied. {NO_SESSION_PANEL}"
 
 
+def new_session_made_words(earlier: int, sessions_offered: bool) -> str:
+    """Item 633: said when "Start a new session" made a session on data that other sessions already hold (PROVISIONAL words)."""
+    one = earlier == 1
+    if sessions_offered:
+        return f"New session. Your earlier {'session is' if one else 'sessions are'} still in the list."
+    return f"New session. Your earlier {'session is' if one else 'sessions are'} kept. {NO_SESSION_PANEL}"
+
+
+def steps_left_on_same_data_words(n: int, sessions_offered: bool) -> str:
+    """The view moved to another session on the same data: the audit steps of the session left do not come along (PROVISIONAL words)."""
+    back = " Restore it in the Session panel to have them back." if sessions_offered else ""
+    return f"The audit steps of the session you left ({n}) are not applied to this session. They stay in that session.{back}"
+
+
 def left_out_remedy(sessions_offered: bool) -> str:
     """What to do about stored sessions that were left out (PROVISIONAL words)."""
     if sessions_offered:
@@ -80,6 +97,7 @@ class SessionRow:
     changed_by: str = ""   # who last changed it: "not recorded" while the app has no user identity (D-1325)
     same_as: tuple = ()    # the labels of the listed sessions that are identical to this one: the same recipe, data and audit steps (D-1339)
     older_example: bool = False      # the files it copied from the example data differ from the ones listed now
+    loaded_data: bool = False        # made on the main data the view holds now (item 633: said only when several sessions hold them)
 
 
 def _when(text: str) -> str:
@@ -87,11 +105,12 @@ def _when(text: str) -> str:
     return (text or "")[:16].replace("T", " ")
 
 
-def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_id: str, template_content: str, older_example=None) -> tuple[list[SessionRow], int]:
+def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_id: str, template_content: str, older_example=None,
+             loaded_hash: str = "") -> tuple[list[SessionRow], int]:
     """`(rows, not_openable)`: the sessions of `recipe_id` the user can continue, newest first (the order of `sessions`), and how many of this template are refused (a session
     with `legacy_problem`: another format or app version; they are in the session panel with their Delete button). A row is marked older when its register records a copy
     content and the template now has another one; a register that records none, or a template that cannot be read now (`template_content` ""), is not marked. `older_example(register)`
-    says whether the session was made from other example data than is listed now."""
+    says whether the session was made from other example data than is listed now. `loaded_hash`: the hash of the main data the view holds, to mark the sessions made on them ("" marks none)."""
     from app.modules import session_register as sr
     from app.modules.session_manager import identical_sessions
     identical = identical_sessions([s for s in sessions if s.get("data_analysis_recipe_id") == recipe_id])
@@ -111,7 +130,8 @@ def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_
                                changed_by=s.get("last_changed_by") or sr.WHO_NOT_RECORDED,
                                older_template=bool(recorded and template_content and recorded != template_content),
                                older_example=bool(older_example and registers.get(sid) and older_example(registers[sid])),
-                               same_as=tuple(f"{labels[o]} (id {o})" for o in identical.get(sid, ()))))
+                               same_as=tuple(f"{labels[o]} (id {o})" for o in identical.get(sid, ())),
+                               loaded_data=bool(loaded_hash and ((registers.get(sid) or {}).get("main_data") or {}).get("data_hash") == loaded_hash)))
     return rows, refused
 
 
@@ -122,6 +142,8 @@ def row_lines(row: SessionRow) -> list[str]:
              (row.metadata[0].upper() + row.metadata[1:] if row.metadata else "Metadata: none"),
              f"Audit steps: {row.steps}",
              f"Last changed: {row.last_used or 'not recorded'}, by {row.changed_by or 'not recorded'}"]
+    if row.loaded_data:
+        lines.append(LOADED_DATA_WORDS)
     if row.same_as:
         lines.append(f"Same as session {', '.join(row.same_as)}: same recipe, data and audit steps. You can continue either one.")      # D-1339, PROVISIONAL words
     if row.older_template:
@@ -131,16 +153,31 @@ def row_lines(row: SessionRow) -> list[str]:
     return lines
 
 
+def several_hold_the_data(session_manager, orchestrator, recipe_id: str) -> bool:
+    """True when the files the view holds are the main data of more than one session of the template as it is now and the view is on none of them: the app opens none by itself (D-1058,
+    D-1339), so the list is where the user chooses one, or a new one (item 633). Reads registers only."""
+    from app.modules import recipe_copy as rc
+    from app.modules import session_register as sr
+    run = orchestrator.held_run(recipe_id)
+    if run is not None and run.session_id:
+        return False
+    files = {t: {"sha256": f.sha256} for t, f in orchestrator.session_files(recipe_id).items()}
+    found = sr.find_registers(session_manager.root, recipe_id, sr.main_data_hash_of(files), content_sha256=rc.template_content_sha256(orchestrator, recipe_id))
+    return len(found) > 1 and orchestrator.session_of(recipe_id) not in {r["session_id"] for r in found}
+
+
 def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True) -> tuple[list[SessionRow], int]:
     """`(rows, not_openable)` to list NOW for the chosen template, or `([], 0)`: nothing to list. The list is for the user to answer, so it stays while the view holds no data file of
-    the template and the user did not choose "start a new session"; it never shows with no sessions folder, in a pipeline deployment (its data is handed in, W6), or when the sessions
+    the template (or holds files that several sessions were made on, so that the app opens none: `several_hold_the_data`) and the user did not choose "start a new session"; it never shows with no sessions folder, in a pipeline deployment (its data is handed in, W6), or when the sessions
     are not enabled in this deployment (`enabled`). Reads the registers of the sessions of this template, writes nothing."""
     if (not enabled or not recipe_id or session_manager is None or not getattr(session_manager, "writable", False) or orchestrator is None
-            or getattr(orchestrator, "pipeline_data", None) is not None or orchestrator.session_files(recipe_id) or orchestrator.new_session_chosen(recipe_id)):
+            or orchestrator.new_session_chosen(recipe_id)
+            or (orchestrator.session_files(recipe_id) and not several_hold_the_data(session_manager, orchestrator, recipe_id))
+            or (getattr(orchestrator, "pipeline_data", None) is not None and not orchestrator.session_files(recipe_id))):
         return [], 0
     from app.modules import example_data_use as edu
     from app.modules import recipe_copy as rc
-    from app.modules.session_register import SOURCE_EXAMPLE
+    from app.modules.session_register import SOURCE_EXAMPLE, main_data_hash_of as sr_main_data_hash_of
     sessions = [s for s in session_manager.list_all_sessions() if s.get("data_analysis_recipe_id") == recipe_id]
     if not sessions:
         return [], 0
@@ -160,5 +197,7 @@ def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True)
             listed.append(orchestrator.example_data_of(recipe_id))
         return edu.made_on_earlier_example(register, listed[0])
 
-    rows, refused = rows_for(sessions, registers, recipe_id, rc.template_content_sha256(orchestrator, recipe_id), older_example)
+    files = {t: {"sha256": f.sha256} for t, f in orchestrator.session_files(recipe_id).items()}      # held only when several sessions hold them (above)
+    loaded = sr_main_data_hash_of(files) if files else ""
+    rows, refused = rows_for(sessions, registers, recipe_id, rc.template_content_sha256(orchestrator, recipe_id), older_example, loaded)
     return (rows, refused) if rows else ([], 0)

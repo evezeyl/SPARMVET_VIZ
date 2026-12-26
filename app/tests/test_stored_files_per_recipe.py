@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.opening_build import run_opening
+from app.shared.opening_build import run_opening
 from app.modules.orchestrator import DataOrchestrator
 from utils.recipe_factory import minimal_join, minimal_named_place, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 

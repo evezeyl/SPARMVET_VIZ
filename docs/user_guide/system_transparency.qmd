@@ -86,6 +86,7 @@ A filter you add comes after everything the recipe already did. The guide of the
 - "No justification given" in a guide means that the recipe gives no reason for that choice. Ask its author before you rely on it.
 - A picture that the guide names by a web address is shown as a link. The app does not load it.
 - A session keeps the guide the recipe had when the session was made. An older session that has none shows the guide of today and says so.
+- When the recipe's guide has changed since, the line under the button says "The recipe has a newer guide". The page still shows the session's own guide; **Read the other guide** below it opens the new one, for reading only. It says which recipe version it was written for when that is another one than your session runs. For a session you imported, the app says "different", because it cannot know which of the two is newer. An export holds the session's own guide. When the recipe itself changed too, the notice about the changed template says both. A guide that differs only in its line ends counts as the same guide.
 
 The words on the screen may still change.
 
@@ -135,10 +136,14 @@ What every file of the zip is: see [Understanding your export](understanding_you
 
 ### The Audit Stack (advanced app features files only)
 
-If your app features grants sandbox access, a **Pipeline Audit** panel appears on the right side of the screen. It shows:
+If your app features grants sandbox access, a **Pipeline Audit** panel appears on the right side of the screen. It is made of boxes that you open and fold by clicking their title (or with Enter or Space):
 
-- **Violet nodes** — the steps of the data analysis recipe at the place (read-only reference).
-- **Yellow nodes** — your audit steps at that place (filters, column drops), each with its reason.
+- **Read the recipe guide**: a link at the top that opens the guide of the recipe. A recipe without a guide says so.
+- **Step being added**: shown while you try a step; the reason and the button that adds it are here.
+- **One box for each tier** of what you look at, with **Recipe steps** (the steps of the data analysis recipe, for reference) and **Audit steps** (your steps: filters and column drops, each with its reason). The title gives how many there are of each.
+- **Samples**: how many samples there were before and after your steps, and the note on removed samples that are still in figures.
+
+Everything is folded at the start. A box opens by itself when something in it changes (you add a step, for example), and the boxes you opened or folded stay so until you close the page. A warning that starts with "!" is shown on the title of a folded box, so folding never hides it.
 
 For simpler user deployments, this panel is hidden entirely and the plot area expands to fill the full screen width.
 

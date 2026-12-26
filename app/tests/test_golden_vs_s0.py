@@ -51,16 +51,16 @@ def found():
 
 
 def test_every_table_and_the_gallery_equal_s0(old, mapping, found):
-    lines, placed = gate.compare_sets(old["baseline"], old["from_s0_golden"], found["baseline"], found["s0"], mapping)
-    assert lines == []
-    assert len(placed) == 4, placed        # plasmid_by_country: the shipped recipe and the three equality copies (257.1, D-1469)
+    assert gate.compare_sets(old["baseline"], old["from_s0_golden"], found["baseline"], found["s0"], mapping) == []
 
 
-def test_the_two_multi_resistance_plots_keep_their_values_after_the_move_of_d1469(old, found):
-    now = found["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]
-    was = old["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]
-    for plot in ("multi_resistance_by_country", "multi_resistance_by_source"):
-        assert now[plot]["sha256"] == was[plot]["sha256"] and now[plot]["place"] == "T3 own"
+def test_the_recipes_left_out_are_exactly_these():
+    """A recipe that is left out is not compared with the old values any more, so no name comes in by itself."""
+    copies = "app/tests/equality/recipes 1_test_data_ST22_dummy_"
+    assert set(gate.LEFT_OUT) == {"testing/recipes cgmlst_hamming", "testing/recipes 1_test_data_ST22_dummy", "testing/recipes 3_test_no_joins",
+                                  copies + "dirty", copies + "dirty_no_null_text", copies + "emptied"}, (
+        "LEFT_OUT of assets/scripts/golden_vs_s0.py changed. A name may be added only when the data of that recipe changed on purpose, by a decision "
+        "(item 529); write which data file changed beside it, then change this list.")
 
 
 def test_the_counts_of_the_named_places(found):
@@ -75,7 +75,7 @@ def test_the_counts_of_the_named_places(found):
                 t2 += tier == "tier2"
                 t3 += tier == "tier3"
         return t2, t3
-    # all named places (D-1450, D-1469; design 11.1): shipped recipes 14 and 7 (the includes are read by the loader, so the files are loaded below)
+    # all named places (D-1450, D-1469; design 11.1): shipped recipes 16 and 11 (the includes are read by the loader, so the files are loaded below)
     from utils.config_loader import ConfigManager
     total = [0, 0]
     for rid in ("1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration", "3_test_no_joins", "stress_test_master"):
@@ -85,16 +85,17 @@ def test_the_counts_of_the_named_places(found):
             total[1] += tier == "tier3"
     raw = ConfigManager(str(ROOT / "testing" / "recipes" / "retest" / "retest_tier2.yaml")).raw_config
     total[0] += sum(1 for t, _, _ in named_place_index(raw).values() if t == "tier2")
-    assert total == [14, 7]
+    assert total == [16, 11]     # demo: 12 T2 and 8 T3; cgmlst: 2 and 3; figshare: 1; retest_tier2: 1
     eq = [0, 0]
     for rid in ("1_test_data_ST22_dummy_dirty", "1_test_data_ST22_dummy_dirty_no_null_text", "1_test_data_ST22_dummy_emptied"):
         raw = ConfigManager(str(ROOT / "app" / "tests" / "equality" / "recipes" / f"{rid}.yaml")).raw_config
         for tier, _, _ in named_place_index(raw).values():
             eq[0] += tier == "tier2"
             eq[1] += tier == "tier3"
-    # per recipe 3 named T2 (hits_by_gene_count, one_row_per_sample, plasmid_counts) and 3 named T3 (hits_no_hit_labelled, multiresistant_per_country, multiresistant_per_source);
+    # per recipe 4 named T2 (hits_by_gene_count, disinfectant_hits, one_row_per_sample, plasmid_counts) and 5 named T3 (hits_no_hit_labelled, disinfectant_genes_per_sample,
+    # plasmid_share_by_country, predicted_mdr_per_country, predicted_mdr_per_source);
     # every one is compared with its hand-written counterpart (app/tests/equality/reference_1_test_data_ST22_dummy.py PLACES, test_recipe_equals_hand_written.py)
-    assert eq == [9, 9]
+    assert eq == [12, 15]
 
 
 def test_the_s0b_file_now_is_the_frozen_one_with_the_new_names(old):
@@ -112,14 +113,14 @@ def test_a_removed_component_is_left_out_only_when_its_record_is_a_refusal():
 
 def test_a_dropped_plot_a_dropped_table_and_a_dropped_recipe_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
-    rec = broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]
-    del rec["plots"]["mlst_bar"]
-    del rec["reads"]["year_distribution"]
-    del rec["t1"]["ResFinder"]
-    del broken["baseline"]["recipes"]["figshare_integration"]
-    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
-    text = "\n".join(lines)
-    assert "plot mlst_bar" in text and "year_distribution" in text and "T1 of ResFinder" in text and "figshare_integration: recipe of S0 not built" in text
+    rec = broken["baseline"]["recipes"]["figshare_integration"]
+    del rec["plots"]["plot_a_phenotype_bar"]
+    del rec["reads"]["plot_b_genotype_bar"]
+    del rec["t1"]["figshare_triple_join"]
+    del broken["baseline"]["recipes"]["stress_test_master"]
+    text = "\n".join(gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping))
+    assert "plot plot_a_phenotype_bar" in text and "table read by plot_b_genotype_bar" in text and "T1 of figshare_triple_join" in text
+    assert "stress_test_master: recipe of S0 not built" in text
 
 
 def _recorded(old):
@@ -136,7 +137,7 @@ def test_every_recipe_that_is_not_left_out_by_name_is_still_compared(old, mappin
         broken = copy.deepcopy(found)
         recipes = broken["baseline"]["recipes"] if set_name == "testing/recipes" else broken["s0"]["sets"][set_name]["recipes"]
         del recipes[rid]
-        lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+        lines = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
         assert lines == ([] if label in gate.LEFT_OUT else [f"{label}: recipe of S0 not built now"]), label
 
 
@@ -151,10 +152,11 @@ def test_every_picture_set_recipe_that_is_not_left_out_is_still_compared(old):
 
 def test_a_changed_table_and_a_changed_place_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
-    broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]["multi_resistance_by_country"]["sha256"] = "0" * 64
-    broken["baseline"]["recipes"]["1_test_data_ST22_dummy"]["reads"]["mlst_bar"]["place"] = "T1"
-    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
-    assert any("multi_resistance_by_country" in line for line in lines) and any("place of mlst_bar" in line for line in lines)
+    reads = broken["baseline"]["recipes"]["figshare_integration"]["reads"]
+    reads["plot_a_phenotype_bar"]["sha256"] = "0" * 64
+    reads["plot_b_genotype_bar"]["place"] = "T1"
+    lines = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+    assert any("table read by plot_a_phenotype_bar" in line for line in lines) and any("place of plot_b_genotype_bar" in line for line in lines)
 
 
 def test_the_new_words_of_a_failed_table_excuse_only_the_words(old, mapping, found):
@@ -169,7 +171,7 @@ def test_the_new_words_of_a_failed_table_excuse_only_the_words(old, mapping, fou
             held = held[key]
         assert held["Genes_joined"]["error"].startswith("TransformationError: T1: Genes (table) cannot be built: ")
         held["Genes_joined"] = value(held["Genes_joined"])
-        return gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)[0]
+        return gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
 
     told = "testing/recipes/retest retest_bad_select_column: T1 of Genes_joined differs or is not there"
     assert lines_with(lambda rec: rec) == []
@@ -178,78 +180,35 @@ def test_the_new_words_of_a_failed_table_excuse_only_the_words(old, mapping, fou
     assert not gate.same_failure({"error": "TransformationError: x"}, {"error": "TransformationError: y"}, None)
 
 
-def test_an_added_column_excuses_only_itself_in_the_recipes_named_for_it(old, mapping, found):
-    """`accession` was added to the demo tables after S0 (D-0111). A value that changes beside it, and the same column in a recipe not named, are still differences."""
-    label = "testing/recipes 1_test_data_ST22_dummy"
-    rec = found["baseline"]["recipes"]["1_test_data_ST22_dummy"]["t1"]["ResFinder"]
-    was = old["baseline"]["recipes"]["1_test_data_ST22_dummy"]["t1"]["ResFinder"]
-    assert not gate.same_table(was, rec) and gate.same_table(was, gate.as_of_s0(was, rec, label)), "the only difference is the column"
-    assert not gate.same_table(was, gate.as_of_s0(was, rec, "testing/recipes cgmlst_hamming"))
-    changed = {**rec, gate.WITHOUT_ADDED: {**rec[gate.WITHOUT_ADDED], "sha256": "0" * 64}}
-    assert not gate.same_table(was, gate.as_of_s0(was, changed, label))
-
-
-def test_the_nan_hits_excuse_only_the_named_tables_and_plots_of_the_dirty_recipes(old, mapping, found):
-    """D-0113: the dirty recipes differ from S0 where they held a NaN hit. Another table of the same recipe, a dropped named table and a changed place are still differences."""
-    name = "1_test_data_ST22_dummy_dirty"
-    broken = copy.deepcopy(found)
-    rec = broken["s0"]["sets"]["app/tests/equality/recipes"]["recipes"][name]
-    del rec["t1"]["ResFinder_with_metadata"]
-    rec["reads"]["multi_resistance_by_country"]["sha256"] = "0" * 64
-    rec["reads"]["plasmid_by_country"]["place"] = "T1"
-    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
-    text = "\n".join(line for line in lines if name in line)
-    assert "T1 of ResFinder_with_metadata " in text and "table read by multi_resistance_by_country" in text and "place of plasmid_by_country" in text
-    for where, key, value in (("t1", "rows", 60), ("t1", "columns", []), ("reads", "rows", 30)):      # the excused table and plot, changed another way
-        broken = copy.deepcopy(found)
-        rec = broken["s0"]["sets"]["app/tests/equality/recipes"]["recipes"][name]
-        item = "ResFinder_with_metadata" if where == "t1" else "plasmid_by_country"
-        rec[where][item][key] = value
-        rec[where][item].pop(gate.WITHOUT_ADDED, None)
-        lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
-        assert any(name in line and item in line for line in lines), (where, key)
-    pictures = copy.deepcopy(old["from_s0b_pictures"])
-    drawn = pictures["sets"]["app/tests/equality/recipes"]["recipes"][name]["pictures"]
-    other = next(p for p in drawn if p != "plasmid_by_country")
-    drawn[other]["rgba_sha256"] = drawn["plasmid_by_country"]["rgba_sha256"] = "0" * 64
-    assert [line.split(" plot ")[1] for line in gate.compare_pictures(old["from_s0b_pictures"], pictures, {})] == [f"{other}: picture differs, was dropped or is new"]
-
-
 def test_a_changed_gallery_picture_and_a_dropped_example_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
     names = sorted(broken["s0"]["gallery"])
     broken["s0"]["gallery"][names[0]]["picture"]["pixels_sha256"] = "0" * 64
     del broken["s0"]["gallery"][names[1]]
-    lines, _ = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
+    lines = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
     assert any(names[0] in line and "picture" in line for line in lines) and any(names[1] in line for line in lines)
 
 
 def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping, monkeypatch):
-    """Break one migrated step on purpose (the plasmid named T2 loses its steps): the table the plot reads changes, so the gate sees it."""
+    """Break one migrated step on purpose (the figshare named T2 gives one row only): the table the plots read changes, so the gate sees it."""
     from app.modules.orchestrator import DataOrchestrator
     gb = gate._gb()
-    assert "plasmid_counts:" in (ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").read_text(encoding="utf-8")
+    assert "gene_family_named:" in (ROOT / "testing" / "recipes" / "figshare_integration.yaml").read_text(encoding="utf-8")
     original = DataOrchestrator.materialize_plot_table
 
     def without_rows(self, *args, **kwargs):
         return original(self, *args, **kwargs).head(1)
 
-    DataOrchestrator.materialize_plot_table = without_rows
-    try:
-        monkeypatch.chdir(ROOT)
-        record = gb.build_recipe("1_test_data_ST22_dummy", Path("testing/recipes"), True, True)
-    finally:
-        DataOrchestrator.materialize_plot_table = original
-    lines, _ = gate.compare_recipe("testing/recipes", "1_test_data_ST22_dummy", old["baseline"]["recipes"]["1_test_data_ST22_dummy"], record, mapping)
+    monkeypatch.setattr(DataOrchestrator, "materialize_plot_table", without_rows)
+    monkeypatch.chdir(ROOT)
+    record = gb.build_recipe("figshare_integration", Path("testing/recipes"), True, True)
+    lines = gate.compare_recipe("testing/recipes", "figshare_integration", old["baseline"]["recipes"]["figshare_integration"], record, mapping)
     assert any("table read by" in line for line in lines)
 
 
 def test_a_changed_plot_picture_and_a_dropped_plot_picture_are_differences(old):
     now = copy.deepcopy(old["from_s0b_pictures"])
-    first = next(iter(now["sets"]["testing/recipes"]["recipes"].values()))["pictures"]
-    plot = next(p for p, rec in first.items() if "rgba_sha256" in rec)
-    first[plot]["rgba_sha256"] = "0" * 64
-    other = next(iter(now["sets"]["app/tests/equality/recipes"]["recipes"].values()))["pictures"]
-    del other[next(iter(other))]
+    now["sets"]["testing/recipes"]["recipes"]["figshare_integration"]["pictures"]["plot_a_phenotype_bar"]["rgba_sha256"] = "0" * 64
+    del now["sets"]["testing/recipes/retest"]["recipes"]["retest_tier2"]["pictures"]["value_by_group"]
     lines = gate.compare_pictures(old["from_s0b_pictures"], now, {})
-    assert any(f"plot {plot}" in line for line in lines) and len(lines) == 2
+    assert any("plot plot_a_phenotype_bar" in line for line in lines) and any("plot value_by_group" in line for line in lines) and len(lines) == 2

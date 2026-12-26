@@ -659,7 +659,7 @@ class SessionManager:
         raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session panel; where this app has none, ask the person who runs it).")
 
-    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
+    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None, *, only_prefer: bool = False) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
         with that content: a changed template on the same data is another session. With more than one stored, `prefer` (the id of the session the view is on) is the one found while it
         is one of them (a restored session stays the open one, D-1339); without it `DuplicateSessions` is raised (an error state, told plainly, never a choice made in silence). The opener of a session's copy asks it before anything is written (`recipe_copy.CopyOpener`)."""
@@ -669,6 +669,8 @@ class SessionManager:
         for r in found:
             if prefer and r.get("session_id") == prefer:
                 return r
+        if only_prefer:      # item 633: a new session was asked for, so no other session on these data counts
+            return None
         self._refuse_several(recipe_id, found)
         return found[0] if found else None
 
@@ -681,7 +683,7 @@ class SessionManager:
         return session_version_refusal(register, saves[0] if saves else None, "opened")
 
     def ensure_register(self, recipe_id: str, files: dict, *, copy=None, prefer: str | None = None, recipe_name: str | None = None,
-                        source: str | None = None, intake: dict | None = None) -> dict | None:
+                        source: str | None = None, intake: dict | None = None, new: bool = False) -> dict | None:
         """The register of this template on this main data: found, or made. `files` is `{table: {"path", "sha256"}}` (what HOME keeps as `data_files`).
 
         A session is ONE template content on ONE exact set of main data files (M727, D-0999, D-1062): the register is looked up by the recipe id, the content hash of the copy (when `copy` is given) and the hash of the main data, never by a content key;
@@ -696,8 +698,11 @@ class SessionManager:
         (D-1034): every file of `intake` the session reads is copied into the session's own folder (`session_data.take_into_session`) before the register records it. When a NEW register is
         made, the files found are compared with the registers of the same recipe (the open one first): a file at the recipe's place that is not the one an earlier session was made on
         is `self.found_on_disk` (the caller tells the user) and an event `found_on_disk` is written into the NEW register (the earlier session is never touched). `self.created_register` says whether a register was made.
+
+        Item 633: with `new` (the user asked for a new session) only `prefer` can be found again; any other session on the same data is left as it is and a register is made.
+        `self.earlier_on_same_data` then says how many sessions of this template content already held these data.
         """
-        self.created_register, self.found_on_disk = False, None
+        self.created_register, self.found_on_disk, self.earlier_on_same_data = False, None, 0
         self.metadata_change = None
         if not self.writable:
             return None
@@ -713,8 +718,11 @@ class SessionManager:
             skipped: list = []
             found = sr.find_registers(self.root, recipe_id, data_hash, skipped, content_sha256=content)
             self.skipped_registers = skipped      # the folders that were not used (unreadable, other format, copied by hand): the caller tells the user, never in silence
-            self._refuse_several(recipe_id, found)      # more than one: told plainly, never a choice made in silence (D-0999; D-1325: other audit steps are kept apart)
-            register = found[0] if found else None
+            if new:
+                self.earlier_on_same_data = len(found)
+            else:
+                self._refuse_several(recipe_id, found)      # more than one: told plainly, never a choice made in silence (D-0999; D-1325: other audit steps are kept apart)
+                register = found[0] if found else None
         if register is None:
             # W4a (D-1034): the new session's folder is made first and holds its own copy of the template and of every file of the view's intake it reads; the register is written
             # last, so a session never points to a file it does not hold. A copy that cannot be made leaves no folder (raises: no register is written).

@@ -113,6 +113,9 @@ def test_with_a_trial_open_everything_the_export_reads_is_byte_for_byte_what_it_
     audit, trial = fresh(world, tmp_path)
     applied = [applied_step("T1:ResFinder", value=world.victim)]
     run = audit.run_of(RECIPE_ID, applied, world.plans)
+    for node in run.context.graph.nodes():          # every table of the original is built first (a named T3 is built when it is first asked, D-1470), so that the compare
+        if run.context.graph.node(node).kind in recipe_tiers.PLACE_KINDS:      # below is of the same set of files before and after the trial
+            run.original_place_lazy(node)
     audit_files, original_files, frames = hashes(audit.audit_dir), hashes(world.anchors), frames_of(run)
     assert audit_files and frames
     result = trial.try_step(RECIPE_ID, applied, [step("T1:MLST", value=world.ids[1])], world.plans)
@@ -266,7 +269,7 @@ CASES = {
     "at a tier 2": lambda w: ([], [step("T2:hits_by_gene_count", value=w.victim)]),
     "at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", column="identity", op="ge", value=0.0, na="remove")]),
     "at two places of two independent graphs": lambda w: ([], [step("T1:ResFinder", value=w.victim, node_id="two-graphs"), step("T1:Bracken", value=w.victim, node_id="two-graphs")]),
-    # the drop is at T1: Bracken: ResFinder's identity and overlap are read by ST22_Anchor since D-0758, so a drop there would break the join
+    # the drop is at T1: Bracken: ResFinder's identity and overlap are read by a later step (QA fanout exhibit), so a drop there would break it
     "a column drop at a tier 1": lambda w: ([], [step("T1:Bracken", node_type="drop_column", params={"column": "taxon_1"})]),
     "a column drop at a table a plot reads": lambda w: ([], [step("T3:hits_no_hit_labelled", node_type="drop_column", params={"column": "identity"})]),
     "after two applied steps": lambda w: ([applied_step("T1:ResFinder", value=w.ids[0]), applied_step("T2:hits_by_gene_count", value=w.ids[1])], [step("T1:MLST", value=w.ids[2])]),
@@ -448,7 +451,7 @@ def test_table_for_answers_trial_where_the_tried_step_changes_and_audited_or_ori
     assert shown("T1:MLST")[0] == "audited"                                                          # the applied step, not the tried one
     assert shown("T1:Bracken")[0] == "original"                                                      # beside both
     assert shown("P:virulence_by_sequence_type")[0] == "audited"                                    # built from MLST and VirulenceFinder, not from ResFinder: the TRIED ResFinder step does not reach it; the applied MLST step does (the figure Virulence Variants, which was a trial here through ST22_Anchor, was replaced on 2026-12-21)
-    assert shown("P:virulence_bar")[0] == "audited"                                                 # also through ST22_Anchor, but it counts virulence genes per sample: the TRIED AMR step does not change its table, so it is not the trial (Lane R, 2026-12-01); the applied MLST step reaches it
+    assert shown("P:virulence_bar")[0] == "audited"                                                 # the TRIED ResFinder step does not reach it (ST22_Anchor takes no ResFinder, D-1752); the applied MLST step does, through ST22_Anchor
     assert shown("P:qc_reads_horizontal_barplot")[0] == "original"                                  # a plot the tried step does not reach
     trial.discard()
     assert shown("T1:ResFinder")[0] == "original" and shown("T1:MLST")[0] == "audited"
@@ -465,6 +468,18 @@ def test_the_trial_of_a_step_at_a_tier_1_is_the_table_the_trial_reader_gives_the
 # ---------------------------------------------------------------------------------------------------------------------
 # The time of applying
 # ---------------------------------------------------------------------------------------------------------------------
+
+
+
+def test_a_filter_value_that_reads_as_a_formula_is_a_value_to_compare_with(world, tmp_path):
+    """Item 660: a filter value chosen by the user is never run as a formula, so the step is not refused; it compares with these letters."""
+    audit, trial = fresh(world, tmp_path)
+    tried = [step("T1:ResFinder", value="pl.col('sample_id')", op="ne")]
+    result = trial.try_step(RECIPE_ID, [], tried, world.plans)
+    assert result.error is None, result.error
+    assert result.effects[0].rows_removed == 0                                   # no id is these letters
+    stored = trial.apply_trial(RECIPE_ID, [], tried, "a value with these letters", world.plans)
+    assert [n["params"]["value"] for n in stored] == ["pl.col('sample_id')"]
 
 
 def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fallback(world, tmp_path):

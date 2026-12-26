@@ -5,7 +5,8 @@
    "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
    "PlasmidFinder": "app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv",
    "ResFinder": "app/tests/equality/data/dirty/test_data_ResFinder_20260307_105756.tsv",
-   "metadata_schema": "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv"
+   "metadata_schema": "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv",
+   "MLST": "app/tests/equality/data/dirty/test_data_MLST_results_20260307_105756.tsv"
   }
  },
  "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty_no_null_text.data.yaml": {
@@ -14,7 +15,8 @@
    "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
    "PlasmidFinder": "app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv",
    "ResFinder": "app/tests/equality/data/dirty/test_data_ResFinder_20260307_105756.tsv",
-   "metadata_schema": "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv"
+   "metadata_schema": "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv",
+   "MLST": "app/tests/equality/data/dirty/test_data_MLST_results_20260307_105756.tsv"
   }
  },
  "app/tests/equality/recipes/1_test_data_ST22_dummy_emptied.data.yaml": {
@@ -23,7 +25,8 @@
    "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
    "PlasmidFinder": "app/tests/equality/data/emptied/test_data_PlasmidFinder_20260307_105756.tsv",
    "ResFinder": "app/tests/equality/data/emptied/test_data_ResFinder_20260307_105756.tsv",
-   "metadata_schema": "app/tests/equality/data/emptied/test_metadata_20260307_105756.tsv"
+   "metadata_schema": "app/tests/equality/data/emptied/test_metadata_20260307_105756.tsv",
+   "MLST": "app/tests/equality/data/emptied/test_data_MLST_results_20260307_105756.tsv"
   }
  },
  "app/tests/fixtures/simple_recipe.data.yaml": {

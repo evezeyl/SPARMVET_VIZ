@@ -59,6 +59,9 @@ FAULTS = [
     ("retired word", {"docs/page.md": f"Choose a {RETIRED}.\n", "CLAUDE.md": "docs/page.md\n"}, "docs/page.md:1"),
     ("no other file names it", {".claude/workflows/alone.md": "# Alone\n"}, ".claude/workflows/alone.md"),
     ("no other file names it", {"assets/scripts/alone.py": "x = 1\n"}, "assets/scripts/alone.py"),
+    ("file that should not be tracked", {".claude/logs/audits/audit_x.md": "Status: PROCESSED\n"}, ".claude/logs/audits/audit_x.md"),
+    ("file that should not be tracked", {".claude/outdated/a.md": "old\n"}, ".claude/outdated/a.md"),
+    ("file that should not be tracked", {"docs/copy/CLAUDE.md": "# Protocol\n"}, "docs/copy/CLAUDE.md"),
     ("dated or versioned name", {"config/plan_v2.yaml": "a: 1\n"}, "config/plan_v2.yaml"),
     ("dated or versioned name", {"config/notes_2027-01-02.yaml": "a: 1\n"}, "config/notes_2027-01-02.yaml"),
     ("dated or versioned name", {"libs/x/reader_old.py": "x = 1\n"}, "libs/x/reader_old.py"),
@@ -112,6 +115,7 @@ def test_a_broken_section_pointer_is_found(tmp_path, name, old, new, expected):
 
 NOT_FAULTS = [
     {"CLAUDE.md": "`app/gone.py` was removed.\n"},
+    {".claude/logs/audit_2027-01-02.md": "a session log\n"},
     {"libs/x/recipe_copy.py": "x = 1\n", "app/tests/test_no_old_keys.py": "x = 1\n"},
     {".claude/rules/rules_y.md": "```\n> **REMOVED (ADR-1):** an example\n# DEPRECATED (ADR-1): an example\n```\n"},
     {".claude/rules/rules_y.md": "> **REMOVED (D-1):** x.\n> **Tombstone expires:** 2027-03-05\n"},
@@ -136,8 +140,17 @@ def test_known_design_page_is_information_not_a_finding(tmp_path):
 def test_what_is_never_read(tmp_path):
     bad = f"Choose a {RETIRED}. `app/gone.py`\n"
     never = ["tmp.md", "USER_DIRECTORY/a.md", "EVE_WORK/a.md", "tmp/a.md", "tmpAI/a.md",
-             ".claude/outdated/a.md", ".claude/worktrees/w/CLAUDE.md"]
+             ".claude/worktrees/w/CLAUDE.md"]
     assert findings(build(tmp_path, {name: bad for name in never})) == {}
+
+
+@pytest.mark.parametrize("name", ["tmp/a.md", "tmpAI/reports/a.md"])
+def test_a_tracked_scratch_file_is_found(tmp_path, name):
+    """These folders are never read, so only git says that a file of theirs is tracked."""
+    root = build(tmp_path, {name: "scratch\n"})
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    assert any(name in item for item in findings(root).get("file that should not be tracked", []))
 
 
 def test_exit_code_and_no_edit(tmp_path, capsys):

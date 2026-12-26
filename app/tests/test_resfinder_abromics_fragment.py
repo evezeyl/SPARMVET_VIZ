@@ -2,8 +2,9 @@
 
 The old fragment used three actions that were removed in the switch to recipe format 1: `derive_categories`, `drop_duplicates`,
 `summarize`. The converted fragment is the same work written as steps of today. The reference tables in
-`app/tests/golden/resfinder_abromics/` were made by running the OLD functions from git history on the ST22 ResFinder data
-(`make_old_result.py` there says how and what differs), so these tests compare the converted steps with the old result:
+`app/tests/golden/resfinder_abromics/` were made by running the OLD functions from git history on the ResFinder data the demo had then
+(`make_old_result.py` there says how and what differs). That input is kept beside them (`old_input_ResFinder.tsv`: the three columns
+the steps read, invented data; the demo data was replaced since), so these tests compare the converted steps with the old result:
 rows, row order, columns, values.
 
 Also: the list of fragment files that no recipe includes (the fragment is one of them, on purpose, by Eve's decision).
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RECIPES = ROOT / "testing" / "recipes"
 FRAGMENT = RECIPES / "1_test_data_ST22_dummy" / "wrangling" / "ResFinder_Abromics_wrangling.yaml"
 GOLDEN = ROOT / "app" / "tests" / "golden" / "resfinder_abromics"
-RESFINDER = "./testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv"
+RESFINDER = "./app/tests/golden/resfinder_abromics/old_input_ResFinder.tsv"
 REFERENCE = "./config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
 # steps up to and including the one that drops the helper columns: the part that replaces derive_categories
 STEPS_OF_DERIVE_CATEGORIES = 8
@@ -156,7 +157,7 @@ def test_the_whole_fragment_gives_the_old_final_table(tmp_path):
 
 
 def test_the_old_table_has_the_cases_that_make_the_comparison_mean_something():
-    """The ST22 data has rows with several drugs of one class and rows with no class; (several classes in one row: the edge cases below)."""
+    """The old input has rows with several drugs of one class and rows with no class; (several classes in one row: the edge cases below)."""
     old = _old("old_after_derive_categories.tsv")
     assert old["cge_predicted_phenotype"].str.contains(",").sum() >= 3, "rows with several drugs"
     assert old["AMR_Categories_Summary"].n_unique() > 5

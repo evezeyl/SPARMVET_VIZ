@@ -34,14 +34,14 @@ import yaml
 from shiny import reactive
 
 import app.handlers.opening_handlers as handlers
-import app.modules.opening_build as opening_build
+import app.shared.opening_build as opening_build
 from app.handlers.opening_handlers import ProvenDrawings, define_server, opening_waits
 from app.modules.reader_fault import make_reader_fault_teller
 from app.modules.app_root import app_folder
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import rejected_recipe_text
 from app.shared.engines import PlotEngines
-from app.modules.opening_build import opening_signature
+from app.shared.opening_build import opening_signature
 from app.src.bootloader import Bootloader
 from app.tests.plot_table_world import KEEP_FROM_2, Tier3World
 

@@ -11,7 +11,7 @@ ADR reference: ADR-055 (CSS authority)
 
 Usage:
   .venv/bin/python scripts/audit_css_style.py
-  .venv/bin/python scripts/audit_css_style.py --output .claude/logs/audits/audit_css_2026-05-09.md
+  .venv/bin/python scripts/audit_css_style.py --output .claude/logs/audits/audit_css_style.md
   .venv/bin/python scripts/audit_css_style.py --css config/ui/theme.css --output report.md
 """
 import argparse

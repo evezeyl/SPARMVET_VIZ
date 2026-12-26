@@ -433,3 +433,7 @@ Existing tokens only. A BLUEPRINT line of the Alerts panel that opens its place 
 Existing tokens only. They are information, not an error: no error red. No new colour, no new size.
 
 Looks: `.claude/design/screen_looks.md`, section 23.
+
+## 24. HOME Audit mode: the foldable boxes of the right panel (items 495, 637; PROVISIONAL, `theme.css` section 52)
+
+Looks: `.claude/design/screen_looks.md`, section 24.

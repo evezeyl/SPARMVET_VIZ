@@ -15,6 +15,7 @@ from pathlib import Path
 
 from app.tests.conftest import own_run_folder
 import pytest
+import yaml
 from playwright.sync_api import Page, expect
 from shiny.run._run import shiny_app_gen
 
@@ -278,3 +279,44 @@ def test_the_helper_off_in_the_deployment_says_why_and_offers_nothing(off: Page)
     for control in ("#bp-helper_on", "#bp-helper_message", "#bp-helper_ask", "#bp-helper_key"):
         assert page.locator(control).count() == 0
     assert _requests(page.folder) == [] and not (page.folder / "helper_preferences.json").exists()
+
+
+def test_a_proposal_applied_while_a_step_is_edited_does_not_make_the_save_replace_another_step(browser, tmp_path_factory):
+    folder, generator, proc = _run("both")
+    try:
+        page = _new_recipe(browser, proc.url, tmp_path_factory, "amr")
+
+        def steps() -> list:
+            texts = [yaml.safe_load(f.read_text()) for f in folder.rglob("*.yaml") if "/recipe/" in str(f) and "preview" not in str(f)]
+            return next(t for t in texts if t and "data_schemas" in t)["data_schemas"]["isolates"]["tier1"]["steps"]
+
+        page.locator("button[onclick*='\"tier:schema:isolates:tier1']").first.click()
+        _wait(page)
+        page.click("#bp-add_open")
+        _wait(page)
+        page.select_option("#bp-step_action", "polars_reverse")
+        _wait(page)
+        page.click("#bp-step_save")
+        _wait(page)
+        page.locator(".spv-bp-steps button:text-is('Edit')").first.click()
+        _wait(page)
+        page.locator("#bp-sp_comment").fill("why it is reversed")
+        _claude(page)
+        page.locator("#bp-helper_on").check()
+        _wait(page)
+        page.select_option("#bp-helper_backend", "claude_api")
+        _wait(page)
+        page.fill("#bp-helper_key", "not-a-real-key")
+        page.click("#bp-helper_key_use")
+        _wait(page)
+        _ask(page, "head please")
+        page.click("#bp-helper_apply")
+        _wait(page)
+        assert [s["action"] for s in steps()] == ["polars_head", "polars_reverse"]
+        page.click("#bp-step_save")
+        _wait(page)
+        assert [s["action"] for s in steps()] == ["polars_head", "polars_reverse"], "the step of the helper is not replaced"
+        assert steps()[1]["comment"] == "why it is reversed" and "comment" not in steps()[0], steps()
+        page.close()
+    finally:
+        generator.close()

@@ -1,0 +1,48 @@
+steps:
+  # One line per ResFinder line, with the kind of its gene. Used by the joined tables ResFinder_genes (the two gene heatmaps) and QA_AMR_per_sample
+  # (the number of genes per sample), so that both say the same about a gene.
+  - action: polars_join
+    comment: "The sample's source, year and country (left join: every ResFinder line stays)."
+    right_ingredient: metadata_schema
+    'on': [sample_id]
+    how: left
+    maintain_order: left_right
+  - action: polars_with_row_index
+    comment: "Numbers the lines, to bring them back to one line per hit after the drugs are looked up."
+    name: _hit
+  - action: polars_with_columns
+    comment: "The drugs of the hit: the predicted drug, or for unknown[...] (ResFinder predicts no antibiotic) the compounds of the second phenotype column. Used only to say the kind of the gene."
+    named_exprs:
+      _drug: pl.when(pl.col('predicted_phenotype').str.starts_with('unknown[')).then(pl.col('cge_predicted_phenotype')).otherwise(pl.col('predicted_phenotype')).str.replace_all('[ ,]*,[ ,]*', ',').str.strip_chars(' ,').str.split(',')
+  - action: polars_explode
+    columns: [_drug]
+  - action: polars_with_columns
+    comment: "The drug name written the same way as in the reference table."
+    named_exprs:
+      _drug_key: pl.col('_drug').str.strip_chars().str.to_lowercase()
+  - action: polars_join
+    comment: "Whether each drug is an antimicrobial or a biocide, from the reference table (left join: a drug that is not in the table stays)."
+    right_ingredient: AMR_phenotype_reference
+    left_on: [_drug_key]
+    right_on: [phenotype_key]
+    how: left
+    maintain_order: left_right
+  - action: polars_with_columns
+    comment: "Yes when at least one drug of the hit is an antimicrobial."
+    named_exprs:
+      _antimicrobial: (pl.col('drug_kind') == 'antimicrobial').fill_null(False).any().over('_hit')
+  - action: polars_with_columns
+    comment: "Yes when at least one drug of the hit is a biocide."
+    named_exprs:
+      _biocide: (pl.col('drug_kind') == 'biocide').fill_null(False).any().over('_hit')
+  - action: polars_with_columns
+    comment: "The kind of the gene. A gene whose drugs are in neither class is said so and stays with the antimicrobial resistance genes; no gene, no kind (words PROVISIONAL)."
+    named_exprs:
+      gene_kind: pl.when(pl.col('gene').is_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_antimicrobial') & pl.col('_biocide')).then(pl.lit('antimicrobial and biocide')).when(pl.col('_antimicrobial')).then(pl.lit('antimicrobial')).when(pl.col('_biocide')).then(pl.lit('biocide')).otherwise(pl.lit('not in the drug table'))
+  - action: polars_unique
+    comment: "Back to one line per hit."
+    subset: [_hit]
+    keep: first
+    maintain_order: true
+  - action: polars_drop
+    columns: [_hit, _drug, _drug_key, _antimicrobial, _biocide, phenotype_name, amr_class, drug_kind]

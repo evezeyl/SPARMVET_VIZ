@@ -168,8 +168,12 @@ layers:
       limits: [0, null]
 ```
 
-- To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. When the plot already has another coordinate, for example `plotnine_coord_flip`, write `xlim` or `ylim` there: a second coordinate would take its place, and the plot would turn back. Write no zoom in `plotnine_coord_trans`: it can show another part of the axis than the numbers say. Say in the subtitle that the figure is a zoom.
-- Pieces of a stack can add up to a little more than 100 by rounding (100.00000000000001), and limits from 0 to 100 then cut the last piece. Write `limits: [0, null]`.
+- To show a part of a figure, use a zoom (`plotnine_coord_cartesian` with `xlim` or `ylim`): nothing is removed from the calculations. When the plot already has another coordinate, for example `plotnine_coord_flip`, write `xlim` or `ylim` there: a second coordinate would take its place, and the plot would turn back. Say in the subtitle that the figure is a zoom.
+- A zoom in `plotnine_coord_trans` works on a plain axis only. On a transformed axis (by the coordinate or by a scale: a logarithm, a square root, reversed) it would show another part of the axis than the numbers say, and the app refuses the plot: write the transformation on the scale and the zoom in `plotnine_coord_cartesian`.
+- Write the two numbers of a zoom in the direction of the axis: the low one first, and on a reversed axis the high one first (`ylim: [20, 2]`). The other way round the axis would have no numbers, and the app refuses the plot. On a transformed or reversed axis write both numbers: a free end (`null`) cannot be zoomed there.
+- A column used as `color` or `fill` needs one value in each thing that is drawn. A bar or a box made from rows with different values has no colour to show, and the app refuses the plot: make a number into a text with a `polars_cast` step (one shape for each value; this does not work when the same column is also an axis), or take it out.
+- On a reversed axis, limits with one end left free (`[2, null]` on `plotnine_scale_y_reverse`) draw from the written number to the end of the data. plotnine used alone reads the free end the other way, so say in the recipe's guide what you mean.
+- A computer adds with a tiny error: pieces of 100 % can add up to 100.00000000000001. A value that passes a limit by no more than such rounding counts as on the limit and is drawn there; the table keeps its value. The size counted as rounding is 4 × (the number of pieces added) × 2.2e-16 × the limit (the error of a sum: N. J. Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed., 2002, section 4.2). A value further past is refused, 100.1 for example. When the sum was made in a step from very many rows, the error can be larger than that: write `limits: [0, null]`.
 - Do not stack bars or areas on an axis with a logarithm or a square root. A stack adds up lengths, and such an axis does not keep them: on a log axis, 10 on top of 100 is drawn 25 times shorter than 10 on top of 1. The app refuses the plot. Put bars side by side (`position: dodge`), draw points in the place of bars or a line for each group in the place of areas, or use a plain axis. When several rows have the same colour in the same place, add them up in a step first.
 - Bars side by side on a log axis are drawn, but their length does not show their value: they start at 1, not at 0. Points are better there.
 - An axis with a logarithm has no place for 0 or a negative value, and no axis has a place for an infinite value. The app refuses such a plot. Choose what is right for your question: another axis (`trans: pseudo_log` or `trans: sqrt`), a filter step that removes these rows, or a step that replaces the value.
@@ -191,7 +195,7 @@ A simple lineage is easier to audit. The fewer steps and joins a column passes t
 - A look-up table (a table of `additional_datasets_schemas`, for example a list of genes) is a poor place for an audit step. A removal of samples belongs in the table of the samples.
 - The complex example is the table "ST22 Anchor" of the demo recipe (`testing/recipes/1_test_data_ST22_dummy.yaml`). It joins six tables and has many rows per sample, one for each combination of a virulence gene and an AMR gene hit; so a removal there is hard to foresee. It is NOT one row per sample. Its lineage has several steps and joins. A trial of an audit step there must be checked on the screen before it is kept.
 
-- **Rule of thumb for the steps of the plots:** when all the plots descend from the same node and nothing else depends on it, write the steps once, in the table of that common level. When plots share some steps and each also needs steps of its own, give each plot its own named T3, write the shared steps again in each, and say in `why:` that they are repeated and for what reason. (a repeat that is stated is kept on purpose; the demo recipe does it for its two multi-resistance plots).
+- **Rule of thumb for the steps of the plots:** when all the plots descend from the same node and nothing else depends on it, write the steps once, in the table of that common level. When plots share some steps and each also needs steps of its own, give each plot its own named T3, write the shared steps again in each, and say in `why:` that they are repeated and for what reason. (a repeat that is stated is kept on purpose; the demo recipe does it for its two plots of predicted multidrug resistance).
 
 Where a user removes samples, the rule for the user, which the author should know:
 
@@ -206,6 +210,14 @@ Say under a figure what its error bar is. Two things are easy to mix up:
 - `fun_data: mean_cl_normal` draws a 95 % confidence interval of the mean. It is wider than a standard error and is not the same thing.
 
 For the usual standard error, compute it in a step of the recipe (the standard deviation divided by the square root of the count) and draw it with `plotnine_geom_errorbar`, so that the number is in a table that can be read.
+
+## Think about the limits of your recipe
+
+The app cannot block every problem that new data can bring. Thinking about them is part of building a recipe that others use.
+
+- **Say what the recipe can be used for.** Think about the data it was made on: which columns, which categories, how many rows per group, which range of numbers. Write in the guide what a reader must not use the recipe for.
+- **Do not fix the list of categories unless you need it.** When the data hold a category that a written list (`limits`) does not hold, what happens depends on what is drawn. On an axis, bars, tiles and calculated shapes (a boxplot, a violin) are refused and the category is named; points, lines and text leave it out without a word. In a legend (colour or fill) it is grey like a missing value, without a word. Without a list the figure follows the data. Write one only for an order or a choice that has a meaning, and say in the guide why.
+- **Leave room for error bars.** A bar of 100 % with an error bar goes past 100. Limits of 0 to 100 then cut the error bar, and the app refuses the plot. Write no upper limit (`limits: [0, null]`), or a limit with room.
 
 ## Write a guide for the reader
 

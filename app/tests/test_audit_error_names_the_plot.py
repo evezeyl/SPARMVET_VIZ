@@ -24,9 +24,9 @@ def world(tmp_path_factory):
 
 
 HEATMAP_PLACE = "T3:hits_no_hit_labelled"           # the named T3 that the plot amr_heatmap reads (and no other plot)
-COUNTRY_PLACE = "T3:multiresistant_per_country"     # the named T3 that the plot multi_resistance_by_country reads (and no other plot)
-HEATMAP_NAME = 'T3: Gene hits, an empty gene shown as "no hit" (for the heatmap)'
-COUNTRY_NAME = "T3: Samples per country and multi-resistance status, with 95% interval"
+COUNTRY_PLACE = "T3:predicted_mdr_per_country"     # the named T3 that the plot predicted_mdr_by_country reads (and no other plot)
+HEATMAP_NAME = 'T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)'
+COUNTRY_NAME = "T3: Samples per country and predicted MDR, with 95% interval"
 
 
 def broken(place, column="year"):

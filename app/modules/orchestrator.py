@@ -3,7 +3,7 @@
 # provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build: the removed two-list key, an unsound audit copy; D-1280), method:ids_as_read (S7: the ids of every table that takes part, as this view reads them), method:id_report (the three checks of the ids, D-0581, D-0590), method:_source_file + method:locator (HOME's half of every read and build: the file of a table in this view and its shown name, handed to app/shared/build.py, BP-S8a, BP-S8b), attribute:read_memo, pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (HOME's keys, cache and audit copies around the shared parts and store of app/shared/build.py; stores the table of a named T3 with steps by its key, D-0343, D-1473), pipeline:materialize_plot_table (the table a plot reads: the place its `from:` names), function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies_in (W4a: the copies of a deleted session folder), method:copy_paths_read (W4a: what the intake folder must keep), exception:StoredFileMissing, method:reads_only_session + method:example_offer + method:example_data_of + method:decline_example + exception:NoSessionFile (W4b: the example data of a template, read only from the session), exception:NoDataFile + method:no_file_reason (W5: a table with no file where there are no sessions; the recipe names no data file, D-0967, D-0968), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_place_key_now (the key of a named place now, reading only the data files its table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
 # consumes: app/shared/build.py (read_plain, table_ids_as_read, id_report, duplicate_ids_of, SourceFile, ReadMemo: the read of a source table, BP-S8a; ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of tier 1, tier 2 and tier 3; store_table, tier1_path_for, tier2_path_for, named_place_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META: the store; explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure: the plain error of a failed build, BP-S8b, BP-S8c), app/modules/session_data.py (SessionFile: a table of the per-session mapping; user_file_name), libs/utils/src/utils/example_data.py (the example-data file of a template, W4b), libs/utils/src/utils/id_completion.py (participants), app/shared/engines.py (data_entry: the engine that runs a tier 3, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry), libs/transformer/src/transformer/anchor.py, libs/utils/src/utils/table_keys.py (place_keys: the keys of the places (D-1473); DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
-# consumed_by: app/modules/plan_composer.py (locator, read_memo: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/modules/session_import.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
+# consumed_by: app/modules/plan_composer.py (locator, read_memo: the plan of every place composed from the build's own functions, LBFB step 0b), app/shared/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/modules/session_import.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
 import copy
@@ -150,6 +150,10 @@ class DataOrchestrator:
         self.session_only: set[str] = set()
         self._example_declined: set[str] = set()
         self._new_session_chosen: set[str] = set()      # D-1058: the templates for which the user chose "Start a new session with data I choose" (see `choose_new_session`)
+        # Item 633: two sessions may hold one template on one data, so the data do not say WHICH session the view is on. {recipe id: session id}, set by HOME's sync and by a Restore
+        # (`use_session`); and the templates whose next session must be a NEW one (`want_new_session`). In memory only: a new page is on no session.
+        self._on_session: dict[str, str] = {}
+        self._wants_new: set[str] = set()
         # D-1148, D-1225: the paths of a template's example-data file start at the recipe's own folder, may go up with `..`, may be absolute or start with `~`, and are not checked
         # against any folder. `example_base` is ONLY the folder the paths of a pipeline's data file (W6; D-1148 does not name it) start at: the project root (default: the folder the
         # app runs from).
@@ -226,6 +230,7 @@ class DataOrchestrator:
 
     def forget_runs_of(self, session_ids: set) -> list[str]:
         """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten."""
+        self._on_session = {rid: sid for rid, sid in self._on_session.items() if sid not in session_ids}
         gone = [rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids]
         for rid in gone:
             self._recipe_runs.pop(rid, None)
@@ -319,13 +324,38 @@ class DataOrchestrator:
         """D-1058: the user chose "Start a new session with data I choose" for this template: the list of its sessions is not shown again until another template is chosen (`forget_chosen`).
         PROVISIONAL (the builder's): the choice is not saved."""
         self._new_session_chosen.add(data_analysis_recipe_id)
+        self.want_new_session(data_analysis_recipe_id)
+
+    def want_new_session(self, data_analysis_recipe_id: str) -> None:
+        """Item 633: the session of the data this view reads next is a NEW one, whatever sessions already hold these data. The view leaves the session it was on."""
+        self._wants_new.add(data_analysis_recipe_id)
+        self._on_session.pop(data_analysis_recipe_id, None)
+        self._recipe_runs.pop(data_analysis_recipe_id, None)
+
+    def wants_new_session(self, data_analysis_recipe_id: str | None) -> bool:
+        return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._wants_new
+
+    def new_session_complete(self, data_analysis_recipe_id: str) -> None:
+        """The new session holds a file for every table of the recipe: from now on the data decide as usual."""
+        self._wants_new.discard(data_analysis_recipe_id)
+
+    def use_session(self, data_analysis_recipe_id: str, session_id: str) -> None:
+        """The view is on this session from now on (item 633): where several sessions hold the same data, this one is meant."""
+        self._on_session[data_analysis_recipe_id] = session_id
+
+    def session_of(self, data_analysis_recipe_id: str | None) -> str | None:
+        """The session this view is on for the recipe, or None."""
+        return self._on_session.get(data_analysis_recipe_id or "")
 
     def new_session_chosen(self, data_analysis_recipe_id: str | None) -> bool:
         return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._new_session_chosen
 
     def forget_chosen(self, keep: str | None = None) -> None:
-        """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again."""
+        """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again. The view is on no session of a template it left
+        (item 633): files loaded there later are not quietly taken for the session of before."""
         self._new_session_chosen = {r for r in self._new_session_chosen if r == keep}
+        self._wants_new = {r for r in self._wants_new if r == keep}
+        self._on_session = {r: s for r, s in self._on_session.items() if r == keep}
 
     def forget_declined(self, keep: str | None = None) -> None:
         """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""

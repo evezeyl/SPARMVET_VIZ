@@ -24,11 +24,13 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from app.modules.audit_log import EVENT_ADDED
 from app.modules.audit_try import stage_sentence
+from utils.entity_words import EntityWords
 
 DROP = "drop_column"
 NO_LOG = "not given: the audit log has no record of this step (it was written before the log existed, or the log could not be read)"
-NOT_REMEASURED_NOTE = "not given: this step was measured again after a metadata update before the app counted the samples again; apply the steps again with an update to give the count"
-DROP_WHY = "a column drop removes no row, so no sample"
+NOT_REMEASURED_NOTE = ("not given: this step was measured again after a metadata update before the app counted the {plural} again; apply the steps again with an update to give "
+                       "the count")
+DROP_WHY = "a column drop removes no row, so no {noun}"
 
 
 def what_words(record: Mapping[str, Any]) -> str:
@@ -55,7 +57,7 @@ def _log_record(audit_records: Sequence[Mapping[str, Any]], step_id: Any, place:
     return found
 
 
-def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Mapping[str, Any]], entity: EntityWords) -> List[Dict[str, Any]]:
     """One dict per step record (`audit_places.place_step_records`), in the same order: `what`, `where`, `why` (the reason, then the note of the place), `rows_removed` (int or None), `samples_removed`
     (int or None), `samples_note` (why the number is not given, or what it means; "" when it is a plain count), `plots`, `date` (the day), `committed_at`."""
     facts: List[Dict[str, Any]] = []
@@ -68,7 +70,7 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
         note = ""
         if record.get("action") == DROP:
             rows = 0 if rows is None else rows
-            samples, note = 0, DROP_WHY
+            samples, note = 0, DROP_WHY.format(noun=entity.noun)
         else:
             logged = _log_record(audit_records, record.get("id"), record.get("place"))
             if remeasured:
@@ -77,7 +79,7 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
                 if "samples_removed" in again:
                     samples, note = _count(again.get("samples_removed")), str(again.get("samples_note") or "")
                 else:
-                    note = NOT_REMEASURED_NOTE
+                    note = NOT_REMEASURED_NOTE.format(plural=entity.plural)
             elif logged is None:
                 note = NO_LOG
             else:
@@ -108,8 +110,8 @@ def samples_removed_words(fact: Mapping[str, Any]) -> str:
     return f"{fact['samples_removed']} ({fact['samples_note']})" if fact.get("samples_note") else str(fact["samples_removed"])
 
 
-def readme_line(number: int, fact: Mapping[str, Any]) -> str:
+def readme_line(number: int, fact: Mapping[str, Any], entity: EntityWords) -> str:
     """One step of the README: what, where, why, the two counts, the plots and the date."""
     plots = ", ".join(fact["plots"]) or "none"
-    return (f"  {number}. {fact['what']} -- where: {fact['where']} -- why: {fact['why'] or '(no reason)'} -- rows removed: {rows_removed_words(fact)} -- samples removed: {samples_removed_words(fact)}"
+    return (f"  {number}. {fact['what']} -- where: {fact['where']} -- why: {fact['why'] or '(no reason)'} -- rows removed: {rows_removed_words(fact)} -- {entity.plural} removed: {samples_removed_words(fact)}"
             f" -- plots affected: {plots} -- date: {fact['date'] or 'not recorded'}")

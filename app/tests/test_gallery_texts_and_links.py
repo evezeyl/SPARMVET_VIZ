@@ -4,7 +4,7 @@ from pathlib import Path
 
 from shiny import ui
 
-from app.modules.gallery_listing import external_links_new_tab
+from app.shared.safe_markdown import external_links_new_tab
 
 ROOT = Path(__file__).resolve().parents[2]
 

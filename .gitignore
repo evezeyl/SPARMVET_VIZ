@@ -39,6 +39,9 @@ tmpAI/
 # --- The simulated user directory (Eve's data and what the app writes there while testing; never committed) ---
 USER_DIRECTORY/
 
+# --- Reports of the automatic checks: one for each check, on the computer only (.claude/workflows/audits.md) ---
+.claude/logs/audits/
+
 # --- Data files (large/binary — tracked selectively in assets/) ---
 *.parquet
 *.tar.gz

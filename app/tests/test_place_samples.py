@@ -1,6 +1,7 @@
 """The samples line of the right panel (D-1650): samples are different ids, not rows; no id column gives no count; nothing is invented."""
 import polars as pl
 
+from utils.entity_words import EntityWords
 from app.modules.place_samples import SampleCounts, sample_counts, samples_line
 
 
@@ -21,7 +22,7 @@ def test_removed_samples_counted_not_rows():
     after = _lf(["a", "c"])      # b lost all rows; one row of a is gone but a stays
     got = sample_counts(before, after, ["sample_id"])
     assert (got.before, got.after) == (3, 2)
-    assert samples_line(got) == "samples: 3 before, 2 after"
+    assert samples_line(got, EntityWords("sample", "samples")) == "samples: 3 before, 2 after"
 
 
 def test_rows_removed_but_no_sample_removed():
@@ -72,7 +73,7 @@ def test_demo_resfinder_number_through_the_real_places(tmp_path):
     audited = PlaceAudit(orch, tmp_path / "a1", tmp_path / "a2").place_lazy(rid, "T1:ResFinder", [node])
     got = sample_counts(original, audited, entity_id_columns(raw))
     table = original.collect()
-    assert plain_samples(table) == (got.before, got.after) == (42, 23)
+    assert plain_samples(table) == (got.before, got.after) == (42, 24)     # 24: counted from the hits file with the csv module (identity below 99)
     data = Path(__file__).resolve().parents[2] / "testing" / "data" / "1_test_data_ST22_dummy"      # the 42 are the ids of the two raw files together (38 in the hits file, 4 only in the metadata: completion lines)
     ids = set(pl.read_csv(data / "test_data_ResFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0)["sample_id"])
     ids |= set(pl.read_csv(data / "test_metadata_20260307_105756.tsv", separator="\t", infer_schema_length=0)["sample_id"])

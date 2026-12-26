@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-LOG = ".claude/logs/audits/audit_old_2026-01-01.md"
+LOG = ".claude/logs/audits/audit_old.md"
 
 
 def _interpreter_of(script: str) -> str:
@@ -38,9 +38,9 @@ def repo(tmp_path: Path) -> Path:
     relative = _interpreter_of((ROOT / "scripts" / "run_audits.sh").read_text())
     python = tmp_path / relative
     python.parent.mkdir(parents=True)
-    python.write_text(f'#!/bin/sh\necho "$1" >> "{tmp_path}/calls.log"\n')
+    python.write_text(f'#!/bin/sh\necho "$1" >> "{tmp_path}/calls.log"\necho "$3" >> "{tmp_path}/outputs.log"\n')
     python.chmod(0o755)
-    (tmp_path / ".gitignore").write_text(f"{Path(relative).parts[0]}/\ncalls.log\n")
+    (tmp_path / ".gitignore").write_text(f"{Path(relative).parts[0]}/\ncalls.log\noutputs.log\n.claude/logs/audits/\n")
     _git(tmp_path, "init", "-q", "-b", "dev")
     assert Path(_git(tmp_path, "rev-parse", "--show-toplevel")).resolve() == tmp_path.resolve()
     _git(tmp_path, "add", "-A")
@@ -103,6 +103,20 @@ def test_a_clean_dev_runs_the_audit_and_earlier_reports_do_not_count_as_changes(
     done = _run(repo, "friday")
     assert done.returncode == 0, done.stderr
     assert _calls(repo) == ["scripts/audit_task_drift.py"]
+
+
+def test_one_report_for_each_check_in_a_folder_that_need_not_exist(repo):
+    folder = (repo / LOG).parent
+    assert not folder.exists()
+    assert _run(repo, "friday").returncode == 0
+    assert _run(repo, "friday").returncode == 0
+    assert folder.is_dir()
+    assert (repo / "outputs.log").read_text().split() == [str(folder / "audit_task_drift.md")] * 2
+
+
+def test_the_reports_are_not_in_git():
+    path = ".claude/logs/audits/audit_task_drift.md"
+    assert subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", "--no-index", path]).returncode == 0
 
 
 @pytest.mark.parametrize("script", ["", 'PYTHON="python3"\n', 'PYTHON="/usr/bin/python3"\n',

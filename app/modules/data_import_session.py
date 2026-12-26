@@ -32,6 +32,7 @@ from app.modules import session_register as sr
 # PROVISIONAL words (S8): the buttons of the dialog
 CONFIRM_LABEL = "Apply: start a new session"
 CONFIRM_LABEL_REOPEN = "Apply: go to that session"
+CONFIRM_LABEL_SEVERAL = "Apply: then choose a session"
 CANCEL_LABEL = "Cancel: change nothing"
 
 
@@ -53,6 +54,7 @@ class ImportImpact:
     unknown_now: bool = False
     new_main_hash: str = ""
     skipped: tuple[str, ...] = field(default_factory=tuple)
+    several: int = 0      # item 633: how many sessions already hold exactly this data, when more than one: the Apply opens none of them
 
     @property
     def asks(self) -> bool:
@@ -96,17 +98,20 @@ def import_impact(current_files: Mapping | None, verdicts: Iterable, upload_hash
     if not changed:
         return ImportImpact(new_session=False, metadata_too=metadata_too)
     new_hash = sr.main_data_hash_of(after)
-    reopened = None
+    reopened, several = None, 0
     skipped: list = []
     if sessions_root is not None:
         found = sr.find_registers(Path(sessions_root), recipe_id, new_hash, skipped, content_sha256=content_sha256)
-        reopened = found[0] if found else None
-    return ImportImpact(new_session=True, changed=tuple(sorted(changed)), metadata_too=metadata_too, reopens=reopened, earlier_label=earlier_label,
+        reopened = found[0] if len(found) == 1 else None
+        several = len(found) if len(found) > 1 else 0
+    return ImportImpact(new_session=True, changed=tuple(sorted(changed)), metadata_too=metadata_too, reopens=reopened, several=several, earlier_label=earlier_label,
                         new_main_hash=new_hash, skipped=tuple(s.get("session_id", "") for s in skipped))
 
 
 def dialog_title(impact: ImportImpact) -> str:
     """PROVISIONAL words."""
+    if impact.several:
+        return "Several sessions already hold this data"
     return "This opens the session of this data" if impact.reopens else "This starts a new session"
 
 
@@ -118,6 +123,8 @@ def dialog_lines(impact: ImportImpact) -> list[str]:
     if impact.reopens:
         label = impact.reopens.get("label") or impact.reopens.get("session_id") or "that session"
         lines.append(f"This template already has a session on exactly this data: '{label}'. Apply opens it; the audit steps it saved are not applied until you restore them in the Session panel.")
+    elif impact.several:
+        lines.append(f"This template already has {impact.several} sessions on exactly this data. Apply reads the files and opens none of them: you then continue one, or start a new one, in the list of sessions.")
     else:
         lines.append("This starts a new session from the template in the list.")
     lines.append(f"Your audit stays in {earlier}: its steps are not applied to the new data and nothing in it is changed.")
