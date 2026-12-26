@@ -126,6 +126,8 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "scales/core.py", _G, ENGINE_LIBRARY, "the plot components of the scale family, wrapping plotnine; uses a matplotlib tick locator"),
     (_V + "themes/core.py", _G, ENGINE_LIBRARY, "the theme components and the title and label setters, wrapping plotnine"),
     (_V + "viz_factory.py", _GP, ENGINE_LIBRARY, "draws with plotnine; takes a Polars table and hands plotnine a pandas copy"),
+    (_V + "kept_colours.py", _G, ENGINE_LIBRARY, "reads the trained scales of a built plot and replaces their palette"),
+    (_V + "palettes.py", _G, ENGINE_LIBRARY, "ColorBrewer palettes of mizani, and the names a recipe can write"),
     # -- mixed: engine knowledge inside code that should be neutral or that belongs to the app --------------------------------------
     (_U + "field_suggest.py", _P, MIXED, "suggests the input fields of a table from a sample of its file: Polars dtype names and a Polars read"),
     (_U + "filter_values.py", _P, MIXED, "builds Polars conditions for filters; the HOME table, the plot and the recipe action share it"),
