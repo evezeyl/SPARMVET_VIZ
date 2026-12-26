@@ -50,6 +50,7 @@
  *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
  *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
  *  52. HOME Audit mode: the foldable boxes of the right panel (items 495, 578, 581 to 584, 637)
+ *  53. Explanations of columns: the marked name and the box of its text (items 645, 649)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1722,3 +1723,8 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 .spv-guide-link { display: inline-block; background: none; border: none; padding: 2px 0; font-size: 0.75rem; font-weight: 600; color: #345beb; text-decoration: underline; }
 .spv-guide-link:focus-visible { outline: 2px solid #345beb; }
 .spv-guide-link-line { margin-bottom: 4px; }
+/* ── 53. Explanations of columns: the marked column name and the one box of its text (items 645, 649; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a to 1e, 2, 3) ──── */
+.spv-colnote { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.spv-colnote:focus-visible { outline: 2px solid #345beb; }
+.spv-colnote-tip { position: fixed; z-index: 2000; max-width: 360px; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; background: #ffffff; color: #1a1a1a;
+  border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 6px 8px; font-size: 0.75rem; font-weight: 400; text-align: left; }

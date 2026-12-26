@@ -1,0 +1,109 @@
+"""The explanation of a column in the browser (items 645, 649): pointed at with the mouse, and reached with the Tab key."""
+import socket
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+import yaml
+from playwright.sync_api import Page, expect
+
+from app.tests.conftest import own_run_folder
+from app.tests.fresh_user_data import ONE_USER
+from app.tests.subprocess_env import app_command, app_env
+from app.tests.test_shiny_smoke import _open_app, _wait_shiny
+from utils.example_data import example_data_text
+from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
+
+REPO = Path(__file__).resolve().parents[2]
+WORK = own_run_folder("browser_column_notes")
+PLOT = "per_year"
+N = 30
+SENTENCE = "Points of the assay, 1 is the weakest"
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.fixture(scope="module")
+def staged_app():
+    """The app on a deployment of its own, with a table whose rows are 1..30 and a plot that counts samples per year."""
+    WORK.mkdir(parents=True, exist_ok=True)
+    (WORK / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
+    schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label='t')
+    schema["description"] = "One row per sample."
+    schema["input_fields"]["score"]["description"] = SENTENCE
+    plot = minimal_plot("t", {"x": "year"}, [{"name": "plotnine_geom_bar", "params": {}}], label="per year")
+    plot["description"] = "The number of samples per year."
+    recipe = minimal_recipe("t", label="T", schemas={"t": schema}, plots={PLOT: plot})
+    recipe["info"]["description"] = "A table of 30 samples and one plot, for a browser test of the audit step order."
+    group = recipe["analysis_groups"].pop("main")
+    group.update({"ui_label": "TG", "description": "The one group."})
+    recipe["analysis_groups"] = {"tg": group}
+    recipes = WORK / "recipes"
+    recipes.mkdir(exist_ok=True)
+    (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+    # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
+    (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": "../t.tsv"}), encoding="utf-8")
+    locations = {"data_analysis_recipes": str(recipes),
+                 "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
+    Path(locations["user_data"]).mkdir(exist_ok=True)
+    deployment = WORK / "deployment.yaml"
+    deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,
+                                          "default_data_analysis_recipe": "t", "default_app_features": "qa", **ONE_USER}), encoding="utf-8")
+    port = _free_port()
+    env = app_env(SPARMVET_APP_FEATURES="qa", SPARMVET_DEPLOYMENT=str(deployment))
+    with open(WORK / "server.log", "w") as out:
+        proc = subprocess.Popen(app_command(port),
+                                cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
+        try:
+            url = f"http://127.0.0.1:{port}/"
+            for _ in range(90):
+                try:
+                    urllib.request.urlopen(url, timeout=2)
+                    break
+                except Exception:
+                    time.sleep(1)
+            yield url
+        finally:
+            proc.terminate()
+            proc.wait(timeout=20)
+
+
+def _header(page: Page, column: str):
+    return page.locator("#home_data_preview thead th", has_text=column)
+
+
+def _open(page: Page, url: str) -> None:
+    _open_app(page, url)
+    _wait_shiny(page)
+    expect(page.locator("#home_data_preview thead th[data-column-note]", has_text="score")).to_be_visible(timeout=20_000)
+
+
+def test_pointing_at_a_column_name_shows_its_explanation_and_leaving_hides_it(page: Page, staged_app):
+    _open(page, staged_app)
+    tip = page.locator("#spv-colnote-tip")
+    _header(page, "score").hover()
+    expect(tip).to_be_visible()
+    expect(tip).to_contain_text(SENTENCE)
+    page.locator("#data_analysis_recipe_id").hover()
+    expect(tip).to_be_hidden()
+
+
+def test_the_tab_key_reaches_a_column_name_and_shows_its_explanation(page: Page, staged_app):
+    _open(page, staged_app)
+    page.locator("#home_data_preview thead th", has_text="sample_id").focus()
+    for _ in range(5):
+        page.keyboard.press("Tab")
+        if page.evaluate("() => (document.activeElement.textContent || '').trim()") == "score":
+            break
+    focused = page.locator("#home_data_preview thead th:focus")
+    expect(focused).to_have_text("score")
+    expect(focused).to_have_attribute("aria-describedby", "spv-colnote-tip")
+    expect(page.locator("#spv-colnote-tip")).to_contain_text(SENTENCE)
+    page.keyboard.press("Escape")
+    expect(page.locator("#spv-colnote-tip")).to_be_hidden()

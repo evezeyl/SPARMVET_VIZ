@@ -25,7 +25,7 @@ import html
 import json
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import polars as pl
 from shiny import module, reactive, render, ui
@@ -36,6 +36,7 @@ from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
+from app.shared import column_note_view
 from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
@@ -56,7 +57,8 @@ MISSING = object()                       # a box that is not drawn: the value it
 
 
 # the boxes of the words of a step (heading and sentence: item 579; PROVISIONAL words)
-NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps", "description": "Sentence under the heading"}
+NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps", "description": "Sentence under the heading",
+               "column_descriptions": "What columns mean, as {column: sentence}"}
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -75,9 +77,9 @@ def _esc(value: Any) -> str:
     return html.escape(str(value))
 
 
-def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
+def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN, notes: Mapping[str, Sequence[str]] = {}) -> str:
     df = exact_times_as_text(df)
-    head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
+    head = "".join(f"<th>{column_note_view.header_html(c, notes.get(c, ()))}</th>" for c in df.columns)
     body = []
     for row in df.head(limit).iter_rows():
         body.append("<tr>" + "".join(f"<td>{_esc('' if v is None else v)}</td>" for v in row) + "</tr>")
@@ -1030,12 +1032,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 out.append(ui.HTML(_table_html(result.before.head)))
             return ui.div(*out)
         assert isinstance(result, Preview)
+        notes = m.column_notes_at(f"T{result.place.tier}:{result.place.name}", sel=sel, after=after)
         out.append(ui.div(f"{result.place.name}, tier {result.place.tier}: {result.rows} rows, {len(result.columns)} columns.", class_="spv-bp-note", id=ns("table_line")))
         if sel.kind == "fields":
             line = m.not_imported_line(sel)
             if line:
                 out.append(ui.div(line, class_="spv-bp-note"))
-        out.append(ui.HTML(_table_html(result.head)))
+        out.append(ui.HTML(_table_html(result.head, notes=notes)))
         counts = m.step_rows(sel) if sel.kind == "tier" and steps else None
         if counts is not None and counts.rows:
             lines = []
@@ -1656,12 +1659,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.append(ui.input_action_button("propose", "Propose the fields from the data file", class_="spv-bp-btn spv-bp-primary"))
         elif not rows:
             out.append(ui.div(f"Table {sel.ident} has no input field and no data file in this session. Upload one, or name it in the example data.", class_="spv-bp-note"))
+        notes = m.column_notes_at(f"DS:{sel.ident}")
         body = []
         for r in rows:
             k = _key(r["name"])
             uses, places, complete = used_lists.column_count(m, sel, r["name"])
             used = used_lists.counted(uses, places) + ("" if complete else " or more")
-            body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else ""), ui.br(),
+            body.append(ui.tags.tr(ui.tags.td(column_note_view.header(r["name"], notes.get(r["name"], ())), "  (id of each row)" if r["is_entity_id"] else "", ui.br(),
                                               ui.tags.button(used, type="button", class_="spv-bp-btn", onclick=_click(ns("used_field"), r["name"]))),
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
                                               _format_input(r["name"], r["type"], r["format"]),

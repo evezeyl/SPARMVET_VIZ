@@ -63,10 +63,12 @@ from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules import frame_widths
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
+from app.shared import column_note_view
 from app.shared.safe_markdown import plain_markdown
 from utils.entity_words import entity_words
 from utils.error_notice import notice
 from utils import recipe_tiers
+from utils.column_notes import column_notes
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
@@ -505,6 +507,54 @@ def define_server(input, output, session, *,
             raise KeyError("No plot is open, so no source table can be listed.")
         return source_tables_of_plot(_open_graph(), p_id)
 
+    @reactive.Calc
+    def _column_notes_of_recipe() -> dict:
+        """{place: {column: lines}} of the open recipe (items 645, 649). A recipe that cannot be read has no explanations: the gate and the data status say why."""
+        try:
+            return column_notes(active_cfg().raw_config)
+        except SilentException:
+            raise
+        except Exception as exc:
+            _reader_fault(exc, "_column_notes_of_recipe", "the explanations of the columns are not shown", TOLD_BY_THE_TABLE)
+            return {}
+
+    def _source_column_notes(table: str | None) -> dict:
+        """The explanations of the file of the source table `table`, by the name the recipe gives a column and by its header in the file."""
+        notes = dict(_column_notes_of_recipe().get(f"DS:{table}", {}))
+        fields = (recipe_tiers.schema_bodies(active_cfg().raw_config).get(table) or {}).get("input_fields") if notes else None
+        for name, field in (fields.items() if isinstance(fields, dict) else []):
+            header = field.get("original_name") if isinstance(field, dict) else None
+            if header and name in notes:
+                notes.setdefault(str(header), notes[name])
+        return notes
+
+    def _shown_column_notes() -> dict:
+        """{column: lines} of the table that is shown now (Exploration: the data choice; Audit mode: the item shown; a figure: the table it reads). {} when none can be named."""
+        try:
+            if _in_audit():
+                shown = _audit_viewed_safe()
+                node = None if shown is None else (shown.place if shown.tier == "Source" else shown.data_place)
+            else:
+                p_id = _open_plot_id()
+                view = _exploration_view()
+                node = f"DS:{_effective_source_table(p_id)}" if view == "SRC" else _place_of_choice(_resolve_view_spec(p_id), view)
+            if node and node.startswith("DS:"):
+                return _source_column_notes(node[3:])
+            if node and node.startswith("P:"):
+                node = _open_graph().parents(node)[0]
+            return dict(_column_notes_of_recipe().get(node, {}))
+        except SilentException:
+            raise
+        except Exception as exc:
+            _reader_fault(exc, "_shown_column_notes", "the explanations of the columns of the table shown are not shown", TOLD_BY_THE_TABLE)
+            return {}
+
+    @output
+    @render.ui
+    def home_column_notes_ui():
+        """The explanations of the columns of the data preview, for the page script that marks its headers."""
+        return column_note_view.grid_map("home_data_preview", _shown_column_notes())
+
     def _held_files_ui(recipe_id: str):
         """The files the session already holds, shown as read (read-only) while the recipe waits for the others (Eve, 2026-12-06; `held_files_view`). Never raises: a recipe or a file
         that cannot be read is told in its place; with nothing to show the block is empty."""
@@ -523,7 +573,8 @@ def define_server(input, output, session, *,
             elif b.problem:
                 parts.append(ui.tags.p(f"{b.table} ({b.file_name}): {b.problem}", class_="small mb-1", id=f"held_file_{_bid(b.table)}"))
             else:
-                head = ui.tags.tr(*[ui.tags.th(c, class_="pe-3") for c in b.columns])
+                notes = _source_column_notes(b.table)
+                head = ui.tags.tr(*[ui.tags.th(column_note_view.header(c, notes.get(c, ())), class_="pe-3") for c in b.columns])
                 body = [ui.tags.tr(*[ui.tags.td(v, class_="pe-3") for v in row]) for row in b.rows]
                 shown = f"first {len(b.rows)} of {b.total_rows} rows" if b.total_rows and b.total_rows > len(b.rows) else f"{b.total_rows} rows"
                 parts.append(ui.div(ui.tags.p(f"{b.table} ({b.file_name}), {shown}", class_="small fw-semibold mb-0"),
@@ -1932,6 +1983,7 @@ def define_server(input, output, session, *,
                     # Phase 21-F-3: Column selector above the DataGrid
                     ui.output_ui("home_col_selector_ui"),
                     ui.output_data_frame("home_data_preview"),
+                    ui.output_ui("home_column_notes_ui"),
                     value="data_panel",
                 ),
                 id="acc_home_data",
@@ -3834,6 +3886,7 @@ def define_server(input, output, session, *,
         _spec_discrete_axes=_spec_discrete_axes,
         _table_identity=_dialog_table_identity,
         notification_log=notification_log,
+        column_notes_of_shown=_shown_column_notes,
         trial_alive=lambda: trial_state.get() is not None,
     )
 
