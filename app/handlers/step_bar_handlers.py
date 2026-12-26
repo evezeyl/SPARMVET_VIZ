@@ -159,7 +159,10 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
         """(enabled, why) of the button Try of a kind, at the place shown."""
         place = shown_place()
         plan = _plan(_graph(), place)
-        enabled, why, _columns = try_state(kind, len(pending_filters.get()), place, _columns_of_shown(place), safe_input(input, "preview_col_selector", None), plan.problem if plan else "")
+        # The columns and the column chooser decide the drop only. The Try of a condition must not read them: the chooser is mounted again at a return to HOME and reports its value after the
+        # button was drawn, which drew the button a second time (DRAWN-TWICE).
+        columns, selection = (_columns_of_shown(place), safe_input(input, "preview_col_selector", None)) if kind == KIND_DROP else ((), None)
+        enabled, why, _columns = try_state(kind, len(pending_filters.get()), place, columns, selection, plan.problem if plan else "")
         return enabled, why
 
     @output
@@ -167,6 +170,8 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
     def step_try_ui():
         """The button Try of a CONDITION, mounted in the Filters panel to the right of "+ Add" (D-1490). Audit mode only. It reads the staged rows, the place shown and the choice of the plots
         and mounts the button only."""
+        if home_visits is not None:
+            home_visits()      # drawn again when HOME returns from another user space: the browser would replay the last draw first
         if not in_audit():
             return ui.span()
         enabled, _why = _try_state(KIND_FILTER)
@@ -188,6 +193,8 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
     @render.ui
     def step_bar_drop_actions_ui():
         """The column drop's own button Try, beside the table (D-1490), and, when it is off, the one line that says why."""
+        if home_visits is not None:
+            home_visits()      # see step_try_ui
         if not in_audit():
             return ui.div()
         enabled, why = _try_state(KIND_DROP)

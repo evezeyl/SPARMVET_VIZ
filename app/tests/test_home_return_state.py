@@ -20,7 +20,8 @@ from app.modules import home_return
 from app.modules.orchestrator_helpers import accordion_open, accordion_values
 
 ROOT = Path(__file__).resolve().parents[2]
-HANDLERS = ["home_theater.py", "step_bar_handlers.py", "lineage_handlers.py", "session_handlers.py", "filter_and_audit_handlers.py", "recipe_guide_handlers.py"]
+HANDLERS = ["home_theater.py", "step_bar_handlers.py", "lineage_handlers.py", "session_handlers.py", "filter_and_audit_handlers.py", "recipe_guide_handlers.py", "audit_stack.py", "trial_handlers.py"]
+HANDLERS.append("export_handlers.py")
 
 
 def _sources() -> str:

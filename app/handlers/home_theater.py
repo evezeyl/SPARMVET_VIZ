@@ -3230,6 +3230,8 @@ def define_server(input, output, session, *,
 
     # What the last draw of the left sidebar held (plain memory of the render, not a reactive value: nothing reads it reactively)
     _left_drawn = {"space": None, "existing": None}
+    if open_recipe is not None:      # the audit panel (`audit_stack`) is drawn again on a return too: its boxes are drawn from the folds as they are now
+        open_recipe["home_visits"] = _home_visits.get
     # The panels of HOME that were open when the user left it, kept for the return: `(the panels that existed, the panels that were open)` (HOME-RETURN-STATE; it replaces the fixed list at a
     # return, D-0502). Plain memory of the render, written only when another user space is drawn after HOME, read when HOME is drawn after another space.
     _left_memory: dict = {}
@@ -3759,6 +3761,7 @@ def define_server(input, output, session, *,
     # + _restore_session moved to app/handlers/session_handlers.py
     # (Phase 24-B, ADR-051). Imported at module top.
     from app.modules.restore_gate import RestoreGate
+        home_visits=_home_visits.get,
     _restore_gate = RestoreGate()      # D-1706: the trial handlers register their question, the Restore asks it
     define_session_server(
         input, output, session,
@@ -3870,6 +3873,7 @@ def define_server(input, output, session, *,
 
     define_metadata_update_server(
         input, output, session,
+        home_visits=_home_visits.get,
         home_state=home_state,
         session_manager=session_manager,
         orchestrator=orchestrator,
