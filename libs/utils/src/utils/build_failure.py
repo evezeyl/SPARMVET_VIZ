@@ -1,8 +1,8 @@
 # engine: python-polars (catches Polars errors of a computed table and cuts the query plan from their text)
 """
 @deps
-provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:machine_cause, constant:MACHINE_ERRNOS
-consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), polars
+provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
+consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), libs/utils/src/utils/action_names.py (the actions that aggregate), libs/utils/src/utils/polars_types.py (columns_named), polars
 consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/modules/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
 @end_deps
@@ -18,13 +18,16 @@ No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/m
 """
 from __future__ import annotations
 
+import copy
 import errno
 import re
 from typing import Any, Callable, Optional, Sequence
 
 import polars as pl
 
+from utils.action_names import GROUP_BY, GROUP_BY_DYNAMIC, ROLLING
 from utils.errors import SPARMVET_Error, TransformationError
+from utils.polars_types import columns_named
 
 # What Polars appends after the sentence that names the problem: the plan of the query. It is long and says nothing a recipe maker can read.
 _PLAN_MARKERS = ("Resolved plan until failure", "Error originated just after this operation", "This error occurred with the following context")
@@ -81,6 +84,78 @@ def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) 
         else:
             high = middle
     return low, attempt(low)
+
+
+# Polars computes a table in pieces and, when a value does not fit, reports the count and the values of the FIRST piece that fails only, which changes with the number
+# of threads and from run to run. A failed step is therefore run once more on its input collected into one piece (only after a failure), and that error is worded. A count
+# is quoted only when Polars counted as many values as the table has rows. A step that aggregates by group or by window never has one: Polars counts one part of the
+# groups there, which changes with the size of the table and the number of threads, so the sentence of such a step gives no number on any machine.
+_COUNTED = re.compile(r" for \d+ out of (\d+) values?\b.*", re.DOTALL)
+_AGGREGATING = frozenset({GROUP_BY, GROUP_BY_DYNAMIC, ROLLING})
+NO_NUMBER = " for some values (the app could not count them in the whole column, so no number and no value is given)"
+
+
+def without_counts(error: BaseException) -> BaseException:
+    """`error`, or when it quotes a count of failing values (which may be that of one piece only) the same sentence without the count and the values."""
+    if not isinstance(error, pl.exceptions.PolarsError) or not _COUNTED.search(str(error)):
+        return error
+    return type(error)(text_without_counts(engine_text_without_plan(str(error), len(str(error)))))
+
+
+def text_without_counts(text: str) -> str:
+    """`text` without a count of failing values and what follows it: for a sentence made where the table is not computed in one piece."""
+    return _COUNTED.sub(NO_NUMBER, text)
+
+
+def _of_the_whole_column(error: BaseException, rows: int) -> BaseException:
+    """`error` as it is when the count it quotes is over `rows` values, else without the count and the values."""
+    counted = _COUNTED.search(str(error))
+    return error if counted is None or int(counted.group(1)) == rows else without_counts(error)
+
+
+def _one_column_at_a_time(step: Any, names: Sequence[str]) -> list:
+    """The step once per column or formula it writes, in the order written, or [] when it writes one. Polars computes several at once, and the one it names in its
+    error changes from run to run; run one at a time, the first that fails is always the same."""
+    if not isinstance(step, dict):
+        return []
+    formulas = step.get("named_exprs")
+    if isinstance(formulas, dict) and len(formulas) > 1:
+        return [{**step, "named_exprs": {name: formula}} for name, formula in formulas.items()]
+    listed = step.get("columns")
+    if isinstance(listed, str):
+        listed = [listed]
+    if isinstance(listed, list) and not step.get("target_column"):
+        columns = columns_named(listed, names)
+        if len(columns) > 1:
+            return [{**step, "columns": [column]} for column in columns]
+    return []
+
+
+def whole_column_failure(before: pl.LazyFrame, step: Any, apply: Callable[[pl.LazyFrame, Any], pl.LazyFrame]) -> Optional[BaseException]:
+    """The Polars error of `step` run on the whole table before it, in one piece, so that its count and values are those of the whole column; None when that run
+    gives no Polars error (or the table before the step cannot be computed). Where Polars still did not count over every row of that table, the error returned has no
+    number and no value. The table is held in memory once: this runs only after a failure."""
+    try:
+        table = before.collect().rechunk()
+    except (pl.exceptions.PolarsError, SPARMVET_Error):
+        return None
+
+    def attempt(one: Any) -> Optional[BaseException]:
+        try:
+            found = computed_failure(apply(table.lazy(), copy.deepcopy(one)))
+        except (pl.exceptions.PolarsError, SPARMVET_Error) as exc:
+            found = exc
+        if not isinstance(found, pl.exceptions.PolarsError):
+            return None
+        if isinstance(one, dict) and one.get("action") in _AGGREGATING:
+            return without_counts(found)
+        return _of_the_whole_column(found, table.height)
+
+    for one in _one_column_at_a_time(step, table.columns):
+        found = attempt(one)
+        if found is not None:
+            return found
+    return attempt(step)
 
 
 def step_failure_error(where: str, steps: Sequence[Any], number: int, error: BaseException, tip: str) -> TransformationError:
