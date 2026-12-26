@@ -45,7 +45,7 @@ from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.no_row_reason import why_no_row
-from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
+from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_notes_member, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
@@ -61,6 +61,7 @@ from app.modules.export_fields_store import (
     ExportFieldsStore,
 )
 from app.modules.plot_issue_reporter import plot_warning_text
+from app.modules.figure_notes import FigureNotes, figure_notes, notes_file_text
 from viz_factory.checked_plot import plot_warnings
 from viz_factory.errors import NoRowToDraw
 from app.modules.export_refusal import export_refusal
@@ -102,7 +103,7 @@ from app.modules.report_theme import REPORT_THEME, REPORT_THEME_NAME
 from app.modules.report_render import render_command, render_timeout
 from app.modules.qmd_text import code as _qc, mermaid_label as _qm, plain as _qp, yaml_string as _qy
 from app.modules.plot_seeds import (
-    export_seed_plan, seed_sources_per_plot,
+    export_seed_plan, seed_caption, seed_sources_per_plot,
     seeds_per_layer_record, seeds_per_plot_record, render_seed_args, with_seed_steps,
 )
 
@@ -555,23 +556,27 @@ def plot_report_name(entry, p_id: str) -> str:
     return entry.get("ui_label") or p_id
 
 
-def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext: str, failure: str | None, data_lines: list | None = None, folder: str | None = None, picture: str | None = None) -> list:
+def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext: str, failure: str | None, data_lines: list | None = None, folder: str | None = None, picture: str | None = None,
+                      notes_lines: list | None = None) -> list:
     """The lines of one plot in `report.qmd`: the figure, or, when the plot was not drawn, a note that says so and why.
 
     A failed plot has no picture in the bundle, so a figure link would be a broken one (VIZ-STANDARD-1)."""
     named = [f"*Plot file: {_qc(f'{folder}/plots/{picture}')}*  "] if picture and folder else []      # the label with its file name (D-1506)
     below = list(data_lines or [])
+    notes = list(notes_lines or [])      # the caption and remarks of the figure, under it (D-1948); they stand with a refusal too (D-2027)
     if failure is None:
-        return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(render_name(p_id))}.{plot_ext}){{#{fig_id} width=95%}}", "", *named, *below, ""]
+        return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(render_name(p_id))}.{plot_ext}){{#{fig_id} width=95%}}", "", *notes, *named, *below, ""]
     reason = " ".join(str(failure).split())
     return [f"### {_qp(label)}", "", f"> **This plot was not drawn.** {_qp(reason)}  ",
-            f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *below, ""]
+            f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", "", *notes, *below, ""]
 
 
-def report_rows_lines(lines: list | None) -> list:
-    """Under the figure in `report.qmd`: how many rows of its table the figure does not draw, and why (the sentences of
-    `app/shared/plot_rows_line.py`, the same as at the figure in the app)."""
-    return [part for line in lines or [] for part in (_qp(line.text), "")]
+def report_note_lines(notes: FigureNotes) -> list:
+    """The caption and the remarks of a figure in `report.qmd` (`figure_notes`, the one list of HOME, the report and the notes file): the caption as a paragraph, then the remarks as a list.
+    The texts come from a recipe or from the data: each is escaped, none is markup."""
+    lines: list = [_qp(notes.caption), ""] if notes.caption else []
+    lines += [f"- {_qp(remark)}" for remark in notes.remarks]
+    return lines + [""] if notes.remarks else lines
 
 
 def ignored_missing_lines(all_plots: list) -> list:
@@ -1644,6 +1649,20 @@ def define_export_server(input, output, session, *,
                 for _fact in _step_facts:
                     _fact["plots"] = [_p for _p in _fact["plots"] if _p not in _undrawn]      # a plot that reads a place the recipe cannot build is not drawn: no step reaches it
 
+                # The sentences the app says at a figure, after the recipe's remarks (rows that are not drawn; a refused figure has none)
+                def _app_remarks(p_id: str) -> list[str]:
+                    return [] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []]
+
+                # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)
+                for p_id, spec in all_plots:
+                    _label = plot_report_name(spec, p_id)
+                    zf.writestr(f"{bundle_dir}/{_safe_ds_name(_ep.plot_table_of(_graph0, p_id))}/plots/{plot_notes_member(p_id)}", notes_file_text(
+                        plot_id=p_id, label=_label, recipe_id=data_analysis_recipe_id, version=(cfg.raw_config.get("info") or {}).get("version"),
+                        picture=None if p_id in failed_plots else plot_picture_member(p_id, plot_fmt), refused=failed_plots.get(p_id),
+                        notes=figure_notes(spec, _app_remarks(p_id)), steps=_step_facts, seed_steps=_plot_seed_steps, entity=entity_words(cfg.raw_config),
+                        warnings=[row["text"] for row in _plot_warning_rows.get(p_id, [])], warnings_unreadable=p_id in _warnings_unreadable,
+                        seed_line=seed_caption(_plot_seeds.get(p_id, ()))))
+
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
                 if _plot_seed_steps or _place_records or _set_aside_records:
@@ -1881,6 +1900,7 @@ def define_export_server(input, output, session, *,
                 '    fontsize: 11pt',
                 '  pdf:',
                 '    documentclass: article',
+                '    fig-pos: "H"',      # the figure stands where it is written, so its caption and remarks stay under it (D-1948)
                 '    toc: true',
                 '    number-sections: true',
                 '    fontsize: 11pt',
@@ -2022,10 +2042,10 @@ def define_export_server(input, output, session, *,
                     fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id),
-                                                   report_rows_lines(None if p_id in failed_plots else rows_lines.get(p_id))
-                                                   + report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
+                                                   report_warning_lines(_plot_warning_rows.get(p_id), p_id in _warnings_unreadable)
                                                    + _ep.report_plot_data_lines(_index, p_id, _qp, _qc),
-                                                   _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt))
+                                                   _safe_ds_name(ds_note), plot_picture_member(p_id, plot_fmt),
+                                                   report_note_lines(figure_notes(spec, _app_remarks(p_id))))
 
             _i_data_start = len(qmd_lines)
             qmd_lines += [
@@ -2340,6 +2360,7 @@ def define_export_server(input, output, session, *,
                 "",
                 "Contents:",
                 "  <dataset>/plots/  — rendered figures, grouped by source dataset",
+                "  <dataset>/plots/<plot>_notes.txt — beside each figure: its caption and remarks and the audit steps that change it, with their reasons. Check it before you share it",
                 "  <table>/T1.tsv — the table as the recipe builds it (every table has one)",
                 "  <table>/T2_<id>.tsv, T3_<id>.tsv — a named place of the table that has steps (a place with no steps has no file: it equals the place before it)",
                 *(["  <table>/T1_audited.tsv, T2_<id>_audited.tsv, T3_<id>_audited.tsv — the same tables with the audit steps applied (only for a place an audit step reaches, whatever the screen was when Export was pressed;",

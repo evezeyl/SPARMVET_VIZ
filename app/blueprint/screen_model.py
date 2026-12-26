@@ -40,7 +40,7 @@ from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, with_data_problems
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_list, untouched
+from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
@@ -67,7 +67,7 @@ TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for hol
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
 DATA_LEFT_OUT = "This recipe was run completely with example data that is not included."     # offered for the guide, never written (item 696, D-1663)
-KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
+KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list", "line_list")
 
 ADVICE_NOTE = "Correct it, or explain it in the guide of the recipe: users of HOME do not see this advice."      # PROVISIONAL words
 STEP_MARK = "#step:"      # ends the key of an Alerts line about one step (item 660)
@@ -858,6 +858,8 @@ class ScreenModel(FormParts):
             value = got[f.key]
             if control.read == "list":
                 value = parse_list(str(value or ""))
+            elif control.read == "lines":
+                value = parse_lines(str(value or ""))
             elif value is None:
                 value = ""
             out.append((f.key, f.kind, value))
@@ -895,6 +897,8 @@ class ScreenModel(FormParts):
                 return Refused(f"The key {key} is a whole number; '{text}' is not.")
         elif kind == "text_list":
             value = text if isinstance(text, list) else parse_list(str(text))
+        elif kind == "line_list":
+            value = text if isinstance(text, list) else parse_lines(str(text))
         else:
             value = str(text) if text is not None else ""
         path = sel.path + (key,)
@@ -902,7 +906,7 @@ class ScreenModel(FormParts):
         if value == [] and present and required and kind == "text_list":
             edit: Any = SetValue(path, value)                       # a required list that is cleared is "none", not a missing key
             what = f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
-        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice", "bool", "whole_number"):
+        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "line_list", "choice", "bool", "whole_number"):
             return self.remove_key_at(path, f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}", change_shared=change_shared)
         elif present:
             if same_recipe(body.get(key), value):

@@ -311,3 +311,26 @@ def test_a_value_of_each_kind():
     assert element_value("whole_number", number, " 4 ") == 4
     with pytest.raises(BadValue):
         element_value("whole_number", number, "four")
+
+
+# -- the texts beside a figure (D-1961, D-1963) --------------------------------------------------------------------------------------------------------------
+def test_remarks_are_one_box_line_each_and_keep_their_commas(model):
+    sel = _the_plot(model)
+    remarks = ["Each dot is one isolate, coloured by country.", '<img src=x onerror=alert(1)> "quoted", [a](javascript:x)']
+    controls = {f.key: (f, control) for f, control in model.element_controls(sel)}
+    assert controls["figure_remarks"][0].kind == "line_list"
+    assert controls["figure_caption"][0].kind == "long_text"
+    for key, kind, value in model.changed_values(sel, {"figure_remarks": "\n".join(remarks) + "\n\n"}):
+        model.set_value(sel, key, kind, value)
+    assert _walk(model.raw(), sel.path + ("figure_remarks",)) == remarks
+
+    box = {f.key: control for f, control in model.element_controls(_the_plot(model))}["figure_remarks"]
+    assert box.shown == "\n".join(remarks)
+    assert model.changed_values(_the_plot(model), {"figure_remarks": as_browser(box)}) == [], "an untouched box writes nothing"
+
+    model.set_value(sel, "figure_remarks", "line_list", "")
+    assert "figure_remarks" not in _walk(model.raw(), sel.path)
+
+
+def test_a_remark_that_holds_a_line_break_is_not_edited_in_a_box():
+    assert element_control("line_list", ["one\ntwo"]) is None
