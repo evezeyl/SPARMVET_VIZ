@@ -90,6 +90,10 @@ def test_the_second_tab_does_not_save_over_the_first_and_keeps_what_was_typed(pa
         second.screenshot(path=os.path.join(os.environ["SPARMVET_PICTURES"], "changed_elsewhere_tried_again.png"))
     second.locator(ADD).click()
     wait_shiny(second, 90_000)
+    for _ in range(120):      # the save comes after the figures of the step are measured: on a loaded machine the page is not yet busy when it is first asked
+        if len(_steps(dev_app.user)) == 2:
+            break
+        second.wait_for_timeout(500)
     assert sorted(s["reason"] for s in _steps(dev_app.user)) == ["reason of tab one", "reason of tab two"]
 
     page.bring_to_front()      # tab one is the older one now: its bin removes nothing
