@@ -1,8 +1,8 @@
 """
 @deps
-provides: function:plain_markdown, function:plain_markdown_html
-consumes: shiny.ui.markdown, markdown_it
-consumed_by: app/src/render/pipeline_error_renderers.py, app/handlers/home_theater.py, app/handlers/gallery_handlers.py, app/modules/help_registry.py, app/tests/test_safe_markdown.py
+provides: function:plain_markdown, function:plain_markdown_html, function:external_links_new_tab
+consumes: shiny.ui.markdown, markdown_it, libs/utils/src/utils/word_spans.py
+consumed_by: app/src/render/pipeline_error_renderers.py, app/handlers/home_theater.py, app/handlers/gallery_handlers.py, app/shared/guide_page.py, app/modules/help_registry.py, app/tests/test_safe_markdown.py
 doc: .claude/design/home_guardrails.md (the guardrail on text shown in a page)
 @end_deps
 
@@ -15,10 +15,11 @@ shown as a link, any other shows its alt text. Every `ui.markdown` call of the a
 from __future__ import annotations
 
 import re
-from typing import Callable
+from typing import Callable, Optional, Tuple
 
 from shiny import ui
 
+from utils.word_spans import word_spans
 
 _WEB_ADDRESS = re.compile(r"^(https?:)?//", re.IGNORECASE)
 
@@ -76,30 +77,133 @@ def _pictures_as_links(state) -> None:
         block.children = out
 
 
-def _make_renderer() -> Callable[[str], str]:
+# the block of a text that can carry the frame: a paragraph, a heading, a row of a table, a list item, a block of code
+_MARKED_BLOCKS = ("paragraph_open", "heading_open", "tr_open", "list_item_open", "fence", "code_block")
+MARK_CLASS = "spv-guide-here"
+
+
+_LINES, _SPANS = "lines", "mark_spans"
+
+
+def _backticks(state, silent: bool) -> bool:
+    """markdown-it's rule for a code span, which also notes how many line breaks the span holds: they are turned into spaces, so they could not be counted later."""
+    from markdown_it.rules_inline import backtick
+
+    start, before = state.pos, len(state.tokens)
+    done = backtick(state, silent)
+    if done and not silent and len(state.tokens) > before and state.tokens[-1].type == "code_inline":
+        state.tokens[-1].meta = {_LINES: state.src[start:state.pos].count("\n")}
+    return done
+
+
+def _code_inline(renderer, tokens, index, options, env) -> str:
+    """A code span as markdown-it writes it, with the marked parts in `<mark>`; every piece of the text is escaped."""
+    from markdown_it.common.utils import escapeHtml
+
+    token, done, out = tokens[index], 0, []
+    for first, last in token.meta.get(_SPANS, []):
+        out += [escapeHtml(token.content[done:first]), "<mark>", escapeHtml(token.content[first:last]), "</mark>"]
+        done = last
+    return f"<code{renderer.renderAttrs(token)}>{''.join(out)}{escapeHtml(token.content[done:])}</code>"
+
+
+def _mark_line(state) -> None:
+    """Frames the smallest block of the text that holds line `env["mark"][0]` (from 1) and marks the word `env["mark"][1]` where that line says it. Only a class and `<mark>` elements are
+    added, from constants: nothing of the text becomes markup."""
+    from markdown_it.token import Token
+
+    mark = state.env.get("mark")
+    if not mark:
+        return
+    line, word = mark[0] - 1, mark[1]
+    held = [(token.map[1] - token.map[0], number) for number, token in enumerate(state.tokens)
+            if token.type in _MARKED_BLOCKS and token.map and not token.hidden and token.map[0] <= line < token.map[1]]
+    if not held:
+        return
+    start = min(held)[1]
+    block = state.tokens[start]
+    block.attrJoin("class", MARK_CLASS)
+    for token in state.tokens[start:]:
+        if token is not block and token.level == block.level and token.nesting < 0:
+            break
+        if token.type != "inline" or not token.map or not token.children:
+            continue
+        seen = sum(1 if child.type in ("softbreak", "hardbreak") else child.meta.get(_LINES, 0) for child in token.children)
+        if seen != token.content.count("\n"):
+            continue      # a line break inside something that is not counted (a link title): the line of a word is not known, so no word is marked (the frame stays)
+        at, out = token.map[0], []
+        for child in token.children:
+            if child.type in ("softbreak", "hardbreak"):
+                at += 1
+            lines = child.meta.get(_LINES, 0)
+            if child.type == "code_inline" and not lines and at == line:
+                child.meta[_SPANS] = word_spans(child.content, word)
+            spans = word_spans(child.content, word) if child.type == "text" and at == line else []
+            at += lines
+            if not spans:
+                out.append(child)
+                continue
+            done = 0
+            for first, last in spans:
+                for kind, content in (("text", child.content[done:first]), ("mark_open", ""), ("text", child.content[first:last]), ("mark_close", "")):
+                    piece = Token(kind, "" if kind == "text" else "mark", {"text": 0, "mark_open": 1, "mark_close": -1}[kind])
+                    piece.content = content
+                    out.append(piece)
+                done = last
+            rest = Token("text", "", 0)
+            rest.content = child.content[done:]
+            out.append(rest)
+        token.children = out
+
+
+def _make_renderer() -> Callable[..., str]:
     # The same parser and rules as Shiny's default (commonmark, links found in text, tables, strikethrough, task lists), with raw HTML off.
     from markdown_it import MarkdownIt
 
     parser = MarkdownIt("commonmark", {"linkify": True, "html": False})
     parser.enable(["table", "linkify", "strikethrough"])
     parser.core.ruler.push("pictures_as_links", _pictures_as_links)
+    parser.inline.ruler.at("backticks", _backticks)
+    parser.add_render_rule("code_inline", _code_inline)
+    parser.core.ruler.push("mark_line", _mark_line)      # last: it reads the text as it will be shown
     try:
         from mdit_py_plugins.tasklists import tasklists_plugin
 
         parser.use(tasklists_plugin)
     except ModuleNotFoundError:
         pass
-    return lambda text: parser.render(text)
+    return lambda text, mark=None: parser.render(text, {"mark": mark})
 
 
 _RENDER = _make_renderer()
 
 
-def plain_markdown(text: str) -> ui.HTML:
-    """Markdown to page markup with raw HTML switched off (the only call of `ui.markdown` in the app)."""
-    return ui.markdown(str(text), render_func=_RENDER)
+def plain_markdown(text: str, *, mark: Optional[Tuple[int, str]] = None) -> ui.HTML:
+    """Markdown to page markup with raw HTML switched off (the only call of `ui.markdown` in the app). `mark`: (line, word), see `_mark_line`."""
+    return ui.markdown(str(text), render_func=lambda source: _RENDER(source, mark))
 
 
-def plain_markdown_html(text: str) -> str:
+def plain_markdown_html(text: str, *, mark: Optional[Tuple[int, str]] = None) -> str:
     """The same as a string, for code that post-processes the markup (the links of a guidance note)."""
-    return str(plain_markdown(text))
+    return str(plain_markdown(text, mark=mark))
+
+
+_A_OPEN = re.compile(r"<a\b([^>]*)>", re.IGNORECASE)
+_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:https?:)?//""", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
+
+
+def external_links_new_tab(html: str) -> str:
+    """Make every external (http, https or `//host`) link of a guidance text open in a new tab, so the user keeps the app page.
+
+    An internal anchor (``#section``) or a relative link is left as it is. Any target or rel the
+    text already had on an external link is replaced by ``_blank`` and ``noopener noreferrer``.
+    """
+
+    def _fix(m: "re.Match[str]") -> str:
+        attrs = m.group(1)
+        if not _HREF.search(attrs):
+            return m.group(0)
+        attrs = re.sub(r"""\s(target|rel)\s*=\s*("[^"]*"|'[^']*'|\S+)""", "", attrs, flags=re.IGNORECASE)
+        return f'<a{attrs} target="_blank" rel="noopener noreferrer">'
+
+    return _A_OPEN.sub(_fix, html)

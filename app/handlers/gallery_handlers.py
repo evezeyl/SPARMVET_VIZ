@@ -36,8 +36,8 @@ from shiny import reactive, render, ui
 from app.modules.plot_error_figure import readable_error
 from app.modules.gallery_examples import example_sample
 from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES, GalleryListing,
-                                         external_links_new_tab, matching_examples, read_listing)
-from app.shared.safe_markdown import plain_markdown_html
+                                         matching_examples, read_listing)
+from app.shared.safe_markdown import external_links_new_tab, plain_markdown_html
 from utils.strict_yaml import load_no_shortcuts
 from app.shared.recipe_text_view import recipe_text_ui
 from viz_gallery.taxonomy import display_axes

@@ -15,7 +15,7 @@ removed/renamed files.
 
 Usage:
   .venv/bin/python scripts/audit_task_drift.py
-  .venv/bin/python scripts/audit_task_drift.py --output .claude/logs/audits/audit_task_drift_2026-05-12.md
+  .venv/bin/python scripts/audit_task_drift.py --output .claude/logs/audits/audit_task_drift.md
   .venv/bin/python scripts/audit_task_drift.py --project-root /path/to/project --output report.md
 """
 import argparse

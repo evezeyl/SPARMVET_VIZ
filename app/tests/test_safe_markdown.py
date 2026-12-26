@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from shiny import ui
 
-from app.modules.gallery_listing import external_links_new_tab
+from app.shared.safe_markdown import external_links_new_tab
 from app.shared.safe_markdown import plain_markdown, plain_markdown_html
 from app.src.render.pipeline_error_renderers import render_audit_panel_row, render_blueprint_inline, render_data_import_panel, render_plot_overlay
 

@@ -160,7 +160,7 @@ What BLUEPRINT needs from HOME's build: reading a source table as HOME reads it 
   session.yaml          the session card: id, name, created, recipe id, where it was imported from (path and SHA-256), session format 1, spec format_version
   recipe/<id>.yaml      the recipe file
   recipe/<id>/...       its included fragments, at the same relative paths as the original
-  recipe/<id>_readme.md the guide of the recipe, when the imported recipe has one (D-1634); BLUEPRINT does not show it, edit it or ask for it (D-1656, D-1657)
+  recipe/<id>_readme.md the guide of the recipe, when the imported recipe has one (D-1634); the tab Guide shows it for reading only (section 8.5); BLUEPRINT does not edit it or ask for it (D-1656, D-1657)
   recipe/<id>.data.yaml the example-data file of the draft (D-1022), paths relative to the session folder
   recipe/data/          copies of the data files (uploads, or the files of an imported example-data file); paths start at the recipe's folder and the export carries `data/` (D-1148)
   journal/              the edit journal (one line per change) and the earlier texts of the changed files (by SHA-256)
@@ -666,7 +666,7 @@ What these tests do not catch: a key copied by the person into a recipe comment 
 |   Tables             |    o Quality --/  \                             | Built from here:        |
 |    Summary           |                    o plot                       |  1 table, 2 plots       |
 |     Fields           |    [action bar of the chosen node]              | Steps:                  |
-|     Tier 1  (!)      |  [Table] [Plot] [Recipe text] [Claude]          |  1 polars_with_columns  |
+|     Tier 1  (!)      |  [Table] [Plot] [Recipe text] [Guide] [Claude]  |  1 polars_with_columns  |
 |     Tier 2 (empty)   |  Table Summary, after step 2 of 3 (tier 1)      |  2 modif_filter         |
 |   Joins              |  412 rows -> 380 rows at step 2                 |  3 modif_filter  (!)    |
 |   Groups and plots   |  +------------------------------------------+   | [+ Add a step here]     |
@@ -721,11 +721,22 @@ Tests: for every action and component the help resolves (no "No description prov
 
 ### 8.4 "Where is it used?" and "These texts still say ..." (built; words, colours and the limit of 6 are PROVISIONAL)
 
-Both lists are in the right panel, above and below the form of the part. They inform: nothing is refused and no file of the recipe or of the guide is written. HOME reads neither. Code: `utils/recipe_uses.py`, `utils/old_words.py`, `app/blueprint/used_lists.py` and `used_panel.py`.
+Both lists are in the right panel, above and below the form of the part. They inform: nothing is refused and no file of the recipe or of the guide is written. HOME reads neither list. Code: `utils/recipe_uses.py`, `utils/old_words.py`, `app/blueprint/used_lists.py` and `used_panel.py`.
 
 - **Used in.** For a table or step: "Used in N places": the places that read it and the figures built from it. For a column: one line per use, headed "N uses in M places", each line opening its place; "Made in ..." names the step that makes the column and is not counted. A step that summarises the whole table (the registry's aggregation actions that ask for no column) and a formula that takes columns without naming them (a type, a position, a selector) are listed as taking every column. What cannot be followed is said, and the head then says there may be more.
-- **Texts that may be old.** After a change, the texts of the recipe and the sentences of the guide that say a value the recipe has less often than before, or that stands elsewhere now (a number is judged per place and per argument, so swapped limits are found). "Open" goes to the place; "This is right" is kept in the session, outside the recipe. A guide sentence says its heading and line number (BLUEPRINT shows no guide, so there is no link). Six or more guide sentences for one word are closed under one line with their number. A recipe that does not read says that the list cannot be made.
+- **Texts that may be old.** After a change, the texts of the recipe and the sentences of the guide that say a value the recipe has less often than before, or that stands elsewhere now (a number is judged per place and per argument, so swapped limits are found). "Open" goes to the place; "This is right" is kept in the session, outside the recipe. A guide sentence says its heading and line number; its "Open" shows the tab Guide at that sentence (8.5). Six or more guide sentences for one word are closed under one line with their number. A recipe that does not read says that the list cannot be made.
 - **Earlier states** are read once and kept in the session folder `read-states` (not exported; a copy that only saves time).
+
+### 8.5 The tab Guide (item 634; words and layout PROVISIONAL)
+
+For reading only. It is there only with BLUEPRINT; the button "?Recipe guide" beside "?Recipe" and the "Open" of a guide sentence (8.4) lead to it.
+
+- **The same page as HOME.** The notices about the guide, the author's text and the places and steps read from the recipe are drawn by one component, `app/shared/guide_page.py`, with HOME's safety rules for text of others. So the recipe maker reads what a user of the recipe reads.
+- **Which file.** The guide beside the draft's recipe file, found by `utils.recipe_guide.find_guide`; the tab names it by its file name only (from `guide_name`). It is written outside the app.
+- **The draft holds a copy**, made at the import (6.3). A change to the original file later is not in the draft, and there is no way to bring a guide into an open draft: import the recipe again. The tab says both.
+- **At a sentence.** The part of the text written on that line (paragraph, list item, table row, heading, block of code) has a frame, the old word is bold and underlined, the line and the sentence are said above, and the page scrolls there once for each click. The sentence is looked up in the list as it is now: after an edit that removes it from the list, nothing is framed and the tab says so.
+- **In view.** The tabs lie below the map, so what opens one brings it into view: "?Recipe", "?Recipe guide" and the map's "Show in the recipe text" scroll to the tab bar once the tab is drawn (`app/blueprint/into_view.py`, one way for all; an "Open" of a sentence scrolls to the sentence). A tab opened below the fold shows the draft as it is now: the outputs in the tabs have a box of their own (`config/ui/theme.css`), without which the browser side of Shiny does not notice that they are shown.
+- **Code:** `app/blueprint/guide_tab.py`. Tests: `app/tests/test_blueprint_guide_tab.py`, `test_blueprint_guide_tab_browser.py`.
 
 ---
 

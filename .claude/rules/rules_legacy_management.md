@@ -1,7 +1,7 @@
 ---
 trigger: always_on
 deps:
-  provides: [rule:legacy_management, rule:deprecation_markers, rule:archive_of_superseded_content]
+  provides: [rule:legacy_management, rule:deprecation_markers, rule:removal_of_replaced_wording]
   documents: []
   consumed_by: [.claude/rules/workspace_standard.md]
 ---
@@ -9,11 +9,11 @@ deps:
 # Legacy & Deprecation Management (rules_legacy_management.md)
 
 **Authority:** @dasharch
-**Status:** ACTIVE — enforced immediately (2026-05-20); the Historical state was replaced by the archive on 2026-11-29 (D-0769, D-0770).
+**Status:** ACTIVE — enforced immediately (2026-05-20); replaced wording is deleted and git history is the only archive (D-2001).
 
 **The core principle:** History is valuable. Confusion is not. Content that is no longer active does not stay
-among the live rules: it is either marked as deprecated (still in the code, scheduled for removal) or moved to
-the archive `.claude/outdated/`, so that no agent or author mistakes old practice for current practice (D-0769, D-0770).
+in the repository: it is either marked as deprecated (still in the code, scheduled for removal) or deleted
+(git history keeps it), so that no agent or author mistakes old practice for current practice (D-2001).
 
 **The quality standard:** This project promotes clarity, maintainability, and clean feature
 development above all else. Fuzzy shortcuts and half-finished deprecations are explicitly
@@ -22,7 +22,7 @@ The rule is: **do it properly or do not do it at all.**
 
 - One authoritative way to do each thing — not two with one "for backwards compat".
 - Every deprecated item has a removal task. No orphaned deprecations.
-- Every removed item has a clear tombstone. No silent disappearances.
+- No silent disappearances: the commit that removes something says what replaces it. A tombstone notice (section 2c) is written as well only when what was removed can still be met in a recipe, a script or a setting that somebody has; replaced wording gets none.
 - A section number of a rule file is never reused or renumbered, because code, tests and the ledger name it.
 - A rule text that describes something that no longer exists is removed, or rewritten where part of it still applies, because an agent that follows a rule about removed code builds the wrong thing. Agents check this themselves against the code and bring the owner only what is ambiguous (D-1892).
 - Compatibility shims that have no removal plan are tech debt in disguise — name them and schedule them.
@@ -38,11 +38,11 @@ If the state is not obvious from context, it must be declared explicitly.
 |---|---|---|---|---|
 | **Active** | Yes | Yes | Yes | None — unmarked = active |
 | **Deprecated** | Yes | No (warns) | Yes, until task ships | `> DEPRECATED` banner + task ID |
-| **Archived** | No | No | In `.claude/outdated/`, recoverable through git | Moved there with a first line that says what replaced it (section 2b) |
+| **Replaced** | No | No | In git history only | None: it is deleted (section 2b) |
 | **Tombstone** | No | No | Temporarily, one week after its date (D-1038) | `> REMOVED` banner + expiry date |
 
 **Unmarked = Active.** If content has no marker, agents treat it as current and enforced.
-This means every deprecated or tombstoned item MUST carry its marker, and every item that is not active any more MUST be moved to the archive — no exceptions.
+This means every deprecated or tombstoned item MUST carry its marker, and every item that is not active any more MUST be deleted — no exceptions.
 
 ---
 
@@ -86,21 +86,25 @@ A deprecation with no removal task is **forbidden** — it becomes invisible deb
 
 ---
 
-### 2b. Archived (replaces the Historical state, D-0769, D-0770)
+### 2b. Replaced wording is deleted (D-2001)
 
-When a decision overwrites a rule, the **new rule is written where the old one was** and the **old wording is moved to the archive** `.claude/outdated/`
-(recoverable through git too), so that old rules do not interfere with the work. The archive is never read as current information
-(`.claude/outdated/README.md`).
+Problem: kept copies of old wording were read as current, and they grew without end. It protects: one source of
+truth, and a repository a person can read.
 
-- **Rule, knowledge, design and documentation files:** write the new text in place. Move the old wording of the changed sections to `.claude/outdated/`
-  (the mirror of the old path, or `.claude/outdated/rules/<file>_<subject>_<date>.md`, one file per source file and date). Its first line says what replaced it
-  (the decision, the date, the live file). No `> HISTORICAL` banner is left in the live file.
+When a decision overwrites a rule, write the **new rule where the old one was** and delete the old text. Git history
+is the only archive; there is no archive folder.
+The old folder of old wording, `.claude/outdated/`, was deleted in commit `407199bec`; read a file of it with
+`git show 1582817ac:.claude/outdated/<path>`.
+
+- **Rule, knowledge, design and documentation files:** write the new text in place. No `> HISTORICAL` banner and no
+  copy of the old wording is left. A commit that removes a whole file or section names what it removes and what
+  replaces it (D-1794).
 - **The ADR log** (`architecture_decisions.md`) is a record of decisions, not a rule file: an entry stays where it is and is marked
   `Superseded by ADR-N` on the entry and on the points that changed. The new decision is a new ADR.
 - **Code, YAML and scripts:** nothing is kept in the file; git history is the archive.
 - **Propagate** (D-0769): when a rule is overwritten, search for what still says the old thing (code comments, other rules, scripts, tests, documents) and fix
   or report each one, so that contradictions are found and clarified.
-- Archived content is never copied back into new work.
+- Removed content is never copied back into new work.
 
 ---
 
@@ -121,19 +125,19 @@ encounter old data analysis recipes, scripts, or specs that reference the remove
 gives that date ("Tombstone expires: <date one week after>"). This holds while development is active:
 everything is in git and can be recovered. It will change when development is less active; after the
 planned refactoring (demo condition lifted, D-1293), all old notices are deleted. Tombstones are not permanent
-documentation — that role belongs to the ADR log and the archive. No per-tombstone task is added: the
+documentation — that role belongs to the ADR log and git history. No per-tombstone task is added: the
 weekly sweep `TOMBSTONE-SWEEP-WEEKLY` in `tasks.md` deletes the expired notices.
 
 ---
 
 ## 3. Where Each State Appears
 
-| Location | Active | Deprecated | Archived (old wording) | Tombstone |
+| Location | Active | Deprecated | Replaced wording | Tombstone |
 |---|---|---|---|---|
-| `.claude/rules/*.md` | Yes | Yes (banner) | No — moved to `.claude/outdated/` | Yes (banner + expiry) |
+| `.claude/rules/*.md` | Yes | Yes (banner) | No — deleted | Yes (banner + expiry) |
 | `.claude/knowledge/architecture_decisions.md` | ADR context | ADR notes | No — the entry stays, marked `Superseded by ADR-N` | Rare |
-| `.claude/knowledge/*.md` | Yes | Yes (banner) | No — moved to `.claude/outdated/` | Yes (banner + expiry) |
-| `docs/appendix/*.yaml` | Yes | Yes (comment) | No — moved to `.claude/outdated/docs/` | Yes (comment + expiry) |
+| `.claude/knowledge/*.md` | Yes | Yes (banner) | No — deleted | Yes (banner + expiry) |
+| `docs/appendix/*.yaml` | Yes | Yes (comment) | No — deleted | Yes (comment + expiry) |
 | `libs/**/*.py` | Yes | Yes (comment + warning) | No — delete, git history | No — delete |
 | `config/data_analysis_recipes/**/*.yaml` | Yes | No — migrate or delete | No — delete, git history | No — delete |
 | `assets/scripts/*.py` | Yes | Yes (comment) | No — delete, git history | No — delete |
@@ -244,7 +248,7 @@ the migration tool. No silent failures — the error must be actionable.
 Run this checklist across every location that referenced the deprecated item:
 
 - [ ] All `.claude/rules/*.md` files — no authoring examples, no active instructions
-- [ ] All `.claude/knowledge/*.md` files — old wording moved to `.claude/outdated/`
+- [ ] All `.claude/knowledge/*.md` files — old wording deleted
 - [ ] All `docs/appendix/*.yaml` and `docs/appendix/*.qmd` files — canonical examples only
 - [ ] All `docs/**/*.qmd` user documentation — no deprecated patterns in tutorials
 - [ ] All `libs/*/README.md` files — function/class names up to date
@@ -255,7 +259,7 @@ Run this checklist across every location that referenced the deprecated item:
 
 If the deprecation represents a significant architectural decision:
 - Add or update an ADR entry confirming the removal is complete
-- Update the DEPRECATED marker in the relevant rule file to a REMOVED marker, and move any old wording of the rule to `.claude/outdated/` (section 2b)
+- Update the DEPRECATED marker in the relevant rule file to a REMOVED marker, and delete the old wording of the rule (section 2b)
 - Convert the tombstone text: explain what was removed and where to find the replacement
 
 ---
@@ -272,3 +276,21 @@ blocking — they are tracked as the audit routine surfaces them. Priority order
 
 When an audit surfaces a violation during any session, fix it immediately (it is a small
 change) rather than scheduling it. Do not let violations accumulate.
+
+---
+
+## 8. Files do not pile up (D-2004)
+
+Problem: reports, studies and reference files were added and never removed, and a reader could not tell which were
+current. It protects: the repository holds what is current, and every stored file has a reason to be there.
+
+- **A report of an agent** stays in the scratch folder (`tmpAI/reports/`); it is not committed.
+- **A study ends in a design page.** While it is ongoing it lives in `.claude/design/studies/`, a subfolder per study
+  (D-0421). That a decision rests on it is no reason to keep it. First write there what was used from the study, with the reasons and the evidence
+  of the choices; then check that the page is complete and right; only then remove the study, in a commit that names it.
+- **A stored report or reference file has an owner and an end:** a script or a test that reads it, and the moment at
+  which it is removed. A file with neither is not stored.
+- **A check keeps one report,** on the computer, not in git (`.claude/workflows/audits.md`).
+
+The hygiene check reports a tracked file in a folder that is never committed, and a second file named `CLAUDE.md`
+(Claude Code reads such a file as instructions for its folder).

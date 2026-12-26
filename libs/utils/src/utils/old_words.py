@@ -13,7 +13,7 @@ Pure: resolved recipes (dictionaries) and the guide's text in, plain records out
 
 # @deps
 # provides: class:Finding, function:old_words, function:recipe_mark, function:place_of
-# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family)
+# consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/component_names.py (is_family), libs/utils/src/utils/word_spans.py
 # consumed_by: app/blueprint/used_lists.py, libs/utils/tests/test_old_words.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
@@ -31,6 +31,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 from utils import recipe_tiers
 from utils.component_names import is_family
+from utils.word_spans import word_spans
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
 NUMBER, WORD = "number", "word"
@@ -352,7 +353,7 @@ def _sentences(text: str) -> Iterable[str]:
 
 def _guide_sentences(guide: str) -> Iterable[Tuple[int, str, str]]:
     heading = ""
-    for number, line in enumerate(guide.split("\n"), start=1):
+    for number, line in enumerate(re.split(r"\r\n|\r|\n", guide), start=1):      # the line ends the page's reader knows, so that a line number means the same there
         bare = line.strip()
         if bare.startswith("#"):
             heading = bare.lstrip("#").strip()
@@ -361,14 +362,10 @@ def _guide_sentences(guide: str) -> Iterable[Tuple[int, str, str]]:
 
 
 def _says(sentence: str, word: str, present: Set[str]) -> bool:
-    """True when the sentence says `word` as a whole word (a number: as a whole number), outside a longer name the recipe still has."""
+    """True when the sentence says `word` (`word_spans`), a number not as the number of a tier, step or figure, a name outside a longer name the recipe still has."""
+    spans = word_spans(sentence, word)
     if re.fullmatch(r"-?\d+(\.\d+)?", word):
-        tail = "" if "." in word else r"(?:\.0+)?"
-        pattern = rf"(?<![\w.]){re.escape(word)}{tail}(?!\w|[.,]\d)"
-        spans = [m for m in re.finditer(pattern, sentence)
-                 if not re.search(r"\b(tier|step|steps|figure|section|version)\s+$", sentence[:m.start()], re.IGNORECASE)]
-        return bool(spans)
-    spans = [m.span() for m in re.finditer(rf"(?<!\w){re.escape(word)}(?!\w)", sentence, re.IGNORECASE)]
+        return any(not re.search(r"\b(tier|step|steps|figure|section|version)\s+$", sentence[:start], re.IGNORECASE) for start, _ in spans)
     if not spans:
         return False
     longer = [m.span() for name in present if len(name) > len(word) and word.casefold() in name.casefold()

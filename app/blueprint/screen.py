@@ -14,7 +14,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
@@ -37,7 +37,7 @@ from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
-from app.blueprint import used_lists, used_panel, words
+from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_text import LIST_HELP, Control
 from app.shared.recipe_text_view import recipe_text_ui
@@ -84,8 +84,9 @@ def _work_layout(helper=None):
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
+            ui.nav_panel(words.GUIDE_TAB, ui.output_ui("guide_body")),
             *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
-            id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
+            id="centre_tab"), ui.output_ui("home_view"), ui.output_ui(into_view.OUTPUT), class_="spv-bp-centre"),
         ui.div(ui.div(ui.span("This part", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                 onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-right-folded');"),
                       class_="spv-bp-panelhead"), ui.output_ui("old_texts_box"), ui.output_ui("shared_view"), ui.output_ui("right_view"), ui.output_ui("used_box"), class_="spv-bp-right"),
@@ -261,8 +262,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                    ui.input_action_button("export_home_open", "Export for HOME", class_="spv-bp-btn"),
                    ui.input_action_button("export_session_open", "Export session", class_="spv-bp-btn"),
                    class_="spv-bp-row"),
-            # items 638, 639: the line of the recipe in use. "?Recipe" opens the tab "Recipe text"; the guide of a draft has no view yet (item 634: its tab brings "?Recipe guide" here)
-            ui.div(ui.input_action_button("show_recipe", "?Recipe", class_="spv-bp-btn", title="Read the recipe of this draft (the tab Recipe text)"), class_="spv-bp-row"),
+            # items 638, 639: the line of the recipe in use. "?Recipe" opens the tab "Recipe text", "?Recipe guide" the tab "Guide"
+            ui.div(ui.input_action_button("show_recipe", "?Recipe", class_="spv-bp-btn", title="Read the recipe of this draft (the tab Recipe text)"),
+                   ui.input_action_button("show_guide", "?Recipe guide", class_="spv-bp-btn", title="Read the guide of this draft's recipe (the tab Guide)"), class_="spv-bp-row"),
             ui.div(ui.span(m.check_sentence(), class_="spv-bp-check", id=ns("check_line")),
                    ui.input_action_button("see_why", "See why", class_="spv-bp-btn"), class_="spv-bp-row"),
             class_="spv-bp-bar")
@@ -882,7 +884,20 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         say("")
         changed()
 
-    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op)
+    bring = into_view.mount(input, output, session)      # the tabs lie below the map: what opens one brings it into view
+
+    def show_text_tab() -> None:
+        bring(f"#{ns('text_body')} :is(pre, textarea)")
+
+    map_asked: reactive.Value[int] = reactive.Value(0)      # a press of the map's "Show in the recipe text": the list is drawn again with the file it asks for
+
+    def show_map_text() -> None:
+        with reactive.isolate():
+            count = map_asked.get()
+        map_asked.set(count + 1)
+        show_text_tab()
+
+    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted, place_act=open_place_op, text_opened=show_map_text)
 
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
@@ -1028,6 +1043,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.show_recipe)
     def _show_recipe():
         ui.update_navs("centre_tab", selected="Recipe text")
+        show_text_tab()
+
+
+    @reactive.effect
+    @reactive.event(input.text_file)
+    def _keep_text_file():
+        text_wanted.set(input.text_file())
 
     @render.ui
     def text_files():
@@ -1036,7 +1058,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None:
             return ui.div()
         names = [n for n, _ in m.files()]
-        wanted = text_wanted.get()
+        map_asked.get()
+        with reactive.isolate():      # the user's own choice of a file is kept, and is no reason to draw the list again (the list would lose the focus)
+            wanted = text_wanted.get()
         return ui.input_select("text_file", "File", choices=names, selected=wanted if wanted in names else (names[0] if names else None), width="320px")
 
     @render.ui
@@ -1084,6 +1108,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         key = str(input.alert_pick())
         if m is not None and key and m.selection(key) is not None:
             pick(key)
+
+    guide_tab.mount(input, output, session, current=current, rev=rev, bring=bring)      # the tab "Guide" and the ways to it (item 634)
 
     # ------------------------------------------------------------------ the right panel: the form of the part chosen
     @render.ui

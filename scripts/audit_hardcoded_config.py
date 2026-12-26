@@ -27,7 +27,7 @@ tests/, tmpAI/, tmp/, config/ (deployments are allowed to have relative paths).
 
 Usage:
   .venv/bin/python scripts/audit_hardcoded_config.py
-  .venv/bin/python scripts/audit_hardcoded_config.py --output .claude/logs/audits/audit_hardcoded_2026-05-09.md
+  .venv/bin/python scripts/audit_hardcoded_config.py --output .claude/logs/audits/audit_hardcoded_config.md
   .venv/bin/python scripts/audit_hardcoded_config.py --project-root /path/to/project --output report.md
 """
 import argparse

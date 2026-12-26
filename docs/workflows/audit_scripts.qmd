@@ -13,18 +13,17 @@ All scripts follow the same interface: `--project-root` (auto-detected) and `--o
 ## Quick Start — Run All Audits
 
 ```bash
-DATE=$(date +%Y-%m-%d)
-.venv/bin/python scripts/audit_cross_lib.py          --output .claude/logs/audits/audit_cross_lib_${DATE}.md
-.venv/bin/python scripts/audit_deps_verify.py        --output .claude/logs/audits/audit_deps_${DATE}.md
-PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check_${DATE}.md
-.venv/bin/python scripts/audit_task_drift.py         --output .claude/logs/audits/audit_task_drift_${DATE}.md
-.venv/bin/python scripts/audit_app_features_flags.py     --output .claude/logs/audits/audit_templates_${DATE}.md
-.venv/bin/python scripts/audit_docs_sync.py          --output .claude/logs/audits/audit_docs_sync_${DATE}.md
+.venv/bin/python scripts/audit_cross_lib.py          --output .claude/logs/audits/audit_cross_lib.md
+.venv/bin/python scripts/audit_deps_verify.py        --output .claude/logs/audits/audit_deps.md
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check.md
+.venv/bin/python scripts/audit_task_drift.py         --output .claude/logs/audits/audit_task_drift.md
+.venv/bin/python scripts/audit_app_features_flags.py     --output .claude/logs/audits/audit_templates_weekly.md
+.venv/bin/python scripts/audit_docs_sync.py          --output .claude/logs/audits/audit_docs_sync.md
 # On-demand only (slow — runs full test suite):
-.venv/bin/python scripts/audit_package_deps.py       --output .claude/logs/audits/audit_package_deps_${DATE}.md
+.venv/bin/python scripts/audit_package_deps.py       --output .claude/logs/audits/audit_package_deps.md
 ```
 
-Reports are written to `.claude/logs/audits/` (append-only audit log). To print to stdout without writing a file, omit `--output`.
+Reports are written to `.claude/logs/audits/`. They are not in git: each check keeps one report on your computer, replaced at its next run, so that an old result is not read as the state of today. To print to stdout without writing a file, omit `--output`.
 
 ---
 
@@ -36,7 +35,7 @@ Detects peer-to-peer imports between domain libraries in `libs/` using Python AS
 
 ```bash
 .venv/bin/python scripts/audit_cross_lib.py
-.venv/bin/python scripts/audit_cross_lib.py --output .claude/logs/audits/audit_cross_lib_2026-05-12.md
+.venv/bin/python scripts/audit_cross_lib.py --output .claude/logs/audits/audit_cross_lib.md
 ```
 
 **What it checks:**
@@ -81,7 +80,7 @@ A file is "load-bearing" if it:
 
 ```bash
 .venv/bin/python scripts/audit_deps_verify.py
-.venv/bin/python scripts/audit_deps_verify.py --output .claude/logs/audits/audit_deps_2026-05-12.md
+.venv/bin/python scripts/audit_deps_verify.py --output .claude/logs/audits/audit_deps.md
 ```
 
 Files in `tests/`, `tmp/`, `tmpAI/`, and `__pycache__` are excluded.
@@ -113,7 +112,7 @@ PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --recipe testing/rec
 
 # Write the report
 PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py \
-    --output .claude/logs/audits/audit_recipe_check_2026-12-11.md
+    --output .claude/logs/audits/audit_recipe_check.md
 ```
 
 **Exit codes:** `0` when every recipe passes, `1` when at least one check fails.
@@ -130,7 +129,7 @@ Scans open tasks in `.claude/tasks/tasks.md` for backtick-quoted file path refer
 
 ```bash
 .venv/bin/python scripts/audit_task_drift.py
-.venv/bin/python scripts/audit_task_drift.py --output .claude/logs/audits/audit_task_drift_2026-05-12.md
+.venv/bin/python scripts/audit_task_drift.py --output .claude/logs/audits/audit_task_drift.md
 ```
 
 Only open tasks (`- [ ]` lines) are scanned. Paths starting with `libs/`, `app/`, `config/`, `scripts/`, `docs/`, `.claude/` are checked; data files (`.tsv`, `.csv`, `.parquet`) and placeholder patterns (`YYYY-MM-DD`, `<name>`) are ignored.
@@ -150,7 +149,7 @@ Runs `AppFeaturesValidator` and `SidebarValidator` in `--strict` mode (warnings 
 
 ```bash
 .venv/bin/python scripts/audit_app_features_flags.py
-.venv/bin/python scripts/audit_app_features_flags.py --output .claude/logs/audits/audit_templates_2026-05-12.md
+.venv/bin/python scripts/audit_app_features_flags.py --output .claude/logs/audits/audit_templates_weekly.md
 ```
 
 **What it catches:**
@@ -190,7 +189,7 @@ Verifies that human-facing documentation stays in sync with the codebase across 
 
 # Write report
 .venv/bin/python scripts/audit_docs_sync.py \
-    --output .claude/logs/audits/audit_docs_sync_2026-05-12.md
+    --output .claude/logs/audits/audit_docs_sync.md
 ```
 
 **When to run:** After significant refactors, before a release, or after a period of inactivity. Not suited to weekly automation because it takes longer and requires human judgment to fix — the violations need context that an automated agent may not have.
@@ -219,7 +218,7 @@ Checks the installed package ecosystem for outdated packages, conflicts, and par
 ```bash
 .venv/bin/python scripts/audit_package_deps.py
 .venv/bin/python scripts/audit_package_deps.py \
-    --output .claude/logs/audits/audit_package_deps_2026-05-12.md
+    --output .claude/logs/audits/audit_package_deps.md
 ```
 
 **Update categories:**
@@ -266,7 +265,7 @@ If you are adding a new domain library, wrangling action, data analysis recipe, 
 
 1. Place the script in `scripts/audit_<name>.py`.
 2. Follow the pattern: `argparse` CLI with `--project-root` (auto-detect) and `--output` (optional), exit `0` / `1`.
-3. Write the report to `.claude/logs/audits/audit_<name>_YYYY-MM-DD.md`.
+3. Write the report to `.claude/logs/audits/audit_<name>.md`.
 4. Add a test that plants a fault and sees it found, and a line in `scripts/run_audits.sh`.
 5. Update the "Quick Start" block at the top of this page.
 
