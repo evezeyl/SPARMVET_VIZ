@@ -11,7 +11,7 @@ the reason (`Unplaced`) and the caller writes the parsed recipe as before, and s
 
 # @deps
 # provides: class:Unplaced, function:one_text, function:comment_spans
-# consumes: libs/utils/src/utils/recipe_loader.py (load_recipe, _walk), libs/utils/src/utils/strict_yaml.py (_StrictLoader), libs/utils/src/utils/recipe_edit.py (same_recipe)
+# consumes: libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/strict_yaml.py (_StrictLoader), libs/utils/src/utils/recipe_edit.py (same_recipe)
 # consumed_by: app/modules/recipe_copy.py, app/shared/recipe_text_view.py, libs/utils/tests/test_recipe_flat_text.py
 # doc: .claude/design/session_workspace.md (W2), .claude/knowledge/decision_ledger.md (D-0975, D-0977, D-0979, D-1034)
 # @end_deps
@@ -25,7 +25,7 @@ from typing import List, Optional, Tuple, Union
 import yaml
 
 from utils.recipe_edit import same_recipe
-from utils.recipe_loader import _walk, load_recipe
+from utils.recipe_loader import load_recipe
 from utils.strict_yaml import _StrictLoader
 
 MAX_DEPTH = 20      # an include inside an include; the loader reads them, so this only stops a fault of this module
@@ -105,8 +105,11 @@ def one_text(path: Union[str, Path], recipe: Optional[dict] = None) -> str:
         recipe, _problems = load_recipe(path)
     try:
         text = _inlined(_read(str(path)), path.parent, 0)
-        read = _walk(yaml.load(text, Loader=_StrictLoader), "", [])
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        # read as the app reads the kept copy, with nothing repaired: an unquoted `on:` is the key True there, so such files are refused here (the copy written from the parsed recipe quotes it)
+        read = yaml.load(text, Loader=_StrictLoader)
+    except OSError as error:      # never `str(error)`: it holds a folder of this computer, and the reason is shown on screen and kept in the session
+        raise Unplaced(f"a file cannot be read ({error.strerror}: {Path(str(error.filename)).name})") from error
+    except (UnicodeDecodeError, yaml.YAMLError) as error:
         raise Unplaced(f"the files cannot be written as one text ({' '.join(str(error).split())[:200]})") from error
     if recipe is None or not same_recipe(read, recipe):
         raise Unplaced("the files written as one text would not read as the same recipe")

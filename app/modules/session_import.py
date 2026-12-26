@@ -42,7 +42,7 @@ from app.modules.import_switch import NO_SESSION_PANEL, WHERE_NO_SESSION_PANEL
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure, is_write_cause
 from app.modules.session_part import SESSION_PART_DIR
-from app.modules.recipe_copy import FlatCopy, copy_check_refusal, copy_file_name
+from app.modules.recipe_copy import FlatCopy, content_matches, copy_check_refusal, copy_file_name
 from app.modules.session_manager import (
     LegacySessionError, SessionIdExists, SessionsNotWritable, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister,
     check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, KEY_CHARS, mark_as_imported_copy,
@@ -382,6 +382,9 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                     for refusal in (_original_refusal(judged), _audit_profile_refusal(judged), _gate_refusal(judged)):
                         if refusal:
                             raise SessionImportRefused(refusal)
+                    # item 667: the file hash (above) and the hash of what the recipe says are two; a record whose second one is wrong would be refused only at Restore
+                    if not content_matches(FlatCopy(str(zipped.get("data_analysis_recipe_id") or ""), copy_text), zipped.get("recipe_copy") or {}):
+                        raise SessionImportRefused(f"{_REFUSED}: its copy of {copy['name']} is not the recipe its record names.")
         # row 8: every save was made on this recipe copy and on the data of the register
         copy_sha = FlatCopy(str(zipped.get("data_analysis_recipe_id") or ""), copy_text).sha256 if copy_text is not None else ""
         for name, save in zip(save_names, saves):

@@ -37,7 +37,7 @@ HOSTILE = {
     "windows_line_ends": dict(r="# c\r\nid: r\r\nx: !include a.yaml\r\n", a="# d\r\nk: |\r\n  one\r\n  two\r\nz: 1\r\n"),
     "no_last_line_end": dict(r="id: r\nx: !include a.yaml\ny: 2", a="k: 1  # last"),
     "included_twice": dict(r="id: r\nx: !include a.yaml\ny: !include a.yaml\n", a="# said once, shown at both places\nk: 1\n"),
-    "unquoted_on": dict(r="id: r\nx: !include a.yaml\n", a="'on': [a]  # quoted\nk: {other: 1}\n"),
+    "quoted_on": dict(r="id: r\nx: !include a.yaml\n", a="'on': [a]  # quoted\nk: {other: 1}\n"),
     "nested_and_list": dict(r="id: r\nl:\n  - !include a.yaml\n  - key: !include b.yaml\n    next: 1\n", a="# in a list\np: !include b.yaml\nq: 2\n", b="- 1  # one\n- 2\n"),
     "flow_and_scalar_children": dict(r="id: r\nx: !include a.yaml\ny: !include b.yaml\nz: !include c.yaml\n", a="# empty tier\n{steps: []}\n", b="# only a comment\n", c="word\n"),
     "document_markers_and_bom": dict(r="﻿id: r\nx: !include a.yaml\n", a="﻿# c\n---\nk: 1\n...\n"),
@@ -67,6 +67,19 @@ def test_a_block_that_keeps_its_last_blank_lines_is_refused_or_the_same(tmp_path
         _same(path, tmp_path)
     except Unplaced:
         pass
+
+
+def test_an_unquoted_on_is_refused_because_the_kept_copy_would_read_it_as_true(tmp_path):
+    path = _files(tmp_path, r="id: r\nx: !include a.yaml\n", a="on: [a]  # unquoted\n")
+    with pytest.raises(Unplaced, match="same recipe"):
+        one_text(path)
+
+
+def test_the_reason_of_a_refusal_holds_no_folder_of_this_computer(tmp_path):
+    path = _files(tmp_path, r="id: r\nx: !include gone.yaml\n")
+    with pytest.raises(Unplaced) as told:
+        one_text(path, {"id": "r"})
+    assert "gone.yaml" in str(told.value) and str(tmp_path) not in str(told.value)
 
 
 def test_a_shortcut_is_refused_as_the_loader_refuses_it(tmp_path):

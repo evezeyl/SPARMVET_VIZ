@@ -27,7 +27,7 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/session_impo
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
+# provides: function:content_matches, function:other_text, class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
 # consumes: libs/utils/src/utils/recipe_guide.py (Guide, find_guide, read_guide, guide_name: the guide beside a template and beside its copy), app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), libs/utils/src/utils/recipe_flat_text.py (one_text: the copy with the comments, item 667), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/recipe_guide_view.py, app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/session_import.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
@@ -75,6 +75,18 @@ class SessionOtherVersion(CopyError):
 class SeveralSessions(CopyError):
     """More than one stored session holds this template on this exact set of main data, so the app does not know which copy to run (D-0999, an error state): it is one kind of
     "this session cannot run", so every caller that handles an unusable copy handles it; the message names the sessions so that the user can tell them apart."""
+
+
+def content_matches(copy: "FlatCopy", record: Mapping) -> bool:
+    """True when the copy says what its record says. A record made before item 667 holds no `file_sha256`: its `content_sha256` is the hash of the file's bytes, which the caller has compared,
+    and it is not computed again (writing the parsed recipe again does not give the same bytes for every text, for example one that holds the character U+0085)."""
+    return not record.get("file_sha256") or copy.content_sha256 == record.get("content_sha256")
+
+
+def other_text(before: "RecipeRun | None", after: "RecipeRun") -> bool:
+    """True when the view moves to a file with other bytes, comments included: what is on screen (the "?Recipe" page, the keys of the view) is then read again. Tables are keyed by
+    what the recipe says, so a difference in comments alone builds none."""
+    return before is None or before.file_sha256 != after.file_sha256
 
 
 def recipe_sha256_of(recipe_id: str, content_sha256: str) -> str:
@@ -256,7 +268,7 @@ def read_kept(session_dir: Path, record: Mapping | None) -> FlatCopy:
     except (UnicodeDecodeError, yaml.YAMLError) as exc:
         raise CopyError(f"the session's copy of its template cannot be read ({exc})") from exc
     if not isinstance(held, dict) or str(held.get("id")) != copy.recipe_id or copy.sha256 != record.get("sha256") or path.name != copy_file_name(copy.recipe_id) \
-            or copy.content_sha256 != record.get("content_sha256"):
+            or not content_matches(copy, record):
         raise CopyError("the session's copy of its template is not the recipe its record names")
     return copy
 

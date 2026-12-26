@@ -1212,11 +1212,11 @@ def define_session_server(input, output, session, *,
             _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
 
         def _switch_recipe_run() -> None:
-            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when it is another copy."""
+            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when its file is another (comments included)."""
             if orchestrator is None or not recipe_id or run is None:
                 return
             orchestrator.set_recipe_run(recipe_id, run)
-            if run_before is not None and run_before.content_sha256 == run.content_sha256:
+            if not recipe_copy.other_text(run_before, run):
                 return
             if recipe_run_version is not None:
                 recipe_run_version.set(recipe_run_version.get() + 1)

@@ -375,6 +375,7 @@ def copy_changed(data, change):
 
     def register(doc):
         doc["recipe_copy"]["content_sha256"] = flat.content_sha256
+        doc["recipe_copy"]["file_sha256"] = flat.file_sha256
         doc["recipe_copy"]["sha256"] = flat.sha256
         doc["data_analysis_recipe_sha256"] = flat.sha256
 
@@ -388,7 +389,12 @@ def copy_changed(data, change):
 
 def test_row_10_a_recipe_copy_that_holds_audit_steps_is_not_an_original(tmp_path, monkeypatch):
     _b, session_zip, *_ = made(tmp_path, monkeypatch)
-    audited = copy_changed(session_zip, lambda text: text.replace("info:", "info:\n  audit_of: tiny_original\n", 1) if "info:" in text else "info: {audit_of: tiny_original}\n" + text)
+    def mark(text):      # the copy is the author's text (item 667): the key is put in as data, not by a change of its letters
+        doc = yaml.safe_load(text)
+        doc.setdefault("info", {})["audit_of"] = "tiny_original"
+        return yaml.safe_dump(doc, sort_keys=False)
+
+    audited = copy_changed(session_zip, mark)
     assert_refused(empty_app(tmp_path), audited, "holds audit steps written into it", "kept apart, in audits/")
 
 
@@ -688,3 +694,10 @@ def test_an_edit_of_the_audit_steps_in_a_save_is_never_applied(tmp_path, monkeyp
     for kind, data in (("bundle", bundle), ("session", session_zip)):
         assert_refused(empty_app(tmp_path, kind), edit_json(data, "/audits/" + save_name(data), lambda d: d.update(plot_overrides={"p": {"random_state": 9}})), "do not match their recorded checksum")
         assert audit_steps_hash([], {"p": {"random_state": 9}}) != audit_steps_hash([], {})
+
+
+def test_a_recipe_record_that_names_another_content_than_the_copy_says_is_refused(tmp_path, monkeypatch):
+    """Item 667: the file hash and the hash of what the recipe says are two; the import judges both, as the read of a kept copy does."""
+    _b, session_zip, *_ = made(tmp_path, monkeypatch)
+    other = edit_json(session_zip, "session.json", lambda d: d["recipe_copy"].update(content_sha256="0" * 64))
+    assert_refused(empty_app(tmp_path), other, "not the recipe its record names")

@@ -2626,7 +2626,7 @@ def define_server(input, output, session, *,
             orchestrator.set_recipe_run(recipe_id, None)
             return None
         orchestrator.set_recipe_run(recipe_id, new_run)
-        if run is None or run.content_sha256 != new_run.content_sha256:
+        if _rc.other_text(run, new_run):
             with reactive.isolate():
                 if recipe_run_version is not None:
                     recipe_run_version.set(recipe_run_version.get() + 1)
