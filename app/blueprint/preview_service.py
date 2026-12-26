@@ -14,7 +14,7 @@ and `tier3_frames`, `draw_plot`, and the failure explanations `explain_*_failure
 the order HOME builds in (a source table, or the tables of `from:` then the join; then tier 2; then tier 3) and a prefix of the steps of a tier, the way the failure
 explanations already run one. `app/tests/test_blueprint_preview_service.py` compares the tables with HOME's build on the same files.
 
-ITS OWN FOLDER (D-1144; the trial-folder pattern of `app/modules/audit_trial.py`). The full table of a tier is stored in `<session>/preview/` with the names of
+ITS OWN FOLDER (D-1144; the trial-folder pattern of `app/modules/steps_effect.py`). The full table of a tier is stored in `<session>/preview/` with the names of
 `tier1_path_for`, `tier2_path_for`, `tier3_path_for` and the keys of `utils.table_keys` (the key in the footer, served again only under the same key, ADR-089,
 ADR-101), so a tier 2 or a plot reads the stored tier 1 and does not build it again. The folder is refused when it does not lie inside the session's own folder
 (a link could point it at HOME's folders); it is emptied when the service starts and when the recipe's files or the data change (the file-set hash of the recipe

@@ -71,7 +71,7 @@ NOT_COUNTED_WHY = {
 def figure_audit_line(plot_id: str, kinds: Sequence[str], seed_pins: int, every: Optional[Sequence[FigureFacts]], entity: EntityWords) -> Optional[str]:
     """How many audit steps change the figure `plot_id` and what they take away: numbers only, never an id (item 650). None when no step changes it.
     `kinds`: the kind (`node_type`) of each step at a place the figure is built from, one for each place written; `seed_pins`: its Reshuffle steps; `every`: the facts of
-    `audit_trial.figures_and_every` for the steps in force against the recipe, None when they could not be computed."""
+    `steps_effect.figures_and_every` for the steps in force against the recipe, None when they could not be computed."""
     steps = len(kinds) + seed_pins
     if not steps:
         return None

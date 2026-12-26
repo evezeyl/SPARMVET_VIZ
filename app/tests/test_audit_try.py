@@ -15,7 +15,8 @@ import pytest
 
 from app.modules.audit_place_view import STATE_WORDS, TRIAL
 from app.modules.audit_places import nodes_signature
-from app.modules.audit_trial import PlaceTrial, TRIAL_FOLDER
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import TRIAL_FOLDER
 from app.modules.audit_try import (KIND_DROP, TrialRecord, trial_has_state, NOT_CHANGED, NOTHING_SHOWN, TRIAL_WORDS, band_trial_line, compare_left_label, compare_right_label, drop_condition_lines,
                                    drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model, rows_signature, tried_drop_nodes, tried_nodes, trial_places, world_of)
 from app.modules.audit_view import PlaceAudit

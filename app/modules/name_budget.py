@@ -43,7 +43,7 @@ from utils.recipe_tiers import named_place_index, place_kind, place_steps, plot_
 
 _USER = Path("/U")                      # a user data folder of no length: the paths are measured after it (as `app/tests/test_runtime_paths.py` does)
 _EXPORT_ADDS = len(ERROR_FILE_SUFFIX)    # what the export adds around a plot id in its longest file name
-_TRIAL_TOKEN = "0" * 12                 # `audit_trial/<12 hex>/` (audit_trial.new_token)
+_TRIAL_TOKEN = "0" * 12                 # `audit_trial/<12 hex>/` (steps_effect.new_token)
 
 
 def _after_user(path: Path) -> str:

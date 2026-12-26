@@ -16,7 +16,7 @@ Pure: no Shiny, no file. The tables are handed in by the caller.
 # @deps
 # provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:trial_lines, function:figure_records, function:heading_warning, class:Line
 # consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (the action names), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
-# consumed_by: app/modules/audit_trial.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
+# consumed_by: app/modules/steps_effect.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
 """

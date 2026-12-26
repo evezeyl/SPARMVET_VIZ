@@ -30,8 +30,11 @@ import yaml
 from app.modules.audit_place_view import AUDIT, Readers, table_for, viewed
 from app.modules.audit_places import audit_copy_for, place_step_records
 from app.modules import audit_trial as audit_trial_module
+from app.modules import steps_effect as steps_effect_module
 from app.modules.audit_run import compare_tables, same_table
-from app.modules.audit_trial import (NO_ROW_CHANGED, TABLE_CHANGED, TRIAL_FOLDER, TRIAL_REASON, PlaceTrial, TrialRefused, clean_trials, with_applied_at)
+from app.modules.audit_trial import PlaceTrial, TrialRefused, with_applied_at
+from app.modules.steps_effect import NO_ROW_CHANGED, TABLE_CHANGED, TRIAL_FOLDER, clean_trials
+from app.modules.trial_guard import TRIAL_REASON
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for
@@ -687,7 +690,7 @@ def test_clean_trials_never_stops_for_an_unreadable_folder_and_the_start_of_the_
     from app.src.bootloader import Bootloader
     try:
         Bootloader()                                                      # the folder cannot be read: the app still starts
-        monkeypatch.setattr(audit_trial_module, "clean_trials", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("made by the test")))
+        monkeypatch.setattr(steps_effect_module, "clean_trials", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("made by the test")))
         Bootloader()                                                      # whatever clean_trials raises, the app still starts
     finally:
         unreadable.chmod(0o755)
