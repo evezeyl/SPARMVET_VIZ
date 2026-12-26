@@ -75,7 +75,7 @@ from app.modules.audit_log import NOT_ADDED
 from app.modules.removal_facts import trial_lines
 from app.modules.audit_log_use import entity_id_columns, record_added, record_not_done
 from app.modules.log_wait import LogWait
-from app.modules.audit_sections import STEP, AuditFolds, section, warning
+from app.modules.audit_sections import STEP, AuditFolds, removal_rows, section, warning
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
                                    trial_has_state, trial_places, tried_drop_nodes, tried_nodes, world_of, stage_sentence)
 from app.shared.catalogues import action_schemas
@@ -89,6 +89,7 @@ from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
+                        figure_field: Callable[..., object],
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
                         get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None,
@@ -668,6 +669,8 @@ def define_trial_server(input, output, session, *,
             return dict(
                 what_words=lambda node: f"drop the column {node['params'].get('column')}" if node.get("node_type") == "drop_column" else stage_sentence(node.get("params") or {}),
                 place_words=place_name(place), initials=initials_text.get(), removed_ids=removed, place_number=(written_now, len(intended)),
+                # the figures of the Try when every place it was tried at is written by this click; else computed for this place alone, on top of the steps before it
+                figures=None if record.kind != KIND_FILTER else figure_field(applied, here, record.result.figures if len(here) == len(record.nodes) else None),
                 reaches=[{"node": r.node, "words": place_name(r.node), "kind": r.kind, "state": r.state} for r in record.result.reaches],
                 warnings=lambda node: panel_warnings + ([{"name": "join_key", "text": "this step targets a join key: tables joined to it change"}] if node.get("primary_key_warning") else []))
 
@@ -688,7 +691,7 @@ def define_trial_server(input, output, session, *,
             logged = record_added(user_data(), state, recipe_id(), planned, **log_fields())
             if not logged.written:                              # item 577: no line, no step; the trial, the reason and the places stay as they are
                 _notify(logged.message, type="warning", duration=10)
-                log_wait.ask(logged.message, _again(record, place))
+                log_wait.ask(logged.message, _again(record, place), damaged=logged.damaged)
                 return
         try:
             stored = get_trial().apply_trial(recipe_id(), applied, list(record.nodes), reason, recipe_plans(), when=moment, only=here)
@@ -780,11 +783,7 @@ def define_trial_server(input, output, session, *,
     def _removal_box(record) -> list:
         """What the tried step takes away from the figures (`removal_facts`), read before "Confirm and add": each sentence, with the ids it speaks of behind a fold. Empty when there is nothing to say."""
         said = trial_lines(record.result.figures, record.result.no_value, entity_words(recipe_raw() if recipe_raw is not None else {}).short(), lambda node: _name(node).removesuffix(": Figure"))
-        if not said:
-            return []
-        rows = [ui.div(line.text, ui.tags.details(ui.tags.summary(line.ids_title), ", ".join(line.ids), class_="spv-trial-removal-ids") if line.ids else None, class_="spv-trial-removal-line")
-                for line in said]
-        return [ui.div(*rows, class_="spv-trial-removal", role="note")]
+        return removal_rows(said)
 
     # ── The right panel: the counter, the reason, the initials and one button for each pending place (D-0778, D-0782) ───────────────────────────────────
     @output

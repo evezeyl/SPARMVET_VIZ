@@ -35,11 +35,12 @@ from utils.id_completion import METADATA_ID
 
 
 def define_metadata_update_server(input, output, session, *, home_state, session_manager, orchestrator, tables_dir, trial_root, recipe_id, recipe_plans,
-                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None):
+                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None, figures_now=None):
     """Register the effect that applies the audit steps again after the metadata of the session changed (see the module text).
 
     `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
-    `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words."""
+    `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words;
+    `figures_now(steps)` what the steps in force take away from the figures, kept in the audit log (item 577)."""
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log, "data_import", "steps")
     _told = {"key": None}      # a run that could not be made is told once for the same session, metadata and steps
@@ -96,7 +97,8 @@ def define_metadata_update_server(input, output, session, *, home_state, session
             if session_manager is not None:
                 # D-1019: the audit log records the steps applied again, set aside or back
                 from app.modules.audit_log_use import record_steps_reapplied
-                log_warning = record_steps_reapplied(session_manager.location_4, new_state, recipe_id(), result)
+                log_warning = record_steps_reapplied(session_manager.location_4, new_state, recipe_id(), result,
+                                                     figures_now=figures_now(result.nodes) if figures_now is not None else None)
                 if log_warning:
                     _notify(log_warning, type="warning", duration=10)
             try:

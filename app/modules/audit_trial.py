@@ -53,7 +53,9 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 """
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import os
 import shutil
 import uuid
@@ -75,6 +77,7 @@ from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from app.modules.trial_guard import TRIAL_REASON
 from utils.plan_book import PlanBook
+from utils.t3_translator import translate_t3_node
 from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
@@ -203,6 +206,15 @@ def clean_trials(trial_root: Path, token: Optional[str] = None) -> List[str]:
     return removed
 
 
+def _plot_filters(raw: dict, plot_id: str) -> list:
+    """The `filters` of a plot, as the recipe writes them."""
+    for group in (raw.get("analysis_groups") or {}).values():
+        spec = ((group or {}).get("plots") or {}).get(plot_id)
+        if isinstance(spec, dict):
+            return list(spec.get("filters") or [])
+    return []
+
+
 class PlaceTrial:
     """The trial of one session's step. `audited`: the `PlaceAudit` of the APPLIED steps (the one HOME reads); its folders are the original's and the audit's. `trial_root`: the folder
     `audit_trial` under the user's data; this object's folder is `trial_root/<token>`."""
@@ -282,7 +294,7 @@ class PlaceTrial:
                                                               [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
                                                               place_namer(original.raw, graph))
             places = [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list]
-            figures, no_value = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw))
+            figures, no_value = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw), original.raw)
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
@@ -293,7 +305,7 @@ class PlaceTrial:
         return result
 
     def _removal(self, recipe_id: str, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], tried: List[dict], places: List[str], pairs: dict, changed: Set[str],
-                 id_columns: List[str]) -> Tuple[Tuple[FigureFacts, ...], Tuple[Tuple[str, int], ...]]:
+                 id_columns: List[str], raw: dict) -> Tuple[Tuple[FigureFacts, ...], Tuple[Tuple[str, int], ...]]:
         """What the tried row steps take away from each figure built from their places, and how many removed lines had no value in the column of each condition."""
         rows = [(n, p) for n, p in zip(tried, places) if n.get("node_type") in ROW_STEP_TYPES]
         if not rows:
@@ -315,16 +327,22 @@ class PlaceTrial:
         for node_id in graph.nodes():
             if node_id not in below or graph.node(node_id).kind != "P":
                 continue
-            facts = figure_facts(graph, graph.node(node_id).name, lambda n: self._pair(graph, run, audited_run, n), steps_on, id_columns, written_at)
+            plot = graph.node(node_id).name
+            facts = figure_facts(graph, plot, lambda n: self._pair(graph, run, audited_run, n), steps_on, id_columns, written_at, _plot_filters(raw, plot))
             if facts.gone or facts.fewer or (facts.why and node_id in changed):
                 found.append(facts)
-        counts: dict = {}
+        by_place: dict = {}
         for node, place in rows:
-            column = str((node.get("params") or {}).get("column"))
-            if column in id_columns and not any(f.gone for f in found):
-                continue
-            before, after = pairs[place] if place in pairs else self._pair(graph, run, audited_run, place)
-            counts[column] = max(counts.get(column, 0), no_value_count(before, after, column))
+            by_place.setdefault(place, []).extend(translate_t3_node(node))
+        counts: dict = {}
+        for place, conditions in by_place.items():
+            upstream = {p for p in by_place if p != place and place in graph.below(p)}
+            conditions_above = {c["column"] for p in upstream for c in by_place[p]}
+            before, _ = pairs[place] if place in pairs else self._pair(graph, run, audited_run, place)
+            for column, number in no_value_count(before, conditions).items():
+                if column in conditions_above or (column in id_columns and not any(f.gone for f in found)):
+                    continue
+                counts[column] = counts.get(column, 0) + number      # the sum over the places: each table loses its own lines
         return tuple(found), tuple(counts.items())
 
     def removed_ids(self, place: str, id_columns: Iterable[str]) -> dict:
@@ -504,3 +522,26 @@ class PlaceTrial:
         os.replace(source, target)
         moved.append(target)
         return True
+
+
+def figures_between(orchestrator: DataOrchestrator, tables_dir: Path, trial_root: Path, recipe_id: str, applied: Iterable[dict], tried: Iterable[dict],
+                    plans: Optional[PlanBook] = None) -> Tuple[Optional[Tuple[FigureFacts, ...]], str]:
+    """What the steps `tried`, run on top of `applied`, take away from the figures (`removal_facts`), computed from the current tables in a trial folder of its own, which is emptied again: the
+    session's own trial is not touched. `applied` empty and `tried` every step in force compares the original recipe with what the user sees now. Returns (facts, "") or (None, why it could not be
+    computed). No step that removes a line: no figure to tell, nothing is run."""
+    tried_list = list(tried)
+    if not any(n.get("node_type") in ROW_STEP_TYPES for n in tried_list):
+        return (), ""
+    base = Path(trial_root) / new_token()
+    trial = None
+    try:
+        trial = PlaceTrial(orchestrator, PlaceAudit(orchestrator, tables_dir, base), trial_root)
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = trial.try_step(recipe_id, list(applied), tried_list, plans)
+        return (None, result.error) if result.error else (result.figures, "")
+    except Exception as exc:      # told in the record: "not computed" with the cause; never a number made up
+        return None, f"{type(exc).__name__}: {exc}"
+    finally:
+        if trial is not None:
+            trial.discard()
+        shutil.rmtree(base, ignore_errors=True)

@@ -7,14 +7,16 @@ protects: the reader of the figure. It only informs; it blocks nothing and asks 
 For ONE figure the counting table is found: the table the figure reads when it holds the sample id, else the nearest table above it that does (a figure of counts has no id). The steps the recipe runs
 on that table before it first groups the lines are run on it too, so that a sample the recipe itself leaves out is never told as lost. Before and after the removal that table gives:
 `gone` (ids with no line left), `fewer` (ids that stay but lose lines). When it cannot be told (no table with the id, a step written between that table and the figure, a recipe step that cannot be
-run on it) the figure says so and no number is made up. A sentence is said only when it is true.
+run on it) the figure says so and no number is made up. The plot's own `filters` are applied to the counting table when it is the table the figure reads. When a step that can take rows out
+comes after the counting table (the recipe groups the lines and then keeps some groups, an audit step is applied at the grouped table, or the plot filters the grouped table), which ids the figure
+shows cannot be told exactly, and it says so: never "no longer counted" for an id the figure did not show. A sentence is said only when it is true.
 
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
-# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:trial_lines, class:Line
-# consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts)
-# consumed_by: app/modules/audit_trial.py, app/modules/audit_try.py, app/tests/test_removal_facts.py
+# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:trial_lines, function:figure_records, function:heading_warning, class:Line
+# consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
+# consumed_by: app/modules/audit_trial.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
 """
@@ -27,12 +29,25 @@ import polars as pl
 
 from app.modules.audit_readers import AGGREGATING_ACTIONS
 from utils.entity_words import EntityWords
-from utils.missing_values import na_choice_texts
+from utils.filter_values import FilterValueError, filter_condition
+from utils.missing_values import keep_missing, na_choice_texts
+from utils.na_choice import na_of
 from utils.recipe_graph import RecipeGraph
 
 NO_ID = "no_id"                  # no table of the figure's path holds a sample id
 STEP_BETWEEN = "step_between"    # an audit step is written between the counting table and the figure
 NOT_RUN = "not_run"              # a step of the recipe could not be run on the counting table, or a table could not be read
+ROWS_AFTER = "rows_after"        # something after the counting table can take rows out, so which ids the figure shows is not known
+
+# The actions after which every group of the lines is still there (lines may be added, renamed or re-valued, never taken out). A step not named here may take rows out: "cannot tell". A join keeps
+# them only as a left join.
+_KEEPS_EVERY_LINE = frozenset({
+    "polars_group_by", "polars_group_by_dynamic", "step_complete", "step_top_n_other", "polars_sort", "polars_reverse", "polars_rename", "polars_cast", "polars_drop", "polars_with_columns",
+    "polars_with_row_index", "polars_fill_null", "polars_fill_nan", "polars_interpolate", "polars_shift", "polars_rank", "polars_round", "polars_cum_sum", "polars_cum_count", "polars_coalesce",
+    "polars_all_horizontal", "polars_any_horizontal", "polars_max_horizontal", "polars_mean_horizontal", "polars_min_horizontal", "polars_sum_horizontal", "polars_unnest", "polars_explode",
+    "polars_unpivot", "polars_dt_truncate", "polars_list_join", "polars_list_slice", "polars_str_extract", "polars_str_replace_all", "polars_str_split", "polars_str_splitn",
+    "polars_str_strip_chars",
+})
 
 
 @dataclass(frozen=True)
@@ -82,10 +97,29 @@ def _leading(steps: Sequence[Any]) -> List[dict]:
     return out
 
 
+def _may_take_rows(step: Any) -> bool:
+    action = step.get("action") if isinstance(step, dict) else None
+    if action == "polars_join":
+        return step.get("how") != "left"
+    return action not in _KEEPS_EVERY_LINE
+
+
+def _plot_filtered(lazy: Any, filters: Sequence[dict]) -> Any:
+    """The plot's `filters` as the plot engine applies them (`viz_factory`: typed values, the rows with no value as `na` says)."""
+    schema = lazy.collect_schema()
+    for f in filters:
+        column = f.get("column")
+        if column is None:
+            continue
+        condition = filter_condition(column, f.get("op", "eq"), f.get("value"), schema.get(column) or f.get("dtype"), f.get("closed", "both"))
+        lazy = lazy.filter(keep_missing(condition, column, na_of(f)))
+    return lazy
+
+
 def figure_facts(graph: RecipeGraph, plot: str, pair: Callable[[str], Tuple[Any, Any]], run_steps: Callable[[str, Any, List[dict]], Any], id_columns: Sequence[str],
-                 written_at: Collection[str]) -> FigureFacts:
+                 written_at: Collection[str], filters: Sequence[dict] = ()) -> FigureFacts:
     """The facts of the figure `plot`. `pair(node)`: the table of a node before and after the removal; `run_steps(node, table, steps)`: the steps of the place `node` run on a table;
-    `written_at`: the places the removal is written at."""
+    `written_at`: the places the removal is written at; `filters`: the plot's own `filters`."""
     if not id_columns:
         return FigureFacts(plot, why=NO_ID)
     child = f"P:{plot}"
@@ -109,24 +143,42 @@ def figure_facts(graph: RecipeGraph, plot: str, pair: Callable[[str], Tuple[Any,
             if any(p in written_at for p in passed):
                 return FigureFacts(plot, column, why=STEP_BETWEEN)
             held = before.collect_schema().names()
-            steps = _leading(graph.node(below).steps) if below in places else []
+            every = list(graph.node(below).steps) if below in places else []
+            steps = _leading(every)
+            after_counting = every[len(steps):] + [s for p in passed if p != below for s in graph.node(p).steps]
+            if any(_may_take_rows(s) for s in after_counting) or (filters and passed):
+                return FigureFacts(plot, column, why=ROWS_AFTER)
             if steps:
                 before, after = run_steps(below, before, steps), run_steps(below, after, steps)
+            if filters:
+                before, after = _plot_filtered(before, filters), _plot_filtered(after, filters)
             return facts_of_tables(plot, before, after, column, held)
     except Exception:
         return FigureFacts(plot, why=NOT_RUN)
     return FigureFacts(plot, why=NO_ID)
 
 
-def no_value_count(before: Any, after: Any, column: str) -> int:
-    """How many of the lines removed between `before` and `after` had no value in `column`; 0 when it cannot be counted."""
+def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
+    """For each condition of one place whose box is off (`na` is "remove"): how many lines of `before` it alone removes for having no value, that is lines with no value in its column that every other
+    condition keeps (ticking the box of this condition would keep them). {column: number}; nothing when it cannot be counted. `conditions`: the row steps as the recipe writes them (`column`, `op`,
+    `value`, `na`, `closed`)."""
+    counts: dict = {}
     try:
-        if column not in before.collect_schema().names() or column not in after.collect_schema().names():
-            return 0
-        empty = pl.col(column).is_null()
-        return int(before.filter(empty).select(pl.len()).collect().item()) - int(after.filter(empty).select(pl.len()).collect().item())
-    except pl.exceptions.PolarsError:
-        return 0
+        schema = before.collect_schema()
+        kept = [keep_missing(filter_condition(c["column"], c.get("op", "eq"), c.get("value"), schema.get(c["column"]), c.get("closed", "both")), c["column"], na_of(c)) for c in conditions]
+        for index, condition in enumerate(conditions):
+            column = condition["column"]
+            if na_of(condition) != "remove" or column not in schema.names():
+                continue
+            only = pl.col(column).is_null()
+            for other, keeps in enumerate(kept):
+                if other != index:
+                    only = only & keeps
+            number = int(before.filter(only).select(pl.len()).collect().item())
+            counts[column] = counts.get(column, 0) + number
+    except (pl.exceptions.PolarsError, FilterValueError, KeyError, ValueError):
+        return {}
+    return counts
 
 
 @dataclass(frozen=True)
@@ -137,12 +189,25 @@ class Line:
     ids_title: str = ""
 
 
+def figure_records(facts: Sequence[FigureFacts], name_of: Callable[[str], str], entity: EntityWords) -> List[dict]:
+    """The facts as the audit log keeps them (item 577): every id (D-0688), the figure by the name it has now and the recipe's word for what is counted."""
+    out: List[dict] = []
+    for f in facts:
+        head = {"plot": f.plot, "name": name_of(f"P:{f.plot}"), "entity": entity.plural}
+        if f.why:
+            out.append({**head, "why": f.why})
+        else:
+            out.append({**head, "column": f.column, "before": f.before, "after": f.after, "gone": list(f.gone), "fewer": list(f.fewer)})
+    return out
+
+
 def _ids_title(ids: Sequence[str], entity: EntityWords) -> str:
     return f"{len(ids)} {entity.noun} {'id' if len(ids) == 1 else 'ids'}"
 
 
-def trial_lines(facts: Sequence[FigureFacts], no_value: Sequence[Tuple[str, int]], entity: EntityWords, name_of: Callable[[str], str]) -> Tuple[Line, ...]:
-    """The sentences of the trial box. `facts`: of the figures the step changes; `no_value`: (column, lines removed that had no value in it) for each condition."""
+def trial_lines(facts: Sequence[FigureFacts], no_value: Sequence[Tuple[str, int]], entity: EntityWords, name_of: Callable[[str], str], done: bool = False) -> Tuple[Line, ...]:
+    """The sentences of the trial box, and with `done` of the "Samples" box after the steps were added (the same lines without "would"). `facts`: of the figures the steps change; `no_value`:
+    (column, lines removed that had no value in it) for each condition."""
     out: List[Line] = []
     gone: dict = {}
     fewer: dict = {}
@@ -156,14 +221,15 @@ def trial_lines(facts: Sequence[FigureFacts], no_value: Sequence[Tuple[str, int]
         if f.fewer:
             fewer.setdefault(f.fewer, []).append(f.plot)
     for (ids, before), plots in gone.items():
-        out.append(Line(f"{len(ids)} of {before} {entity.word(before)} would no longer be counted in: {', '.join(name_of(f'P:{p}') for p in plots)}.", ids, _ids_title(ids, entity)))
+        verb = ("is" if len(ids) == 1 else "are") if done else "would"
+        out.append(Line(f"{len(ids)} of {before} {entity.word(before)} {verb} no longer {'' if done else 'be '}counted in: {', '.join(name_of(f'P:{p}') for p in plots)}.", ids, _ids_title(ids, entity)))
     several = len(fewer) > 1
     for ids, plots in fewer.items():
         where = f" (in: {', '.join(name_of(f'P:{p}') for p in plots)})" if several else ""
-        have = "stays, with some lines removed. It counts" if len(ids) == 1 else "stay, with some lines removed. They count"
-        out.append(Line(f"{entity.counted(len(ids))} {have} as not having what was removed{where}.", ids, _ids_title(ids, entity)))
+        have = "stays, with some lines removed. In the figure," if len(ids) == 1 else "stay, with some lines removed. In the figure,"
+        out.append(Line(f"{entity.counted(len(ids))} {have} those lines look as if they had never been there{where}.", ids, _ids_title(ids, entity)))
     if unknown:
-        out.append(Line(f"The app cannot tell how many {entity.plural} {', '.join(name_of(f'P:{p}') for p in unknown)} would still count."))
+        out.append(Line(f"The app cannot tell how many {entity.plural} {', '.join(name_of(f'P:{p}') for p in unknown)} {'still counts' if done else 'would still count'}."))
     label = na_choice_texts("")[0]
     for column, number in no_value:
         if number > 0:
@@ -171,3 +237,14 @@ def trial_lines(facts: Sequence[FigureFacts], no_value: Sequence[Tuple[str, int]
             them = "it" if number == 1 else "them"
             out.append(Line(f"{number} removed {what} no value in {column}. To keep {them}, tick \"{label}\" and try again."))
     return tuple(out)
+
+
+def heading_warning(facts: Sequence[FigureFacts], entity: EntityWords) -> Optional[str]:
+    """The warning on the closed "Samples" box: how many ids the figures no longer count, in how many figures; no number when the figures lose different ones. None when no figure lost an id."""
+    lost = [f for f in facts if f.gone]
+    if not lost:
+        return None
+    figures = f"{len(lost)} figure{'s' if len(lost) != 1 else ''}"
+    if len({f.gone for f in lost}) > 1:
+        return f"{entity.plural} no longer counted in {figures}"
+    return f"{entity.counted(len(lost[0].gone))} no longer counted in {figures}"

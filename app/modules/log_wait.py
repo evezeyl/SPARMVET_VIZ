@@ -15,6 +15,7 @@ from shiny import ui
 TRY_ID = "log_wait_retry"
 CANCEL_ID = "log_wait_cancel"
 TITLE = "Waiting for the audit log"                                                                             # PROVISIONAL words, all of them
+DAMAGED_TITLE = "The audit log is damaged"
 NOTHING_CHANGED = "Nothing was changed. A step changes a result only when its line is in the audit log."
 ADVICE = "Make the log writable again (free space on the disk, the rights of the folder, another program that holds the file), then press Try again."
 
@@ -25,7 +26,13 @@ class LogWait:
     def __init__(self) -> None:
         self._retry: Optional[Callable[[], None]] = None
 
-    def ask(self, problem: str, retry: Callable[[], None]) -> None:
+    def ask(self, problem: str, retry: Callable[[], None], damaged: bool = False) -> None:
+        """`damaged`: the log of the session cannot take a line, ever: nothing waits and no "Try again" is offered."""
+        if damaged:
+            self._retry = None
+            ui.modal_show(ui.modal(ui.p(problem), ui.p("Nothing was changed."), title=DAMAGED_TITLE, easy_close=False,
+                                   footer=ui.input_action_button(CANCEL_ID, "Close", class_="btn-outline-secondary")))
+            return
         self._retry = retry
         ui.modal_show(ui.modal(
             ui.p(problem), ui.p(NOTHING_CHANGED), ui.p(ADVICE),

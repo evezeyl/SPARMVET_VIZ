@@ -92,7 +92,9 @@ from app.modules.audit_places import audited_shape, effective_place, nodes_reach
 from utils.recipe_tiers import plot_table_of
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed, columns_digest, table_for, view_identity, viewed as viewed_item
-from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
+from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial, figures_between
+from app.modules.metadata_update import SET_ASIDE
+from app.modules.removal_facts import figure_records
 from app.modules import audit_try
 from app.modules.source_view import BAND_LINE, source_name
 from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_and_table_line, plot_area_title, plot_kept_above, table_shown_lines
@@ -1232,7 +1234,7 @@ def define_server(input, output, session, *,
                                           removed_ids={"column": None, "ids": None, "distinct": None, "why": "a seed removes no rows"}, **about)
                 if not logged.written:
                     _notify(logged.message, type="warning", duration=10)
-                    log_wait.ask(logged.message, lambda: _pin_seed(p_id, subtab, seed, drawn_for))
+                    log_wait.ask(logged.message, lambda: _pin_seed(p_id, subtab, seed, drawn_for), damaged=logged.damaged)
                     return
             plot_overrides = {k: v for k, v in before.items() if k != "random_state"}
             if seed is not None:
@@ -3852,6 +3854,45 @@ def define_server(input, output, session, *,
             return None
         return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [], from_reshuffle=from_reshuffle)
 
+    _removal_memo: dict = {}
+
+    def _removal_between(applied: list[dict], tried: list[dict]):
+        """(facts, why) of `figures_between` for the open recipe and data, kept while the steps, the recipe and the data are the same (an audit run is not repeated at every draw of a panel)."""
+        try:
+            keys = _data_analysis_recipe_keys()
+            key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, nodes_signature(applied), nodes_signature(tried))
+            if key not in _removal_memo:
+                found = figures_between(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), _open_recipe_id(), applied, tried, _recipe_plans())
+                if found[0] is None:
+                    return found      # not kept: a table that could not be read is read again
+                if len(_removal_memo) >= 8:
+                    _removal_memo.clear()
+                _removal_memo[key] = found
+            return _removal_memo[key]
+        except Exception as exc:      # noqa: BLE001 - told where it is asked (the panel, the record of the log); nothing else is stopped by it
+            return None, f"{type(exc).__name__}: {exc}"
+
+    def _removal_now():
+        """The figures with the steps in force against the original recipe. A set-aside step does not run, so it takes nothing away."""
+        return _removal_between([], [n for n in _committed_place_nodes() if not n.get(SET_ASIDE)])
+
+    def _figure_field(applied: list[dict], tried: list[dict], facts=None):
+        """What the audit log keeps of the figures (item 577): `facts` when the Try already computed them, else the steps `tried` on top of `applied` computed now; a column drop takes no line."""
+        why = ""
+        if facts is None:
+            facts, why = _removal_between(applied, tried)
+        if facts is None:
+            return {"not_computed": why}
+        return figure_records(facts, lambda node: _place_name(node).removesuffix(": Figure"), entity_words(_recipe_raw()).short())
+
+    def _figures_now(steps: list[dict]):
+        """The figures with the steps in force (`steps` as stored), against the original recipe. A set-aside step does not run, so it takes nothing away."""
+        return _figure_field([], [n for n in place_nodes(steps) if not n.get(SET_ASIDE)])
+
+    if open_recipe is not None:
+        open_recipe["figures_now"] = _figures_now
+        open_recipe["removal"] = _removal_now
+
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the reason, Confirm and add, the discard and the ends of a trial are here) ──
     define_trial_server(
         input, output, session,
@@ -3862,6 +3903,7 @@ def define_server(input, output, session, *,
         home_state=home_state,
         pending_filters=_pending_filters,
         safe_input=safe_input,
+        figure_field=_figure_field,
         recipe_id=_open_recipe_id,
         recipe_keys=lambda: (lambda k: (k.data_analysis_recipe_sha256, k.data_batch_hash))(_data_analysis_recipe_keys()),
         open_graph=_open_graph,
@@ -3904,6 +3946,7 @@ def define_server(input, output, session, *,
         place_name=_place_name,
         condition_of=_step_words,
         recipe_raw=_recipe_raw,
+        figures_now=_figures_now,
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──

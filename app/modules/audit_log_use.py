@@ -40,6 +40,10 @@ class LogResult(NamedTuple):
     """What a write that a step waits for came to: `written` (the lines are on the disk) and a line to show: why they are not, or the quiet size warning of a log that is (None: nothing to say)."""
     written: bool
     message: Optional[str]
+    damaged: bool = False      # the file is cut or was changed: trying again cannot work
+
+
+DAMAGED_WORDS = "The audit log of this session is damaged, so no step can be added or removed in this session. A new session on the same data works."      # PROVISIONAL words
 
 
 def _plain(error: BaseException) -> str:
@@ -80,24 +84,27 @@ def _write_now(user_data, state: Mapping[str, Any], recipe_id: str, records: Cal
         written = log.append_many(records(), wait=L.LOCK_TRY_SECONDS)
         length = max((len(json.dumps(r, ensure_ascii=False)) for r in written), default=0)
         return LogResult(True, L.size_line(log.size(), length) or None)
+    except L.AuditLogDamaged as error:
+        return LogResult(False, f"{DAMAGED_WORDS} ({error})", True)
     except Exception as error:         # AuditLogError, OSError: the caller waits and tells; nothing was added to the log
         return LogResult(False, _plain(error))
 
 
 def record_added(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, what_words: Callable[[Mapping[str, Any]], str], place_words: str, initials: str,
                  reaches: Sequence[Mapping[str, Any]] = (), warnings: Callable[[Mapping[str, Any]], Sequence[Mapping[str, str]]] = lambda node: (), removed_ids: Optional[Mapping[str, Any]] = None,
-                 place_number=(1, 1)) -> LogResult:
+                 place_number=(1, 1), figures: Any = None) -> LogResult:
     """Write the `step_added` records of the nodes written at one place, BEFORE the step is made (item 577)."""
     return _write_now(user_data, state, recipe_id, lambda: [
         (L.EVENT_ADDED, L.step_added_record(node, what_words=what_words(node), place_words=place_words, initials=initials, reaches=reaches, warnings=warnings(node), removed_ids=removed_ids,
-                                            order_in_decision=place_number)) for node in nodes])
+                                            order_in_decision=place_number, figures=figures if node is nodes[-1] else None)) for node in nodes])      # told once, with the last line
 
 
 def record_removed(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, place_words: Callable[[Mapping[str, Any]], str], initials: str,
-                   now_in_force: Sequence[Mapping[str, Any]]) -> LogResult:
+                   now_in_force: Sequence[Mapping[str, Any]], figures_now: Any = None) -> LogResult:
     """Write the SHORT `step_removed` records (no reason, D-0684, D-0817), BEFORE the steps are taken out (item 577)."""
     return _write_now(user_data, state, recipe_id, lambda: [
-        (L.EVENT_REMOVED, L.step_removed_record(node, place_words=place_words(node), initials=initials, now_in_force=now_in_force)) for node in nodes])
+        (L.EVENT_REMOVED, L.step_removed_record(node, place_words=place_words(node), initials=initials, now_in_force=now_in_force, figures_now=figures_now if node is nodes[-1] else None))
+        for node in nodes])
 
 
 def record_not_done(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, place_words: Callable[[Mapping[str, Any]], str], initials: str, not_done: str,
@@ -129,7 +136,7 @@ def record_metadata_change(user_data, state: Mapping[str, Any], recipe_id: str, 
     return _guarded(go)
 
 
-def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, result) -> Optional[str]:
+def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, result, figures_now: Any = None) -> Optional[str]:
     """Write the `steps_reapplied` record (S7, D-1019): each step applied again, re-measured, set aside or back. `result` is a `metadata_update.ReapplyResult`."""
     from app.modules.metadata_update import event_steps
 
@@ -137,7 +144,8 @@ def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, 
         log = log_of(user_data, state, recipe_id)
         if log is None:
             return None
-        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result)})
+        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result),
+                                       **({"figures_now": figures_now} if figures_now is not None else {})})
         return None
     return _guarded(go)
 

@@ -54,7 +54,7 @@ class World:
         monkeypatch.setattr(handlers, "PlaceAudit", lambda *a, **k: None)
         FakeTrial.answers = answers
         self.log_calls = []
-        monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a: self.log_calls.append(1) or log_warning)
+        monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a, **k: self.log_calls.append(1) or log_warning)
 
         def note(session_id, version, steps):
             if register_error:

@@ -7,7 +7,9 @@ The expected numbers are computed here from the table itself, never typed in.
 """
 import polars as pl
 
-from app.modules.audit_trial import PlaceTrial
+from app.modules.audit_trial import PlaceTrial, figures_between
+from app.modules.removal_facts import heading_warning, trial_lines
+from utils.entity_words import EntityWords
 from app.tests.test_audit_view import RECIPE_ID, World
 
 PLACE = "T1:PlasmidFinder_with_metadata"
@@ -31,4 +33,19 @@ def test_the_demo_condition_says_how_many_samples_leave_the_figure_and_how_many_
         found = {f.plot: f for f in result.figures}["plasmid_by_country"]
         assert (found.why, found.column, found.before, found.after) == ("", "sample_id", len(every), len(every) - len(gone)), na
         assert set(found.gone) == gone and set(found.fewer) == fewer, na
-        assert result.no_value == (("plasmid_name", no_value),), na
+        assert result.no_value == ((("plasmid_name", no_value),) if na == "remove" else ()), na      # the box ticked: nothing to say about it
+
+
+def test_the_demo_case_after_the_add_says_it_in_the_samples_box(tmp_path):
+    """Items 615 and 628: the same numbers once the step is in force (original recipe against the steps), as the closed box's warning says them."""
+    world = World(tmp_path)
+    before = world.original_place(PLACE).collect()
+    every = set(before["sample_id"].drop_nulls().to_list())
+    with_x = set(before.filter(pl.col("plasmid_name") == "IncX1")["sample_id"].to_list())
+    node = world.node(place=PLACE, params={"column": "plasmid_name", "op": "eq", "value": "IncX1", "na": "remove", "dtype": "String"})
+    facts, why = figures_between(world.orch, world.anchors, tmp_path / "audit_trial", RECIPE_ID, [], [node], world.plans)
+    assert why == "" and facts
+    lost = len(every) - len(with_x)
+    said = [line.text for line in trial_lines(facts, (), EntityWords("sample", "samples"), lambda node: node, done=True)]
+    assert any(s.startswith(f"{lost} of {len(every)} samples are no longer counted in:") for s in said), said
+    assert heading_warning(facts, EntityWords("sample", "samples")).startswith(f"{lost} samples no longer counted in") or heading_warning(facts, EntityWords("sample", "samples")).startswith("samples no longer counted in")

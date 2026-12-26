@@ -69,6 +69,10 @@ class AuditLogError(Exception):
     """The log cannot be read as a log (a line that is not a record, a broken chain): the message names the line. Never repaired silently."""
 
 
+class AuditLogDamaged(AuditLogError):
+    """The file of the log is cut or was changed: no record is added to it, and trying again does not help (a log that another program holds is not this)."""
+
+
 def log_path(folder: Path, session_id: str) -> Path:
     """The file of a session's log inside `folder` (`<app folder>/logs/audit_logs`). The session id has only letters, digits and underscore (S1)."""
     safe = "".join(c for c in str(session_id) if c.isalnum() or c in "_-")
@@ -95,7 +99,7 @@ def check_chain_bytes(data: bytes, scratch: Path) -> List[Dict[str, Any]]:
     try:
         return AuditLog(path).read()
     except UnicodeDecodeError as error:
-        raise AuditLogError(f"The audit log is not readable text ({error}). The log is not used as it is; nothing was changed in it.") from error
+        raise AuditLogDamaged(f"The audit log is not readable text ({error}). The log is not used as it is; nothing was changed in it.") from error
 
 
 def delete_notice(session_id: str) -> str:
@@ -152,13 +156,13 @@ class AuditLog:
             try:
                 record = json.loads(line)
             except ValueError as error:
-                raise AuditLogError(f"Line {number} of the audit log is not a record ({error}). The log is not used as it is; nothing was changed in it.") from error
+                raise AuditLogDamaged(f"Line {number} of the audit log is not a record ({error}). The log is not used as it is; nothing was changed in it.") from error
             if not isinstance(record, dict) or record.get("event") not in EVENTS:
-                raise AuditLogError(f"Line {number} of the audit log is not a record of a known event. The log is not used as it is; nothing was changed in it.")
+                raise AuditLogDamaged(f"Line {number} of the audit log is not a record of a known event. The log is not used as it is; nothing was changed in it.")
             if record.get("prev") != previous:
-                raise AuditLogError(f"Line {number} of the audit log does not follow the line before it (a record was removed or inserted). The log is not used as it is; nothing was changed in it.")
+                raise AuditLogDamaged(f"Line {number} of the audit log does not follow the line before it (a record was removed or inserted). The log is not used as it is; nothing was changed in it.")
             if record.get("hash") != _hash_of(record):
-                raise AuditLogError(f"Line {number} of the audit log was changed after it was written (its hash does not match). The log is not used as it is; nothing was changed in it.")
+                raise AuditLogDamaged(f"Line {number} of the audit log was changed after it was written (its hash does not match). The log is not used as it is; nothing was changed in it.")
             previous = record["hash"]
             records.append(record)
         return records
@@ -201,9 +205,9 @@ class AuditLog:
                     try:
                         last = json.loads(lines[-1])
                     except ValueError as error:
-                        raise AuditLogError(f"The last line of the audit log is not a record ({error}); no record is added to a log that was cut or edited.") from error
+                        raise AuditLogDamaged(f"The last line of the audit log is not a record ({error}); no record is added to a log that was cut or edited.") from error
                     if _hash_of(last) != last.get("hash"):
-                        raise AuditLogError("The last record of the audit log does not match its hash; no record is added to a log that was changed.")
+                        raise AuditLogDamaged("The last record of the audit log does not match its hash; no record is added to a log that was changed.")
                 records: List[Dict[str, Any]] = []
                 for event, fields in events:
                     record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or timestamps.now_iso(), "event": event, **fields, "prev": last.get("hash", "")}
@@ -236,7 +240,7 @@ class AuditLog:
 
 
 def step_added_record(node: Mapping[str, Any], *, what_words: str, place_words: str, initials: str, reaches: Sequence[Mapping[str, Any]] = (), warnings: Sequence[Mapping[str, str]] = (),
-                      removed_ids: Optional[Mapping[str, Any]] = None, order_in_decision: Tuple[int, int] = (1, 1)) -> Dict[str, Any]:
+                      removed_ids: Optional[Mapping[str, Any]] = None, order_in_decision: Tuple[int, int] = (1, 1), figures: Any = None) -> Dict[str, Any]:
     """The fields of a `step_added` record for the node written at one place (the node is the one `audit_add.stamp_added` made). `removed_ids`: `{"column", "ids", "distinct", "why"}` as
     `PlaceTrial.removed_ids` gives it (for a drop: None, the record lists the columns). `order_in_decision`: (this place's number, the number of places the decision was tried at)."""
     refuse_trial_steps([node])      # trial slice T0: a tried step has no record
@@ -256,6 +260,8 @@ def step_added_record(node: Mapping[str, Any], *, what_words: str, place_words: 
         fields["columns_dropped"] = [params.get("column")]
     else:
         fields["removed_ids"] = dict(removed_ids) if removed_ids is not None else {"column": None, "ids": None, "distinct": None, "why": "not computed"}
+    if figures is not None:
+        fields["figures"] = figures       # what this step takes away from each figure it reaches (`removal_facts.figure_records`), or {"not_computed": why}
     return fields
 
 
@@ -264,10 +270,11 @@ def not_done_record(node: Mapping[str, Any], *, place_words: str, initials: str,
     return {**step_removed_record(node, place_words=place_words, initials=initials), "not_done": not_done, "why": why}
 
 
-def step_removed_record(node: Mapping[str, Any], *, place_words: str, initials: str, now_in_force: Optional[Sequence[Mapping[str, Any]]] = None) -> Dict[str, Any]:
+def step_removed_record(node: Mapping[str, Any], *, place_words: str, initials: str, now_in_force: Optional[Sequence[Mapping[str, Any]]] = None, figures_now: Any = None) -> Dict[str, Any]:
     """The fields of a SHORT `step_removed` record (D-0684, D-0817): which step at which place, by whom; no reason is asked. `now_in_force`: the places the decision still holds."""
     return {"step_id": node.get("id"), "action": node.get("node_type"), "place": node.get("place"), "place_words": place_words, "params": dict(node.get("params") or {}),
-            **_who(initials), "still_written_at": [n.get("place") for n in (now_in_force or ()) if n.get("id") == node.get("id")]}
+            **_who(initials), "still_written_at": [n.get("place") for n in (now_in_force or ()) if n.get("id") == node.get("id")],
+            **({"figures_now": figures_now} if figures_now is not None else {})}
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -318,6 +325,33 @@ def _ids_text(removed: Optional[Mapping[str, Any]], seq: Any) -> str:
     shown = ", ".join(str(i) for i in ids[:ID_DISPLAY])
     more = f" and {len(ids) - ID_DISPLAY} more: see audit_log.jsonl, record {seq}" if len(ids) > ID_DISPLAY else ""
     return f"      Ids ({removed.get('column')}): {len(ids)} lost all their rows here: {shown}{more}" if ids else f"      Ids ({removed.get('column')}): no id lost all its rows here"
+
+
+def _ids_shown(ids: Sequence[Any], seq: Any) -> str:
+    shown = ", ".join(str(i) for i in ids[:ID_DISPLAY])
+    return shown + (f" and {len(ids) - ID_DISPLAY} more: see audit_log.jsonl, record {seq}" if len(ids) > ID_DISPLAY else "")
+
+
+def _figure_lines(figures: Any, seq: Any, now: bool) -> List[str]:
+    """The figure lines of a record (item 577; PROVISIONAL words). `now`: the figures with every step in force, against the original recipe; else what one step takes away."""
+    head = "Figures now, with the steps still in force, against the original recipe" if now else "Figures (what this step takes away)"
+    if figures is None:
+        return []
+    if isinstance(figures, Mapping):
+        return [f"      {head}: not computed ({figures.get('not_computed')})."]
+    if not figures:
+        return [f"      {head}: none loses anything by the audit steps."] if now else []
+    lines = [f"      {head}:"]
+    for f in figures:
+        if f.get("why"):
+            lines.append(f"        Figure \"{f.get('name')}\": the app cannot tell how many {f.get('entity')} it still counts.")
+            continue
+        lines.append(f"        Figure \"{f.get('name')}\": {f.get('entity')} {f.get('before')} before, {f.get('after')} after.")
+        if f.get("gone"):
+            lines.append(f"          No longer counted ({len(f['gone'])}): {_ids_shown(f['gone'], seq)}")
+        if f.get("fewer"):
+            lines.append(f"          With lines removed ({len(f['fewer'])}): {_ids_shown(f['fewer'], seq)}")
+    return lines
 
 
 BUNDLE_NOTE = ("This copy ends before the export it belongs to: an export is written into the log of the session only after the bundle is complete (an export that fails is never "
@@ -383,6 +417,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
             ids = _ids_text(r.get("removed_ids"), r["seq"])
             if ids:
                 lines.append(ids)
+            lines += _figure_lines(r.get("figures"), r["seq"], now=False)
             reached = r.get("reaches") or []
             lines.append(f"      Reaches: {len(reached)} " + ("(" + "; ".join(f"{x.get('words')} {x.get('state')}" for x in reached) + ")" if reached else "tables and plots"))
             for w in r.get("warnings") or []:
@@ -392,6 +427,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         elif r["event"] == EVENT_REMOVED:
             lines += [f"{stamp}  STEP REMOVED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
                       f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(named.get(x) or str(x) for x in r.get('still_written_at') or []) or 'no other place'}"]
+            lines += _figure_lines(r.get("figures_now"), r["seq"], now=True)
         elif r["event"] == EVENT_RESTORED:
             lines.append(f"{stamp}  SESSION RESTORED  {r.get('steps_in_force')} steps in force")
         elif r["event"] == EVENT_METADATA:
@@ -404,6 +440,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                 rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
                 before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
                 lines.append(f"      {str(x.get('id'))[:8]} at {named.get(x.get('place')) or x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
+            lines += _figure_lines(r.get("figures_now"), r["seq"], now=True)
         elif r["event"] == EVENT_IMPORTED:
             source = f" from the export {r.get('from_export')}" if r.get("from_export") else " from a session zip"
             lines.append(f"{stamp}  SESSION IMPORTED  session {r.get('from_session_id')}{source}  the carried log ended on hash {r.get('carried_last_hash') or 'none'} ({r.get('carried_records')} records)")

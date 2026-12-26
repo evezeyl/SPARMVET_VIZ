@@ -224,7 +224,7 @@ def test_a_program_that_never_lets_go_of_the_log_does_not_keep_the_app_waiting(t
     def step():
         return record_added(tmp_path, state, "recipe", [_node()], what_words=lambda n: "identity < 90", place_words="Table", initials="AB")
 
-    assert step() == (True, None)
+    assert step() == (True, None, False)
     log = L.AuditLog(next(tmp_path.rglob("*.audit_log.jsonl")))
     before = log.path.read_bytes()
     with _another_program_holds(log.path):
@@ -233,7 +233,7 @@ def test_a_program_that_never_lets_go_of_the_log_does_not_keep_the_app_waiting(t
         assert not thread.is_alive(), "the record is still waiting for the other program"
         assert not out[0].written and "another program" in out[0].message and "\n" not in out[0].message
         assert log.path.read_bytes() == before
-    assert step() == (True, None)
+    assert step() == (True, None, False)
     assert [r["seq"] for r in log.read()] == [1, 2, 3], "the refused record is not written later, and nothing is written twice"
 
 

@@ -69,6 +69,34 @@ def test_a_read_only_log_is_refused_and_works_again_when_it_is_writable(tmp_path
     assert _write(tmp_path, [_node("dec2")]).written and len(log.read()) == 3
 
 
+@pytest.mark.parametrize("harm", ["cut", "changed"])
+def test_a_damaged_log_is_said_as_damaged_and_nothing_to_try_again_is_offered(tmp_path, monkeypatch, harm):
+    assert _write(tmp_path, [_node()]).written
+    log = _log(tmp_path)
+    text = log.path.read_text()
+    log.path.write_text(text[:-20] if harm == "cut" else text.replace("identity < 99", "identity < 98"))
+    result = _write(tmp_path, [_node("dec2")])
+    assert not result.written and result.damaged
+    assert result.message.startswith("The audit log of this session is damaged, so no step can be added or removed in this session. A new session on the same data works.")
+    shown = []
+    monkeypatch.setattr("app.modules.log_wait.ui.modal_show", shown.append)
+    wait = LogWait()
+    wait.ask(result.message, lambda: shown.append("retried"), damaged=result.damaged)
+    page = str(shown[0])
+    assert "damaged" in page and "Try again" not in page and "free space" not in page and wait.take() is None
+
+
+def test_a_log_that_another_program_holds_is_not_called_damaged(tmp_path, monkeypatch):
+    assert _write(tmp_path, [_node()]).written
+
+    def held(*a, **k):
+        raise L.AuditLogError("another program is holding the log file; no record was added to it")
+
+    monkeypatch.setattr(L.AuditLog, "append_many", held)
+    result = _write(tmp_path, [_node("dec2")])
+    assert not result.written and not result.damaged and "damaged" not in result.message
+
+
 def test_a_view_without_a_session_has_no_log_so_nothing_is_written(tmp_path):
     result = record_added(tmp_path, {}, "r", [_node()], what_words=lambda n: "x", place_words="Table", initials="")
     assert not result.written and "no session" in result.message
@@ -79,7 +107,7 @@ class Asked(LogWait):
         super().__init__()
         self.problems = []
 
-    def ask(self, problem, retry):
+    def ask(self, problem, retry, damaged=False):
         self.problems.append(problem)
         self._retry = retry
 

@@ -40,7 +40,7 @@ from app.modules.place_samples import samples_line, samples_title
 from utils.entity_words import entity_words
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
-from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, recipe_part, section, warning
+from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, recipe_part, removal_rows, section, warning
 from app.modules.audit_tiers import file_audit_lines, place_name, recipe_lines, tier_counts, tier_value, tiers_of
 from utils.step_for_one_plot import with_places_for_plots
 from utils.place_names import place_name as shown_place
@@ -48,6 +48,7 @@ from app.modules.audit_places import effective_place, nodes_reaching_node, plots
 from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_shown import table_shown_in_panel
 from app.modules import incomplete_removal
+from app.modules.removal_facts import heading_warning, trial_lines
 
 # Node type display config: (icon, label)
 _NODE_META = {
@@ -443,12 +444,27 @@ def define_server(input, output, session, *,
             return note, ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
                                 class_="spv-audit-incomplete-block")
 
+        def _removal():
+            """What the steps in force take away from the figures, against the original recipe (items 615, 628): (the sentences, the warning of the closed box or None). A count that could not be
+            made is said, never replaced by silence."""
+            if not open_recipe or not open_recipe.get("removal"):
+                return [], None
+            facts, why = open_recipe["removal"]()
+            if facts is None:
+                return [ui.div(f"The app could not work out what the audit steps take away from the figures: {why}", class_="spv-trial-removal", role="note")], None
+
+            names = display_names.shown_names(active_cfg().raw_config)
+            name = lambda node: display_names.shown_name(names, display_names.PLOT, node[2:])      # noqa: E731
+            entity = _entity().short()
+            return removal_rows(trial_lines(facts, (), entity, name, done=True)), heading_warning(facts, entity)
+
         def _samples_box(here: bool):
             """The last box: the counts and the note on removed samples; its title gives the counts and, while folded, what the note warns of (item 584). Nothing when there is neither."""
             counts = _samples()
             note, note_div = _incomplete(here)
             folds.draw_samples("\n".join([line for b in note.blocks for line in b.text()] + [note.lookalikes]) if note else "")
-            if counts is None and note is None:
+            removal, lost = _removal()
+            if counts is None and note is None and not removal:
                 return ui.span()
             entity = _entity()
             shown, words = entity.short(), []
@@ -458,8 +474,8 @@ def define_server(input, output, session, *,
                 words.append(samples_title(counts, entity))
             tooltip = "; ".join(words) or None
             count_line = ui.div(samples_line(counts, shown), class_="spv-text-sm spv-audit-samples", role="status", title=tooltip) if counts is not None else ui.span()
-            return section(folds, SAMPLES, shown.title(), count_line, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
-                           warnings=[warning(w) for w in note.warnings] if note else [], tooltip=tooltip)
+            return section(folds, SAMPLES, shown.title(), count_line, *removal, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
+                           warnings=([warning(lost)] if lost else []) + ([warning(w) for w in note.warnings] if note else []), tooltip=tooltip)
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.
@@ -655,11 +671,12 @@ def define_server(input, output, session, *,
                 raw_now = active_cfg().raw_config
                 named = _named_from(raw_now, steps)      # the steps as they were: the place the audit made for a removed step is still named
                 logged = record_removed(bootloader.get_location("user_data"), state, str(raw_now.get("id") or ""), to_delete, place_words=lambda n: shown_place(named, n.get("place") or ""),
-                                        initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps)
+                                        initials=audit_initials.get() if audit_initials is not None else "", now_in_force=new_steps,
+                                        figures_now=open_recipe["figures_now"](new_steps) if open_recipe and open_recipe.get("figures_now") else None)
             if not logged.written:
                 with reactive.isolate():
                     _notify(logged.message, type="warning", duration=10)
-                    log_wait.ask(logged.message, lambda: _remove_again(gone))
+                    log_wait.ask(logged.message, lambda: _remove_again(gone), damaged=logged.damaged)
                 return
         if unchecked_removal:
             with reactive.isolate():
