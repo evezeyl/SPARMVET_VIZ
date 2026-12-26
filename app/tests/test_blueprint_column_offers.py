@@ -23,7 +23,7 @@ from app.shared.catalogues import checker_catalogs
 from app.tests.blueprint_recipe_fixture import JOIN_META, KEEP_ALL, SORT_IDS, write_source
 from app.tests.test_every_recipe_follows_the_spec import GALLERY, GALLERY_RECIPE, recipe_folders
 from blueprint_arch.draft_session import DraftStore, SessionRefused
-from utils.recipe_uses import RIGHT_TABLE_PARAMS
+from utils.recipe_uses import RIGHT_TABLE_PARAMS, RecipeUses, whole_table_actions
 
 RENAME = {"action": "polars_rename", "mapping": {"score": "points"}}
 DROP_GROUP = {"action": "polars_drop", "columns": ["group"]}
@@ -70,6 +70,34 @@ def test_the_columns_come_from_the_recipe_when_there_is_no_data(tmp_path):
     assert {"sample_id", "group", "points"} <= set(at_second) and "score" not in at_second
     at_first, _ = _offered(model, sel, "polars_drop", 0, "columns")
     assert "score" in at_first
+
+
+# a name that a step only reads is not a column (MUTATION: `_Table.known` returns every name)
+MISSPELLED = {"list": {"action": "polars_sort", "by": ["nope"], "maintain_order": True},
+              "formula": {"action": "polars_with_columns", "named_exprs": {"twice": "pl.col('nope') * 2"}},
+              "filter": {"action": "modif_filter", "column": "nope", "op": "ne", "value": "x", "na": "keep"}}
+
+
+@pytest.mark.parametrize("data", [True, False], ids=["with data", "without data"])
+@pytest.mark.parametrize("step", list(MISSPELLED.values()), ids=list(MISSPELLED))
+def test_a_misspelled_column_of_an_earlier_step_is_not_offered(tmp_path, step, data):
+    model = _model(tmp_path, write_source(tmp_path / "src", dict(t1=[step], c1=[JOIN_META])))
+    if not data:
+        for file in model.session.recipe_folder.rglob("*.tsv"):
+            file.unlink()
+    for ident in ("T", "C"):                                    # the table, and the join that reads it
+        offered, _ = _offered(model, _tier(model, ident), "polars_drop", None, "columns")
+        assert "nope" not in offered and {"sample_id", "group"} <= set(offered), ident
+    own, control = _offered(model, _tier(model, "T"), step["action"], 0, "by") if step["action"] == "polars_sort" else (None, None)
+    if control is not None:
+        assert control.choices["nope"] != "nope", "the step that holds the name still shows it, marked"
+
+
+def test_a_misspelled_column_keeps_its_uses(tmp_path):
+    model = _model(tmp_path, write_source(tmp_path / "src", dict(t1=[MISSPELLED["list"]])))
+    uses = RecipeUses(model.raw(), whole_table_actions(model.catalogs["actions"]))
+    assert [(u.node, u.step) for u in uses.column("T1:T", "nope").uses] == [("T1:T", 1)]
+    assert "nope" in uses.columns_at("T1:T") and "nope" not in uses.columns_of("T").names
 
 
 def test_right_on_offers_the_columns_of_the_joined_table_and_on_those_of_the_table(tmp_path):
