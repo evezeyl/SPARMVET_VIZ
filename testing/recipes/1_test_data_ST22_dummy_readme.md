@@ -12,6 +12,15 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 **Not for:** saying that a sample is resistant (no susceptibility test), that a gene is absent (`no reported result` is not absence) or that a sample is good enough (no quality limit). A sample with no line in a result file counts as tested with nothing found, also if the tool was never run on it. Ask who ran the tools.
 
+## Do not do
+
+| Do not | What goes wrong | Do this instead |
+|---|---|---|
+| Remove a bad sample at one table only, such as ResFinder (T1) | other figures and n keep it | remove it in all ten file tables |
+| At a joined table, such as PlasmidFinder with metadata (T1), condition on a gene, plasmid, drug, category, identity or overlap with the box unticked | samples left without a hit drop from n. In the demo data, `plasmid_name` equals `IncX1` there shows 100 % for France (n 1), not 25 % (n 4). At a file table n stays, but the ResFinder heatmaps lose rows | tick the box |
+| At ResFinder with metadata (T1), filter on the column `status` (for example only `Detected`) | samples without a hit disappear, even with the box ticked | filter on a column of the hit, box ticked |
+| At "Samples, one row per sample, with predicted MDR" (T2), filter on a gene, drug or category | it shows one hit per sample: whole samples go by it, the multidrug result is not recalculated | filter at ResFinder (T1) |
+
 ## Do
 
 Audit mode steps, run on demo data: choose the table on "Path of the data", add a filter. T1 is a file or joined table, T2 a table shared by figures. "The box" is the checkbox "Keep the rows with no value in this column".
@@ -23,15 +32,6 @@ Audit mode steps, run on demo data: choose the table on "Path of the data", add 
 | keep only one or two genes or plasmid types | "equals" or "any of" at the same tables; tick the box, it starts unticked |
 | use a stricter identity | "greater or equal" at the same tables; tick the box |
 | keep one country | "equals" at ResFinder with metadata (T1) (multidrug figures), at PlasmidFinder with metadata (T1) (plasmid figure) |
-
-## Do not do
-
-| Do not | What goes wrong | Do this instead |
-|---|---|---|
-| Remove a bad sample at one table only, such as ResFinder (T1) | other figures and n keep it | remove it in all ten file tables |
-| At a joined table, such as PlasmidFinder with metadata (T1), condition on a gene, plasmid, drug, category, identity or overlap with the box unticked | samples left without a hit drop from n. In the demo data, `plasmid_name` equals `IncX1` there shows 100 % for France (n 1), not 25 % (n 4). At a file table n stays, but the ResFinder heatmaps lose rows | tick the box |
-| At ResFinder with metadata (T1), filter on the column `status` (for example only `Detected`) | samples without a hit disappear, even with the box ticked | filter on a column of the hit, box ticked |
-| At "Samples, one row per sample, with predicted MDR" (T2), filter on a gene, drug or category | it shows one hit per sample: whole samples go by it, the multidrug result is not recalculated | filter at ResFinder (T1) |
 
 **Warning.** Other uses than the ones listed here can give a figure that says something false. Check such a use yourself before you rely on the figure.
 

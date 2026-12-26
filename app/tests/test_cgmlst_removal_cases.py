@@ -100,6 +100,6 @@ def test_a_category_with_few_isolates_removed_has_no_bar_while_its_isolates_are_
 
 
 def test_the_numbers_of_the_guide_are_the_numbers_checked_here():
-    table = GUIDE.read_text(encoding="utf-8").split("## Do\n")[1].split("**Warning.**")[0]
+    table = GUIDE.read_text(encoding="utf-8").split("## Do not do\n")[1].split("**Warning.**")[0]
     for number in ("50 isolates", "1 225 pairs", "25 pairs", "49 isolates, 1 176 pairs", "33 of 50", "28 pairs", "540 of 1 225 pairs", "21 isolates, 210 pairs"):
         assert number in table, number

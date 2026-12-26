@@ -8,15 +8,6 @@ How many alleles are missing in each isolate, and how far apart are the two isol
 
 **It is not for:** deciding that two isolates belong to one outbreak. The limits of the categories and colours are the recipe maker's choice, not a standard. A distance counts only the genes (loci) that could be read in both isolates, so a pair with many missing alleles can look closer than it is. No test is made. The test data is invented: the numbers below (50 isolates, 1 225 pairs) are not findings.
 
-## Do
-
-These are Audit mode steps, run on the test data: choose the table on "Path of the data" and add a filter there. T1 is a file or joined table, T2 a table shared by figures.
-
-| To | Do this |
-|---|---|
-| remove an isolate | at Hamming distances (T1), add `isolate1` not equal to it **and** `isolate2` not equal to it (49 isolates, 1 176 pairs are left) |
-| choose pairs by distance | filter `hamming` at "Isolate pairs, one row per unordered pair" (T2): 7 or less leaves 28 pairs, and the figures about isolates keep all 50 |
-
 ## Do not do
 
 | Do not | What goes wrong | Do this instead |
@@ -26,6 +17,15 @@ These are Audit mode steps, run on the test data: choose the table on "Path of t
 | Remove isolates at "Isolates, one row per isolate" (T2) and read the distances as if they were gone | the distance figure still has all 1 225 pairs | remove the isolate as under "Do" |
 | Choose isolates by `missing_alleles_isolate1` only, at Hamming distances (T1) | with 20 or less: 540 of 1 225 pairs are left, but all 50 isolates are still in the typing figures | at the same table, add the condition for `missing_alleles_isolate2` too (with 20 or less: 21 isolates, 210 pairs) |
 | At "Isolates per category of missing alleles" (T3), remove categories with few isolates and read the empty place as if there were no isolate | the isolate is there, its bar is not | read each bar with its count |
+
+## Do
+
+These are Audit mode steps, run on the test data: choose the table on "Path of the data" and add a filter there. T1 is a file or joined table, T2 a table shared by figures.
+
+| To | Do this |
+|---|---|
+| remove an isolate | at Hamming distances (T1), add `isolate1` not equal to it **and** `isolate2` not equal to it (49 isolates, 1 176 pairs are left) |
+| choose pairs by distance | filter `hamming` at "Isolate pairs, one row per unordered pair" (T2): 7 or less leaves 28 pairs, and the figures about isolates keep all 50 |
 
 **Warning.** Other uses than the ones listed here can give a figure that says something false. Check such a use yourself before you rely on the figure.
 

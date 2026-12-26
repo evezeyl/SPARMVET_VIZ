@@ -9,7 +9,7 @@ from utils import recipe_guide as rg
 
 HEAD = f"Written for recipe version: 1\n\n{rg.FIRST_SENTENCE}\n\n"
 QUESTION = "## The question this recipe answers\n\nHow many?\n\n"
-DOS = "## Do\n\nRemove it in both columns.\n\n## Do not do\n\nRemove it in one.\n\n"
+DOS = "## Do not do\n\nRemove it in one.\n\n## Do\n\nRemove it in both columns.\n\n"
 WARNING = f"{rg.OTHER_USES_WARNING}\n\n## What each figure counts\n\nOne line.\n\n"
 DETAILS = "## Details\n\n### What was tried\n\nTwo removals.\n"
 QUICK = HEAD + QUESTION + DOS + WARNING

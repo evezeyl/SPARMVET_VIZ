@@ -148,7 +148,7 @@ Decided in D-1634, D-1635, D-1637 to D-1639, D-1655 to D-1663, D-1668 and D-0084
 |---|---|
 | First line | `Written for recipe version: 1.8`, typed by the author: the text of `info.version` of the recipe (D-1663, D-1537) |
 | First sentence | Fixed: "This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them." (D-1660, D-1663) |
-| Two layers (items 692 to 694; built, words PROVISIONAL) | The **quick guide** comes first and is enough by itself, at most 600 words without the version line: "The question this recipe answers", "Do", "Do not do", the fixed warning `OTHER_USES_WARNING`, "What each figure counts", "Where to read more". The **details** are optional, under the heading "Details"; what was tried stands only there |
+| Two layers (items 692 to 694; built, words PROVISIONAL) | The **quick guide** comes first and is enough by itself, at most 600 words without the version line: "The question this recipe answers", "Do not do", "Do", the fixed warning `OTHER_USES_WARNING`, "What each figure counts", "Where to read more". The **details** are optional, under the heading "Details"; what was tried stands only there |
 | Headings (D-1661) | A guide with "Do" or "Do not do" owes "The question this recipe answers" only. A guide with neither is an older one and owes "The question this recipe answers"; "The data it expects"; "The steps and places, and what happens there"; "What each figure shows and does not show" (optional) |
 | Reasons | A threshold or a choice the recipe gives no reason for is written "no justification given"; a reason is never invented (D-1659) |
 

@@ -11,7 +11,7 @@ The form of a guide:
     <the fixed first sentence>                       `FIRST_SENTENCE` (D-1660, D-1663)
     ## <the four headings>                           `HEADINGS` (D-1661; the fourth is optional; the wording of the headings is PROVISIONAL)
 
-A guide may have two layers (items 692 to 694). The quick guide comes first and must be enough by itself: the question, "Do" and "Do not do", the fixed warning `OTHER_USES_WARNING`, a line
+A guide may have two layers (items 692 to 694). The quick guide comes first and must be enough by itself: the question, "Do not do" and "Do", the fixed warning `OTHER_USES_WARNING`, a line
 per figure and, when there are details, where to read them. The details are optional and stand under the heading `DETAILS_HEADING`. A guide with "Do" or "Do not do" is a quick guide and
 owes no other heading than the question; a guide with neither is an older one and is read as before.
 
@@ -63,7 +63,7 @@ OTHER_USES_WARNING = ("Other uses than the ones listed here can give a figure th
                       "Check such a use yourself before you rely on the figure.")      # item 694; PROVISIONAL words
 # The quick guide, in order (item 694): (text, whether it is a heading; else a sentence). The advice to the writer, BLUEPRINT's words for a recipe with no guide and the test of the template page
 # read this one list, so that they cannot drift apart. `MORE_HEADING` and `DETAILS_HEADING` follow only when there are details.
-QUICK_FORM = ((HEADINGS[0][0], True), (DO_HEADING, True), (DONT_HEADING, True), (OTHER_USES_WARNING, False), (FIGURES_HEADING, True))
+QUICK_FORM = ((HEADINGS[0][0], True), (DONT_HEADING, True), (DO_HEADING, True), (OTHER_USES_WARNING, False), (FIGURES_HEADING, True))
 
 _VERSION = re.compile(r"^\s*written for recipe version\s*:?(.*)$", re.IGNORECASE)
 _FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")

@@ -64,7 +64,7 @@ def test_a_shipped_guide_is_a_quick_guide_with_details(name):
     headings = [title for _, level, title in rg._headings(parts.quick.split("\n")) if level == 2]
     assert headings == [part for part, heading in rg.QUICK_FORM if heading] + [rg.MORE_HEADING]
     assert parts.details and rg.quick_words(text) <= rg.QUICK_WORDS_MAX
-    assert parts.quick.index("## Do not do") < parts.quick.index(rg.OTHER_USES_WARNING) < parts.quick.index("## What each figure counts")
+    assert parts.quick.index("## Do not do") < parts.quick.index("## Do\n") < parts.quick.index(rg.OTHER_USES_WARNING) < parts.quick.index("## What each figure counts")
     assert rg.form_notices(text) == [] == rg.writer_advices(text)
     assert rg.version_notice(rg.guide_version(text), rg.version_of(raw)) == ""
     [table] = re.findall(r"## Do not do\n\n(.*?)\n\n", parts.quick, re.DOTALL)
@@ -76,7 +76,7 @@ def test_the_tab_guide_of_blueprint_advises_the_writer_and_refuses_nothing(model
     rg.find_guide(model.session.recipe_file).write_text(NEW.replace("## Do not do", "## Do") + "", encoding="utf-8")
     markup = str(guide_tab.guide_tab_ui(model)[0])
     assert "Do not do" in markup.split("spv-guide-advice", 1)[1].split("</div>")[0] and "quick words" in markup
-    rg.find_guide(model.session.recipe_file).write_text(NEW.replace("## Do not do", "## What each figure counts\n\nx\n\n## Do\n\nx\n\n## Do not do"), encoding="utf-8")
+    rg.find_guide(model.session.recipe_file).write_text(NEW.replace("## Do not do", "## What each figure counts\n\nx\n\n## Do not do\n\nx\n\n## Do"), encoding="utf-8")
     assert "spv-guide-advice" not in str(guide_tab.guide_tab_ui(model)[0])
 
 

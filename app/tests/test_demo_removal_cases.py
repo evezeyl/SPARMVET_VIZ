@@ -416,7 +416,7 @@ DO_ROWS = [("remove a gene or plasmid type", "R", "gene sul1", "T1:ResFinder"),
 
 
 def test_every_row_of_do_is_a_case_that_gives_true_figures():
-    table = GUIDE.read_text(encoding="utf-8").split("## Do\n")[1].split("## Do not do")[0]
+    table = GUIDE.read_text(encoding="utf-8").split("## Do\n")[1].split("**Warning.**")[0]
     ran = {(tool, name, place) for tool, name, _steps, place in ALL_CASES}
     for row, tool, name, place in DO_ROWS:
         assert f"\n| {row} |" in table and (tool, name, place) in ran, (row, name, place)
@@ -537,7 +537,7 @@ def test_the_guide_names_every_column_that_is_empty_on_the_sample_lines(app):
 
 
 def test_every_known_false_use_is_a_line_of_the_guide_and_a_case_of_the_table():
-    table = GUIDE.read_text(encoding="utf-8").split("## Do not do")[1].split("**Warning.**")[0]
+    table = GUIDE.read_text(encoding="utf-8").split("## Do not do")[1].split("## Do\n")[0]
     for line in set(KNOWN_FALSE.values()):
         assert f"\n| {line}" in table, line
     cases = {(name, place) for _t, name, _s, place in ALL_CASES}
