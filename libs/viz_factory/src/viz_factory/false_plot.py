@@ -83,6 +83,11 @@ def looks_taken(*parts) -> set:
         # geom_blank shows nothing and widens an axis to the values it is given; geom_rug reads x, y or both. Neither says so in its looks.
         if getattr(part, "__name__", type(part).__name__) in ("geom_blank", "geom_rug"):
             taken |= _POSITIONS
+        # A geom with a setting `width` or `height` (a bar, a box, an error bar) takes a column of that name from the data too. Where the geom
+        # moves its points at random (jitter), the setting is the size of the movement and no column is read.
+        params = getattr(part, "DEFAULT_PARAMS", {})
+        if params.get("position") != "jitter":
+            taken |= {"width", "height"} & set(params)
     return taken
 
 

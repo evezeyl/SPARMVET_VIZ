@@ -337,7 +337,7 @@ def test_an_infinite_value_is_drawn_at_the_edge_and_said_apart():
 
 
 def test_an_infinite_y_that_no_range_uses_is_not_at_an_edge():
-    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"))).layers[0]
+    one = rows_not_drawn(make(INFINITE, {**XY, "ymin": "x", "ymax": "x"}, layer("geom_errorbar"), layer("geom_blank"))).layers[0]
     assert one.at_edge == () and one.losses == ()
 
 

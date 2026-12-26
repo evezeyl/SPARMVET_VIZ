@@ -47,7 +47,8 @@ REFUSED = [({"x": "g", "angle": "n"}, [L("plotnine_geom_bar")], "angle"),
            ({"x": "x", "y": "v", "shape": "g"}, [L("plotnine_geom_line")], "shape"),
            ({"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point")], "label"),
            ({"x": "x", "y": "v", "size": "n"}, [L("plotnine_geom_blank")], "size"),
-           ({"x": "x", "y": "v", "xmin": "n"}, [L("plotnine_geom_point")], "xmin")]
+           ({"x": "x", "y": "v", "xmin": "n"}, [L("plotnine_geom_point")], "xmin"),
+           ({"x": "x", "y": "v", "width": "n"}, [L("plotnine_geom_jitter", random_state=1)], "width")]
 MISSPELLED = [({"x": "x", "y": "v", "colr": "g"}, "colr", "color"), ({"x": "x", "y": "v", "shap": "g"}, "shap", "shape")]
 DRAWN = [({"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point"), L("plotnine_geom_text")]),
          ({"x": "x", "y": "v", "angle": "n", "label": "g"}, [L("plotnine_geom_text")]),
@@ -58,6 +59,8 @@ DRAWN = [({"x": "x", "y": "v", "label": "g"}, [L("plotnine_geom_point"), L("plot
          ({"x": "g", "size": "g"}, [L("plotnine_stat_count", geom="point")]),
          ({"x": "g", "lower": "v", "upper": "v", "middle": "v", "ymin": "v", "ymax": "v"}, [L("plotnine_geom_boxplot", stat="identity")]),
          ({"sample": "v"}, [L("plotnine_geom_qq")]),
+         ({"x": "g", "y": "v", "width": "v"}, [L("plotnine_geom_col")]),
+         ({"x": "x", "ymin": "v", "ymax": "n", "width": "v"}, [L("plotnine_geom_errorbar")]),
          ({"x": "x", "y": "v", "facet_by": "g"}, [L("plotnine_geom_point")])]
 
 
