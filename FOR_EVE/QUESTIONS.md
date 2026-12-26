@@ -1664,3 +1664,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **651 (2026-12-26) A hint when removed lines had no value in the column (question 113, part 2).** Her answer: A, while trying, the app says how many removed lines had no value and how to keep them.
 
 **652 (2026-12-26) Samples that stay but lose some lines (question 113, part 3).** Her answer: A, one line with their number each time.
+
+**653 (2026-12-26) The word for what is counted, again (follows 643).** Her reminder: the app's word for what is counted must be general, for all kinds of data. READING, flagged: every text the app itself writes uses the recipe's `entity` word or "entities", never "sample", also in the new removal notes (650 to 652), the audit log and the report; a test watches it.
