@@ -31,7 +31,6 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from shiny.types import SilentException
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
@@ -69,7 +68,8 @@ from app.modules.import_switch import import_allowed
 from app.modules import recipe_guide_view
 from app.modules.recipe_copy import recipe_run_words
 from app.modules.trial_guard import trial_steps_refusal
-from app.modules.step_text_check import changed_lines, read_record, rebuild_tables, record_path, stop_text, texts_of, write_record
+from app.modules.step_text_check import (NOT_KEPT, add_state, can_keep, changed_lines, read_record, rebuild_tables, record_path, stop_text, texts_hash, texts_of,
+                                         unknown_text)
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
@@ -841,36 +841,55 @@ def define_export_server(input, output, session, *,
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
     _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
-    _told_texts = {"at": None, "n": 0}          # item 649: the changed headings and sentences this page was told about (record path, texts) and the number of that notice
+    _told_texts = {"at": None, "n": 0}          # item 649: the headings and sentences this page was told about (record path, their hash) and the number of that notice
 
     def _texts_of_recipe(recipe_id: str):
         """(the recipe as it is on disk for this view, its headings and sentences): what an export carries."""
         raw = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id)).raw
         return raw, texts_of(raw)
 
-    def _changed_texts_stop(recipe_id: str, session_id: str, export_keys, told) -> tuple:
-        """(the words that say the export is not made, or None; what to record when it is made). A heading or a sentence that changed since it was last checked here is told first,
-        and the tables are built again (item 649, D-2063).
+    def _changed_texts_stop(recipe_id: str, export_keys, told) -> tuple:
+        """(the words that say the export is not made, or None; what to record when it is made). A heading or a sentence that was not checked is told first, and the tables are built
+        again (item 649, D-2063). Checked is per recipe, not per session: a changed text reaches a page with a new session.
 
         The next press exports only when the page says it has SHOWN the notice (`export_notice_seen` = its number, export_ready.js). A press that was made before that, such as the
         second of a double click, waits in the queue while the tables are built: it gets the notice again, never the export. No waiting time is used."""
         raw, now = _texts_of_recipe(recipe_id)
-        tables = bootloader.get_app_folder("tables")
-        path = record_path(tables, recipe_id, session_id)
-        checked = read_record(path)
-        stamp = (str(path), json.dumps(now, sort_keys=True))
-        if checked is None or checked == now:
+        path = record_path(bootloader.get_app_folder("logs"), recipe_id)
+        states = read_record(path)
+        if states and texts_hash(now) in {state["hash"] for state in states}:
             return None, (path, now)
+        if states is None and (not now or can_keep(path)):      # the first export of this recipe: nothing to compare with
+            return None, (path, now)
+        stamp = (str(path), texts_hash(now))
         with reactive.isolate():
             seen = safe_input(input, "export_notice_seen", 0)
         if _told_texts["at"] == stamp and seen == _told_texts["n"]:
             return None, (path, now)
         graph = build_graph(raw)
-        name = place_namer(raw, graph)
+        namer = place_namer(raw, graph)
+
+        def place_name(place):
+            return namer(place) if graph.has_node(place) else place.split(":", 1)[-1]
+
         if _told_texts["at"] != stamp:
-            rebuild_tables(orchestrator, recipe_id, tables, export_keys, graph, told)
+            rebuild_tables(orchestrator, recipe_id, bootloader.get_app_folder("tables"), export_keys, graph, told)
             _told_texts.update(at=stamp, n=_told_texts["n"] + 1)
-        return stop_text(changed_lines(checked, now, lambda p: name(p) if graph.has_node(p) else p.split(":", 1)[-1])), None
+        if states:
+            return stop_text(changed_lines(states[-1]["steps"], now, place_name)), None
+        why = "The record of the words you checked cannot be read." if states == [] else NOT_KEPT
+        return unknown_text(now, why, place_name), None
+
+    def _keep_checked_texts(path, texts) -> None:
+        """The texts of the export that is made are checked from now on. An export is never lost because they cannot be kept: that is said, and they are asked about again."""
+        if not texts and not can_keep(path):      # no heading anywhere: nothing to tell the user about
+            return
+        try:
+            add_state(path, texts)
+        except OSError:
+            logging.getLogger(__name__).warning("The checked texts could not be recorded in %s", path, exc_info=True)
+            with reactive.isolate():
+                _notify(NOT_KEPT, type="warning", duration=None)
 
     def _session_key() -> str:
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
@@ -1020,26 +1039,6 @@ def define_export_server(input, output, session, *,
             class_="px-2",
             style="font-size:0.8em;"
         )
-
-    @reactive.Effect
-    def _record_the_texts_first_shown():
-        """The headings and sentences as they are when a recipe is first opened on a session are the ones checked (item 649). Never written over here: a later change stays a change
-        until the user was told of it at an export."""
-        if not bootloader.is_enabled("export_enabled"):
-            return
-        session_id = _key_now.get()
-        recipe = recipe_choice(safe_input(input, EXPORT_RECIPE_SELECTOR, None), bootloader.get_default_data_analysis_recipe())
-        if not recipe:
-            return
-        try:
-            active_cfg()        # followed: a recipe that is loaded again is looked at again
-            path = record_path(bootloader.get_app_folder("tables"), recipe, session_id)
-            if read_record(path) is None:
-                write_record(path, _texts_of_recipe(recipe)[1])
-        except SilentException:
-            raise
-        except Exception:      # no recipe can be opened now, or the folder cannot be written: the views that show the recipe say so; the export reads the record again
-            logging.getLogger(__name__).debug("The texts of the recipe could not be recorded", exc_info=True)
 
     # The session key as a value of its own, so that what follows it runs when the KEY changes and not at every other change of
     # home_state (a filter, a tab): each run tells the page and greys the button.
@@ -1293,7 +1292,7 @@ def define_export_server(input, output, session, *,
             return
 
         # Item 649: a changed heading or sentence stops this press (after the refusals above, before anything of the bundle is made)
-        _texts_stop, _texts_checked_at_export = _changed_texts_stop(data_analysis_recipe_id, _session_id_now, export_keys, _on_build_change)
+        _texts_stop, _texts_checked_at_export = _changed_texts_stop(data_analysis_recipe_id, export_keys, _on_build_change)
         if _texts_stop is not None:
             with reactive.isolate():
                 _notify(_texts_stop, type="warning", duration=None)
@@ -2402,7 +2401,7 @@ def define_export_server(input, output, session, *,
             yield _build_refusal
             return
 
-        write_record(*_texts_checked_at_export)      # the texts in this bundle are now the checked ones (item 649)
+        _keep_checked_texts(*_texts_checked_at_export)      # the texts in this bundle are now the checked ones (item 649)
 
         # The bundle is handed over: now the notices of its build are shown (D-0050).
         with reactive.isolate():

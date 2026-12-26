@@ -1,12 +1,13 @@
 """Before an export, a changed heading or sentence of the recipe is said to the user (item 649, D-2063). No Shiny.
 
 A changed heading or sentence builds no table again (it is in no key) and is shown as soon as the recipe is loaded. The export is another matter: the texts travel in it, so the
-user looks at them first. This module keeps, for each recipe and session, the texts that were last CHECKED: written when the recipe is first opened on that session, and again
-when an export is made after the user was told of a change. When the texts of the recipe differ from them, the export builds the tables again, stops, says the old and the new
-text, and is made at the next press. Words and the place of the record are PROVISIONAL.
+user looks at them first. This module keeps, for each recipe, the texts that were CHECKED: those of the first export when nothing was recorded, and those of an export made after
+the user was told. When the texts a page would export are none of these, the export builds the tables again, stops, says the old and the new text, and is made at the next press.
+The record is in `logs/step_texts/` of the app folder (not in `tables`, which the user may delete). One user folder has one record: what one person checked counts for everybody who
+uses that folder. Words and the place of the record are PROVISIONAL.
 
 # @deps
-# provides: function:record_path, function:texts_of, function:read_record, function:write_record, function:changed_lines, function:stop_text, function:rebuild_tables
+# provides: function:record_path, function:texts_of, function:texts_hash, function:read_record, function:add_state, function:can_keep, function:unknown_text, function:changed_lines, function:stop_text, function:rebuild_tables
 # consumes: libs/utils/src/utils/step_texts.py (recipe_texts), libs/utils/src/utils/portable_names.py (ascii_token), app/modules/export_places.py (PlaceReader, places_with_files)
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_step_text_export.py
 # doc: .claude/design/spaces/HOME.md section 24
@@ -15,6 +16,7 @@ text, and is made at the next press. Words and the place of the record are PROVI
 from __future__ import annotations
 
 import difflib
+import hashlib
 import json
 import os
 import tempfile
@@ -26,11 +28,12 @@ from utils.portable_names import ascii_token
 from utils.step_texts import recipe_texts
 
 FOLDER = "step_texts"
+KEPT = 20      # checked states kept for a recipe
 
 
-def record_path(tables_folder: Path, recipe_id: str, session_id: str) -> Path:
-    """The record of one recipe on one session (a session holds its own copy of the recipe, so its texts are its own)."""
-    return Path(tables_folder) / FOLDER / f"{ascii_token(recipe_id)}@{ascii_token(session_id or 'no-session')}.json"
+def record_path(logs_folder: Path, recipe_id: str) -> Path:
+    """The record of one recipe: one for every session and every page, because a changed text reaches the app with a new session."""
+    return Path(logs_folder) / FOLDER / f"{ascii_token(recipe_id)}.json"
 
 
 def texts_of(raw: Any) -> dict:
@@ -38,23 +41,42 @@ def texts_of(raw: Any) -> dict:
     return {place: [list(pair) for pair in pairs] for place, pairs in recipe_texts(raw).items()}
 
 
-def read_record(path: Path) -> Optional[dict]:
-    """The texts last checked; None when nothing was ever recorded. A record that cannot be read counts as nothing checked ({}): every text is then said."""
+def texts_hash(texts: dict) -> str:
+    return hashlib.sha256(json.dumps(texts, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def read_record(path: Path) -> Optional[list]:
+    """The checked states of the texts, each {"hash", "steps"}, the last checked at the end; None when nothing was ever recorded; [] when there is a record that cannot be read."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
+        states = json.loads(path.read_text(encoding="utf-8"))["states"]
+        if states and all(isinstance(state["hash"], str) and isinstance(state["steps"], dict) for state in states):
+            return states
+    except (FileNotFoundError, NotADirectoryError):
         return None
-    except (OSError, ValueError):
-        return {}
-    texts = data.get("steps") if isinstance(data, dict) else None
-    return texts if isinstance(texts, dict) else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return []
 
 
-def write_record(path: Path, texts: dict) -> None:
+def add_state(path: Path, texts: dict) -> None:
+    """Keep these texts as checked, as the last one. Several states are kept, so that a session on an older copy does not ask again for words that were already checked.
+    Written whole and put in place at once; of two that write at the same moment one state can be lost, and it is then asked about again."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    scratch = path.with_suffix(".tmp")
-    scratch.write_text(json.dumps({"steps": texts}, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(scratch, path)
+    this = {"hash": texts_hash(texts), "steps": texts}
+    states = [*(state for state in read_record(path) or [] if state["hash"] != this["hash"]), this][-KEPT:]
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False) as scratch:
+        json.dump({"states": states}, scratch, ensure_ascii=False, indent=1)
+    os.replace(scratch.name, path)
+
+
+def can_keep(path: Path) -> bool:
+    """Whether a record can be written at all."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".tmp"):
+            return True
+    except OSError:
+        return False
 
 
 def _said(pair: list) -> str:
@@ -83,11 +105,20 @@ def changed_lines(old: dict, new: dict, place_name: Callable[[str], str]) -> Lis
     return lines
 
 
+_AGAIN = "The tables were built again. Read the texts in the right panel (Audit mode), then press Export again to make the export."
+NOT_KEPT = "The words you check cannot be kept in the app folder, so they are asked about again after a reload."
+
+
 def stop_text(lines: List[str]) -> str:
     return "\n".join(["The export has not been made.",
                       "Headings or sentences of the recipe changed since they were last checked here:", "",
-                      *(f"- {line}" for line in lines), "",
-                      "The tables were built again. Read the texts in the right panel (Audit mode), then press Export again to make the export."])
+                      *(f"- {line}" for line in lines), "", _AGAIN])
+
+
+def unknown_text(texts: dict, why: str, place_name: Callable[[str], str]) -> str:
+    """The stop when there is nothing to compare with: `why`, then the headings and sentences as they are."""
+    lines = [f"- {place_name(place)}: {_said(pair)}." for place, pairs in texts.items() for pair in pairs]
+    return "\n".join(["The export has not been made.", why, "These are the headings and sentences of the recipe:", "", *lines, "", _AGAIN])
 
 
 def rebuild_tables(orchestrator, recipe_id: str, tables_folder: Path, keys, graph, told: Optional[Callable] = None) -> None:

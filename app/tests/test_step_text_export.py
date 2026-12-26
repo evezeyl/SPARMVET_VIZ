@@ -3,19 +3,22 @@ the new words; the next press exports them. No browser: the real download genera
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_step_text_export.py -q
 """
-import contextlib
 import io
 import zipfile
-from types import SimpleNamespace
+from pathlib import Path
 
 import pytest
-from shiny import reactive, render
+import yaml
 
-from app.handlers import export_handlers
-from app.modules.step_text_check import changed_lines, read_record, record_path
+from app.modules.example_data_use import take_example_data
+from app.modules.orchestrator import DataOrchestrator
+from app.modules.recipe_copy import CopyOpener
+from app.modules.session_data import session_intake
+from app.modules.session_manager import SessionManager
+from app.modules.step_text_check import add_state, changed_lines, read_record, record_path
 from app.tests.test_cache_chain import World
 from app.tests.test_export_download_path import _Bootloader, _download_function, _run
-from utils.table_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache, dataset_file_hashes
 
 
 class _Value:
@@ -39,8 +42,11 @@ def _fresh_cache():
 
 
 def _write(world, heading="Keep one line", sentence="The first of each id."):
-    world.write_data_analysis_recipe(steps_tier1=[{"action": "polars_unique", "subset": ["sample_id"], "keep": "first", "maintain_order": True,
-                                                   "ui_label": heading, "description": sentence}])
+    """A recipe whose one step has this heading and sentence; None for neither."""
+    step = {"action": "polars_unique", "subset": ["sample_id"], "keep": "first", "maintain_order": True}
+    if heading is not None:
+        step.update(ui_label=heading, description=sentence)
+    world.write_data_analysis_recipe(steps_tier1=[step])
     clear_data_analysis_recipe_cache()
 
 
@@ -61,6 +67,39 @@ def _page(world, monkeypatch):
     function = _download_function(world, world.orch.compute_data_analysis_recipe_keys("tiny"), notes, monkeypatch, session=browser)
     function.browser = browser
     return function, notes
+
+
+def _load_page(world, monkeypatch):
+    """One page of the app as it is wired: its own SessionManager and CopyOpener, so it runs the flat copy of the template of its own session, never the file the maker edits."""
+    clear_data_analysis_recipe_cache()
+    manager = SessionManager(world.root / "user")
+    orchestrator = DataOrchestrator(world.data_analysis_recipes_dir, example_base=world.root)
+    orchestrator.copy_opener = CopyOpener(manager)
+    orchestrator.intake_dir = manager.new_intake_dir()
+    take_example_data(orchestrator, "tiny")
+    orchestrator.recipe_file("tiny")
+    run = orchestrator.recipe_run("tiny")
+    files = orchestrator.source_files_of_raw("tiny", yaml.safe_load(Path(orchestrator.recipe_file("tiny")).read_text()))
+    hashes = dataset_file_hashes(files)
+    described = {table: {"path": str(path), "sha256": hashes[table]} for table, path in files.items()}
+    register = manager.ensure_register("tiny", described, copy=run, intake=session_intake(orchestrator.session_files("tiny")) or None)
+    orchestrator.set_recipe_run("tiny", manager.run_of_session(register))
+    world.orch = orchestrator
+    notes = []
+    browser = _Page()
+    function = _download_function(world, orchestrator.compute_data_analysis_recipe_keys("tiny"), notes, monkeypatch, home_state=_Value({"session_id": register["session_id"]}),
+                                  session_manager=manager, session=browser)
+    function.browser, function.session_id, function.orchestrator, function.notes = browser, register["session_id"], orchestrator, notes
+    return function
+
+
+def _exports(world, page) -> bool:
+    world.orch = page.orchestrator
+    return not _stopped(_press(page))
+
+
+def _record(world) -> Path:
+    return record_path(_Bootloader(world).get_app_folder("logs"), "tiny")
 
 
 def _notice_shown(function) -> None:
@@ -201,31 +240,6 @@ def test_going_back_to_the_checked_words_asks_nothing(tmp_path, monkeypatch):
     assert not _stopped(_press(_page(world, monkeypatch)[0]))
 
 
-def test_the_texts_are_recorded_when_the_recipe_is_first_opened_and_never_written_over_there(tmp_path, monkeypatch):
-    """Without an export before: open, change the words, open again, export: it stops."""
-    world = World(tmp_path)
-    _write(world)
-    opened = []
-    for attempt in range(2):
-        effects = {}
-        monkeypatch.setattr(render, "download", lambda *a, **k: (lambda fn: fn))
-        monkeypatch.setattr(reactive, "Effect", lambda fn, _to=effects: _to.setdefault(fn.__name__, fn))
-        monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
-        monkeypatch.setattr(reactive, "effect", lambda fn=None, **k: fn if fn is not None else (lambda f: f))
-        monkeypatch.setattr(reactive, "isolate", contextlib.nullcontext)
-        monkeypatch.setattr(reactive, "Value", _Value)
-        export_handlers.define_export_server(
-            SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, None,
-            bootloader=_Bootloader(world, ("export_enabled",)), orchestrator=world.orch, viz_factory=None, current_app_features=SimpleNamespace(get=lambda: "qa"),
-            active_cfg=lambda: None, tier1_anchor=None, home_state=None, safe_input=lambda _i, key, default: default, view_keys=lambda: None)
-        effects["_record_the_texts_first_shown"]()
-        opened.append(read_record(record_path(_Bootloader(world).get_app_folder("tables"), "tiny", "")))
-        _write(world, "Second words")
-    assert opened[0] == opened[1] == {"T1:C": [["Keep one line", "The first of each id."]]}
-    monkeypatch.undo()
-    assert "Second words" in _stopped(_press(_page(world, monkeypatch)[0]))
-
-
 def test_the_lines_say_what_changed_came_and_went():
     old = {"T1:a": [["One", "s"], ["Two", ""]], "T2:gone": [["X", ""]]}
     new = {"T1:a": [["One", "t"], ["Three", "u"], ["Four", ""]]}
@@ -238,8 +252,74 @@ def test_the_lines_say_what_changed_came_and_went():
     assert changed_lines(old, old, lambda p: p) == []
 
 
-def test_a_record_that_cannot_be_read_counts_as_nothing_checked(tmp_path):
+def test_the_record_that_cannot_be_read_is_not_taken_for_no_record(tmp_path):
     path = tmp_path / "r.json"
     assert read_record(path) is None
     path.write_text("{not json")
-    assert read_record(path) == {}
+    assert read_record(path) == []
+    path.write_text('{"states": "nonsense"}')
+    assert read_record(path) == []
+
+
+def test_in_the_wired_app_the_edited_words_that_arrive_with_a_new_session_are_told(tmp_path, monkeypatch):
+    """Item 649: a page runs the copy of its session, so the new words come with a new session; a record per session would never stop."""
+    world = World(tmp_path)
+    _write(world)
+    old = _load_page(world, monkeypatch)
+    assert _exports(world, old)
+    _write(world, "Second words")
+    assert _exports(world, old), "the old copy shows the words it has checked"
+    new = _load_page(world, monkeypatch)
+    assert new.session_id != old.session_id
+    world.orch = new.orchestrator
+    words = _stopped(_press(new))
+    assert "Second words" in words and "Keep one line" in words, words
+    _notice_shown(new)
+    assert _exports(world, new)
+    assert _exports(world, old), "the two sessions ask in turn"
+    assert _exports(world, new), "the two sessions ask in turn"
+    assert _exports(world, _load_page(world, monkeypatch))
+
+
+@pytest.mark.parametrize("damage", ["{not json", '{"states": []}', '{"states": [{"hash": 1}]}'])
+def test_a_damaged_record_asks_once_and_then_holds_the_words(tmp_path, monkeypatch, damage):
+    world = _world_checked(tmp_path, monkeypatch)
+    _record(world).write_text(damage)
+    page, _ = _page(world, monkeypatch)
+    words = _stopped(_press(page))
+    assert "cannot be read" in words and "Keep one line" in words, words
+    _notice_shown(page)
+    assert not _stopped(_press(page))
+    assert not _stopped(_press(_page(world, monkeypatch)[0]))
+
+
+def test_a_record_that_cannot_be_written_asks_and_the_export_is_not_lost(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    _write(world)
+    folder = _record(world).parent
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    folder.write_text("a file where the folder of the records should be")
+    for _ in range(2):      # a reload asks again: nothing can be kept
+        page, notes = _page(world, monkeypatch)
+        assert "cannot be kept" in _stopped(_press(page))
+        _notice_shown(page)
+        assert not _stopped(_press(page)), "the export was lost"
+        assert any(kind == "warning" and "cannot be kept" in text for kind, text in notes[1:]), notes
+
+
+def test_a_recipe_without_headings_is_never_asked_about_and_a_first_heading_is(tmp_path, monkeypatch):
+    world = World(tmp_path)
+    _write(world, None, None)
+    assert not _stopped(_press(_page(world, monkeypatch)[0]))
+    _write(world, "A first heading")
+    assert "a new heading 'A first heading'" in _stopped(_press(_page(world, monkeypatch)[0]))
+
+
+def test_the_record_keeps_the_last_checked_words_last_and_not_for_ever(tmp_path):
+    path = tmp_path / "r.json"
+    for number in range(25):
+        add_state(path, {"T1:a": [[f"h{number}", ""]]})
+    add_state(path, {"T1:a": [["h7", ""]]})
+    states = read_record(path)
+    assert len(states) == 20 and states[-1]["steps"] == {"T1:a": [["h7", ""]]} and len({state["hash"] for state in states}) == 20
+    assert not list(tmp_path.glob("*.tmp"))
