@@ -72,7 +72,7 @@ def test_blueprint_and_test_lab_show_their_frame_while_the_recipe_opens(page: Pa
         assert g.server_errors(log) == []
 
 
-def test_an_open_guide_card_is_not_shown_while_another_recipe_opens(page: Page, tmp_path):
+def test_an_open_guide_card_and_its_larger_window_are_not_shown_while_another_recipe_opens(page: Page, tmp_path):
     """The card of the right panel holds the guide or the text of ONE recipe: beside "opening ..." it would be that of the recipe before."""
     gate = tmp_path / "release"
     gate.write_text("go")                                      # the first opening runs; the next one is held
@@ -87,6 +87,10 @@ def test_an_open_guide_card_is_not_shown_while_another_recipe_opens(page: Page, 
             card = page.locator("#recipe_guide_panel_ui .accordion")
             expect(card).to_be_visible(timeout=60_000)
             g.wait_shiny(page, 150_000)
+            page.locator("#recipe_guide_larger").click()
+            window = page.locator("#recipe_guide_window")      # "Open larger": it does not block the page, so the recipe can be changed beside it
+            expect(window).to_be_visible(timeout=60_000)
+            expect(window.locator(".spv-guide-win-body")).to_contain_text("id: ", timeout=60_000)
 
             gate.unlink()
             held = log.read_text().count(HELD_LINE)
@@ -99,6 +103,7 @@ def test_an_open_guide_card_is_not_shown_while_another_recipe_opens(page: Page, 
             assert log.read_text().count(HELD_LINE) > held, "the second opening never started"
             expect(page.locator("#home_opening_cover")).to_be_attached(timeout=FRAME_WAIT_MS)
             expect(card).to_be_hidden(timeout=FRAME_WAIT_MS)
+            expect(window).to_be_hidden(timeout=FRAME_WAIT_MS)
 
             gate.write_text("go")
             expect(page.locator("#home_opening_cover")).to_have_count(0, timeout=240_000)
@@ -106,6 +111,8 @@ def test_an_open_guide_card_is_not_shown_while_another_recipe_opens(page: Page, 
             if card.count():                                   # open still: then it is the new recipe's
                 expect(card).to_be_visible()
                 expect(card).to_contain_text(f"id: {other}", timeout=60_000)
+            if window.is_visible():
+                expect(window).to_contain_text(f"id: {other}", timeout=60_000)
         finally:
             gate.write_text("go")
         assert g.server_errors(log) == []
