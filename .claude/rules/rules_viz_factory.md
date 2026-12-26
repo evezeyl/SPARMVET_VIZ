@@ -54,10 +54,11 @@ No visual component is considered verified without:
 
 Design (the predicate pushdown interface, ADR-024): `.claude/design/plot_config_cascade.md` section 7.2; HOME passes no exploration filter to a plot (D-0327).
 
-**Authoritative op list:** `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in`, `not_in`, `between`.
+**Authoritative op list:** `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in`, `not_in`, `between`, `has_value`.
 
 - `in` / `not_in`: `value` must be a Python list; values are compared typed, in the type of the column (ADR-104 point 7: `utils.filter_values.filter_condition`, shared with the HOME table and the recipe action `modif_filter`). Only a column of another type (Categorical, Datetime) compares text.
 - `between`: `value` must be `[lo, hi]`; uses `pl.col(c).is_between(lo, hi, closed=...)`. Honours optional `closed` field (`'both'` default, `'left'`, `'right'`, `'none'`); needs a number or a date column.
+- `has_value`: takes no value. It keeps the rows that are not empty (null) and, in a column of decimal numbers (`Float`), not NaN; an empty text is a value. A filter and an audit step only: it is not an operator of `modif_filter`; the audit recipe writes it as `polars_drop_nulls`, plus `polars_drop_nans` for decimal numbers, each with `subset: [<column>]` (D-1854).
 - Adding new ops requires updating `viz_factory.py:render()` **and** documenting here.
 - The `dtype` key from the filter builder is UI-layer metadata — strip it before injecting into `plot_config["filters"]`.
 

@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
+from utils.filter_values import HAS_VALUE
 from utils.place_names import place_namer
 from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import nodes_signature
@@ -306,7 +307,11 @@ class StepsEffect:
                 found.append(facts)
         by_place: dict = {}
         for node, place in rows:
-            by_place.setdefault(place, []).extend(translate_t3_node(node))
+            params = node.get("params") or {}
+            # the conditions as the engine states them; `has a value` is written as two other actions, so its condition is taken from the node
+            conditions = ([{"column": params["column"], "op": HAS_VALUE, "value": None, "na": "remove"}] if params.get("op") == HAS_VALUE
+                          else translate_t3_node(node))
+            by_place.setdefault(place, []).extend(conditions)
         counts: dict = {}
         for place, conditions in by_place.items():
             upstream = {p for p in by_place if p != place and place in graph.below(p)}

@@ -27,6 +27,7 @@ from __future__ import annotations
 from shiny import reactive, render, ui
 from shiny.types import SilentException
 
+from utils.filter_values import HAS_VALUE
 from utils.fix_text import fix_label
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils import display_names
@@ -152,6 +153,8 @@ def _condition_summary(node: dict) -> str:
     if nt == "filter_row":
         col = p.get("column", "?")
         op_raw = p.get("op", "eq")
+        if op_raw == HAS_VALUE:
+            return f"{col} has a value"
         op = _OP_SYMBOL.get(op_raw, op_raw)
         val = p.get("value", "")
         # 'between' renders with explicit brackets: [ or ( at the lower end, ] or ) at the upper end;

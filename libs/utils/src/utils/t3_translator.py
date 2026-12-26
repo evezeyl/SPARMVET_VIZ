@@ -16,7 +16,7 @@ as an inclusive `ge` is not made (it would silently include one boundary value).
 from __future__ import annotations
 
 from utils import action_names
-from utils.filter_values import FilterValueError, read_filter_value
+from utils.filter_values import FilterValueError, read_filter_value, HAS_VALUE, is_decimal, kind_of
 from utils.filter_words import value_text
 from utils.na_choice import na_of
 
@@ -43,7 +43,7 @@ def _node_words(node: dict) -> str:
     parts = [f"column {params['column']!r}"] if params.get("column") else []
     if "op" in params:
         parts.append(f"operator {params['op']}")
-    if "value" in params:
+    if params.get("value") is not None:
         parts.append("value " + (", ".join(value_text(v) for v in params["value"]) if isinstance(params["value"], (list, tuple)) else value_text(params["value"])))
     return f"the {kind}" + (f" ({'; '.join(parts)})" if parts else "")
 
@@ -52,6 +52,21 @@ def _node_words(node: dict) -> str:
 # recipe filter share one vocabulary (`between` included: bounds as [low, high], the ends in `closed`).
 FILTER, DROP = action_names.FILTER, action_names.DROP
 _TRANSLATABLE_OPS = {"eq", "ne", "gt", "ge", "lt", "le", "in", "not_in", "between"}
+
+
+def _has_value_steps(column: str, params: dict, node: dict) -> list[dict]:
+    """`has a value` as the exact Polars actions: drop the empty (null) cells, and in a column of decimal numbers the NaN too.
+
+    The type of the column decides the second step (`drop_nans` is refused by Polars on any other type), so a node without its type is not translated."""
+    dtype = params.get("dtype")
+    if not dtype:
+        raise UntranslatableNode(f"column {column!r}: the step does not say the type of the column - {_node_words(node)}")
+    if params.get("na", "remove") != "remove":
+        raise UntranslatableNode(f"column {column!r}: 'has a value' cannot keep the rows with no value - {_node_words(node)}")
+    steps = [{"action": action_names.DROP_NULLS, "subset": [column]}]
+    if kind_of(dtype) == "float" and not is_decimal(dtype):
+        steps.append({"action": action_names.DROP_NANS, "subset": [column]})
+    return steps
 
 
 def translate_t3_node(node: dict) -> list[dict]:
@@ -76,6 +91,8 @@ def translate_t3_node(node: dict) -> list[dict]:
         # carry op="eq" with a list value and only be promoted at render time, so this
         # translator must apply the identical rule or it would mistranslate it as a
         # single-value eq filter on a list, which polars would not evaluate as intended.
+        if op == HAS_VALUE:
+            return _has_value_steps(column, params, node)
         if isinstance(value, list):
             if op in ("eq", "in"):
                 op = "in"

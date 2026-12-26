@@ -1275,6 +1275,8 @@ class _Check:
         drop; a removal by key is the filter on the key column), a reason in `comment` (a text that is not empty), and a drop of no key column that a later join reads, as the audit copy refuses it
         (`utils.key_drop`, ONE rule; D-0358 "by place" is not built: the rule is the one `add_step` applies today). Judged only in the profile `audit`; elsewhere the id is refused above (AU05)."""
         action = step.get("action")
+        if recipe_tiers.audit_subset_problem(step):
+            self.add("ST08", f"{where}.subset", recipe_tiers.audit_subset_problem(step), "name the one column in subset")
         if isinstance(action, str) and action not in AUDIT_ACTIONS:
             self.add("ST08", f"{where}.action", f"the audit step is '{action}'; an audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)} "
                      "(a removal by key is the filter on the key column)", f"use one of {', '.join(AUDIT_ACTIONS)}")

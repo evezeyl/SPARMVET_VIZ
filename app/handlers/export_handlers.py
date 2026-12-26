@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from utils.filter_values import HAS_VALUE
 from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
@@ -770,7 +771,9 @@ def _build_methods_section(
                 ", ".join(f'"{_qp(value_text(v))}"' for v in val) if isinstance(val, list)
                 else f'"{_qp(value_text(val))}"'
             )
-            if params.get("op") == "between" and isinstance(val, list) and len(val) == 2:
+            if params.get("op") == HAS_VALUE:
+                detail = f"where **{col}** has a value" + (" (a NaN, not a number, counts as no value)" if str(params.get("dtype", "")).startswith("Float") else "")
+            elif params.get("op") == "between" and isinstance(val, list) and len(val) == 2:
                 # ADR-104 point 8: the report says which ends of the range were included (an old step: both)
                 detail = f"where **{col}** is " + _qp(between_prose(val, params.get("closed", "both")))
             else:

@@ -255,6 +255,8 @@ One filter form, mounted once, in the left panel, in both modes (D-0893; built).
 | Text, category | any-of, none-of, `=`, `!=` | A list; text greater and less is not offered (D-0061) |
 | Another type (binary, lists) | none; the dialog says so | |
 
+**Has a value** (D-1854; built, words PROVISIONAL). Every type above also offers "has a value". It takes no value and has no tick: it removes the empty (null) cells and, in a column of decimal numbers, NaN. An empty text or a text of only spaces is a value and stays; the form says so for a text column. In the audit recipe it is `polars_drop_nulls` and, for decimal numbers, `polars_drop_nans` on that column.
+
 **Values keep their type** (ADR-104 point 7, D-0863; built). The panel stores the real value, in the type of the column. What the user types is trimmed of spaces at both ends; a value picked from the list is never trimmed (D-0626). A value that is only spaces counts as no value (PROVISIONAL).
 
 **Missing values** (D-0042, D-0043, ADR-103; built). Every filter states `na: keep|remove`; there is no default in the step. The tick "Keep the rows with no value in this column" is preselected by operator (`!=` and none-of: keep; the others: remove), and the user can flip it. Under it the dialog counts the missing values and the NaN of the table. The text "NA" in a text column is a value. The step reads "rows with no <column> records are removed" or "... kept" (D-0811; one function for every place it is shown). NaN is counted on its own ("a failed calculation"), never folded into missing, and `na` does not touch it (ADR-103 point 5). A stored step or row without `na` is read as `remove` (ADR-103; contract section 8).

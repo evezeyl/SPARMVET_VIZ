@@ -31,7 +31,7 @@ from utils import action_names, recipe_tiers
 
 
 # Tier-1 actions that only remove or reorder rows: they cannot change the columns or their types (exact names).
-JOIN_KEEPS_COLUMNS = frozenset({action_names.FILTER, action_names.SORT, action_names.UNIQUE, action_names.DROP_NULLS, action_names.SAMPLE})
+JOIN_KEEPS_COLUMNS = frozenset({action_names.FILTER, action_names.SORT, action_names.UNIQUE, action_names.DROP_NULLS, action_names.DROP_NANS, action_names.SAMPLE})
 
 # A join of these kinds keeps every row of its left table (or removes some): the keys of the result are keys of the left table.
 _KEEPS_LEFT_KEYS = ("left", "inner", "semi", "anti")

@@ -95,6 +95,10 @@ class FilterValueError(ValueError):
         super().__init__(f"{problem}. Suggestion: {fix}" if fix else problem)
 
 
+# The one operator that takes no value: it keeps the rows that have a value in the column. An empty text is a value.
+HAS_VALUE = "has_value"
+
+
 def kind_of(dtype: Any) -> str:
     """The family of a dtype (a Polars dtype or its name): int, float, bool, date, datetime, text, category (Categorical, Enum),
     time, duration, or other (unknown, binary, lists, ...)."""
@@ -391,6 +395,8 @@ def check_filter(op: str, value: Any, dtype: Any) -> None:
     comparison is a shape error reported elsewhere and is not judged here.
     """
     _refuse_operator(op, value, dtype)
+    if op == HAS_VALUE:
+        return
     if op in ("in", "not_in", "between"):
         values = list(value) if isinstance(value, (list, tuple)) else []
     else:
@@ -536,13 +542,16 @@ def filter_condition(column: str, op: str, value: Any, dtype: Any, closed: str =
     parsed from its exact text into the unit and zone of the column. `between` takes [low, high] and `closed` (both, left, right,
     none) names the ends included; it needs a number or a date column. A column that holds a time, a duration or another type
     that is not offered, and true or false with a comparison, are refused in plain words. An unknown type (`dtype` None) compares
-    text. The rows with no value are not handled here (`na`, `keep_missing`).
+    text. The rows with no value are not handled here (`na`, `keep_missing`), except by `has_value`, which takes no value and keeps
+    the rows that are not empty (null) and, in a column of decimal numbers (not Decimal), not NaN.
     """
     kind = kind_of(dtype)
     col = pl.col(column)
     if isinstance(value, (list, tuple)) and op in ("eq", "ne"):
         op = "in" if op == "eq" else "not_in"
     _refuse_operator(op, value, dtype)
+    if op == HAS_VALUE:
+        return col.is_not_null() & col.is_not_nan() if kind == "float" and not is_decimal(dtype) else col.is_not_null()
     if kind == "float" and is_decimal(dtype):
         # exact: a Decimal column is compared as Decimals, never through a float
         if op == "between":
