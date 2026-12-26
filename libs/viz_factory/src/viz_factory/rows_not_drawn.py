@@ -3,9 +3,9 @@
 
 # @deps
 # provides: function:rows_not_drawn, function:nothing_can_be_lost, class:PlotCount, class:LayerCount, class:Loss, class:MarksLost
-# consumes: plotnine, pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py
+# consumes: plotnine, pandas, numpy, matplotlib, libs/viz_factory/src/viz_factory/checked_plot.py
 # consumed_by: app/shared/plot_rows_line.py, libs/viz_factory/tests/test_rows_not_drawn_vanished_groups.py, libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
-# doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513)
+# doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1886)
 # @end_deps
 
 plotnine's own warnings are no count: they say nothing for a gap in a line, count the copies of a facet margin, count
@@ -28,7 +28,9 @@ What a caller gets (`PlotCount`), layer by layer, and what is kept apart because
 - `without_band`: the groups whose trend line is drawn without the confidence band that was asked for (too few rows for one).
 
 "Drawn" means that the row has a mark, or a part in one, inside the panel. A mark that no eye can find is still drawn: one
-under another mark, one the author made invisible (`alpha: 0`, `size: 0`), a bar of height 0 or a rectangle of no width.
+under another mark, one the author made invisible (`alpha: 0`, `size: 0`), a bar of height 0 or a rectangle of no width. The
+one exception (D-1886): a mark that has no paint at all because its row has no value in the colour or fill column, and the
+scale gives such a value none (`na_value: none` or a transparent colour), is not drawn.
 
 Ask for the count BEFORE the plot is drawn, for every plot: a draw uses up random numbers, and some statistics write their
 own settings over the author's while they are drawn, so that the same plot cannot be built a second time.
@@ -49,6 +51,7 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
+from matplotlib.colors import to_rgba
 
 logger = logging.getLogger(__name__)
 
@@ -66,8 +69,9 @@ OUTSIDE_BINS = "outside_bins"    # the author wrote `breaks` or `clip` and the s
 ONE_VALUE = "one_value_in_group"  # no shape for a group with one value: the statistic gives none, or its line has no length
 EMPTY_PANEL = "empty_panel"      # the panel has no finite range: nothing in it is drawn
 ALONE = "alone_between_gaps"     # the value is there, but a line needs two neighbours
+NO_COLOUR = "no_value_no_colour"  # no value in the colour or fill column, and the scale paints nothing for it: the mark is not seen
 OTHER = "other"                  # lost, and none of the causes above is proven
-_ORDER = (NO_VALUE, INFINITE, AXIS, LIMITS, NOT_IN_SCALE, OUTSIDE_BINS, ONE_VALUE, EMPTY_PANEL, ALONE, OTHER)
+_ORDER = (NO_VALUE, NO_COLOUR, INFINITE, AXIS, LIMITS, NOT_IN_SCALE, OUTSIDE_BINS, ONE_VALUE, EMPTY_PANEL, ALONE, OTHER)
 _CODE = {name: number for number, name in enumerate(_ORDER, start=1)}
 
 # What a lost row means for the layer.
@@ -93,6 +97,7 @@ class MarksLost:
     aesthetics: tuple[str, ...]
     marks: int
     rows: Optional[tuple[int, ...]]
+    columns: tuple[str, ...] = ()   # the columns mapped to `aesthetics`, for the cause NO_COLOUR
 
 
 @dataclass(frozen=True)
@@ -192,6 +197,10 @@ _Y = ("y", "ymin", "ymax", "yend", "yintercept", "lower", "middle", "upper")
 _POSITION = frozenset(_X + _Y)
 _FACET = "facet "   # with the name of its column: what gives a row its panel is no aesthetic, but it can be empty too
 _STYLE = ("color", "fill", "shape", "size", "linetype", "alpha", "stroke")
+_PAINTS = ("color", "fill")
+# Drawn with the colour alone; what fills them is not painted.
+_OUTLINE_ONLY = _LINES_ONLY - {"geom_crossbar", "geom_pointrange"} | {"geom_segment", "geom_spoke", "geom_text"}
+_POINTS = {"geom_point", "geom_count", "geom_jitter", "geom_pointdensity", "geom_qq", "geom_sina"}
 _WATCHED = _POSITION | set(_STYLE) | {"label", "width", "height", "angle", "radius", "sample", "weight", "slope", "intercept"}
 # Where a column that plotnine computes comes from, to name the column the author mapped.
 _PARENTS = {"xmin": ("x", "width"), "xmax": ("x", "width"), "xend": ("x", "angle", "radius"), "ymin": ("y", "height"),
@@ -401,6 +410,8 @@ class _Layer:
     steps: list = field(default_factory=list)       # the steps of the build this layer went through
     split_by: Optional[pd.DataFrame] = None         # the values the rows are split into groups by
     by_group: bool = False                          # did the statistic work on a group of the panel it is at
+    no_colour: dict = field(default_factory=dict)        # colour or fill -> which rows have no value there, before the scale
+    mark_no_colour: dict = field(default_factory=dict)   # the same for the marks of a statistic
 
     @property
     def traced(self) -> bool:
@@ -556,6 +567,7 @@ def _hook_layer(layer: _Layer) -> None:
         layer.split_by = _split_by(lay, plot)
         _rows_without_a_panel(layer, plot)
         layer.look(NO_VALUE, infinite=INFINITE)
+        layer.no_colour = _without_paint_value(lay.data, total=layer.blame.size)
 
     def watched_statistic(layout):
         _reached(layer, "compute_statistic")
@@ -848,8 +860,22 @@ def _after_statistic(layer: _Layer, before: np.ndarray) -> None:
         seen = held if held is not None else data["count"].to_numpy() != 0
     layer.marks = np.unique(ids[seen])
     layer.mark_blame = _Blame(size)
+    layer.mark_no_colour = _without_paint_value(data, total=size)
     lay.data = data
     layer.look(OTHER)
+
+
+def _without_paint_value(data: pd.DataFrame, total: int) -> dict:
+    """colour or fill -> for each of `total` rows (or marks) of `data`, whether it has no value there. Read before the scale gives it one."""
+    found = {}
+    for name in _PAINTS:
+        if name not in data or ROW not in data:
+            continue
+        lacking = np.zeros(total, dtype=bool)
+        lacking[data[ROW].to_numpy(dtype=int)[data[name].isna().to_numpy()]] = True
+        if lacking.any():
+            found[name] = lacking
+    return found
 
 
 def _check_the_sum(layer: _Layer, data: pd.DataFrame) -> None:
@@ -984,7 +1010,8 @@ def _marks_lost(layer: _Layer, lost: np.ndarray, cause: str, aesthetics: tuple, 
         left = layer.mark_source[np.setdiff1d(layer.marks, lost)]
         if (sources >= 0).all() and not np.isin(sources, left).any():
             rows = _numbers(np.concatenate([layer.sources[number] for number in sources]))
-    return MarksLost(cause=cause, aesthetics=aesthetics, marks=len(marks), rows=rows)
+    columns = tuple(_column_of(layer.lay.mapping.get(name)) for name in aesthetics) if cause == NO_COLOUR else ()
+    return MarksLost(cause=cause, aesthetics=aesthetics, marks=len(marks), rows=rows, columns=columns)
 
 
 # --- what the geom does with the final data ---------------------------------------------------------------------------
@@ -1008,12 +1035,18 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     if layer.geom == "geom_crossbar":
         no_width = no_width & ~_paints(final["fill"])   # its box is still seen when it is filled
     visible = has_place & ~in_empty & ~no_panel & ~flat & ~no_width
+    lacking = _lacking(layer, ids)
+    unpainted = np.zeros(len(final), dtype=bool)
+    if lacking:
+        unpainted = np.logical_or.reduce(list(lacking.values())) & ~_has_paint(layer, final)
     alone = np.zeros(len(final), dtype=bool)
     point = np.zeros(len(final), dtype=bool)
     taken = np.zeros(len(final), dtype=bool)
     partly = []
     if layer.draws in (_PATH, _STEP, _RIBBON, _POLYGON):
         joined = _joined(layer, final, visible, no_place, panels)
+        if unpainted.any() and layer.draws in (_PATH, _RIBBON):   # a piece takes the colour of its first value: a value is lost only with every piece it touches
+            unpainted = visible & unpainted & ~_joined(layer, final, visible, no_place, panels, paint=~unpainted)
         point = _without_length(layer, final, joined, plot, panels)
         alone, visible = visible & ~joined, visible & joined & ~point
     elif layer.draws == _RASTER:
@@ -1034,6 +1067,12 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
         coord_took |= no_place[name] & final[name].notna().to_numpy()
     blame.lose(rows_of(ids[without & ~coord_took]), layer.needed | {"x", "y"})
     blame.lose(rows_of(ids[without & coord_took]), set(), otherwise=AXIS)
+    unpainted &= visible | alone
+    for names in _patterns(lacking, unpainted):
+        blame.lose(rows_of(ids[names[1]]), set(), otherwise=NO_COLOUR, by=names[0])
+    visible &= ~unpainted
+    alone &= ~unpainted
+    point &= ~unpainted
     # an empty panel hides the rows that had a value; those without one keep their own cause
     blame.lose(rows_of(ids[in_empty]), layer.needed | {"x", "y"}, otherwise=EMPTY_PANEL)
     blame.lose(rows_of(ids[no_panel]), set())
@@ -1052,6 +1091,50 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     hidden = _outside_the_view(final, plot, panels, places) if _zoom_written(plot) else np.zeros(len(final), dtype=bool)
     zoomed = rows_of(ids[visible & hidden])
     return ids[visible], edge, zoomed, partly
+
+
+def _lacking(layer: _Layer, ids: np.ndarray) -> dict:
+    """colour or fill -> which of the final lines (their ids) come from a row or a mark without a value there."""
+    found = {}
+    for name, of_all in (layer.no_colour if layer.traced else layer.mark_no_colour).items():
+        if layer.traced and layer.token_of is not None:
+            of_tokens = np.zeros(layer.tokens, dtype=bool)
+            of_tokens[layer.token_of[of_all[layer.row_of]]] = True
+            of_all = of_tokens
+        found[name] = of_all[ids]
+    return found
+
+
+def _patterns(lacking: dict, chosen: np.ndarray):
+    """((the names that lack a value), lines) for the chosen lines, each line once."""
+    names = tuple(lacking)
+    for number in range(1, 2 ** len(names)):
+        with_them = tuple(name for place, name in enumerate(names) if number >> place & 1)
+        lines = chosen.copy()
+        for name in names:
+            lines &= lacking[name] == (name in with_them)
+        if lines.any():
+            yield with_them, lines
+
+
+def _has_paint(layer: _Layer, final: pd.DataFrame) -> np.ndarray:
+    """Which of the final lines have something of their own to be seen by: a colour of the outline or of the face that the geom draws."""
+    nothing = np.zeros(len(final), dtype=bool)
+    colour = _paints(final["color"]) if "color" in final else nothing
+    fill = _paints(final["fill"]) if "fill" in final else nothing
+    geom = layer.geom
+    if geom in _POINTS:   # plotnine fills a point of a filled shape with its fill, and with its colour when the layer has no fill at all
+        from plotnine.scales.scale_shape import FILLED_SHAPES
+        filled = final["shape"].map(lambda one: one in FILLED_SHAPES).to_numpy(dtype=bool)
+        if "fill" in final and not all(one is None for one in final["fill"]):
+            return colour | (filled & fill)
+        return colour
+    if geom == "geom_raster":
+        return fill
+    band = geom == "geom_smooth" and layer.lay.stat.params.get("se")
+    if geom in _OUTLINE_ONLY or geom == "geom_rug" or (layer.draws in (_PATH, _STEP) and not band):
+        return colour
+    return colour | fill
 
 
 def _at_infinity(blame: _Blame, at_infinity: dict, chosen: np.ndarray, ids: np.ndarray, rows_of) -> list:
@@ -1088,8 +1171,18 @@ def _after_coord(final: pd.DataFrame, coord):
     return no_place, at_infinity
 
 
+def _one_paints(colour) -> bool:
+    """Whether something drawn in this colour is seen: not for no colour, and not for a transparent one."""
+    if colour is None or (pd.api.types.is_scalar(colour) and pd.isna(colour)) or str(colour).lower() in ("", "none"):
+        return False
+    try:
+        return to_rgba(colour)[3] > 0
+    except ValueError:   # not a colour matplotlib knows: the draw says so
+        return True
+
+
 def _paints(colours: pd.Series) -> np.ndarray:
-    return colours.map(lambda one: one is not None and one == one and str(one).lower() not in ("none", "")).to_numpy(dtype=bool)
+    return colours.map(_one_paints).to_numpy(dtype=bool)
 
 
 def _flat_at_the_edge(final: pd.DataFrame, at_infinity: dict) -> np.ndarray:
@@ -1103,7 +1196,8 @@ def _flat_at_the_edge(final: pd.DataFrame, at_infinity: dict) -> np.ndarray:
     return flat & ~_paints(final["color"]) if flat.any() else flat
 
 
-def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dict, panels: np.ndarray) -> np.ndarray:
+def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dict, panels: np.ndarray,
+            paint: Optional[np.ndarray] = None) -> np.ndarray:
     """For lines, steps, ribbons and polygons: which values touch a piece that is drawn (a line needs two neighbours)."""
     joined = np.zeros(len(final), dtype=bool)
     order = pd.DataFrame({"panel": panels, "group": final["group"].to_numpy(), "line": np.arange(len(final))})
@@ -1126,6 +1220,8 @@ def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dic
         return joined
     piece = np.zeros(len(lines), dtype=bool)
     piece[:-1] = same[:-1] & good[:-1] & good[1:]
+    if paint is not None:
+        piece &= paint[lines]
     joined[lines] = piece | np.concatenate([[False], piece[:-1]])
     return joined
 
@@ -1296,7 +1392,7 @@ def nothing_can_be_lost(plot) -> bool:
 
 def _draws_all(scale) -> bool:
     """A scale of an axis or of a colour, without a transformation: an empty colour is drawn grey, an empty shape is not drawn."""
-    if {"color", "fill"} & set(scale.aesthetics) and str(getattr(scale, "na_value", None)).lower() in ("none", "nan", ""):
+    if {"color", "fill"} & set(scale.aesthetics) and not _one_paints(getattr(scale, "na_value", None)):
         return False   # a value without a colour gets none at all; an identity scale draws what the cell says, "none" as well
     return (set(scale.aesthetics) <= _POSITION | {"color", "fill", "ymin_final", "ymax_final"}
             and type(getattr(scale, "_trans", None)).__name__ in ("NoneType", "identity_trans", "reverse_trans")
