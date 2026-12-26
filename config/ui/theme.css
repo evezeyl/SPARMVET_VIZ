@@ -319,6 +319,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .header-controls .form-check-input { margin-top: 0 !important; }
 .header-controls label              { margin-bottom: 0 !important; }
 .ultra-small { font-size: 0.65rem; color: #6c757d; }
+.spv-coming-line { font-size: 0.65rem; color: #1a1a1a; }     /* "This panel comes when the app is free.": dark, to be read on the grey side panel */
 .table-container { border-top: 1px solid #dee2e6; padding-top: 4px; margin-top: 4px; }
 
 /* ── 9. Wrangle Studio ──────────────────────────────────────────────────── */
@@ -1126,10 +1127,14 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* The whole right panel and the bodies of the left panels that belong to the open recipe are hidden, not only a header line: no text of the previous recipe and
    no control of it (Apply, filters, export) can be seen or clicked (visibility hidden takes the children and the clicks). The recipe selector and its notes stay. */
 body:has(#home_opening_cover) #right_sidebar_content_ui,
+body:has(#home_opening_cover) #recipe_guide_panel_ui,      /* the guide or the recipe read beside: its warnings are those of the recipe before */
 body:has(#home_opening_cover) #data_analysis_recipe_info_ui,
 body:has(#home_opening_cover) #sidebar_filters,
 body:has(#home_opening_cover) #data_import_ui,
 body:has(#home_opening_cover) #system_tools_ui,
+body:has(#home_opening_cover) #recipe_guide_window,      /* the same window, "Open larger": hidden with the card, it shows the new recipe after */
+body:has(#home_opening_cover) #recipe_guide_status_ui,      /* the line under "?Recipe" about the guide of the recipe before */
+body:has(#home_opening_cover) #recipe_guide_status_folded_ui,
 body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 
 /* ── 26. Side panel drag handle (D-0375, D-0381) ────────────────────────── */

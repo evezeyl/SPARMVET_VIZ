@@ -64,6 +64,7 @@ from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.shared.drawing_note import announce_drawing, rows_of
 from app.modules import frame_widths
+from app.modules.panel_of_space import panel_of_space
 from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from app.shared.safe_markdown import plain_markdown
 from utils.entity_words import entity_words
@@ -3719,17 +3720,17 @@ def define_server(input, output, session, *,
             )
 
         if active_sidebar == "Test Lab":
-            return _build_left_sidebar("test_lab", open_panels=[])
+            return panel_of_space(frame_widths.TEST_LAB, _build_left_sidebar("test_lab", open_panels=[]))
 
         if active_sidebar == "Gallery":
-            return _build_left_sidebar("gallery", open_panels=[])
+            return panel_of_space(frame_widths.GALLERY, _build_left_sidebar("gallery", open_panels=[]))
 
         if active_sidebar == frame_widths.BLUEPRINT:
-            return _build_left_sidebar("blueprint", open_panels=[])   # D-1383: the Alerts panel of HOME (the screen has its own tree panel)
+            return panel_of_space(frame_widths.BLUEPRINT, _build_left_sidebar("blueprint", open_panels=[]))   # D-1383: the Alerts panel of HOME (the screen has its own tree panel)
 
         _has_data_analysis_recipe = bootloader.get_data_analysis_recipe_selector().get("visible", True)
         open_panels = ["Data analysis templates"] if _has_data_analysis_recipe else []
-        return _build_left_sidebar("home", open_panels=open_panels, keep_user_panels=True)
+        return panel_of_space(frame_widths.HOME, _build_left_sidebar("home", open_panels=open_panels, keep_user_panels=True))
 
     # --- Right Sidebar Context Matrix (ADR-039 / ADR-044) ---
     @output
