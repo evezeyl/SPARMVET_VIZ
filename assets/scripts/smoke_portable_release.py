@@ -379,6 +379,39 @@ def pdf_picture_problems(pdf: bytes, tolerance: float = 1.01) -> List[str]:
     return found
 
 
+NOT_READ = ("", "null", "~", "unknown", "nogit", "not recorded", "not a release, no git history")      # the last one: the words of app/modules/app_versions.py (a test holds them equal)
+NAMED_VERSIONS = ("python", "app", "polars", "plotnine", "shiny")
+
+
+def version_problems(bundle: zipfile.ZipFile) -> List[str]:
+    """What the record of an export of a BUILT release does not say about its versions (item 465): app, release, commit, python, polars, plotnine, shiny, the sha256 of uv.lock, and the
+    name of the container image when it ran in one (empty and not listed in `not_recorded`). Reads effective_run.yaml line by line: the runner of the smoke test has no YAML library."""
+    records = [n for n in bundle.namelist() if n.rsplit("/", 1)[-1] == "effective_run.yaml"]
+    if not records:
+        return ["the export holds no effective_run.yaml"]
+    top: Dict[str, str] = {}
+    software: Dict[str, str] = {}
+    listed: List[str] = []
+    block = ""
+    for line in bundle.read(records[0]).decode("utf-8").splitlines():
+        if line.startswith("- detail:"):
+            listed.append(line.partition(":")[2].strip().strip("'\""))
+        match = re.match(r"^( *)([A-Za-z0-9_]+):(.*)$", line)
+        if not match:
+            continue
+        indent, key, value = len(match[1]), match[2], match[3].strip().strip("'\"")
+        if indent == 0:
+            top[key], block = value, key
+        elif indent == 2 and block == "software_versions":
+            software[key] = value
+    wanted = {key: top.get(key, "") for key in ("app_version", "release_version", "git_commit", "uv_lock_sha256")}
+    wanted.update({f"software_versions.{key}": software.get(key, "") for key in NAMED_VERSIONS})
+    problems = [f"{name} is {value or 'empty'!r}" for name, value in wanted.items() if value in NOT_READ]
+    if top.get("containerized") == "true" and top.get("image_ref", "") in NOT_READ and "the name of the container image" not in listed:
+        problems.append("image_ref is empty and the export does not say so")
+    return problems
+
+
 def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx"), collected: Optional[list] = None) -> int:
     """Export from the open app (the Export panel, default settings, once for each report format) and check that the bundle holds the report RENDERED, by the Quarto and the LaTeX of the
     release (D-1082, D-1091, D-1106): report.html, then report.pdf and report.docx (real files, not the source report.qmd and no report_RENDER_FAILED.txt), both with the Data Lineage diagram
@@ -402,6 +435,9 @@ def export_and_check_report(page, formats: Iterable[str] = ("html", "pdf", "docx
         refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
         if refused:
             raise SmokeError("The export was refused:\n" + bundle.read(refused[0]).decode("utf-8", "replace")[:600])
+        unread = version_problems(bundle)
+        if unread:
+            raise SmokeError("The export of the release does not say which versions made it: " + "; ".join(unread))
         failed = [n for n in names if n.endswith("report_RENDER_FAILED.txt")]
         if failed:
             raise SmokeError(f"Quarto could not render report.{fmt} of the export:\n" + bundle.read(failed[0]).decode("utf-8", "replace")[:800])

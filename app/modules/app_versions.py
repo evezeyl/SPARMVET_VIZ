@@ -1,5 +1,5 @@
 # @deps
-# provides: function:is_release, release_field, function:git_describe, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
+# provides: function:is_release, release_field, function:git_describe, function:has_no_git_history, function:uv_lock_file, constant:NO_GIT_HISTORY, function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
 # consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess), app/modules/program_run.py
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/session_import.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
 # doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
@@ -25,6 +25,8 @@ from typing import Dict, Mapping, Optional
 from app.modules.program_run import run_group
 
 UNKNOWN = "unknown"
+# PROVISIONAL words (item 465): what an export writes for the commit and the release of a copy of the app that is no release and no git checkout.
+NO_GIT_HISTORY = "not a release, no git history"
 # PROVISIONAL: how long `git describe` is waited for; an export records that it could not be read, and never waits without an end.
 GIT_DESCRIBE_SECONDS = 30
 COMPARED = ("app", "polars", "plotnine")       # the keys whose difference refuses a session (D-0961); `git_commit` is recorded, never compared
@@ -61,6 +63,16 @@ def is_release() -> bool:
 def git_checkout_root() -> Optional[Path]:
     """The folder of the app when it is a git checkout (a worktree holds a `.git` file), else None: git walks up to any repository around the folder, which is not the app's."""
     return _ROOT if (_ROOT / ".git").exists() else None
+
+
+def has_no_git_history() -> bool:
+    """True for a copy of the app that is neither a release (no `VERSION.txt`) nor a git checkout (no `.git`): there is no commit and no release name to read, which is no fault (item 465)."""
+    return not is_release() and git_checkout_root() is None
+
+
+def uv_lock_file() -> Path:
+    """The `uv.lock` at the root of the app: the list of the locked libraries. A checkout and every build of a release hold it."""
+    return _ROOT / "uv.lock"
 
 
 def release_field(key: str) -> str:

@@ -68,7 +68,7 @@ def test_the_image_holds_the_files_of_the_zip_and_only_its_own_few_more(containe
     """No second list: what the container stage has beyond the source zip, and what it lacks, is exactly what the profile names for the container."""
     container, source = files_of(container_stage), files_of(source_stage)
     assert container - source == {"Dockerfile", "container_start.py"}
-    assert source - container == {"README.txt", "start-uv.bat", "start-uv.sh", "uv.lock", ".python-version"}, "the container needs no start script of the zip, no lock (it has requirements.txt) and no tester README"
+    assert source - container == {"README.txt", "start-uv.bat", "start-uv.sh", ".python-version"}, "the container needs no start script of the zip and no tester README"
     shared = {f for f in container & source if f != "sparmvet_settings.yaml"}
     for name in sorted(shared)[:400]:
         assert (container_stage / name).read_bytes() == (source_stage / name).read_bytes(), name
@@ -259,7 +259,7 @@ def test_an_unwritable_data_folder_tells_how_to_run_the_container(tmp_path):
 
 def _args(**changes):
     import argparse
-    base = dict(platform=None, flavour="container", profile=build.DEFAULT_PROFILE, out=None, docs="none", docs_site=None, no_precompile=True, keep_stage=False, image=None, engine=None)
+    base = dict(platform=None, flavour="container", profile=build.DEFAULT_PROFILE, out=None, docs="none", docs_site=None, no_precompile=True, keep_stage=False, image=None, image_ref=None, engine=None)
     base.update(changes)
     return argparse.Namespace(**base)
 
@@ -277,7 +277,7 @@ def test_the_container_build_without_an_image_lays_out_the_context_and_builds_no
     assert stage.name == "sparmvet" and (stage / "Dockerfile").is_file() and (stage / "requirements.txt").is_file() and (stage / "container_start.py").is_file()
     assert "the pinned base image of the Dockerfile" in (stage / "VERSION.txt").read_text() and "linux container" in (stage / "VERSION.txt").read_text()
     assert not list(tmp_path.glob("*.zip")), "the container flavour makes no zip"
-    assert not (stage / "python").exists() and not (stage / "start.sh").exists() and not (stage / "uv.lock").exists()
+    assert not (stage / "python").exists() and not (stage / "start.sh").exists() and (stage / "uv.lock").is_file()
 
 
 def test_building_an_image_without_podman_or_docker_is_a_plain_error(tmp_path, monkeypatch, no_downloads):

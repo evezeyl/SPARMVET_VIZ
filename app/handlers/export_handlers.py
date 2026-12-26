@@ -250,7 +250,8 @@ def build_export_provenance(
     # Git info (EXPORT-VERSION-1)
     # W1 (D-0961): the app version, polars, plotnine and the commit come from the ONE function that reads them (`app/modules/app_versions.py`); `unknown` when a value cannot be read
     versions = _app_versions.current_versions()
-    git_commit = versions["git_commit"]
+    no_history = _app_versions.has_no_git_history()      # no release and no git checkout: the record says so plainly, it is no detail that "could not be recorded" (item 465)
+    git_commit = _app_versions.NO_GIT_HISTORY if no_history else versions["git_commit"]
     missing: list[dict] = []      # {"detail": what is not in the bundle, "why": error type or plain words}
 
     already_said: set[str] = set()      # details that have a line of their own on screen: the combined line does not say them twice
@@ -261,22 +262,20 @@ def build_export_provenance(
             already_said.add(detail)
 
     for _key, _label in (("app", "the version of the app"), ("polars", "the version of Polars"), ("plotnine", "the version of plotnine"), ("git_commit", "the git commit of the app")):
-        if versions[_key] == _app_versions.UNKNOWN:
+        if versions[_key] == _app_versions.UNKNOWN and not (_key == "git_commit" and no_history):
             _missing(_label, "it could not be read")
     release_version = _app_versions.release_field("release")      # a release build has no git: it says what it is in VERSION.txt
-    if release_version == _app_versions.UNKNOWN and _app_versions.is_release():      # never the git of a repository around a release
+    if no_history:
+        release_version = _app_versions.NO_GIT_HISTORY
+    elif release_version == _app_versions.UNKNOWN and _app_versions.is_release():      # never the git of a repository around a release
         release_version = NOT_RECORDED
         _missing("the release version", "VERSION.txt does not say it")
     elif release_version == _app_versions.UNKNOWN:
         release_version = NOT_RECORDED
-        app_folder = _app_versions.git_checkout_root()      # git describes the folder of the app, never the one it was started from
-        if app_folder is None:
-            _missing("the release version (git describe)", "the folder of the app is not a git checkout")
-        else:
-            try:
-                release_version = _app_versions.git_describe(app_folder)
-            except Exception as exc:
-                _missing("the release version (git describe)", exc)
+        try:
+            release_version = _app_versions.git_describe(_app_versions.git_checkout_root())      # git describes the folder of the app, never the one it was started from
+        except Exception as exc:
+            _missing("the release version (git describe)", exc)
 
     # Software versions (EXPORT-AUDIT-COMPLETE-1)
     sw_versions: dict[str, str] = {"python": sys.version.split()[0], "app": versions["app"], "polars": versions["polars"], "plotnine": versions["plotnine"]}
@@ -352,21 +351,18 @@ def build_export_provenance(
     # D-1330: the ONE hash of the audit steps, the one a save writes and a restore checks: `audit_pipeline` and `plot_overrides` as the session file stores them.
     audit_steps_sha256 = audit_steps_hash(audit_pipeline, plot_overrides)
 
-    # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): a
-    # containerized run is identified by the usual Docker/Podman/OCI markers; the
-    # SPARMVET_IMAGE_REF env var (set by the image build, not by the app) is the only real
-    # pin (a tag is mutable) — recorded as "not set" rather than fabricated when absent, so
-    # the gap is visible instead of a false pin. A source-clone run falls back to
-    # git_commit (already captured above) plus uv.lock's own content hash, when the file
-    # exists — this project has no uv.lock committed yet (checked directly, not assumed),
-    # so that field is None today; not a bug, a real limitation to close later (external
-    # research: "plan for later, not blocking", ADR-097 §6f).
+    # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): a containerized run is identified by the usual Docker/Podman/OCI markers.
+    # SPARMVET_IMAGE_REF is set by the image build, not by the app (the name and tag given to the build; a digest is the only real pin and is not known then).
+    # uv.lock is in a checkout and in every build of a release. A value that should be there and is not is listed: an empty field is never silent (item 465).
     containerized = Path("/.dockerenv").exists() or bool(os.environ.get("container"))
-    image_ref = os.environ.get("SPARMVET_IMAGE_REF") if containerized else None
-    uv_lock_path = Path(__file__).resolve().parents[2] / "uv.lock"
-    uv_lock_sha256 = (
-        hashlib.sha256(uv_lock_path.read_bytes()).hexdigest() if uv_lock_path.exists() else None
-    )
+    image_ref = (os.environ.get("SPARMVET_IMAGE_REF") or None) if containerized else None
+    if containerized and image_ref is None:
+        _missing("the name of the container image", "the image does not say it (SPARMVET_IMAGE_REF)")
+    uv_lock_sha256 = None
+    try:
+        uv_lock_sha256 = hashlib.sha256(_app_versions.uv_lock_file().read_bytes()).hexdigest()
+    except OSError as exc:
+        _missing("the sha256 of uv.lock", exc)
 
     unsaid = [m for m in missing if m["detail"] not in already_said]
     if unsaid:
