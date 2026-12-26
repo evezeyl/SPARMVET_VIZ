@@ -113,3 +113,31 @@ def test_a_reference_line_does_not_take_the_mapping_in_the_check_as_in_the_drawi
     assert "no layer of this figure shows linetype" in problem.message
     draw({"x": "x", "y": "v"}, [line])
     assert checked({"x": "x", "y": "v"}, [line]) == []
+
+
+def limits_of(column, values, **more):
+    """The draw and the check of bars with `values` written as the limits of x, the column of x of the type of the table."""
+    table = pl.DataFrame({"k": [2, 3, 4], "t": ["2", "3", "4"]})
+    layers = [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=values)]
+    recipe = {"info": {"ui_label": "T"}, "data_schemas": {"T": {"input_fields": {"k": {"type": "Int64"}, "t": {"type": "String"}}, "tier1": {"steps": []}}},
+              "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "T", "mapping": {"x": column}, "layers": layers}}}}}
+    found = [p for p in check_recipe(recipe, catalogs=checker_catalogs()).problems if p.code == "PS16"]
+    draw_checked(VizFactory().render(table, {"plots": {"p": {"mapping": {"x": column}, "layers": layers}}}, "p"), "p").savefig(io.BytesIO(), format="png")
+    return found, recipe
+
+
+@pytest.mark.parametrize("values", [[3, 2, 4], [2, 3, 4]], ids=["reordered", "in order"])
+def test_a_list_of_categories_for_a_column_of_numbers_is_refused_by_draw_and_check(values):
+    with pytest.raises(VisualizationError, match="'k' holds numbers.*Fix: [Mm]ake the column text"):
+        limits_of("k", values)
+    recipe = {"info": {"ui_label": "T"}, "data_schemas": {"T": {"input_fields": {"k": {"type": "Int64"}}, "tier1": {"steps": []}}},
+              "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "T", "mapping": {"x": "k"},
+                                                                        "layers": [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=values)]}}}}}
+    [problem] = [p for p in check_recipe(recipe, catalogs=checker_catalogs()).problems if p.code == "PS16"]
+    assert problem.severity == "E" and problem.path.endswith("mapping.x")
+
+
+def test_a_list_of_categories_for_text_and_a_reference_line_at_a_number_are_not_refused():
+    found, _ = limits_of("t", ["3", "2", "4"])
+    assert found == []
+    draw({"x": "g"}, [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=["b", "a"]), L("plotnine_geom_vline", xintercept=1.5)])
