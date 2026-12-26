@@ -276,3 +276,20 @@ blocking — they are tracked as the audit routine surfaces them. Priority order
 
 When an audit surfaces a violation during any session, fix it immediately (it is a small
 change) rather than scheduling it. Do not let violations accumulate.
+
+---
+
+## 8. Files do not pile up (D-2004)
+
+Problem: reports, studies and reference files were added and never removed, and a reader could not tell which were
+current. It protects: the repository holds what is current, and every stored file has a reason to be there.
+
+- **A report of an agent** stays in the scratch folder (`tmpAI/reports/`); it is not committed.
+- **A study ends in a design page.** First write there what was used from the study, with the reasons and the evidence
+  of the choices; then check that the page is complete and right; only then remove the study, in a commit that names it.
+- **A stored report or reference file has an owner and an end:** a script or a test that reads it, and the moment at
+  which it is removed. A file with neither is not stored.
+- **A check keeps one report,** on the computer, not in git (`.claude/workflows/audits.md`).
+
+The hygiene check reports a tracked file in a folder that is never committed, and a second file named `CLAUDE.md`
+(Claude Code reads such a file as instructions for its folder).

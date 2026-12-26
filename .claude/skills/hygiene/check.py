@@ -488,6 +488,19 @@ def removed_names(f: str, lines: list[str]) -> list[str]:
     return out
 
 
+# Folders whose files are never committed: each grows without end, and a kept copy is read as current.
+UNTRACKED_FOLDERS = (".claude/logs/audits/", ".claude/outdated/", "tmp/", "tmpAI/")
+
+
+def should_not_be_tracked(repo: Repo) -> list[str]:
+    """Tracked files of a folder that is never committed, and every CLAUDE.md beside the one of the project."""
+    names = [n for n in git(repo.root, "ls-files", "-z").split("\0") if n] or repo.files
+    out = [f"{n}  this folder is never committed" for n in names if n.startswith(UNTRACKED_FOLDERS)]
+    out += [f"{n}  a second CLAUDE.md is read as instructions for its folder"
+            for n in names if n.endswith("/CLAUDE.md")]
+    return out
+
+
 def unknown_names(repo: Repo) -> list[str]:
     """Agent, skill and hook event names that nothing defines."""
     agents = {Path(f).stem.lower() for f in repo.files if re.match(r"\.claude/agents/[^/]+\.md$", f)}
@@ -755,6 +768,7 @@ def run(root: Path, today: dt.date, local: bool = False, memory: Path | None = N
         "broken reference": broken_references(repo, used),
         "section pointer that finds nothing": section_pointers(repo),
         "retired word": old_words(repo),
+        "file that should not be tracked": should_not_be_tracked(repo),
         "no other file names it": orphans(repo),
         "dated or versioned name": versioned_names(repo, used),
         "tombstone past its date": tombstones,
