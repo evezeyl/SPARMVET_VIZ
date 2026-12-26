@@ -143,7 +143,7 @@ def _condition(holds=(), counted=(), **more):
 
 
 def test_the_title_of_the_samples_gives_both_numbers_and_never_counts_a_figure_twice():
-    note = removal.note_of([_condition(holds=("P1", "P2"), counted=("P2", "P3"))], None, str, str)
+    note = removal.note_of([_condition(holds=("P1", "P2"), counted=("P2", "P3"), one=True)], None, str, str)
     assert note.warnings == ("Removed sample still in 2 figures; may still be counted in 1 other",)
     assert removal.note_of([_condition(counted=("P3",))], None, str, str).warnings == ("What was removed may still be counted in 1 figure",)      # how many samples were removed is not known
     assert removal.note_of([_condition(counted=("P3",), one=True)], None, str, str).warnings == ("The removed sample may still be counted in 1 figure",)
@@ -158,3 +158,14 @@ def test_the_title_of_a_box_reads_with_spaces_between_its_words_and_its_number()
     assert " ".join(re.sub(r"<[^>]*>", "", head).split()) == "Tier 1 20 recipe 3"
     plain = str(section(AuditFolds(), "s", "Samples", "body", count="42 before"))
     assert "Samples 42 before" in " ".join(re.sub(r"<[^>]*>", "", plain.split("</summary>")[0].split(">", 2)[2]).split())
+
+
+def test_the_title_says_one_sample_only_when_one_condition_is_behind_the_whole_line():
+    a, b = _condition(counted=("p1",), one=True), _condition(counted=("p2",), one=True)
+    assert removal.note_of([a, b], None, str, str).warnings == ("What was removed may still be counted in 2 figures",)
+    held, elsewhere = _condition(holds=("P1",), one=True), _condition(counted=("P2",), one=True)
+    assert removal.note_of([held, elsewhere], None, str, str).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)
+    alone = _condition(holds=("P1",), counted=("P2",), one=True)
+    assert removal.note_of([alone, _condition(clean=1)], None, str, str).warnings == ("Removed sample still in 1 figure; may still be counted in 1 other",)
+    several = _condition(holds=("P1",), counted=("P2",))      # one id is still seen, the number removed is not known
+    assert removal.note_of([several], None, str, str).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)

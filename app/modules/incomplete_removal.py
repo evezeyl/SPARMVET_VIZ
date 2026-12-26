@@ -130,7 +130,7 @@ class Condition:
     unknown: Tuple[str, ...] = ()           # figures without the column for which the app cannot tell
     short: str = ""
     on_id: bool = False      # the condition is on an entity id column of the recipe, under one of the names it has where it is written
-    one: bool = False      # the condition can remove one sample only (it is on an id column and names one value to remove)
+    one: bool = False      # one sample is known to be removed: an id condition that names one value to remove, and that value is seen still there or counted
     read_fault: bool = False      # a read of a table failed: what is said may be different at the next read
 
 
@@ -529,7 +529,8 @@ def check_conditions(graph: RecipeGraph, plans: Any, committed: Sequence[Dict[st
         act, no_place = _where_to_act(graph, places, followed, [*(f.plot for f in holds), *counted], params, place_table, id_columns, faults, unread)
         on_id = any(c in id_columns for c in called)
         out.append(Condition(condition.decision, words, params["column"], tuple(holds), clean, tuple(not_checked), act, no_place, short=short, on_id=on_id,
-                             counted=counted, totals_clean=totals_clean, unknown=unknown, read_fault=bool(unread), one=on_id and _removes_one_value(params)))
+                             counted=counted, totals_clean=totals_clean, unknown=unknown, read_fault=bool(unread),
+                             one=on_id and _removes_one_value(params) and bool(holds or counted)))      # nothing seen: the value may match nothing
     return out
 
 
@@ -657,11 +658,13 @@ def _not_checked_parts(item: Condition, figure_name: Callable[[str], str]) -> Tu
     return tuple(parts)
 
 
-def _still_head(holds: Sequence[FigureRows], on_id: bool) -> str:
+def _still_head(holds: Sequence[FigureRows], on_id: bool, one_behind: bool = True) -> str:
     """The head of the box: what is still there, then in how many figures. "samples" is the word of the samples line of the panel; a condition on another column removes rows, not samples. One or
     several follows the number of samples (or rows) still there, never the number of figures: several when a figure holds several, or the figures hold different ones."""
     several = _several_held(holds, on_id)
     figures = len({f.plot for f in holds})
+    if not several and not one_behind:
+        return f"What was removed is still in {_plural(figures, 'figure')}"
     return f"Removed {'sample' if on_id else 'row'}{'s' if several else ''} still in {_plural(figures, 'figure')}"
 
 
@@ -719,11 +722,13 @@ def _title_warnings(conditions: Sequence[Condition], lookalikes: str) -> Tuple[s
     counted = {p for c in conditions for p in c.counted} - holds
     on_id = all(c.on_id for c in conditions if c.holds or c.counted)
     out: List[str] = []
+    behind = [c for c in conditions if c.holds or counted.intersection(c.counted)]      # the conditions the line speaks of
     if holds:
-        out.append(_still_head([f for c in conditions for f in c.holds], on_id) + (f"; may still be counted in {len(counted)} other{'s' if len(counted) != 1 else ''}" if counted else ""))
+        one_behind = len(behind) == 1 and (not counted or behind[0].one)
+        out.append(_still_head([f for c in conditions for f in c.holds], on_id, one_behind) + (f"; may still be counted in {len(counted)} other{'s' if len(counted) != 1 else ''}" if counted else ""))
     elif counted:
-        said = {_removed(c)[0] for c in conditions if c.counted}
-        out.append(f"{_capital(said.pop() if len(said) == 1 else 'what was removed')} may still be counted in {_plural(len(counted), 'figure')}")
+        said = _removed(behind[0])[0] if len(behind) == 1 else "the removed rows" if not any(c.on_id for c in behind) else "what was removed"
+        out.append(f"{_capital(said)} may still be counted in {_plural(len(counted), 'figure')}")
     if any(c.skipped or c.not_checked or c.unknown or not (c.holds or c.counted or c.clean or c.totals_clean) for c in conditions):
         out.append("Not every figure could be checked")
     if lookalikes:

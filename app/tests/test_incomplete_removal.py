@@ -621,7 +621,7 @@ def test_the_shared_end_line_keeps_the_number_that_cannot_be_checked():
     nodes = [_step(node_id=v, value=(v,), place="T1:S") for v in ("S2", "S3")]
     got = sim.check(nodes, figure=lambda p: sim.figure("Ps", nodes).lazy())
     (box,) = _note(got).blocks
-    assert box.parts[1:] == (Part("Look at 1 figure", ("The app cannot tell if it holds the same sample.",), figures=(Figure("Pz", "Pz"),)),)
+    assert box.parts[1:] == (Part("Look at 1 figure", ("The app cannot tell if it holds the same samples.",), figures=(Figure("Pz", "Pz"),)),)
     differ = [got[0], replace(got[1], not_checked=got[1].not_checked * 2)]
     heads = [p.head for p in _note(differ).blocks[0].parts[1:]]
     assert heads == [got[0].short, "Look at 1 figure", got[1].short, "Look at 2 figures"]
@@ -954,3 +954,9 @@ def test_only_a_condition_that_names_one_sample_to_remove_speaks_of_one_sample(v
                                          ({"op": "not_in", "value": ["S2", "S3"]}, False), ({"op": "eq", "value": "S2"}, False), ({"op": "lt", "value": 2}, False)])
 def test_how_many_are_removed_is_known_only_for_a_condition_that_names_one_value_to_remove(params, one):
     assert _removes_one_value(params) is one
+
+
+def test_a_value_that_matches_nothing_is_not_spoken_of_as_a_removed_sample():
+    (got,) = Counts().check([_step(place="T2:a", op="not_in", value=("S9",))])
+    assert got.holds == () and got.counted == () and got.totals_clean and got.one is False
+    assert "the removed sample." not in _text(_note([got])) and "do not count what was removed." in _text(_note([got]))
