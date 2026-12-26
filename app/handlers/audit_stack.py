@@ -36,6 +36,7 @@ from app.modules.audit_add import decisions, note_line, removal_notice, several_
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log_use import record_removed
 from app.modules.place_samples import samples_line, samples_title
+from app.modules.step_counts import NOT_COUNTED, count_words
 from utils.entity_words import entity_words
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from utils.timestamps import sort_key
@@ -202,7 +203,7 @@ def _place_warnings(nodes: list, partial: dict) -> list:
     return out
 
 
-def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dict, warns_by_place: dict, file_raw: dict | None = None):
+def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dict, warns_by_place: dict, file_raw: dict | None = None, counts_of=None):
     """The boxes of the right panel of Audit mode, one for each place of the item shown (`audit_tiers.tiers_of`: the tier 1 of its table, the named T2 and named T3 on its path), each with the
     two parts "Recipe steps" (the recipe's own, violet) and "Audit steps" (the cards, each with its place and its bin) (D-0779; items 578, 637). A step written at a place that is not on the path
     (a table a join reads) gets a box of its own after them. `file_raw`: the recipe file as it was opened, where the audit steps the FILE holds are read (the shape of Audit mode `raw` holds the
@@ -216,7 +217,7 @@ def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dic
         lines = recipe_lines(raw, place)
         cards = cards_by_place.get(place, [])
         in_file = file_audit_lines(raw if file_raw is None else file_raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
-        recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place)
+        recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place, None if counts_of is None else counts_of(place, key))
         audit_body = [ui.div(line, class_="audit-node-tier3") for line in in_file] + list(cards) or [ui.div("No audit step here yet.", class_="text-muted spv-text-sm")]
         warns = warns_by_place.get(place, [])
         boxes.append(section(folds, key, place_name(graph, raw, place),
@@ -247,6 +248,31 @@ def define_server(input, output, session, *,
 
     _graph_memo: dict = {}
 
+    # The counts beside the headed groups of recipe steps (item 579) are taken only for a place whose box and recipe part are open. A draw notes the places it left uncounted; when the user opens
+    # one, the panel is drawn once more (the folds are kept by `folds`).
+    _uncounted: set = set()
+    _counts_asked = reactive.Value(0)
+
+    def _counts_of(place: str, key: str):
+        def ask(groups):
+            if not open_recipe or not open_recipe.get("step_counts") or not any(g.heading for g in groups):
+                return {}
+            if not (folds.is_open(key) and folds.is_open(recipe_part(key))):
+                _uncounted.add((key, recipe_part(key)))
+                return {}
+            _uncounted.discard((key, recipe_part(key)))
+            try:
+                counted, has_ids, fault = open_recipe["step_counts"](place, groups)
+            except SilentException:
+                raise
+            except Exception as exc:
+                counted, has_ids, fault = {}, False, exc
+            if fault is not None:
+                _reader_fault(fault, "audit_stack.step_counts", "the counts beside the recipe steps are not given", TOLD_BY_THE_TABLE)
+            entity = entity_words(active_cfg().raw_config).short()
+            return {g.start: count_words(counted[g.start], entity, has_ids) if g.start in counted else NOT_COUNTED for g in groups if g.heading}
+        return ask
+
     _open_place_lists: set = set()      # the "All places" lists of the incomplete-removal note that the user has open, by recipe
 
     @reactive.effect
@@ -263,6 +289,10 @@ def define_server(input, output, session, *,
         told = input.audit_fold()
         if isinstance(told, dict) and told.get("key"):
             folds.set(str(told["key"]), bool(told.get("open")))
+            if any(told["key"] in pair and all(folds.is_open(k) for k in pair) for pair in _uncounted):
+                _uncounted.clear()
+                with reactive.isolate():
+                    _counts_asked.set(_counts_asked.get() + 1)
 
     @reactive.effect(priority=10)      # before the outputs: they draw the boxes as this leaves them
     def _follow_audit_changes():
@@ -339,6 +369,7 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def audit_nodes_tier3():
+        _counts_asked()      # drawn again when a place with uncounted groups is opened
         home_visits = (open_recipe or {}).get("home_visits")
         if home_visits:
             home_visits()      # drawn again when HOME returns from another user space, with the boxes as they are now (HOME-RETURN-STATE)
@@ -577,7 +608,7 @@ def define_server(input, output, session, *,
                                           warnings=[warning(f"{n} audit step{'s' if n != 1 else ''} not applied: the audited tables cannot be built", "red")]), class_="spv-audit-orphans")
         warns_by_place = {p: _place_warnings(found, partial) for p, found in nodes_by_place.items()}
         return ui.div(adj_header, ui.div(no_steps_text, class_="text-muted spv-text-sm", style="padding:4px;") if not all_nodes else ui.span(), orphan_block,
-                      _tier_boxes(folds, raw_now, graph, shown_places, cards_by_place, warns_by_place, active_cfg().raw_config),
+                      _tier_boxes(folds, raw_now, graph, shown_places, cards_by_place, warns_by_place, active_cfg().raw_config, _counts_of),
                       _samples_box(bool(all_nodes)),      # also where no step reaches the table shown: the note does not vanish with the view (412)
                       class_="spv-audit-mine")
 

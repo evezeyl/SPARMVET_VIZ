@@ -1711,6 +1711,7 @@ details[open] > summary.spv-sec-head .spv-sec-sub { display: none; }      /* the
 .spv-sec-recipe li.audit-node-tier2 { display: list-item; overflow-wrap: anywhere; }
 .spv-step-group { margin-top: 6px; overflow-wrap: anywhere; }      /* a group of recipe steps under its heading (item 579) */
 .spv-step-heading { font-size: 0.8rem; font-weight: 700; }
+.spv-step-count { font-size: 0.75rem; color: #6c757d; }
 .spv-step-sentence { font-size: 0.75rem; }
 .spv-step-formula { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; margin: 2px 0 4px 0; padding: 2px 4px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; }
 .spv-sec .spv-trial-entry { margin: 4px 6px 6px 6px; padding: 0; border: none; box-shadow: none; }
