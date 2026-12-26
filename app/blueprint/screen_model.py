@@ -63,6 +63,7 @@ from utils.recipe_check import actions_at, spec
 from utils.recipe_forms import Form, choices, form_of, place_actions, place_engine, step_form
 from utils.recipe_uses import RIGHT_TABLE_PARAMS, RecipeUses, whole_table_actions
 from utils.step_words import Known
+from viz_factory.label_pairing import gives_names
 
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
@@ -1223,6 +1224,13 @@ class ScreenModel(FormParts):
 
     def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Union[Drawn, PreviewFailed]:
         return self.preview_service.draw(plot_id, before_draw)
+
+    def gives_names(self, plot_id: str) -> bool:
+        """True when a scale of the plot or of the plot defaults gives labels or colours by name (item 610): said as not compared when the figure is not drawn."""
+        raw = self.raw() or {}
+        entry = recipe_tiers.plot_entries(raw).get(plot_id) or {}
+        defaults = raw.get("plot_defaults") if isinstance(raw.get("plot_defaults"), dict) else {}
+        return bool(gives_names(list(entry.get("layers") or []) + list(defaults.get("layers") or [])))
 
     # -- undo and redo, the journal ------------------------------------------------------------------------------------------------------------------------
     def can_undo(self) -> bool:

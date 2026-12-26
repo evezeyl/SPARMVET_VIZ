@@ -168,6 +168,8 @@ class FormPanels:
                               ui.div(*buttons, class_="spv-bp-layerbuttons"), **{"data-layer": str(i), "data-open": "true" if i == chosen else "false"}))
         if not layers:
             out.append(ui.div("No layer yet.", class_="spv-bp-nodenote"))
+        if sel.kind == "plot":
+            out.append(ui.output_ui(self.ns("layer_advices")))      # its own output: drawing the figure does not draw the form again
         new_id = self.box_id(sel, "layers", "new")
         out.append(ui.input_selectize(new_id, "Component to add", choices={"": NOT_SET} | {n: n for n in m.component_names()},
                                       selected=self.typed.shown(new_id, "", "new layer"), width="100%"))

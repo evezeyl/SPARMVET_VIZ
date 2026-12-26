@@ -169,9 +169,9 @@ def blueprint_ui(helper=None):
     )
 
 
-def plot_note_ui(drawn: Drawn):
-    """What stands under the drawn plot: the sentences about the figure, then what the drawing warns about."""
-    return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)))
+def plot_note_ui(drawn: Drawn, *after):
+    """What stands under the drawn plot: the sentences about the figure, then what the drawing warns about, then `after`."""
+    return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)), *after)
 
 
 @module.server
@@ -1141,8 +1141,22 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if drawn is None:
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
         if isinstance(drawn, PreviewFailed):
-            return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
-        return plot_note_ui(drawn)
+            lines = [ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")]
+            if m.gives_names(_plot_id(shown_sel())):
+                lines.append(_name_note(words.NAMES_NOT_COMPARED))
+            return ui.div(*lines)
+        return plot_note_ui(drawn, *(_name_note(f"{a.layer}: {a.text}") for a in drawn.name_advices))
+
+    def _name_note(text: str):
+        """An advice of information (mark "i", D-1405) on the names a scale is given; never part of what HOME says."""
+        return ui.div(ui.span("i ", class_="spv-bp-info"), text, class_="spv-bp-note", **{"data-part": "name advice"})
+
+    @render.ui
+    def layer_advices():
+        """The same advices where the layers are edited (the plot's own form)."""
+        rev.get()
+        drawn = drawn_plot()
+        return ui.div(*(_name_note(f"{a.layer}: {a.text}") for a in drawn.name_advices) if isinstance(drawn, Drawn) else ())
 
     @reactive.effect
     @reactive.event(input.show_recipe)

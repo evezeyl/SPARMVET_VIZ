@@ -21,9 +21,9 @@ from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, posi
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
-from viz_factory.label_pairing import scale_values, unpaired_labels
+from viz_factory.label_pairing import name_comparison, near_miss_sentence, near_misses, scale_values
 from viz_factory.checked_plot import (
-    CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
+    CheckedPlot, NameAdvice, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_name_advices, plot_warnings, show_draw_errors)
 from viz_factory.kept_colours import KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, original_mark
 from viz_factory.palettes import VIRIDIS_NAMES
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, outside_look_limits, rows_without_weight, unshown_in
@@ -614,19 +614,22 @@ class VizFactory:
                 evidence={"column": str(mapping_spec.get("weight"))},
             ))
 
-        # 9b. Labels given by name that do not pair with the values of the data are not seen on the picture as a fault: said (D-0278 point 3).
-        for step, aesthetic, sentence, unknown, bare in unpaired_labels(df_pandas, mapping_spec, context.steps):
+        # 9b. Names of labels or colours that are almost a value of the data are a likely mistake, said to everybody (item 610). The full comparison is for
+        # the recipe maker only: it is kept in a list of its own (`plot_name_advices`), which HOME does not read.
+        for step, aesthetic, parameter, name, value in near_misses(df_pandas, mapping_spec, context.steps):
             warn(PipelineError(
                 component="VizFactory",
-                problem=f"In {step.where}, {sentence}",
+                problem=f"In {step.where}, {near_miss_sentence(parameter, name, value)}",
                 location=f"VizFactory.render(plot_id='{plot_id}')",
-                fix="Suggestion: write each name in `labels` exactly as the data writes the value, capitals included, and give a label to each value you want renamed.",
+                fix="Suggestion: write the name in the recipe exactly as the data writes the value, capitals and spaces included.",
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",
                 severity="warning",
-                evidence={"aesthetic": aesthetic, "names_not_in_data": unknown, "values_without_label": bare},
+                evidence={"aesthetic": aesthetic, "name_in_recipe": name, "value_in_data": value},
             ))
+        context.name_advices = [NameAdvice(step.where, step.tier, step.layer_no, sentence)
+                                for step, sentence in name_comparison(df_pandas, mapping_spec, context.steps)]
 
         # 10. A font family that is not installed is replaced by another font when the picture is drawn, with a log line only:
         # the user is told here (D-0050). The plot still draws, so it is a warning, not an error.

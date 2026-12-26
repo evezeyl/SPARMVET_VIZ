@@ -489,7 +489,7 @@ def test_the_warnings_of_the_drawing_come_with_the_figure(tmp_path):
     session.recipe_file.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
     drawn = quiet(service.draw, "p")
     assert isinstance(drawn, Drawn), drawn
-    assert any("has 1 colour and the column" in text and "Suggestion" in text for text in drawn.warnings), drawn.warnings
+    assert any("with no colour of their own" in text and "has 1 colour." in text and "Suggestion" in text for text in drawn.warnings), drawn.warnings
 
 
 def test_the_plot_of_a_table_with_no_row_says_so_under_the_figure(tmp_path):

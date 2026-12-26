@@ -2,7 +2,7 @@
 """A plot that explains its own failure: the plot the factory builds, and the one checked call that draws it (VIZ-STANDARD-1, V7).
 
 # @deps
-# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:can_be_drawn, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
+# provides: class:CheckedPlot, class:PlotContext, class:Step, class:NameAdvice, function:plot_name_advices, function:plot_environment, function:draw_checked, function:can_be_drawn, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
 # consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
@@ -31,7 +31,7 @@ import difflib
 import re
 import textwrap
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -41,6 +41,7 @@ from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
 from viz_factory.false_plot import FalsePlot
+from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words, used_looks
 from viz_factory.plot_size import GuardedPlot, TooBig
 
 
@@ -75,6 +76,15 @@ class Step:
     @property
     def where(self) -> str:
         return self.label or layer_label(self.tier, self.layer_no, self.name)
+
+
+@dataclass(frozen=True)
+class NameAdvice:
+    """What the recipe maker is told about the names one scale is given: `layer` as an error names it, its tier and number, the sentence."""
+    layer: str
+    tier: Optional[str]
+    layer_no: Optional[int]
+    text: str
 
 
 _ARITHMETIC = re.compile(r"unsupported operand|not supported for dtype|could not convert string to float|"
@@ -249,6 +259,7 @@ class PlotContext:
         self.mapping = dict(mapping)
         self.steps: list[Step] = []
         self.warnings: list = []   # PipelineError of severity warning: the plot draws, the author is told
+        self.name_advices: list = []   # `NameAdvice`: for the recipe maker only, never part of the warnings
         self.plot_limits: Optional[dict] = None   # see GuardedPlot
         self.kept_colours: dict = {}   # {look: {category: colour}} of the original figure (`kept_colours.py`)
         self.in_place = False
@@ -311,6 +322,49 @@ class PlotContext:
         return plot_failure(self.plot_id, refused.what, refused.fix, layer=step.where if step else None,
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
+    def refuse_unmarked(self, layers) -> None:
+        """Refuse a figure that a layer would draw without the groups that have no shape, line type, size or transparency, also when plotnine draws it: the
+        rows of such a group vanish without a word. A missing value of the data is not refused here: it is no fault of the recipe."""
+        gaps = [gap for gap in gap_scales(self.df, self.mapping, self.steps) if gap[4]]
+        if not gaps:
+            return
+        used = used_looks(layers, self.mapping)
+        for index, aesthetic, names, groups, bare, _missing in gaps:
+            if aesthetic in used:
+                raise plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, False), layer=self.steps[index].where)
+
+    def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
+        """The plain refusal when the shapes, line types, sizes or transparencies written (by name, or as a list) leave groups of the data out. Said only when
+        the figure does draw once those groups get a mark: any other failure is explained as before."""
+        gaps = gap_scales(self.df, self.mapping, self.steps)
+        if not gaps:
+            return None
+        for with_missing in (False, True):
+            filled = []
+            for index, aesthetic, names, _groups, bare, missing in gaps:
+                mark = LOOK_WORDS[aesthetic][1]
+                more = {**names, **dict.fromkeys(bare, mark)} if isinstance(names, dict) else [*names, *[mark] * len(bare)]
+                params = dict(self.steps[index].params, values=more)
+                if with_missing and missing:
+                    params["na_value"] = mark
+                filled.append((index, params))
+            trial = copy.copy(self)
+            trial.steps = list(self.steps)
+            for index, params in filled:
+                trial.steps[index] = replace(trial.steps[index], params=params)
+            try:
+                drawn = _drawable(trial.build(len(trial.steps)))
+            except TooBig:
+                raise
+            except Exception:
+                continue
+            if drawn:
+                index, aesthetic, names, groups, bare, missing = gaps[0]
+                missing = missing and with_missing
+                return plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, missing), layer=self.steps[index].where,
+                                    evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        return None
+
     def explain_draw(self, exc: BaseException) -> VisualizationError:
         if len(self.df) == 0 and not isinstance(exc, VisualizationError):   # nothing to draw: a layer or a parameter is not the cause
             return NoRowToDraw(self.plot_id)
@@ -324,6 +378,9 @@ class PlotContext:
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
             return plot_failure(self.plot_id, *_NO_VIOLIN_WORDS, layer=violin.where,
                                 evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        gap = self._scale_gap(exc)
+        if gap is not None:
+            return gap
         try:
             found = self.locate()
         except TooBig as refused:
@@ -363,6 +420,8 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
+            if context is not None:
+                context.refuse_unmarked(self.layers)
             figure = super().draw(show=show)
             if context is not None and _has_dashes_without_width(figure):
                 raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned
@@ -460,6 +519,12 @@ def draw_checked(plot, plot_id: str = "plot"):
         return plot.draw(show=False)
     except Exception as exc:
         raise _plain_failure(exc, plot_id) from exc
+
+
+def plot_name_advices(plot) -> list:
+    """The full comparison of the names a scale is given with the values of the data (`NameAdvice`), for the recipe maker. Not part of `plot_warnings`."""
+    context = getattr(plot, "_sparmvet", None)
+    return list(context.name_advices) if context is not None else []
 
 
 def plot_warnings(plot) -> list:
