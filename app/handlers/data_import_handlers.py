@@ -36,6 +36,7 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 
+from app.shared import dialogs
 from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
@@ -411,7 +412,7 @@ def define_data_import_server(input, output, session, *,
 
     def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:
         confirm_label = dis.CONFIRM_LABEL_SEVERAL if impact.several else dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             *[ui.p(line, class_="mb-2") for line in dis.dialog_lines(impact)],
             title=dis.dialog_title(impact),
             easy_close=True,

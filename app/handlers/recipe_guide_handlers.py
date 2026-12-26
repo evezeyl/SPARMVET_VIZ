@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
+from app.shared import dialogs
 from app.modules import frame_widths, recipe_guide_view, template_notice
 from app.modules.recipe_start import recipe_choice
 from app.shared import guide_page
@@ -246,7 +247,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
         presses.set(presses.get() + 1)      # before the page is made: it is read again
         shown_last.set(what)
         if not _has_right_panel():
-            ui.modal_show(ui.modal(_page(what, audit=home_mode.get() == "audit"), title=_TITLES[what], easy_close=True, footer=ui.modal_button("Close"), size=frame_widths.GUIDE_MODAL_SIZE))
+            ui.modal_show(dialogs.modal(_page(what, audit=home_mode.get() == "audit"), title=_TITLES[what], easy_close=True, footer=ui.modal_button("Close"), size=frame_widths.GUIDE_MODAL_SIZE))
             return
         guide_open.set(what)
         guide_expanded.set(True)      # the button asks to read the page: it is shown open

@@ -62,6 +62,7 @@ import polars as pl
 from shiny.types import SilentException
 from shiny import reactive, render, ui
 from shiny.session import session_context
+from app.shared import dialogs
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.shared.drawing_note import announce_drawing
@@ -3572,7 +3573,7 @@ def define_server(input, output, session, *,
             md_text = md_file.read_text(encoding="utf-8")
         except Exception:      # the page says so itself: the help text says "No help available" for this user space
             md_text = f"No help available for **{frame_widths.SPACE_LABELS.get(ws, ws)}**."
-        m = ui.modal(
+        m = dialogs.modal(
             plain_markdown(md_text),
             title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help",
             easy_close=True,

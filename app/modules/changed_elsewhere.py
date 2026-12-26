@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from shiny import ui
 
+from app.shared import dialogs
 from app.modules.session_choice import NEW, NEW_WORDS_NO_UPLOAD, choice_js
 
 CHANGED_WORDS = ("This session was changed somewhere else (another tab or another copy of the app) since this page loaded it, so nothing was saved over it: "
@@ -43,7 +44,7 @@ def not_loaded_words(steps: int, pins: int) -> str:
 
 
 def _dialog(words: str, kept: str, title: str, *extra):
-    return ui.modal(ui.p(words, class_="spv-changed-elsewhere"), ui.p(kept),
+    return dialogs.modal(ui.p(words, class_="spv-changed-elsewhere"), ui.p(kept),
                     footer=ui.TagList(ui.modal_button("Not now"), *extra, ui.input_action_button(LOAD_ID, LOAD_WORDS, class_="btn-primary")),
                     title=title, easy_close=False)
 

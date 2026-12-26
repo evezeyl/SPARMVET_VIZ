@@ -33,6 +33,7 @@ from shiny import module, reactive, render, ui
 from shiny.module import ResolvedId
 from shiny.types import SilentException
 
+from app.shared import dialogs
 from app.shared.drawing_note import announce_drawing
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
@@ -705,7 +706,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         head = ui.tags.thead(ui.tags.tr(*[ui.tags.th(h, ui.tags.br(), ui.tags.span(t, class_="spv-bp-note")) for h, t in zip(pv.headers, pv.types)]))
         body = ui.tags.tbody(*[ui.tags.tr(*[ui.tags.td(v) for v in row]) for row in pv.first_rows])
         notes = [f"{h}: {n}" for h, n in zip(pv.headers, pv.notes) if n]
-        return ui.modal(ui.div(ui.div(words.preview_line(len(pv.first_rows), pv.rows), class_="spv-bp-note"),
+        return dialogs.modal(ui.div(ui.div(words.preview_line(len(pv.first_rows), pv.rows), class_="spv-bp-note"),
                                ui.div(ui.tags.table(head, body, class_="spv-bp-table"), class_="spv-bp-tablewrap"),
                                *([ui.div(ui.strong("Notes on the proposed types"), ui.tags.ul(*[ui.tags.li(n) for n in notes]), class_="spv-bp-note")] if notes else []),
                                id="new_recipe_preview"),

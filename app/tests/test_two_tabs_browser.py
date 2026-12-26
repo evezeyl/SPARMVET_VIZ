@@ -25,6 +25,17 @@ from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _open_filters_
 ANSWERS_THE_SESSION_LIST = True      # this module clicks the buttons of the list by hand
 DIALOG = ".modal-content"
 CHANGED = "This session was changed somewhere else"
+# Clicks "Not now" 50 ms after the question appears and keeps its words. A dialog that fades in ignores this click (DIALOG-CLICK-LOST).
+CLOSE_AT_ONCE = """() => {
+  delete window.__question;
+  const seen = new MutationObserver(() => {
+    const button = document.querySelector('.modal-footer [data-bs-dismiss]');
+    if (!button) return;
+    seen.disconnect();
+    setTimeout(() => { window.__question = document.querySelector('.modal-content').innerText; button.click(); }, 50);
+  });
+  seen.observe(document.body, {childList: true, subtree: true});
+}"""
 
 
 def _steps(user) -> list:
@@ -100,13 +111,14 @@ def test_the_second_tab_does_not_save_over_the_first_and_keeps_what_was_typed(pa
     saved = len(_saves(dev_app.user))
     page.wait_for_selector("[id^='t3_delete_']", state="attached", timeout=60_000)
     page.evaluate("() => document.querySelectorAll('#audit_nodes_tier3 details').forEach(d => d.open = true)")
+    page.evaluate(CLOSE_AT_ONCE)      # a quick user: "Not now" the moment the question is on the page
     page.locator("[id^='t3_delete_']").first.click()
-    expect(page.locator(DIALOG)).to_contain_text(CHANGED, timeout=60_000)
+    page.wait_for_function("() => window.__question !== undefined", timeout=60_000)
+    assert CHANGED in page.evaluate("() => window.__question")
+    expect(page.locator(DIALOG)).to_have_count(0, timeout=30_000)
     assert len(_saves(dev_app.user)) == saved and len(_steps(dev_app.user)) == 2
 
     for panel, button in (("Session", "#session_export_active"), ("Reproducibility bundle", "#export_bundle_download")):      # nor is the older list given out in an export
-        page.locator(DIALOG).get_by_text("Not now").click()
-        expect(page.locator(DIALOG)).to_have_count(0, timeout=30_000)
         page.locator("#nav_accordion .accordion-button").filter(has_text=panel).first.click()
         wait_shiny(page)
         with page.expect_download(timeout=90_000) as download:
@@ -119,4 +131,6 @@ def test_the_second_tab_does_not_save_over_the_first_and_keeps_what_was_typed(pa
                 assert "no export was made" in texts and not any(n.startswith("session/") for n in archive.namelist()), archive.namelist()
         else:
             assert data == b""
+        page.locator(DIALOG).get_by_text("Not now").click()
+        expect(page.locator(DIALOG)).to_have_count(0, timeout=30_000)      # one question for one refusal: none comes back
     second.context.close()
