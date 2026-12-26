@@ -56,6 +56,7 @@ class OldTexts:
     texts: Tuple[OldText, ...] = ()
     guide_changed: bool = False
     problem: str = ""
+    compared: str = ""      # said when not every change was compared
 
 
 def _uses(model) -> RecipeUses:
@@ -216,16 +217,18 @@ def _guide(model) -> str:
     return held.text if held is not None and not held.problem else ""
 
 
-def _found(model) -> Tuple[Tuple[Finding, ...], str, str, str]:
-    """(every finding, the mark of the recipe now, the mark of the oldest earlier one, the guide): kept until a file of the recipe changes."""
+def _found(model) -> Tuple[Tuple[Finding, ...], str, str, str, str]:
+    """(every finding, the mark of the recipe now, the mark of the first one, the guide, what was not compared): kept until a file of the recipe changes."""
     def make():
-        earlier = model.session.earlier_recipes()
-        if not earlier:
-            return (), "", "", ""            # nothing was changed: nothing can be old
+        history = model.session.earlier()
+        if not history.changes:
+            return (), "", "", "", ""        # nothing was changed: nothing can be old
         current = model.raw()
         guide = _guide(model)
         read = model.__dict__.setdefault("_old_words_read", {})           # what old_words read of each earlier state, which never changes
-        return old_words(earlier, current, guide, read), recipe_mark(current), recipe_mark(earlier[0]), guide
+        partly = words.OLD_COMPARED.format(n=history.compared, total=history.changes) if history.compared < history.changes else ""
+        first = history.original or (history.states[0] if history.states else None)
+        return old_words(history.states, current, guide, read), recipe_mark(current), recipe_mark(first) if first else "", guide, partly
     return model._kept("old_texts", make)
 
 
@@ -252,14 +255,14 @@ def old_texts(model) -> OldTexts:
     if not isinstance(model.raw(), dict) or model.read_problems():
         return OldTexts(problem=words.OLD_UNREADABLE.format(why=words.RECIPE_DOES_NOT_READ))
     try:
-        findings, mark, first, guide = _found(model)
+        findings, mark, first, guide, partly = _found(model)
     except (EditRefused, OSError) as error:
         return OldTexts(problem=words.OLD_UNREADABLE.format(why=getattr(error, "reason", type(error).__name__)))
     state = _state(model)
     texts = tuple(OldText(_where(model, f), f.sentence, f.word, f.key, "" if f.node == "guide" else _tree_key(model, f.node), f.node == "guide", f.line)
                   for f in findings if f.key not in state["right"])
     checked = state["guide_checked"] or first
-    return OldTexts(texts, bool(guide and checked and checked != mark))
+    return OldTexts(texts, bool(guide and checked and checked != mark), compared=partly)
 
 
 def this_is_right(model, key: str) -> None:

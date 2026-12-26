@@ -42,9 +42,11 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, ns: Calla
         found = used_lists.old_texts(m)
         if found.problem:
             return ui.div(found.problem, class_="spv-bp-note")
-        if not found.texts and not found.guide_changed:
+        if not found.texts and not found.guide_changed and not found.compared:
             return None
         out: list = []
+        if found.compared:
+            out.append(ui.div(found.compared, class_="spv-bp-nodenote"))
         if found.guide_changed:
             out.append(ui.div(words.GUIDE_CHANGED, class_="spv-bp-note"))
             out.append(ui.input_action_button("guide_checked_do", words.GUIDE_CHECKED, class_="spv-bp-btn"))
