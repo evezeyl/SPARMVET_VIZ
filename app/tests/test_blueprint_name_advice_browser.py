@@ -32,7 +32,7 @@ def test_the_plot_shows_the_comparison_of_the_names(page: Page, screen_app, tmp_
     recipe = write_source(tmp_path / "source", CLEAN)
     recipe.write_text(recipe.read_text(encoding="utf-8").replace(BARE, NAMED), encoding="utf-8")
     page.goto(screen_app.url)
-    page.click("#bp-import_recipe")
+    page.wait_for_selector("#bp-start_new", timeout=120_000)      # the start view: the path box of the import is on its card
     page.fill("#bp-import_path", str(recipe))
     page.click("#bp-do_import")
     page.locator("button.spv-bp-node").filter(has=page.locator("span:text-is('p')")).click(timeout=30000)      # the tree line of the plot `p`
