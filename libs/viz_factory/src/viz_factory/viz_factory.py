@@ -1,4 +1,6 @@
 # engine: python-plotnine+python-polars (draws with plotnine; takes a Polars table and hands plotnine a pandas copy)
+from collections import OrderedDict
+
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -22,7 +24,7 @@ from viz_factory.own_defaults import install_owned_defaults
 from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
-from viz_factory.kept_colours import colour_key, discrete_columns, kept_palettes
+from viz_factory.kept_colours import KEPT_ORIGINALS, colour_key, discrete_columns, kept_palettes, original_mark
 from viz_factory.palettes import VIRIDIS_NAMES
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
 from viz_factory.errors import CannotAct, layer_label, plot_failure
@@ -256,6 +258,7 @@ class VizFactory:
         # Merge built-ins with deployment palettes injected by the app layer.
         # Deployment palettes override built-ins when names collide (intentional branding).
         self._palette_registry: dict = {**self._BUILTIN_PALETTES, **(palette_registry or {})}
+        self._colour_keys: OrderedDict = OrderedDict()   # mark of an original -> the colours of its categories (kept_colours.py)
 
     @property
     def default_random_state(self):
@@ -542,7 +545,7 @@ class VizFactory:
             columns = discrete_columns(df_pandas, mapping_spec, context.steps)
             if columns:
                 try:
-                    key = colour_key(self.render(colours_of, data_analysis_recipe, plot_id, seed_pin), columns)
+                    key = self._key_of_original(colours_of, data_analysis_recipe, plot_id, seed_pin, columns)
                     context.kept_colours, news = kept_palettes(key, df_pandas, columns)
                     kept_counts = {look: entry["count"] for look, entry in key.items()}
                 except Exception:   # noqa: BLE001 - an original that cannot be drawn: today's colours, and that is said
@@ -624,6 +627,18 @@ class VizFactory:
             ))
 
         return p
+
+    def _key_of_original(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> dict:
+        """The colours of the categories of the original figure, built once for one original table and one set of settings."""
+        table = colours_of() if callable(colours_of) else colours_of
+        table = table.collect() if isinstance(table, pl.LazyFrame) else table
+        mark = original_mark(table, data_analysis_recipe, plot_id, seed_pin, columns)
+        if mark not in self._colour_keys:
+            self._colour_keys[mark] = colour_key(self.render(table, data_analysis_recipe, plot_id, seed_pin), columns)
+            while len(self._colour_keys) > KEPT_ORIGINALS:
+                self._colour_keys.popitem(last=False)
+        self._colour_keys.move_to_end(mark)
+        return self._colour_keys[mark]
 
     def _apply_palette(
         self,

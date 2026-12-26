@@ -1130,15 +1130,12 @@ def define_server(input, output, session, *,
         return _original_place_lf(node)
 
     def _colours_of(plot_id: str, spec: dict):
-        """The original table of the plot when the figure to draw in Audit mode is another one (audit steps or a trial change its table), else None.
-        The factory reads from it the colour of each category, so that the audited figure keeps the colours of the original (item 690)."""
+        """What reads the original table of the plot when the figure to draw in Audit mode is another one (audit steps or a trial change its table),
+        else None. The factory reads from it the colour of each category, so that the audited figure keeps the colours of the original (item 690);
+        an original that cannot be read leaves the figure drawn, with a warning."""
         if not (_trial_reaches(plot_id) or _plot_table_changed(plot_id)):
             return None
-        try:
-            return _resolve_active_lf(spec, tier="T3", original=True)
-        except Exception as e:   # the original cannot be read: the figure is drawn, its colours given anew, and the failure is in Alerts
-            _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{plot_id}', mode='colours')")
-            return None
+        return lambda: _resolve_active_lf(spec, tier="T3", original=True)
 
     def _identity_of_place(node: str, keys):
         """`stored_table_identity` of the place `node` (`P:` is the place its `from:` names): the table, the Tier 1 file and, for a named T2 or named T3, its own file and footer key.
