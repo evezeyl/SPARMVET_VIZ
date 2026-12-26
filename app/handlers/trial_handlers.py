@@ -91,7 +91,7 @@ def define_trial_server(input, output, session, *,
                         recipe_id: Callable[[], str], recipe_keys: Callable[[], tuple], open_graph, lineage_calc, recipe_plans,
                         shown_place: Callable[[], Optional[str]], committed_nodes: Callable[[], list], columns_at, place_name: Callable[[str], str],
                         get_trial, shown_item=None, restored_steps=None, notification_log=None, current_view_key=None, save_session=None, recipe_raw=None, user_data=None, initials_state=None,
-                        restore_gate=None, audit_folds=None, home_visits=None, refuses_changed=lambda: False):
+                        restore_gate=None, audit_folds=None, home_visits=None, refuses_changed=lambda: False, new_session_outcome=None):
     """Register the Try button's effect, the panel and the ends of a trial.
 
     Parameters (kwargs):
@@ -116,6 +116,7 @@ def define_trial_server(input, output, session, *,
       user_data()           the user's directory (the audit log of the session is written in its app folder, D-0748); None: no log is written
       initials_state        reactive.Value[str]: the initials typed once per session (D-0677), shared with the removal of a step; None: kept here only
       refuses_changed()     True when the session was changed somewhere else (the question is then on the page): nothing is added
+      new_session_outcome   reactive.Value written by HOME's sync each time it was to make a new session: (recipe id, the id of the session made, "" when none was made)
       home_visits()         the number of returns of HOME from another user space: the panel, the entry and the places are drawn again at a return (`home_return.py`)
     """
     audit_folds = audit_folds if audit_folds is not None else AuditFolds()      # which boxes of the right panel are open (this page's)
@@ -389,6 +390,9 @@ def define_trial_server(input, output, session, *,
     def _ask_before_restore(then) -> bool:
         """A Restore while the trial is written at some places and pending at others (D-1706): the same question as Discard; True when it was asked. Any other state: False, the Restore goes on."""
         with reactive.isolate():
+            held = _moving.get()
+            if held is not None:      # a step held for a new session is not for the session this Restore brings
+                _drop_held(held)
             record = trial_state.get()
             if record is None:
                 return False
@@ -700,7 +704,22 @@ def define_trial_server(input, output, session, *,
 
     # ── The view reads another state of the session, or another session: the step being tried is held, then tried on the new state ──────────────────
     _again = reactive.Value(None)        # "Load the newest state" (item 665): (record, notes)
-    _moving = reactive.Value(None)       # "Start a new session" (item 679): (record, notes, the session left)
+    _moving = reactive.Value(None)       # "Start a new session" (item 679): (record, notes, the recipe, the session left, the outcome seen at the click)
+    outcome = new_session_outcome if new_session_outcome is not None else reactive.Value(None)
+
+    def _tell_typed(notes, *, always: bool = False) -> None:
+        """Say that the step was not tried again, with what was typed for it: it is not on the page any more (D-0050)."""
+        typed = [f'reason "{reason_text.get()}"'] if reason_text.get().strip() else []
+        typed += [f'note for {place_name(place)} "{text}"' for place, text in notes.items()]
+        if typed or always:
+            _notify(NOT_TRIED_AGAIN + (" You had typed: " + "; ".join(typed) + "." if typed else ""), type="warning", duration=None)
+
+    def _drop_held(held) -> None:
+        """The step held for a new session is for no other recipe or session: it goes, with its typed reason, and the person is told. Callers isolate."""
+        _moving.set(None)
+        _tell_typed(held[1], always=True)
+        reason_text.set("")
+        reason_ok.set(False)
 
     def _hold() -> Optional[tuple]:
         """(the trial, the notes typed for its places), or None when no step is being tried. `_end` empties the notes: they are copied first (D-0050)."""
@@ -715,11 +734,8 @@ def define_trial_server(input, output, session, *,
         if in_audit():
             _compute(record.kind, record.places, list(record.nodes), record.condition, _world_now(record), intended, record.reach_line, record.notes)
         new = trial_state.get()
-        if new is None or new is record or new.result.error:      # it cannot be tried there: say what was typed, it is not on the page any more
-            typed = [f'reason "{reason_text.get()}"'] if reason_text.get().strip() else []
-            typed += [f'note for {place_name(place)} "{text}"' for place, text in notes.items()]
-            if typed:
-                _notify(NOT_TRIED_AGAIN + " You had typed: " + "; ".join(typed) + ".", type="warning", duration=None)
+        if new is None or new is record or new.result.error:      # it cannot be tried there
+            _tell_typed(notes)
 
     @reactive.Effect(priority=10)      # before the Restore of the session handlers, which ends any trial
     @reactive.event(input.session_load_newest)      # `changed_elsewhere.LOAD_ID`
@@ -747,7 +763,7 @@ def define_trial_server(input, output, session, *,
         held = _hold()
         if held is None:
             return
-        _moving.set((*held, str((home_state.get() or {}).get("session_id") or "")))
+        _moving.set((*held, recipe_id(), str((home_state.get() or {}).get("session_id") or ""), outcome.get()))
         _end(NEW_SESSION_STARTED)
 
     @reactive.Effect(priority=-10)
@@ -755,16 +771,25 @@ def define_trial_server(input, output, session, *,
         held = _moving.get()
         if held is None:
             return
-        state = home_state.get() or {}
+        made = outcome.get()
+        try:
+            chosen = recipe_id()
+        except Exception as exc:
+            _reader_fault(exc, "trial._try_in_the_new_session", "the step held for the new session is dropped", TOLD_BY_THE_TABLE)
+            chosen = None
         with reactive.isolate():
-            record, notes, left = held
-            if str(state.get("session_id") or "") == left:
-                return                      # the view has not moved yet
+            record, notes, recipe, left, seen = held
+            if chosen == recipe and made is seen:
+                return                      # HOME has not tried to make the session yet
+            state = home_state.get() or {}
+            session_id = str(state.get("session_id") or "")
+            if chosen != recipe or made[0] != recipe or not made[1] or made[1] == left or made[1] != session_id or trial_state.get() is not None:
+                _drop_held(held)
+                return
             _moving.set(None)
-            if trial_state.get() is None:
-                # the new session holds no step: every place still pending is a place of a new decision
-                _notify(TRIED_IN_NEW_SESSION, type="warning", duration=10)
-                _try_again(record, notes, record.places)
+            # the new session holds no step: every place still pending is a place of a new decision
+            _notify(TRIED_IN_NEW_SESSION, type="warning", duration=10)
+            _try_again(record, notes, record.places)
 
     # ── The centre: the answer of Try, the places and what they reach ───────────────────────────────────────────────────────────────────────────────
     @output

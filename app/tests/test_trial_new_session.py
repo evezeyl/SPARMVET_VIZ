@@ -9,6 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_trial_new_session.
 from shiny import reactive
 
 from app.modules.audit_try import NEW_SESSION_STARTED, NOT_TRIED_AGAIN, TRIED_IN_NEW_SESSION
+from app.modules.restore_gate import RestoreGate
 from app.tests.test_trial_add_dependencies import _nodes, _out, _setup
 from app.tests.test_trial_panel_dependencies import _flush, _peek
 
@@ -21,14 +22,17 @@ def _click_new(w, recipe="r"):
 
 
 def _view_moves(w, session_id):
-    """What HOME's sync writes when the view is on another session: no step of the session left, no restored save."""
+    """What HOME's sync writes when the view is on another session: no step of the session left, no restored save; then the outcome of the new session."""
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": session_id, "audit_pipeline": [], "t3_ghost_file": None})
+        w.outcome.set(("r", session_id))
     _flush()
 
 
 def _on_session(monkeypatch, steps):
-    w = _setup(monkeypatch, steps=steps, extra_inputs=("session_list_choice",))
+    outcome, recipe, gate = reactive.Value(None), reactive.Value("r"), RestoreGate()
+    w = _setup(monkeypatch, steps=steps, extra_inputs=("session_list_choice",), new_session_outcome=outcome, recipe_id=lambda: recipe.get(), restore_gate=gate)
+    w.outcome, w.recipe, w.gate = outcome, recipe, gate
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": "s1"})
     _flush()
@@ -86,3 +90,37 @@ def test_a_step_that_cannot_be_tried_again_is_told_with_what_was_typed(monkeypat
     _view_moves(w, "s2")
     said = [n for n in w.notes if NOT_TRIED_AGAIN in n]
     assert said and 'reason "poor sequencing"' in said[0] and '"checked the run report"' in said[0], w.notes
+
+
+def _dropped_and_told(w):
+    said = [n for n in w.notes if NOT_TRIED_AGAIN in n]
+    assert len(said) == 1 and 'reason "poor sequencing"' in said[0] and '"checked the run report"' in said[0], w.notes
+    _view_moves(w, "s9")                              # whatever session comes later does not get the step
+    assert _peek(w.trial_state) is None and w.fake.calls == []
+
+
+def test_a_new_session_that_is_not_made_drops_the_held_step(monkeypatch):
+    w = _on_session(monkeypatch, [])
+    _click_new(w)
+    with reactive.isolate():
+        w.outcome.set(("r", ""))                      # the sync could not make it: the view stays on the session it was on
+    _flush()
+    _dropped_and_told(w)
+
+
+def test_another_recipe_drops_the_held_step(monkeypatch):
+    w = _on_session(monkeypatch, [])
+    _click_new(w)
+    with reactive.isolate():
+        w.recipe.set("another")
+    _flush()
+    _dropped_and_told(w)
+
+
+def test_a_restore_drops_the_held_step(monkeypatch):
+    w = _on_session(monkeypatch, [])
+    _click_new(w)
+    with reactive.isolate():
+        assert w.gate.ask(lambda: None) is False      # nothing to ask: the Restore goes on
+    _flush()
+    _dropped_and_told(w)

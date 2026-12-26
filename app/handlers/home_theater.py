@@ -2648,6 +2648,8 @@ def define_server(input, output, session, *,
                         f"(taken {str(record.get('taken_at') or '')[:10]}).", type="message", duration=10)
         return new_run.sha256
 
+    _new_session_outcome = reactive.Value(None)      # (recipe id, the session made or "") each time the sync was to make a new one
+
     @reactive.Effect
     def _sync_session_provenance():
         if home_state is None:
@@ -2662,6 +2664,7 @@ def define_server(input, output, session, *,
             data_refresh_trigger.get()      # S5: an upload or a Restore changes which files this view reads (the per-session mapping of the orchestrator): look again
         if recipe_run_version is not None:
             recipe_run_version.get()      # W2: and which session's copy of the template it runs
+        _new_asked, _made = orchestrator.wants_new_session(data_analysis_recipe_id), ""      # for a step held for the new session (trial_handlers)
         try:
             from app.modules.session_manager import SessionManager as _SM
             from app.modules.session_manager import extract_primary_keys, data_source_of, files_now, found_on_disk_notice
@@ -2771,6 +2774,7 @@ def define_server(input, output, session, *,
             target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
             if target != cur:
                 home_state.set(target)
+            _made = new_session_id if register is not None else ""
             _tell_steps_set_aside(steps_left, left_recipe, data_analysis_recipe_id, same_data=cur.get("data_batch_hash") == new_dbh)
             # Small point 3: the same recipe on the same main data REOPENS the same session. Told ONCE, when the view arrives at it (an opening, or a change of the data back to data it knew),
             # and only when the session holds saved audit steps; not at every sync. PROVISIONAL words.
@@ -2801,6 +2805,9 @@ def define_server(input, output, session, *,
                 "The recipe and data keys of this session could not be computed, so audit steps cannot be saved and a saved "
                 "session cannot be compared until they can", "check that the recipe file and the data files can be read, "
                 "then pick the recipe again", exc))
+        finally:
+            if _new_asked:
+                _new_session_outcome.set((data_analysis_recipe_id, _made))
 
     # THE OPEN PLOT (slice 3b, D-0657). `active_home_subtab` and `home_state["active_plot_subtab"]` are what every reader of "the open plot" reads (the filter form, the right panel,
     # the dialog, the badge). In Exploration it is the plot tab; in Audit mode there are no plot tabs, it is the plot SHOWN ("" while a table is shown, nothing is open then).
@@ -3867,6 +3874,7 @@ def define_server(input, output, session, *,
         audit_folds=audit_folds,
         home_visits=_home_visits.get,
         refuses_changed=_refuses_changed,
+        new_session_outcome=_new_session_outcome,
     )
 
     # ── S7: the metadata update of a session: the audit steps applied again, re-measured or set aside (D-0715, D-0987) ──
