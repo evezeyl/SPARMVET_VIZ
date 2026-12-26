@@ -815,8 +815,7 @@ class ScreenModel(FormParts):
             edit: Any = SetValue(path, value)                       # a required list that is cleared is "none", not a missing key
             what = f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
         elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice", "bool", "whole_number"):
-            edit = RemoveKey(path)
-            what = f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}"
+            return self.remove_key_at(path, f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}", change_shared=change_shared)
         elif present:
             if same_recipe(body.get(key), value):
                 return Done("Nothing changed.")

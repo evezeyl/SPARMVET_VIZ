@@ -95,6 +95,11 @@ def _at(raw: Any, path: Sequence[Any]) -> Any:
     return value
 
 
+# The sections a form makes that no recipe element requires: one that lost its last key goes too (the check refuses `entity: {}` and no form removes it).
+# `info` and `source` are required by their element and stay.
+_GOES_WHEN_EMPTY = frozenset({"entity", "plot_defaults", "completion", "labels", "mapping", "taxonomy", "params"})
+
+
 def _problem_texts(problems: Sequence[Any]) -> Tuple[str, ...]:
     return tuple(p.text() for p in problems)
 
@@ -109,6 +114,7 @@ class FormParts:
         from app.blueprint.screen_model import Done
         sim = copy.deepcopy(self.raw())
         edits: List[Any] = []
+        removed: List[Tuple[Any, ...]] = []
         for path, value in changes:
             parent = _at(sim, path[:-1]) if len(path) > 1 else sim
             present = isinstance(parent, dict) and path[-1] in parent
@@ -116,6 +122,7 @@ class FormParts:
                 if present:
                     edits.append(RemoveKey(path))
                     del parent[path[-1]]
+                    removed.append(path)
                 continue
             if present:
                 if not same_recipe(parent[path[-1]], value):
@@ -138,6 +145,12 @@ class FormParts:
             else:
                 edits.append(AddKey(path[:cut], path[cut], nested))
             holder[path[cut]] = copy.deepcopy(nested)
+        for path in removed:                                      # after all changes: one of them may have put a key in the section
+            section = path[:-1]
+            while section and section[-1] in _GOES_WHEN_EMPTY and _at(sim, section) == {}:
+                edits.append(RemoveKey(section))
+                del (_at(sim, section[:-1]) if section[:-1] else sim)[section[-1]]
+                section = section[:-1]
         if not edits:
             return Done("Nothing changed.")
         return self._apply(edits[0] if len(edits) == 1 else Compound(tuple(edits), what), what, change_shared)
