@@ -2358,6 +2358,7 @@ def define_server(input, output, session, *,
     # audited plot the steps were made for. The restore (`session_handlers._restore_session`) writes `t3_ghost_file` into `home_state`, and
     # only a restore does; this effect follows a change of it. A second restore of the same file does not change it, so it opens nothing.
     _seen_ghost_file = {"file": None}
+    _restored_for = {"session": None}      # the session the band's note "Restored session" is about
 
     @reactive.Effect
     def _open_audit_mode_after_restore():
@@ -2376,7 +2377,19 @@ def define_server(input, output, session, *,
                 # slice 3a (PROVISIONAL): a restored session shows what the open tab's plot reads (nothing shown yet, the default), so that Send to Audit keeps writing at the open plot, and the
                 # band says that the restored steps are applied (the design page proposed the first plot of the recipe: the plot area shows the open tab's plot, so the two would disagree)
                 shown_item.set(None)
+                _restored_for["session"] = home_state.get().get("session_id")
                 restored_steps.set(len({n.get("id") for n in restored}))
+
+    @reactive.Effect
+    def _forget_restored_note_of_another_session():
+        """The band's note belongs to one session: when the view is on another (a Restore, "Start a new session", other data) it says nothing about steps that are not applied there. The one
+        place for it, whatever moved the view; it gives the same result before or after the effect above in one flush (R3)."""
+        if home_state is None:
+            return
+        session_id = home_state.get().get("session_id")
+        with reactive.isolate():
+            if restored_steps.get() and session_id != _restored_for["session"]:
+                restored_steps.set(0)
 
     # The shown item is forgotten when Audit mode is left or the recipe changes: it is not saved (D-0302), and a place of another recipe means nothing. Idempotent (R3).
     _shown_recipe = {"id": None, "mode": None}
