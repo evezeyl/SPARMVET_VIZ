@@ -285,7 +285,8 @@ Problem: reports, studies and reference files were added and never removed, and 
 current. It protects: the repository holds what is current, and every stored file has a reason to be there.
 
 - **A report of an agent** stays in the scratch folder (`tmpAI/reports/`); it is not committed.
-- **A study ends in a design page.** First write there what was used from the study, with the reasons and the evidence
+- **A study ends in a design page.** While it is ongoing it lives in `.claude/design/studies/`, a subfolder per study
+  (D-0421). That a decision rests on it is no reason to keep it. First write there what was used from the study, with the reasons and the evidence
   of the choices; then check that the page is complete and right; only then remove the study, in a commit that names it.
 - **A stored report or reference file has an owner and an end:** a script or a test that reads it, and the moment at
   which it is removed. A file with neither is not stored.
