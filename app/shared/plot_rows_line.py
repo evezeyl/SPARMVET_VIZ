@@ -46,6 +46,7 @@ class Line:
     """One sentence, or one group of sentences, under a figure, and the rows (positions in the plot's table) it is about."""
     text: str
     rows: tuple[int, ...] = ()
+    why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -86,16 +87,23 @@ def place_origins(raw: dict, graph, plans_of: Callable[[], object], place: str) 
 
 
 def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = None) -> list[Line]:
-    """The lines under the figure of `plot` (what `VizFactory.render` returned). Ask BEFORE the plot is drawn."""
-    if rnd.nothing_can_be_lost(plot):
-        return []
-    return sentences(rnd.rows_not_drawn(plot), plot, origins_of)
+    """The lines under the figure of `plot` (what `VizFactory.render` returned). Ask BEFORE the plot is drawn.
+
+    It never raises: a line about the figure must not cost the figure. A failure gives the line that says the rows could
+    not be counted, with the reason on the line."""
+    try:
+        if rnd.nothing_can_be_lost(plot):
+            return []
+        return sentences(rnd.rows_not_drawn(plot), plot, origins_of)
+    except Exception as error:
+        logger.warning("the rows that a plot does not draw could not be counted", exc_info=True)
+        return [Line(f"{NOT_COUNTED} Reason: the count failed inside the app.", why_not_counted=f"{type(error).__name__}: {error}")]
 
 
 def sentences(count, plot, origins_of=None) -> list[Line]:
     """The lines for a count of `plot`. A layer that says `na_rm: true` is silent (D-1509)."""
     if not count.known:
-        return [Line(f"{NOT_COUNTED} Reason: {count.why_unknown}.")]
+        return [Line(f"{NOT_COUNTED} Reason: {count.why_unknown}.", why_not_counted=count.why_unknown)]
     said = []   # (layer, its lines)
     for layer in count.layers:
         if not layer.na_rm:
@@ -133,7 +141,7 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
     if losses:
         out.append(_of_losses(layer, total, plot, origins_of))
     for lost in layer.marks_lost:
-        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, plot, ())
+        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, ())
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
         out.append(Line(f"{what}: {cause}.", lost.rows or ()))
@@ -146,8 +154,10 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
         out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in column {_column_words(loss.columns)}.",
                         loss.rows))
     for rows in layer.without_band:
-        names = _group_names(plot, rows)
+        names, panels = _group_names(layer, plot, rows)
         of_group = f"the group {names[0]}" if len(names) == 1 else "one group"
+        if not names and len(panels) == 1:
+            of_group += f" in the panel {panels[0]}"
         out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows))
     return out
 
@@ -169,9 +179,9 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{n} of {total} rows not {used}"
     if len(losses) == 1:
         loss = losses[0]
-        tail = _cause_alone(loss.cause, loss.aesthetics, loss.columns, plot, loss.rows)
+        tail = _cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows)
     else:
-        tail = "; ".join(_cause_counted(loss, plot) for loss in losses)
+        tail = "; ".join(_cause_counted(loss, layer, plot) for loss in losses)
     if layer.kind == rnd.NOT_USED and any(loss.cause == rnd.LIMITS for loss in losses):
         tail += ", and left out of the calculation"
     text = f"{head}: {tail}."
@@ -180,7 +190,7 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     return Line(" ".join([text, *detail]), rows)
 
 
-def _cause_alone(cause: str, aesthetics, columns, plot, rows) -> str:
+def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows) -> str:
     """What follows "N of M rows not drawn:" when all of them have one cause."""
     column = _column_words(columns) or _column_words(aesthetics)
     if cause == rnd.NO_VALUE:
@@ -188,9 +198,12 @@ def _cause_alone(cause: str, aesthetics, columns, plot, rows) -> str:
     if cause == rnd.LIMITS:
         return "outside the axis limits you set"
     if cause == rnd.ONE_VALUE:
-        names = _group_names(plot, rows)
+        names, panels = _group_names(layer, plot, rows)
         if not names:
-            return "a group has only one value, too few for this shape"
+            if len(panels) > 1:
+                return f"groups in the panels {_listed(panels)} have only one value each, too few for this shape"
+            where = f" in the panel {panels[0]}" if panels else ""
+            return f"a group{where} has only one value, too few for this shape"
         if len(names) == 1:
             return f"the group {names[0]} has only one value, too few for this shape"
         return f"the groups {_listed(names)} have only one value each, too few for this shape"
@@ -204,7 +217,7 @@ def _cause_alone(cause: str, aesthetics, columns, plot, rows) -> str:
     }.get(cause, "the app cannot tell why")
 
 
-def _cause_counted(loss, plot) -> str:
+def _cause_counted(loss, layer, plot) -> str:
     """One part of "N of M rows not drawn: 2 ...; 3 ...." """
     n = len(loss.rows)
     column = _column_words(loss.columns) or _column_words(loss.aesthetics)
@@ -214,7 +227,7 @@ def _cause_counted(loss, plot) -> str:
         return f"{n} {_is(n)} outside the axis limits you set"
     if loss.cause == rnd.ALONE:
         return f"{n} {_is(n, 'has', 'have')} no neighbouring value to draw a line to"
-    return f"{n}: {_cause_alone(loss.cause, loss.aesthetics, loss.columns, plot, loss.rows)}"
+    return f"{n}: {_cause_alone(loss.cause, loss.aesthetics, loss.columns, layer, plot, loss.rows)}"
 
 
 def _split_detail(losses, plot, origins_of) -> list[str]:
@@ -255,19 +268,18 @@ def _listed(names: list[str]) -> str:
     return f"{', '.join(names[:_NAMES_SHOWN])} and {len(names) - _NAMES_SHOWN} others"
 
 
-def _group_names(plot, rows) -> list[str]:
-    """The names of the groups that hold `rows`: the values of the columns that split the plot into groups."""
+def _group_names(layer, plot, rows) -> tuple[list[str], list[str]]:
+    """The names of the groups plotnine draws that hold `rows`, and the panels they are in (a column and its value). A group
+    name has the panel when the plot has facets. Without a value that splits the groups there are no names, only panels."""
     if not rows:
-        return []
-    data = plot.data
-    mapped: dict = {}
-    for mapping in (plot.mapping, *(lay.mapping for lay in plot.layers)):
-        for aesthetic in ("group", "color", "fill", "linetype", "shape", "x"):
-            column = mapping.get(aesthetic)
-            if isinstance(column, str) and column in data.columns and data[column].dtype.kind not in "f":
-                mapped[column] = None
-    if not mapped:
-        return []
-    table = data[list(mapped)].iloc[list(rows)].drop_duplicates()
-    return [" / ".join("(empty)" if value != value or value is None else str(value) for value in line)
-            for line in table.itertuples(index=False, name=None)]
+        return [], []
+    split = layer.split_by.loc[list(rows)].reset_index(drop=True)
+    facets = [name for name in dict.fromkeys(rnd.facet_columns(plot.facet)) if name in plot.data.columns]
+    panel_of = plot.data[facets].iloc[list(rows)].reset_index(drop=True)
+    panels = [", ".join(f"{name} = {rnd.value_words(one)}" for name, one in zip(facets, line))
+              for line in panel_of.itertuples(index=False, name=None)] if facets else [""] * len(rows)
+    if not len(split.columns):
+        return [], [panel for panel in dict.fromkeys(panels) if panel]
+    names = [" / ".join(rnd.value_words(one) for one in line) for line in split.itertuples(index=False, name=None)]
+    found = dict.fromkeys(zip(names, panels))
+    return [f"{name} in the panel {panel}" if panel else name for name, panel in found], []

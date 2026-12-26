@@ -7,6 +7,7 @@ import io
 import zipfile
 
 import pytest
+import yaml
 
 from app.handlers.export_handlers import _build_methods_section, ignored_missing_lines
 from app.tests.test_cache_chain import World
@@ -22,7 +23,13 @@ def _fresh_cache():
 
 
 def _report(tmp_path, monkeypatch, layers: str, data: str | None = None, group_type: str = "Categorical") -> str:
-    """The `report.qmd` of an export of the tiny recipe whose plot draws `group` against `sample_id` with `layers`."""
+    z = _export(tmp_path, monkeypatch, layers, data, group_type)
+    assert not any(n.endswith("_ERROR.txt") for n in z.namelist()), z.namelist()
+    return z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()
+
+
+def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_type: str = "Categorical") -> zipfile.ZipFile:
+    """The zip of an export of the tiny recipe whose plot draws `group` against `sample_id` with `layers`."""
     world = World(tmp_path)
     if data:
         world.write_data(data)
@@ -34,9 +41,7 @@ def _report(tmp_path, monkeypatch, layers: str, data: str | None = None, group_t
     recipe.write_text(text.replace(old, "        mapping: {x: sample_id, y: group}\n        layers:\n" + layers))
     clear_data_analysis_recipe_cache()
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    z = zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch))[0]))
-    assert not any(n.endswith("_ERROR.txt") for n in z.namelist()), z.namelist()
-    return z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()
+    return zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch))[0]))
 
 
 POINTS = "          - name: plotnine_geom_point\n            params: {}\n"
@@ -75,3 +80,18 @@ def test_methods_names_each_layer_that_ignores_missing_values():
     assert line.startswith("Missing values were ignored on layer 2 (line) of plot *P \\*1\\**")
     lines = _build_methods_section(plots, [], {}, [])
     assert lines == ["## Methods", "", f"- {line}", ""]
+
+
+@pytest.mark.parametrize("function", ["rnd.rows_not_drawn", "sentences"])
+def test_a_failure_of_the_line_keeps_the_picture_and_records_the_reason(tmp_path, monkeypatch, function):
+    def broken(*args, **kwargs):
+        raise RuntimeError("injected")
+
+    monkeypatch.setattr(f"app.shared.plot_rows_line.{function}", broken)
+    z = _export(tmp_path, monkeypatch, POINTS + ONLY_A)
+    assert not any(n.endswith("_ERROR.txt") for n in z.namelist()), z.namelist()
+    assert any(n.endswith("/plots/p.png") for n in z.namelist()), z.namelist()
+    report = z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()
+    assert "The app could not count the rows that are not drawn in this plot." in report
+    run = yaml.safe_load(z.read(next(n for n in z.namelist() if n.endswith("effective_run.yaml"))))
+    assert run["rows_not_counted"] == {"p": "RuntimeError: injected"}

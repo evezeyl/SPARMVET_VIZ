@@ -1466,7 +1466,9 @@ def define_export_server(input, output, session, *,
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
                                                  **render_seed_args(_plot_seeds[p_id]))
                         # before anything draws the figure: a drawn plot cannot always be counted
-                        rows_lines[p_id] = plot_lines(fig, place_origins(cfg.raw_config, _graph0, _plans_for_split, _ep.plot_place(_graph0, p_id)))
+                        # the place is looked up inside the call that catches: the line about a figure never costs the figure
+                        rows_lines[p_id] = plot_lines(fig, lambda columns, _p=p_id: place_origins(
+                            cfg.raw_config, _graph0, _plans_for_split, _ep.plot_place(_graph0, _p))(columns))
                         # the record comes from the plot that was just drawn, by the dispatcher that drew it (D-0248)
                         drawn_records[p_id] = viz_factory.record_of(fig, synthetic_data_analysis_recipe, p_id)
                         # WHY: a failure to read the warnings must not lose the picture; it is named in the bundle
@@ -1669,6 +1671,7 @@ def define_export_server(input, output, session, *,
                 "seeds_per_layer": seeds_per_layer_record(_plot_seeds),
                 "plot_warnings": _plot_warning_rows,
                 "plot_warnings_unreadable": list(_warnings_unreadable),
+                "rows_not_counted": {p: line.why_not_counted for p, lines in rows_lines.items() for line in lines if line.why_not_counted},
                 # the audit log of the session (D-0681): the hash of its last record, so that a later cut of the end of the log can be seen; a block of its own, not one of the fields compared to prove "same analysis"
                 "audit_log": {"file": "audit_log.jsonl", "records": len(_audit_records), "last_record_hash": _audit_last_hash, "session_id": _audit_log_session, "error": _audit_log_error},
                 # S10: the ids and versions of the register the export was made from (a block of its own: not a field compared to prove "same analysis")

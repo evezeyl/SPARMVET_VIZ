@@ -172,3 +172,75 @@ def test_the_shipped_figures_have_no_line(tmp_path, monkeypatch):
     assert said == {}
     assert of_recipes >= 20 and len(seen) - of_recipes >= 30, (of_recipes, len(seen))   # the plots were really drawn
     clear_data_analysis_recipe_cache()
+
+
+DAY = [__import__("datetime").date(2020, 1, day) for day in (1, 2, 3)]
+
+
+LM = {"name": "plotnine_geom_smooth", "params": {"method": "lm"}}
+
+
+def _alone(of: str) -> str:
+    return f"1 of 4 rows not used: {of} only one value, too few for this shape."
+
+
+@pytest.mark.parametrize("x", [[2020, 2021, 2022, 2020], [*DAY, DAY[0]]], ids=["whole_number", "date"])
+def test_a_number_or_a_date_on_x_is_not_part_of_a_group_name(x):
+    data = {"x": x, "y": [1.0, 3.0, 2.0, 4.0], "g": ["a", "a", "a", "b"]}
+    assert _texts(_plot(data, {**XY, "color": "g"}, [LM])) == [_alone("the group b has")]
+
+
+def test_the_measured_value_of_a_density_is_not_part_of_a_group_name():
+    data = {"x": [1, 2, 3, 5], "g": ["a", "a", "a", "b"]}
+    assert _texts(_plot(data, {"x": "x", "color": "g"}, [_layer("density")])) == [_alone("the group b has")]
+
+
+def test_a_text_x_splits_the_groups_and_is_part_of_the_name():
+    data = {"x": ["u", "u", "u", "v"], "y": [1.0, 2.0, 3.0, 4.0]}
+    assert _texts(_plot(data, XY, [_layer("violin")])) == [_alone("the group v has")]
+
+
+def test_a_group_with_too_few_rows_for_a_band_is_named_without_the_x():
+    data = {"x": [2020, 2021, 2022, 2023, 2020, 2021], "y": [1.0, 3.0, 2.0, 4.0, 1.0, 2.0], "g": [*"aaaa", *"bb"]}
+    assert _texts(_plot(data, {**XY, "color": "g"}, [LM])) == [
+        "No band around the trend line of the group b: it has 2 rows, too few to calculate one."]
+
+
+def test_a_group_that_is_small_in_one_panel_only_is_named_with_the_panel():
+    data = {"x": [1.0, 2.0, 3.0, 4.0], "y": [1.0, 2.0, 3.0, 4.0], "g": ["a"] * 4, "v": ["u", "u", "u", "w"]}
+    facet = {"name": "plotnine_facet_wrap", "params": {"facets": ["v"]}}
+    assert _texts(_plot(data, {**XY, "color": "g"}, [LM, facet])) == [
+        _alone("the group a in the panel v = w has")]
+    assert _texts(_plot(data, XY, [LM, facet])) == [_alone("a group in the panel v = w has")]
+
+
+def _broken(*args, **kwargs):
+    raise RuntimeError("injected")
+
+
+@pytest.mark.parametrize("function", ["rnd.nothing_can_be_lost", "rnd.rows_not_drawn", "sentences", "_of_layer",
+                                      "_of_losses", "_cause_alone", "_split_detail"])
+def test_a_failure_of_the_count_or_of_the_words_gives_a_line_and_never_an_error(monkeypatch, function):
+    plot = _plot(FIVE, XY, [_layer("point")])
+    monkeypatch.setattr(f"app.shared.plot_rows_line.{function}", _broken)
+    [line] = plot_lines(plot)
+    assert line.text == f"{NOT_COUNTED} Reason: the count failed inside the app."
+    assert line.why_not_counted == "RuntimeError: injected"
+
+
+def test_a_failure_of_the_group_names_gives_a_line_too(monkeypatch):
+    data = {"x": [1.0, 2.0, 3.0, 4.0], "y": [1.0, 2.0, 3.0, 4.0], "g": ["a", "a", "a", "b"]}
+    plot = _plot(data, {**XY, "color": "g"}, [LM])
+    monkeypatch.setattr("app.shared.plot_rows_line._group_names", _broken)
+    assert [line.why_not_counted for line in plot_lines(plot)] == ["RuntimeError: injected"]
+
+
+def test_a_count_that_cannot_be_trusted_records_its_reason():
+    plot = _plot(FIVE, XY, [_layer("point")])
+    [line] = sentences(PlotCount(known=False, why_unknown="not studied"), plot)
+    assert line.why_not_counted == "not studied"
+
+
+def test_a_group_with_an_empty_value_is_named_empty():
+    data = {"x": [1.0, 2.0, 3.0, 4.0], "y": [1.0, 3.0, 2.0, 4.0], "g": ["a", "a", "a", None]}
+    assert _texts(_plot(data, {**XY, "color": "g"}, [LM])) == [_alone("the group (empty) has")]

@@ -108,6 +108,9 @@ class LayerCount:
     hidden_by_zoom: tuple[int, ...] = ()
     partly: tuple[Loss, ...] = ()
     without_band: tuple[tuple[int, ...], ...] = ()   # one group of rows each: the trend line is drawn, the band asked for is not
+    # the values plotnine splits this layer into groups by, one line for each row (index: the position of the row); a column
+    # for each discrete aesthetic, none when the layer is split by nothing
+    split_by: Optional[pd.DataFrame] = field(default=None, compare=False, repr=False)
 
     @property
     def rows(self) -> tuple[int, ...]:
@@ -391,6 +394,7 @@ class _Layer:
     marks: Optional[np.ndarray] = None              # the marks a reader can see (an empty bin is none)
     bandless: list = field(default_factory=list)    # the rows of each group whose trend line got no band
     steps: list = field(default_factory=list)       # the steps of the build this layer went through
+    split_by: Optional[pd.DataFrame] = None         # the values the rows are split into groups by
     by_group: bool = False                          # did the statistic work on a group of the panel it is at
 
     @property
@@ -544,6 +548,7 @@ def _hook_layer(layer: _Layer) -> None:
         _reached(layer, "compute_aesthetics")
         compute_aesthetics(plot)
         layer.present = np.unique(layer.ids())
+        layer.split_by = _split_by(lay, plot)
         _rows_without_a_panel(layer, plot)
         layer.look(NO_VALUE, infinite=INFINITE)
 
@@ -584,7 +589,31 @@ def _hook_layer(layer: _Layer) -> None:
         stat.compute_panel, stat.compute_group = watched_panel, watched_group
 
 
-def _facet_columns(facet) -> list:
+def _split_by(lay, plot) -> pd.DataFrame:
+    """The values that split the rows of a layer into groups, by plotnine's own rule (`plotnine.layer.add_group`): the column
+    of `group` where one is mapped, else the discrete columns of the evaluated aesthetics. A number or a date splits nothing."""
+    from plotnine.layer import discrete_columns
+    from plotnine.mapping.aes import SCALED_AESTHETICS
+
+    data = lay.data
+    mapped = lay.mapping.get("group")
+    if mapped is None:
+        names = list(discrete_columns(data, ignore=data.columns.difference(list(SCALED_AESTHETICS))))
+        values = data[names]
+    elif isinstance(mapped, str) and mapped in plot.data.columns:
+        values = plot.data[[mapped]].iloc[data[ROW].to_numpy(dtype=int)]
+    else:   # a formula as `group`: its values are replaced by numbers in the build
+        values = data[[]]
+    values = values.set_axis(data[ROW].to_numpy(dtype=int))
+    return values[~values.index.duplicated()]
+
+
+def value_words(one) -> str:
+    """A value of the table as the name of a group or a panel shows it."""
+    return "(empty)" if pd.api.types.is_scalar(one) and pd.isna(one) else str(one)
+
+
+def facet_columns(facet) -> list:
     """The variables that choose the panel of a row (facet_wrap has `vars`, facet_grid `rows` and `cols`)."""
     return [*getattr(facet, "vars", ()), *getattr(facet, "rows", ()), *getattr(facet, "cols", ())]
 
@@ -599,7 +628,7 @@ def _rows_without_a_panel(layer: _Layer, plot) -> None:
     if not len(without):
         return
     table = plot.data.set_index(ROW).loc[without]
-    names = [name for name in dict.fromkeys(_facet_columns(plot.facet)) if name in table]
+    names = [name for name in dict.fromkeys(facet_columns(plot.facet)) if name in table]
     empty = np.array([table[name].isna().to_numpy(dtype=bool) for name in names]).reshape(len(names), len(without))
     for pattern in np.unique(empty, axis=1).T:
         by = tuple(_FACET + name for name, on in zip(names, pattern) if on)
@@ -842,7 +871,7 @@ def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number:
     lay = layer.lay
     counted = dict(number=number, component=component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
                    na_rm=bool(lay.geom.params.get("na_rm", False)),
-                  without_band=tuple(_numbers(rows) for rows in layer.bandless))
+                  without_band=tuple(_numbers(rows) for rows in layer.bandless), split_by=layer.split_by)
     layer.look(NOT_IN_SCALE)
     before = layer.ids()
     blame = layer.blame if layer.traced else layer.mark_blame
@@ -1252,7 +1281,7 @@ def nothing_can_be_lost(plot) -> bool:
         return False
     if type(plot.facet).__name__ not in _PROVEN_FACETS or ROW in plot.data.columns or _limits_written(plot):
         return False
-    if any(name not in plot.data.columns or _state_of(plot.data[name]).any() for name in _facet_columns(plot.facet)):
+    if any(name not in plot.data.columns or _state_of(plot.data[name]).any() for name in facet_columns(plot.facet)):
         return False   # with `drop: false` a row whose facet value is empty has no panel
     return all(_draws_all(scale) for scale in plot.scales) and all(_draws_every_row(lay, plot) for lay in plot.layers)
 
