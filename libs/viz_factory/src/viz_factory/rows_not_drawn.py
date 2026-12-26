@@ -4,7 +4,7 @@
 # @deps
 # provides: function:rows_not_drawn, function:nothing_can_be_lost, class:PlotCount, class:LayerCount, class:Loss, class:MarksLost
 # consumes: plotnine, pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py
-# consumed_by: libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
+# consumed_by: app/shared/plot_rows_line.py, libs/viz_factory/tests/test_rows_not_drawn_vanished_groups.py, libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513)
 # @end_deps
 
@@ -25,6 +25,7 @@ What a caller gets (`PlotCount`), layer by layer, and what is kept apart because
 - `at_edge`: rows that ARE drawn although the axis has no place for their value (0 on a log axis, an infinite value).
 - `hidden_by_zoom`: rows that exist in the picture but lie outside the part shown (`coord_cartesian` with limits).
 - `partly`: rows with one of two marks missing (a rug tick on one side).
+- `without_band`: the groups whose trend line is drawn without the confidence band that was asked for (too few rows for one).
 
 "Drawn" means that the row has a mark, or a part in one, inside the panel. A mark that no eye can find is still drawn: one
 under another mark, one the author made invisible (`alpha: 0`, `size: 0`), a bar of height 0 or a rectangle of no width.
@@ -59,7 +60,7 @@ AXIS = "axis_cannot_show"        # the transformation of the axis has no place f
 LIMITS = "outside_limits"        # the author wrote limits and the value is outside them
 NOT_IN_SCALE = "not_in_scale"    # a shape, size or similar scale gives nothing for the value
 OUTSIDE_BINS = "outside_bins"    # the author wrote `breaks` or `clip` and the statistic leaves the value out
-ONE_VALUE = "one_value_in_group"  # the statistic gives no shape for a group with one value
+ONE_VALUE = "one_value_in_group"  # no shape for a group with one value: the statistic gives none, or its line has no length
 EMPTY_PANEL = "empty_panel"      # the panel has no finite range: nothing in it is drawn
 ALONE = "alone_between_gaps"     # the value is there, but a line needs two neighbours
 OTHER = "other"                  # lost, and none of the causes above is proven
@@ -106,6 +107,10 @@ class LayerCount:
     at_edge: tuple[Loss, ...] = ()
     hidden_by_zoom: tuple[int, ...] = ()
     partly: tuple[Loss, ...] = ()
+    without_band: tuple[tuple[int, ...], ...] = ()   # one group of rows each: the trend line is drawn, the band asked for is not
+    # the values plotnine splits this layer into groups by, one line for each row (index: the position of the row); a column
+    # for each discrete aesthetic, none when the layer is split by nothing
+    split_by: Optional[pd.DataFrame] = field(default=None, compare=False, repr=False)
 
     @property
     def rows(self) -> tuple[int, ...]:
@@ -169,6 +174,7 @@ _CUT_OFF = {
     "geom_dotplot": "a dot plot cuts off the stacks that are higher than its panel, and how high they are is known only in the picture",
     "geom_abline": "the axes are not made for the lines of a geom_abline, so a line of the table can lie outside the panel",
 }
+_NOT_SEEN = 1e-6   # a line shorter than this share of the drawn axis, along x and along y, shows nothing: a hundredth of a pixel on a panel of 10,000
 _NEAR = 0.01   # this near the edge (a share of the axis), a text that points outwards is cut off
 _NOT_BY_GROUP = {"stat_unique", "stat_sum", "stat_summary"}   # they work on a whole panel; every other statistic group by group
 # The steps of plotnine's build, for each layer. The cause of a loss is read from the step at which the value went, so a
@@ -386,7 +392,9 @@ class _Layer:
     mark_source: Optional[np.ndarray] = None
     exact: Optional[pd.DataFrame] = None            # mark -> row, for the statistics with one mark for each x
     marks: Optional[np.ndarray] = None              # the marks a reader can see (an empty bin is none)
+    bandless: list = field(default_factory=list)    # the rows of each group whose trend line got no band
     steps: list = field(default_factory=list)       # the steps of the build this layer went through
+    split_by: Optional[pd.DataFrame] = None         # the values the rows are split into groups by
     by_group: bool = False                          # did the statistic work on a group of the panel it is at
 
     @property
@@ -540,6 +548,7 @@ def _hook_layer(layer: _Layer) -> None:
         _reached(layer, "compute_aesthetics")
         compute_aesthetics(plot)
         layer.present = np.unique(layer.ids())
+        layer.split_by = _split_by(lay, plot)
         _rows_without_a_panel(layer, plot)
         layer.look(NO_VALUE, infinite=INFINITE)
 
@@ -580,7 +589,33 @@ def _hook_layer(layer: _Layer) -> None:
         stat.compute_panel, stat.compute_group = watched_panel, watched_group
 
 
-def _facet_columns(facet) -> list:
+def _split_by(lay, plot) -> pd.DataFrame:
+    """The values that split the rows of a layer into groups, by plotnine's own rule (`plotnine.layer.add_group`): the column
+    of `group` where one is mapped, else the discrete columns of the evaluated aesthetics. A number or a date splits nothing."""
+    from plotnine.layer import discrete_columns
+    from plotnine.mapping.aes import SCALED_AESTHETICS
+
+    data = lay.data
+    mapped = lay.mapping.get("group")
+    if mapped is None:
+        names = discrete_columns(data, ignore=data.columns.difference(list(SCALED_AESTHETICS)))
+        # a column that two looks hold (fill and x) is named once: by what is mapped, not by equal values
+        once = {str(lay.mapping.get(name, name)): name for name in reversed(names)}
+        values = data[[name for name in names if name in once.values()]]
+    elif isinstance(mapped, str) and mapped in plot.data.columns:
+        values = plot.data[[mapped]].iloc[data[ROW].to_numpy(dtype=int)]
+    else:   # a formula as `group`: its values are replaced by numbers in the build
+        values = data[[]]
+    values = values.set_axis(data[ROW].to_numpy(dtype=int))
+    return values[~values.index.duplicated()]
+
+
+def value_words(one) -> str:
+    """A value of the table as the name of a group or a panel shows it."""
+    return "(empty)" if pd.api.types.is_scalar(one) and pd.isna(one) else str(one)
+
+
+def facet_columns(facet) -> list:
     """The variables that choose the panel of a row (facet_wrap has `vars`, facet_grid `rows` and `cols`)."""
     return [*getattr(facet, "vars", ()), *getattr(facet, "rows", ()), *getattr(facet, "cols", ())]
 
@@ -595,7 +630,7 @@ def _rows_without_a_panel(layer: _Layer, plot) -> None:
     if not len(without):
         return
     table = plot.data.set_index(ROW).loc[without]
-    names = [name for name in dict.fromkeys(_facet_columns(plot.facet)) if name in table]
+    names = [name for name in dict.fromkeys(facet_columns(plot.facet)) if name in table]
     empty = np.array([table[name].isna().to_numpy(dtype=bool) for name in names]).reshape(len(names), len(without))
     for pattern in np.unique(empty, axis=1).T:
         by = tuple(_FACET + name for name, on in zip(names, pattern) if on)
@@ -704,12 +739,15 @@ def _group(layer: _Layer, compute_group, data: pd.DataFrame, scales):
         order = np.argsort(data["sample"].to_numpy(), kind="stable") if layer.stat == "stat_qq" else np.arange(len(data))
         if len(data) != len(of_group):
             raise _CannotCount(f"the rows of a group of {layer.stat} could not be followed")
-    few = len(of_group) < 2
+    # one row, or one value only of a position (a trend line needs two x, a two-dimensional density two of each)
+    few = len(of_group) < 2 or any(data[axis].nunique() == 1 for axis in ("x", "y") if axis in data)
     bins_of_rows = _bins_of_rows(layer.lay.stat, compute_group, data, scales) if "weight" in data else None
     result = compute_group(data, scales)
     if not len(result):
         layer.empty.append((of_group, ONE_VALUE if few else OTHER))
         return result
+    if layer.stat == "stat_smooth" and layer.lay.stat.params["se"] and result[["ymin", "ymax"]].isna().all(axis=None):
+        layer.bandless.append(of_group)   # two rows fit a straight line exactly: there is nothing to judge its spread by
     if order is not None:
         if len(result) != len(of_group):
             raise _CannotCount(f"{layer.stat} did not give one mark for each row")
@@ -834,7 +872,8 @@ def _empty_panels(layout) -> set:
 def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number: Optional[int]) -> LayerCount:
     lay = layer.lay
     counted = dict(number=number, component=component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
-                   na_rm=bool(lay.geom.params.get("na_rm", False)))
+                   na_rm=bool(lay.geom.params.get("na_rm", False)),
+                  without_band=tuple(_numbers(rows) for rows in layer.bandless), split_by=layer.split_by)
     layer.look(NOT_IN_SCALE)
     before = layer.ids()
     blame = layer.blame if layer.traced else layer.mark_blame
@@ -964,11 +1003,13 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
         no_width = no_width & ~_paints(final["fill"])   # its box is still seen when it is filled
     visible = has_place & ~in_empty & ~no_panel & ~flat & ~no_width
     alone = np.zeros(len(final), dtype=bool)
+    point = np.zeros(len(final), dtype=bool)
     taken = np.zeros(len(final), dtype=bool)
     partly = []
     if layer.draws in (_PATH, _STEP, _RIBBON, _POLYGON):
         joined = _joined(layer, final, visible, no_place, panels)
-        alone, visible = visible & ~joined, visible & joined
+        point = _without_length(layer, final, joined, plot, panels)
+        alone, visible = visible & ~joined, visible & joined & ~point
     elif layer.draws == _RASTER:
         taken = _tile_taken(final, plot, panels, visible)
         visible &= ~taken
@@ -994,6 +1035,7 @@ def _seen(layer: _Layer, final: pd.DataFrame, plot, empty_panels: set, blame: _B
     for cause, at, rows in _at_infinity(blame, at_infinity, flat, ids, rows_of):
         blame.lose(rows, set(), otherwise=cause, by=at)
     blame.lose(rows_of(ids[alone]), set(), otherwise=ALONE)
+    blame.lose(rows_of(ids[point]), set(), otherwise=ONE_VALUE)
     blame.lose(rows_of(ids[taken]), set())
     blame.lose(rows_of(ids[~visible]), layer.needed | {"x", "y"})
     if not _zoom_written(plot) and (visible & _outside_the_view(final, plot, panels, places, infinite_too=False)).any():
@@ -1080,6 +1122,26 @@ def _joined(layer: _Layer, final: pd.DataFrame, valid: np.ndarray, no_place: dic
     piece[:-1] = same[:-1] & good[:-1] & good[1:]
     joined[lines] = piece | np.concatenate([[False], piece[:-1]])
     return joined
+
+
+def _without_length(layer: _Layer, final: pd.DataFrame, joined: np.ndarray, plot, panels: np.ndarray) -> np.ndarray:
+    """The values of a line or step whose points are all at one place of the page: it has no length, so nothing of it is seen
+    (a line of equal rows, a trend or quantile line of a group with one value). An area or a polygon is not judged here.
+
+    Judged against the part of the axis that is drawn, never against the size of the values: a line over one second of a
+    date-time, or over 1 at 1,700,000,000, fills its axis and is seen."""
+    point = np.zeros(len(final), dtype=bool)
+    if layer.draws not in (_PATH, _STEP):
+        return point
+    for panel in np.unique(panels[joined & ~np.isnan(panels)]):
+        here = np.flatnonzero(joined & (panels == panel))
+        view = plot.layout.panel_params[int(panel) - 1]
+        moved = plot.coordinates.transform(final.iloc[here][["x", "y"]].copy(), view)
+        lines = moved.astype(float).groupby(final["group"].to_numpy()[here], sort=False)
+        spread = lines.transform("max") - lines.transform("min")
+        room = np.array([abs(view.x.range[1] - view.x.range[0]), abs(view.y.range[1] - view.y.range[0])])
+        point[here] = (spread[["x", "y"]].to_numpy() <= _NOT_SEEN * room).all(axis=1)
+    return point
 
 
 def _joined_steps(layer: _Layer, lines: np.ndarray, same: np.ndarray, no_place: dict, joined: np.ndarray) -> np.ndarray:
@@ -1221,7 +1283,7 @@ def nothing_can_be_lost(plot) -> bool:
         return False
     if type(plot.facet).__name__ not in _PROVEN_FACETS or ROW in plot.data.columns or _limits_written(plot):
         return False
-    if any(name not in plot.data.columns or _state_of(plot.data[name]).any() for name in _facet_columns(plot.facet)):
+    if any(name not in plot.data.columns or _state_of(plot.data[name]).any() for name in facet_columns(plot.facet)):
         return False   # with `drop: false` a row whose facet value is empty has no panel
     return all(_draws_all(scale) for scale in plot.scales) and all(_draws_every_row(lay, plot) for lay in plot.layers)
 

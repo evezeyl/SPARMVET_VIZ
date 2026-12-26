@@ -4,7 +4,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 
 ## Recipe structure (from recipe_spec.yaml)
 - top: required id (text), spec_version (fixed), data_engine (choice), plot_engine (choice), info (element info), data_schemas (elements schema), analysis_groups (elements group); optional entity (element entity), additional_datasets_schemas (elements schema), metadata_schema (element schema), joins (elements join), plot_defaults (element plot_defaults)
-- info: required -; optional ui_label (text), description (long_text), subtitle (text), contact (text), version (text), comment (long_text); any other key is allowed
+- info: required -; optional ui_label (text), description (long_text), subtitle (text), contact (text), version (text), comment (long_text), submission_date (text), source_url (text); any other key is allowed
 - entity: required noun (text), plural (text), population (choice); optional -
 - schema: required ui_label (text), source (element source), null_values (text_list), strip (bool), input_fields (elements field), tier1 (element tier); optional why (text), description (long_text), comment (long_text), tier2 (elements named_t2), tier3 (elements named_t3), completion (completion)
 - source: required type (choice); optional -; types: local_tsv, local_parquet

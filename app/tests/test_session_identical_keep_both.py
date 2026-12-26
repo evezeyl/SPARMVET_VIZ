@@ -59,6 +59,7 @@ def test_a_restored_identical_session_stays_the_open_one_at_the_next_sync(tmp_pa
     for chosen in (second, first, second):      # either one, and back
         run = home.manager.run_of_session(home.manager.read_register(chosen))
         home.orchestrator.set_recipe_run("tiny", run)
+        home.orchestrator.use_session("tiny", chosen)      # what a Restore does: the view says which session it is on
         with reactive.isolate():
             home.home_state.set({**home.home_state.get(), "session_id": chosen})
         home.notes.clear()

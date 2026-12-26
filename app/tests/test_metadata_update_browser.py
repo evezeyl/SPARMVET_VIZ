@@ -95,6 +95,8 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
         expect(result).to_contain_text("applied again on metadata m2 and re-measured", timeout=120_000)
         expect(card).to_contain_text("Applied again on metadata m2", timeout=60_000)
         expect(card).to_contain_text("before the update it removes")
+        expect(page.locator("body")).to_contain_text("The session stays the same one; no new session is made.", timeout=60_000)
+        assert "This data is a session of its own" not in page.locator("body").inner_text()
         from app.modules.session_register import registers_of_recipe
         registers = [r["session_id"] for r in registers_of_recipe(manager.root, RECIPE)]
         assert registers == [sid], "a metadata update is the same session (D-0713); the app opened its default recipe first, which has a session of its own"

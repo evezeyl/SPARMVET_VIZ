@@ -154,6 +154,64 @@ def test_the_sections_info_entity_and_plot_defaults_are_made_by_the_first_value(
         assert model.raw()[section] == {key: int(typed) if typed.isdigit() else typed}
 
 
+@pytest.mark.parametrize("section, key, values", [
+    ("entity", "noun", {"noun": "sample", "plural": "samples"}),
+    ("plot_defaults", "random_state", {"random_state": "7"})])
+def test_a_section_goes_with_its_last_key_in_the_same_change(model, section, key, values):
+    sel = model.selection({"entity": "entity", "plot_defaults": "defaults"}[section])
+    part = model.keys_part(sel)
+    model.save_part(part, _got(part, **values))
+    written = _text(model)
+    part = model.keys_part(model.selection(sel.key))
+    assert isinstance(model.save_part(part, _got(part, **{name: "" for name in values})), Done)
+    assert section not in model.raw(), "no empty section stays behind"
+    model.undo()
+    assert _text(model) == written, "one Save is one change"
+
+
+def test_one_key_left_keeps_its_section_and_info_stays_when_emptied(model):
+    sel = model.selection("entity")
+    part = model.keys_part(sel)
+    model.save_part(part, _got(part, noun="sample", plural="samples"))
+    part = model.keys_part(model.selection("entity"))
+    model.save_part(part, _got(part, noun=""))
+    assert model.raw()["entity"] == {"plural": "samples"}
+    model.remove_key_at(("entity", "plural"), "Remove")
+    assert "entity" not in model.raw()
+    for key in list(model.raw()["info"]):
+        model.remove_key_at(("info", key), "Remove")
+    assert model.raw()["info"] == {}, "the recipe requires info"
+
+
+def test_an_emptied_completion_goes_with_its_last_key(model):
+    sel = _sel(model, "table", "T")
+    assert "completion" in _walk(model.raw(), sel.path)
+    part = _part(model, sel, "completion")
+    model.save_part(part, _got(part, **{row.name: "" for row in part.rows}))
+    assert "completion" not in _walk(model.raw(), sel.path)
+
+
+def test_the_single_key_setter_takes_the_emptied_section_too(model):
+    sel = model.selection("entity")
+    part = model.keys_part(sel)
+    assert isinstance(model.save_part(part, _got(part, noun="sample")), Done)
+    assert isinstance(model.set_value(model.selection("entity"), "noun", "text", ""), Done)
+    assert "entity" not in model.raw()
+
+
+def test_the_two_keys_of_a_gallery_example_have_a_box_on_the_info_card(model):
+    part = model.keys_part(model.selection("info"))
+    rows = {row.name: row for row in part.rows}
+    for name in ("submission_date", "source_url"):
+        assert rows[name].control is not None and rows[name].help.startswith("Only for a Gallery example"), rows[name]
+    assert not model.is_gallery_recipe(model.raw())                                  # an empty box writes nothing
+    assert model.save_part(part, _got(part)) == Done("Nothing changed.")
+    model.save_part(part, _got(part, submission_date="2026-12-26", source_url="https://example.org/m"))
+    info = model.raw()["info"]
+    assert info["submission_date"] == "2026-12-26" and info["source_url"] == "https://example.org/m"
+    assert model.is_gallery_recipe(model.raw())
+
+
 # -- a join ------------------------------------------------------------------------------------------------------------------------------------------------------
 def test_the_from_of_a_join_keeps_the_order_chosen_and_labels_are_added_and_removed(model):
     sel = _sel(model, "join")
@@ -174,7 +232,7 @@ def test_the_from_of_a_join_keeps_the_order_chosen_and_labels_are_added_and_remo
     row = _part(model, sel, "labels").rows[0]
     assert row.remove
     model.remove_key_at(row.path, "Remove")
-    assert not _walk(model.raw(), sel.path + ("labels",))
+    assert "labels" not in _walk(model.raw(), sel.path), "the emptied section goes with its last key"
 
 
 def test_the_place_a_plot_reads_stays_among_its_single_keys_and_a_join_shows_it_once(model):
@@ -221,6 +279,21 @@ def test_layers_are_added_ordered_given_arguments_and_removed(model):
     assert isinstance(model.remove_layer(sel, n - 1), Done)
     assert [layer["name"] for layer in model.layers_of(sel)] == start
     assert isinstance(model.remove_layer(sel, 99), Refused)
+
+
+@pytest.mark.parametrize("typed", ["abc", "'0.5'", "true"])
+def test_an_argument_that_takes_a_number_says_when_it_holds_none(model, typed):
+    sel = _the_plot(model)
+    model.add_layer(sel, "plotnine_geom_point")
+    n = len(model.layers_of(sel)) - 1
+    part = _part(model, sel, "layer", layer=n)
+    assert not any(row.problems for row in part.rows)
+    assert isinstance(model.save_part(part, _got(part, **{"arg.alpha": typed})), Done)          # never blocked: it is written, and said
+    said = next(row for row in _part(model, sel, "layer", layer=n).rows if row.name == "arg.alpha").problems
+    assert any("not a number" in problem for problem in said), said
+    part = _part(model, sel, "layer", layer=n)
+    model.save_part(part, _got(part, **{"arg.alpha": "0.5"}))
+    assert not next(row for row in _part(model, sel, "layer", layer=n).rows if row.name == "arg.alpha").problems
 
 
 def test_the_gallery_axes_are_offered_for_a_gallery_recipe_only(model):

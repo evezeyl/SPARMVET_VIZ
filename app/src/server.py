@@ -200,7 +200,7 @@ def server(input, output, session):
 
     # D-1058: the sessions of the chosen template are listed, never opened by themselves
     from app.handlers.session_list_handlers import define_server as _define_session_list_server
-    _define_session_list_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager,
+    _define_session_list_server(input, output, session, bootloader=bootloader, orchestrator=orchestrator, safe_input=_safe_input, session_manager=session_manager, recipe_run_version=recipe_run_version,
                                 data_refresh_trigger=data_refresh_trigger, notification_log=notification_log)
 
     # W7: the notice that the template changed since the session took its copy, and "Keep my copy"

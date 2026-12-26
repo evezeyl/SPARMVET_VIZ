@@ -1008,6 +1008,12 @@ def define_session_server(input, output, session, *,
             _notify("⚠️ " + notice(f"The record of this Restore could not be written in session {session_id[:24]}",
                                    "check that the user data folder can be written; the Restore itself is not affected", exc), type="warning", duration=10)
 
+    def _view_is_on(recipe_id: str, session_id: str) -> None:
+        """A Restore went through: of the sessions that hold the same data, this one is meant (item 633), and an asked-for new session is given up."""
+        if orchestrator is not None and recipe_id:
+            orchestrator.use_session(recipe_id, session_id)
+            orchestrator.new_session_complete(recipe_id)
+
     def _restore_checks(ghost: dict, session_id: str, recipe_id: str, t3_ghosts: list, run_before):
         """Every check that decides whether a Restore goes through, after the versions: `(run, wanted, current_files)`, or None when it is refused (told and recorded; nothing of
         the view is changed). `recipe_id` is the session's recipe, open or not. `run_before` is the run the view holds for it, put back after the data is read with the session's
@@ -1272,6 +1278,7 @@ def define_session_server(input, output, session, *,
             if steps_restored is not None:
                 steps_restored()      # the boxes of the right panel that hold these steps open (item 495)
             home_state.set(new_state)
+            _view_is_on(recipe_id, session_id)
             saved_log = latest.get("notification_log", [])
             if saved_log and notification_log is not None:
                 from app.shared.notices import restore_home_lines
@@ -1292,11 +1299,17 @@ def define_session_server(input, output, session, *,
         else:
             _switch_recipe_run()
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
+            # item 633: another session may hold the same data, so the data alone do not move the view: say which session is meant and let HOME's sync follow (it sets the steps of the session left aside)
+            moved = (state.get("session_id") or "") not in ("", session_id)
+            _view_is_on(recipe_id, session_id)
+            if state.get("session_id") != session_id and data_refresh_trigger is not None:
+                data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
                             recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
             if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
                 _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(
+                "✅ Session restored. It has no saved audit steps." if moved else
                 "✅ Assembly session found. It has no saved audit steps, so nothing was restored and the audit steps in this "
                 "view are unchanged.",
                 type="message", duration=5,

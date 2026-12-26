@@ -49,6 +49,9 @@ class Orch:
     def session_files(self, rid):
         return dict(self._files)
 
+    def held_run(self, rid):
+        return SimpleNamespace(session_id="s_on") if self._files else None      # a view that holds data is on its session
+
     def new_session_chosen(self, rid):
         return self._chosen
 
@@ -115,9 +118,10 @@ def test_pending_is_empty_in_every_other_state(monkeypatch):
 def test_orchestrator_remembers_the_choice_only_while_the_template_stays_chosen():
     from app.modules.orchestrator import DataOrchestrator
     o = DataOrchestrator.__new__(DataOrchestrator)
-    o._new_session_chosen = set()
+    o._new_session_chosen, o._wants_new, o._on_session, o._recipe_runs = set(), set(), {"a": "s_old"}, {"a": object()}
     o.choose_new_session("a")
     assert o.new_session_chosen("a") and not o.new_session_chosen("b") and not o.new_session_chosen(None)
+    assert o.wants_new_session("a") and o.session_of("a") is None and o.held_run("a") is None, "the view left the session it was on (item 633)"
     o.forget_chosen(keep="a")
     assert o.new_session_chosen("a")
     o.forget_chosen(keep="b")

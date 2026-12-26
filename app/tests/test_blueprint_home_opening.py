@@ -9,6 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_home_ope
 import pytest
 import yaml
 
+from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.screen_model import ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
@@ -73,3 +74,36 @@ def test_a_table_that_cannot_be_built_is_reported_as_home_reports_it(tmp_path):
     model.check_opening()
     said = " ".join((model.home_says().text, model.opening_words()[0], *model.opening_words()[1]))
     assert "T" in said and ("problem" in said or "would not read" in said or "refuse" in said), said
+
+
+def _data_file(model, table="T"):
+    return DraftTableReader(model.session.recipe_file, model.session.data_folders).entries()[table].path
+
+
+def test_a_changed_data_file_makes_the_figures_and_the_verdict_old(tmp_path):
+    model = _model(tmp_path)
+    model.check_opening()
+    assert "no problem" in model.opening_words()[0] and not model.home_says().refused
+    assert not model.home_says().data_problems
+    data = _data_file(model)
+    data.write_text("not\tthe\tcolumns\n1\t2\t3\n")          # no recipe file changes
+    assert model.home_says().data_problems, model.home_says()
+    assert "no problem" not in model.opening_words()[0]
+
+
+def test_a_data_file_that_goes_away_or_comes_back_is_seen(tmp_path):
+    model = _model(tmp_path)
+    data = _data_file(model)
+    text = data.read_text()
+    data.unlink()
+    assert model.home_says().data_problems
+    data.write_text(text)
+    assert not model.home_says().data_problems
+    assert "not checked" in model.opening_words()[0]
+
+
+def test_the_same_data_keeps_what_was_checked(tmp_path, monkeypatch):
+    model = _model(tmp_path)
+    model.check_opening()
+    monkeypatch.setattr(model.check, "home_would_say", lambda path: pytest.fail("checked again although nothing changed"))
+    assert "no problem" in model.opening_words()[0]

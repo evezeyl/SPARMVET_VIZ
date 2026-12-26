@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from shiny import reactive, render, ui
 
-from app.modules import frame_widths, recipe_guide_view
+from app.modules import frame_widths, recipe_guide_view, template_notice
 from app.modules.recipe_start import recipe_choice
 from app.shared import guide_page
 from app.shared.recipe_text_view import recipe_text_ui
@@ -100,7 +100,7 @@ def guide_card_ui(page, *, expanded: bool, audit: bool, title: str = _TITLES[GUI
         class_="spv-guide-card" + (" spv-guide-card-audit" if audit else ""))
 
 
-def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None):
+def define_recipe_guide_server(input, output, session, *, bootloader, orchestrator, safe_input, guide_open, home_mode, recipe_run_version=None, data_refresh_trigger=None, home_visits=None, session_manager=None):
     """`guide_open`: what stands in the right panel ("", GUIDE or RECIPE); `home_theater` reads it to keep the panel open (`frame_widths.right_panel_open`). `home_visits`: the counter of the returns of HOME,
     so that the panel is drawn again from the state held here when HOME is back (home_return.py)."""
     guide_expanded = reactive.Value(True)      # the accordion panel is open: kept here, so that a redraw (recipe, mode, return from another user space) draws it as the user left it
@@ -130,7 +130,7 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
     def _view():
         """The guide of the chosen recipe, or None when none is chosen. A press of a button reads it again, so a guide written meanwhile beside the recipe is seen."""
         recipe_id = _follow()
-        return recipe_guide_view.page_view(orchestrator, recipe_id) if recipe_id else None
+        return recipe_guide_view.page_view(orchestrator, recipe_id, session_manager) if recipe_id else None
 
     @reactive.calc
     def _recipe():
@@ -166,7 +166,8 @@ def define_recipe_guide_server(input, output, session, *, bootloader, orchestrat
 
     def _status():
         view = _view()
-        line = recipe_guide_view.status_line(view) if view is not None else ""
+        tell_newer = view is None or not view.newer_word or template_notice.pending(session_manager, orchestrator, view.recipe_id, bootloader.copy_gate) is None
+        line = recipe_guide_view.status_line(view, tell_newer=tell_newer) if view is not None else ""
         return ui.div(line, class_="spv-guide-status", role="status") if line else None
 
     @output

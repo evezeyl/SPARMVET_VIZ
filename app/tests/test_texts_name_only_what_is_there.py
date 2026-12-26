@@ -32,7 +32,7 @@ SCREENS = {"app/blueprint/": "blueprint_enabled", "libs/blueprint_arch/": "bluep
            "libs/test_lab/": "test_lab_enabled"}
 # ONE sentence: (file, function, a part of its words) -> (flag that brings the user there, or None; why the sentence is right)
 LISTED = {
-    ("app/handlers/data_import_handlers.py", "_finish", "This data is a session of its own"): ("metadata_ingestion_enabled", "said after an upload"),
+    ("app/handlers/data_import_handlers.py", "_session_words", "This data is a session of its own"): ("metadata_ingestion_enabled", "said after an upload"),
     ("app/handlers/example_data_handlers.py", "_answer", "The example data was not used"): ("data_ingestion_enabled", "the answer 'Replace it' exists only with both uploads"),
     ("app/handlers/home_theater.py", "_tell_steps_set_aside", "are not applied to the data now loaded"): ("t3_sandbox_enabled", "audit steps need the audit, which needs sessions"),
     ("app/handlers/session_handlers.py", "_continue_from_list", "if it keeps failing, delete the session"): ("session_management_enabled", "the list of sessions is shown only with the panel"),
