@@ -89,6 +89,11 @@ def test_missing_alleles_of_one_column_keep_every_isolate_in_the_typing_figures(
     assert (got["bars"], got["histogram"], got["pairs"]) == (50, 50, 540)
 
 
+def test_missing_alleles_of_both_columns_at_the_pairs_file_table_choose_the_isolates(run):
+    got = run(("T1:hamming", "missing_alleles_isolate1", "le", 20), ("T1:hamming", "missing_alleles_isolate2", "le", 20))
+    assert (got["bars"], got["histogram"], got["pairs"]) == (21, 21, 210)
+
+
 def test_a_category_with_few_isolates_removed_has_no_bar_while_its_isolates_are_there(run):
     before, after = run(ALWAYS), run(("T3:isolates_per_missing_category", "n_isolates", "ge", 10))
     assert after["categories"] < before["categories"] and after["bars"] < 50 and after["histogram"] == 50
@@ -96,5 +101,5 @@ def test_a_category_with_few_isolates_removed_has_no_bar_while_its_isolates_are_
 
 def test_the_numbers_of_the_guide_are_the_numbers_checked_here():
     table = GUIDE.read_text(encoding="utf-8").split("## Do\n")[1].split("**Warning.**")[0]
-    for number in ("50 isolates", "1 225 pairs", "25 pairs", "49 isolates, 1 176 pairs", "33 of 50", "28 pairs", "540 of 1 225 pairs"):
+    for number in ("50 isolates", "1 225 pairs", "25 pairs", "49 isolates, 1 176 pairs", "33 of 50", "28 pairs", "540 of 1 225 pairs", "21 isolates, 210 pairs"):
         assert number in table, number

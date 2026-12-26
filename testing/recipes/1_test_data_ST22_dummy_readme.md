@@ -2,57 +2,54 @@ Written for recipe version: 1.21
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
-**A demonstration with made-up data (42 samples): not findings. Counts in this guide change with your data.**
+**Demonstration, made-up data (42 samples): not findings. Counts here change with your data.**
 
 ## The question this recipe answers
 
-- In how many *E. coli* samples is each resistance gene, disinfectant gene, plasmid type and selected virulence gene reported?
-- How many samples are **predicted** multidrug-resistant (genes for 3 or more antimicrobial categories; identity above 90, overlap above 80), by country and source?
-- Which sequence types, in which years? How do reads and assemblies look?
+- In how many *E. coli* samples is each resistance, disinfectant and selected virulence gene, and plasmid type, reported?
+- How many samples are **predicted** multidrug-resistant, by country and source? That is: genes for 3 or more antimicrobial categories (sulfonamides and trimethoprim count as one, only together; identity above 90, overlap above 80).
+- Which sequence types and years? How good are reads and assemblies?
 
-**Not for:** saying that a sample is resistant (no susceptibility test), that a gene is absent (`no reported result` is not absence) or that a sample is good enough (no quality limit). Every sample counts as tested; one with no line in a result file as "nothing reported". Check this.
+**Not for:** saying that a sample is resistant (no susceptibility test), that a gene is absent (`no reported result` is not absence) or that a sample is good enough (no quality limit). A sample with no line in a result file counts as tested with nothing found, also if the tool was never run on it. Ask who ran the tools.
 
 ## Do
 
-Tried on demo data. "The box": "Keep the rows with no value in this column".
+Audit mode steps, run on demo data: choose the table on "Path of the data", add a filter. T1 is a file or joined table, T2 a table shared by figures. "The box" is the checkbox "Keep the rows with no value in this column".
 
 | To | Do this |
 |---|---|
-| remove a sample (bad quality) | `sample_id` not equal to it at **every** T1 table that has it: ResFinder, PlasmidFinder, VirulenceFinder, MLST, Summary, Summary quality, Quality metrics, FastP, Quast, Bracken |
+| remove a sample (bad quality) | `sample_id` not equal to it in each of the ten file tables (T1): ResFinder, PlasmidFinder, VirulenceFinder, MLST, Summary, Summary quality, Quality metrics, FastP, Quast, Bracken |
 | remove a gene or plasmid type | "not equal" at ResFinder (T1) or PlasmidFinder (T1) |
-| keep only one or two genes or plasmid types | the same places, box ticked |
-| use a stricter identity | "greater or equal" at the same places, box ticked |
-| keep one country (multidrug, plasmid figures) | "equals" at ResFinder with metadata (T1) or PlasmidFinder with metadata (T1) |
+| keep only one or two genes or plasmid types | "equals" or "any of" at the same tables; tick the box, it starts unticked |
+| use a stricter identity | "greater or equal" at the same tables; tick the box |
+| keep one country | "equals" at ResFinder with metadata (T1) (multidrug figures), at PlasmidFinder with metadata (T1) (plasmid figure) |
 
 ## Do not do
 
 | Do not | What goes wrong | Do this instead |
 |---|---|---|
-| Remove a bad sample at one table only | other tables still count it, as a sample with no gene | remove it at every table |
-| Leave the box unticked for a condition on a gene, plasmid, drug, category, identity or overlap | samples with no line left vanish, also from n: keeping only plasmid `IncX1` shows 100 % for France (n 1), not 25 % (n 4) | tick the box |
-| Keep only some values of `status` | samples with no hit vanish, box ticked or not | condition on a column of the hit, box ticked |
-| Filter on a gene, drug or category at "Samples, one row per sample, with predicted MDR" (T2) | it holds each sample's first hit only: whole samples go, and the prediction is not worked out again | filter at ResFinder (T1) |
+| Remove a bad sample at one table only, such as ResFinder (T1) | other figures and n keep it | remove it in all ten file tables |
+| At a joined table, such as PlasmidFinder with metadata (T1), condition on a gene, plasmid, drug, category, identity or overlap with the box unticked | samples left without a hit drop from n. In the demo data, `plasmid_name` equals `IncX1` there shows 100 % for France (n 1), not 25 % (n 4). At a file table n stays, but the ResFinder heatmaps lose rows | tick the box |
+| At ResFinder with metadata (T1), filter on the column `status` (for example only `Detected`) | samples without a hit disappear, even with the box ticked | filter on a column of the hit, box ticked |
+| At "Samples, one row per sample, with predicted MDR" (T2), filter on a gene, drug or category | it shows one hit per sample: whole samples go by it, the multidrug result is not recalculated | filter at ResFinder (T1) |
 
 **Warning.** Other uses than the ones listed here can give a figure that says something false. Check such a use yourself before you rely on the figure.
 
 ## What each figure counts
 
-| Figure | Counted, out of what |
+| Figure | Counted |
 |---|---|
-| Predicted MDR by Country, by Source | predicted multidrug-resistant samples, of all samples of the country or source |
-| Plasmid Prevalence by Country | samples with each plasmid type, of all samples of the country (bars do not add to 100 %) |
-| Virulence and ResFinder genes by sequence type | samples with each gene, of all samples of the type |
-| AMR Heatmap, Disinfectant genes heatmap | no count: a tile per gene reported in a sample |
-| Virulence Bar | listed genes (of 11) in each sample |
-| MLST Bar, Year Distribution | samples per type and per year, by country; 2023 to 2025 only |
-| QC Reads Horizontal Barplot | reads per sample, coloured by main-taxon share |
-| Assembly Quality Dotplot, Miaou | spread of three assembly measures |
-| Phenotype Genome Length Fragmentation | per sample: resistance phenotypes against genome length, N50, contigs |
-| "QA Canaries" | app tests, not science |
+| Predicted MDR (two) | MDR samples, of all in the country or source |
+| Plasmid Prevalence | samples per plasmid type, of all in the country (not adding to 100 %) |
+| By sequence type (two) | samples per gene, of all of that type |
+| Heatmaps, Virulence Bar | genes reported per sample |
+| MLST Bar, Year Distribution | samples, 2023 to 2025 only |
+| QC, assembly, phenotype figures | measures per sample |
+| QA Canaries | app tests, not science |
 
 ## Where to read more
 
-"Details", below: files, steps, limits and what was tried.
+"Details", below.
 
 ## Details
 

@@ -217,9 +217,9 @@ PLACES_WITH = {"predicted_phenotype": [p for p in PLACES["R"] if p != "T1:ResFin
 
 # (case, place, figure): the line of "Do not do" in the guide that names the use. Every other figure is true.
 ONE_TABLE = "Remove a bad sample at one table only"
-LIMIT = "Leave the box unticked for a condition on a gene, plasmid, drug"
-ONE_ROW = "Filter on a gene, drug or category at"
-STATUS = "Keep only some values of `status`"
+LIMIT = "At a joined table, such as PlasmidFinder with metadata (T1)"
+ONE_ROW = 'At "Samples, one row per sample, with predicted MDR" (T2)'
+STATUS = "At ResFinder with metadata (T1), filter on the column `status`"
 REMOVE_EMPTY = "identity 95 or more, empty values removed"
 KNOWN_FALSE = {
     ("a sample", "T1:ResFinder", "predicted_mdr_by_country"): ONE_TABLE,
@@ -421,7 +421,7 @@ def test_every_row_of_do_is_a_case_that_gives_true_figures():
     for row, tool, name, place in DO_ROWS:
         assert f"\n| {row} |" in table and (tool, name, place) in ran, (row, name, place)
         assert not [key for key in KNOWN_FALSE if key[:2] == (name, place)], (row, name, place)
-    named = {row for row, *_ in DO_ROWS} | {"remove a sample (bad quality)", "keep one country (multidrug, plasmid figures)"}
+    named = {row for row, *_ in DO_ROWS} | {"remove a sample (bad quality)", "keep one country"}
     assert {line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| ") and not line.startswith("| To |")} == named
 
 
@@ -458,6 +458,39 @@ def test_a_sample_removed_at_every_table_of_the_guide_is_in_no_figure_of_the_oth
     assert not [f for f in figures if value in set(after[f]["sample_id"])]
     row = GUIDE.read_text(encoding="utf-8").split("| remove a sample (bad quality) |")[1].split("\n")[0]
     assert not [t for t in TOOL_TABLES if t.replace("_", " ") not in row]
+
+
+def _row(start: str) -> str:
+    [row] = [line for line in GUIDE.read_text(encoding="utf-8").split("**Warning.**")[0].splitlines() if line.startswith(f"| {start}")]
+    return row
+
+
+def test_the_box_row_is_true_of_the_place_and_condition_it_names_and_not_of_the_file_table(app):
+    row = _row(LIMIT)
+    assert "`plasmid_name` equals `IncX1`" in row and "100 % for France (n 1), not 25 % (n 4)" in row and "demo data" in row
+
+    def france(place):
+        table = app.figures([(place, "plasmid_name", "eq", "IncX1", "remove")], ["plasmid_by_country"])["plasmid_by_country"]
+        [r] = table.filter((pl.col("country") == "France") & (pl.col("plasmid_name") == "IncX1")).to_dicts()
+        return r["n_samples"], r["country_n"]
+    assert france("T1:PlasmidFinder_with_metadata") == (1, 1)
+    assert france("T1:PlasmidFinder") == (1, 4), "at the file table n stays"
+
+
+@pytest.mark.parametrize("start,steps,figure,wrong", [
+    (ONE_TABLE, [("T1:ResFinder", "sample")], "predicted_mdr_by_country", None),
+    (STATUS, [("T1:ResFinder_with_metadata", "status", "eq", "Detected", "keep")], "predicted_mdr_by_country", {"France": 1, "Germany": 7, "Norway": 18}),
+    (ONE_ROW, [("T2:one_row_per_sample", "gene", "ne", "sul1", "keep")], "predicted_mdr_by_country", {"Norway": 26}),
+], ids=["one table", "status", "first hit"])
+def test_each_other_row_of_do_not_do_is_false_at_the_place_it_names(app, start, steps, figure, wrong):
+    assert _row(start)
+    if wrong is None:      # the sample removed at this one table stays in n
+        [(column, operator, value, empty)] = dict(_cases("R"))["a sample"]
+        steps = [(steps[0][0], column, operator, value, empty)]
+        wrong = {country: sum(1 for s in SAMPLES if COUNTRY[s] == country) for country in set(COUNTRY.values())}
+    table = app.figures(steps, [figure])[figure]
+    said = {r["country"]: r["n"] for r in table.group_by("country").agg(pl.col("n_samples").sum().alias("n")).to_dicts()}
+    assert {c: said[c] for c in wrong} == wrong
 
 
 def _columns_empty_on_the_sample_lines(app: App) -> tuple[set, set, set]:

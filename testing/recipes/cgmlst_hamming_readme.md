@@ -6,11 +6,11 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 How many alleles are missing in each isolate, and how far apart are the two isolates of each pair (hamming distance)?
 
-**It is not for:** deciding that two isolates belong to one outbreak. The limits of the categories and colours are the recipe maker's choice, not a standard. A distance counts only the loci called in both isolates, so a pair with many missing alleles can look closer than it is. No test is made. The test data is invented: the numbers below (50 isolates, 1 225 pairs) are not findings.
+**It is not for:** deciding that two isolates belong to one outbreak. The limits of the categories and colours are the recipe maker's choice, not a standard. A distance counts only the genes (loci) that could be read in both isolates, so a pair with many missing alleles can look closer than it is. No test is made. The test data is invented: the numbers below (50 isolates, 1 225 pairs) are not findings.
 
 ## Do
 
-Each was tried on the test data and gave the right numbers.
+These are Audit mode steps, run on the test data: choose the table on "Path of the data" and add a filter there. T1 is a file or joined table, T2 a table shared by figures.
 
 | To | Do this |
 |---|---|
@@ -21,11 +21,11 @@ Each was tried on the test data and gave the right numbers.
 
 | Do not | What goes wrong | Do this instead |
 |---|---|---|
-| Remove an isolate by `isolate1` only | it stays in the pairs where it is `isolate2` (in one example 25 pairs), and in both typing figures (50 isolates) | write the condition for `isolate1` and for `isolate2` |
-| Choose pairs by distance or missing alleles at a T1 table | the typing figures lose isolates without a word: hamming 7 or less leaves 33 of 50 | choose pairs at "Isolate pairs" (T2) |
-| Remove isolates at "Isolates" (T2 or T3) and read the distances as if they were gone | the distance figure still has all 1 225 pairs | remove the isolate as under "Do" |
-| Choose isolates by `missing_alleles_isolate1` only | with 20 or less: 540 of 1 225 pairs are left, but all 50 isolates are still in the typing figures | write the condition for `missing_alleles_isolate1` and for `missing_alleles_isolate2` |
-| Remove categories with few isolates and read the empty place as if there were no isolate | the isolate is there, its bar is not | read each bar with its count |
+| Remove an isolate by `isolate1` only, at Hamming distances (T1) | it stays in the pairs where it is `isolate2` (for one test isolate: 25 pairs), and in both typing figures (50 isolates) | write the condition for `isolate1` and for `isolate2` |
+| Choose pairs by hamming distance at Hamming distances (T1) | the typing figures lose isolates without a word: hamming 7 or less leaves 33 of 50 | choose pairs at "Isolate pairs" (T2) |
+| Remove isolates at "Isolates, one row per isolate" (T2) and read the distances as if they were gone | the distance figure still has all 1 225 pairs | remove the isolate as under "Do" |
+| Choose isolates by `missing_alleles_isolate1` only, at Hamming distances (T1) | with 20 or less: 540 of 1 225 pairs are left, but all 50 isolates are still in the typing figures | at the same table, add the condition for `missing_alleles_isolate2` too (with 20 or less: 21 isolates, 210 pairs) |
+| At "Isolates per category of missing alleles" (T3), remove categories with few isolates and read the empty place as if there were no isolate | the isolate is there, its bar is not | read each bar with its count |
 
 **Warning.** Other uses than the ones listed here can give a figure that says something false. Check such a use yourself before you rely on the figure.
 

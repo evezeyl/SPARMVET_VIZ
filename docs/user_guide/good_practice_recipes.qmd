@@ -252,8 +252,8 @@ This guide describes the recipe as its author wrote it. It does not describe the
 | First line | the version of the recipe, exactly as `info.version` writes it | quick | always |
 | Second paragraph | the same in every guide; copy it as it is | quick | always |
 | The question this recipe answers | the goal; what the recipe is not for; up to 3 lines to read before concluding anything | quick | always |
-| Do | the uses the recipe was meant for, with the step to take, for example how to remove a sample. Only steps you ran and checked | quick | always |
-| Do not do | a mistake, what goes wrong, what to do instead. Only mistakes you ran; the most common first; at most 10 rows. If you found none, say so | quick | always |
+| Do | first, once: that these are Audit mode steps, where to choose the table, what a box or a tier name means. Then the uses the recipe was meant for, with the step to take, for example how to remove a sample. Only steps you ran and checked | quick | always |
+| Do not do | a mistake and the place where it is one, what goes wrong, what to do instead. Only mistakes you ran; the most common first; at most 10 rows. If you found none, say so | quick | always |
 | Warning | the sentence above, the same in every guide | quick | always |
 | What each figure counts | one line per figure: what is counted, out of what | quick | always |
 | Where to read more | what the details hold | quick | when there are details |
