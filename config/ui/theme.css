@@ -1132,6 +1132,8 @@ body:has(#home_opening_cover) #sidebar_filters,
 body:has(#home_opening_cover) #data_import_ui,
 body:has(#home_opening_cover) #system_tools_ui,
 body:has(#home_opening_cover) #recipe_guide_window,      /* the same window, "Open larger": hidden with the card, it shows the new recipe after */
+body:has(#home_opening_cover) #recipe_guide_status_ui,      /* the line under "?Recipe" about the guide of the recipe before */
+body:has(#home_opening_cover) #recipe_guide_status_folded_ui,
 body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 
 /* ── 26. Side panel drag handle (D-0375, D-0381) ────────────────────────── */

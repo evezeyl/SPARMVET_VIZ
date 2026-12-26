@@ -10,7 +10,7 @@ import sys
 
 from playwright.sync_api import Page, expect
 
-from app.modules.panel_of_space import COMING_LINE
+from app.modules.panel_of_space import COMING_LINE, HOME_CENTRE
 from app.tests import gate_stage as g
 from app.tests.browser_view import open_left_panel
 from app.tests.example_data_page import auto_continue
@@ -92,6 +92,9 @@ def test_an_open_guide_card_and_its_larger_window_are_not_shown_while_another_re
             expect(window).to_be_visible(timeout=60_000)
             expect(window.locator(".spv-guide-win-body")).to_contain_text("id: ", timeout=60_000)
 
+            status = page.locator("#recipe_guide_status_ui .spv-guide-status")      # the line under "?Recipe": it speaks of THIS recipe's guide
+            expect(status).to_be_visible(timeout=60_000)
+
             gate.unlink()
             held = log.read_text().count(HELD_LINE)
             open_left_panel(page, "Data analysis templates", "#data_analysis_recipe_id")
@@ -104,15 +107,47 @@ def test_an_open_guide_card_and_its_larger_window_are_not_shown_while_another_re
             expect(page.locator("#home_opening_cover")).to_be_attached(timeout=FRAME_WAIT_MS)
             expect(card).to_be_hidden(timeout=FRAME_WAIT_MS)
             expect(window).to_be_hidden(timeout=FRAME_WAIT_MS)
+            for name in ("recipe_guide_status_ui", "recipe_guide_status_folded_ui"):      # hidden whatever the server has put in them
+                expect(page.locator(f"#{name}")).to_have_css("visibility", "hidden", timeout=FRAME_WAIT_MS)
 
             gate.write_text("go")
             expect(page.locator("#home_opening_cover")).to_have_count(0, timeout=240_000)
             g.wait_shiny(page, 150_000)
-            if card.count():                                   # open still: then it is the new recipe's
-                expect(card).to_be_visible()
-                expect(card).to_contain_text(f"id: {other}", timeout=60_000)
-            if window.is_visible():
-                expect(window).to_contain_text(f"id: {other}", timeout=60_000)
+            # both stay open over a change of recipe, and come back with the new recipe's text
+            expect(card).to_be_visible(timeout=60_000)
+            expect(card).to_contain_text(f"id: {other}", timeout=60_000)
+            expect(window).to_be_visible(timeout=60_000)
+            expect(window).to_contain_text(f"id: {other}", timeout=60_000)
+        finally:
+            gate.write_text("go")
+        assert g.server_errors(log) == []
+
+
+def test_homes_centre_is_not_shown_in_another_user_space_while_a_recipe_opens(page: Page, tmp_path):
+    """A notice or a control of HOME above its theater stayed in the other user spaces until the opening ended: the server cannot take it away."""
+    gate = tmp_path / "release"
+    gate.write_text("go")
+    auto_continue(page)
+    with g.running_app(tmp_path, blueprint=True, command=held_command, env_extra={GATE_ENV: str(gate)}) as (url, log):
+        try:
+            page.goto(url)
+            page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=240_000)
+            g.wait_shiny(page, 150_000)
+            gate.unlink()
+            held = log.read_text().count(HELD_LINE)
+            open_left_panel(page, "Data analysis templates", "#data_analysis_recipe_id")
+            page.select_option("#data_analysis_recipe_id", "1_test_data_ST22_dummy")
+            for _ in range(600):
+                if log.read_text().count(HELD_LINE) > held:
+                    break
+                page.wait_for_timeout(100)
+            assert log.read_text().count(HELD_LINE) > held, "the second opening never started"
+            page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
+            for name in HOME_CENTRE:
+                expect(page.locator(f"#{name}")).to_be_hidden(timeout=FRAME_WAIT_MS)
+            gate.write_text("go")      # the opening ends before the app is stopped: a stop waits for it
+            expect(page.locator("#home_opening_cover")).to_have_count(0, timeout=240_000)
+            g.wait_shiny(page, 150_000)
         finally:
             gate.write_text("go")
         assert g.server_errors(log) == []

@@ -15,6 +15,7 @@ from pathlib import Path
 from shiny import ui
 from app.src.bootloader import bootloader
 from app.handlers.recipe_guide_handlers import guide_window_ui
+from app.modules.panel_of_space import only_in_space
 from app.modules import frame_widths, home_return
 
 print("--- LOADING UI VERSION V5.1 (Aggressive Centering) ---")
@@ -121,6 +122,22 @@ def _blueprint_screen() -> list:
     from app.blueprint.screen import blueprint_ui
     helper = HelperPanel.from_bootloader(bootloader)      # None when the deployment does not offer the Claude helper: no tab (BP-S20, ADR-071)
     return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.BLUEPRINT}'", blueprint_ui("bp", helper=helper), class_="theater-container-main")]
+
+
+def _home_centre():
+    """The outputs of HOME above its theater. Shown only while HOME is open: the server cannot take them away while a recipe opens, so the page does (`only_in_space`)."""
+    return only_in_space(
+        frame_widths.HOME,
+        ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
+        # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
+        ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
+        ui.output_ui("id_warning_ui"),
+        ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
+        ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
+        ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
+        ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
+        ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+    )
 
 
 def export_ready_script_tags() -> list:
@@ -243,15 +260,7 @@ app_ui = ui.page_fillable(
         # replacing the prior t3_sandbox_enabled flag check (ADR-053 violation, task 25-O).
         (
             ui.div(
-                ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
-                # The warning of the ids (D-0582): above the tabs, in every app features file; empty when the checks found nothing (id_warning_handlers.py).
-                ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
-                ui.output_ui("id_warning_ui"),
-                ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
-                ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
-                ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
-                ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
-                ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                _home_centre(),
                 *_testlab_screen(),
                 ui.output_ui("dynamic_tabs"),
                 *_blueprint_screen(),
@@ -278,14 +287,7 @@ app_ui = ui.page_fillable(
                 ),
                 # 2. Central Theater (Center)
                 ui.div(
-                    ui.div(ui.output_ui("recipe_line_folded_ui"), class_="spv-recipe-line-folded"),     # "?Recipe", "?Recipe guide" while the left panel is folded (item 639)
-                    ui.output_ui("opening_problems_ui"),     # the notice of the problems the opening of the recipe found (opening_handlers.py; D-0766)
-                    ui.output_ui("id_warning_ui"),
-                    ui.output_ui("recipe_run_banner_ui"),     # W2: the line that says the session runs on its copy of the template (recipe_run_handlers.py)
-                    ui.output_ui("session_list_ui"),     # D-1058: the sessions of the chosen template, listed, never opened by themselves (session_list_handlers.py)
-                    ui.output_ui("template_notice_ui"),     # W7: the template changed since the session took its copy: Keep my copy / Start a new session (template_notice_handlers.py)
-                    ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
-                    ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
+                    _home_centre(),
                     *_testlab_screen(),
                     ui.output_ui("dynamic_tabs"),
                     *_blueprint_screen(),
