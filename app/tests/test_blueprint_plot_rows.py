@@ -1,0 +1,112 @@
+"""BLUEPRINT says under the plot preview which rows the plot does not draw, and shows them (D-1854, D-1508 to D-1513).
+
+The words are those of HOME (`app.shared.plot_rows_line`): the test builds the same plot as HOME does (HOME's table, HOME's engine plan) and compares the sentences.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_plot_rows.py -q
+
+# @deps
+# consumes: app/blueprint/preview_service.py, app/blueprint/screen.py, app/shared/plot_rows_line.py, app/tests/blueprint_recipe_fixture.py
+# doc: .claude/knowledge/decision_ledger.md (D-1854, D-1508 to D-1513)
+# @end_deps
+"""
+import math
+from pathlib import Path
+
+import pytest
+
+from app.blueprint.preview_service import HEAD_ROWS, Drawn, PreviewService
+from app.blueprint.screen import plot_note_ui, shown_rows_ui
+from app.modules.app_root import FOLDERS
+from app.modules.orchestrator import DataOrchestrator
+from app.modules.plan_composer import compose_plan_book
+from app.shared.build import draw_plot, tier1_path_for
+from app.shared.engines import PlotEngines
+from app.shared.plot_rows_line import place_origins, plot_lines
+from app.tests.blueprint_recipe_fixture import CLEAN, write_source
+from blueprint_arch.draft_session import DraftStore
+from utils.recipe_graph import build_graph
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+
+# the plot of the joined table C: x is the group, y the score (NaN, empty, and the line the completion adds)
+POINTS = [("        from: C\n        mapping: {x: group}", "        from: C\n        mapping: {x: group, y: score}"), ("plotnine_geom_bar", "plotnine_geom_point")]
+STEPS = dict(CLEAN, t2=[], c2=[], p3=[])
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+def session_of(tmp_path: Path, changes=POINTS, **data):
+    source = write_source(tmp_path / "source", STEPS, **data)
+    text = source.read_text(encoding="utf-8")
+    for old, new in changes:
+        assert old in text, old
+        text = text.replace(old, new)
+    source.write_text(text, encoding="utf-8")
+    return DraftStore(tmp_path / "app" / FOLDERS["blueprint"]).import_recipe(source).session
+
+
+def drawn_of(session) -> Drawn:
+    drawn = PreviewService(session).draw("p")
+    assert isinstance(drawn, Drawn), getattr(drawn, "text", drawn)
+    return drawn
+
+
+def homes_lines(session, anchors: Path) -> list:
+    """The lines HOME puts under the same plot: its own table and its own engine plan."""
+    anchors.mkdir(parents=True, exist_ok=True)
+    orch = DataOrchestrator(session.recipe_folder)
+    rid = session.recipe_id
+    loaded = load_data_analysis_recipe(orch.recipe_file(rid))
+    lf = orch.materialize_tier1(rid, "C", tier1_path_for(anchors, rid, "C"), keys=orch.compute_data_analysis_recipe_keys(rid))
+    graph, found = build_graph(loaded.raw), []
+    draw_plot(PlotEngines(), loaded.raw, "p", lf, before_draw=lambda plot: found.extend(
+        plot_lines(plot, place_origins(loaded.raw, graph, lambda: compose_plan_book(orch, rid, loaded), graph.plot_from("p")))))
+    return found
+
+
+def test_the_lines_are_homes_lines(tmp_path):
+    session = session_of(tmp_path)
+    mine, homes = drawn_of(session).not_drawn, homes_lines(session, tmp_path / "home")
+    assert homes, "the messy data lose rows in this plot"
+    assert [line.text for line in mine] == [line.text for line in homes]
+    assert "added to complete the ids" in mine[0].text and "empty in the data" in mine[0].text
+
+
+def test_the_shown_rows_are_the_rows_of_the_line(tmp_path):
+    line = drawn_of(session_of(tmp_path)).not_drawn[0]
+    assert line.head is not None and line.total == line.head.height
+    # s9 has no line in T, s3 and s5 have an empty score, S2 has NaN: exactly these, with their ids (s4 has an empty group, which the axis draws as a place of its own)
+    assert sorted(line.head["sample_id"].to_list()) == ["S2", "s3", "s5", "s9"]
+    for row in line.head.iter_rows(named=True):
+        assert row["score"] is None or math.isnan(row["score"])
+
+
+def test_only_the_first_rows_are_kept_and_the_total_is_said(tmp_path):
+    many = "sample_id\tgroup\tscore\n" + "".join(f"x{i}\tA\t\n" for i in range(HEAD_ROWS + 30)) + "k\tA\t1.0\n"
+    line = drawn_of(session_of(tmp_path, t_data=many, m_data="sample_id\tcountry\nk\tNO\n")).not_drawn[0]
+    assert (line.total, line.head.height) == (HEAD_ROWS + 30, HEAD_ROWS)
+    assert f"The first {HEAD_ROWS} of {HEAD_ROWS + 30} rows" in str(shown_rows_ui(line))
+
+
+def test_nothing_is_said_when_every_row_is_drawn(tmp_path):
+    full = "sample_id\tgroup\tscore\ns1\tA\t1.0\ns2\tB\t2.0\n"
+    drawn = drawn_of(session_of(tmp_path, t_data=full, m_data="sample_id\tcountry\ns1\tNO\ns2\tSE\n"))
+    assert drawn.not_drawn == ()
+    assert "Show these rows" not in str(plot_note_ui(drawn, show=str))
+
+
+def test_a_layer_that_says_na_rm_is_silent(tmp_path):
+    drawn = drawn_of(session_of(tmp_path, changes=POINTS + [("params: {}", "params: {na_rm: true}")]))
+    assert drawn.not_drawn == ()
+
+
+def test_the_note_has_the_line_and_the_button_and_the_rows_have_their_table(tmp_path):
+    drawn = drawn_of(session_of(tmp_path))
+    note = str(plot_note_ui(drawn, show=lambda i: f"pick({i})"))
+    assert drawn.not_drawn[0].text.split(":")[0] in note and "Show these rows" in note and "pick(0)" in note
+    rows = str(shown_rows_ui(drawn.not_drawn[0]))
+    assert "All 4 rows" in rows and "<table" in rows and "s9" in rows

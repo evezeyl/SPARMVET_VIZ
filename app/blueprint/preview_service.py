@@ -34,8 +34,8 @@ about 45 ms, and the store is the one HOME uses; `.claude/design/spaces/BLUEPRIN
 Consumed by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py (the screen, slice S18, is next). If deleted: BLUEPRINT has no preview.
 
 # @deps
-# provides: method:PreviewService.opening, class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, constant:HEAD_ROWS
-# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
+# provides: method:PreviewService.opening, class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, class:NotDrawn, constant:HEAD_ROWS
+# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/plot_rows_line.py (plot_lines, place_origins), libs/utils/src/utils/declared_plans.py (declared_plan_book), libs/utils/src/utils/recipe_graph.py (build_graph), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
 # consumed_by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 4, slice S13), .claude/knowledge/decision_ledger.md (D-1137, D-1144, D-0009, D-0068, D-0176, D-0968), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -59,9 +59,12 @@ from app.shared.build import (rows_of, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY
 from app.shared.engines import PlotEngines
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from app.shared.opening_build import OpeningResult, run_opening
+from app.shared.plot_rows_line import place_origins, plot_lines
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
+from utils.declared_plans import declared_plan_book
 from utils.links import is_any_link
+from utils.recipe_graph import build_graph
 from utils.recipe_tiers import join_from, named_place_index, plot_entries
 from utils.table_keys import DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 
@@ -123,6 +126,15 @@ class StepRows:
 
 
 @dataclass(frozen=True)
+class NotDrawn:
+    """A line under the plot on rows it does not draw (the words of `app.shared.plot_rows_line`, the same as HOME's), with the rows it is about: `total` of them,
+    the first `HEAD_ROWS` in `head`, a part of the table the plot reads (None: the line names no row)."""
+    text: str
+    total: int = 0
+    head: Optional[pl.DataFrame] = None
+
+
+@dataclass(frozen=True)
 class Drawn:
     """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it.
     `warnings`: what the drawing warns about, one text each (the problem and its suggestion), in the words HOME's Alerts have.
@@ -133,6 +145,7 @@ class Drawn:
     warnings: tuple = ()
     lines: tuple = ()      # the sentences to write under the figure (a table with no row)
     name_advices: tuple = ()
+    not_drawn: tuple = ()     # `NotDrawn` lines (D-1854); BLUEPRINT shows the rows and never removes them
 
 
 class _Refused(Exception):
@@ -475,9 +488,16 @@ class PreviewService:
             found: list = []
             under: list = []
             names: list = []
-            hook = None if before_draw is None else lambda plot: before_draw(plot_entries(loaded.raw)[plot_id].get("ui_label"), rows_of(plot))
+            missing: list = []
+
+            def hook(plot):
+                if before_draw is not None:
+                    before_draw(plot_entries(loaded.raw)[plot_id].get("ui_label"), rows_of(plot))
+                missing.extend(_not_drawn(loaded.raw, plot_id, plot, lf))     # asked before the draw: a drawn plot cannot always be counted
+
             figure = draw_plot(self.plot_engines, loaded.raw, plot_id, lf, warnings_to=found, lines_to=under, name_advices_to=names, before_draw=hook)
-            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found), lines=tuple(under), name_advices=tuple(names))
+            return Drawn(plot_id, figure, tuple(" ".join(t for t in (w.problem, w.fix) if t) for w in found), lines=tuple(under), name_advices=tuple(names),
+                         not_drawn=tuple(missing))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
 
@@ -530,6 +550,20 @@ def _step_of(place: Place, count: int, first: int = 0) -> int:
         raise _Refused(f"The tier {place.tier} of '{place.name}' has {count} step(s); there is no step {place.step!r}.",
                        f"Choose a step from {first}{' (before the first step)' if not first else ''} to {count}.")
     return place.step
+
+
+def _not_drawn(raw: dict, plot_id: str, plot: Any, lf: pl.LazyFrame) -> list:
+    """The lines on the rows that `plot` does not draw. The split of the empty values is asked of the recipe's declared columns; what they cannot tell is not split."""
+    def origins(columns):
+        graph = build_graph(raw)
+        return place_origins(raw, graph, lambda: declared_plan_book(graph), graph.plot_from(plot_id))(columns)
+
+    lines = plot_lines(plot, origins)
+    table = lf.collect() if any(line.rows for line in lines) else None
+    if table is not None and table.height != len(plot.data):     # the positions of the lines would name other rows
+        table = None
+    return [NotDrawn(line.text, len(line.rows), table[list(line.rows[:HEAD_ROWS])]) if table is not None and line.rows else NotDrawn(line.text)
+            for line in lines]
 
 
 def _shown(place: Place, lf: pl.LazyFrame, steps: int, key: Optional[str] = None) -> Preview:

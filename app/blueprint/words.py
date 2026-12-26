@@ -65,6 +65,16 @@ def preview_line(shown: int, total: int) -> str:
             "You can change a type later in the Fields tab.")
 
 
+# The rows a plot does not draw (D-1854). The lines themselves are those of `app.shared.plot_rows_line`, as in HOME. PROVISIONAL.
+SHOW_ROWS = "Show these rows"
+CLOSE_ROWS = "Close these rows"
+
+
+def rows_shown(shown: int, total: int) -> str:
+    rows = f"All {total} rows" if shown >= total else f"The first {shown} of {total} rows"
+    return f"{rows} of the line, from the table the plot reads."
+
+
 # "Used in ..." and "these texts still say ..." (items 536, 537, 553). All PROVISIONAL.
 USED_TITLE = "Where is it used?"
 COUNT = "{uses} {u} in {places} {p}"
