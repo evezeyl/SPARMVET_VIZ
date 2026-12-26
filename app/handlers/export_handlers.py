@@ -1576,8 +1576,7 @@ def define_export_server(input, output, session, *,
                 except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
                     _audit_log_error = f"{type(_ale).__name__}: {_ale}"
                     _lost("the audit log", _ale)
-                _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
-                _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
+                _audit_unrecorded = _audit_log_mod.unrecorded_steps(_audit_records, _place_nodes_all)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records, entity_words(cfg.raw_config))
                 # the audit recipe's step ids (`audit_<8 hex>_<k>`) stand nowhere else in the bundle: the report names each step by its condition and place and gives the id audit_steps.yaml holds

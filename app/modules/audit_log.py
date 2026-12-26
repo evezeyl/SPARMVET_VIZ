@@ -396,6 +396,13 @@ def _states(records: Sequence[Mapping[str, Any]]) -> Tuple[Dict[int, str], List[
     return states, not_added, [r for r, _ in removals]
 
 
+def unrecorded_steps(records: Sequence[Mapping[str, Any]], nodes: Sequence[Mapping[str, Any]]) -> int:
+    """How many of the applied `nodes` have no record in the log: no `step_added` line for the step at its place that is still in force (a line that takes another back removes nothing)."""
+    states = _states(records)[0]
+    recorded = {(r.get("step_id"), r.get("place")) for r in records if r["event"] == EVENT_ADDED and r["seq"] not in states}
+    return sum(1 for n in nodes if (n.get("id"), n.get("place")) not in recorded)
+
+
 def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = "", recipe_id: str = "", id_log_line: str = "", name: str = "audit_log.jsonl", unrecorded: int = 0, note: str = "") -> str:
     """The human view of a log: what it was made from, a summary, the steps with their state, then the events in order; every field of every record is shown; the words in capitals are fixed so that a text
     search finds every event of a kind. With no step it opens with `NO_STEP_TEXT`. Pure: the text depends only on the records."""
