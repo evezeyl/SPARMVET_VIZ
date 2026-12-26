@@ -220,25 +220,34 @@ def test_the_demo_gives_the_same_report_with_the_memo_as_without_it():
 
 # -- the sentences of the shipped recipes (the owner, 2026-11-24) -------------------------------------------------
 
-def test_the_demo_says_for_resfinder_and_plasmidfinder_what_an_added_line_means_and_every_other_table_has_the_starting_sentence_and_its_own_marker():
+# the sentences of the demo recipe, as its maker wrote them (testing/recipes/1_test_data_ST22_dummy.yaml)
+RESFINDER = "The ResFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no gene. It is a sample with no reported result, counted as 0."
+PLASMIDFINDER = "The PlasmidFinder file has no line for this sample. The recipe reads this as: the tool ran and reported no plasmid. It is a sample with no reported result, counted as 0."
+VIRULENCEFINDER = "The sample has no line in the VirulenceFinder file: it is counted as a sample with no reported result for the listed virulence genes."
+
+
+def test_the_demo_says_for_its_three_tables_that_lack_samples_what_an_added_line_means_and_every_other_table_has_the_starting_sentence_and_its_own_marker():
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     start = id_completion.starting_meaning()
     blocks = {name: t["completion"] for name, t in raw["data_schemas"].items() if "completion" in t}
     blocks["metadata_schema"] = raw["metadata_schema"]["completion"]
-    assert blocks["ResFinder"]["meaning"] == "The tool ran and found no resistance gene for this entity: no hit, counted as 0."
-    assert blocks["PlasmidFinder"]["meaning"] == "no plasmid hit"
-    assert all(b["meaning"] == start for name, b in blocks.items() if name not in ("ResFinder", "PlasmidFinder")), "no scientific meaning is invented"
+    assert blocks["ResFinder"]["meaning"] == RESFINDER
+    assert blocks["PlasmidFinder"]["meaning"] == PLASMIDFINDER
+    assert blocks["VirulenceFinder"]["meaning"] == VIRULENCEFINDER
+    assert all(b["meaning"] == start for name, b in blocks.items() if name not in ("ResFinder", "PlasmidFinder", "VirulenceFinder")), "no scientific meaning is invented"
     assert all(b["marker"] == f"{name}_not_in_original_data" for name, b in blocks.items()), "one pattern for every table, the metadata too"
     assert len({b["marker"] for b in blocks.values()}) == len(blocks)
 
 
-def test_the_warning_and_the_log_of_the_demo_hold_the_apps_words_and_the_sentences_of_resfinder_and_plasmidfinder(tmp_path):
+def test_the_warning_and_the_log_of_the_demo_hold_the_apps_words_and_the_sentences_of_its_three_tables_that_lack_samples(tmp_path):
     from app.modules.orchestrator import DataOrchestrator
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     orchestrator = DataOrchestrator(PIPELINES)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
     run = quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path)
     added = [line for line in run.lines if "were added" in line]
-    assert len(added) == 2 and "ResFinder" in added[0] and '"missing in original table"' in added[0] and "no hit, counted as 0" in added[0]
-    assert "PlasmidFinder" in added[1] and "no plasmid hit" in added[1]
-    assert '"missing in original table"' in run.log_text and "no hit, counted as 0" in run.log_text and "no plasmid hit" in run.log_text
+    assert len(added) == 3 and '"missing in original table"' in added[0]
+    for line, table, meaning in zip(added, ("ResFinder", "PlasmidFinder", "VirulenceFinder"), (RESFINDER, PLASMIDFINDER, VIRULENCEFINDER)):
+        assert line.startswith(f"In {table}: ") and line.endswith(meaning)
+    assert '"missing in original table"' in run.log_text
+    assert "reported no gene" in run.log_text and "reported no plasmid" in run.log_text and "listed virulence genes" in run.log_text
