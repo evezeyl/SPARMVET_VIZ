@@ -590,13 +590,14 @@ def define_server(input, output, session, *,
 
     @reactive.Calc
     def _column_notes_of_recipe() -> dict:
-        """{place: {column: lines}} of the open recipe (items 645, 649). A recipe that cannot be read has no explanations: the gate and the data status say why."""
+        """{place: {column: lines}} of the open recipe (items 645, 649). A recipe that cannot be opened has no explanations: the gate and the data status say why. No table is
+        read here, so any other fault, an engine error too, is told (nothing else would say it)."""
         try:
             return column_notes(active_cfg().raw_config)
         except SilentException:
             raise
         except Exception as exc:
-            _reader_fault(exc, "_column_notes_of_recipe", "the explanations of the columns are not shown", TOLD_BY_THE_TABLE)
+            _reader_fault(exc, "_column_notes_of_recipe", "the explanations of the columns are not shown")
             return {}
 
     def _source_column_notes(table: str | None) -> dict:
@@ -627,7 +628,7 @@ def define_server(input, output, session, *,
         except SilentException:
             raise
         except Exception as exc:
-            _reader_fault(exc, "_shown_column_notes", "the explanations of the columns of the table shown are not shown", TOLD_BY_THE_TABLE)
+            _reader_fault(exc, "_shown_column_notes", "the explanations of the columns of the table shown are not shown")
             return {}
 
     @output

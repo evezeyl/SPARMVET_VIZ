@@ -409,15 +409,25 @@ class PlotContext:
         causes = self._gap_causes(gaps) if gaps else []
         return self._gap_refusal(causes, {"error_type": type(exc).__name__, "error_detail": str(exc)[:200]}) if causes else None
 
+    def _scale_instead(self, refused: Refused) -> Optional[VisualizationError]:
+        """A scale that names marks and has none for the missing values says so itself, in the place of the words about the empty cells."""
+        look = getattr(refused, "empty_look", None)
+        causes = [(index, aesthetic, names, groups, [], True, []) for index, aesthetic, names, groups, _bare, missing, _empty
+                  in (gap_scales(self.df, self.mapping, self.steps) if look else []) if aesthetic == look and missing]
+        return self._gap_refusal(causes) if causes else None
+
     def explain_draw(self, exc: BaseException) -> VisualizationError:
         if len(self.df) == 0 and not isinstance(exc, VisualizationError):   # nothing to draw: a layer or a parameter is not the cause
             return NoRowToDraw(self.plot_id)
         if isinstance(exc, Refused):
-            return self._refused(exc)
+            return self._scale_instead(exc) or self._refused(exc)
         if isinstance(exc, VisualizationError):
             return exc
         if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
             return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        gap = self._scale_gap(exc)   # before the empty cells: a scale that names marks says what to write in it
+        if gap is not None:
+            return gap
         cause = self._empty_look()
         if cause is not None:
             look, layer = cause
@@ -427,9 +437,6 @@ class PlotContext:
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
             return plot_failure(self.plot_id, *_NO_VIOLIN_WORDS, layer=violin.where,
                                 evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
-        gap = self._scale_gap(exc)
-        if gap is not None:
-            return gap
         try:
             found = self.locate()
         except TooBig as refused:
