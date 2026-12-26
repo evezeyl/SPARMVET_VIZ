@@ -101,6 +101,13 @@
 - **consumed_by:** `app/tests/test_blueprint_check_service.py`, `app/blueprint/helper_request.py`, `app/blueprint/helper_tab.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-1222`, `D-0773)`
 
+## `app/blueprint/complete_run.py`
+- **Role:** `info`
+- **provides:** `class:RunLine`, `class:RunReport`, `function:report_of`
+- **consumes:** `app/shared/opening_build.py (OpeningResult)`
+- **consumed_by:** `app/blueprint/screen_model.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`
+
 ## `app/blueprint/draft_reader.py`
 - **Role:** `info`
 - **provides:** `class:DraftTableReader`, `class:NoTableFile`
@@ -138,7 +145,7 @@
 ## `app/blueprint/guide_tab.py`
 - **Role:** `info`
 - **provides:** `function:mount`, `function:draft_page`, `function:guide_tab_ui`
-- **consumes:** `app/blueprint/into_view.py`, `app/blueprint/used_lists.py (old_texts)`, `app/blueprint/words.py`, `app/shared/guide_page.py`, `libs/utils/src/utils/recipe_guide.py (find_guide`, `read_guide)`
+- **consumes:** `app/blueprint/into_view.py`, `app/blueprint/used_lists.py (old_texts)`, `app/blueprint/words.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py (reread_guide)`, `app/shared/guide_page.py`, `libs/utils/src/utils/recipe_guide.py (find_guide`, `read_guide)`
 - **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_guide_tab.py`, `app/tests/test_blueprint_guide_tab_browser.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
 
@@ -158,8 +165,8 @@
 
 ## `app/blueprint/helper_contact.py`
 - **Role:** `info`
-- **provides:** `function:redact`, `class:Redacted`, `constant:NOT_SENT`
-- **consumed_by:** `app/blueprint/helper_request.py`
+- **provides:** `function:redact`, `class:Redacted`, `constant:NOT_SENT`, `constant:MAX_SEARCHED`
+- **consumed_by:** `app/blueprint/helper_request.py`, `app/blueprint/helper_tab.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7)`, `FOR_EVE/QUESTIONS.md (item 561)`
 
 ## `app/blueprint/helper_proposal.py`
@@ -205,9 +212,9 @@
 
 ## `app/blueprint/open_forms.py`
 - **Role:** `info`
-- **provides:** `class:Held`, `function:mark`
+- **provides:** `class:Held`, `class:Drawn`, `function:mark`, `function:is_there`
 - **consumes:** `—`
-- **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/form_panels.py`, `app/tests/test_blueprint_open_forms.py`
+- **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/form_panels.py`, `app/tests/test_blueprint_open_forms.py`, `app/tests/test_blueprint_two_windows_browser.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.2)`
 
 ## `app/blueprint/preview_service.py`
@@ -254,7 +261,7 @@
 
 ## `app/blueprint/typed_values.py`
 - **Role:** `info`
-- **provides:** `class:TypedValues`, `function:resend_after_redraw`
+- **provides:** `class:TypedValues`, `class:RefusedCells`, `class:TextDrafts`, `function:resend_after_redraw`
 - **consumes:** `—`
 - **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/form_panels.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.2)`
@@ -725,7 +732,7 @@
 ## `app/modules/id_check_run.py`
 - **Role:** `ref`
 - **provides:** `function:run_id_checks`, `function:write_id_log`, `function:id_log_folder`, `function:export_log_text`, `class:IdCheckRun`
-- **consumes:** `app/modules/app_root.py (app_folder)`, `app/modules/orchestrator.py (id_report)`, `libs/utils/src/utils/id_completion.py (report_lines)`, `libs/utils/src/utils/id_log.py (build_entry`, `write_entry`, `read_log`, `entry_text`, `log_path)`
+- **consumes:** `app/modules/app_root.py (app_folder)`, `app/modules/orchestrator.py (id_report)`, `libs/utils/src/utils/id_completion.py (report_lines)`, `libs/utils/src/utils/id_log.py (build_entry`, `write_entry`, `read_log`, `entry_text`, `log_path)`, `libs/utils/src/utils/entity_words.py`
 - **consumed_by:** `app/handlers/opening_handlers.py`, `app/handlers/export_handlers.py`, `app/modules/id_warning.py`, `app/tests/test_id_checks_log.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0575`, `D-0576`, `D-0581`, `D-0582`, `D-0592)`, `.claude/rules/rules_data_analysis_recipe_structure.md#11`
 
@@ -1116,7 +1123,7 @@
 
 ## `app/shared/guide_page.py`
 - **Role:** `info`
-- **provides:** `class:GuideView`, `class:NewerGuide`, `function:read_page`, `function:guide_page_ui`, `function:guide_text_html`, `function:without_relative_links`, `constant:NO_GUIDE`, `constant:WHY_A_GUIDE`
+- **provides:** `class:GuideView`, `class:NewerGuide`, `function:read_page`, `function:guide_page_ui`, `function:guide_text_html`, `constant:NO_GUIDE`, `constant:WHY_A_GUIDE`
 - **consumes:** `libs/utils/src/utils/recipe_guide.py (guide_name`, `guide_version`, `version_of`, `version_is_number`, `version_notice`, `form_notices`, `outline_of)`, `app/shared/safe_markdown.py`
 - **consumed_by:** `app/modules/recipe_guide_view.py`, `app/handlers/recipe_guide_handlers.py`, `app/blueprint/guide_tab.py`
 - **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`, `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
@@ -1158,7 +1165,7 @@
 
 ## `app/shared/safe_markdown.py`
 - **Role:** `info`
-- **provides:** `function:plain_markdown`, `function:plain_markdown_html`, `function:external_links_new_tab`
+- **provides:** `function:plain_markdown`, `function:plain_markdown_html`, `function:external_links_new_tab`, `function:without_relative_links`
 - **consumes:** `shiny.ui.markdown`, `markdown_it`, `libs/utils/src/utils/word_spans.py`
 - **consumed_by:** `app/src/render/pipeline_error_renderers.py`, `app/handlers/home_theater.py`, `app/handlers/gallery_handlers.py`, `app/shared/guide_page.py`, `app/modules/help_registry.py`, `app/tests/test_safe_markdown.py`
 - **doc:** `.claude/design/home_guardrails.md (the guardrail on text shown in a page)`
@@ -1275,6 +1282,11 @@
 - **consumes:** `app/blueprint/check_service.py`, `app/blueprint/export_service.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
 - **consumed_by:** `app/tests/test_blueprint_helper_access.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`
+
+## `app/tests/blueprint_edit_text_app.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`
+- **consumed_by:** `app/tests/test_blueprint_unshown_changes_browser.py`
 
 ## `app/tests/blueprint_helper_app.py`
 - **Role:** `info`
@@ -1441,6 +1453,11 @@
 - **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/form_text.py`, `libs/utils/src/utils/recipe_uses.py`, `app/tests/test_every_recipe_follows_the_spec.py (recipe folders)`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`
 
+## `app/tests/test_blueprint_complete_run.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/complete_run.py`, `app/blueprint/export_service.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`
+
 ## `app/tests/test_blueprint_effects_browser.py`
 - **Role:** `info`
 - **consumes:** `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_recipe_fixture.py`, `app/blueprint/screen.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
@@ -1605,9 +1622,22 @@
 - **consumes:** `app/shared/file_check.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`, `app/blueprint/scaffold.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/knowledge/decision_ledger.md (D-1000)`
 
+## `app/tests/test_blueprint_two_windows_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/open_forms.py`, `app/blueprint/screen.py`, `app/blueprint/form_panels.py`
+
 ## `app/tests/test_blueprint_typed_kept_browser.py`
 - **Role:** `info`
 - **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/typed_values.py`, `app/blueprint/screen.py`, `app/blueprint/form_panels.py`
+
+## `app/tests/test_blueprint_unshown_changes.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/used_lists.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 2.2)`
+
+## `app/tests/test_blueprint_unshown_changes_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_edit_text_app.py`, `app/blueprint/screen.py`, `app/blueprint/screen_model.py`
 
 ## `app/tests/test_blueprint_used_lists.py`
 - **Role:** `info`
@@ -2598,7 +2628,7 @@
 
 ## `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **Role:** `info`
-- **provides:** `constant:IMPORT_LIMITS`, `class:ImportLimits`, `class:DraftStore`, `class:DraftSession`, `class:SessionRefused`, `class:OutsideIncludes`, `class:SessionEntry`, `class:ImportResult`, `constant:SESSION_FORMAT`
+- **provides:** `constant:IMPORT_LIMITS`, `class:ImportLimits`, `class:DraftStore`, `class:DraftSession`, `class:SessionRefused`, `class:OutsideIncludes`, `class:SessionEntry`, `class:ImportResult`, `class:EarlierRecipes`, `class:GuideRead`, `constant:SCAFFOLD_PREFIX`, `constant:SESSION_FORMAT`
 - **consumes:** `libs/utils/src/utils/links.py (files_below)`, `libs/utils/src/utils/zip_check.py`, `libs/utils/src/utils/recipe_branch.py (offers_at`, `branch_edit`, `copy_steps`, `plot_path)`, `libs/utils/src/utils/recipe_edit.py (change_for`, `include_places`, `Journal`, `SetValue`, `EditRefused)`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `RecipeReadCache)`, `libs/utils/src/utils/recipe_factory.py (recipe_text`, `Include)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_text`, `example_data_file_of)`, `libs/utils/src/utils/recipe_guide.py (find_guide`, `guide_name`, `read_guide)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM`, `spec)`, `libs/utils/src/utils/path_length.py (path_problem)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/timestamps.py`, `libs/blueprint_arch/src/blueprint_arch/new_recipe.py`
 - **consumed_by:** `libs/blueprint_arch/tests/test_draft_session.py`, `libs/blueprint_arch/tests/debug_cost_per_change.py`, `app/blueprint/preview_service.py`, `app/blueprint/helper_proposal.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4`, `6.1`, `6.3`, `6.4; slice S12)`
@@ -2616,6 +2646,11 @@
 - **consumes:** `libs/utils/src/utils/recipe_check.py (spec`, `actions_at)`, `libs/utils/src/utils/recipe_forms.py (place_engine)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies`, `plot_entries`, `author_steps)`
 - **consumed_by:** `app/blueprint/helper_request.py`, `libs/blueprint_arch/tests/test_recipe_agent.py`, `app/tests/test_recipe_agent_instructions.py`, `assets/scripts/build_recipe_agent_instructions.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 7.1)`, `.claude/knowledge/decision_ledger.md (D-1138`, `D-1141`, `D-1150`, `D-1154)`
+
+## `libs/blueprint_arch/tests/test_draft_session_guide.py`
+- **Role:** `info`
+- **consumes:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
 
 ## `libs/connector/src/connector/__init__.py`
 - **Role:** `info`
@@ -3038,7 +3073,7 @@
 
 ## `libs/utils/src/utils/formula_check.py`
 - **Role:** `ref`
-- **provides:** `function:formula_problems`, `function:evaluate_formula`, `function:cast_problems`, `function:text_cast_message`, `function:exponent_columns`, `function:function_string_problems`, `function:smoother_formula_problems`, `constant:SMOOTHER_FUNCTIONS`, `function:denied_methods`, `function:member_refusal`, `function:refused_members`, `constant:REFUSED_BY_NAME`, `constant:REFUSED_BY_NAME_SUGGESTION`, `constant:RANDOM_REFUSAL`, `constant:REFUSED_DTYPES`, `constant:MODULE_FUNCTIONS`, `constant:MATH_FUNCTIONS`, `constant:PLOT_FUNCTION_MODULES`, `constant:PLOT_FUNCTION_NAMES`, `constant:PYTHON_MATH_FUNCTIONS`, `constant:MATH_CONSTANTS`, `constant:LOOSE_CHANGE_WHAT`, `constant:LOOSE_CHANGE_FIX`, `class:FormulaError`
+- **provides:** `function:formula_problems`, `function:evaluate_formula`, `function:cast_problems`, `function:text_cast_message`, `function:exponent_columns`, `function:function_string_problems`, `function:smoother_formula_problems`, `constant:SMOOTHER_FUNCTIONS`, `function:denied_methods`, `function:member_refusal`, `function:refused_members`, `constant:REFUSED_BY_NAME`, `constant:REFUSED_BY_NAME_SUGGESTION`, `constant:RANDOM_REFUSAL`, `constant:REFUSED_DTYPES`, `constant:MODULE_FUNCTIONS`, `constant:MATH_FUNCTIONS`, `constant:PLOT_FUNCTION_MODULES`, `constant:PLOT_FUNCTION_NAMES`, `constant:PYTHON_MATH_FUNCTIONS`, `constant:MATH_CONSTANTS`, `constant:LOOSE_CHANGE_WHAT`, `constant:LOOSE_CHANGE_FIX`, `class:FormulaError`, `function:parse_formula`
 - **consumed_by:** `libs/utils/tests/test_formula_check.py`, `libs/utils/tests/test_formula_element_field.py`, `libs/utils/tests/test_formula_refuses_object.py`, `libs/utils/tests/test_formula_reads_no_outside_data.py`, `libs/utils/tests/test_plot_text_check.py`, `libs/utils/tests/test_stat_function_names.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/recipe_check.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/geoms/core.py`, `libs/transformer/src/transformer/actions/polars_calls.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 15; check ST06)`
 
@@ -3151,7 +3186,7 @@
 ## `libs/utils/src/utils/old_words.py`
 - **Role:** `ref`
 - **provides:** `class:Finding`, `function:old_words`, `function:recipe_mark`, `function:place_of`
-- **consumes:** `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/component_names.py (is_family)`, `libs/utils/src/utils/word_spans.py`
+- **consumes:** `libs/utils/src/utils/formula_check.py (parse_formula)`, `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/component_names.py (is_family)`, `libs/utils/src/utils/word_spans.py`
 - **consumed_by:** `app/blueprint/used_lists.py`, `libs/utils/tests/test_old_words.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md`
 
