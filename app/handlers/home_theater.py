@@ -1603,7 +1603,7 @@ def define_server(input, output, session, *,
             home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             picture = _picture()
             if picture.spec is not None:
-                announce_drawing(session, f"plot_group_{_bid(p_id)}", picture.spec.get("ui_label"), rows_of(picture.figure))
+                announce_drawing(session, f"plot_group_{_bid(p_id)}", _pane_name(p_id, picture.spec.get("ui_label"), left=False), rows_of(picture.figure))
             return picture.figure
 
         @output(id=f"plot_facts_{_bid(p_id)}")
@@ -1695,7 +1695,7 @@ def define_server(input, output, session, *,
             home_mode.get()      # drawn again at every change of mode: the page forgot the last picture (`home_return.MODE_OUTPUTS`)
             picture = _original_picture()
             if picture.spec is not None:
-                announce_drawing(session, f"plot_group_{_bid(p_id)}_cmp_base", picture.spec.get("ui_label"), rows_of(picture.figure))
+                announce_drawing(session, f"plot_group_{_bid(p_id)}_cmp_base", _pane_name(p_id, picture.spec.get("ui_label"), left=True), rows_of(picture.figure))
             return picture.figure
 
         @output(id=f"plot_facts_{_bid(p_id)}_cmp_base")
@@ -1743,6 +1743,18 @@ def define_server(input, output, session, *,
     # Compare (Audit mode only, D-0147): a switch of the strip. Its value is kept here, so that a rebuild of the strip (a workspace switch)
     # or a stay in Exploration does not forget it. PROVISIONAL P-B7: the input is called `audit_compare`.
     _audit_compare = reactive.Value(False)
+
+    def _pane_name(p_id: str, name, *, left: bool):
+        """The figure's name in the drawing sign. In Compare both panes draw, so the sign says which, in the words the pane's own label carries. Read isolated: naming a
+        drawing must not draw it again. PROVISIONAL words."""
+        with reactive.isolate():
+            if not (_in_audit() and _audit_compare.get() and bootloader.is_enabled("comparison_mode_enabled")):
+                return name
+            if _trial_reaches(p_id):
+                word = ("Original" if _trial_left_original.get() else "Before this step") if left else "TRIAL"
+            else:
+                word = "Original" if left else "Audited"
+        return f"{name} ({word})"
 
     def _make_plot_cell_handler(p_id: str):
         _acc_id = f"plot_acc_{_bid(p_id)}"
