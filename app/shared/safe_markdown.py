@@ -1,14 +1,14 @@
 """
 @deps
-provides: function:plain_markdown, function:plain_markdown_html, function:external_links_new_tab
+provides: function:plain_markdown, function:plain_markdown_html, function:external_links_new_tab, function:without_relative_links
 consumes: shiny.ui.markdown, markdown_it, libs/utils/src/utils/word_spans.py
 consumed_by: app/src/render/pipeline_error_renderers.py, app/handlers/home_theater.py, app/handlers/gallery_handlers.py, app/shared/guide_page.py, app/modules/help_registry.py, app/tests/test_safe_markdown.py
 doc: .claude/design/home_guardrails.md (the guardrail on text shown in a page)
 @end_deps
 
 The one place that turns text into page markup. A text of a recipe, a data file, a gallery note or an error message is shown as plain
-formatted text: bold, lists, tables, links and code work; HTML written in the text is switched off and shown as text; a link whose
-scheme is not a web, mail or relative address does not become a link; a picture is never loaded: one named by a web address is
+formatted text: bold, lists, tables, links and code work; HTML written in the text is switched off and shown as text; a link is a link
+only when it is a web address (it opens in a new tab), a mail address or a place in the page, any other is shown as its text; a picture is never loaded: one named by a web address is
 shown as a link, any other shows its alt text. Every `ui.markdown` call of the app goes through this module
 (`app/tests/test_safe_markdown.py` walks the source and fails on a direct call elsewhere).
 """
@@ -199,12 +199,18 @@ def _make_renderer() -> Callable[..., str]:
     return lambda text, mark=None: parser.render(text, {"mark": mark})
 
 
-_RENDER = _make_renderer()
+_MARKUP = _make_renderer()
+
+
+def _render(source: str, mark: Optional[Tuple[int, str]]) -> str:
+    """The markup of a text with the rule for its links: what every formatted text of the app is drawn with."""
+    return without_relative_links(external_links_new_tab(_MARKUP(source, mark)))
+
 
 
 def plain_markdown(text: str, *, mark: Optional[Tuple[int, str]] = None) -> ui.HTML:
     """Markdown to page markup with raw HTML switched off (the only call of `ui.markdown` in the app). `mark`: (line, word), see `_mark_line`."""
-    return ui.markdown(str(text), render_func=lambda source: _RENDER(source, mark))
+    return ui.markdown(str(text), render_func=lambda source: _render(source, mark))
 
 
 def plain_markdown_html(text: str, *, mark: Optional[Tuple[int, str]] = None) -> str:
@@ -212,6 +218,9 @@ def plain_markdown_html(text: str, *, mark: Optional[Tuple[int, str]] = None) ->
     return str(plain_markdown(text, mark=mark))
 
 
+_ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+_HAS_HREF = re.compile(r"\bhref\s*=", re.IGNORECASE)
+_KEPT_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:(?:https?:)?//|#|mailto:)""", re.IGNORECASE)
 _A_OPEN = re.compile(r"<a\b([^>]*)>", re.IGNORECASE)
 _HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:https?:)?//""", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
 
@@ -231,3 +240,9 @@ def external_links_new_tab(html: str) -> str:
         return f'<a{attrs} target="_blank" rel="noopener noreferrer">'
 
     return _A_OPEN.sub(_fix, html)
+
+
+def without_relative_links(html: str) -> str:
+    """A link that is not a web address, a mail address or a place in the page leads nowhere in the app (a text is shown in a page, it is not a folder of files), and a click would leave the page:
+    it is shown as its text, with no link."""
+    return _ANCHOR.sub(lambda m: m.group(0) if not _HAS_HREF.search(m.group(1)) or _KEPT_HREF.search(m.group(1)) else m.group(2), html)

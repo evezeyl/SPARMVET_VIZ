@@ -15,7 +15,7 @@ def _long(unit: str) -> str:
 
 
 def test_a_bare_address_is_a_link_in_an_ordinary_paragraph():
-    assert '<a href="https://example.org/page">' in safe_markdown.plain_markdown_html(BARE)
+    assert '<a href="https://example.org/page" ' in safe_markdown.plain_markdown_html(BARE)
 
 
 def test_a_long_paragraph_is_drawn_without_the_search_for_bare_addresses_and_written_links_stay_links():
@@ -27,7 +27,7 @@ def test_a_long_paragraph_is_drawn_without_the_search_for_bare_addresses_and_wri
 
 def test_a_short_paragraph_beside_a_long_one_is_searched():
     html = safe_markdown.plain_markdown_html(_long("word ") + "\n\n" + BARE)
-    assert '<a href="https://example.org/page">' in html
+    assert '<a href="https://example.org/page" ' in html
 
 
 def test_the_search_is_not_run_on_a_long_paragraph(monkeypatch):

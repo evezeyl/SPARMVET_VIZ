@@ -71,8 +71,11 @@ def test_a_block_of_html_is_shown_as_text():
 
 def test_formatting_still_works():
     out = plain_markdown_html("**bold** and `code`\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nSee https://example.org/x\n\n~~old~~\n")
-    for needle in ("<strong>bold</strong>", "<code>code</code>", "<li>one</li>", "<table>", "<td>1</td>", '<a href="https://example.org/x">', "<s>old</s>"):
+    for needle in ("<strong>bold</strong>", "<code>code</code>", "<li>one</li>", "<table>", "<td>1</td>", f'<a href="https://example.org/x"{NEW_TAB}>', "<s>old</s>"):
         assert needle in out, needle
+
+
+NEW_TAB = ' target="_blank" rel="noopener noreferrer"'       # every web link of a formatted text
 
 
 @pytest.mark.parametrize("target", ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "vbscript:x", "data:text/html;base64,AAAA", "file:///etc/passwd"])
@@ -81,9 +84,15 @@ def test_a_link_with_a_script_scheme_does_not_become_a_link(target):
     assert "<a " not in out and "<img" not in out and "href=" not in out and "src=" not in out
 
 
-def test_web_mail_and_relative_links_stay_links():
-    out = plain_markdown_html("[a](https://example.org) [b](mailto:x@example.org) [c](#part) [d](docs/x.md)")
-    assert out.count("<a href=") == 4
+def test_web_mail_and_in_page_links_stay_links_and_a_web_link_opens_in_a_new_tab():
+    out = plain_markdown_html("[a](https://example.org) [b](mailto:x@example.org) [c](#part)")
+    assert out.count("<a href=") == 3 and out.count('target="_blank"') == 1
+
+
+@pytest.mark.parametrize("target", ["docs/x.md", "https:example.org", "https:/example.org", "ftp://example.org/f", "/?x", "?x"])
+def test_a_link_that_would_leave_the_page_is_shown_as_its_text(target):
+    for out in (plain_markdown_html(f"see [words]({target})."), str(plain_markdown(f"see [words]({target})."))):
+        assert "<a " not in out and "href" not in out and "see words." in out
 
 
 def test_the_marker_is_shown_as_text_in_every_error_renderer():
@@ -117,12 +126,12 @@ def test_plain_markdown_returns_markup_for_the_page():
 def test_a_picture_named_by_a_web_address_is_a_link_not_an_image(address):
     out = plain_markdown_html(f"![the plot]({address})")
     assert "<img" not in out and "src=" not in out
-    assert f'<a href="{address}">the plot</a>' in out
+    assert f'<a href="{address}"{NEW_TAB}>the plot</a>' in out
 
 
 def test_a_picture_with_no_alt_text_shows_its_address_as_the_link_text():
     out = plain_markdown_html("![](https://example.org/p.png)")
-    assert '<a href="https://example.org/p.png">https://example.org/p.png</a>' in out and "<img" not in out
+    assert f'<a href="https://example.org/p.png"{NEW_TAB}>https://example.org/p.png</a>' in out and "<img" not in out
 
 
 def test_a_picture_with_a_title_keeps_the_title_on_the_link():
@@ -132,7 +141,7 @@ def test_a_picture_with_a_title_keeps_the_title_on_the_link():
 
 def test_a_reference_style_picture_is_a_link():
     out = plain_markdown_html("![alt][1]\n\n[1]: https://example.org/p.png\n")
-    assert "<img" not in out and '<a href="https://example.org/p.png">alt</a>' in out
+    assert "<img" not in out and f'<a href="https://example.org/p.png"{NEW_TAB}>alt</a>' in out
 
 
 def test_a_picture_inside_a_link_gives_one_link_to_the_outer_address():
@@ -143,7 +152,7 @@ def test_a_picture_inside_a_link_gives_one_link_to_the_outer_address():
 
 def test_a_picture_in_a_table_cell_is_a_link():
     out = plain_markdown_html("| h |\n|---|\n| ![c](https://example.org/p.png) |\n")
-    assert "<td><a href=\"https://example.org/p.png\">c</a></td>" in out and "<img" not in out
+    assert f'<td><a href="https://example.org/p.png"{NEW_TAB}>c</a></td>' in out and "<img" not in out
 
 
 def test_a_picture_in_code_stays_code():
