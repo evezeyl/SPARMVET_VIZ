@@ -12,10 +12,13 @@ layers:
   params:
     color: '#b0b0b0'
     size: 0.3
+# A cell with no reported result has an empty number on purpose (the tile layer draws the empty cell).
+# na_rm says so: no line under the figure counts these cells as rows that are not drawn.
 - name: plotnine_geom_text
   params:
     color: white
     size: 7
+    na_rm: true
 - name: plotnine_scale_fill_gradient
   params:
     low: '#4292c6'
