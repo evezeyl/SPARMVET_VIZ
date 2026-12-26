@@ -161,6 +161,11 @@ def blueprint_ui(helper=None):
     )
 
 
+def plot_note_ui(drawn: Drawn):
+    """What stands under the drawn plot: the sentences about the figure, then what the drawing warns about."""
+    return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)))
+
+
 @module.server
 def blueprint_server(input, output, session, settings: BlueprintSettings):
     store = DraftStore(settings.folder, data_folders=settings.data_folders)
@@ -1089,7 +1094,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div("Choose a plot, or a named T3, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
         if isinstance(drawn, PreviewFailed):
             return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
-        return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)))
+        return plot_note_ui(drawn)
 
     @reactive.effect
     @reactive.event(input.show_recipe)

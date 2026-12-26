@@ -12,7 +12,9 @@ import io
 import zipfile
 
 import matplotlib
+import matplotlib.pyplot
 import pytest
+from plotnine import theme
 
 matplotlib.use("Agg")
 
@@ -79,7 +81,7 @@ def test_the_sentence_stands_below_the_drawing_and_leaves_the_plot_it_came_from(
     plot = VizFactory().render(pl.DataFrame({"x": []}, schema={"x": pl.Float64}).lazy(), recipe, "p")
     with_line = with_sentence_below(plot, f"{NO_ROW_SENTENCE} " * 3, 4)
     assert plot.labels.caption is None
-    assert with_line.labels.caption.count("\n") >= 2 and max(map(len, with_line.labels.caption.splitlines())) <= 52
+    assert with_line.labels.caption.count("\n") >= 2
     buffer = io.StringIO()
     with_line.save(buffer, format="svg", verbose=False, width=4, height=4)
     assert "nothing to draw" in _texts(buffer.getvalue()).replace("  ", " ")
@@ -98,3 +100,17 @@ def test_after_an_audit_step_took_every_row_the_picture_names_it_by_column_and_t
     assert "After the audit step \"" not in words and "9" not in words.split("nothing to draw")[1], words
     report = " ".join(z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode().split()).replace("\\", "")
     assert 'After the audit step "' in report and "no row is left" in report
+
+
+@pytest.mark.parametrize("width", [2, 4, 8])
+def test_a_long_name_in_capitals_stays_inside_a_narrow_picture(width):
+    name = "PREDICTED_PHENOTYPE_OF_THE_RESISTANCE_GENE_IN_THE_SAMPLE"
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "x"}, "layers": [{"name": "plotnine_geom_point"}, {"name": "plotnine_labs", "params": {"caption": "The caption of the recipe " * 4}}]}}}
+    plot = VizFactory().render(pl.DataFrame({"x": []}, schema={"x": pl.Float64}).lazy(), recipe, "p")
+    with_line = with_sentence_below(plot, f"{NO_ROW_SENTENCE} After an audit step on the column {name} at T1: {name}, no row is left.", width)
+    figure = (with_line + theme(figure_size=(width, 4))).draw()
+    renderer = figure.canvas.get_renderer()
+    right = max(text.get_window_extent(renderer).x1 for text in figure.texts)
+    assert right <= figure.bbox.width, (right, figure.bbox.width)
+    assert name in with_line.labels.caption.replace("\n", "")
+    matplotlib.pyplot.close(figure)

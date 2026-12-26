@@ -394,14 +394,48 @@ class CheckedPlot(GuardedPlot):
         super()._build()
 
 
+_CAPTION_SIZE = 9   # points
+
+
+def _wrapped(text: str, points: float) -> str:
+    """`text` broken into lines that are no wider than `points` at the size of the caption, measured as matplotlib writes it. A word wider than a line is cut."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    measure, font = TextToPath(), FontProperties(size=_CAPTION_SIZE)
+
+    def fits(line: str) -> bool:
+        return measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points
+
+    lines: list = []
+    for written in text.split("\n"):
+        line = ""
+        for word in written.split(" "):
+            joined = f"{line} {word}" if line else word
+            if fits(joined):
+                line = joined
+                continue
+            if line:
+                lines.append(line)
+            line = word
+            while len(line) > 1 and not fits(line):
+                cut = next(n for n in range(len(line) - 1, 0, -1) if fits(line[:n]) or n == 1)
+                lines.append(line[:cut])
+                line = line[cut:]
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def with_sentence_below(plot, sentence: str, width_inches: float):
     """A copy of `plot` with `sentence` under the drawing, after the caption of the recipe, wrapped to the width of the picture.
 
-    For a picture that leaves the app: it is used alone, so what the screen says beside the figure is written in it. PROVISIONAL place."""
-    wrapped = textwrap.fill(sentence, max(30, int(width_inches * 13)))   # about 13 characters of 9 pt text to the inch
-    caption = "\n".join(text for text in (plot.labels.caption, wrapped) if text)
+    For a picture that leaves the app: it is used alone, so what the screen says beside the figure is written in it. The caption then starts at the left edge of the
+    picture, not of the panel, so that its width is known before the drawing. PROVISIONAL place."""
+    caption = "\n".join(text for text in (plot.labels.caption, sentence) if text)
+    # a tenth of the width is left free: the margin of the picture, and a font of the recipe's theme that is wider than the one measured
+    wrapped = _wrapped(caption, width_inches * 72 * 0.9)
     # the theme of the recipe may hide the caption (theme_void with a blank element): the sentence must stand
-    return plot + labs(caption=caption) + theme(plot_caption=element_text(size=9, ha="left"))
+    return plot + labs(caption=wrapped) + theme(plot_caption=element_text(size=_CAPTION_SIZE, ha="left"), plot_caption_position="plot")
 
 
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:
