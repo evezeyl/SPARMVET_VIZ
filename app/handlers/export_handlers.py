@@ -44,6 +44,7 @@ from app.modules.export_fault import ZipMemberCollision, export_fault_text
 from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
+from app.modules.no_row_reason import why_no_row
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
@@ -60,6 +61,7 @@ from app.modules.export_fields_store import (
 )
 from app.modules.plot_issue_reporter import plot_warning_text
 from viz_factory.checked_plot import plot_warnings
+from viz_factory.errors import NoRowToDraw
 from app.modules.export_refusal import export_refusal
 from app.modules.import_switch import import_allowed
 from app.modules import recipe_guide_view
@@ -1213,7 +1215,7 @@ def define_export_server(input, output, session, *,
         # A copy that cannot be made or run blocks the export with the reason (never a bundle that differs from its figures).
         _audit_graph = None
         _audit_recipe: dict = {}
-        _audit_loaded = _audit_keys = _audit_dir = None
+        _audit_loaded = _audit_keys = _audit_dir = _plans = None
         _audit_failure: list = []
         if _place_nodes_all:
             try:
@@ -1471,6 +1473,9 @@ def define_export_server(input, output, session, *,
                             qmd_plot_bytes[p_id] = raw
 
                     except Exception as e:
+                        if isinstance(e, NoRowToDraw) and p_id in audited_plots:      # the same sentence as at the figure in HOME
+                            e = e.because(why_no_row(orchestrator, data_analysis_recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id,
+                                                     _place_nodes_all, _plans))
                         # Write error stub so bundle is still complete. ADR-094/
                         # PIPELINE-ERROR-WIRE-2: include the library's real fix text when
                         # the exception carries one (errors.py pipeline_error= kwarg) --

@@ -171,11 +171,11 @@ def test_asof_the_second_table_unsorted_without_by_fails_and_names_the_ingredien
 
 
 def test_asof_unsorted_within_a_group_is_refused_because_polars_returns_a_wrong_result_without_a_word():
-    """The reason for the own check: Polars cannot check within groups and gives a wrong match for the row t=1."""
+    """The reason for the own check: Polars cannot check within groups, and what it then matches is wrong or right by the number of threads, with no word.
+
+    What Polars itself returns there is not asserted: it is not the app's and it changes with the threads."""
     unsorted = pl.DataFrame({"t": [5, 1], "g": ["a", "a"], "x": [1, 2]})
     right = pl.DataFrame({"t": [2, 6], "g": ["a", "a"], "v": [20, 60]})
-    wrong = polars_asof(unsorted, right, strategy="backward", by=["g"])
-    assert wrong["v"].to_list() == [20, 20], "Polars matched t=1 with the row at t=2, which lies after it: a wrong result"
     with pytest.raises(TransformationError, match=r"not sorted ascending within each group of \['g'\]"):
         asof(unsorted, right, by=["g"])
 
