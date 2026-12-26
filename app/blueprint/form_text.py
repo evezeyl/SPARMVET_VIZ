@@ -11,18 +11,21 @@ For a changed control, the texts below can say every value:
 
 # @deps
 # provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text, function:coerce_param, function:param_value
-# consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain)
+# consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain), libs/utils/src/utils/step_values.py (float_text)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/form_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_round_trip.py
 # @end_deps
 """
 from __future__ import annotations
 
+import datetime
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from utils.plan_book import is_pattern
 import yaml
+from utils.step_values import float_text
 from utils.strict_yaml import dump_plain, load_no_shortcuts
 
 EMPTY_TOKEN = "(empty cell)"              # words PROVISIONAL
@@ -52,6 +55,33 @@ def _needs_quotes(text: str) -> bool:
 
 def format_text(value: str) -> str:
     return json.dumps(value, ensure_ascii=False) if _needs_quotes(value) else value
+
+
+def literal_of(text: str) -> Any:
+    """The number, true or false, date or date and time that a text reads as, written in its plain form; None for any other text. `007`, `1.50` and `yes` stay text."""
+    if text in ("true", "false"):
+        return text == "true"
+    for read, write in ((int, str), (float, repr), (datetime.date.fromisoformat, str), (datetime.datetime.fromisoformat, str)):
+        try:
+            value = read(text)
+        except ValueError:
+            continue
+        if isinstance(value, float) and not math.isfinite(value):
+            continue
+        if write(value) == text or (isinstance(value, float) and float_text(value) == text):
+            return value
+    return None
+
+
+def _quoted_literal(text: str) -> Optional[str]:
+    """The text inside quotation marks when that text alone would be read as a number, true or false or a date (the marks say: keep it text); None otherwise."""
+    if len(text) < 2 or text[0] != '"' or text[-1] != '"':
+        return None
+    try:
+        inside = json.loads(text)
+    except ValueError:
+        return None
+    return inside if isinstance(inside, str) and literal_of(inside) is not None else None
 
 
 def parse_text(text: str) -> str:
@@ -190,6 +220,12 @@ def param_control(widget: str, multi: bool, value: Any, options: Sequence[Any] =
             return Control("selectize", chosen[0] if chosen else "", "choice", {"": NOT_SET} | labels, typed=True)
     if value is None:
         return Control("text", "", "param")
+    if widget == "column_or_literal":       # a value of a step: without quotation marks a number is a number, with them it is a text (item 660)
+        if isinstance(value, str) and literal_of(value) is not None:
+            return _text(json.dumps(value), "param")
+        plain = str(value).lower() if isinstance(value, bool) else str(value)
+        if isinstance(value, (bool, int, float, datetime.date)) and literal_of(plain) is not None:
+            return _text(plain, "param")
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
     if widget == "number":
         other_type = not number and not isinstance(value, list)          # a number written as text stays text
@@ -267,6 +303,13 @@ def coerce_param(widget: str, multi: bool, text: Any) -> Any:
             return load_no_shortcuts(text)
         except yaml.YAMLError:
             return text
+    if widget == "column_or_literal":
+        stripped = text.strip()
+        quoted, plain = _quoted_literal(stripped), literal_of(stripped)
+        if quoted is not None:
+            return quoted
+        if plain is not None:
+            return plain
     if widget in ("string", "expression", "color", "column_or_literal"):
         exact = parse_text(text)
         return exact if exact != text else text.strip()                 # a quoted text keeps the spaces inside its quotes

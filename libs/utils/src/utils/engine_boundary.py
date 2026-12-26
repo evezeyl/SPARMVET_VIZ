@@ -129,6 +129,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     # -- mixed: engine knowledge inside code that should be neutral or that belongs to the app --------------------------------------
     (_U + "field_suggest.py", _P, MIXED, "suggests the input fields of a table from a sample of its file: Polars dtype names and a Polars read"),
     (_U + "filter_values.py", _P, MIXED, "builds Polars conditions for filters; the HOME table, the plot and the recipe action share it"),
+    (_U + "step_values.py", _P, MIXED, "the dtypes a written value of a step is judged against"),
     (_U + "formula_check.py", _P, MIXED, "checks recipe formulas against the Polars expression grammar"),
     (_U + "missing_values.py", _P, MIXED, "the Polars rules for missing and not-a-number values in filters"),
     (_U + "polars_types.py", _P, MIXED, "the Polars dtype names a text file can hold, read from the installed Polars"),

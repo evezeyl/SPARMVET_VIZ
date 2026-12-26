@@ -35,6 +35,7 @@ from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, YEAR_NOT_WR
 from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
+from utils.step_values import column_value_problems, formula_text_problems
 from utils.ui_schema import step_problems
 
 # @deps
@@ -56,6 +57,7 @@ OVERRIDE = {("polars_sort", "descending"): {"widget": "any", "label": "Descendin
             # numbers Polars defaults to None: without a widget here the form would write a typed 2 as the text "2"
             **{key: {"widget": "number"} for key in (("polars_sample", "n"), ("polars_sample", "fraction"), ("polars_sample", "seed"), ("polars_fill_null", "limit"),
                                                     ("polars_str_splitn", "n"))},
+            ("polars_str_replace_all", "value"): {"widget": "string"},
             **{("polars_list_slice", name): {"widget": "number", "or_column": True} for name in ("offset", "length")}}
 
 # Parameters whose absence would hide a choice that changes the result: required although Polars defaults them (DEC34).
@@ -466,6 +468,17 @@ def _refuse_dates_from_text(lf: pl.LazyFrame, columns, dtype) -> None:
             raise TransformationError(f"step polars_cast: {what}", tip=fix)
 
 
+def refuse_values(step: str, lf: pl.LazyFrame, spec: dict) -> None:
+    """A formula written as text, or a value of another type than the column, would change the table without a word: refused before the call (item 660)."""
+    problems = formula_text_problems({**spec, "action": step})
+    if not problems:
+        schema = lf.collect_schema()
+        problems = column_value_problems({**spec, "action": step}, dict(schema), schema.names())
+    if problems:
+        _param, what, fix = problems[0]
+        raise TransformationError(f"step {step}: {what}", tip=fix)
+
+
 def _expr(action, path, description, example, rules=None):
     *owner, method = path
 
@@ -474,6 +487,7 @@ def _expr(action, path, description, example, rules=None):
         if "dtype" in kwargs:
             kwargs["dtype"] = _dtype(kwargs["dtype"])
         columns = spec["columns"]
+        refuse_values(action, lf, spec)
         if action == "polars_cast":
             if "strict" in spec and spec["strict"] is not True:
                 raise TransformationError(f"step polars_cast: strict is not true: {LOOSE_CHANGE_WHAT}", tip=f"Suggestion: {LOOSE_CHANGE_FIX}")
@@ -498,16 +512,16 @@ def _expr(action, path, description, example, rules=None):
 
 _expr("polars_cast", ["Expr", "cast"], "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.",
       "- action: polars_cast\n  columns: [year]\n  dtype: Int64")
-_expr("polars_fill_null", ["Expr", "fill_null"], "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both.",
+_expr("polars_fill_null", ["Expr", "fill_null"], "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both. Before the call, a `value` that is a formula written as text, or that is not of the type of the column, is refused.",
       "- action: polars_fill_null\n  columns: [country]\n  value: Unknown", rules=[{"one_of": ["value", "strategy"]}])
-_expr("polars_fill_nan", ["Expr", "fill_nan"], "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan).",
+_expr("polars_fill_nan", ["Expr", "fill_nan"], "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan). Before the call, a `value` that is a formula written as text, or that is not of the type of the column, is refused.",
       "- action: polars_fill_nan\n  columns: [identity]\n  value: 0.0")
-_expr("polars_shift", ["Expr", "shift"], "Shift the values down by `n` rows (Polars Expr.shift).", "- action: polars_shift\n  columns: [count]\n  n: 1")
+_expr("polars_shift", ["Expr", "shift"], "Shift the values down by `n` rows (Polars Expr.shift). Before the call, a `fill_value` that is a formula written as text, or that is not of the type of the column, is refused.", "- action: polars_shift\n  columns: [count]\n  n: 1")
 _expr("polars_cum_sum", ["Expr", "cum_sum"], "Running sum (Polars Expr.cum_sum). The sum of an Int32 or UInt32 column wraps around above about 2 thousand million (4 for UInt32) with no error: cast to Int64 first.", "- action: polars_cum_sum\n  columns: [count]\n  reverse: false")
 _expr("polars_cum_count", ["Expr", "cum_count"], "Running count of non-null values (Polars Expr.cum_count).", "- action: polars_cum_count\n  columns: [count]\n  reverse: false")
 _expr("polars_interpolate", ["Expr", "interpolate"], "Fill nulls between values by interpolation (Polars Expr.interpolate).", "- action: polars_interpolate\n  columns: [reading]\n  method: linear")
 _expr("polars_round", ["Expr", "round"], "Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step. A number exactly halfway goes to the even one (2.5 to 2).", "- action: polars_round\n  columns: [identity]\n  decimals: 1")
-_expr("polars_str_replace_all", ["Expr", "str", "replace_all"], "Replace every match of a pattern in a text column (Polars str.replace_all).",
+_expr("polars_str_replace_all", ["Expr", "str", "replace_all"], "Replace every match of a pattern in a text column (Polars str.replace_all). Before the call, a `pattern` or `value` that is a formula written as text is refused.",
       "- action: polars_str_replace_all\n  columns: [name]\n  pattern: '_'\n  value: '-'\n  literal: true")
 _expr("polars_str_extract", ["Expr", "str", "extract"], "Extract a group of a regular expression (Polars str.extract).",
       "- action: polars_str_extract\n  columns: [name]\n  pattern: '(\\d+)'\n  group_index: 1")

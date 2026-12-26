@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/home_theater.py (the inputs home_mode, data_view, source_table, audit_compare), app/src/www/lineage_view.js (the chosen places and their Show buttons)
-# consumed_by: the browser tests that open a left panel (open_left_panel, open_export_panel), app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py
+# consumed_by: the browser tests that open a left panel (open_left_panel, open_export_panel), app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py, app/tests/test_browser_view_notices.py
 # @end_deps
 
 The mode switch (`home_mode`: "exploration" or "audit", only with the audit on) and the data choice (`data_view`: "SRC", "T1", "T2",
@@ -295,8 +295,7 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
         button = page.locator("button[id^='place_add_']").first
         expect(button).to_be_enabled(timeout=15_000)
         clicked_id = button.get_attribute("id")
-        # the line of an earlier click goes first, so that the line read below is the line of THIS click
-        page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")
+        close_added_lines(page)      # the line of an earlier click goes first, so that the line read below is the line of THIS click
         button.click()
         written += 1
         # The line stays 8 s (trial_handlers.py, `duration=8`) and the page can compute longer than that after an add: the line is read BEFORE waiting for the quiet page.
@@ -314,6 +313,20 @@ def add_to_pipeline(page: Page, reason: str, expected_places: int | None = None)
     if expected_places is not None:
         assert written == expected_places, f"the step was written at {written} places, expected {expected_places}"
     expect(panel).to_have_count(0, timeout=15_000)
+    refuse_error_notices(page)
+
+
+def refuse_error_notices(page: Page) -> None:
+    """Fail when an error notice stands on the page: a helper must never close one, or let it pass, unseen."""
+    errors = page.locator("#shiny-notification-panel .shiny-notification-error").all_inner_texts()
+    assert not errors, f"An error notice stands on the page: {errors}"
+
+
+def close_added_lines(page: Page) -> None:
+    """Close the "Step added" lines, and no other notice; fails when an error notice stands on the page."""
+    refuse_error_notices(page)
+    page.evaluate("(words) => document.querySelectorAll('#shiny-notification-panel .shiny-notification').forEach(n => {"
+                  " if (n.innerText.includes(words)) n.querySelector('.shiny-notification-close').click(); })", ADD_NOTICE)
 
 
 def try_staged(page: Page) -> None:

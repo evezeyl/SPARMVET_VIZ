@@ -170,10 +170,7 @@ def test_the_check_refuses_the_removed_component_and_says_what_to_write():
 
 # -- the recipes that ship ----------------------------------------------------------------------------------------------
 # (file, code, words of the advice, why it stays). The test fails when a hit is new and when a hit listed here is gone.
-KNOWN_IN_SHIPPED = [
-    ("testing/recipes/cgmlst_hamming.yaml", "PS11", "'Isolates with missing alleles'",
-     "a second plotnine_labs writes the title again; the recipe is corrected in another task"),
-]
+KNOWN_IN_SHIPPED = []
 
 
 def test_the_shipped_recipes_have_no_advice_about_settings_but_the_known_ones():

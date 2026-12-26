@@ -1,0 +1,71 @@
+sample_id	Gene	CGE Predicted Phenotype
+32557144	sul1	Trimethoprim
+32557144	dfrA17	Hydrogen peroxide
+97991777	sul1	Sulfamethoxazole
+80700308	sul2	Spectinomycin, Streptomycin
+51573804	blaTEM-1C	Doxycycline, Tetracycline
+51573804	qacE	Doxycycline, Tetracycline
+35115511	aadA5	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+84937100	blaTEM-1C	Spectinomycin, Streptomycin
+10668076	blaTEM-1C	Gentamicin
+13139213	qacE	Trimethoprim
+50677095	dfrA17	Hydrogen peroxide
+82707226	dfrA17	Sulfamethoxazole
+82707226	aac(3)-VIa	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+82707226	aac(3)-VIa	Gentamicin
+93593215	aadA5	Doxycycline, Tetracycline
+20545497	aph(3'')-Ib	Spectinomycin, Streptomycin
+20545497	blaTEM-1B	Hydrogen peroxide
+29208527	blaTEM-1B	Sulfamethoxazole
+29208527	qacE	Hydrogen peroxide
+71729785	qacE	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+71729785	sul1	Streptomycin
+79062032	tet(A)	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+66108847	aac(3)-VIa	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+58753373	sul2	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+58753373	aac(3)-VIa	Streptomycin
+66678807	dfrA17	Sulfamethoxazole
+66678807	blaTEM-1C	Spectinomycin, Streptomycin
+93342950	sul2	Doxycycline, Tetracycline
+93342950	aph(6)-Id	Sulfamethoxazole
+93342950	qacE	Streptomycin
+70113871	sul2	Hydrogen peroxide
+70113871	aac(3)-VIa	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+70113871	aadA5	Trimethoprim
+70113871	sitABCD	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+70113871	sitABCD	Sulfamethoxazole
+40165219	tet(A)	Streptomycin
+76406824	sitABCD	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+16632098	tet(A)	Streptomycin
+16632098	dfrA17	Hydrogen peroxide
+16632098	blaTEM-1B	Hydrogen peroxide
+16632098	aac(3)-VIa	Sulfamethoxazole
+16632098	blaTEM-1B	Gentamicin
+16632098	aadA5	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+16632098	blaTEM-1B	Doxycycline, Tetracycline
+16632098	aph(3'')-Ib	Trimethoprim
+43436587	sitABCD	Spectinomycin, Streptomycin
+36428015	sul1	Doxycycline, Tetracycline
+99275906	aph(6)-Id	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+99275906	aac(3)-VIa	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+99275906	sul1	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+49994085	sul1	Hydrogen peroxide
+87128979	ant(3'')-Ia	Trimethoprim
+87128979	blaTEM-1B	Gentamicin
+87128979	blaTEM-1B	Streptomycin
+87128979	blaTEM-1B	Gentamicin
+11843673	qacE	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride
+11843673	aadA5	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+36314917	qacE	Trimethoprim
+36314917	sitABCD	Doxycycline, Tetracycline
+73933383	tet(A)	Sulfamethoxazole
+52364446	aph(3'')-Ib	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+52364446	sitABCD	Gentamicin
+12244317	sul1	Hydrogen peroxide
+12244317	sul1	Spectinomycin, Streptomycin
+63661633	tet(A)	Spectinomycin, Streptomycin
+61096143	tet(A)	Sulfamethoxazole
+59677542	aadA5	Spectinomycin, Streptomycin
+83352530	ant(3'')-Ia	Gentamicin
+25542390	blaTEM-1B	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin
+25542390	aph(6)-Id	Doxycycline, Tetracycline

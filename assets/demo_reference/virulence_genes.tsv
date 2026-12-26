@@ -1,0 +1,49 @@
+gene	our_text	on_recipe_list
+air	surface protein for attachment	no
+astA	small heat stable toxin	yes
+capU	sugar transferring enzyme	no
+cba	colicin of type B	no
+cea	colicin of type E1	no
+celb	colicin of type E2	no
+chuA	takes up haem iron	no
+cia	colicin of type Ia	no
+cib	colicin of type Ib	no
+clbB	helps make the toxin colibactin	no
+cma	bacteriocin against related bacteria	no
+cvaC	small antibacterial peptide	yes
+eilA	regulator of gene activity	no
+etsC	outer part of a secretion system	no
+fyuA	receptor for yersiniabactin	no
+gad	enzyme that helps the cell survive acid	no
+hlyE	pore forming haemolysin	no
+hlyF	protein linked to membrane vesicles	yes
+hra	surface protein that clumps red cells	no
+ibeA	helps the cell invade brain cells	no
+iha	helps the cell attach to tissue	no
+ireA	receptor for iron siderophores	no
+iroN	takes up iron through a siderophore	yes
+irp2	makes the siderophore yersiniabactin	yes
+iss	helps the cell resist serum	yes
+iucC	makes the siderophore aerobactin	yes
+iutA	receptor for aerobactin	yes
+kpsE	exports the capsule	no
+kpsMII	transport of a group 2 capsule	no
+kpsMII_K1	transport of the K1 capsule	no
+lpfA	subunit of long fimbriae	no
+mcbA	microcin of the B17 type	no
+mchB	microcin of the H47 type	no
+mchC	helps make microcin H47	no
+mchF	exports a small bacteriocin	no
+mcmA	microcin of the M type	no
+neuC	enzyme of the K1 capsule	no
+ompT	protease on the outer membrane	yes
+papA_F11	main subunit of the F11 fimbria	no
+papC	builds P fimbriae	yes
+pic	secreted protease that cuts mucus	no
+sitA	part of an iron and manganese transporter	no
+terC	helps against tellurium	no
+traT	surface protein that protects against complement	no
+tsh	large secreted protein that sticks to red cells	yes
+usp	protein with a toxin like action	no
+vat	secreted toxin that forms vacuoles	no
+yfcV	subunit of a fimbria	no
