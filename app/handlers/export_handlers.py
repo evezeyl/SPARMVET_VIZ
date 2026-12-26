@@ -553,7 +553,8 @@ _NO_FIGURES_REMEDY = (
 def failed_plot_stub(exc: Exception) -> str:
     """The text of `plots/<id>_ERROR.txt`: the message once. The one error form (VIZ-STANDARD-1) already holds the fix, so the
     fix line is added only for an error whose message does not say it."""
-    stub = f"Plot render failed:\n{exc}"
+    first = "No figure was drawn for this plot:" if isinstance(exc, NoRowToDraw) else "Plot render failed:"      # an empty table is no failure; PROVISIONAL words
+    stub = f"{first}\n{exc}"
     pipeline_error = getattr(exc, "pipeline_error", None)
     if pipeline_error is not None and pipeline_error.fix and pipeline_error.fix not in str(exc):
         stub += f"\n\n{fix_label(pipeline_error.fix, pipeline_error.who)}"

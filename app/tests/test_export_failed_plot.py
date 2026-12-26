@@ -10,6 +10,7 @@ import polars as pl
 matplotlib.use("Agg")
 
 from app.handlers.export_handlers import failed_plot_stub, plot_report_lines
+from viz_factory.errors import NO_ROW_SENTENCE, NoRowToDraw
 from utils.errors import IngestionError
 from utils.pipeline_error import PipelineError
 from viz_factory.viz_factory import VizFactory
@@ -44,6 +45,11 @@ def test_an_error_whose_message_does_not_hold_the_fix_still_gets_the_fix_line():
 
 def test_an_error_without_a_record_is_the_message_only():
     assert failed_plot_stub(ValueError("boom")) == "Plot render failed:\nboom"
+
+
+def test_the_stub_of_an_empty_table_does_not_call_it_a_failure():
+    stub = failed_plot_stub(NoRowToDraw("p", "After the audit step S, no row is left."))
+    assert stub == f"No figure was drawn for this plot:\n{NO_ROW_SENTENCE} After the audit step S, no row is left."
 
 
 def test_a_drawn_plot_is_linked_in_the_report():
