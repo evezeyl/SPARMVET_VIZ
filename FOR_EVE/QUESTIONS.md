@@ -1648,3 +1648,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **643 (2026-12-26) The word for what is counted in the right panel.** Her answer: A, the panel and the notes about removed ones use the word the recipe gives (section `entity`), and "entities" when the recipe gives none. READING, flagged: the same holds wherever the app says "sample" for this, and a shipped recipe whose things are samples gets the section.
 
 **644 (2026-12-26) Line 64 of CLAUDE.md, the archive of old wording (question 114).** Her answer: A, yes to the new line as written, and it is reviewed again when the cleaning steps are done. The line is edited once the folder is gone from `dev`.
+
+**645 (2026-12-26) Where the explanation of a column made by a step is written (question 105, part 1).** Her answer: A, on the step that makes it.
