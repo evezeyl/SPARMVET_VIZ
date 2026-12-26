@@ -1509,7 +1509,7 @@ def define_server(input, output, session, *,
                 if top_plot is not None:
                     spec = top_plot
             if spec is None:
-                return Picture(None)
+                return None
 
             # Build synthetic data analysis recipe so viz_factory.render can be used.
             # Phase 21-F-2: Inject committed filters into plot spec.
@@ -1610,7 +1610,10 @@ def define_server(input, output, session, *,
                 said = _audit_line_of(p_id)
                 if said:
                     lines.insert(0, said)
-            return facts_block(lines, label=plot_tab_label(p_id, picture.spec or {}), ident=f"facts-{_bid(p_id)}")
+            entry = plot_entry_of(active_cfg().raw_config, p_id)
+            if not entry:
+                return ui.div()      # as the notes: the recipe open now has no such plot
+            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}")
 
         return _group_plot_handler
 
@@ -1638,7 +1641,7 @@ def define_server(input, output, session, *,
                 if top_plot is not None:
                     spec = top_plot
             if spec is None:
-                return Picture(None)
+                return None
 
             # No audited steps — this is the original plot (the Result)
             # the recipe the plot engine draws from: the same call as the opening's proof of drawing (`utils.plot_render_recipe`)
@@ -1693,7 +1696,10 @@ def define_server(input, output, session, *,
         def _cmp_facts_ui():
             home_mode.get()      # as the figure above it
             picture = _original_picture()
-            return facts_block(list(picture.lines), label=plot_tab_label(p_id, picture.spec or {}), ident=f"facts-{_bid(p_id)}-cmp-base")
+            entry = plot_entry_of(active_cfg().raw_config, p_id)
+            if not entry:
+                return ui.div()
+            return facts_block(list(picture.lines), label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}-cmp-base")
 
         return _cmp_baseline_handler
 
