@@ -1,60 +1,119 @@
-"""D-1325: two sessions of the same template and data with other audit steps. A start of a new session on that data ("Start a new session with data I choose": the demo template has no example-data file, so the data of its place is read) finds
-more than one session; the app opens none. The notice (1) says what to do and carries no advice about the user data folder (it is not a disk error) and (2) is the result line of the
-session panel, so a Restore of one of the sessions replaces it (rule "Result lines of the panels", ui_implementation_contract.md). MUTATIONS: the old generic suffix back -> (1) fails;
-the notice written with the plain notifier instead of the session one -> (2) fails.
+"""Several sessions on the same uploaded files (item 633, D-1325, D-1339), in a real browser.
 
-Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_several_sessions_notice_browser.py -q
+On the template `cgmlst_hamming` without its example-data file, with its two invented files:
+1. the files are uploaded: session A;
+2. after another template and back, "Start a new session with data I choose" and the same files: session B, with the sentence that the earlier session is still in the list;
+3. after another template and back the files are uploaded without choosing: no session is opened or made. The list is shown again and a notice says what to do (no advice about the user data folder: it is
+   not a disk error). The notice is the result line of the session panel;
+4. "Start a new session" there: session C on the files already loaded, and its line replaces the notice;
+5. the same state again, then "Continue this session" on one row: the result of the Continue replaces the notice.
+
+MUTATIONS: the old generic suffix on the notice -> 3 fails; the notice (or the new-session line) written with the plain notifier instead of the session one -> 3, 4 or 5 fails.
+
+Run: PYTHONPATH=.:$(ls -d $PWD/libs/*/src | paste -sd:) SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_several_sessions_notice_browser.py -q
 """
+from __future__ import annotations
+
 import shutil
 
-from playwright.sync_api import Page
-from shiny.run import ShinyAppProc
+import yaml
+from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import open_left_panel
-from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
-import pytest
+from app.shared.notices import result_id
+from app.tests.listed_data import copy_recipes
+from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
+from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
 
-from app.tests.test_shiny_session_restore import OPEN_RECIPE, _RECORD_NOTICES, _seed
-from app.tests.test_shiny_smoke import _wait_shiny
+ANSWERS_THE_EXAMPLE_DATA_QUESTION = True
+ANSWERS_THE_SESSION_LIST = True
 
-pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # each test seeds its own session inside its body; an app-written register of the open recipe would be a second one (D-0999)
+RECIPE, OTHER = "cgmlst_hamming", "1_test_data_ST22_dummy"
+FILES = ("invented_cgmlst_hamming_distance.tsv", "invented_cgmlst_additional_information.tsv")
+STILL = "Your earlier session is still in the list"
+SEVERAL = "Several sessions of the template"
 
-ANSWERS_THE_SESSION_LIST = True      # no automatic "Continue" of the first listed session: this test looks at what the app says BEFORE the user picks (D-1339: a pick stays the open one, so the notice no longer comes after a Continue)
 
-_TEXTS = "() => [...document.querySelectorAll('.shiny-notification-content-text')].map(e => e.textContent)"
+def _choose(page: Page, recipe: str) -> None:
+    page.locator("#data_analysis_recipe_id").select_option(recipe)
+    page.wait_for_timeout(1000)
+    _wait_shiny(page, OPENING_WAIT_MS)
 
 
-def test_the_several_sessions_notice_has_its_own_words_and_a_restore_replaces_it(page: Page, shiny_app: ShinyAppProc):
-    from app.modules.session_manager import SessionManager
-    from app.src.bootloader import bootloader
-    sm = SessionManager(bootloader.get_location("user_data"))
-    a = _seed(sm, "several_a", with_step=False)
-    b = _seed(sm, "several_b", with_step=True)
-    try:
-        # the demo template is the default recipe: HOME lists its sessions and opens none; "Start a new session" reads the data of the place, finds the two sessions of it and opens none. The page keeps a record of every notice from the first load on
-        page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
-        page.goto(shiny_app.url)
-        page.wait_for_selector("#session_list_new", timeout=60_000)
-        page.locator("#session_list_new").click()      # the user starts a new session on the data of the place: the app finds the several sessions of that data and opens none
-        page.wait_for_function("() => (window.__seenNotices || []).some(t => t.includes('Several sessions'))", timeout=60_000)
-        text = next(t for t in page.evaluate("() => window.__seenNotices") if "Several sessions" in t)
-        assert "Continue the one you want" in text
-        assert "can be written" not in text, text
-        # (2) the notice is the result line of the session panel: it carries that panel's fixed id, so the next result of the panel (the Restore below) replaces it on the screen
-        from app.shared.notices import result_id
-        ids = page.evaluate("() => [...document.querySelectorAll('.shiny-notification')].filter(e => e.textContent.includes('Several sessions')).map(e => e.id)")
-        assert ids == ["shiny-notification-" + result_id("session")], ids
-        _wait_shiny(page, 60_000)
-        open_left_panel(page, "Session")
-        page.wait_for_selector(f"#session_restore_{b}", timeout=20_000)
-        group = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_restore_{b}")).first.locator(".accordion-button")
-        if group.get_attribute("aria-expanded") != "true":
-            group.click()
-        page.locator(f"#session_restore_{b}").click()
-        page.wait_for_function("() => [...document.querySelectorAll('.shiny-notification-content-text')].some(e => e.textContent.includes('restored'))", timeout=60_000)
-        left = [t for t in page.evaluate(_TEXTS) if "Several sessions" in t]
-        assert left == [], f"the red notice stayed after the Restore: {left}"
-    finally:
-        for k in (a, b):
-            if k and (sm.root / k).exists():
-                shutil.rmtree(sm.root / k)
+def _upload(page: Page, folder) -> None:
+    if page.locator("#data_import_multi_upload").count() == 0 or not page.locator("#data_import_multi_upload").is_visible():
+        page.locator("#nav_accordion").get_by_text("Data Import").first.click()
+    page.set_input_files("#data_import_multi_upload", [str(folder / n) for n in FILES])
+    page.wait_for_selector("#data_import_assign_1", timeout=60_000)
+    rows = page.locator("#data_import_assignment_ui .border.rounded")
+    for i in range(2):
+        label = rows.nth(i).locator("small").first.inner_text()
+        page.select_option(f"#data_import_assign_{i}", "hamming" if "hamming" in label else "additional_information")
+    _wait_shiny(page)
+    page.locator("#data_import_apply").click()
+
+
+def test_the_same_uploads_again_open_no_session_and_say_what_can_be_done(page: Page, tmp_path):
+    user, recipes, ups = tmp_path / "user", tmp_path / "recipes", tmp_path / "ups"
+    user.mkdir()
+    ups.mkdir()
+    copy_recipes(REPO / "testing" / "recipes", recipes)
+    (recipes / f"{RECIPE}.data.yaml").unlink()
+    for name in FILES:
+        shutil.copyfile(REPO / "testing" / "data" / "cgmlst_hamming" / name, ups / name)
+    dep = yaml.safe_load((REPO / "testing/deployments/202612_demo_deployment.yaml").read_text())
+    dep["locations"]["user_data"] = str(user)          # never USER_DIRECTORY
+    dep["locations"]["data_analysis_recipes"] = str(recipes)
+    path = tmp_path / "dep.yaml"
+    path.write_text(yaml.safe_dump(dep))
+
+    def sessions():
+        return sorted(p.parent.name for p in (user / "SPARMVET-VIZ_APP" / "sessions").glob("s_*/session.json"))
+
+    with _App(path, tmp_path) as app:
+        app.env["SPARMVET_APP_FEATURES"] = "developer"
+        _open_app(page, app.url)
+        _choose(page, RECIPE)
+        _upload(page, ups)      # 1
+        page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
+        _wait_shiny(page, OPENING_WAIT_MS)
+        assert len(sessions()) == 1
+
+        _choose(page, OTHER)      # 2
+        _choose(page, RECIPE)
+        page.locator("#session_list_new").click(timeout=60_000)
+        _wait_shiny(page)
+        _upload(page, ups)
+        expect(page.locator(".shiny-notification").filter(has_text=STILL).first).to_be_visible(timeout=OPENING_WAIT_MS)
+        _wait_shiny(page, OPENING_WAIT_MS)
+        assert len(sessions()) == 2
+
+        _choose(page, OTHER)      # 3
+        _choose(page, RECIPE)
+        expect(page.locator(".spv-session-list-row")).to_have_count(2, timeout=60_000)
+        _upload(page, ups)
+        line = page.locator("#shiny-notification-" + result_id("session"))      # the result line of the session panel
+        expect(page.locator("#home_session_list")).to_contain_text("Several sessions were made on the data now loaded", timeout=OPENING_WAIT_MS)
+        expect(line).to_contain_text(SEVERAL, timeout=OPENING_WAIT_MS)
+        expect(line).to_contain_text("Continue the one you want")
+        expect(line).not_to_contain_text("can be written")
+        _wait_shiny(page, OPENING_WAIT_MS)
+        assert len(sessions()) == 2, "none is made in silence"
+
+        page.locator("#session_list_new").click()      # 4
+        expect(page.locator("#home_session_list .spv-session-list-row")).to_have_count(0, timeout=OPENING_WAIT_MS)
+        page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
+        expect(page.locator(".shiny-notification").filter(has_text=SEVERAL)).to_have_count(0, timeout=OPENING_WAIT_MS)
+        _wait_shiny(page, OPENING_WAIT_MS)
+        assert len(sessions()) == 3
+
+        _choose(page, OTHER)      # 5
+        _choose(page, RECIPE)
+        expect(page.locator(".spv-session-list-row")).to_have_count(3, timeout=60_000)
+        _upload(page, ups)
+        expect(line).to_contain_text(SEVERAL, timeout=OPENING_WAIT_MS)
+        _wait_shiny(page, OPENING_WAIT_MS)
+        page.locator("#home_session_list .spv-session-list-continue").first.click()
+        page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
+        expect(page.locator(".shiny-notification").filter(has_text=SEVERAL)).to_have_count(0, timeout=OPENING_WAIT_MS)
+        _wait_shiny(page, OPENING_WAIT_MS)
+        assert len(sessions()) == 3

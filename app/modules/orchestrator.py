@@ -150,6 +150,10 @@ class DataOrchestrator:
         self.session_only: set[str] = set()
         self._example_declined: set[str] = set()
         self._new_session_chosen: set[str] = set()      # D-1058: the templates for which the user chose "Start a new session with data I choose" (see `choose_new_session`)
+        # Item 633: two sessions may hold one template on one data, so the data do not say WHICH session the view is on. {recipe id: session id}, set by HOME's sync and by a Restore
+        # (`use_session`); and the templates whose next session must be a NEW one (`want_new_session`). In memory only: a new page is on no session.
+        self._on_session: dict[str, str] = {}
+        self._wants_new: set[str] = set()
         # D-1148, D-1225: the paths of a template's example-data file start at the recipe's own folder, may go up with `..`, may be absolute or start with `~`, and are not checked
         # against any folder. `example_base` is ONLY the folder the paths of a pipeline's data file (W6; D-1148 does not name it) start at: the project root (default: the folder the
         # app runs from).
@@ -226,6 +230,7 @@ class DataOrchestrator:
 
     def forget_runs_of(self, session_ids: set) -> list[str]:
         """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten."""
+        self._on_session = {rid: sid for rid, sid in self._on_session.items() if sid not in session_ids}
         gone = [rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids]
         for rid in gone:
             self._recipe_runs.pop(rid, None)
@@ -319,6 +324,28 @@ class DataOrchestrator:
         """D-1058: the user chose "Start a new session with data I choose" for this template: the list of its sessions is not shown again until another template is chosen (`forget_chosen`).
         PROVISIONAL (the builder's): the choice is not saved."""
         self._new_session_chosen.add(data_analysis_recipe_id)
+        self.want_new_session(data_analysis_recipe_id)
+
+    def want_new_session(self, data_analysis_recipe_id: str) -> None:
+        """Item 633: the session of the data this view reads next is a NEW one, whatever sessions already hold these data. The view leaves the session it was on."""
+        self._wants_new.add(data_analysis_recipe_id)
+        self._on_session.pop(data_analysis_recipe_id, None)
+        self._recipe_runs.pop(data_analysis_recipe_id, None)
+
+    def wants_new_session(self, data_analysis_recipe_id: str | None) -> bool:
+        return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._wants_new
+
+    def new_session_complete(self, data_analysis_recipe_id: str) -> None:
+        """The new session holds a file for every table of the recipe: from now on the data decide as usual."""
+        self._wants_new.discard(data_analysis_recipe_id)
+
+    def use_session(self, data_analysis_recipe_id: str, session_id: str) -> None:
+        """The view is on this session from now on (item 633): where several sessions hold the same data, this one is meant."""
+        self._on_session[data_analysis_recipe_id] = session_id
+
+    def session_of(self, data_analysis_recipe_id: str | None) -> str | None:
+        """The session this view is on for the recipe, or None."""
+        return self._on_session.get(data_analysis_recipe_id or "")
 
     def new_session_chosen(self, data_analysis_recipe_id: str | None) -> bool:
         return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._new_session_chosen
@@ -326,6 +353,7 @@ class DataOrchestrator:
     def forget_chosen(self, keep: str | None = None) -> None:
         """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again."""
         self._new_session_chosen = {r for r in self._new_session_chosen if r == keep}
+        self._wants_new = {r for r in self._wants_new if r == keep}
 
     def forget_declined(self, keep: str | None = None) -> None:
         """Offer the example data again for every template but `keep` (the one now chosen): an answer "Replace it" holds while its template stays chosen."""

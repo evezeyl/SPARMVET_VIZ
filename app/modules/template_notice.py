@@ -306,4 +306,5 @@ def start_new_session(session_manager, orchestrator, session_id: str, recipe_id:
     changed = [recipe_id] if orchestrator.session_files(recipe_id) else []
     orchestrator.forget_runs_of({session_id})
     orchestrator.set_session_files(recipe_id, None)
+    orchestrator.want_new_session(recipe_id)      # item 633: also when a session of the new template already holds the data she chooses
     return NewSession(removed=None, data_changed=tuple(changed), run=orchestrator.recipe_run(recipe_id))

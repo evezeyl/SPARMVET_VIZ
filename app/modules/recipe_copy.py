@@ -360,7 +360,8 @@ class CopyOpener:
             described = {t: {"path": str(p), "sha256": hashes[t]} for t, p in files.items()}
             from app.modules.session_manager import DuplicateSessions
             try:
-                register = sm.find_session(recipe_id, described, fresh.content_sha256)       # read only; D-0999, D-1062: this template content and the exact set of main data files
+                # read only; D-0999, D-1062: this template content and the exact set of main data files. Item 633: the session the view is on wins; after "Start a new session" no other counts
+                register = sm.find_session(recipe_id, described, fresh.content_sha256, prefer=orchestrator.session_of(recipe_id), only_prefer=orchestrator.wants_new_session(recipe_id))
             except DuplicateSessions as exc:
                 raise SeveralSessions(str(exc)) from exc
         if register is not None:

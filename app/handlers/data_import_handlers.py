@@ -392,11 +392,13 @@ def define_data_import_server(input, output, session, *,
             content = run.content_sha256 if run is not None else None
         except Exception:      # noqa: BLE001 - no usable copy: no session is named as reopened
             content = ""
+        # item 633: after "Start a new session" no earlier session on these data is opened, so none is looked for
+        look = session_manager is not None and not orchestrator.wants_new_session(recipe_id)
         return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id, content_sha256=content,
-                                 sessions_root=(session_manager.root if session_manager is not None else None), earlier_label=label)
+                                 sessions_root=(session_manager.root if look else None), earlier_label=label)
 
     def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:
-        confirm_label = dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
+        confirm_label = dis.CONFIRM_LABEL_SEVERAL if impact.several else dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
         ui.modal_show(ui.modal(
             *[ui.p(line, class_="mb-2") for line in dis.dialog_lines(impact)],
             title=dis.dialog_title(impact),
