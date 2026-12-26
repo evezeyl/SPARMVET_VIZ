@@ -11,7 +11,7 @@ bootloader.py, sidebar_registry.py).
 
 Usage:
   .venv/bin/python scripts/audit_deps_verify.py
-  .venv/bin/python scripts/audit_deps_verify.py --output .claude/logs/audits/audit_deps_2026-05-12.md
+  .venv/bin/python scripts/audit_deps_verify.py --output .claude/logs/audits/audit_deps.md
   .venv/bin/python scripts/audit_deps_verify.py --project-root /path/to/project --output report.md
 """
 import argparse

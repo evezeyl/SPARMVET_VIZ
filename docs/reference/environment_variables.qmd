@@ -227,7 +227,7 @@ The file a pipeline writes to hand its data to the app (PROVISIONAL name), in th
 
 ### `data_lookup` (removed)
 
-Removed: a deployment that still writes `data_lookup` does not start and is told to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file (`<template id>.data.yaml`). Old wording: `.claude/outdated/docs/docs_w5_2026-12-04.md`.
+Removed: a deployment that still writes `data_lookup` does not start and is told to delete it. A pipeline hands its data with `pipeline_data`; a template's example data is in its example-data file (`<template id>.data.yaml`).
 
 See `docs/workflows/connector.qmd` for the full connector lifecycle and per-deployment guidance.
 
