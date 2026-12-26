@@ -9,6 +9,8 @@ Mutations seen failing: M1 `follow` counts a step drawn before as changed; M2 an
 # doc: .claude/design/spaces/HOME.md section 13
 # @end_deps
 """
+import re
+
 from app.modules import incomplete_removal as removal
 from app.modules.audit_sections import ORPHANS, SAMPLES, AuditFolds, audit_part, section, step_marks, warning
 from app.modules.metadata_update import SET_ASIDE

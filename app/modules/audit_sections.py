@@ -122,8 +122,9 @@ def warning(text: str, kind: str = "amber"):
 
 def section(folds: AuditFolds, key: str, title: str, *body, level: int = 1, count: Optional[int] = None, sub: str = "", warnings: Sequence = (), tooltip: Optional[str] = None):
     """One box (`level` 1) or one part inside a box (`level` 2). `count` stands at the right of the title, `sub` under it, `warnings` (from `warning`) under it while the box is folded."""
-    head = [ui.tags.span(ui.tags.span(title, class_="spv-sec-title"), ui.tags.span(sub, class_="spv-sec-sub") if sub else None, class_="spv-sec-words"),
-            ui.tags.span(str(count), class_="spv-sec-count") if count is not None else None]
+    # the spaces are text of their own: without them a screen reader or a copy reads the title and the number as one word ("Tier 120 recipe steps")
+    head = [ui.tags.span(ui.tags.span(title, class_="spv-sec-title"), *((" ", ui.tags.span(sub, class_="spv-sec-sub")) if sub else ()), class_="spv-sec-words"),
+            *((" ", ui.tags.span(str(count), class_="spv-sec-count")) if count is not None else ())]
     return ui.tags.details(ui.tags.summary(ui.tags.span(*head, class_="spv-sec-line"), *warnings, class_="spv-sec-head", title=tooltip),
                            ui.div(*body, class_="spv-sec-body"),
                            class_="spv-sec" if level == 1 else "spv-sec-part", open="" if folds.is_open(key) else None, **{"data-fold": key})
