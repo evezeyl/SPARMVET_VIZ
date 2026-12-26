@@ -50,10 +50,10 @@ def texts_hash(texts: dict) -> str:
 
 
 def read_record(path: Path) -> Optional[list]:
-    """The checked states of the texts, each {"hash", "steps"}, the last checked at the end; None when nothing was ever recorded; [] when there is a record that cannot be read."""
+    """The checked states of the texts, each {"hash", "texts"}, the last checked at the end; None when nothing was ever recorded; [] when there is a record that cannot be read."""
     try:
         states = json.loads(path.read_text(encoding="utf-8"))["states"]
-        if states and all(isinstance(state["hash"], str) and isinstance(state["steps"], dict) for state in states):
+        if states and all(isinstance(state["hash"], str) and isinstance(state["texts"], dict) for state in states):
             return states
     except (FileNotFoundError, NotADirectoryError):
         return None
@@ -66,7 +66,7 @@ def add_state(path: Path, texts: dict) -> None:
     """Keep these texts as checked, as the last one. Several states are kept, so that a session on an older copy does not ask again for words that were already checked.
     Written whole and put in place at once; of two that write at the same moment one state can be lost, and it is then asked about again."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    this = {"hash": texts_hash(texts), "steps": texts}
+    this = {"hash": texts_hash(texts), "texts": texts}
     states = [*(state for state in read_record(path) or [] if state["hash"] != this["hash"]), this][-KEPT:]
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False) as scratch:
         json.dump({"states": states}, scratch, ensure_ascii=False, indent=1)

@@ -40,6 +40,7 @@ from shiny import reactive, render, ui
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
+from app.shared.drawing_note import progress_bar
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
 from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
@@ -889,7 +890,7 @@ def define_export_server(input, output, session, *,
             rebuild_tables(orchestrator, recipe_id, bootloader.get_app_folder("tables"), export_keys, graph, told)
             _told_texts.update(at=stamp, n=_told_texts["n"] + 1)
         if states:
-            return stop_text(changed_lines(states[-1]["steps"], now, place_name)), None
+            return stop_text(changed_lines(states[-1]["texts"], now, place_name)), None
         why = "The record of the words you checked cannot be read." if states == [] else NOT_KEPT
         return unknown_text(now, why, place_name), None
 
@@ -1152,8 +1153,7 @@ def define_export_server(input, output, session, *,
                 return
         try:
             # the bar of the export, which draws every figure; the page puts the time passed beside the bar (item 657)
-            with ui.Progress(session=session) as _bar:
-                _bar.set(message="Making the export bundle")
+            with progress_bar(session, "Making the export bundle"):
                 async for _chunk in _export_bundle_body():
                     yield _chunk
         except WriteFailure as _write_failure:

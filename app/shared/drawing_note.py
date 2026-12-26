@@ -5,11 +5,13 @@ A large figure can take minutes and others wait, so the page is told BEFORE the 
 keeps its own clock from there. Shared by HOME and BLUEPRINT.
 
 # @deps
-# provides: function:announce_drawing, function:note_holder, constant:NOTE_HOLDER
+# provides: function:announce_drawing, function:note_holder, function:progress_bar, constant:NOTE_HOLDER
 # consumes: shiny.ui
-# consumed_by: app/src/ui.py, app/handlers/home_theater.py, app/blueprint/screen.py, app/src/www/drawing_sign.js, app/tests/test_drawing_note.py
+# consumed_by: app/src/ui.py, app/handlers/export_handlers.py, app/handlers/home_theater.py, app/blueprint/screen.py, app/src/www/drawing_sign.js, app/tests/test_drawing_note.py
 # @end_deps
 """
+from contextlib import contextmanager
+
 from shiny import ui
 
 NOTE_HOLDER = "spv_drawing_notes"
@@ -30,3 +32,11 @@ def announce_drawing(session, output_id: str, name, rows) -> None:
     note = ui.tags.span({"data-output": str(session.ns(output_id)), "data-name": str(name or ""), "data-rows": str(int(rows))},
                         class_="spv-drawing-note")
     ui.insert_ui(note, selector=f"#{NOTE_HOLDER}", where="beforeEnd", immediate=True, session=session)
+
+
+@contextmanager
+def progress_bar(session, message: str):
+    """The bar of a long work with its one line, shown until the block ends."""
+    with ui.Progress(session=session) as bar:
+        bar.set(message=message)
+        yield bar

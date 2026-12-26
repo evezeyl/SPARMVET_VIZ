@@ -60,6 +60,12 @@ class _Page:
     async def send_custom_message(self, name, message):
         self.sent.append((name, message))
 
+    def ns(self, name):
+        return name
+
+    def _send_progress(self, kind, message):
+        """The bar of the export (item 657) writes to the page too; nothing here reads it."""
+
 
 def _page(world, monkeypatch):
     """One page of the app: its export button. A second call is another tab, or the page after a reload."""
@@ -322,7 +328,7 @@ def test_the_record_keeps_the_last_checked_words_last_and_not_for_ever(tmp_path)
         add_state(path, {"T1:a": [[f"h{number}", ""]]})
     add_state(path, {"T1:a": [["h7", ""]]})
     states = read_record(path)
-    assert len(states) == 20 and states[-1]["steps"] == {"T1:a": [["h7", ""]]} and len({state["hash"] for state in states}) == 20
+    assert len(states) == 20 and states[-1]["texts"] == {"T1:a": [["h7", ""]]} and len({state["hash"] for state in states}) == 20
     assert not list(tmp_path.glob("*.tmp"))
 
 
@@ -331,5 +337,5 @@ def test_a_recipe_id_too_long_for_a_file_name_still_has_its_own_record(tmp_path)
     path, other = record_path(tmp_path, long + "a"), record_path(tmp_path, long + "b")
     assert path != other and name_length_problem(path.name) is None and len(path.name) <= 122
     add_state(path, {"T1:a": [["h", ""]]})
-    assert read_record(path)[-1]["steps"] == {"T1:a": [["h", ""]]} and read_record(other) is None
+    assert read_record(path)[-1]["texts"] == {"T1:a": [["h", ""]]} and read_record(other) is None
     assert record_path(tmp_path, "short").name == "short.json"
