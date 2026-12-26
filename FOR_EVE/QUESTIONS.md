@@ -1754,3 +1754,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **696 (2026-12-26) A recipe exported from BLUEPRINT without its data (question 124, part 3).** Her answer: A, both decisions hold: the recipe must have been run completely with example data, and the maker may leave the data out of the exported folder; the guide then says so.
 
 **697 (2026-12-26) The line "upload the recipe again" in the export (question 124, part 4).** Her answer: A, the line goes. A user needs a setup that can import a bundle, and nothing prevents installing the app on their own computer. READING, flagged: no replacement line is added; the recipe stays in the export.
+
+**698 (2026-12-26) A check at import (question 124, part 5).** Her answer: A with the sentence: "Import refuses what is broken or would differ from the recipe; anything else it finds is only shown, and no confirmation is asked." The old decision D-1272 goes to the history.
