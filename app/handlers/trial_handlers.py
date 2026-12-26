@@ -70,6 +70,7 @@ from app.modules.audit_places import effective_place, nodes_signature
 from app.modules.audit_place_view import step_place_refusal
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import TrialRefused, with_applied_at
+from app.modules.trial_guard import trial_steps_refusal
 from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from utils.timestamps import now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary
@@ -672,6 +673,10 @@ def define_trial_server(input, output, session, *,
             return stamp_measured(stamp_added(nodes, moment, initials_text.get(), record.intended or record.places, effects, note), meta_sha)
 
         planned = stamped(with_applied_at([{**n, "reason": reason} for n in here], moment))     # what apply_trial gives below: the line of the log is written from it, BEFORE the step is made
+        kept_words = trial_steps_refusal(planned)
+        if kept_words:              # asked BEFORE the log and the apply: a reason equal to a placeholder is a matter of the reason, not of the log, and no step is made
+            _notify(kept_words, type="warning", duration=10)
+            return
         intended = tuple(record.intended or record.places)
         written_now = len(intended) - len(tuple(p for p in record.places if p != place))
 

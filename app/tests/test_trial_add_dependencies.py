@@ -27,6 +27,7 @@ from shiny import reactive, ui
 from app.modules.audit_places import nodes_signature
 from app.modules.audit_trial import TrialRefused
 from app.modules.steps_effect import PlaceEffect, TrialResult
+from app.modules.trial_guard import COPY_REASON, TRIAL_REASON
 from app.modules.audit_try import TrialRecord, condition_lines, world_of
 from app.modules.session_manager import make_audit_step
 from app.tests.test_trial_panel_dependencies import ROW, _flush, _peek, _set, _world
@@ -456,6 +457,26 @@ def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and
     assert not any("audit log could not" in n for n in w.notes)
     _click(w, 1, 0)
     assert [r["place_number"] for r in log.read() if r["event"] == L.EVENT_ADDED] == [[1, 3], [2, 3]], "one record for each place, in the order written"
+
+
+@pytest.mark.parametrize("logged", [True, False], ids=["with a log", "no user folder"])
+@pytest.mark.parametrize("typed", [TRIAL_REASON, f"  {COPY_REASON.upper()} "], ids=["tried words", "counted words"])
+def test_a_reason_that_is_a_kept_wording_is_refused_at_confirm_and_add_and_no_step_is_made(monkeypatch, tmp_path, typed, logged):
+    from app.modules import audit_log as L
+    from app.modules.app_root import app_folder
+    w = _setup(monkeypatch, user_data=tmp_path if logged else None)
+    with reactive.isolate():
+        w.home_state.set({**w.home_state.get(), "session_id": "s_20261201T090000_abcdef", "data_analysis_recipe_sha256": "rs", "data_batch_hash": "db"})
+    w.live.set("trial_initials_0", "AB")
+    w.live.set("trial_reason_0", typed)
+    _flush()
+    _click(w, 0, 1)
+    assert any("words the app keeps for its own trial and counting copies" in n and "Type another reason, or discard the trial" in n for n in w.notes), w.notes
+    assert _nodes(w) == [] and w.saved == [] and w.fake.calls == [], "no step, no save, nothing applied"
+    assert w.modals == [], "the log is writable: no question about it"
+    if logged:
+        path = L.log_path(app_folder(tmp_path, "audit_logs"), "s_20261201T090000_abcdef")
+        assert not path.exists() or L.EVENT_ADDED not in [r["event"] for r in L.AuditLog(path).read()]
 
 
 def test_a_log_that_cannot_be_written_is_told_and_no_step_is_added(monkeypatch, tmp_path):
