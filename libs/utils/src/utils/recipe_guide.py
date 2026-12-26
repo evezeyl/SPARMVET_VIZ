@@ -40,7 +40,8 @@ GUIDE_SUFFIX = "_readme.md"                 # D-1634: `<recipe id>_readme.md`, b
 GALLERY_GUIDE = "example_meta.md"           # D-1662: the guide of a Gallery example, beside its `data_analysis_recipe.yaml`
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
 # PROVISIONAL. A guide is a page to read; a longer file is not shown. The page is drawn on the server, so a guide written to be slow (from a session zip or a bundle) would make other users wait:
-# 200 kB of such a text is drawn in at most about 5 s (measured 2026-12-26, loaded machine; `safe_markdown` searches no long paragraph for bare addresses). The example guide is 12 kB.
+# 200 kB of such a text takes some seconds, up to about 8 CPU seconds for the slowest shapes measured (2026-12-26, loaded machine; `safe_markdown` searches no long paragraph for bare addresses).
+# The example guide is 12 kB.
 MAX_BYTES = 200_000
 
 VERSION_LINE = "Written for recipe version:"        # PROVISIONAL wording of the first line (D-1663)

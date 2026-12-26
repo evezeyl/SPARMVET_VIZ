@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from shiny import ui
 
-from app.shared.safe_markdown import external_links_new_tab
+from app.shared.safe_markdown import external_links_new_tab, without_relative_links
 from app.shared.safe_markdown import plain_markdown, plain_markdown_html
 from app.src.render.pipeline_error_renderers import render_audit_panel_row, render_blueprint_inline, render_data_import_panel, render_plot_overlay
 
@@ -82,6 +82,21 @@ NEW_TAB = ' target="_blank" rel="noopener noreferrer"'       # every web link of
 def test_a_link_with_a_script_scheme_does_not_become_a_link(target):
     out = plain_markdown_html(f"[click]({target}) and ![pic]({target})")
     assert "<a " not in out and "<img" not in out and "href=" not in out and "src=" not in out
+
+
+@pytest.mark.parametrize("title", ["href=#", "href=//example.org", "see href=mailto:x"])
+def test_the_title_of_a_link_does_not_decide_whether_it_is_a_link(title):
+    out = plain_markdown_html(f'see [words](docs/x.md "{title}").')
+    assert "<a " not in out and "see words." in out
+
+
+def test_only_the_address_of_a_tag_decides_whatever_its_quotes_and_order():
+    assert without_relative_links("<a title='href=#' href='docs/x.md'>w</a>") == "w"
+    kept = "<a title='href=docs' href='#part'>w</a>"
+    assert without_relative_links(kept) == kept and external_links_new_tab(kept) == kept
+    assert external_links_new_tab("<a title='href=//x' href='docs/x.md'>w</a>").count("target=") == 0
+    web = external_links_new_tab('<a href="https://example.org" title="a target=b rel=c" target=x>w</a>')
+    assert web == '<a href="https://example.org" title="a target=b rel=c" target="_blank" rel="noopener noreferrer">w</a>'
 
 
 def test_web_mail_and_in_page_links_stay_links_and_a_web_link_opens_in_a_new_tab():

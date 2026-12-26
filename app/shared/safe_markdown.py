@@ -219,10 +219,19 @@ def plain_markdown_html(text: str, *, mark: Optional[Tuple[int, str]] = None) ->
 
 
 _ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.IGNORECASE | re.DOTALL)
-_HAS_HREF = re.compile(r"\bhref\s*=", re.IGNORECASE)
-_KEPT_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:(?:https?:)?//|#|mailto:)""", re.IGNORECASE)
 _A_OPEN = re.compile(r"<a\b([^>]*)>", re.IGNORECASE)
-_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:https?:)?//""", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
+# one attribute of a tag with its value; read one after the other, so that what a value says (a title) is never taken for an attribute
+_ATTRIBUTE = re.compile(r"""\s*([^\s"'=<>/]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'<>]+))?""")
+_WEB = re.compile(r"(?:https?:)?//", re.IGNORECASE)      # `//host/x` is a web address too (the page's own scheme): it opens in a new tab, never in the app's tab
+_KEPT = re.compile(r"(?:https?:)?//|#|mailto:", re.IGNORECASE)
+
+
+def _href(attributes: str) -> Optional[str]:
+    """The address of a link, from the attributes of its tag; None when it has none."""
+    for name, value in _ATTRIBUTE.findall(attributes):
+        if name.lower() == "href":
+            return value.strip("\"'").strip()
+    return None
 
 
 def external_links_new_tab(html: str) -> str:
@@ -234,9 +243,9 @@ def external_links_new_tab(html: str) -> str:
 
     def _fix(m: "re.Match[str]") -> str:
         attrs = m.group(1)
-        if not _HREF.search(attrs):
+        if not _WEB.match(_href(attrs) or ""):
             return m.group(0)
-        attrs = re.sub(r"""\s(target|rel)\s*=\s*("[^"]*"|'[^']*'|\S+)""", "", attrs, flags=re.IGNORECASE)
+        attrs = "".join(a.group(0) for a in _ATTRIBUTE.finditer(attrs) if a.group(1).lower() not in ("target", "rel"))
         return f'<a{attrs} target="_blank" rel="noopener noreferrer">'
 
     return _A_OPEN.sub(_fix, html)
@@ -245,4 +254,8 @@ def external_links_new_tab(html: str) -> str:
 def without_relative_links(html: str) -> str:
     """A link that is not a web address, a mail address or a place in the page leads nowhere in the app (a text is shown in a page, it is not a folder of files), and a click would leave the page:
     it is shown as its text, with no link."""
-    return _ANCHOR.sub(lambda m: m.group(0) if not _HAS_HREF.search(m.group(1)) or _KEPT_HREF.search(m.group(1)) else m.group(2), html)
+    def _fix(m: "re.Match[str]") -> str:
+        address = _href(m.group(1))
+        return m.group(0) if address is None or _KEPT.match(address) else m.group(2)
+
+    return _ANCHOR.sub(_fix, html)
