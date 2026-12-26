@@ -428,8 +428,9 @@ class VizFactory:
                 matches = difflib.get_close_matches(layer_name, all_registered, n=1, cutoff=0.6)
                 renamed = old_name_refusal(layer_name)
                 if renamed is not None:   # the old name of a renamed component: the new name, from the table (D-0091), not from similarity
-                    raise plot_failure(plot_id, renamed[0], renamed[1].removeprefix("Suggestion: ").rstrip(".").capitalize(),
-                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES[layer_name]},
+                    fix = renamed[1].removeprefix("Suggestion: ").rstrip(".")
+                    raise plot_failure(plot_id, renamed[0], fix[:1].upper() + fix[1:],
+                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES.get(layer_name)},
                                        reference="rules_viz_factory.md §1") from exc
                 raise plot_failure(
                     plot_id, f"'{layer_name}' is not a registered plot component",

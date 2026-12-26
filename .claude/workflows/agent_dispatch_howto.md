@@ -97,7 +97,7 @@ Flag first, even if all viewpoints like the option: anything that changes a resu
 
 ## 8. Briefs do not quote decisions (Eve, 2026-11-29, `D-0791`)
 
-**[ADDED by an agent, not Eve's words]** The section "The Decisions block of a brief" is removed. A brief names the task, the files and the governing rule files; the agent reads `.claude/workflows/decision_compliance.md`, checks `.claude/knowledge/decision_ledger.md` for what is decided about its task and follows it. Where no decision exists and one is needed, that is an open point for Eve (`D-0165`). The reviewer checks the diff against the ledger. Old text: `.claude/outdated/.claude/workflows/agent_dispatch_howto_2026-11-29.md`.
+**[ADDED by an agent, not Eve's words]** The section "The Decisions block of a brief" is removed. A brief names the task, the files and the governing rule files; the agent reads `.claude/workflows/decision_compliance.md`, checks `.claude/knowledge/decision_ledger.md` for what is decided about its task and follows it. Where no decision exists and one is needed, that is an open point for Eve (`D-0165`). The reviewer checks the diff against the ledger. Old text: in git history.
 
 ## 8b. The second-model check of the documents that decide (Eve, 2026-12-23, item 330; D-1572)
 

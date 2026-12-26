@@ -220,7 +220,6 @@ SUMMARIES: Dict[str, str] = {
     "step_guide_nrow": "Sets the number of rows of a legend.",
     "step_guide_ncol": "Sets the number of columns of a legend.",
     "step_guide_title": "Sets the title of a legend.",
-    "step_guide_label": "Not available in plotnine: legend labels are set in the legend guide itself.",
     "step_guide_direction": "Lays a legend out horizontally or vertically.",
     "step_guide_reverse": "Reverses the order of the keys of a legend.",
 }

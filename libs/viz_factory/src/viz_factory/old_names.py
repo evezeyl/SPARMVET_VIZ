@@ -8,7 +8,7 @@ component carries the name it had (`renamed_from` of its decorator), so a compon
 old name here. `tests/test_old_component_names.py` proves that every old name of the 190 components (and the removed alias) is covered.
 
 # @deps
-# provides: constant:OLD_COMPONENT_NAMES, function:old_name_refusal
+# provides: constant:OLD_COMPONENT_NAMES, constant:REMOVED_COMPONENTS, function:old_name_refusal
 # consumes: libs/viz_factory/src/viz_factory/registry.py (COMPONENT_OLD_NAMES)
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/shared/catalogues.py, libs/utils/src/utils/recipe_check.py (through the catalogue `old_components`)
 # doc: .claude/rules/rules_viz_factory.md
@@ -20,6 +20,15 @@ from utils.component_names import old_name_sentence
 from viz_factory.registry import COMPONENT_OLD_NAMES
 
 
+# Components that are gone and have no new name: what to write instead (PROVISIONAL words).
+_LABELS_OF_THE_SCALE = ("Suggestion: write the label text with `labels` on the scale of that aesthetic (for example plotnine_scale_fill_manual "
+                        "or plotnine_scale_fill_discrete with labels: [A, B]).")
+REMOVED_COMPONENTS: Dict[str, Tuple[str, str]] = {
+    name: (f"the plot component {name!r} was removed: it never worked, because plotnine's legend has no setting for its labels",
+           _LABELS_OF_THE_SCALE)
+    for name in ("step_guide_label", "guide_label")}
+
+
 def old_component_names() -> Dict[str, str]:
     """old name -> new name, for every registered component that was renamed."""
     return {old: new for new, olds in COMPONENT_OLD_NAMES.items() for old in olds}
@@ -29,7 +38,10 @@ OLD_COMPONENT_NAMES: Dict[str, str] = old_component_names()
 
 
 def old_name_refusal(name: str, table: Optional[Dict[str, str]] = None) -> Optional[Tuple[str, str]]:
-    """(what, suggestion) when `name` is the old name of a component, else None. The new name is told (D-0091)."""
+    """(what, suggestion) when `name` is the old name of a component, or one that was removed, else None. The new name is told
+    (D-0091); a removed component says what to write instead."""
+    if name in REMOVED_COMPONENTS:
+        return REMOVED_COMPONENTS[name]
     new = (OLD_COMPONENT_NAMES if table is None else table).get(name)
     if new is None:
         return None

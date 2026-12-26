@@ -1907,39 +1907,6 @@
    4
   ]
  },
- "guide_label": {
-  "field": "own",
-  "not_drawn": "calls guide_legend(labels=...), which plotnine refuses",
-  "recipe": {
-   "plots": {
-    "p": {
-     "layers": [
-      {
-       "name": "geom_point"
-      },
-      {
-       "name": "guide_label",
-       "params": {
-        "labels": [
-         "Susceptible",
-         "Resistant"
-        ],
-        "mapping": "fill"
-       }
-      }
-     ],
-     "mapping": {
-      "color": "g",
-      "fill": "g",
-      "x": "x",
-      "y": "y"
-     },
-     "target_dataset": "d"
-    }
-   }
-  },
-  "sha256": null
- },
  "guide_legend": {
   "field": "modified",
   "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",

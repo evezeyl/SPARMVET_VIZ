@@ -5469,7 +5469,7 @@ Note 2026-11-15 (Eve): row order: the user is informed; warnings are clearly dis
 - `bootloader.available_data_analysis_recipes` means "found at start and passed the STRUCTURE check"; `rejected_data_analysis_recipes` holds only recipes with a bug.
 - A file uploaded or put in place while a recipe is chosen is seen when the user chooses the recipe again (the empty choice, then the recipe) or reloads the page; nothing opens by itself.
 - Pre-release testing stays the first line of defence (ADR-094 point 7); how a recipe is tested before production (edge cases) is a task to study (D-0761).
-- The rule texts that stated the old gate were rewritten in place and their old wording moved to `.claude/outdated/` (D-0769; manifest `.claude/outdated/manifests/wave_3_recipe_gate.md`).
+- The rule texts that stated the old gate were rewritten in place and their old wording moved to `.claude/outdated/` (D-0769; manifest `.claude/outdated/manifests/wave_3_recipe_gate.md`). The folder is deleted (D-2001): read its files with `git show 1582817ac:<path>`.
 
 **Open, not settled by these decisions (for the owner).**
 - A recipe bug and a file problem cannot be told apart in every case (D-0765: "We will ways to distinguish what is what"). A step that cannot run on the data (for example a `polars_select` of a column that does not exist) is told today as a problem of the FILE, with "if the file is right, the recipe may need a change".

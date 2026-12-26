@@ -59,7 +59,9 @@ def checker_catalogs() -> dict:
     arguments each accepts, what each is to plotnine (exact, modified, own), the forms of the layers, the themes, the old
     action names and the engine of every action and component."""
     from viz_factory.arguments import argument_catalog, list_only_catalog
-    from viz_factory.old_names import old_component_names
+    from viz_factory.old_names import REMOVED_COMPONENTS, old_component_names
+    from viz_factory.plot_config_resolver import is_partial_theme
+    from viz_factory.arguments import computed_legend_catalog
 
     _, components_registry = _registries()
     arguments = argument_catalog()
@@ -76,5 +78,8 @@ def checker_catalogs() -> dict:
         "themes": {name for name in components if is_family(name, "theme")},
         "old_action_names": removed_action_catalog(),
         "old_components": dict(old_component_names()),
+        "removed_components": dict(REMOVED_COMPONENTS),                                                # (what, what to write instead)
+        "partial_themes": {name for name in components if is_family(name, "theme") and is_partial_theme(name)},
+        "component_creates": computed_legend_catalog(),                                               # legends a statistic makes itself
         **engine_tables(),
     }

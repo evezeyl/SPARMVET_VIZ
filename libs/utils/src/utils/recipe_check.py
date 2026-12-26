@@ -42,6 +42,7 @@ import yaml
 
 from utils import action_names, recipe_tiers, step_effects
 from utils.action_names import TIER1_ONLY
+from utils.plot_settings import setting_advices
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
@@ -1920,9 +1921,16 @@ class _Check:
                      "write one of " + ", ".join(sorted(themes)))
         for what, suggestion in guides_block_problems(plot.get("guides")):
             self.add("PS06", f"{path}.guides", what, suggestion)
+        self.lost_settings(plot, path)
         if "filters" in plot:
             self.add("P06", f"{path}.filters", "a plot holds no filters: a filter is a step, and a plot only draws",
                      "write the filters as steps of a named place of the table the plot reads, and set from: to that place")
+
+    def lost_settings(self, plot: Optional[dict], path: str) -> None:
+        """PS11 and PS13 (`utils.plot_settings`): a setting that is lost, or does nothing. Advices only: the figure is drawn."""
+        if self.catalogs is not None:
+            for code, where, what, fix in setting_advices(plot, self.raw.get("plot_defaults"), self.catalogs, path):
+                self.add(code, where, what, fix, "A")
 
     def weight_use(self, column: Any, layers: Any, path: str) -> None:
         """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""
@@ -1997,6 +2005,10 @@ class _Check:
                 continue
             if name not in components:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
+                removed = (self.catalogs or {}).get("removed_components", {}).get(name)
+                if removed:
+                    self.add("PS04", f"{where}.name", *removed)
+                    continue
                 renamed = (self.catalogs or {}).get("old_components", {}).get(name)
                 if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
                     self.add("PS04", f"{where}.name", old_name_sentence(name, renamed), f"write {renamed}")
@@ -2056,6 +2068,7 @@ class _Check:
         if not isinstance(defaults, dict):
             self.add("PD01", "plot_defaults", "plot_defaults is a mapping", "write plot_defaults: {palette: ...}")
             return
+        self.lost_settings(None, "")
         dead = self.spec["removed"]["plot_defaults"]
         self.unknown_keys("plot_defaults", defaults, "plot_defaults", "PD01", skip=dead)
         for key, why in dead.items():

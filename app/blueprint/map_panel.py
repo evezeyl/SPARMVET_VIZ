@@ -176,7 +176,7 @@ def map_ui():
     return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
 
 
-def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, place_act: Optional[Callable[[str], None]] = None, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text") -> None:
+def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, place_act: Optional[Callable[[str], None]] = None, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text", text_opened: Optional[Callable[[], None]] = None) -> None:
     """Register the map and its menu inside the screen's server. `model`: reactive.Value of the ScreenModel; `rev`: the counter that goes up after each change; `selected`: the key chosen in
     the tree; `pick(key)`: what a click on a tree line does (the screen's own function, so the map and the tree make the same selection); `text_wanted`: reactive.Value the Recipe text tab
     reads to choose its file."""
@@ -291,3 +291,5 @@ def map_server(input, output, session, *, model, rev, selected, pick: Callable[[
         if name:
             text_wanted.set(name)
         ui.update_navset(centre_tab_id, selected=text_tab_name, session=session)
+        if text_opened is not None:
+            text_opened()

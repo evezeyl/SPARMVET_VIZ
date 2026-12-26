@@ -715,8 +715,8 @@ def define_trial_server(input, output, session, *,
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note"), ui.div(PLACE_WARNING, class_="spv-trial-note")]
         if record.reach_line:
             body.append(ui.div(record.reach_line, class_="spv-trial-reach-line", role="note"))
-        for warning in model.warnings:
-            body.append(ui.div(warning, class_="spv-trial-note", role="alert"))
+        for said in model.warnings:
+            body.append(ui.div(said, class_="spv-trial-note", role="alert"))
         if model.condition:
             body.append(ui.div(*[ui.div(line, class_="spv-trial-line") for line in model.condition], class_="spv-trial-condition"))
         if model.error:

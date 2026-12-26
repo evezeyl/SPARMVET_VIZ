@@ -95,9 +95,9 @@ def formula_refs(text: str) -> Tuple[Set[str], Set[str], bool, List[str]]:
                 loose.add(node.value)
             return
         if isinstance(node, ast.Attribute):
-            chain = _chain(node)
-            if len(chain) >= 3 and chain[0] == "pl" and chain[1] == "col":
-                certain.add(chain[2])                                            # pl.col.name
+            holder = node.value                                                 # pl.col.name, written so: not a method chained on pl.col("x")
+            if isinstance(holder, ast.Attribute) and holder.attr == "col" and isinstance(holder.value, ast.Name) and holder.value.id == "pl":
+                certain.add(node.attr)
             walk(node.value, value)
             return
         if isinstance(node, ast.Compare):
@@ -168,13 +168,18 @@ class PlaceReader:
 class _Table:
     """The columns at one point: name to column identity. `open`: there may be columns the recipe does not name."""
 
-    def __init__(self, names: Optional[Mapping[str, int]] = None, open_: bool = False, suffixed: Sequence = ()) -> None:
+    def __init__(self, names: Optional[Mapping[str, int]] = None, open_: bool = False, suffixed: Sequence = (), no_nan: Iterable[str] = (), decimal: Iterable[str] = ()) -> None:
         self.names: Dict[str, int] = dict(names or {})
         self.open = open_
         self.suffixed: List[Tuple[str, "_Table"]] = list(suffixed)          # (suffix, right table) of the joins whose clashes the recipe cannot tell
+        self.no_nan: Set[str] = set(no_nan)                                 # names whose declared type cannot hold NaN and that no step has written
+        self.decimal: Set[str] = set(decimal)                               # names whose declared type is a decimal number, likewise
 
     def copy(self) -> "_Table":
-        return _Table(self.names, self.open, self.suffixed)
+        return _Table(self.names, self.open, self.suffixed, self.no_nan, self.decimal)
+
+    def known(self, joined: Optional[Known] = None) -> Known:
+        return Known(tuple(self.names), not self.open, joined, frozenset(self.no_nan), frozenset(self.decimal))
 
 
 def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys: Sequence[str]) -> Tuple[Set[str], Set[str]]:
@@ -194,6 +199,12 @@ def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys:
     return set(), set(right_keys)
 
 
+def _plain_names(value) -> Tuple[str, ...]:
+    """The names a step lists, when each is a name as written; () for a pattern or another form."""
+    names = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    return tuple(names) if all(isinstance(n, str) and n != "*" and not is_pattern(n) for n in names) else ()
+
+
 class RecipeUses:
     """The uses of every column and place of one recipe (a resolved recipe). `problem` is a sentence when the recipe cannot be read as connected places; then nothing is listed."""
 
@@ -210,6 +221,8 @@ class RecipeUses:
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
         self._end: Dict[str, _Table] = {}
         self._lazy: Dict[Tuple[str, str], int] = {}
+        self._unseen: Dict[str, List[str]] = {}                                 # per node, labelled names of a table whose columns are not all known
+        self._claimed: Set[Tuple[str, str]] = set()                             # (table, name) that a step visibly makes
         self._facts: Dict[str, List[Known]] = {}                                # per node, the columns before each step of its list
         try:
             self.graph = build_graph(raw)
@@ -277,7 +290,7 @@ class RecipeUses:
         scope = node.table or node.name
         facts = self._facts.setdefault(node_id, [])
         for number, step in enumerate(node.steps, start=1):
-            facts.append(Known(tuple(table.names), not table.open, self._joined(step)))
+            facts.append(table.known(self._joined(step)))
             if isinstance(step, Mapping):
                 table = self._step(node_id, scope, number, step, table)
         if node.kind == "T1":
@@ -288,7 +301,7 @@ class RecipeUses:
         """The columns of the table a join brings in, for a table of the data only: the names of a joined table may miss the key copy a full join keeps."""
         other = step.get("right_ingredient") if isinstance(step, Mapping) else None
         right = self._end.get(f"T1:{other}") if isinstance(other, str) and other in recipe_tiers.schema_bodies(self.raw) else None
-        return None if right is None else Known(tuple(right.names), not right.open)
+        return None if right is None else right.known()
 
     def _source(self, table_id: str) -> _Table:
         body = recipe_tiers.schema_bodies(self.raw).get(table_id) or {}
@@ -296,6 +309,9 @@ class RecipeUses:
         table = _Table(open_=not (isinstance(fields, Mapping) and fields))
         for name in (fields if isinstance(fields, Mapping) else []):
             table.names[str(name)] = self._new(str(name))
+            kind = fields[name].get("type") if isinstance(fields[name], Mapping) else None
+            if isinstance(kind, str):
+                (table.decimal if kind.startswith("Float") else table.no_nan).add(str(name))
         completion = body.get("completion")
         marker = completion.get("marker") if isinstance(completion, Mapping) else None
         if isinstance(marker, str) and marker not in table.names:
@@ -304,8 +320,16 @@ class RecipeUses:
 
     def _labels(self, node_id: str, scope: str, table: _Table, body: Any) -> None:
         labels = body.get("labels") if isinstance(body, Mapping) else None
-        for name in (labels if isinstance(labels, Mapping) else []):
-            self._use(self._get(table, scope, str(name)), Use(node_id, None, "", LABEL, str(name)))
+        for name in map(str, labels if isinstance(labels, Mapping) else []):
+            if name in table.names or any(name.endswith(s) and name[: -len(s)] in right.names for s, right in table.suffixed):
+                ident = self._get(table, scope, name)
+            else:                                                              # a later step makes it: kept apart, so that no step is told the column exists
+                ident = self._lazy.get((scope, name))
+                if ident is None:
+                    ident = self._lazy[(scope, name)] = self._new(name)
+                if table.open:                                                  # it may be there already (a pivot, a file with no fields): offered, not told
+                    self._unseen.setdefault(node_id, []).append(name)
+            self._use(ident, Use(node_id, None, "", LABEL, name))
 
     def _step(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> _Table:
         action = step.get("action") if isinstance(step.get("action"), str) else ""
@@ -330,6 +354,9 @@ class RecipeUses:
             after.names = {n: i for n, i in table.names.items() if n not in moved}
             for old, new in flow.renamed:
                 after.names[new] = moved[old]
+                self._claimed.add((scope, new))
+                if (scope, new) in self._lazy:
+                    self._union(self._lazy[(scope, new)], moved[old])
                 self._named.setdefault(new, set()).add(moved[old])
         if flow.only is not None:
             after.names = {n: self._get(table, scope, n) for n in flow.only}
@@ -340,6 +367,9 @@ class RecipeUses:
             old = table.names.get(name)
             if old is None:
                 after.names[name] = self._new(name)
+                self._claimed.add((scope, name))
+                if (scope, name) in self._lazy:
+                    self._union(self._lazy[(scope, name)], after.names[name])
                 self._made.append((after.names[name], Use(node_id, number, action, MADE, name)))
             else:
                 after.names[name] = old
@@ -347,7 +377,45 @@ class RecipeUses:
                     self._use(old, Use(node_id, number, action, WRITTEN, name))
         if flow.lost:
             after.open = True
+        if action in (action_names.UNPIVOT, action_names.PIVOT):
+            self._reshaped(node_id, scope, number, step, table, after)
+        self._kinds(step, action, flow, written, table, after)
         return after
+
+    @staticmethod
+    def _kinds(step: Mapping, action: str, flow, written, table: _Table, after: _Table) -> None:
+        """Which columns still have a told kind (decimal or not) after a step: row steps keep it, a rename moves it, a cast sets it; any other step may write another kind."""
+        renamed = {new for _, new in flow.renamed}
+        cast = _plain_names(step.get("columns")) if action == action_names.CAST and not written else ()
+        keeps = action in join_keys.ROW_STEPS or action in (action_names.DROP, action_names.SELECT, action_names.RENAME, action_names.WITH_COLUMNS)
+        for attr in ("no_nan", "decimal"):
+            held = getattr(after, attr)
+            moved = {new for old, new in flow.renamed if old in getattr(table, attr)}
+            setattr(after, attr, moved | (held - set(flow.made) - renamed) if keeps else held - set(cast) if cast else set())
+        if cast and isinstance(step.get("dtype"), str):
+            (after.decimal if step["dtype"].startswith("Float") else after.no_nan).update(cast)
+
+    def _reshaped(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table, after: _Table) -> None:
+        """The columns a pivot or an unpivot certainly takes away. An unpivot leaves its index columns and the two it makes, nothing else; a pivot
+        with an index leaves the index columns and columns whose names come from the data."""
+        action, index = step.get("action"), step.get("index")
+        if index is None and action == action_names.PIVOT:
+            return                                                             # every column that is neither `on` nor `values` stays
+        texts = [] if index is None else [index] if isinstance(index, str) else [t for t in index if isinstance(t, str)]
+        stays = [n for t in texts for n in (_taken(t, table.names) if is_pattern(t) else (t,))]
+        made = [str(step.get("variable_name") or "variable"), str(step.get("value_name") or "value")] if action == action_names.UNPIVOT else []
+        kept = {n: self._get(table, scope, n) for n in stays}
+        kept.update({n: after.names[n] if n in after.names else self._new(n) for n in made})
+        if made:
+            listed = step.get("on")
+            on = [listed] if isinstance(listed, str) else [t for t in listed if isinstance(t, str)] if isinstance(listed, list) else []
+            stacked = [n for t in on for n in (_taken(t, table.names) if is_pattern(t) else (t,))] if on else [n for n in table.names if n not in stays]
+            place = node_id.partition(":")[2]
+            self._note([self._get(table, scope, n) for n in stacked],
+                       f"At step {number} of {place} its values go into the column {made[1]}: see the uses of {made[1]}.")
+        after.names = kept
+        if action == action_names.UNPIVOT:
+            after.open = table.open and any(is_pattern(t) for t in texts)
 
     def _reads(self, node_id: str, scope: str, number: int, step: Mapping, table: _Table) -> None:
         """Every column of `table` the step reads, recorded."""
@@ -421,12 +489,18 @@ class RecipeUses:
         gone_left, gone_right = _keys_dropped(step, how, left_keys, right_keys)
         for name in gone_left:
             after.names.pop(name, None)
+            after.no_nan.discard(name)
+            after.decimal.discard(name)
         for name, ident in right.names.items():
             if name in gone_right:
                 continue
             target = name + suffix if name in after.names else name
             after.names[target] = ident
             self._named.setdefault(target, set()).add(ident)
+            for marks, brought in ((after.no_nan, right.no_nan), (after.decimal, right.decimal)):
+                marks.discard(target)
+                if name in brought:                                            # a join brings a column with its type
+                    marks.add(target)
         if right.open:
             after.open = True
         if table.open:
@@ -488,7 +562,11 @@ class RecipeUses:
     def columns_at(self, node_id: str) -> Tuple[str, ...]:
         """The column names the recipe tells at the end of a place (a source file: its fields), in their order. Not all of a file's columns when the recipe names none."""
         table = self._end.get(node_id)
-        return tuple(table.names) if table else ()
+        if table is None:
+            return ()
+        node = self.graph.node(node_id)
+        unseen = [n for n in self._unseen.get(node_id, ()) if n not in table.names and (node.table or node.name, n) not in self._claimed]
+        return (*table.names, *unseen)
 
     def column(self, node_id: str, name: str) -> ColumnUses:
         """Where the column `name` of the place `node_id` is used."""

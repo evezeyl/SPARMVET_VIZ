@@ -48,6 +48,7 @@ class OldText:
     key: str            # of the finding: what "this is right" belongs to
     opens: str          # the key of the tree, "" when the text has no form (the guide)
     in_guide: bool = False
+    line: int = 0       # the line of the guide file (from 1), for the tab Guide
 
 
 @dataclass(frozen=True)
@@ -255,7 +256,7 @@ def old_texts(model) -> OldTexts:
     except (EditRefused, OSError) as error:
         return OldTexts(problem=words.OLD_UNREADABLE.format(why=getattr(error, "reason", type(error).__name__)))
     state = _state(model)
-    texts = tuple(OldText(_where(model, f), f.sentence, f.word, f.key, "" if f.node == "guide" else _tree_key(model, f.node), f.node == "guide")
+    texts = tuple(OldText(_where(model, f), f.sentence, f.word, f.key, "" if f.node == "guide" else _tree_key(model, f.node), f.node == "guide", f.line)
                   for f in findings if f.key not in state["right"])
     checked = state["guide_checked"] or first
     return OldTexts(texts, bool(guide and checked and checked != mark))

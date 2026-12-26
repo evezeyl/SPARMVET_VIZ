@@ -1,6 +1,6 @@
 # Scratch records that open tasks still wait on (2026-11-26)
 
-What is left here are studies and reports that an OPEN task of `.claude/tasks/tasks.md` (an unchecked `- [ ]` line) names as its source or waits on, listed below with the task. Everything else of the copy of 2026-11-25 (panel answers and reports of closed slices) is in `.claude/outdated/design/studies/scratch_records_2026-11/` (see `.claude/outdated/manifests/wave_1_design_studies.md`). When the task is done, its folder moves there. A one-line pointer file in a folder here means that file moved to the outdated place and a live file still cites the old path.
+What is left here are studies and reports that an OPEN task of `.claude/tasks/tasks.md` (an unchecked `- [ ]` line) names as its source or waits on, listed below with the task. Everything else of the copy of 2026-11-25 (panel answers and reports of closed slices) is removed: git history is the only archive (D-2001; `git ls-tree -r --name-only 1582817ac -- .claude/outdated`). A one-line pointer file in a folder here names the command that reads a file a live page still cites.
 
 Nothing here is a decision by itself: a decision is a line of `.claude/knowledge/decision_ledger.md`. These files are panel answers and reports; they may hold proposals the owner did not take.
 
@@ -70,7 +70,7 @@ Nothing here is a decision by itself: a decision is a line of `.claude/knowledge
 
 ## Wave 2 (2026-11-26)
 
-The list above was checked again against the cleaned task list (`.claude/outdated/manifests/wave_2_tasks.md`): a group stays only while an open task of `.claude/tasks/tasks.md` names its folder or its main page. Ten groups (75 files) lost their last task and moved to `.claude/outdated/design/studies/scratch_records_2026-11/` with unchanged content (checked by hash); one-line pointers remain at the old path of the six files that live files still cite (`panel/adr/ledger.md`, `panel/adr/review_corrections.md`, four files of `panel/viz/`). The rows above show the task column as the cleaned list names it.
+The list above was checked again against the cleaned task list (`git show 1582817ac:.claude/outdated/manifests/wave_2_tasks.md`): a group stays only while an open task of `.claude/tasks/tasks.md` names its folder or its main page. Ten groups (75 files) lost their last task and were moved to the archive folder of that time with unchanged content (checked by hash); one-line pointers remain at the old path of the six files that live files still cite (`panel/adr/ledger.md`, `panel/adr/review_corrections.md`, four files of `panel/viz/`). The rows above show the task column as the cleaned list names it.
 
 ## Wave 3 (2026-11-28, ledger D-0750, task TMPAI-PERMANENT-MOVE)
 

@@ -1793,42 +1793,35 @@
  },
  {
   "Category": "guide",
-  "Description": "Set the number of rows in a legend; use to control legend layout when many categories would produce an overly tall legend. Not in plotnine: guide_legend with only the number of rows set, written as `nrow` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Description": "Set the number of rows in a legend; use to control legend layout when many categories would produce an overly tall legend. Not in plotnine: the guide plotnine draws, with only the number of rows set, written as `nrow` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message. A colour bar has no rows or columns: it is kept, and a warning says so.",
   "Name": "`step_guide_nrow`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_guide_nrow\n    params:\n      mapping: fill\n      nrow: 2"
  },
  {
   "Category": "guide",
-  "Description": "Set the number of columns in a legend; use to arrange legend keys horizontally when legend width is constrained. Not in plotnine: guide_legend with only the number of columns set, written as `ncol` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Description": "Set the number of columns in a legend; use to arrange legend keys horizontally when legend width is constrained. Not in plotnine: the guide plotnine draws, with only the number of columns set, written as `ncol` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message. A colour bar has no rows or columns: it is kept, and a warning says so.",
   "Name": "`step_guide_ncol`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_guide_ncol\n    params:\n      mapping: fill\n      ncol: 3"
  },
  {
   "Category": "guide",
-  "Description": "Override the title of a specific guide; use when the default column name would be unclear to report readers. Not in plotnine: guide_legend with only the title set, written as `title` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Description": "Override the title of a specific guide; use when the default column name would be unclear to report readers. Not in plotnine: the guide plotnine draws (a colour bar stays a colour bar), with only the title set, written as `title` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
   "Name": "`step_guide_title`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_guide_title\n    params:\n      mapping: fill\n      title: Resistance class"
  },
  {
   "Category": "guide",
-  "Description": "Not in plotnine: meant to set the legend labels through guide_legend, which has no `labels` argument, so it CANNOT WORK today and fails on every use with a message (the label text is set with `labels` on the scale, the look with element_text on legend_text_legend). Kept until it is decided whether to rebuild or remove it.",
-  "Name": "`step_guide_label`",
-  "Type": "component",
-  "YAML Example": "layers:\n  - name: step_guide_label\n    params:\n      mapping: fill\n      labels: [Susceptible, Resistant]"
- },
- {
-  "Category": "guide",
-  "Description": "Set the guide layout direction to horizontal or vertical; use horizontal for a legend placed below or above the plot. Not in plotnine: guide_legend with only the direction (horizontal when absent) set, written as `direction` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Description": "Set the guide layout direction to horizontal or vertical; use horizontal for a legend placed below or above the plot. Not in plotnine: the guide plotnine draws (a colour bar stays a colour bar), with only the direction (horizontal when absent) set, written as `direction` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
   "Name": "`step_guide_direction`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_guide_direction\n    params:\n      mapping: fill\n      direction: horizontal"
  },
  {
   "Category": "guide",
-  "Description": "Reverse the order of legend keys; use when the natural ordering of a factor places the most important category at the bottom of the legend. Not in plotnine: guide_legend with only whether the order is reversed (true when absent) set, written as `reverse` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Description": "Reverse the order of legend keys; use when the natural ordering of a factor places the most important category at the bottom of the legend. Not in plotnine: the guide plotnine draws (a colour bar stays a colour bar), with only whether the order is reversed (true when absent) set, written as `reverse` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
   "Name": "`step_guide_reverse`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_guide_reverse\n    params:\n      mapping: fill\n      reverse: true"

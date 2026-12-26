@@ -107,4 +107,4 @@ def test_one_element_for_the_text_of_a_recipe():
         assert "recipe_text_ui(" in (ROOT / path).read_text(encoding="utf-8"), path
     screen = (ROOT / "app/blueprint/screen.py").read_text(encoding="utf-8")
     assert 'input_action_button("show_recipe", "?Recipe"' in screen and 'update_navs("centre_tab", selected="Recipe text")' in screen
-    assert "?Recipe guide" not in screen.replace('brings "?Recipe guide" here', ""), "no button that does nothing: a draft's guide has no view yet (item 634)"
+    assert 'input_action_button("show_guide", "?Recipe guide"' in screen, "BLUEPRINT has both buttons (item 639): the guide's one opens the tab Guide"
