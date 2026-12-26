@@ -139,13 +139,12 @@ def test_save_writes_what_the_form_holds_and_nothing_else(page_: Page, draft: Dr
             box.select_option(typed)
         else:
             box.fill(typed)
-    _click_and_say(page, page.locator("#bp-elem_save"), "Saved")
+    _click_and_say(page, page.locator("#bp-elem_save"), "Change ")
     expected = copy.deepcopy(before)
     for name, (_, written) in values.items():
         _at(expected, path)[name] = written
     assert draft.raw() == expected, "the draft differs from the recipe before in more (or less) than what was saved"
-    expect(page.locator("#bp-message_text")).to_contain_text(f"Saved {len(values)} change")
-    _undo(page, draft, texts, times=len(values))
+    _undo(page, draft, texts, times=1)       # one Save is one change, whatever the number of boxes
 
 
 @pytest.mark.parametrize("key,heading", [("info", "Info card"), ("join:C", "Join C"), ("plot:p", "Plot p"), ("group:g", "Group g")])
@@ -362,7 +361,7 @@ def test_two_quick_clicks_on_undo_undo_one_or_two_steps_and_redo_brings_every_on
     for key, heading, words in (("info", "Info card", f"card {gap_ms}"), ("table:T", "T", f"table {gap_ms}")):
         _pick(page, key, heading)
         page.locator("#bp-ef_ui_label").fill(words)
-        _click_and_say(page, page.locator("#bp-elem_save"), "Saved")
+        _click_and_say(page, page.locator("#bp-elem_save"), "Change ")
         states.append(draft.texts())
 
     def twice(button: str) -> int:

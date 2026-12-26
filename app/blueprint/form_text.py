@@ -10,9 +10,9 @@ For a changed control, the texts below can say every value:
 - a list, a mapping or another value that a plain box cannot hold is shown as YAML and read as YAML.
 
 # @deps
-# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text
+# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text, function:coerce_param, function:param_value
 # consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain)
-# consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/tests/test_blueprint_form_round_trip.py
+# consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/form_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_round_trip.py
 # @end_deps
 """
 from __future__ import annotations
@@ -22,7 +22,8 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from utils.plan_book import is_pattern
-from utils.strict_yaml import dump_plain
+import yaml
+from utils.strict_yaml import dump_plain, load_no_shortcuts
 
 EMPTY_TOKEN = "(empty cell)"              # words PROVISIONAL
 NOT_SET = "(not set)"                     # words PROVISIONAL
@@ -124,9 +125,13 @@ def _labels(held: Sequence[str], offered: Sequence[str], mark: str = NOT_IN_LIST
     return {v: v if v in offered or accepted(v) else f"{v} {mark}" for v in every}
 
 
+# the forms of a mapping value that the plot library computes (not a column name)
+FORMULA_STARTS = ("after_stat(", "after_scale(", "stage(", "factor(", "reorder(")
+
+
 def _not_a_name(value: str) -> bool:
     """A value that is no column name and that the check takes as written: all columns, a column pattern or a formula."""
-    return value == "*" or is_pattern(value) or "pl." in value
+    return value == "*" or is_pattern(value) or "pl." in value or value.startswith(FORMULA_STARTS)
 
 
 def _select(shown: str, options: Sequence[str]) -> Control:
@@ -229,3 +234,54 @@ def untouched(control: Control, got: Any) -> bool:
         return tuple(got or ()) == tuple(control.shown)
     got = "" if got is None else got
     return _as_sent(control.widget, got) == _as_sent(control.widget, control.shown)
+
+
+def coerce_param(widget: str, multi: bool, text: Any) -> Any:
+    """The value a widget's text stands for, or None when nothing was written (the parameter is then left out; the checker says what is missing, D-0009). A list or a
+    mapping is written as YAML text. A text that is not valid YAML for such a widget is returned as the text, and the checker judges it."""
+    if isinstance(text, (list, tuple)):
+        items = [str(i) for i in text if str(i).strip()]
+        return items if multi else (items[0] if items else None)
+    if text is None:
+        return None
+    if isinstance(text, bool):
+        return text
+    if not isinstance(text, str):
+        return text
+    if widget == "bool":
+        return {"true": True, "false": False}.get(text.strip().lower())
+    if not text.strip():
+        return None
+    if widget in ("column_selector", "enum", "dtype_picker"):
+        return parse_list(text) if multi else text.strip()
+    if widget == "number":
+        try:
+            return int(text)
+        except ValueError:
+            try:
+                return float(text)
+            except ValueError:
+                return text.strip()
+    if widget in ("list", "mapping", "any"):
+        try:
+            return load_no_shortcuts(text)
+        except yaml.YAMLError:
+            return text
+    if widget in ("string", "expression", "color", "column_or_literal"):
+        exact = parse_text(text)
+        return exact if exact != text else text.strip()                 # a quoted text keeps the spaces inside its quotes
+    return text
+
+
+def param_value(control: "Control", widget: str, multi: bool, got: Any) -> Any:
+    """The value a changed box of a step or layer parameter stands for; None: nothing is written there (the parameter is removed)."""
+    if control.read == "choice":
+        value = (list(got or ()) or None) if control.multi else (got or None)
+        if widget == "bool" and value is not None:
+            value = value == "true"
+        return value
+    if control.read == "list":
+        return parse_list(str(got or "")) or None
+    if control.read == "yaml":
+        return coerce_param("any", False, got)
+    return coerce_param(widget, multi, got)

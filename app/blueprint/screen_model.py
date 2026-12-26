@@ -14,8 +14,8 @@ Rules kept here, none of them new:
 - a data file the user uploads is copied into the session (`recipe/data/`, by SHA-256) and listed in the example-data file; it is not part of undo (told in the words below).
 
 # @deps
-# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, class:DeleteQuestion, method:ScreenModel.rename_place, method:ScreenModel.delete_place, method:ScreenModel.delete_question, method:ScreenModel.rename_readers, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
-# consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
+# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, class:DeleteQuestion, method:ScreenModel.rename_place, method:ScreenModel.delete_place, method:ScreenModel.delete_question, method:ScreenModel.rename_readers, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
+# consumes: app/blueprint/form_model.py, app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
 # consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py, app/tests/test_blueprint_one_table_branch.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
 # note: TreeNode.problems counts errors (severity E), TreeNode.infos the advices (severity A); consumed by map_panel.problem_places and screen.tree_view
@@ -31,14 +31,13 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-import yaml
-from utils.strict_yaml import load_no_shortcuts
 from datetime import date
 
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.form_text import Control, element_control, param_control, parse_list, parse_text, untouched
+from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_list, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
+from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
@@ -164,43 +163,6 @@ def _plural(n: int, one: str, many: str) -> str:
 
 # -- the form values -> the value of a step -------------------------------------------------------------------------------------------------------------------
 
-def coerce_param(widget: str, multi: bool, text: Any) -> Any:
-    """The value a widget's text stands for, or None when nothing was written (the parameter is then left out; the checker says what is missing, D-0009). A list or a
-    mapping is written as YAML text. A text that is not valid YAML for such a widget is returned as the text, and the checker judges it."""
-    if isinstance(text, (list, tuple)):
-        items = [str(i) for i in text if str(i).strip()]
-        return items if multi else (items[0] if items else None)
-    if text is None:
-        return None
-    if isinstance(text, bool):
-        return text
-    if not isinstance(text, str):
-        return text
-    if widget == "bool":
-        return {"true": True, "false": False}.get(text.strip().lower())
-    if not text.strip():
-        return None
-    if widget in ("column_selector", "enum", "dtype_picker"):
-        return parse_list(text) if multi else text.strip()
-    if widget == "number":
-        try:
-            return int(text)
-        except ValueError:
-            try:
-                return float(text)
-            except ValueError:
-                return text.strip()
-    if widget in ("list", "mapping", "any"):
-        try:
-            return load_no_shortcuts(text)
-        except yaml.YAMLError:
-            return text
-    if widget in ("string", "expression", "color", "column_or_literal"):
-        exact = parse_text(text)
-        return exact if exact != text else text.strip()                 # a quoted text keeps the spaces inside its quotes
-    return text
-
-
 def build_step(action: str, values: Dict[str, Any], *, comment: str = "", params: Dict[str, dict]) -> dict:
     """The step `{action: ..., <parameter>: ...}` from what the form holds. `params`: the registry entry's parameters (`catalogs['actions'][action]['params']`); `values` maps a
     parameter to its text or list. A parameter with nothing written is left out; so is an empty comment."""
@@ -233,7 +195,7 @@ def _section_before(raw: dict, followers: tuple) -> Optional[str]:
     return next((k for k in raw if k in followers), None)
 
 
-class ScreenModel:
+class ScreenModel(FormParts):
     """The screen's view of one open draft session."""
 
     def __init__(self, session: DraftSession, settings: BlueprintSettings) -> None:
@@ -402,8 +364,7 @@ class ScreenModel:
         nodes: List[TreeNode] = [TreeNode("top", f"Recipe {raw.get('id', self.session.recipe_id)}", 0, "top", self._below(counts, "id") + self._below(counts, "data_engine")
                                           + self._below(counts, "plot_engine")),
                                  TreeNode("info", "Info card", 1, "info", self._below(counts, "info"))]
-        if isinstance(raw.get("entity"), dict):
-            nodes.append(TreeNode("entity", "Entity", 1, "entity", self._below(counts, "entity")))
+        nodes.append(TreeNode("entity", "Entity", 1, "entity", self._below(counts, "entity"), "" if isinstance(raw.get("entity"), dict) else "not written"))
         nodes.append(TreeNode("h:tables", "Tables", 1, "heading"))
         for section, body in self._table_items(raw):
             path = dotted(section)
@@ -435,8 +396,7 @@ class ScreenModel:
             for pid, plot in (plots.items() if isinstance(plots, dict) else []):
                 path = f"analysis_groups.{gid}.plots.{pid}"
                 nodes.append(TreeNode(f"plot:{pid}", pid, 3, "plot", self._below(counts, path)))
-        if isinstance(raw.get("plot_defaults"), dict):
-            nodes.append(TreeNode("defaults", "Plot defaults", 1, "defaults", self._below(counts, "plot_defaults")))
+        nodes.append(TreeNode("defaults", "Plot defaults", 1, "defaults", self._below(counts, "plot_defaults"), "" if isinstance(raw.get("plot_defaults"), dict) else "not written"))
         return nodes
 
     def _named_nodes(self, raw: dict, counts: Dict[str, int], owner_id: str, owner_path: str) -> List[TreeNode]:
@@ -492,11 +452,11 @@ class ScreenModel:
         if head == "top":
             return Selection(key, "top", f"Recipe {raw.get('id', '')}", "top", ())
         if head == "info":
-            return Selection(key, "info", "Info card", "info", ("info",)) if "info" in raw else None
+            return Selection(key, "info", "Info card", "info", ("info",))
         if head == "entity":
-            return Selection(key, "entity", "Entity", "entity", ("entity",)) if isinstance(raw.get("entity"), dict) else None
+            return Selection(key, "entity", "Entity", "entity", ("entity",))
         if head == "defaults":
-            return Selection(key, "defaults", "Plot defaults", "plot_defaults", ("plot_defaults",)) if isinstance(raw.get("plot_defaults"), dict) else None
+            return Selection(key, "defaults", "Plot defaults", "plot_defaults", ("plot_defaults",))
         if head in ("table", "fields"):
             for path, _body in self._table_items(raw):
                 if path[-1] == rest:
@@ -743,16 +703,8 @@ class ScreenModel:
             text = got[key]
             if key == "comment":
                 value: Any = str(text or "").strip() or None
-            elif control.read == "choice":
-                value = (list(text or ()) or None) if control.multi else (text or None)
-                if widgets[key][0] == "bool" and value is not None:
-                    value = value == "true"
-            elif control.read == "list":
-                value = parse_list(str(text or "")) or None
-            elif control.read == "yaml":
-                value = coerce_param("any", False, text)
             else:
-                value = coerce_param(*widgets[key], text)
+                value = param_value(control, *widgets[key], text)
             if value is None:
                 step.pop(key, None)
             else:
@@ -811,6 +763,19 @@ class ScreenModel:
             out.append((f.key, f.kind, value))
         return out
 
+    def keys_part(self, sel: Selection) -> Part:
+        """The single keys of an element as one part: one Save, one change. Keys that have a part or a view of their own are left out."""
+        rows = []
+        for f, control in self.element_controls(sel):
+            if f.key in KEYS_WITH_A_PART or (f.key == "from" and (sel.element == "join" or sel.holder == "named_t2")):
+                continue
+            required = f.key in spec()["elements"].get(sel.element or "", {}).get("required", ())
+            rows.append(Row(f.key, f.key, sel.path + (f.key,), control,
+                            lambda got, kind=f.kind, c=control, need=required: element_value(kind, c, got, required=need),
+                            help=f.help, text="" if control is not None else ("kept as written. Change it in the recipe text." if f.present else "not set."),
+                            problems=tuple(p.text() for p in f.problems)))
+        return Part("keys", sel.label, tuple(rows))
+
     def set_value(self, sel: Selection, key: str, kind: str, text: Any, *, change_shared: bool = False) -> Result:
         """Set one key of an element from what the form holds. Only the kinds a text field can hold (`KINDS_EDITED_IN_A_FORM`) are written here; the others are edited as
         steps, fields or in the recipe text. An empty text removes an optional key that is there."""
@@ -819,8 +784,10 @@ class ScreenModel:
         raw = self.raw()
         body = self._at(raw, sel.path) if sel.path else raw
         present = isinstance(body, dict) and key in body
-        if kind == "bool":
-            value: Any = text if isinstance(text, bool) else str(text).strip().lower() in ("true", "yes", "1", "on")
+        if kind in ("bool", "whole_number") and str(text if text is not None else "").strip() == "":
+            value: Any = ""                                         # nothing chosen: the key is taken away, never written as false
+        elif kind == "bool":
+            value = text if isinstance(text, bool) else str(text).strip().lower() in ("true", "yes", "1", "on")
         elif kind == "whole_number":
             try:
                 value = int(str(text).strip())
@@ -835,7 +802,7 @@ class ScreenModel:
         if value == [] and present and required and kind == "text_list":
             edit: Any = SetValue(path, value)                       # a required list that is cleared is "none", not a missing key
             what = f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
-        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice"):
+        elif (value == "" or value == []) and present and kind in ("text", "long_text", "text_list", "choice", "bool", "whole_number"):
             edit = RemoveKey(path)
             what = f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}"
         elif present:

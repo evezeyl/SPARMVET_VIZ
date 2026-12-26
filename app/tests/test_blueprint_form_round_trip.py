@@ -112,6 +112,7 @@ def test_every_box_can_say_the_value_it_shows(tmp_path, source, monkeypatch):
             continue
         raw = model.raw()
         body = model._at(raw, sel.path) if sel.path else raw
+        body = body if isinstance(body, dict) else {}       # `entity` and `plot_defaults` are offered when the recipe does not have them yet
         for key, kind, value in model.changed_values(sel, _shown(_element_boxes(model, sel))):
             if key not in body:
                 assert value in ("", []), (sel.key, key, value)
