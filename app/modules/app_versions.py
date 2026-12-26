@@ -29,6 +29,7 @@ UNKNOWN = "unknown"
 NO_GIT_HISTORY = "not a release, no git history"
 # PROVISIONAL words: added to the commit and the release name of an export when the checkout had changes that the commit does not hold.
 UNCOMMITTED_WORDS = ", with changes in app/, libs/ or config/ that are not in this commit"
+BUILD_FLAVOURS = ("full", "source", "container")      # what `flavour:` of the VERSION.txt of a release build says; the VERSION.txt of bundle_connect.sh says none
 CODE_FOLDERS = ("app", "libs", "config")      # where a change not committed changes what the app does
 # Apptainer (and Singularity, its older name) sets one of these in every container; it sets neither `/.dockerenv` nor `container`. release/container_start.py reads the same two
 # (it cannot import the app, which is not on its path before launch.py; a test holds the two equal).
@@ -61,10 +62,24 @@ def _package_version(package: str) -> str:
         return UNKNOWN
 
 
+def _version_line(key: str) -> Optional[str]:
+    """The value of `key` in the `VERSION.txt` at the root of the app as written, or None when the file or the line is not there."""
+    try:
+        for line in (_ROOT / RELEASE_FILE).read_text(encoding="utf-8").splitlines():
+            name, sep, value = line.partition(":")
+            if sep and name.strip() == key:
+                return value.strip()
+    except (OSError, UnicodeDecodeError):
+        pass
+    return None
+
+
 def is_release() -> bool:
-    """True when `VERSION.txt` is at the root of the app and the folder has no `.git`: this is a release, and any git repository around it is not the app's. A checkout never believes a
-    `VERSION.txt` (one left in it would state the commit of older code)."""
-    return (_ROOT / RELEASE_FILE).exists() and not (_ROOT / ".git").exists()
+    """True when `VERSION.txt` at the root of the app is the one of a release build (it names a build flavour): then it stays the release, also when somebody made a git history of their own in the
+    folder, whose commit is not the app's. A `VERSION.txt` without a flavour counts only where there is no `.git`: one left in a checkout would state the commit of older code."""
+    if not (_ROOT / RELEASE_FILE).exists():
+        return False
+    return _version_line("flavour") in BUILD_FLAVOURS or not (_ROOT / ".git").exists()
 
 
 def git_checkout_root() -> Optional[Path]:
@@ -84,17 +99,9 @@ def uv_lock_file() -> Path:
 
 def release_field(key: str) -> str:
     """One value of `VERSION.txt` at the root of the app, which the release build writes (`assets/scripts/build_portable_release.py`); `unknown` when the file or the value is not there
-    (a checkout is no release, whatever file lies in it) or says `nogit` (a release built without git)."""
-    if not is_release():
-        return UNKNOWN
-    try:
-        for line in (_ROOT / RELEASE_FILE).read_text(encoding="utf-8").splitlines():
-            name, sep, value = line.partition(":")
-            if sep and name.strip() == key:
-                return value.strip() if value.strip() not in ("", "nogit") else UNKNOWN
-    except (OSError, UnicodeDecodeError):
-        pass
-    return UNKNOWN
+    (see `is_release`) or says `nogit` (a release built without git)."""
+    value = _version_line(key) if is_release() else None
+    return UNKNOWN if value in (None, "", "nogit") else value
 
 
 def runs_in_container(env: Mapping) -> bool:
@@ -118,9 +125,9 @@ def _refuse_another_repository(folder: Path) -> None:
 
 
 def has_uncommitted_changes() -> bool:
-    """True when tracked files of app/, libs/ or config/ differ from the commit of the checkout. Raises when git cannot say it. Asked at each export: the files of config/ are read while the app runs."""
+    """True when app/, libs/ or config/ differ from the commit of the checkout: a tracked file changed, or a new file git does not ignore. Raises when git cannot say it. Asked at each export: the files of config/ are read while the app runs."""
     _refuse_another_repository(_ROOT)
-    return bool(_git_says(_ROOT, "status", "--porcelain", "--untracked-files=no", "--", *CODE_FOLDERS))
+    return bool(_git_says(_ROOT, "status", "--porcelain", "--untracked-files=normal", "--", *CODE_FOLDERS))
 
 
 @lru_cache(maxsize=1)

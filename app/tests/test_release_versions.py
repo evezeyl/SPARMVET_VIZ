@@ -299,13 +299,15 @@ def test_a_checkout_never_believes_a_version_file(checkout):
 
 def test_a_clean_checkout_says_the_commit_and_nothing_about_changes(checkout):
     (checkout / "docs" / "d.md").write_text("two\n", encoding="utf-8")      # outside the code folders
-    (checkout / "app" / "new.py").write_text("x\n", encoding="utf-8")       # not tracked
+    (checkout / ".git" / "info" / "exclude").write_text("*.pyc\n", encoding="utf-8")
+    (checkout / "app" / "a.pyc").write_text("x\n", encoding="utf-8")        # ignored by git
     prov = _prov()
     assert prov["git_commit"] == build.git_short(checkout) and prov["release_version"] == "v1" and prov["problems"] == []
 
 
-@pytest.mark.parametrize("name", ["app/a.py", "libs/b.py", "config/c.yaml"])
+@pytest.mark.parametrize("name", ["app/a.py", "libs/b.py", "config/c.yaml", "app/new.py", "libs/new_module/m.py", "config/new.yaml"])
 def test_changes_that_are_not_committed_are_said(checkout, name):
+    (checkout / name).parent.mkdir(exist_ok=True)
     (checkout / name).write_text("two\n", encoding="utf-8")
     prov = _prov()
     assert prov["git_commit"] == build.git_short(checkout) + app_versions.UNCOMMITTED_WORDS
@@ -389,3 +391,25 @@ def test_every_build_writes_its_flavour(flavour, tmp_path, monkeypatch):
     with pytest.raises(Stop):
         build.build(args)
     assert written["flavour"] == flavour
+
+
+@pytest.mark.parametrize("flavour", ["full", "source", "container"])
+def test_a_release_with_a_git_history_of_somebody_else_stays_the_release(checkout, flavour, monkeypatch):
+    monkeypatch.setenv("SPARMVET_IMAGE_REF", "example/app:1.0")      # the image flavour is asked for its name
+    (checkout / "VERSION.txt").write_text(f"release: app-1\nflavour: {flavour}\ngit_commit: abc1234\n", encoding="utf-8")
+    (checkout / "app" / "a.py").write_text("two\n", encoding="utf-8")      # against their own commit: not known against the release, so nothing is said
+    prov = _prov()
+    assert prov["git_commit"] == "abc1234" and prov["release_version"] == "app-1" and prov["not_recorded"] == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a bash script")
+def test_the_connect_bundle_neither_writes_over_nor_removes_the_version_file_of_a_release(tmp_path):
+    tree = _connect_tree(tmp_path)
+    subprocess.run(["git", "init", "-q"], cwd=tree, check=True)
+    own = "release: app-1\nflavour: source\ngit_commit: abc1234\n"
+    (tree / "VERSION.txt").write_text(own, encoding="utf-8")
+    done = _deploy(tree)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (tree.parent / "uploaded.txt").read_text(encoding="utf-8") == own and (tree / "VERSION.txt").read_text(encoding="utf-8") == own
+    build.write_connect_version_file(tree)
+    assert (tree / "VERSION.txt").read_text(encoding="utf-8") == own
