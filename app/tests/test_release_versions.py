@@ -220,7 +220,7 @@ def _connect_tree(tmp_path: Path) -> Path:
 
 
 def _deploy(tree: Path):
-    env = {**os.environ, "CONNECT_SERVER": "https://example.invalid", "CONNECT_API_KEY": "placeholder"}
+    env = {**os.environ, "CONNECT_SERVER": "https://example.invalid", "CONNECT_API_KEY": "<key>"}
     return subprocess.run(["bash", "assets/scripts/bundle_connect.sh", "--deploy"], cwd=tree, env=env, capture_output=True, text=True, timeout=120)
 
 
