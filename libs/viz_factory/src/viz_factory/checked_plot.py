@@ -41,7 +41,7 @@ from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
 from viz_factory.false_plot import FalsePlot
-from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words
+from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words, used_looks
 from viz_factory.plot_size import GuardedPlot, TooBig
 
 
@@ -322,6 +322,17 @@ class PlotContext:
         return plot_failure(self.plot_id, refused.what, refused.fix, layer=step.where if step else None,
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
+    def refuse_unmarked(self, layers) -> None:
+        """Refuse a figure that a layer would draw without the groups that have no shape, line type, size or transparency, also when plotnine draws it: the
+        rows of such a group vanish without a word. A missing value of the data is not refused here: it is no fault of the recipe."""
+        gaps = [gap for gap in gap_scales(self.df, self.mapping, self.steps) if gap[4]]
+        if not gaps:
+            return
+        used = used_looks(layers, self.mapping)
+        for index, aesthetic, names, groups, bare, _missing in gaps:
+            if aesthetic in used:
+                raise plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, False), layer=self.steps[index].where)
+
     def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
         """The plain refusal when the shapes, line types, sizes or transparencies written (by name, or as a list) leave groups of the data out. Said only when
         the figure does draw once those groups get a mark: any other failure is explained as before."""
@@ -330,7 +341,7 @@ class PlotContext:
             return None
         for with_missing in (False, True):
             filled = []
-            for index, aesthetic, names, _values, bare, missing in gaps:
+            for index, aesthetic, names, _groups, bare, missing in gaps:
                 mark = LOOK_WORDS[aesthetic][1]
                 more = {**names, **dict.fromkeys(bare, mark)} if isinstance(names, dict) else [*names, *[mark] * len(bare)]
                 params = dict(self.steps[index].params, values=more)
@@ -348,9 +359,9 @@ class PlotContext:
             except Exception:
                 continue
             if drawn:
-                index, aesthetic, names, values, bare, missing = gaps[0]
+                index, aesthetic, names, groups, bare, missing = gaps[0]
                 missing = missing and with_missing
-                return plot_failure(self.plot_id, *gap_words(aesthetic, names, values, bare, missing), layer=self.steps[index].where,
+                return plot_failure(self.plot_id, *gap_words(aesthetic, names, groups, bare, missing), layer=self.steps[index].where,
                                     evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         return None
 
@@ -409,6 +420,8 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
+            if context is not None:
+                context.refuse_unmarked(self.layers)
             figure = super().draw(show=show)
             if context is not None and _has_dashes_without_width(figure):
                 raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned

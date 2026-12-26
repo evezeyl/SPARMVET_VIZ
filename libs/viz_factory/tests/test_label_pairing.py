@@ -10,7 +10,8 @@ import polars as pl
 import pytest
 
 from utils.errors import VisualizationError
-from viz_factory.label_pairing import gives_names
+from viz_factory.checked_plot import Step
+from viz_factory.label_pairing import gap_scales, gives_names
 from viz_factory.viz_factory import VizFactory, plot_name_advices, plot_warnings
 
 DATA = pl.DataFrame({"g": ["r", "s", "s"], "n": [1, 2, 3]})
@@ -206,7 +207,7 @@ def test_a_missing_value_with_no_entry_is_refused_in_plain_words(look, geom, mar
 @pytest.mark.parametrize("look, geom, marks, word", LOOKS)
 def test_a_list_that_is_too_short_is_refused_in_plain_words(look, geom, marks, word):
     said = refused(look, geom, marks, ["a", "b", "c", "c"])
-    assert f"the {look} scale gives 2 {"transparencies" if word == "transparency" else word + "s"} as a list, in the order of the groups, and the data have 3 groups: 'a', 'b', 'c'." in said
+    assert f"the {look} scale gives 2 {"transparencies" if word == "transparency" else word + "s"} as a list, and there are 3 groups, which take them in this order: 'a', 'b', 'c'." in said
     assert "Fix: write 3 under values in this layer, one for each group in that order, or give them by name." in said
 
 
@@ -216,11 +217,113 @@ def test_a_missing_value_beside_a_list_is_refused_in_plain_words(look, geom, mar
     assert "has no entry for a missing value (an empty cell of the data)." in said and "as a list" not in said and "na_value" in said
 
 
+LEVELS = ["low", "mid", "high"]   # text sorts them high, low, mid: not the order of an Enum or a Categorical
+
+
+@pytest.mark.parametrize("column, order", [
+    (pl.Series(["mid", "low", "high", "mid"], dtype=pl.Enum(LEVELS)), "'low', 'mid', 'high'"),
+    (pl.Series(["mid", "low", "high", "mid"], dtype=pl.Enum(["low", "mid", "never", "high"])), "'low', 'mid', 'never', 'high'"),
+    (pl.Series(["mid", "low", "high", "mid"], dtype=pl.Categorical), "'mid', 'low', 'high'"),
+    (pl.Series(["mid", "low", "high", "mid"]), "'high', 'low', 'mid'"),
+    (pl.Series(["b", "10", "B", "a"]), "'10', 'B', 'a', 'b'"),
+    (pl.Series([Decimal("10"), Decimal("1.5"), Decimal("2"), Decimal("10")]), "1.5, 2.0, 10.0"),
+])
+def test_a_short_list_names_the_groups_in_the_order_the_marks_are_given(column, order):
+    said = refused("shape", "plotnine_geom_point", ["o", "s"], column)
+    assert f"which take them in this order: {order}." in said
+
+
+def test_a_short_list_of_true_and_false_names_false_first():
+    said = refused("shape", "plotnine_geom_point", ["o"], [True, False, True, False])
+    assert "which take them in this order: false, true." in said
+
+
+def drawn(geom, look, values, column, mapping=None, params=None, data=None, **scaled):
+    """The figure is drawn (or refused: the error is raised). The look is mapped on the plot, or where `mapping` says."""
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", **({look: "g"} if mapping is None else mapping)},
+                              "layers": [{"name": geom, "params": params or {}}, {"name": f"plotnine_scale_{look}_manual", "params": {"values": values, **scaled}}]}}}
+    VizFactory().render(data if data is not None else pl.DataFrame({**XY, "g": column}), recipe, "p").draw()
+
+
+TWO = {"size": {"a": 2, "b": 4}, "shape": {"a": "o", "b": "s"}, "linetype": {"a": "solid", "b": "dashed"}, "alpha": {"a": 0.5, "b": 1.0}}
+
+
+@pytest.mark.parametrize("geom, look, params", [
+    ("plotnine_geom_line", "size", {}), ("plotnine_geom_errorbar", "size", {}), ("plotnine_geom_boxplot", "size", {}), ("plotnine_geom_text", "size", {}),
+    ("plotnine_geom_bar", "size", {"color": "black"}), ("plotnine_geom_point", "size", {}),
+])
+@pytest.mark.parametrize("values", ["names", "list"])
+def test_a_group_that_would_vanish_in_silence_is_refused(geom, look, params, values):
+    mapping = {"size": "g"}
+    data = {**XY, "g": ["a", "b", "c", "c"]}
+    if geom == "plotnine_geom_errorbar":
+        mapping.update(ymin="y", ymax="x")
+        data["z"] = data["y"]
+    if geom == "plotnine_geom_text":
+        mapping["label"] = "g"
+    if geom == "plotnine_geom_bar":
+        data.pop("y")
+    recipe = {"plots": {"p": {"mapping": {k: v for k, v in {"x": "x", "y": "y", **mapping}.items()
+                                          if not (k == "y" and geom in ("plotnine_geom_bar", "plotnine_geom_errorbar"))},
+                              "layers": [{"name": geom, "params": params}, {"name": "plotnine_scale_size_manual", "params": {"values": TWO[look] if values == "names" else [2, 4]}}]}}}
+    with pytest.raises(VisualizationError) as caught:
+        VizFactory().render(pl.DataFrame(data), recipe, "p").draw()
+    assert "layer 2 (plotnine_scale_size_manual)" in str(caught.value)
+    assert ("no entry: 'c'" if values == "names" else "in this order: 'a', 'b', 'c'") in str(caught.value)
+
+
+@pytest.mark.parametrize("look, geom", [("linetype", "plotnine_geom_line"), ("alpha", "plotnine_geom_point")])
+def test_the_other_looks_of_a_layer_are_refused_too(look, geom):
+    with pytest.raises(VisualizationError, match="no entry: 'c'"):
+        drawn(geom, look, TWO[look], ["a", "b", "c", "c"])
+
+
+THREE = ["a", "b", "c", "c"]
+
+
+@pytest.mark.parametrize("case", [
+    dict(geom="plotnine_geom_bar", look="size", bar=True),                               # a bar with no outline has no size to show
+    dict(geom="plotnine_geom_boxplot", look="shape"),                                    # a box plot draws no mapped shape
+    dict(geom="plotnine_geom_line", look="size", params={"size": 1}),                    # the look is set to a fixed value
+    dict(geom="plotnine_geom_point", look="size", scaled={"limits": ["a", "b"]}),        # the scale shows these groups only
+])
+def test_a_right_figure_is_not_refused(case):
+    look, column = case["look"], THREE
+    data = pl.DataFrame({"x": XY["x"], "g": column}) if case.get("bar") else None
+    mapping = {"x": "x", look: "g"} if case.get("bar") else None
+    if case.get("bar"):
+        recipe = {"plots": {"p": {"mapping": mapping, "layers": [{"name": case["geom"], "params": {}}, {"name": f"plotnine_scale_{look}_manual", "params": {"values": TWO[look]}}]}}}
+        VizFactory().render(data, recipe, "p").draw()
+    else:
+        drawn(case["geom"], look, TWO[look], column, params=case.get("params"), **case.get("scaled", {}))
+
+
+def test_a_value_with_no_row_after_the_plots_own_filter_is_not_refused():
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", "size": "g"}, "filters": [{"column": "g", "op": "ne", "value": "c"}],
+                              "layers": [{"name": "plotnine_geom_line", "params": {}}, {"name": "plotnine_scale_size_manual", "params": {"values": TWO["size"]}}]}}}
+    VizFactory().render(pl.DataFrame({**XY, "g": pl.Series(THREE, dtype=pl.Enum(["a", "b", "c"]))}), recipe, "p").draw()
+
+
+def test_an_unused_category_at_the_end_of_a_list_is_not_refused():
+    drawn("plotnine_geom_line", "size", [2, 4], pl.Series(["a", "b", "a", "b"], dtype=pl.Enum(["a", "b", "c"])))
+
+
+def test_an_empty_cell_is_not_refused_where_the_figure_can_be_drawn():
+    drawn("plotnine_geom_line", "size", TWO["size"], ["a", "b", None, "b"])
+
+
+def test_limits_say_which_groups_need_a_mark():
+    frame = pl.DataFrame({"g": THREE}).to_pandas()
+    step = Step("plotnine_scale_size_manual", {"values": {"a": 2}, "limits": ["a", "b", "z"]}, None, "layer 2")
+    [(_, _, _, shown, bare, _)] = gap_scales(frame, {"size": "g"}, [step])
+    assert shown == ["a", "b", "z"] and bare == ["b"]   # 'c' is not shown; 'z' has no row
+
+
 def test_names_of_another_kind_are_said_in_the_refusal():
     said = refused("shape", "plotnine_geom_point", {"True": "o", "False": "s"}, [True, False, True, False])
     assert "'True' (it is text and the data hold true or false: write it true)" in said
 
 
 def test_a_failure_that_the_names_do_not_cause_is_not_blamed_on_them():
-    said = refused("shape", "plotnine_geom_point", {"a": "no such mark"}, ["a", "a", "b", "b"])
+    said = refused("shape", "plotnine_geom_point", {"a": "no such mark", "b": "o"}, ["a", "a", "b", "b"])
     assert "have no entry" not in said

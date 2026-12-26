@@ -20,7 +20,7 @@ COLOUR_LOOKS = ("fill", "color")
 LOOK_WORDS = {"shape": ("shape", "o"), "linetype": ("line type", "solid"), "size": ("size", 1), "alpha": ("transparency", 1.0)}
 
 # @deps
-# provides: function:near_misses, function:gap_scales, function:gap_words, constant:LOOK_WORDS, function:name_comparison, function:gives_names, function:scale_values
+# provides: function:near_misses, function:gap_scales, function:used_looks, function:gap_words, constant:LOOK_WORDS, function:name_comparison, function:gives_names, function:scale_values
 # consumes: libs/utils/src/utils/component_names.py, libs/utils/src/utils/scale_labels.py, libs/utils/src/utils/value_variants.py
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/false_plot.py, libs/viz_factory/tests/test_label_pairing.py
 # @end_deps
@@ -172,10 +172,21 @@ def gives_names(layers) -> list:
     return found
 
 
+def _group_order(df, columns: list, present: list) -> list:
+    """The groups in the order plotnine gives them their marks: the categories of an ordered or plain category column (every declared one, also one with no
+    row), else the values of the data sorted as plotnine sorts them (text by character, False before True, numbers by size)."""
+    if columns and all(c in df.columns and df[c].dtype == "category" for c in columns):
+        return list(dict.fromkeys(v for c in columns for v in df[c].cat.categories))
+    try:
+        return sorted(present)
+    except TypeError:
+        return present
+
+
 def gap_scales(df, mapping: dict, steps) -> list:
-    """For each scale of `LOOK_WORDS` that writes its marks and acts: `(index, aesthetic, names, values, bare, missing)`. `names`: a mapping by value, or a
-    list in the order of the groups; `values`: of the data; `bare`: the groups without a mark; `missing`: the column holds missing values and the layer
-    writes no `na_value`. Only scales with something left out."""
+    """For each scale of `LOOK_WORDS` that writes its marks and acts: `(index, aesthetic, names, groups, bare, missing)`. `names`: a mapping by value, or a
+    list in the order of the groups; `groups`: in that order; `bare`: the groups with a row in the data and no mark; `missing`: the column holds missing
+    values and the layer writes no `na_value`. Only scales with something left out."""
     acting = {}
     for index, step in enumerate(steps):
         aesthetic = scale_aesthetic(step.name)
@@ -191,11 +202,12 @@ def gap_scales(df, mapping: dict, steps) -> list:
         if not values:
             continue
         limits = step.params.get("limits")
-        shown = list(limits) if isinstance(limits, (list, tuple)) else values
-        bare = [v for v in shown if v not in names] if isinstance(names, dict) else shown[len(names):]
+        shown = list(limits) if isinstance(limits, (list, tuple)) else _group_order(df, columns, values)
+        without = [v for v in shown if v not in names] if isinstance(names, dict) else shown[len(names):]
+        bare = [v for v in without if v in values]   # a group with no row loses nothing
         missing = "na_value" not in step.params and any(df[c].isna().any() for c in columns)
         if bare or missing:
-            found.append((index, aesthetic, names, values, bare, missing))
+            found.append((index, aesthetic, names, shown, bare, missing))
     return found
 
 
@@ -203,8 +215,8 @@ def _short_list_words(word: str, given: int, groups: list, bare: list, missing: 
     what = []
     ways = []
     if bare:
-        what.append(f"gives {given} {word if given == 1 else word.removesuffix('y') + 'ies' if word.endswith('y') else word + 's'} as a list, in the order of the groups, and the data have {len(groups)} groups: "
-                    f"{_list_of([_written(v) for v in groups])}")
+        many = word if given == 1 else f"{word[:-1]}ies" if word.endswith("y") else f"{word}s"
+        what.append(f"gives {given} {many} as a list, and there are {len(groups)} groups, which take them in this order: {_list_of([_written(v) for v in groups])}")
         ways.append(f"write {len(groups)} under values in this layer, one for each group in that order, or give them by name")
     if missing:
         what.append("has no entry for a missing value (an empty cell of the data)")
@@ -212,19 +224,41 @@ def _short_list_words(word: str, given: int, groups: list, bare: list, missing: 
     return " and ".join(what), "; ".join(ways)
 
 
-def gap_words(aesthetic: str, names, values: list, bare: list, missing: bool) -> tuple:
+def gap_words(aesthetic: str, names, groups: list, bare: list, missing: bool) -> tuple:
     """(what, fix) for a figure that is refused because values of the data have no mark under `values` of the scale. PROVISIONAL words."""
     word = LOOK_WORDS[aesthetic][0]
     if not isinstance(names, dict):
-        said, fix = _short_list_words(word, len(names), values, bare, missing)
-        return f"the {aesthetic} scale {said}. A {word} has no stand-in, so the figure cannot be drawn", fix
+        said, fix = _short_list_words(word, len(names), groups, bare, missing)
+        return f"the {aesthetic} scale {said}. There is no default {word} for a group, so the figure cannot be drawn", fix
     left_out = [_written(v) for v in bare] + (["a missing value (an empty cell of the data)"] if missing else [])
-    given = [_hint(name, values) if name not in values else _written(name) for name in names]
+    given = [_hint(name, groups) if name not in groups else _written(name) for name in names]
     what = (f"the {aesthetic} scale gives a {word} by name, and these values of the data have no entry: {_list_of(left_out)}. "
-            f"The names the recipe gives: {_list_of(given)}. A {word} has no stand-in, so the figure cannot be drawn")
+            f"The names the recipe gives: {_list_of(given)}. There is no default {word} for them, so the figure cannot be drawn")
     ways = []
     if bare:
         ways.append(f"add an entry under values in this layer for {_list_of([_written(v) for v in bare])}, written as the data writes it")
     if missing:
         ways.append("give the missing values a mark with na_value in this layer, or take those rows out in a step of the recipe")
     return what, "; ".join(ways)
+
+
+_OUTLINE_LOOKS = ("size", "linetype")
+
+
+def used_looks(layers, mapping: dict) -> set:
+    """The looks of `LOOK_WORDS` that a layer of the built plot draws with: mapped to a column there, not set to a fixed value, and an aesthetic of its
+    geom. A box plot draws no mapped shape (its outliers take `outlier_shape`); the size and line type of a filled shape show only when it has an outline."""
+    used = set()
+    for layer in layers:
+        geom = layer.geom
+        kind = type(geom).__name__
+        mapped = {**(mapping if layer.inherit_aes else {}), **dict(layer.mapping or {})}
+        aesthetics = set(geom.DEFAULT_AES) | set(geom.REQUIRED_AES)
+        for look in LOOK_WORDS:
+            if look not in mapped or look not in aesthetics or look in geom.aes_params or (look == "shape" and kind == "geom_boxplot"):
+                continue
+            if (look in _OUTLINE_LOOKS and "color" in geom.DEFAULT_AES and geom.DEFAULT_AES["color"] is None
+                    and geom.aes_params.get("color") is None and not {"color", "colour"} & set(mapped)):
+                continue
+            used.add(look)
+    return used
