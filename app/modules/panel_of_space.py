@@ -33,5 +33,5 @@ def panel_of_space(space: str, content):
     """`content`, the panel drawn for the user space `space`, shown only while that space is open; a line in its place otherwise."""
     return ui.TagList(
         only_in_space(space, content),
-        ui.panel_conditional(f"!({_here(space)})", ui.p(COMING_LINE, class_="text-muted px-3 py-2 ultra-small")),
+        ui.panel_conditional(f"!({_here(space)})", ui.p(COMING_LINE, class_="spv-coming-line px-3 py-2")),
     )

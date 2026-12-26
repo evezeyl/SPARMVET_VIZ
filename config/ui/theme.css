@@ -319,6 +319,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .header-controls .form-check-input { margin-top: 0 !important; }
 .header-controls label              { margin-bottom: 0 !important; }
 .ultra-small { font-size: 0.65rem; color: #6c757d; }
+.spv-coming-line { font-size: 0.65rem; color: #1a1a1a; }     /* "This panel comes when the app is free.": dark, to be read on the grey side panel */
 .table-container { border-top: 1px solid #dee2e6; padding-top: 4px; margin-top: 4px; }
 
 /* ── 9. Wrangle Studio ──────────────────────────────────────────────────── */
