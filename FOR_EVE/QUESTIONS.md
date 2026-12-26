@@ -1690,3 +1690,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **664 (2026-12-26) Testing the block of the history file (question 118).** Her answer: A, small separate test sessions of Claude Code may be started, in an empty folder with invented text.
 
 **665 (2026-12-26) The same session open in two tabs (question 119).** Her answer: A, the second tab does not save over a newer state: it says so, offers to load the newest state, and keeps the condition and reason just written on the screen.
+
+**666 (2026-12-26) Open questions that follow from earlier answers (101, 102 parts 1 and 3, 108).** Her answer: confirmed; she tests when the app is done. 101: the trial with fewer rules only after the rules are cleaned, then measured (627). 102.1: a column tied to a look that no part of the figure can show is refused (575, 576). 102.3: a weight in a density, violin or box figure is refused for now (575); a correct calculation later if needed. 108: default plot settings and a plot's own settings are added together, as built (453). 107 and 115 are asked again in more detail.
