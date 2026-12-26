@@ -40,7 +40,7 @@ from utils.component_names import is_family
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
-from viz_factory.false_plot import FalsePlot
+from viz_factory.false_plot import EMPTY_LOOKS, FalsePlot, empty_look_words
 from viz_factory.plot_size import GuardedPlot, TooBig
 
 
@@ -278,6 +278,30 @@ class PlotContext:
             p = step.func(p, params)
         return p
 
+    def _empty_look(self) -> Optional[tuple]:
+        """(look, layer or None) when the empty cells of a look's column are what makes the draw fail: the plot draws without those rows (when every
+        cell is empty: without the look). None when it is not proven."""
+        for look in EMPTY_LOOKS:
+            column = self.mapping.get(look)
+            if not (isinstance(column, str) and column in self.df.columns):
+                continue
+            empty = self.df[column].isna()
+            if not empty.any():
+                continue
+            other = copy.copy(self)
+            if empty.all():
+                other.mapping = {key: value for key, value in self.mapping.items() if key != look}
+            else:
+                other.df = self.df[~empty]
+            try:
+                if _drawable(other.build(len(other.steps))) is not True:
+                    continue
+                found = self.locate()
+            except Exception:   # noqa: BLE001 - not proven: the failure is told as it is
+                continue
+            return look, self.steps[found[0]].where if found else None
+        return None
+
     def locate(self) -> Optional[tuple]:
         """(step index, (parameter, value) or None) of the step whose layer first makes drawing fail, or None."""
         failing = None
@@ -320,6 +344,11 @@ class PlotContext:
             return exc
         if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
             return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        cause = self._empty_look()
+        if cause is not None:
+            look, layer = cause
+            return plot_failure(self.plot_id, *empty_look_words(self.df, self.mapping, look), layer=layer,
+                                evidence={"aesthetic": look, "error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         violin = next((step for step in self.steps if "violin" in step.name), None)
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
             return plot_failure(self.plot_id, *_NO_VIOLIN_WORDS, layer=violin.where,

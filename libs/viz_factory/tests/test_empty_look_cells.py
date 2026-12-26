@@ -1,0 +1,103 @@
+"""An empty cell in the column of size, shape, line type or transparency: the plot is refused in plain words, and the advice draws it.
+
+# @deps
+# consumes: libs/viz_factory/src/viz_factory/false_plot.py (empty_look_words, Watch.widths), libs/viz_factory/src/viz_factory/checked_plot.py
+# @end_deps
+"""
+import matplotlib
+import polars as pl
+import pytest
+from matplotlib import pyplot as plt
+from plot_rows_cases import layer, make
+from utils.errors import VisualizationError
+from viz_factory.checked_plot import draw_checked
+from viz_factory.viz_factory import VizFactory
+
+matplotlib.use("Agg")
+
+# three groups of four rows; `num` and `cat` are the same within a group
+TABLE = pl.DataFrame({"x": [float(i) for i in range(12)], "y": [float((i * 5) % 11) for i in range(12)], "g": ["a", "b", "c"] * 4,
+                      "num": [1.0, 2.0, 3.0] * 4, "cat": ["p", "q", "r"] * 4, "lo": [0.0] * 12, "hi": [20.0] * 12})
+BOX = {"x": "g", "y": "y"}
+POINT = {"x": "x", "y": "y"}
+CROSSBAR = {"x": "x", "y": "y", "ymin": "lo", "ymax": "hi"}
+GROUP_A = [0, 3, 6, 9]
+
+
+def holed(column, rows):
+    values = TABLE[column].to_list()
+    for row in rows:
+        values[row] = None
+    return TABLE.with_columns(pl.Series(column, values, dtype=TABLE[column].dtype))
+
+
+def draw(table, mapping, *layers):
+    plot = VizFactory().render(table.lazy(), {"plots": {"p": {"mapping": mapping, "layers": list(layers)}}}, "p")
+    draw_checked(plot, "p")
+    plt.close("all")
+
+
+def refusal(table, mapping, *layers) -> str:
+    with pytest.raises(VisualizationError) as failure:
+        draw(table, mapping, *layers)
+    return str(failure.value)
+
+
+CASES = [
+    ("size", "num", "geom_boxplot", BOX, "0.5", "plotnine_scale_size_continuous"),
+    ("size", "num", "geom_violin", BOX, "0.5", "plotnine_scale_size_continuous"),
+    ("size", "num", "geom_crossbar", CROSSBAR, "0.5", "plotnine_scale_size_continuous"),
+    ("shape", "cat", "geom_point", POINT, "x", "plotnine_scale_shape_discrete"),
+    ("linetype", "cat", "geom_line", POINT, "dotted", "plotnine_scale_linetype_discrete"),
+    ("linetype", "cat", "geom_boxplot", BOX, "dotted", "plotnine_scale_linetype_discrete"),
+    ("alpha", "num", "geom_point", POINT, "0.3", "plotnine_scale_alpha_continuous"),
+    ("alpha", "num", "geom_boxplot", BOX, "0.3", "plotnine_scale_alpha_continuous"),
+]
+
+
+@pytest.mark.parametrize("look, column, geom, mapping, na_value, scale", CASES, ids=[f"{c[2]}-{c[0]}" for c in CASES])
+@pytest.mark.parametrize("rows", [[3], GROUP_A], ids=["one-row", "a-group"])
+def test_an_empty_cell_is_refused_in_plain_words(look, column, geom, mapping, na_value, scale, rows):
+    said = refusal(holed(column, rows), {**mapping, look: column}, layer(geom))
+    words = {"linetype": "line type", "alpha": "transparency"}.get(look, look)
+    assert f"the column '{column}' is the {words} of the figure, and it has no value in {len(rows)} of 12 rows" in said
+    assert f"{scale} with na_value: {na_value}" in said
+    assert f"take {look} out of the mapping" in said
+    assert "Error" not in said and "documentation" not in said
+
+
+@pytest.mark.parametrize("look, column, geom, mapping, na_value, scale", CASES, ids=[f"{c[2]}-{c[0]}" for c in CASES])
+def test_the_advice_draws_the_figure(look, column, geom, mapping, na_value, scale):
+    value = na_value if look in ("shape", "linetype") else float(na_value)
+    draw(holed(column, GROUP_A), {**mapping, look: column}, layer(geom), layer(scale.removeprefix("plotnine_"), na_value=value))
+
+
+def test_the_groups_of_the_empty_rows_are_named():
+    said = refusal(holed("num", GROUP_A), {**BOX, "size": "num"}, layer("geom_boxplot"))
+    assert "(g: 'a')" in said
+
+
+@pytest.mark.parametrize("geom, mapping", [("geom_boxplot", BOX), ("geom_violin", BOX), ("geom_crossbar", CROSSBAR)])
+def test_the_same_figure_without_an_empty_cell_is_drawn(geom, mapping):
+    draw(TABLE, {**mapping, "size": "num"}, layer(geom))
+
+
+@pytest.mark.parametrize("geom, mapping", [("geom_tile", POINT), ("geom_point", POINT), ("geom_col", POINT)])
+def test_a_shape_that_keeps_what_it_says_without_a_width_is_drawn(geom, mapping):
+    draw(holed("num", GROUP_A), {**mapping, "size": "num"}, layer(geom, color="black"))
+
+
+def test_a_value_that_the_scale_gives_no_size_is_named_as_the_cause():
+    said = refusal(TABLE, {**BOX, "size": "cat"}, layer("geom_boxplot"), layer("scale_size_manual", values={"p": 1.0, "q": 2.0}))
+    assert "the scale of size gives no size to some values of 'cat'" in said
+
+
+def test_a_failure_that_the_empty_cells_do_not_cause_is_not_blamed_on_them():
+    """An area cannot vary in transparency, with or without empty cells."""
+    said = refusal(holed("num", [3]), {**POINT, "alpha": "num"}, layer("geom_area"))
+    assert "cannot vary" in said and "has no value" not in said
+
+
+def test_every_cell_empty_is_refused_in_the_same_words():
+    said = refusal(holed("cat", list(range(12))), {**POINT, "shape": "cat"}, layer("geom_point"))
+    assert "it has no value in 12 of 12 rows" in said
