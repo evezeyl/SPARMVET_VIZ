@@ -46,33 +46,31 @@ The flagship gallery entry is the **Phase 9 Triple-Source Integration**, which p
 
 | Source | File | Shape | Description |
 | :--- | :--- | :--- | :--- |
-| `fg_metadata` (Anchor) | `fg_metadata.tsv` | 991 × 6 | E. coli isolates (cat/dog/horse/human) |
-| `fg_phenotypes` | `fg_phenotypes.tsv` | 18,438 × 4 | MIC values for 19 antibiotics per isolate |
-| `fg_genotypes` | `fg_genotypes.tsv` | 10,840 × 7 | Resistance genes and AMR class annotations |
-| **Joined Frame** | `figshare_join_check.tsv` | **203,957 × 10** | Full long-format tidy table |
+| `fg_metadata` (metadata) | `fg_metadata.tsv` | 980 × 6 | one line per *E. coli* sample, with the host animal |
+| `fg_phenotypes` | `fg_phenotypes.tsv` | 18,437 × 4 | one line per antibiotic test of a sample |
+| `fg_genotypes` | `fg_genotypes.tsv` | 10,839 × 7 | one line per gene found in a sample |
 
 > Reference: Chung et al. (2023), Figshare DOI: [10.6084/m9.figshare.21737288.v1](https://doi.org/10.6084/m9.figshare.21737288.v1), CC-BY 4.0
 
 ### Data analysis recipe
 
+Tests and genes are not joined to each other: each test and each sample is counted once. The block that counts the tests:
+
 ```yaml
-{{< include ../../testing/recipes/figshare_integration/wrangling/figshare_triple_join_steps.yaml >}}
+{{< include ../../testing/recipes/figshare_integration/wrangling/results_per_antibiotic_tier2.yaml >}}
 ```
 
-This is the exact `steps` fragment `!include`-d by the join block in `figshare_integration.yaml` —
-canonical `action:` syntax (`rules_data_analysis_recipe_structure.md §7`), note the quoted `'on':`.
+This is the exact fragment `!include`-d by `figshare_integration.yaml`.
 
-### Plot Examples (Stage 3)
+### Plots
 
-Three integration plots are pre-built as gallery entries:
-
-| Plot | Data analysis recipe Key | Insight |
+| Plot | Data analysis recipe key | Shows |
 | :--- | :--- | :--- |
-| **A** — Phenotype per Antibiotic | `plot_A_phenotype_per_antibiotic` | R/I/S distribution across 19 antibiotics |
-| **B** — Gene Family per Host | `plot_B_gene_family_per_host` | Top 12 AMR gene families by host animal |
-| **C** — Resistance Class per Host | `plot_C_resistance_class_per_host` | AMR class burden across host species |
+| **A** | `plot_a_phenotype_bar` | share of each test result per antibiotic, results with a clinical cut-off only |
+| **B** | `plot_b_genotype_bar` | share of the tested samples of each host with each gene family |
+| **C** | `plot_c_resistance_class` | the same for each resistance class |
 
-See `assets/scripts/figshare_plot_integration.py` for the plot script.
+What the figures count and what not to do: the guide of the recipe, `testing/recipes/figshare_integration_readme.md`.
 
 ---
 
