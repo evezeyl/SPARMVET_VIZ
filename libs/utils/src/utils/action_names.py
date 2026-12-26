@@ -14,7 +14,7 @@ Only names that a consumer needs are listed; add one with its first consumer.
 #           constant:STR_STRIP_CHARS, constant:STR_REPLACE_ALL, constant:UNIQUE, constant:DROP_NULLS, constant:SORT, constant:SAMPLE, constant:JOIN_ASOF, constant:JOIN_WHERE, constant:GROUP_BY, constant:GROUP_BY_DYNAMIC, constant:ROLLING, constant:TOP_N_OTHER, constant:COMPLETE, constant:HEAD, constant:TAIL, constant:SLICE,
 #           constant:REMOVE, constant:RENAME, constant:LIMIT, constant:GATHER_EVERY, constant:WITH_ROW_INDEX, constant:SUM, constant:CUM_SUM, constant:CUM_COUNT, constant:RANK, constant:FILL_NULL, constant:TOP_K, constant:BOTTOM_K, constant:DROP_NANS, constant:PIVOT, constant:UNPIVOT, constant:UNNEST, constant:DESCRIBE, constant:SHIFT, constant:FILL_NAN, constant:POSITION_ACTIONS, constant:REMOVED_ACTIONS, constant:TIER1_ONLY
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/contract_migration.py, libs/utils/src/utils/key_drop.py, libs/transformer/tests/test_action_names.py,
-#              libs/utils/src/utils/t3_translator.py, libs/transformer/src/transformer/data_assembler.py,
+#              libs/utils/src/utils/t3_translator.py, libs/utils/src/utils/build_failure.py, libs/transformer/src/transformer/data_assembler.py,
 #              libs/transformer/src/transformer/data_wrangler.py
 # doc: .claude/design/recipe_format_spec.md (R4)
 # @end_deps
