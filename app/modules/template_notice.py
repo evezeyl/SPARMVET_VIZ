@@ -81,6 +81,7 @@ class TemplateNotice:
     changed_on: str                  # "YYYY-MM-DD", or "" when the day is not known
     parts: tuple                     # the top-level parts that differ, as (key, words)
     problems: tuple                  # why the template does not pass its gate or cannot be read; empty when it does
+    other_guide: bool = False        # the recipe has another guide now than the session keeps (item 636)
 
     @property
     def can_start_new(self) -> bool:
@@ -157,7 +158,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
     if kept_key(register) == key:
         return None
     return TemplateNotice(recipe_id=run.recipe_id, label=label, session_id=run.session_id, template_key=key, copy_content_sha256=run.content_sha256,
-                          changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems))
+                          changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems), other_guide=rc.newer_guide(run, template_path) is not None)
 
 
 def pending(session_manager, orchestrator, recipe_id: str, gate: Callable[[str], Sequence[str]]) -> TemplateNotice | None:
@@ -192,6 +193,8 @@ def notice_lines(notice: TemplateNotice, *, sessions_offered: bool) -> list[str]
     else:
         lines.append("This session goes on with its own copy until you choose. 'Keep my copy' hides this notice until the template changes again. "
                      f"'Start a new session on the new template' leaves this session as it is (it is kept{' in the session list and can be restored' if sessions_offered else ', not deleted'}) and starts a new session without audit steps and without data: its tables wait for their files.")
+    if notice.other_guide:      # item 636: one notice for both; the line under "?Recipe guide" stays quiet while this one stands
+        lines.append("The recipe's guide has changed too; '?Recipe guide' shows it.")
     return lines
 
 

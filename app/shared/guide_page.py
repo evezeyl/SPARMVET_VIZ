@@ -5,7 +5,7 @@ A guide is text from somebody else: it reaches the page only through `app/shared
 It is read only; nothing here writes a guide. Every sentence is PROVISIONAL.
 
 # @deps
-# provides: class:GuideView, function:read_page, function:guide_page_ui, function:guide_text_html, function:without_relative_links, constant:NO_GUIDE, constant:WHY_A_GUIDE
+# provides: class:GuideView, class:NewerGuide, function:read_page, function:guide_page_ui, function:guide_text_html, function:without_relative_links, constant:NO_GUIDE, constant:WHY_A_GUIDE
 # consumes: libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_is_number, version_notice, form_notices, outline_of), app/shared/safe_markdown.py
 # consumed_by: app/modules/recipe_guide_view.py, app/handlers/recipe_guide_handlers.py, app/blueprint/guide_tab.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/spaces/BLUEPRINT.md (the tab Guide)
@@ -33,6 +33,16 @@ _KEPT_HREF = re.compile(r"""\bhref\s*=\s*["']?\s*(?:(?:https?:)?//|#|mailto:)"""
 
 
 @dataclass(frozen=True)
+class NewerGuide:
+    """Another guide than the one on the page, to read below it (item 636): what it is (`note`), the version it was written for when that is another one (`version_line`), and its text or why it
+    cannot be shown."""
+    note: str
+    version_line: str = ""
+    text: str = ""
+    problem: str = ""
+
+
+@dataclass(frozen=True)
 class GuideView:
     """The guide page of one recipe. `file_name`: the name of the guide of this recipe, there or not. `text`: the author's text ("" when there is none to show). `data`: the bytes of the guide, for the
     export. `missing`: the recipe has no guide. `notices`: the sentences to tell, in order. `outline`: the places and steps read from the recipe; `outline_problem`: why they cannot be listed."""
@@ -44,6 +54,8 @@ class GuideView:
     notices: Tuple[str, ...] = ()
     outline: Tuple[recipe_guide.PlaceOutline, ...] = ()
     outline_problem: str = ""
+    newer: Optional[NewerGuide] = None
+    newer_word: str = ""      # "newer" or "different" when the recipe has another guide than the session keeps (also where there is no second text to read)
 
 
 def read_page(recipe_id: str, guide: Optional[recipe_guide.Guide], raw: Any, *, told: Sequence[str] = (), unread: str = "") -> GuideView:
@@ -88,10 +100,21 @@ def _place_ui(place):
         ui.tags.ol(*[ui.tags.li(words, ui.div(f"Why this step: {comment}", class_="spv-guide-muted") if comment else None) for words, comment in place.steps]) if place.steps else None)
 
 
+def _newer_ui(newer: NewerGuide):
+    """The other guide in a closed fold, at the END of the page: its text never stands between the notices and the session's own text."""
+    return ui.tags.details(
+        ui.tags.summary("Read the other guide"),
+        ui.div(newer.version_line, class_="spv-guide-note") if newer.version_line else None,
+        ui.div(newer.problem, class_="spv-guide-note") if newer.problem else None,
+        ui.div(ui.HTML(guide_text_html(newer.text)), class_="spv-guide-text") if newer.text else None,
+        class_="spv-guide-newer")
+
+
 def guide_page_ui(view: GuideView, *, mark: Optional[Tuple[int, str]] = None):
     """The page: the notices, the author's text, the places and steps of the recipe (open when the author wrote nothing)."""
     return ui.div(
         *[ui.div(line, class_="spv-guide-note", role="note") for line in view.notices],
+        ui.div(view.newer.note, class_="spv-guide-note", role="note") if view.newer else None,
         ui.div(WHY_A_GUIDE, class_="spv-guide-note", role="note") if view.missing else None,
         ui.div(ui.HTML(guide_text_html(view.text, mark=mark)), class_="spv-guide-text") if view.text else None,
         ui.tags.details(
@@ -100,4 +123,5 @@ def guide_page_ui(view: GuideView, *, mark: Optional[Tuple[int, str]] = None):
             open=True if not view.text else None,
             class_="spv-guide-outline") if view.outline else None,
         ui.div(view.outline_problem, class_="spv-guide-note") if view.outline_problem else None,
+        _newer_ui(view.newer) if view.newer else None,
         class_="spv-guide-page")

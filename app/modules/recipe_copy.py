@@ -27,7 +27,7 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/session_impo
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: class:GuideShown, function:guide_for, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
+# provides: class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
 # consumes: libs/utils/src/utils/recipe_guide.py (Guide, find_guide, read_guide, guide_name: the guide beside a template and beside its copy), app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/recipe_guide_view.py, app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/session_import.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
@@ -339,6 +339,24 @@ def run_on_session(session_dir: Path, copy: FlatCopy, record: Mapping, session_i
 def _label_of(copy: FlatCopy) -> str:
     info = copy.raw.get("info") if isinstance(copy.raw, dict) else None
     return str((info or {}).get("ui_label") or copy.recipe_id) if isinstance(info, dict) else copy.recipe_id
+
+
+def newer_guide(run: RecipeRun | None, template_path: Path) -> Guide | None:
+    """Item 636: the guide the recipe file `template_path` has NOW, when the session of `run` keeps another one, or none: compared by CONTENT, never by a date of a file. None when the two are
+    the same, when the recipe has no guide now, or when `run` is not a session's own copy (then the guide shown is the recipe's own). Read with the one safe reader; nothing is written."""
+    if run is None or not run.held:
+        return None
+    now = read_guide(find_guide(Path(template_path)))
+    if now is None:
+        return None
+    kept = run.guide.sha256 if run.guide is not None else _guide_record(run)[0].get("sha256")
+    return None if kept == now.sha256 else now
+
+
+def guide_changed_in_session(run: RecipeRun) -> bool:
+    """True when the guide in the session's folder is not the one that was copied into it (`CHANGED_GUIDE_NOTE`)."""
+    recorded = _guide_record(run)[0]
+    return run.guide is not None and bool(recorded.get("stored")) and recorded.get("sha256") != run.guide.sha256
 
 
 class CopyOpener:
