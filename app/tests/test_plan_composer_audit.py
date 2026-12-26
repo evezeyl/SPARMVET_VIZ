@@ -1,4 +1,4 @@
-"""The plan of an audit copy and the plan for the gate of a key drop (`app/modules/plan_composer.py`).
+"""The plan of an audit copy and the plan for the gate of a key drop (`app/shared/plan_composer.py`).
 
 Promises of the old `test_plan_composer.py` that no test held after the recipe format changed, written again for the `from:` form (the world of `from_s5_world.py`: tables T and M, the
 join J, the named T2 j2, the named T3 j3, plots on each):
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.plan_composer import BUG_NOTICE, PlanComposerBug, compose, compose_plan_book, plan_book_for_the_gate
+from app.shared.plan_composer import BUG_NOTICE, PlanComposerBug, compose, compose_plan_book, plan_book_for_the_gate
 from app.tests.from_s5_world import FromWorld
 from utils.audit_copy import AuditCopyError, add_step, start_audit
 from utils.errors import RecipeLoadError

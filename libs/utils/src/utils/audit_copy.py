@@ -248,7 +248,7 @@ def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Opti
     `step` is the operation: `action` (one of `AUDIT_ACTIONS`) and its arguments, without `id` or `comment` (the copy writes the id and takes the reason
     from `comment`, the argument, and writes it as the step's `comment`). `comment` is the reason, a text that is not empty. The id is `audit_<audit_id>_<created + 1>`: see the module text for what the number counts.
 
-    `plans`: the engine's plan book of the ORIGINAL recipe (`app/modules/plan_composer.py`), for the rule of a key drop (`utils.key_drop`); without it the rule reads only the
+    `plans`: the engine's plan book of the ORIGINAL recipe (`app/shared/plan_composer.py`), for the rule of a key drop (`utils.key_drop`); without it the rule reads only the
     names the recipe declares: a column behind a step it cannot read is then refused as not followed, and a key behind such a step is named as a key only by the run of the copy, which composes the engine's plan.
     A drop of a column that a later step or a plot reads is refused at every place and by every door (D-0782 b: `DropGate.later_use_problem`)."""
     container, key = _target(audit.recipe, place)

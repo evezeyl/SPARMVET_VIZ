@@ -3,7 +3,7 @@
 @deps
 provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
 consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), libs/utils/src/utils/action_names.py (the actions that aggregate), libs/utils/src/utils/polars_types.py (columns_named), polars
-consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/shared/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
+consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/shared/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
 @end_deps
 

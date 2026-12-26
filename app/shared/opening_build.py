@@ -3,7 +3,7 @@
 @deps
 provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
 consumes: app/modules/orchestrator.py or app/blueprint/preview_service.py (materialize_tier1, materialize_tier2, materialize_tier3, materialize_plot_table: handed in, never imported), app/shared/build.py (tier1_path_for, tier2_path_for, named_place_path_for, stored_stem, STORED_SEPARATOR: the naming of the store, BP-S8b; the draw of a plot is draw_plot_proof of the same module, called by app/handlers/opening_handlers.py, BP-S8c), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), libs/utils/src/utils/table_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/shared/failure_kind.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, plot_from, named_place_index, place_steps)
-consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/blueprint/preview_service.py (opening: what HOME would find when it opens the draft), app/tests/test_opening_plan_places.py, app/tests/test_opening_failures.py
+consumed_by: app/shared/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/blueprint/preview_service.py (opening: what HOME would find when it opens the draft), app/tests/test_opening_plan_places.py, app/tests/test_opening_failures.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/rules_data_engine.md, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
 
@@ -92,7 +92,7 @@ def plan_places(raw: dict) -> list[tuple[str, str, Optional[str]]]:
 
     Tier 1 of every collection, then every named T2 with steps, then every named T3 with steps, then every place "steps for this plot" (it reads a named T3, D-1612; its kind
     here is TIER3 too: it is built by the same call), then every plot. A named place without steps has no place of its own: its table IS the
-    table of the place it reads (D-1470), so nothing extra is built or stored. `build_plan` adds the keys; the plan of every place (`app/modules/plan_composer.py`) reads the same order,
+    table of the place it reads (D-1470), so nothing extra is built or stored. `build_plan` adds the keys; the plan of every place (`app/shared/plan_composer.py`) reads the same order,
     so there is no second one."""
     collections = collections_of(raw)
     held = named_place_index(raw)

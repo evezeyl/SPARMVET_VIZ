@@ -85,7 +85,7 @@ from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, K
 from app.shared.catalogues import action_schemas
 from app.modules.reader_fault import TOLD_BY_THE_TABLE, reader_fault_for
 from app.shared.notices import make_notifier
-from app.modules.plan_composer import PlanComposerBug
+from app.shared.plan_composer import PlanComposerBug
 from app.modules.t3_audit_engine import BUILT_ELSEWHERE_LINE, rows_built_elsewhere
 from utils import key_drop
 from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot

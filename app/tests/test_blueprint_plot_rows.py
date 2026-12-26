@@ -12,19 +12,22 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_plot_row
 import math
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pytest
 
 from app.blueprint.preview_service import HEAD_ROWS, Drawn, PreviewService
 from app.blueprint.screen import plot_note_ui, shown_rows_ui
 from app.modules.app_root import FOLDERS
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.shared.build import draw_plot, tier1_path_for
 from app.shared.engines import PlotEngines
 from app.shared.plot_rows_line import place_origins, plot_lines
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
+from app.tests.test_blueprint_preview_service import home_table, quiet
 from blueprint_arch.draft_session import DraftStore
 from utils.recipe_graph import build_graph
+from utils.recipe_tiers import plot_entries
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 
 # the plot of the joined table C: x is the group, y the score (NaN, empty, and the line the completion adds)
@@ -66,6 +69,49 @@ def homes_lines(session, anchors: Path) -> list:
     draw_plot(PlotEngines(), loaded.raw, "p", lf, before_draw=lambda plot: found.extend(
         plot_lines(plot, place_origins(loaded.raw, graph, lambda: compose_plan_book(orch, rid, loaded), graph.plot_from("p")))))
     return found
+
+
+RECIPES = sorted(p for p in (Path(__file__).resolve().parents[2] / "testing" / "recipes").glob("*.yaml") if not p.name.endswith(".data.yaml"))
+
+
+@pytest.mark.parametrize("recipe", RECIPES, ids=lambda p: p.stem)
+def test_every_plot_of_the_testing_recipes_says_what_home_says(tmp_path, recipe):
+    """The lines, and where every column of the plot's table comes from (D-1512: the same sentence), for every plot of every testing recipe."""
+    session = quiet(DraftStore(tmp_path / "blueprint").import_recipe, recipe).session
+    service = PreviewService(session)
+    anchors = tmp_path / "home"
+    anchors.mkdir()
+    orch = DataOrchestrator(session.recipe_folder)
+    rid = session.recipe_id
+    loaded = load_data_analysis_recipe(orch.recipe_file(rid))
+    graph = build_graph(loaded.raw)
+    plans = compose_plan_book(orch, rid, loaded, graph)
+    differences, told = [], 0
+    for plot_id in plot_entries(loaded.raw):
+        mine = quiet(service.draw, plot_id)
+        lf = quiet(home_table, orch, rid, anchors, service.place_of_plot(loaded.raw, plot_id)).lazy()
+        homes_origins = place_origins(loaded.raw, graph, lambda: plans, graph.plot_from(plot_id))
+        columns = lf.collect_schema().names()
+        a, b = homes_origins(columns), quiet(service.origins_of_plot(loaded, plot_id), columns)
+        told += sum(origin.kind != "unknown" for origin in a.values())
+        if a != b:
+            differences.append(f"{plot_id}: origins differ for {[c for c in columns if a.get(c) != b.get(c)]}")
+        found: list = []
+        try:
+            figure = quiet(draw_plot, PlotEngines(), loaded.raw, plot_id, lf, before_draw=lambda plot, f=found, o=homes_origins: f.extend(plot_lines(plot, o)))
+        except Exception:       # noqa: BLE001 - HOME refuses the plot: the preview refuses it too
+            if isinstance(mine, Drawn):
+                differences.append(f"{plot_id}: HOME refuses it and the preview draws it")
+            continue
+        plt.close(figure)
+        if not isinstance(mine, Drawn):
+            differences.append(f"{plot_id}: HOME draws it and the preview says {mine.text}")
+            continue
+        plt.close(mine.figure)
+        if [line.text for line in mine.not_drawn] != [line.text for line in found]:
+            differences.append(f"{plot_id}: HOME {[x.text for x in found]}, preview {[x.text for x in mine.not_drawn]}")
+    assert differences == []
+    assert told, "the engine's plan tells where columns come from"
 
 
 def test_the_lines_are_homes_lines(tmp_path):

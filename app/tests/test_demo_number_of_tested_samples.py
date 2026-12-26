@@ -20,7 +20,7 @@ import yaml
 import transformer.actions  # noqa: F401  (loads the registry)
 from app.modules.audit_run import run_audit
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.shared.build import draw_plot
 from app.shared.engines import PlotEngines
 from transformer.data_assembler import DataAssembler

@@ -1,7 +1,7 @@
 """The lineage of a recipe as plain data: the nodes, the arrows, what is built from each place, the steps between a place and each result (LINEAGE-DATA-FUNCTION).
 
 One pure function, `lineage_of(raw, plans=None)`, for any later drawing (the view G of HOME, D-0629, D-0634). No Shiny, no file, no engine call: it reads the resolved recipe
-(through `utils.recipe_graph`, the one graph of the app) and, for the columns, the engine's plan book that the CALLER composed (`app/modules/plan_composer.compose_plan_book`).
+(through `utils.recipe_graph`, the one graph of the app) and, for the columns, the engine's plan book that the CALLER composed (`app/shared/plan_composer.compose_plan_book`).
 The columns are never guessed from the graph (D-0630): a node holds the plan's (name, type) pairs, or says in `columns_note` why it does not.
 
 WHAT IS DRAWN (D-0631):

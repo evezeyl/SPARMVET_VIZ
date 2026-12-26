@@ -14,7 +14,7 @@ import yaml
 from app.modules import audit_trial as AT
 from app.modules.audit_view import PlaceAudit
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.modules.removal_facts import trial_lines
 from app.modules.session_manager import make_audit_step
 from app.shared.build import tier1_path_for

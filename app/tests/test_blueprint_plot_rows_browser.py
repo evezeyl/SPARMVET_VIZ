@@ -35,6 +35,10 @@ def test_the_rows_that_are_not_drawn_are_shown_and_closed_with_the_choice(page: 
     page.wait_for_selector("#bp-start_new", timeout=120_000)
     page.fill("#bp-import_path", str(recipe))
     page.click("#bp-do_import")
+    page.locator("""button.spv-bp-node[onclick*='"info"']""").click(timeout=30000)      # one change, so that there is something to undo
+    page.fill("#bp-ef_ui_label", "Renamed card")
+    page.click("#bp-elem_save")
+    expect(page.locator("#bp-message_text")).to_contain_text("Change info card.", timeout=60000)
     plot_line = page.locator("button.spv-bp-node").filter(has=page.locator("span:text-is('p')"))
     plot_line.click(timeout=30000)
     page.click("a[data-value='Plot']")
@@ -54,3 +58,8 @@ def test_the_rows_that_are_not_drawn_are_shown_and_closed_with_the_choice(page: 
     plot_line.click()
     expect(note).to_contain_text("4 of 7 rows are not drawn", timeout=60000)
     expect(rows).to_have_count(0)
+    note.get_by_role("button", name="Show these rows").click()
+    expect(rows).to_have_count(1, timeout=30000)
+    page.click("#bp-undo")      # the plot stays chosen: only the draft changes
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone", timeout=60000)
+    expect(rows).to_have_count(0, timeout=30000)

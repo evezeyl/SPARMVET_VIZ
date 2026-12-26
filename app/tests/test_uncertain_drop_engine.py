@@ -38,7 +38,7 @@ import pytest
 
 from app.modules.audit_run import AuditRunError, run_audit
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils.place_names import place_name
 from utils.recipe_graph import build_graph
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved

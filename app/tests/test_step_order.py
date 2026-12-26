@@ -48,7 +48,7 @@ from app.modules.audit_run import AuditRunError
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, tier2_key
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils.audit_copy import all_audit_steps
 from utils.recipe_graph import build_graph
 from utils import action_names

@@ -50,6 +50,14 @@ class DraftTableReader:
         self._look_depth = 0
         self._look_entries: Optional[dict[str, ExampleEntry]] = None
 
+    # -- what the plan of every place asks (`app.shared.plan_composer.TableSource`) ------------------------------------------------------------------------------
+    @property
+    def read_memo(self) -> ReadMemo:
+        return self.memo
+
+    def locator(self, recipe_id: Optional[str]):
+        return self.locate
+
     # -- where a table's file is -------------------------------------------------------------------------------------------------------------------------------
     def listing_file(self) -> Path:
         return example_data_file_of(self.recipe_file)

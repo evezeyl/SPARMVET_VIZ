@@ -46,7 +46,7 @@ refuses a stale one; P6 that without the engine's plan (`plans=None`) the plan i
 and a table behind a step the walk does not read is unsure.
 
 Pure: a recipe dictionary (the resolved recipe) in, plain frozen records out. No file, no data, no engine; the engine's plan book is an optional argument
-(`utils.plan_book`), given by the caller that has the engine (`app/modules/plan_composer.py`).
+(`utils.plan_book`), given by the caller that has the engine (`app/shared/plan_composer.py`).
 
 Consumed by: libs/utils/tests/test_remove_from_all.py, app/tests/test_remove_from_all_demo.py (HOME's Create audit step dialog will call it; that screen is not built).
 If deleted: HOME has no way to offer "remove from all the data".
@@ -199,7 +199,7 @@ def describe(recipe: Any, column: str, *, plans: Optional[PlanBook] = None, plac
     """The option "remove from all the data" for `column`, described and not applied.
 
     `recipe`: the resolved recipe (a dictionary); its audit steps, if it is an audit copy, are not read (the plan is the original's: an audit step never changes which table
-    holds the key). `plans`: the engine's plan book of that recipe (`app/modules/plan_composer.py`); without it the plan the recipe declares is used (names only, the types are
+    holds the key). `plans`: the engine's plan book of that recipe (`app/shared/plan_composer.py`); without it the plan the recipe declares is used (names only, the types are
     the empty text, a table behind a step the walk does not read is `unsure`; PROVISIONAL P6). `place`: where the user stands (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`) when the
     column's name is the one THERE; without it the column is judged by its name (PROVISIONAL P2). A plan book that lacks a place raises `PlanBookIncomplete`: a bug of the caller."""
     graph, error = _drawn(recipe)
