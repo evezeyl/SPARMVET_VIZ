@@ -11,6 +11,9 @@ succeeds with a warning.
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_plot_warnings.py -q
 """
 import io
+import re
+import shutil
+import subprocess
 import zipfile
 
 import pytest
@@ -153,3 +156,26 @@ def test_a_warning_stands_under_its_figure_in_the_report(tmp_path, monkeypatch):
     report = z.read(next(n for n in z.namelist() if n.endswith("/report.qmd"))).decode()
     said = [block for block in report.split("\n### ") if "**Warning for this plot.**" in block]
     assert len(said) == 1 and "rows left out of the line" in said[0] and "q.png" in said[0]
+
+
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_the_warning_is_a_quote_in_the_rendered_report_and_shows_no_sign_of_the_markup(tmp_path, monkeypatch, unreadable):
+    """html, docx and pdf are all made from the same reading of report.qmd by pandoc: there the warning is a block quote and no ">" is text."""
+    import app.handlers.export_handlers as eh
+    pandoc = [shutil.which("quarto"), "pandoc"] if shutil.which("quarto") else [shutil.which("pandoc")]
+    if not pandoc[0]:
+        pytest.skip("neither quarto nor pandoc is installed")
+    if unreadable:
+        monkeypatch.setattr(eh, "plot_warnings", lambda _fig: (_ for _ in ()).throw(RuntimeError("cannot read")))
+    z, _run_record, _readme = _export(tmp_path, monkeypatch, {"p": [_warning("first one"), _warning("second one")]})
+    report = z.read(next(n for n in z.namelist() if n.endswith("/report.qmd"))).decode()
+
+    def rendered(*to):
+        return subprocess.run([*pandoc, "-f", "markdown", *to], input=report, capture_output=True, text=True, check=True).stdout
+
+    words = ["The warnings of this plot could not be read."] if unreadable else ["first one", "second one"]
+    html = rendered("-t", "html")
+    quotes = " ".join(re.findall(r"<blockquote>(.*?)</blockquote>", html, re.S)).replace("\n", " ")
+    assert all(word in quotes for word in words), html
+    plain = rendered("-t", "plain", "--wrap=none")
+    assert not [line for line in plain.splitlines() if "> " in line and ("Warning" in line or "warnings of this plot" in line)], plain

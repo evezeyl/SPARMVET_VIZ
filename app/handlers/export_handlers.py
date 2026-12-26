@@ -592,7 +592,8 @@ def report_warning_lines(rows: list | None, unreadable: bool = False) -> list:
     said = [f"> **Warning for this plot.** {_qp(' '.join(row['text'].split()))}" for row in rows or []]
     if unreadable:
         said.append("> **The warnings of this plot could not be read.**")
-    return [line for one in said for line in (one, "")]
+    # the empty line first: a quote written directly under a line of text is read as more of that text, with its ">" shown
+    return ([""] if said else []) + [line for one in said for line in (one, "")]
 
 
 def _embed_png_provenance(
