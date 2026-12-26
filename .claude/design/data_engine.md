@@ -366,7 +366,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 
 ### 10.3 The trial
 
-`app/modules/audit_trial.py`, `PlaceTrial`. A trial is the effect of a step computed before the step is applied (D-0656, D-0662, D-0782).
+`app/modules/audit_trial.py`, `PlaceTrial`. A trial is the effect of a step computed before the step is applied (D-0656, D-0662, D-0782). The run of the steps in a throwaway folder and the comparison are `app/modules/steps_effect.py` (`StepsEffect`), which also counts what the steps in force take away from the figures (`figures_and_every`, no trial: it imports nothing of one, `app/tests/test_steps_effect_in_force.py`); `PlaceTrial` is that plus applying.
 
 | Point | What it is |
 |---|---|
@@ -374,7 +374,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | The tried step | Carries a placeholder reason (`TRIAL_REASON`) inside the trial copy only; it is in no key, no stored file, no session, no export |
 | A trial is "the same" | When recipe hash, data hash, the applied steps and the tried steps (id, place, kind, parameters) are the same; any change discards it and empties its folder |
 | Apply | `apply_trial` reuses the trial's tables: a table moves from the trial folder to the audit folder only when the footer key equals the key now wanted for the stored list (never by name); all or nothing (`TrialRefused`); the applied step gets `applied_at` |
-| Clean-up | `clean_trials` empties the trial folder at discard, apply, every change of the trial, leaving Audit mode, restore, change of recipe, and every folder at app start |
+| Clean-up | `steps_effect.clean_trials` empties the trial folder at discard, apply, every change of the trial, leaving Audit mode, restore, change of recipe, and every folder at app start |
 | Try is never recorded | Nothing of a try goes into the session, the export, a stored table or the audit copy (D-0837) |
 
 Tests: `app/tests/test_audit_keys.py`, `test_audit_run_places.py`, `test_audit_trial.py`, `test_audit_shared_folder.py`, `libs/utils/tests/test_audit_copy.py`.
@@ -420,7 +420,7 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 | Execution of the steps | `data_wrangler.py` (a tier's steps on one table, atomic), `data_assembler.py` (the relational assembly of a join: `polars_join` and its keys, `maintain_order`), `join_diagnosis.py` (the plain diagnosis of a failed join) in `libs/transformer/src/transformer/` |
 | Shared build | `app/shared/build.py`, `engines.py`, `failure_kind.py`, `gate.py`, `file_check.py` |
 | HOME's build | `app/modules/orchestrator.py`, `app/shared/opening_build.py`, `app/modules/plan_composer.py` |
-| Audit | `libs/utils/src/utils/audit_copy.py`, `key_drop.py`; `app/modules/audit_run.py`, `audit_trial.py`, `audit_places.py`, `audit_view.py` |
+| Audit | `libs/utils/src/utils/audit_copy.py`, `key_drop.py`; `app/modules/audit_run.py`, `steps_effect.py`, `audit_trial.py`, `audit_places.py`, `audit_view.py` |
 | Folders | `app/modules/app_root.py` (`FOLDERS`); start sweeps `app/src/bootloader.py:264-301` |
 
 ## Code names and carried statements from the rules files (D-1260)
@@ -441,7 +441,7 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
 - Where the build lives (BP-S8b, BP-S8c, D-1137) (rules line 32): `utils.plot_render_recipe`
 - Execution (built) (rules line 38): `DataAnalysisRecipeKeys.plot_key_of(plot_id)`, `DataOrchestrator.materialize_tier3()`, `app/modules/orchestrator.py:808-855`, `libs/utils/src/utils/table_keys.py:224-231`, `orchestrator.py:816-818`
 - The trial of an audit step (built 2026-11-26 as the engine, wired into (rules line 41): `trial_handlers._add`
-- Applying (FLOW-2) (rules line 43): `AuditRun.audited_table_lazy`, `app/tests/test_audit_shared_folder.py`, `audit_trial.clean_trials`, `home_theater._the_trial`, `session.on_ended`, `trial_handlers._add`, `trial_state`
+- Applying (FLOW-2) (rules line 43): `AuditRun.audited_table_lazy`, `app/tests/test_audit_shared_folder.py`, `steps_effect.clean_trials`, `home_theater._the_trial`, `session.on_ended`, `trial_handlers._add`, `trial_state`
 - At the opening of a recipe the app builds and stores by key every tier (rules line 47): `opening_problems_ui`
 
 **From `rules_data_analysis_recipe_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):

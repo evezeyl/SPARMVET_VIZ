@@ -20,8 +20,8 @@ def test_a_figure_that_fails_is_named_in_the_window_and_nothing_is_exported(page
     page.fill("#bp-import_path", str(source))
     page.click("#bp-do_import")
     _wait(page)
-    if page.locator("#bp-import_outside").count():
-        page.click("#bp-import_outside")
+    if page.locator("#bp-import_copy").count():
+        page.click("#bp-import_copy")
         _wait(page)
     page.click("#bp-export_home_open")
     _wait(page)

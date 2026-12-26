@@ -113,6 +113,29 @@ def test_the_original_pane_of_an_audited_figure_has_no_audit_line(tmp_path, monk
     assert "changes this figure" not in facts_of(h, "plot_facts_p_table_cmp_base")
 
 
+def test_a_figure_that_cannot_be_drawn_keeps_its_audit_line_under_it(tmp_path, monkeypatch):
+    h = home(tmp_path, monkeypatch, [without_group_a()])
+    h.factory.render.side_effect = ValueError("no such mark")
+    with reactive.isolate():
+        h.outputs["plot_group_p_table"]()
+        h.outputs["plot_group_p_table_cmp_base"]()
+    assert "changes this figure" in facts_of(h, "plot_facts_p_table")
+    facts_of(h, "plot_facts_p_table_cmp_base")
+
+
+def test_a_plot_the_open_recipe_no_longer_names_draws_nothing_and_raises_nothing(tmp_path, monkeypatch):
+    """The cell of the recipe before is still on the page while the new one opens."""
+    h = home(tmp_path, monkeypatch, [])
+    for group in h.cfg.raw_config["analysis_groups"].values():
+        group["plots"].pop("p_table", None)
+    h.cfg.raw_config.get("plots", {}).pop("p_table", None)      # the loader's flat copy
+    for pane in ("", "_cmp_base"):
+        with reactive.isolate():
+            figure = h.outputs[f"plot_group_p_table{pane}"]()
+        assert figure is None or not figure.axes
+        assert "<li" not in facts_of(h, f"plot_facts_p_table{pane}")
+
+
 def test_home_says_under_the_figure_the_rows_not_drawn_and_the_groups_left_grey(tmp_path, monkeypatch):
     h = home(tmp_path, monkeypatch, [])
     real = VizFactory()

@@ -307,7 +307,8 @@ def test_a_session_part_that_cannot_be_built_refuses_the_export(tmp_path, monkey
     members, yielded = export(world, monkeypatch, [step("T1:T")])
     assert list(members) == ["EXPORT_NOT_CREATED.txt"] and len(yielded) == 1
     text = members["EXPORT_NOT_CREATED.txt"].decode()
-    assert "session part" in text and "cannot build" in text and "nothing was exported" in text and "Suggestion" in text
+    assert "session part" in text and "a fault inside the app" in text and "nothing was exported" in text and "Suggestion" in text
+    assert "ValueError" not in text and "cannot build" not in text, "no error name and no foreign words for the reader; the log has them"
     monkeypatch.undo()
     ok, _ = export(Wide(tmp_path / "ok"), monkeypatch, [step("T1:T")])
     assert "EXPORT_NOT_CREATED.txt" not in ok, "the control"

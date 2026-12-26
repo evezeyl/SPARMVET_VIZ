@@ -18,7 +18,8 @@ import polars as pl
 import pytest
 
 from app.modules.audit_run import changed_besides
-from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial, TrialRefused
+from app.modules.audit_trial import PlaceTrial, TrialRefused
+from app.modules.steps_effect import TRIAL_FOLDER
 from app.modules.audit_try import DROP_COMPARED, KIND_DROP, panel_model, tried_drop_nodes
 from app.modules.audit_view import PlaceAudit
 from app.tests.uncertain_drop_world import RID, World, tsv_frame

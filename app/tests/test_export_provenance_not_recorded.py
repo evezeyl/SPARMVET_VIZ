@@ -136,7 +136,7 @@ def test_the_bundle_and_the_screen_say_what_is_missing(tmp_path, monkeypatch):
     member = {n.rsplit("/", 1)[-1]: bundle.read(n).decode() for n in bundle.namelist() if n.rsplit("/", 1)[-1] in ("README.txt", "report.qmd", "effective_run.yaml")}
     assert len(member) == 3, bundle.namelist()
     for name in ("README.txt", "report.qmd"):
-        assert NOT_RECORDED_HEADING in member[name] and "the release version (git describe): FileNotFoundError" in member[name], name
+        assert NOT_RECORDED_HEADING in member[name] and "the release version (git describe): it could not be read" in member[name] and "FileNotFoundError" not in member[name], name
     record = yaml.safe_load(member["effective_run.yaml"])
     assert record["not_recorded"] == [{"detail": "the release version (git describe)", "why": "FileNotFoundError"}]
     assert any("the release version (git describe)" in m for m in _texts(notes, "warning")), notes

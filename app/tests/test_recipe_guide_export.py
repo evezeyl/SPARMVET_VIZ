@@ -105,7 +105,7 @@ def test_an_unforeseen_fault_of_the_guide_writes_the_export_without_it_and_says_
     members, _ = _exported(tmp_path, monkeypatch, b"Written for recipe version: 1\n")
     assert NAME not in members and "audit_steps.yaml" in members and "effective_run.yaml" in members, "the export is complete, without the guide"
     for text in (members["README.txt"].decode(), members["report.qmd"].decode()):
-        assert "could not be read for this export (AttributeError)" in text and "The rest of the export is complete" in text
+        assert "could not be read for this export (a fault inside the app)" in text and "AttributeError" not in text and "The rest of the export is complete" in text
 
 
 def test_a_fault_of_the_machine_while_the_guide_is_read_is_not_hidden(tmp_path, monkeypatch):

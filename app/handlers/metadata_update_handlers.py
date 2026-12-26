@@ -13,7 +13,7 @@ Two-Category Law (ADR-045): Shiny wiring only; the rule is `app/modules/metadata
 
 # @deps
 # provides: function:define_metadata_update_server
-# consumes: app/modules/metadata_update.py (needs_reapply, reapply, trial_try_step, result_lines, event_steps), app/modules/audit_trial.py (PlaceTrial, new_token, clean_trials), app/modules/audit_view.py (PlaceAudit), app/modules/session_manager.py (note_steps_reapplied, read_register), libs/utils/src/utils/id_completion.py (METADATA_ID)
+# consumes: app/modules/metadata_update.py (needs_reapply, reapply, trial_try_step, result_lines, event_steps), app/modules/audit_trial.py (PlaceTrial), app/modules/steps_effect.py (new_token, clean_trials), app/modules/audit_view.py (PlaceAudit), app/modules/session_manager.py (note_steps_reapplied, read_register), libs/utils/src/utils/id_completion.py (METADATA_ID)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/session_register.md (S7), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 # @end_deps
@@ -31,7 +31,8 @@ from app.modules.audit_session_save import SaveRefused
 from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules import metadata_update as mu
 from app.modules.audit_log_use import entity_id_columns, record_not_done, record_steps_reapplied
-from app.modules.audit_trial import PlaceTrial, new_token
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import new_token
 from app.modules.audit_view import PlaceAudit
 from utils.timestamps import now_iso
 from utils.id_completion import METADATA_ID

@@ -63,7 +63,7 @@ def test_an_unexpected_fault_gets_the_unexpected_line_and_stays_in_the_log(tmp_p
     with caplog.at_level(logging.ERROR):
         yielded, notes = _export_with_a_fault(tmp_path, monkeypatch, RuntimeError("a bug of ours"), with_step=True)
     text = zipfile.ZipFile(io.BytesIO(yielded[0])).read("EXPORT_NOT_CREATED.txt").decode()
-    assert "unexpected fault" in text and "RuntimeError" in text
+    assert "unexpected fault" in text and "RuntimeError" not in text and "a bug of ours" not in text, "no error name for the reader; the log has it"
     assert "computer stopped it" not in text, "an unknown fault is not blamed on the machine"
     assert any("a bug of ours" in (r.exc_text or "") or (r.exc_info and "a bug of ours" in str(r.exc_info[1])) for r in caplog.records), "the traceback is in the log"
     assert [m for t, m in notes if t == "error" and "unexpected fault" in m]

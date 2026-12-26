@@ -17,7 +17,7 @@ console and returned (`IdCheckRun.log_text`), so that the export and a warning c
 """
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import yaml
 
@@ -40,6 +40,7 @@ class IdCheckRun:
     error: Optional[str] = None
     text: Optional[str] = None      # the entry in plain words made when the checks ran, before the session is known (S9); the outcome's own text replaces it once the log is written
     words: EntityWords = EntityWords()      # the recipe's word for what is counted, for the lines of the warning and of the export
+    fault: Optional[BaseException] = None      # what stopped the checks, when `error` is set
 
     @property
     def log_text(self) -> Optional[str]:
@@ -73,7 +74,7 @@ def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data:
             return run
         return write_id_log(run, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, user_data, session_id, when)
     except Exception as exc:   # warnings only: what stops the checks is said, never raised (the recipe, the keys and the data may be anything at this point)
-        return IdCheckRun(None, (), None, f"the checks of the ids could not be made: {exc}")
+        return IdCheckRun(None, (), None, f"the checks of the ids could not be made: {exc}", fault=exc)
 
 
 def write_id_log(run: IdCheckRun, recipe_id: str, recipe_sha256: str, data_batch_hash: str, user_data: Path, session_id: str, when: Optional[str] = None) -> IdCheckRun:
@@ -85,7 +86,7 @@ def write_id_log(run: IdCheckRun, recipe_id: str, recipe_sha256: str, data_batch
     return replace(run, outcome=write_entry(id_log_folder(user_data), entry))
 
 
-def export_log_text(user_data: Path, session_id: str, recipe_id: str, run: IdCheckRun, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None) -> Optional[str]:
+def export_log_text(user_data: Path, session_id: str, recipe_id: str, run: IdCheckRun, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, say: Callable[[object], str] = str) -> Optional[str]:
     """The text of the file `id_log.yaml` of an export bundle: the log of the SESSION the export is made from, as it is in the user folder (every entry, the ones that say a person read
     it too), and the entry of THIS export's recipe and data when the file does not hold that state yet (the folder could not be written, or this is the first
     export of it). None when no table of the recipe takes part. A log file that cannot be read is replaced by the entry alone, and said in it."""
@@ -96,7 +97,7 @@ def export_log_text(user_data: Path, session_id: str, recipe_id: str, run: IdChe
     try:
         log = read_log(log_path(id_log_folder(user_data), session_id))
     except (OSError, ValueError, yaml.YAMLError) as exc:
-        log, note = {"format": 1, "entries": []}, f"The log file of the user folder could not be read ({exc}); this file holds the entry of this export only."
+        log, note = {"format": 1, "entries": []}, f"The log file of the user folder could not be read ({say(exc)}); this file holds the entry of this export only."
     held = [e for e in log["entries"] if isinstance(e, dict) and e.get("kind") == CHECKS
             and e.get("recipe_sha256") == recipe_sha256 and e.get("data_batch_hash") == data_batch_hash]
     if not held:

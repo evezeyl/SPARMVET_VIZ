@@ -16,7 +16,7 @@ import pytest
 from shiny import reactive, render, ui
 
 import app.handlers.trial_handlers as trial_handlers
-from app.modules.audit_trial import PlaceEffect, ReachItem, TrialResult
+from app.modules.steps_effect import PlaceEffect, ReachItem, TrialResult
 from app.modules.audit_try import KIND_DROP, TrialRecord, condition_lines, drop_condition_lines, world_of
 from app.tests.test_session_clicks_once import LiveInput
 

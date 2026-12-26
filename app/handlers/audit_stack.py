@@ -515,7 +515,7 @@ def define_server(input, output, session, *,
             tooltip = "; ".join(words) or None
             count_line = ui.div(samples_line(counts, shown), class_="spv-text-sm spv-audit-samples", role="status", title=tooltip) if counts is not None else ui.span()
             return section(folds, SAMPLES, shown.title(), count_line, *removal, note_div, sub=f"{counts.before} before, {counts.after} after" if counts is not None else "",
-                           warnings=([warning(lost)] if lost else []) + ([warning(w) for w in note.warnings] if note else []), tooltip=tooltip)
+                           warnings=([warning(w) for w in note.warnings] if note else []) + ([warning(lost)] if lost else []), tooltip=tooltip)      # what remains in a figure first: it asks for an action
 
         # The section of the audit steps, below the recipe's own steps (Inherited, Tier 2) and apart from them: its heading is always shown, with the name of the open plot, in the style of
         # the heading of a recipe tier (`#audit_sidebar h6`). The heading words "My Adjustments" are the ones the panel already used.

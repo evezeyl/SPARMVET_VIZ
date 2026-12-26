@@ -42,7 +42,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.drawing_note import progress_bar
 from app.shared.write_failure import WriteFailure
-from app.modules.export_fault import ZipMemberCollision, export_fault_text
+from app.modules.export_fault import ZipMemberCollision, ask_words, export_fault_text, reader_reason
 from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
@@ -58,13 +58,14 @@ from typing import Callable
 from utils import recipe_tiers
 from utils.error_notice import notice, what_failed
 from utils.strict_yaml import dump_plain
+from utils.machine_paths import without_machine_paths
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
 )
 from app.modules.plot_issue_reporter import figure_sentence, plot_warning_text
 from app.modules.figure_notes import FigureNotes, figure_audit_line, figure_notes, notes_file_text
-from app.modules.audit_trial import figures_and_every
+from app.modules.steps_effect import figures_and_every
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from viz_factory.checked_plot import plot_warnings
 from viz_factory.checked_plot import with_sentence_below
@@ -80,7 +81,7 @@ from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, 
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
 from utils.id_completion import added_line_words
-from app.modules.data_analysis_recipe_validator import export_contact_readme_line, export_contact_record
+from app.modules.data_analysis_recipe_validator import export_contact_readme_line, export_contact_record, resolve_contact
 from app.modules.t3_audit_engine import _op_label, between_prose
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
@@ -204,12 +205,13 @@ def data_file_lines(records: dict) -> list[str]:
 # EXPORT-PROVENANCE-SILENT (D-0050): a detail of the provenance that could not be read is told on screen and written in the files of the bundle (PROVISIONAL words)
 NOT_RECORDED = "not recorded"
 NOT_RECORDED_HEADING = "Details this export could NOT record (the export was made without them):"
+NOT_WRITTEN_HEADING = "Parts of this bundle that are missing or incomplete:"      # PROVISIONAL words
 
 
 def not_recorded_lines(missing: list) -> list[str]:
-    """One line per detail of `prov["not_recorded"]`, the same in README.txt and report.qmd. `why` is an error type or plain words: never the error's own
+    """One line per detail of `prov["not_recorded"]`, the same in README.txt and report.qmd. `why` is plain words, or the error type kept for effective_run.yaml and shown here as plain words: never the error's own
     message, which can hold a path of this computer (D-1460)."""
-    return [f"{m['detail']}: {m['why']}" for m in missing or []]
+    return [f"{m['detail']}: {m['why'] if ' ' in m['why'] else 'it could not be read'}" for m in missing or []]
 
 
 def _copy_hashes(run) -> str:
@@ -342,8 +344,9 @@ def build_export_provenance(
         except Exception as exc:
             _missing("the data files (names, dates, sha256)", exc, said=True)
             problems.append(notice(
-                "The paths of the data files could not be read, so this export records no data file paths",
-                "reload the page (F5), check that the data folder of the recipe can be read and export again", exc))
+                f"The paths of the data files could not be read ({bundle_text(bootloader)(reader_reason(exc, 'read'))}), so this export records no data file paths",
+                "reload the page (F5), check that the data folder of the recipe can be read and export again"))
+            logging.getLogger(__name__).warning("The paths of the data files could not be read", exc_info=exc)
 
     for _table, _rec in sorted(data_files.items()):
         if _rec.get("sha256") is None:
@@ -493,6 +496,32 @@ def blocked_export_notice(changes: list[str], view_keys, current_keys, during_bu
     return "\n".join(lines)
 
 
+def bundle_text(bootloader) -> Callable[[object], str]:
+    """How a text that names a fault is written in a bundle, which is given to others: a path of the project is written from the project, any other folder of this computer by its last name
+    (`utils.machine_paths`). The full path stays in the log of the app."""
+    app_folder = Path(__file__).resolve().parents[2]
+    project = [p for p in (app_folder, getattr(bootloader, "project_root", None)) if p]
+    others = [Path.home(), tempfile.gettempdir(), Path.cwd(), *getattr(bootloader, "allowed_data_folders", ())]
+    if hasattr(bootloader, "get_location"):
+        others.append(bootloader.get_location("user_data"))
+    others = [o for o in others if o and os.path.realpath(os.fspath(o)) not in {os.path.realpath(os.fspath(p)) for p in project}]
+    return lambda text: without_machine_paths(str(text), inside=project, outside=others)
+
+
+def clean_refusal(data: bytes, shown: Callable[[object], str]) -> bytes:
+    """A zip that holds only `EXPORT_NOT_CREATED.txt` (a refused export) with its text written as `shown`; any other bytes as they are."""
+    if not data.startswith(b"PK"):
+        return data
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if archive.namelist() != ["EXPORT_NOT_CREATED.txt"]:
+            return data
+        text = archive.read("EXPORT_NOT_CREATED.txt").decode("utf-8")
+    if shown(text) == text:
+        return data
+    logging.getLogger(__name__).warning("The export was refused: %s", text)      # the log keeps the full paths
+    return blocked_export_zip(shown(text))
+
+
 def blocked_export_zip(text: str) -> bytes:
     """The zip handed to the user in place of an export that is refused: only `EXPORT_NOT_CREATED.txt`."""
     blocked = io.BytesIO()
@@ -524,7 +553,8 @@ _NO_FIGURES_REMEDY = (
 def failed_plot_stub(exc: Exception) -> str:
     """The text of `plots/<id>_ERROR.txt`: the message once. The one error form (VIZ-STANDARD-1) already holds the fix, so the
     fix line is added only for an error whose message does not say it."""
-    stub = f"Plot render failed:\n{exc}"
+    first = "No figure was drawn for this plot:" if isinstance(exc, NoRowToDraw) else "Plot render failed:"      # an empty table is no failure; PROVISIONAL words
+    stub = f"{first}\n{exc}"
     pipeline_error = getattr(exc, "pipeline_error", None)
     if pipeline_error is not None and pipeline_error.fix and pipeline_error.fix not in str(exc):
         stub += f"\n\n{fix_label(pipeline_error.fix, pipeline_error.who)}"
@@ -782,16 +812,56 @@ def _build_methods_section(
     return lines
 
 
+# The members of a bundle that travel byte for byte: the data, the pictures, the records of what was done (audit steps and log, lineage of the recipe) and the rendered report,
+# made from the already cleaned report.qmd. The session part and the guide of the recipe are named where they are written. Every other text file is written by the app and is cleaned.
+_BYTE_FOR_BYTE_ENDINGS = (".tsv", ".png", ".svg", ".pdf", ".docx", ".html", ".jsonl", ".json", "audit_log.md", "audit_steps.yaml")
+
+
+def _strings_in(value) -> list[str]:
+    """Every text held by a nested value (a recipe, the audit steps)."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        value = [*value.keys(), *value.values()]
+    if isinstance(value, (list, tuple, set)):
+        return [text for item in value for text in _strings_in(item)]
+    return []
+
+
+class TextCleaner:
+    """Cleans the text the app writes (`shown`, see `bundle_text`) and leaves what the user typed or the recipe says as it is."""
+
+    def __init__(self, shown: Callable[[object], str], typed=(), recipe=None):
+        self._shown = shown
+        words = {t for t in _strings_in(list(typed))} | {t for t in _strings_in(recipe) if any(c.isspace() for c in t)}
+        words = {w for t in words if shown(t) != t for w in (t, _qp(t), _qc(t))}      # as written, and as report.qmd escapes it
+        self._kept = sorted(words, key=len, reverse=True)
+
+    def __call__(self, text: str) -> str:
+        for i, word in enumerate(self._kept):
+            text = text.replace(word, f"\x01{i}\x01")
+        text = self._shown(text)
+        for i, word in enumerate(self._kept):
+            text = text.replace(f"\x01{i}\x01", word)
+        return text
+
+
 class FingerprintedZip:
     """The zip of an export, with the sha256 of the bytes of every member written (D-1324: the output files get a fingerprint, recorded in `effective_run.yaml`). Only `writestr` is used by the export."""
 
-    def __init__(self, archive):
+    def __init__(self, archive, clean: Callable[[str], str] | None = None):
         self._archive = archive
         self.sha256: dict[str, str] = {}
+        self._clean = clean
+        self.byte_for_byte: set[str] = set()      # members named by the caller as not written by the app (the guide of the recipe)
 
     def writestr(self, name, data, *args, **kwargs):
         if name in self.sha256:        # the one place where members are added: a second member of one name would shadow the first (FROM-EXPORT-FIX point 4)
             raise ZipMemberCollision(str(name))
+        # the one point where the text the app writes into a bundle is cleaned of the folders of this computer
+        if (self._clean and name not in self.byte_for_byte and f"/{SESSION_PART_DIR}/" not in str(name)
+                and not str(name).endswith(_BYTE_FOR_BYTE_ENDINGS)):
+            data = self._clean(data if isinstance(data, str) else bytes(data).decode("utf-8"))
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         self._archive.writestr(name, data, *args, **kwargs)
         self.sha256[name] = hashlib.sha256(raw).hexdigest()
@@ -1152,6 +1222,12 @@ def define_export_server(input, output, session, *,
 
     @render.download(filename=lambda: _export_bundle_filename())
     async def export_bundle_download():
+        """The download of the export; a refusal names no folder of this computer (`clean_refusal`)."""
+        shown = bundle_text(bootloader)
+        async for _chunk in _export_bundle_guarded():
+            yield clean_refusal(_chunk, shown)
+
+    async def _export_bundle_guarded():
         """The export, with the one plain line (D-1553) for a scratch folder that cannot be written: the user gets the notification and a zip that says the export was not made,
         never a failed download with no message, and never a wrong cause."""
         with reactive.isolate():
@@ -1174,9 +1250,12 @@ def define_export_server(input, output, session, *,
                 _notify("\u274c " + _collision.text, type="error", duration=None)
             yield blocked_export_zip(_collision.text)
         except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
-            _fault_text, _machine = export_fault_text(_fault)
+            _fault_text, _machine = export_fault_text(_fault, _contact_name())
+            _fault_text = bundle_text(bootloader)(_fault_text)      # the screen too: the log below keeps the full paths
             if failure_kind(_fault) == UNKNOWN:
                 logging.getLogger(__name__).exception("The export stopped for an unexpected fault")      # a programming error stays in the log
+            else:
+                logging.getLogger(__name__).warning("The export stopped: %s: %s", type(_fault).__name__, _fault)      # the log keeps the name
             with reactive.isolate():
                 _notify("\u274c " + _fault_text, type="error", duration=None)
             yield blocked_export_zip(_fault_text)
@@ -1216,6 +1295,7 @@ def define_export_server(input, output, session, *,
         plot_height = float(safe_input(input, "export_plot_height", _FIELD_DEFAULTS["export_plot_height"]))
         app_features = current_app_features.get()
         dpi = 300 if preset == "web" else 600
+        _shown = bundle_text(bootloader)      # every text about a fault that goes into the bundle: no folder of this computer
 
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         try:
@@ -1387,6 +1467,9 @@ def define_export_server(input, output, session, *,
                 _reads,
                 lambda _error, _node, _plot: explain_failure(orchestrator, data_analysis_recipe_id, _audit_recipe, bootloader.get_app_folder("tables"), _audit_dir, _error, node=_node, plot=_plot),
                 _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots], _undrawn)
+        for _p, _why in _undrawn.items():
+            logging.getLogger(__name__).warning("The plot %s is not drawn: %s", _p, _why)
+            _undrawn[_p] = _shown(_why)
         audited_plots -= set(_undrawn)
         if _failing:
             with reactive.isolate():
@@ -1424,7 +1507,8 @@ def define_export_server(input, output, session, *,
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as _archive:
-            zf = FingerprintedZip(_archive)
+            _clean_text = TextCleaner(_shown, typed=[raw_name, _all_steps_of_view], recipe=cfg.raw_config)
+            zf = FingerprintedZip(_archive, clean=_clean_text)
             bundle_dir = f"{ts}_{safe_name}"
 
             # ── Hashes + Provenance (before tmpdir so image embedding can use it) ──
@@ -1482,16 +1566,24 @@ def define_export_server(input, output, session, *,
             # screen too, once, when the export is finished) and pictures that could not take the keys.
             _unwritten: list[tuple[str, str, str]] = []
             _picture_failures: list[tuple[str, Exception]] = []
+            _not_written: list[dict] = []      # for effective_run.yaml: the part and the technical name of its error
+            _not_written_lines: list[str] = []      # the same parts for README.txt, in plain words
+
+            def _missing_part(what: str, error_type: str, why: str) -> None:
+                _not_written.append({"part": what, "error_type": error_type})
+                _not_written_lines.append(f"  {what}: {why}")
 
             def _lost(what: str, exc) -> None:
                 """Remember a part that was replaced by a `*_ERROR.txt`. The library's own error carries its remedy apart from
                 its problem (`pipeline_error`): the reason is the problem only, the remedy is kept for the Suggestion: list."""
                 record = getattr(exc, "pipeline_error", None)
-                if record is not None and getattr(record, "problem", ""):
-                    reason, fix = f"{type(exc).__name__}: {' '.join(record.problem.split())}", (record.fix or "")
-                else:
-                    reason, fix = f"{type(exc).__name__}: {' '.join(str(exc).split()) or 'no message'}", ""
-                _unwritten.append((what, reason, fix))
+                reason = _shown(reader_reason(exc))
+                fix = (getattr(record, "fix", "") or "") if record is not None else ""
+                if reason == "a fault inside the app":
+                    fix = f"ask {ask_words(_contact_name())}; effective_run.yaml of the bundle and the app's log name the error"
+                logging.getLogger(__name__).warning("A part of the export could not be written: %s", what, exc_info=exc)
+                _unwritten.append((what, reason, _shown(fix)))
+                _missing_part(what, type(exc).__name__, reason)
 
             # ── Render and save plots ─────────────────────────────────────
             # plot_bytes  → zip's plots/   in the user's chosen format (always).
@@ -1583,8 +1675,9 @@ def define_export_server(input, output, session, *,
                             _found = []
                             _warnings_unreadable.append(p_id)
                         if _found:
+                            logging.getLogger(__name__).info("Warnings of the plot %s: %s", p_id, [plot_warning_text(w) for w in _found])
                             _plot_warning_rows[p_id] = [
-                                {"text": plot_warning_text(w), "problem": w.problem, "fix": w.fix,
+                                {"text": _shown(plot_warning_text(w)), "problem": _shown(w.problem), "fix": _shown(w.fix) if w.fix else w.fix,
                                  "component": w.component, "location": w.location} for w in _found]
 
                         # Save user-chosen format → zip under {dataset}/plots/
@@ -1625,29 +1718,31 @@ def define_export_server(input, output, session, *,
                         # the exception carries one (errors.py pipeline_error= kwarg) --
                         # detection without guidance in a file nobody can ask a follow-up
                         # question about is worse than in a live UI.
-                        failed_plots[p_id] = str(e)
+                        failed_plots[p_id] = _shown(e)
                         drawn_records[p_id] = failed_plot_record(cfg.raw_config, spec, e)
+                        drawn_records[p_id]["not_drawn_because"] = _shown(drawn_records[p_id]["not_drawn_because"])
                         _lost(f"the plot '{p_id}'", e)
                         zf.writestr(
                             f"{bundle_dir}/{_safe_ds}/plots/{plot_picture_error_member(p_id)}",
-                            failed_plot_stub(e),
+                            _shown(failed_plot_stub(e)),
                         )
 
                 if _picture_failures:
                     _names = ", ".join(f"'{_p}'" for _p, _ in _picture_failures[:8]) + (
                         f" and {len(_picture_failures) - 8} more" if len(_picture_failures) > 8 else "")
+                    logging.getLogger(__name__).warning("The keys could not be written into a picture", exc_info=_picture_failures[0][1])
                     _later("⚠️ " + notice(
                         f"The recipe and data keys could not be written into {len(_picture_failures)} picture(s) ({_names}), "
-                        "so those files carry no keys",
+                        f"so those files carry no keys ({_shown(reader_reason(_picture_failures[0][1]))})",
                         "the keys of this export are in README.txt, report.qmd and effective_run.yaml of the bundle; export "
-                        "again if you need them inside the pictures", _picture_failures[0][1]))
+                        "again if you need them inside the pictures"))
 
                 # ── Export data by place (D-1458, D-1516) ─────────────────
                 # T1.tsv for every table; T2_<id>.tsv and T3_<id>.tsv for every named place with steps (a place with no steps has no file: it equals the place before it); in an
                 # audit step in the session (D-1622: no mode), the `_audited` forms for the places an audit step reaches. A plot has no table file of its own: it reads the place its `from:` names,
                 # and the README and the report say which file that is. Whatever the mode and the data choice on screen when Export was pressed (they decide nothing here).
                 _written = _ep.write_table_files(_graph0, _reader, _safe_ds_name, lambda name, data: zf.writestr(f"{bundle_dir}/{name}", data),
-                                                 audit_graph=_audit_graph_files, on_error=_lost, name_of=_place_names)
+                                                 audit_graph=_audit_graph_files, on_error=_lost, name_of=_place_names, say=_shown)
                 _index = _ep.ExportIndex(_graph0, _written, _safe_ds_name, _audit_graph_files, name_of=_place_names)
                 _audited_written = [w for w in _written if w.audited]
 
@@ -1669,7 +1764,8 @@ def define_export_server(input, output, session, *,
                         _audit_records = _alog.read()
                         _audit_jsonl = _alog.path.read_text(encoding="utf-8")
                 except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
-                    _audit_log_error = f"{type(_ale).__name__}: {_ale}"
+                    _audit_log_error = f"{type(_ale).__name__}: {_shown(_ale)}"      # effective_run.yaml keeps the technical name
+                    _audit_log_why = _shown(reader_reason(_ale, "read"))
                     _lost("the audit log", _ale)
                 _audit_unrecorded = _audit_log_mod.unrecorded_steps(_audit_records, _place_nodes_all)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
@@ -1744,7 +1840,7 @@ def define_export_server(input, output, session, *,
                         )
                     except Exception as e:
                         _lost("audit_steps.yaml (the audit steps with their reasons)", e)
-                        zf.writestr(f"{bundle_dir}/audit_steps_ERROR.txt", str(e))
+                        zf.writestr(f"{bundle_dir}/audit_steps_ERROR.txt", _shown(e))
 
             # ── effective_run.yaml — written UNCONDITIONALLY, identical content either
             # way, bundle root (ADR-097, #45 corrected scope, Eve 2026-11-09): the single
@@ -1865,7 +1961,7 @@ def define_export_server(input, output, session, *,
                 _lost("the lineage graph", _le)
                 zf.writestr(
                     f"{bundle_dir}/lineage/lineage_graph_ERROR.txt",
-                    f"Lineage graph generation failed:\n{_le}",
+                    f"Lineage graph generation failed:\n{_shown(_le)}",
                 )
 
             # ── The log of the ids (D-0575, D-0576, D-0582, D-0592) ────────────────────────────────────────────────
@@ -1873,15 +1969,16 @@ def define_export_server(input, output, session, *,
             # read it too). Always in the bundle when a table takes part: "the person utilizing the results MUST read that log" (D-0582).
             _user_data = bootloader.get_location("user_data")
             _id_run = run_id_checks(orchestrator, data_analysis_recipe_id, cfg.raw_config, export_keys, _user_data)
-            _id_log = export_log_text(_user_data, _audit_log_session, data_analysis_recipe_id, _id_run, export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash)
+            _id_log = export_log_text(_user_data, _audit_log_session, data_analysis_recipe_id, _id_run, export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash, say=_shown)
             if _id_log is not None:
                 zf.writestr(f"{bundle_dir}/id_log.yaml", _id_log)
                 id_log_line = ("  id_log.yaml       — the log of the ids: the ids that tables lack, the lines added for them (the app's words for such a line: "
                                f"\"{added_line_words()}\"; what it means for each table is the sentence of the recipe maker, given beside) and the lines with no usable id; "
                                "read it before you rely on the results" + (" (the ids are equal in every table)" if not _id_run.lines else ""))
             elif _id_run.error:
-                zf.writestr(f"{bundle_dir}/id_log_ERROR.txt", _id_run.error)
-                id_log_line = f"  id_log_ERROR.txt  — the log of the ids could not be made: {_id_run.error}"
+                zf.writestr(f"{bundle_dir}/id_log_ERROR.txt", _shown(_id_run.error))
+                _lost("the log of the ids", _id_run.fault)
+                id_log_line = f"  id_log_ERROR.txt  — the log of the ids could not be made ({reader_reason(_id_run.fault, 'read')})"
             else:
                 id_log_line = None   # no table of the recipe takes part in the completion of the ids: there is no log
             # ── The audit log in every bundle, at the top level (D-0679): the history file and its human view, made from the file now; with no step the view says so plainly ──
@@ -1893,7 +1990,7 @@ def define_export_server(input, output, session, *,
             audit_log_line = (f"  audit_log.jsonl, audit_log.md — the audit log of the session: every audit step added or removed, with who, when, why and what it removed (the ids of the removed rows, all of them); "
                               f"audit_log.md is the human view made from it. {len(_audit_records)} record(s); last record hash {_audit_last_hash or 'none'} (also in effective_run.yaml). "
                               f"This export is written into the log of the session only after the bundle is complete, so this copy does not hold it: the EXPORT MADE record names this last hash."
-                              + (f" {_audit_size_line}" if _audit_size_line else "") + (f" The log could not be fully read or written: {_audit_log_error}" if _audit_log_error else "")
+                              + (f" {_audit_size_line}" if _audit_size_line else "") + (f" The log could not be fully read or written ({_audit_log_why}); ask {ask_words(_contact_name())}, effective_run.yaml names the error." if _audit_log_error else "")
                               + (f" {_audit_unrecorded} applied step(s) have no record in it." if _audit_unrecorded else ""))
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
             # the warning was read in the app or the log is "automatic, no user". Never a reason to refuse the export.
@@ -1912,8 +2009,10 @@ def define_export_server(input, output, session, *,
                     raise
                 logging.getLogger(__name__).exception("The guide of the recipe could not be read for an export")
                 _guide = recipe_guide_view.guide_failed(data_analysis_recipe_id, _guide_fault)
+                _missing_part("the guide of the recipe", type(_guide_fault).__name__, reader_reason(_guide_fault, "read"))
                 _later("⚠️ " + _guide.notices[0])
             if _guide.data:
+                zf.byte_for_byte.add(f"{bundle_dir}/{_guide.file_name}")
                 zf.writestr(f"{bundle_dir}/{_guide.file_name}", _guide.data)
 
             # ── Generate Quarto .qmd report ───────────────────────────────
@@ -2225,7 +2324,7 @@ def define_export_server(input, output, session, *,
                 "> Decision hashes (wrangling steps): see `sparmvet_decision_hash` in each Parquet metadata block.",
             ]
 
-            qmd_source = "\n".join(qmd_lines)
+            qmd_source = _clean_text("\n".join(qmd_lines))      # cleaned here too: Quarto renders this text
             zf.writestr(f"{bundle_dir}/report.qmd", qmd_source)
             zf.writestr(f"{bundle_dir}/{REPORT_PDF_FILTER_NAME}", REPORT_PDF_FILTER)
             zf.writestr(f"{bundle_dir}/{REPORT_THEME_NAME}", REPORT_THEME)
@@ -2234,6 +2333,7 @@ def define_export_server(input, output, session, *,
             out_ext = {"html": "html", "pdf": "pdf", "docx": "docx"}.get(report_fmt, "html")
             rendered_report_bytes = None
             render_stderr = ""
+            _render_error = "no output file"
             with temporary_folder() as report_tmp:
                 report_tmp_path = Path(report_tmp)
                 qmd_tmp = report_tmp_path / "report.qmd"
@@ -2259,7 +2359,12 @@ def define_export_server(input, output, session, *,
                         rendered_report_bytes = candidate.read_bytes()
                 except Exception as exc:
                     render_stderr = str(exc)
+                    _render_error = type(exc).__name__
+                    logging.getLogger(__name__).warning("The report could not be rendered", exc_info=exc)
 
+            if render_stderr and not rendered_report_bytes:
+                logging.getLogger(__name__).warning("Quarto did not render the report: %s", render_stderr)      # the log keeps the full paths
+            render_stderr = _shown(render_stderr) if render_stderr else ""
             if rendered_report_bytes:
                 zf.writestr(f"{bundle_dir}/report.{out_ext}", rendered_report_bytes)
             else:
@@ -2268,6 +2373,7 @@ def define_export_server(input, output, session, *,
                     f"Quarto could not render report.{out_ext}, so the bundle holds the report source report.qmd and "
                     f"no rendered report ({_quarto_words})",
                     ["install Quarto (quarto.org) if it is missing", _NO_FIGURES_REMEDY]), duration=15)
+                _missing_part(f"the rendered report (report.{out_ext})", _render_error, "Quarto could not render it; see report_RENDER_FAILED.txt")
                 zf.writestr(
                     f"{bundle_dir}/report_RENDER_FAILED.txt",
                     f"Quarto could not render report.{out_ext}.\n\n"
@@ -2329,9 +2435,10 @@ def define_export_server(input, output, session, *,
             except WriteFailure:
                 raise      # D-1553: the plain line of the scratch folder is shown by export_bundle_download
             except Exception as _se:      # D-1315, D-1321: every bundle holds the session part and can be imported again; a bundle without it is not made
+                logging.getLogger(__name__).warning("The session part of the export could not be built", exc_info=_se)
                 _session_text = notice(
-                    "The session part of this export could not be built, so nothing was exported: a bundle without it cannot be imported again",
-                    "fix the cause (the user folder must be readable and the session files present) and export again", _se)
+                    f"The session part of this export could not be built ({_shown(reader_reason(_se, 'read'))}), so nothing was exported: a bundle without it cannot be imported again",
+                    f"check that the user folder can be read and the session files are there, then export again; if it happens again, ask {ask_words(_contact_name())}")
                 with reactive.isolate():
                     _notify("⚠️ " + _session_text, type="error", duration=None)
                 yield blocked_export_zip(_session_text)
@@ -2365,6 +2472,7 @@ def define_export_server(input, output, session, *,
                 export_contact_readme_line(_contact),
                 "",
                 *([NOT_RECORDED_HEADING, *[f"  {_line}" for _line in not_recorded_lines(prov["not_recorded"])], ""] if prov["not_recorded"] else []),
+                *([NOT_WRITTEN_HEADING, *_not_written_lines, f"  effective_run.yaml names each error; ask {ask_words(_contact_name())}.", ""] if _not_written_lines else []),
                 "Reproducibility",
                 "-" * 40,
                 "See effective_run.yaml (included in this bundle) for the full verification",
@@ -2452,6 +2560,8 @@ def define_export_server(input, output, session, *,
             _bundle_prefix = f"{bundle_dir}/"
             _all_sha = {name[len(_bundle_prefix):]: digest for name, digest in zf.sha256.items()}
             effective_run["session_part"] = _session_part_record
+            if _not_written:      # written here, after every part was tried
+                effective_run["not_written"] = _not_written
             effective_run["fingerprints"] = {
                 "_about": ("sha256 of the bytes of each file as it is in this bundle; the audit steps themselves have the checksum `audit_steps_sha256` above (the audit steps plus the Reshuffle pins, "
                            "as the saves of the session store them). A file changed by hand no longer matches."),
@@ -2475,16 +2585,15 @@ def define_export_server(input, output, session, *,
                 _notify(_text, type=_type, duration=_duration)
 
         if _unwritten:
-            _listed = "; ".join(f"{_what} ({_why})" for _what, _why, _ in _unwritten[:6]) + (
-                f"; and {len(_unwritten) - 6} more" if len(_unwritten) > 6 else "")
+            _listed = "; ".join(f"{_what} ({_why})" for _what, _why, _ in _unwritten)
             # what happened, with the reason only; then one Suggestion: per remedy (the libraries' own remedies first)
             _remedies = list(dict.fromkeys(_fix for _, _, _fix in _unwritten if _fix)) + [
                 "open the *_ERROR.txt files of the bundle for the reason of each, fix the cause and export again; do not "
                 "publish this bundle as complete"]
             with reactive.isolate():
                 _notify("⚠️ " + notice(
-                    f"{len(_unwritten)} part(s) of this export could not be written and are replaced by *_ERROR.txt files "
-                    f"inside the bundle: {_listed}", _remedies), type="error", duration=None)
+                    f"{len(_unwritten)} part(s) of this export could not be written and are missing or incomplete in the bundle "
+                    f"(README.txt lists them): {_listed}", _remedies), type="error", duration=None)
 
         # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
         # slice S10. A record that cannot be written is told, and the bundle is still given.
@@ -2523,7 +2632,8 @@ def define_export_server(input, output, session, *,
         try:
             register = session_manager.read_register(sid)
         except Exception as exc:      # noqa: BLE001 - the export goes on and the bundle says why the record is missing
-            return {"session_id": sid, "note": f"the register of this session could not be read ({type(exc).__name__}: {exc})"}
+            logging.getLogger(__name__).warning("The register of the session could not be read", exc_info=exc)
+            return {"session_id": sid, "note": "the register of this session could not be read", "error_type": type(exc).__name__}
         if register is None:
             return {"session_id": sid, "note": "the register of this session was not found"}
         audit = sr.current_audit(register) or {}
@@ -2545,6 +2655,15 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify("⚠️ " + warning, type="warning", duration=10)
 
+    def _contact_name() -> str | None:
+        """Whom to ask about a fault: the contact of the open recipe, else of the deployment (ADR-094)."""
+        try:
+            with reactive.isolate():
+                info = active_cfg().raw_config.get("info")
+            return resolve_contact(info if isinstance(info, dict) else None, bootloader.get_contact())
+        except Exception:      # noqa: BLE001 - a text about a fault must not fail itself
+            return None
+
     def _record_export(bundle_name: str, keys) -> None:
         with reactive.isolate():
             sid = _session_key()
@@ -2555,8 +2674,9 @@ def define_export_server(input, output, session, *,
                                       recipe_sha256=getattr(keys, "data_analysis_recipe_sha256", None), data_batch_hash=getattr(keys, "data_batch_hash", None))
         except Exception as exc:      # noqa: BLE001 - the bundle is given anyway; the missing record is told
             with reactive.isolate():
-                _notify("⚠️ " + notice(f"The record of this export could not be written in session {sid[:24]}",
-                                       "check that the user data folder can be written; the bundle itself is complete", exc), type="warning", duration=10)
+                logging.getLogger(__name__).warning("The record of the export could not be written", exc_info=exc)
+                _notify("⚠️ " + notice(f"The record of this export could not be written in session {sid[:24]} ({bundle_text(bootloader)(reader_reason(exc))})",
+                                       "check that the user data folder can be written; the bundle itself is complete"), type="warning", duration=10)
 
     def _export_bundle_filename() -> str:
         """Generate timestamped zip filename for the export bundle."""

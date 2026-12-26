@@ -643,9 +643,12 @@ class SessionManager:
     def _read_current_json(path: Path, label: str) -> dict:
         """Read a stored session file; refuse one written before the rename, naming the fix."""
         from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise sr.SessionFileRefused(f"a file of the session is damaged: {label} ({path.name}) cannot be read") from exc      # PROVISIONAL words
         if not isinstance(data, dict):
-            raise ValueError(not_a_mapping_line(f"{label} ({path.name})", data))
+            raise sr.SessionFileRefused(not_a_mapping_line(f"{label} ({path.name})", data))
         problem = (session_format_problem(data, f"{label} ({path.name})")
                    or legacy_session_problem(data, f"{label} ({path.name})")
                    or refused_audit_step_in_ghost(data, f"{label} ({path.name})"))

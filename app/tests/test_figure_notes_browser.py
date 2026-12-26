@@ -48,7 +48,9 @@ def test_the_caption_and_remarks_stand_under_the_figure(page: Page, tmp_path):
         expect(page.locator(f"{NOTES} img")).to_have_count(0)
         assert page.title() != "ran"
         assert block.evaluate("e => e.scrollWidth <= e.clientWidth")
-        expect(page.locator("[role='figure'][aria-describedby='plot_notes_p']")).to_have_count(1)
+        for described in ("plot_notes_p", "plot_facts_p"):      # the figure is described by both texts, and both are on the page
+            expect(page.locator(f"[role='figure'][aria-describedby~='{described}']")).to_have_count(1)
+            expect(page.locator(f"#{described}")).to_have_count(1)
         set_mode(page, "audit")
         set_compare(page, True)
         wait_shiny(page)

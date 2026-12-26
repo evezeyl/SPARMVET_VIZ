@@ -7,7 +7,8 @@ The expected numbers are computed here from the table itself, never typed in.
 """
 import polars as pl
 
-from app.modules.audit_trial import PlaceTrial, figures_between
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import figures_between
 from app.modules.removal_facts import heading_warning, trial_lines
 from utils.entity_words import EntityWords
 from app.tests.test_audit_view import RECIPE_ID, World
