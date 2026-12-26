@@ -12,7 +12,7 @@ from app.modules.gallery_examples import _build
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from app.shared.engines import PlotEngines
-from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, plot_lines, sentences
+from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, has_no_row, plot_lines, sentences
 from assets.scripts import recipe_pictures
 from utils.id_completion import resolve_markers
 from utils.recipe_graph import build_graph
@@ -254,3 +254,19 @@ def test_a_group_with_an_empty_value_is_named_empty():
 ], ids=["fill_is_x", "colour_is_fill", "two_columns_with_the_same_words"])
 def test_a_column_that_two_looks_hold_is_named_once(data, mapping, layer, name):
     assert _texts(_plot(data, mapping, [_layer(layer)])) == [_alone(f"the group {name} has")]
+
+
+@pytest.mark.parametrize("facet", [None, "g"])
+@pytest.mark.parametrize("layers", [["geom_point"], ["geom_point", "geom_line", "geom_boxplot"]])
+def test_a_table_with_no_row_has_no_line_about_rows(facet, layers):
+    """Gate of merge 12, N1: the count of an empty table said "could not count ... IndexError". The figure has the sentence of an empty table alone."""
+    import pandas as pd
+    from plotnine import aes, facet_wrap, geom_boxplot, geom_line, geom_point, ggplot
+
+    geoms = {"geom_point": geom_point, "geom_line": geom_line, "geom_boxplot": geom_boxplot}
+    plot = ggplot(pd.DataFrame({"g": pd.Series([], dtype=str), "v": pd.Series([], dtype=float)}), aes("g", "v"))
+    for name in layers:
+        plot = plot + geoms[name]()
+    if facet:
+        plot = plot + facet_wrap(facet)
+    assert has_no_row(plot) and plot_lines(plot) == []

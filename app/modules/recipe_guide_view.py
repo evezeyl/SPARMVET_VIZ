@@ -36,9 +36,9 @@ def guide_view(orchestrator, recipe_id: str, run, raw: Any) -> GuideView:
 
 
 def guide_failed(recipe_id: str, error: BaseException) -> GuideView:
-    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence with the kind of error. The export writes no guide and says this (PROVISIONAL words)."""
+    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence; the log has the error. The export writes no guide and says this (PROVISIONAL words)."""
     return GuideView(recipe_id, recipe_guide.guide_name(recipe_id),
-                     notices=(f"The guide of the recipe could not be read for this export ({type(error).__name__}), so the bundle holds no guide. The rest of the export is complete.",))
+                     notices=(f"The guide of the recipe could not be read for this export (a fault inside the app), so the bundle holds no guide. The rest of the export is complete.",))
 
 
 def readme_lines(view: GuideView) -> list[str]:

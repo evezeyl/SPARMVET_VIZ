@@ -103,6 +103,8 @@ def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = Non
     It never raises: a line about the figure must not cost the figure. A failure gives the line that says the rows could
     not be counted, with the reason on the line."""
     try:
+        if has_no_row(plot):   # the figure has `no_row_line` alone: there is no row to be drawn or not
+            return []
         if rnd.nothing_can_be_lost(plot):
             return []
         return sentences(rnd.rows_not_drawn(plot), plot, origins_of)
@@ -114,7 +116,7 @@ def plot_lines(plot, origins_of: Optional[Callable[[Sequence[str]], dict]] = Non
 def sentences(count, plot, origins_of=None) -> list[Line]:
     """The lines for a count of `plot`. A layer that says `na_rm: true` is silent (D-1509)."""
     if not count.known:
-        return [Line(f"{NOT_COUNTED} Reason: {count.why_unknown}.", why_not_counted=count.why_unknown)]
+        return [Line(f"{NOT_COUNTED} Reason: {count.why_unknown}.", why_not_counted=count.error_kind or count.why_unknown)]
     said = []   # (layer, its lines)
     for layer in count.layers:
         if not layer.na_rm:

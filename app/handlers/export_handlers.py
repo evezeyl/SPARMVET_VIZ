@@ -204,9 +204,9 @@ NOT_RECORDED_HEADING = "Details this export could NOT record (the export was mad
 
 
 def not_recorded_lines(missing: list) -> list[str]:
-    """One line per detail of `prov["not_recorded"]`, the same in README.txt and report.qmd. `why` is an error type or plain words: never the error's own
+    """One line per detail of `prov["not_recorded"]`, the same in README.txt and report.qmd. `why` is plain words, or the error type kept for effective_run.yaml and shown here as plain words: never the error's own
     message, which can hold a path of this computer (D-1460)."""
-    return [f"{m['detail']}: {m['why']}" for m in missing or []]
+    return [f"{m['detail']}: {m['why'] if ' ' in m['why'] else 'it could not be read'}" for m in missing or []]
 
 
 def build_export_provenance(
