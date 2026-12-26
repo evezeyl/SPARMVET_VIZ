@@ -1758,9 +1758,9 @@ def define_server(input, output, session, *,
                 return ui.div()      # the recipe open now has no such plot (the cell of the recipe before is still on the page)
             return notes_block(figure_notes(entry), label=plot_tab_label(p_id, entry), trial=_in_audit() and _trial_reaches(p_id))
 
-        def _figure(plot_output):
-            """The picture, tied to its caption and remarks for a screen reader."""
-            return ui.div(plot_output, role="figure", aria_describedby=f"plot_notes_{_bid(p_id)} plot_facts_{_bid(p_id)}")
+        def _figure(plot_output, pane: str = ""):
+            """The picture, tied to its caption and remarks, and to the lines of its own pane, for a screen reader."""
+            return ui.div(plot_output, role="figure", aria_describedby=f"plot_notes_{_bid(p_id)} plot_facts_{_bid(p_id)}{pane}")
 
         @output(id=f"plot_cell_{_bid(p_id)}")
         @render.ui
@@ -1789,7 +1789,7 @@ def define_server(input, output, session, *,
                 content = ui.div(ui.output_ui(f"plot_seed_{_bid(p_id)}"), ui.layout_columns(
                     ui.div(
                         ui.output_ui(f"plot_cmp_left_label_{_bid(p_id)}"),
-                        _figure(ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px")),
+                        _figure(ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px"), "_cmp_base"),
                         ui.output_ui(f"plot_facts_{_bid(p_id)}_cmp_base"),
                     ),
                     ui.div(

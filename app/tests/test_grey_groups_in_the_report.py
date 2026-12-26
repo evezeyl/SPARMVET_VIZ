@@ -17,7 +17,8 @@ def test_the_report_holds_the_sentence_that_home_holds():
     plot = VizFactory(palette_registry={"three": ["#111111", "#222222", "#333333"]}).render(table, {"plots": {"p": spec}}, "p")
     home = [figure_sentence(w.problem) for w in plot_warnings(plot)]
     report = "\n".join(report_warning_lines([{"problem": w.problem} for w in plot_warnings(plot)]))
-    assert home == ["Shown in grey, because the list of colours is too short: 't03', 't04' (3 colours for 5 groups of the column g)."]
+    assert home == ["Shown in grey, because the list of colours is too short: 't03', 't04' (3 colours for 5 groups of the column g). Grey is also the colour of a missing value, and colour does not tell these groups apart."]
     assert "t03" in report and "t04" in report and "Suggestion" not in report
+    assert "colour does not tell these groups apart" in report
     alerts = plot_warning_text(plot_warnings(plot)[0])
     assert alerts.startswith(f"Plot 'p': {home[0]} Suggestion: ") and "Grey is also the colour of a missing value" in alerts

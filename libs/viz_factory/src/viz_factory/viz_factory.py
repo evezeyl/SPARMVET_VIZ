@@ -545,7 +545,7 @@ class VizFactory:
 
         # 9a0. The audited figure keeps the colours of the original (item 690): read from the original plot, set on the scales as they are built.
         kept_counts: dict = {}
-        if colours_of is not None:
+        if colours_of is not None and len(df_pandas):
             columns = discrete_columns(df_pandas, mapping_spec, context.steps)
             if columns:
                 try:
@@ -587,13 +587,14 @@ class VizFactory:
             ))
 
         # 9a0c. An audited figure whose colour scale of numbers stands for another range than in the original: the same colour means another number. PROVISIONAL words; FOR_EVE question 141 is open.
-        if colours_of is not None and may_colour_by_number(df_pandas, mapping_spec, context.steps):
+        if colours_of is not None and len(df_pandas) and may_colour_by_number(df_pandas, mapping_spec, context.steps):   # no row: no colour to compare
             try:
                 differs = self._colour_range_differs(p, colours_of, data_analysis_recipe, plot_id, seed_pin)
-                said = "The colour scale of this figure differs from the original." if differs else None
+                said = "The colour scale of this figure differs from the original: the same colour can stand for another number." if differs else None
             except Exception:   # noqa: BLE001 - an original that cannot be built: said, never guessed
                 logger.warning("the colour scale of the original figure of %s could not be read", plot_id, exc_info=True)
-                said = "The colour scale of the original figure could not be read, so the two cannot be compared."
+                said = ("The colour scale of the original figure could not be read, so the two cannot be compared: the same colour can stand for "
+                        "another number.")
             if said:
                 warn(PipelineError(
                     component="VizFactory", problem=said, location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",

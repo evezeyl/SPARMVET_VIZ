@@ -221,7 +221,7 @@ def test_the_colours_of_few_originals_are_kept():
 
 
 # -- a colour scale of numbers (line 5 of the figure lines) ---------------------------------------------------------------------------------------------------------
-DIFFERS = "The colour scale of this figure differs from the original."
+DIFFERS = "The colour scale of this figure differs from the original: the same colour can stand for another number."
 
 
 def numbers(names, values):
@@ -260,4 +260,10 @@ def test_an_original_that_cannot_be_built_is_said_and_nothing_is_guessed():
         raise ValueError("no table")
 
     _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=broken)
-    assert any(line.endswith("could not be read, so the two cannot be compared.") for line in said)
+    assert any(line.endswith("could not be read, so the two cannot be compared: the same colour can stand for another number.") for line in said)
+
+
+def test_an_audited_figure_with_no_row_says_nothing_about_colours():
+    for original in (FULL, lambda: (_ for _ in ()).throw(ValueError("no table"))):
+        _, said = render(FULL.clear(), DOTS, original=original)
+        assert not any("colour" in line.lower() for line in said), said

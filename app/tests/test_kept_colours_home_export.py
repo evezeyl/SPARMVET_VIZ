@@ -85,14 +85,14 @@ def test_the_export_draws_the_audited_figure_with_the_original_table_and_the_ori
     assert all(of is None for groups, of in drawn if groups == ["A", "B"]), calls      # the original figure
 
 
-def trial_home(tmp_path, monkeypatch):
-    """HOME with a step being tried (leave out group A) and nothing applied; returns HOME."""
+def trial_home(tmp_path, monkeypatch, applied=()):
+    """HOME with a step being tried (leave out group A) on top of the applied steps `applied`; returns HOME."""
     held = {}
     monkeypatch.setattr(home_theater, "define_trial_server", lambda *a, **kw: held.update(kw))
     h = Home(world_of(tmp_path), monkeypatch, view="T3", mode="audit", flags=(*AUDIT, "comparison_mode_enabled"), subtab="subtab_p_table",
-             home_state={"audit_pipeline": [], "audit_saves_count": 0})
+             home_state={"audit_pipeline": list(applied), "audit_saves_count": 0})
     with reactive.isolate():
-        result = held["get_trial"]().try_step("tiny", [], [{**without_group_a(), "reason": ""}])
+        result = held["get_trial"]().try_step("tiny", list(applied), [{**without_group_a(), "reason": ""}])
         assert result.error is None, result.error
         held["trial_state"].set(result)
     return h

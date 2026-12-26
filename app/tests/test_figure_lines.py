@@ -16,12 +16,15 @@ import polars as pl
 import pytest
 from shiny import reactive
 
+from app.modules.session_manager import make_audit_step
 from app.modules.figure_notes import figure_audit_line
 from app.modules.removal_facts import ROWS_AFTER, FigureFacts
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
+from app.tests.home_harness import Home
 from app.tests.test_export_download_path import _download_function, _run
-from app.tests.test_kept_colours_home_export import _fresh_cache, home, trial_home, without_group_a, world_of  # noqa: F401
+from app.tests.test_kept_colours_home_export import AUDIT, _fresh_cache, home, trial_home, without_group_a, world_of  # noqa: F401
 from utils.entity_words import EntityWords
+from utils.table_keys import clear_data_analysis_recipe_cache
 from viz_factory.viz_factory import VizFactory
 
 WORDS = EntityWords("isolate", "isolates")
@@ -96,7 +99,8 @@ def test_no_step_no_line_and_a_step_taken_back_leaves_none(tmp_path, monkeypatch
 
 
 def test_the_original_pane_has_no_audit_line_and_a_trial_has_none_at_all(tmp_path, monkeypatch):
-    h = trial_home(tmp_path, monkeypatch)
+    applied = make_audit_step("filter_row", {"column": "score", "op": "le", "value": 3, "na": "keep"}, reason="low scores", place="T1:T", started_from="subtab_p_table")
+    h = trial_home(tmp_path, monkeypatch, [applied])
     h.plot("p_table")
     for output in ("plot_facts_p_table", "plot_facts_p_table_cmp_base"):
         assert "changes this figure" not in facts_of(h, output)
@@ -152,3 +156,34 @@ def test_the_gallery_keeps_the_sentence_about_rows_not_drawn_beside_the_picture_
     assert stored_rows_lines(folder) == said and picture_status(folder)[0]
     write_picture_key(folder, parts)
     assert stored_rows_lines(folder) == [] and "rows_not_drawn" not in (folder / "preview_plot.picture_key.json").read_text()
+
+
+@pytest.mark.parametrize("pane, lines", [("", "plot_facts_p_table"), ("_cmp_base", "plot_facts_p_table_cmp_base")])
+def test_in_compare_each_picture_is_tied_to_the_lines_of_its_own_pane(tmp_path, monkeypatch, pane, lines):
+    h = Home(world_of(tmp_path), monkeypatch, view="T3", mode="audit", flags=(*AUDIT, "comparison_mode_enabled"), subtab="subtab_p_table",
+             home_state={"audit_pipeline": [without_group_a()], "audit_saves_count": 0}, inputs={"audit_compare": True})
+    with reactive.isolate():
+        h.effects["_track_compare_input"]()
+        cell = str(h.outputs["plot_cell_p_table"]())
+    picture = cell.index(f'id="plot_group_p_table{pane}"')
+    tied = cell.rindex("aria-describedby=", 0, picture)
+    assert f'aria-describedby="plot_notes_p_table {lines}"' == cell[tied:cell.index('"', tied + 18) + 1], cell
+
+
+def test_the_report_and_the_notes_file_keep_what_a_reader_must_know_about_grey_groups(tmp_path, monkeypatch):
+    world = world_of(tmp_path)
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = recipe.read_text()
+    old = "mapping: {x: group, fill: group}"
+    assert old in text
+    at = text.index("layers:", text.index(old))
+    end = text.index("\n", at)
+    indent = text[text.rfind("\n", 0, at) + 1:at]
+    recipe.write_text(text[:at] + "layers:\n" + f"{indent}  - {{name: plotnine_geom_bar}}\n" + f"{indent}  - {{name: plotnine_scale_fill_manual, params: {{values: [red]}}}}" + text[end:])
+    clear_data_analysis_recipe_cache()
+    report, notes = exported(world, monkeypatch, [])
+    said = "Grey is also the colour of a missing value."
+    for place, held in (("report", report.replace("\\", "")), ("notes", notes)):
+        assert "Shown in grey, because the list of colours is too short: 'B'" in held, (place, held)
+        assert said in held, (place, held)
+        assert "Suggestion" not in held, (place, held)

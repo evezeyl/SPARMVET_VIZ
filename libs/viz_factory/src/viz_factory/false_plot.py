@@ -376,7 +376,7 @@ def groups_without_a_colour(df: pd.DataFrame, mapping: dict, steps, scales, pale
 
 
 def _without_colour(values: pd.Series, scale, column: str, palette_name, look: str, kept: Optional[tuple] = None) -> Optional[tuple]:
-    """(the sentence under the figure, what the recipe maker is told beside it) for one column on one scale; None when every value of the data has a colour."""
+    """(the sentence under the figure, with what a reader must know; what the recipe maker is told beside it) for one column on one scale; None when every value of the data has a colour."""
     trial = copy.deepcopy(scale)
     trial.na_value = _NO_COLOUR
     if kept is not None:
@@ -416,11 +416,12 @@ def _without_colour(values: pd.Series, scale, column: str, palette_name, look: s
                         f"({counted} for {len(limits)} values of the column {column}, {len(shown)} of them in the data).")
     if palette_name and type(scale).__name__.endswith(("_manual", "_brewer")):
         more.append(f"The colours are those of the palette '{palette_name}'.")
-    if not hidden:
-        if values.isna().any():     # said under the figure: the reader would take every mark of this colour for one of the named groups
-            sentence += f" The rows with no value in the column {column} are {colour} too."
-        more.append(f"{colour.capitalize()} is also the colour of a missing value"
-                    + ("." if len(without) == 1 else ", and colour does not tell these groups apart."))
+    if not hidden:      # said under the figure, so that the report and the notes file hold it too: the reader would take every mark of this colour for one of the named groups
+        if values.isna().any():
+            sentence += f" The rows with no value in the column {column} are {colour} too: colour does not tell them apart."
+        else:
+            sentence += (f" {colour.capitalize()} is also the colour of a missing value"
+                         + ("." if len(without) == 1 else ", and colour does not tell these groups apart."))
     return sentence, " ".join(more)
 
 

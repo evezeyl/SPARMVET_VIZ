@@ -102,9 +102,16 @@ def test_a_list_by_name_says_so():
     assert "Shown in grey, because the list of colours does not name them: 't01', 't02' (no colour for 2 of 3 groups of the column g)." in said
 
 
+def test_that_grey_also_means_a_missing_value_is_under_the_figure_when_no_row_has_one():
+    two = draw(table(names(5)), bars(palette="three"))[1][0]
+    assert "Grey is also the colour of a missing value, and colour does not tell these groups apart." in two
+    one = draw(table(names(4)), bars(palette="three"))[1][0]
+    assert "Grey is also the colour of a missing value." in one and "tell these groups apart" not in one
+
+
 def test_the_rows_with_no_value_are_said_to_have_the_same_grey_only_when_there_are_some():
     with_missing = draw(table(names(5) + [None]), bars(palette="three"))[1][0]
-    assert "The rows with no value in the column g are grey too." in with_missing
+    assert "The rows with no value in the column g are grey too: colour does not tell them apart." in with_missing
     assert "'t03', 't04' (3 colours for 5 groups" in with_missing, "a missing value is not a group"
     assert "no value in the column" not in draw(table(names(5)), bars(palette="three"))[1][0]
 
