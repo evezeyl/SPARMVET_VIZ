@@ -172,6 +172,35 @@ def test_the_trial_says_the_rows_before_and_after_at_each_place_and_what_the_ste
     assert not any(item.node.startswith("T2:") and not world.graph.node(item.node).steps for item in result.reaches)    # a tier 2 with no steps is its tier 1: one line
 
 
+def test_has_a_value_is_tried_and_applied_like_any_row_condition(world, tmp_path):
+    """D-1854: the condition with no value goes the one way of a step (trial, effect, the counts of the rows lost for want of a value, apply)."""
+    audit, trial = fresh(world, tmp_path)
+    found = None
+    for place in ("T1:ResFinder", "T1:MLST", "T1:PlasmidFinder", "T1:VirulenceFinder", "T1:metadata_schema"):
+        table = place.partition(":")[2]
+        if not world.graph.has_node(place):
+            continue
+        frame = world.orch.materialize_tier1(RECIPE_ID, table, tier1_path_for(world.anchors, RECIPE_ID, table)).collect()
+        empty = [c for c in frame.columns if 0 < frame[c].null_count() < frame.height and not c.endswith("_not_in_original_data")]
+        if empty:
+            found = place, frame, empty[0]
+            break
+    assert found, "the demo has no column with an empty cell at a tier 1"
+    place, frame, column = found
+    params = {"column": column, "op": "has_value", "value": None, "dtype": str(frame.schema[column]), "na": "remove"}
+    tried = [step(place, params=params)]
+
+    result = trial.try_step(RECIPE_ID, [], tried, world.plans)
+
+    assert result.error is None, result.error
+    effect = result.effects[0]
+    assert (effect.rows_before, effect.rows_removed) == (frame.height, frame[column].null_count())
+    assert dict(result.no_value) == {column: frame[column].null_count()}, "the lines lost for having no value are counted for this condition too"
+    stored = trial.apply_trial(RECIPE_ID, [], tried, "no value, not usable", world.plans)
+    after = audit.run_of(RECIPE_ID, stored, world.plans).audited_place_frames()[place]
+    assert after.height == frame.height - frame[column].null_count() and after[column].null_count() == 0
+
+
 def test_a_step_that_removes_nothing_is_told_as_no_row_changed_and_still_applies(world, tmp_path):
     audit, trial = fresh(world, tmp_path)
     tried = [step("T1:ResFinder", value="no_such_sample")]
