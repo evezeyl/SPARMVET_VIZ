@@ -16,6 +16,7 @@ plotnine draws these plots without an error, and the picture is false:
 - a shape that a statistic calculates (a boxplot, a smooth line, a mean) when the limits of an axis leave rows out: plotnine calculates it without them, and the
   numbers it shows are not the numbers of the data;
 - an area, a tile, an error bar or another shape with a size that the limits cut or leave out: a hole, or nothing at all, is drawn in its place;
+- a column written as colour or fill that no layer would show, or that only some shapes of a layer would show (they read as missing values);
 - pieces stacked on an axis that does not keep lengths (a logarithm): two pieces of the same value are not drawn with the same length;
 - a trend line that ignores a mapped weight: the figure looks as if large weights count more, and they do not (`utils.smooth_weight`, the rule
   that the recipe check shares). The straight line, which plotnine draws without its weight when no formula is written, is given its formula
@@ -74,6 +75,26 @@ MARKS = {"geom_tile": "tile", "geom_raster": "cell", "geom_rect": "rectangle", "
 
 class FalsePlot(Refused):
     """The plot can be drawn, and would show something the data does not say."""
+
+
+COLOUR_ROLES = ("color", "fill")   # aes() writes `colour` as `color`
+
+
+def _groups_holding(data: pd.DataFrame, role: str) -> set:
+    """(panel, group) of the shapes that hold at least one value of the colour or the fill."""
+    if role not in data:
+        return set()
+    held = data[data[role].notna()]
+    return set(zip(held["PANEL"], held["group"]))
+
+
+def _lost_shape_words(lay, role: str) -> tuple:
+    column = lay.mapping.get(role)
+    group = ", or take group out of the mapping of the plot" if lay.mapping.get("group") is not None else ""
+    return (f"the column '{column}' is the {role} of the plot, and this layer draws one shape from several rows that hold different values of it: "
+            "the shape would be drawn without its colour, as if the value were missing",
+            f"write as {role} a column that holds one value in each shape (a number made into a text with a polars_cast step gives one shape "
+            f"for each value){group}, or take {role} out of the mapping of the plot")
 
 
 def _present(column: pd.Series) -> np.ndarray:
@@ -437,7 +458,8 @@ def _instead_of_a_stack(lay, several_rows: bool, from_0: bool) -> str:
     """What draws the same numbers: an area cannot be drawn side by side, and a number that a statistic makes is in no column for a point or a line."""
     given = not _calculates(lay, "y")
     ways = [] if from_0 or not _is_bar(lay) else ["draw them side by side (`position: dodge` in the layer)"]
-    ways += [] if not given else ["draw points"] if _is_bar(lay) else ["draw a line for each group (plotnine_geom_line)"]
+    line = "draw a line for each group (plotnine_geom_line" + (", with `color` in the place of `fill`)" if lay.mapping.get("fill") is not None else ")")
+    ways += [] if not given else ["draw points"] if _is_bar(lay) else [line]
     first = "" if not several_rows or not given else ". For another figure than the plain stack, first add up the rows of one colour in a step: several of them share one place"
     return ", ".join([*ways, f"or {_PLAIN}" if ways else _PLAIN]) + first
 
@@ -471,6 +493,7 @@ class Watch:
         self.table: dict = {}    # layer index -> the position columns before the statistic: the values of the table
         self.placed: dict = {}   # layer index -> the position columns of a layer with bars or another shape, on their axes and before any limit
         self.ends: dict = {}     # layer index -> the ends of each bar or shape, before the limits
+        self.coloured: dict = {}   # layer index -> {color or fill: the shapes that hold a value of it before the statistic}
 
     # --- a weight that a trend line would ignore, or cannot be fitted with
     @staticmethod
@@ -530,6 +553,8 @@ class Watch:
 
     def transform(self, layers, scales, transform) -> None:
         before = [{ae: lay.data[ae].copy() for _, ae in _continuous(scales, lay.data)} for lay in layers]
+        self.coloured = {index: {role: _groups_holding(lay.data, role) for role in COLOUR_ROLES if role in lay.mapping}
+                         for index, lay in enumerate(layers)}
         transform()
         for index, (lay, columns) in enumerate(zip(layers, before)):
             found = _NoPlace(index, lay)
@@ -550,6 +575,39 @@ class Watch:
                     raise FalsePlot(f"{endless.sum():,} of {len(lay.data):,} values that the statistic calculates for {ae} are 0 or infinite, and "
                                     f"{_place(_name_of(scale._trans), ae)} has no place for them",
                                     _PLAIN if ae == "y" and _pieces(lay, _numbers(scale._trans.inverse(_numbers(lay.data["y"])))) is not None else _other_axis(ae), layer_index=index)
+        self.lost_colour(layers)
+
+    # --- a column written as colour or fill that the figure would not show (FOR_EVE item 559)
+    def lost_colour(self, layers) -> None:
+        """Judged from what the statistic left in each layer. A layer that loses the colour of all its shapes is fine when another layer shows it (points under
+        one trend line); shapes of which only some lose it are not: they are read as missing values."""
+        from plotnine import geom_blank, geom_smooth
+        for role in COLOUR_ROLES:
+            shown, lost = False, None
+            for index, lay in enumerate(layers):
+                had = self.coloured.get(index, {}).get(role)
+                if not had or isinstance(lay.geom, geom_blank) or not len(lay.data):
+                    continue
+                column = lay.mapping.get(role)
+                bandless = role == "fill" and isinstance(lay.geom, geom_smooth) and not lay.stat.params.get("se")   # only the band takes the fill
+                if bandless or (role not in lay.geom.DEFAULT_AES and role not in lay.geom.REQUIRED_AES):
+                    other = "color" if role == "fill" else "fill"
+                    lost = lost or (index, (f"the column '{column}' is the {role} of the plot, and this layer has no {role}: nothing would show it",
+                                            f"write {other} in the place of {role}, or take {role} out of the mapping of the plot"))
+                    continue
+                if role in lay.stat.DEFAULT_AES and role not in lay.mapping._calculated:   # plotnine puts its own count in the column's place
+                    raise FalsePlot(f"this layer colours by a count or a density of rows that it calculates itself, and the legend would name it '{column}'",
+                                    f"take {role} out of the mapping of the plot", layer_index=index)
+                held = _groups_holding(lay.data, role)
+                missing = had if role not in lay.data else (set(zip(lay.data["PANEL"], lay.data["group"])) & had) - held
+                if not missing:
+                    shown = True
+                elif held:
+                    raise FalsePlot(*_lost_shape_words(lay, role), layer_index=index)
+                else:
+                    lost = lost or (index, _lost_shape_words(lay, role))
+            if lost and not shown:
+                raise FalsePlot(*lost[1], layer_index=lost[0])
 
     def coordinates(self, plot) -> None:
         """`coord_trans` transforms the finished picture, the start of every bar at 0 included: one value without a place empties the whole panel."""

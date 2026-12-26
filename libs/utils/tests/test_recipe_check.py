@@ -1243,7 +1243,7 @@ COORD_LOG = {"name": "plotnine_coord_trans", "params": {"y": "log10"}}
 
 @pytest.mark.parametrize("layers, mapping, message, fix", [      # that each way draws: test_every_remedy_works.py
     ([bars(), LOG], {"fill": "w"}, STACK, "draw bars side by side (`position: dodge`), draw points, or use a plain axis for the stack."),
-    ([bars("plotnine_geom_area"), LOG], {"fill": "w"}, STACK, "draw a line for each group (plotnine_geom_line), or use a plain axis for the stack."),
+    ([bars("plotnine_geom_area"), LOG], {"fill": "w"}, STACK, "draw a line for each group (plotnine_geom_line, with `color` in the place of `fill`), or use a plain axis for the stack."),
     ([bars(), COORD_LOG], {"fill": "w"}, STACK, "draw points, or use a plain axis for the stack."),
     ([bars(), COORD_LOG], {}, "the app refuses the plot: a bar starts at 0", "draw points, or use a plain axis for the bars."),
     ([bars("plotnine_geom_histogram"), LOG], {"fill": "w", "y": None}, STACK, "draw bars side by side (`position: dodge`), or use a plain axis for the stack."),
