@@ -1598,14 +1598,13 @@ def define_server(input, output, session, *,
 
             # for the Alerts entry of an empty table: the steps in force AND the one being tried are one list, so the words are the same before and after it is added
             _record = trial_state.get() if _why is not None and _why[2] else None
-            # a tried step has no reason yet and the audit copy applies no step without one (the trial gives a placeholder the same way)
-            _asked = _nodes + [{**n, "reason": n.get("reason") or TRIAL_REASON} for n in _record.nodes] if _record is not None else _nodes
-
             def _empty_table_of():
                 """(the step that took the rows, in words; where it was found)."""
                 if _why is None:
                     return "", None
                 recipe_id, plans, _tried = _why
+                # a tried step has no reason yet and the audit copy applies no step without one (the trial gives a placeholder the same way)
+                _asked = _nodes + [{**n, "reason": n.get("reason") or TRIAL_REASON} for n in _record.nodes] if _record is not None else _nodes
                 return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _asked, plans), _found_in()
 
             try:
