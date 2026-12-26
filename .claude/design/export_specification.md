@@ -187,7 +187,7 @@ Every bundle holds at its top level `audit_log.jsonl` and `audit_log.md` (D-0478
 - **Carried at import (D-1318, ES-4):** the copy of the log in the session part is restored under the stored session's key after its chain is checked (a broken chain refuses the import) and goes on with ONE record of the kind `imported` (from which session id, how many records were carried and their last hash; for a bundle also the export's name and hashes). A zip with no log copy imports without a made-up log, and a replaced session's old log does not continue under the new content.
 - **The last hash** of the log is written in the README, the view and `effective_run.yaml`. The bundle's copy ends just before its own `export_made` record, because that record is written after the bundle is complete; README, view and run file say so; the record in the log of the session names the same hash (D-0929).
 - **A warning** is shown when a record or the file passes a limit; nothing is cut or blocked. The limits and the words of that size warning, and how many removed ids the human view shows, are not decided (D-0689; a proposal is in the audit-log design study). The log goes with its session; deleting a session deletes its log and the confirmation says so; exports made before keep their copy (D-0683).
-- A log that cannot be written never stops a step; one plain warning says so.
+- A step is added, removed or pinned only when its line is in the log (item 577; `home_guardrails.md` section 5). The records of an export, a metadata update, a Restore and the steps applied again are written after the work and never stop it; one plain warning says so.
 
 ---
 

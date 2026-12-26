@@ -16,10 +16,22 @@ now. Every word is PROVISIONAL.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Mapping
 
 from app.modules.import_switch import DATA_UPLOAD_OFF, NO_SESSION_PANEL, SOME_UPLOADABLE, Uploads, upload_way
+
+# The click of the list's buttons; also sent by the Session panel and by the question of `changed_elsewhere`
+CHOICE_ID = "session_list_choice"
+CONTINUE = "continue"
+NEW = "new"
+
+
+def choice_js(recipe_id: str, action: str, session_id: str = "") -> str:
+    return (f"Shiny.setInputValue('{CHOICE_ID}', {{recipe: {json.dumps(recipe_id)}, session: {json.dumps(session_id)}, action: '{action}', at: Date.now()}}, "
+            "{priority: 'event'});")
+
 
 TITLE = "Sessions of this template"
 _INTRO = "Nothing is loaded yet. Continue a session (it runs on its own data and its own copy of the template)"

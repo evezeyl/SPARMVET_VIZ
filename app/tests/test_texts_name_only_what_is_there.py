@@ -38,6 +38,7 @@ LISTED = {
     ("app/handlers/session_handlers.py", "_continue_from_list", "if it keeps failing, delete the session"): ("session_management_enabled", "the list of sessions is shown only with the panel"),
     ("app/handlers/session_handlers.py", "_copy_run_for", "never moved to the template file"): ("session_management_enabled", "Restore is a button of the panel"),
     ("app/handlers/session_handlers.py", "_copy_run_for", "if you do not know where the save comes from"): ("session_management_enabled", "Restore is a button of the panel"),
+    ("app/modules/audit_log_use.py", None, "in the Session panel: the new session"): ("t3_sandbox_enabled", "only an audit step writes its line first, and the audit needs sessions"),
     ("app/modules/data_import_session.py", "dialog_lines", "Apply opens it"): ("metadata_ingestion_enabled", "the question of an upload"),
     ("app/modules/data_import_session.py", "dialog_lines", "You can come back to any session"): ("metadata_ingestion_enabled", "the question of an upload"),
     ("app/modules/session_choice.py", None, "of this template cannot be opened"): ("session_management_enabled", "the list of sessions is shown only with the panel"),

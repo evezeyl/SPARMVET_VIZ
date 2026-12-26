@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
@@ -1136,6 +1137,12 @@ def define_export_server(input, output, session, *,
     async def export_bundle_download():
         """The export, with the one plain line (D-1553) for a scratch folder that cannot be written: the user gets the notification and a zip that says the export was not made,
         never a failed download with no message, and never a wrong cause."""
+        with reactive.isolate():
+            _session = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
+            if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS, writing=False):      # item 665: the bundle would hold the older steps of this page
+                _notify("\u274c " + NOT_EXPORTED_WORDS, type="error", duration=None)
+                yield blocked_export_zip(NOT_EXPORTED_WORDS)
+                return
         try:
             # the bar of the export, which draws every figure; the page puts the time passed beside the bar (item 657)
             with ui.Progress(session=session) as _bar:
@@ -1637,8 +1644,7 @@ def define_export_server(input, output, session, *,
                 except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
                     _audit_log_error = f"{type(_ale).__name__}: {_ale}"
                     _lost("the audit log", _ale)
-                _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
-                _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
+                _audit_unrecorded = _audit_log_mod.unrecorded_steps(_audit_records, _place_nodes_all)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
                 _step_facts = step_facts(_place_records, _audit_records, entity_words(cfg.raw_config))
                 # the audit recipe's step ids (`audit_<8 hex>_<k>`) stand nowhere else in the bundle: the report names each step by its condition and place and gives the id audit_steps.yaml holds
