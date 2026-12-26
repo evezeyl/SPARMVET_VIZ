@@ -65,7 +65,7 @@ from app.modules.export_fields_store import (
 )
 from app.modules.plot_issue_reporter import figure_sentence, plot_warning_text
 from app.modules.figure_notes import FigureNotes, figure_audit_line, figure_notes, notes_file_text
-from app.modules.audit_trial import figures_and_every
+from app.modules.steps_effect import figures_and_every
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from viz_factory.checked_plot import plot_warnings
 from viz_factory.checked_plot import with_sentence_below

@@ -35,7 +35,8 @@ import yaml
 import app.handlers.trial_handlers as trial_handlers
 from app.modules.audit_places import audit_copy_for
 from app.modules.audit_shown import request_to_show
-from app.modules.audit_trial import NO_ROW_CHANGED, TABLE_CHANGED, PlaceTrial
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import NO_ROW_CHANGED, TABLE_CHANGED
 from app.modules.audit_try import drop_fit_problem, trial_places
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step

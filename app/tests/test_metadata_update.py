@@ -21,7 +21,8 @@ from app.modules import audit_log_use
 from app.modules import metadata_update as mu
 from app.modules import session_register as sr
 from app.modules.audit_places import place_nodes
-from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import TRIAL_FOLDER
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, apply_import, check_candidates
