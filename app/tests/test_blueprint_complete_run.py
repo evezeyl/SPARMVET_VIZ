@@ -11,6 +11,8 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_complete
 from datetime import date
 
 import pytest
+
+from app.blueprint.complete_run import RunLine, no_data_report
 import yaml
 
 from app.blueprint.screen_model import DATA_LEFT_OUT, STEP_MARK
@@ -159,3 +161,9 @@ def test_a_read_fault_is_not_said_as_a_folder_that_cannot_be_written(tmp_path, m
     monkeypatch.setattr(model, "missing_data", unreadable)
     done, words = _export(model, tmp_path)
     assert not done and "could not be read or written" in words and "list.data.yaml" in words and _written(tmp_path) == []
+
+
+@pytest.mark.parametrize("offered", [True, False])
+def test_the_data_advice_names_test_lab_only_where_it_is(offered):
+    words = no_data_report([RunLine("Table t: no file")], test_lab_offered=offered).summary
+    assert "invented data is enough" in words and ("Test Lab" in words) is offered
