@@ -78,7 +78,7 @@ Rules for the copies:
 - An upload is read at once only by the browser page that made it (the per-session mapping lives in that page). A reload or another tab loads nothing by itself (D-1057); the data comes back by restoring or continuing its session. An upload made in a page that is closed before its session was made (the register could not be written) is lost (current limits).
 - When the user folder cannot be written, the view still runs a flat copy of the template from a folder of the process, but no session is saved and the copy is kept nowhere (D-0581). A session cannot be saved then and the app says so.
 - With ghost save off (the `qa` setup) nothing is saved at all: no session file at Add or at removal of a step (current limits).
-- Two browser tabs on one recipe and one set of data share one audit folder (`audit_tables`); the trial folders are one per page. Not decided; one tab per recipe is the advice (current limits, `audit_trial.py:8-12`).
+- Two browser tabs on one recipe and one set of data share one audit folder (`audit_tables`); the trial folders are one per page. Not decided; one tab per recipe is the advice (current limits, `steps_effect.py`).
 
 ### 2.3 The intake folder (PROVISIONAL, no decision names it)
 
