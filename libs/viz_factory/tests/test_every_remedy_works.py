@@ -224,6 +224,14 @@ WAYS = [
     (r"take out what writes the limits \(the layer plotnine_scale_([xy])_discrete, or [xy] in plotnine_lims\)", lambda case, found: [(case.without("scale", "lims"), DRAWN)]),
     (r"write a limit that this axis can hold(?:, above 0,)? or `null` for an end that follows the data",
      lambda case, found: [(case.new_limits([low, case.limits()[1][1]]), DRAWN) for low in (0.5, None)]),
+    # --- an empty size of a box, violin or crossbar, and a size the scale does not give
+    (r"write na_value in the scale of size \(add the layer (plotnine_scale_size_\w+) with na_value: ([\d.]+), or write na_value in the scale the recipe already has\)",
+     lambda case, found: [(case.changed(layers=[*case.layers, layer(found[1].removeprefix("plotnine_"), na_value=float(found[2]))]), DRAWN)]),
+    (r"fill the empty cells of '(\w+)' in a step of the recipe, or fill them in your data file if they are empty there",
+     lambda case, found: [(case.changed(table={**case.table, found[1]: [1.0 if value is None else value for value in case.table[found[1]]]}), DRAWN)]),
+    (r"take size out of the mapping of the plot", lambda case, found: [(without_role(case, "size"), DRAWN)]),
+    (r"name every value in the scale of size",
+     lambda case, found: [(case.changed(layers=[case.layers[0], layer("scale_size_manual", values={value: 1.0 for value in case.table[case.mapping["size"]]})]), DRAWN)]),
 ]
 
 
@@ -570,6 +578,20 @@ def test_a_lost_colour_names_only_what_draws(case, ways):
     assert all(way in text for way in ways.split(" | ")) and text.count(" | ") == ways.count(" | "), text
 
 
+SIZE_GROUPS = {"g": list("aabbcc"), "y": [1.0, 2, 3, 4, 5, 6], "lo": [0.0] * 6, "hi": [9.0] * 6}
+EMPTY_SIZES = [
+    (Case({**SIZE_GROUPS, "w": [None, None, 1.0, 1.0, 2.0, 2.0]}, {"x": "g", "y": "y", "ymin": "lo", "ymax": "hi", "size": "w"}, layer("geom_crossbar")),
+     "write na_value in the scale of size"),
+    (Case({**SIZE_GROUPS, "w": list("ppqqrr")}, {"x": "g", "y": "y", "size": "w"}, layer("geom_boxplot"), layer("scale_size_manual", values={"p": 1.0, "q": 2.0})),
+     "name every value in the scale of size"),
+]
+
+
+@pytest.mark.parametrize("case, words", EMPTY_SIZES, ids=repr)
+def test_a_box_or_crossbar_without_a_size(case, words):
+    assert words in follow_every_way(case)
+
+
 def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
     """A new refusal in false_plot.py without a case above fails here: nobody would have followed what it says."""
     written = [(node.lineno, node.end_lineno) for node in ast.walk(ast.parse(Path(false_plot.__file__).read_text(encoding="utf-8")))
@@ -582,7 +604,7 @@ def test_every_place_that_refuses_a_plot_has_a_case(monkeypatch):
             super().__init__(*args, **named)
 
     monkeypatch.setattr(false_plot, "FalsePlot", Seen)
-    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS + LOST_COLOUR), *NUMBERS_UNDER_NAMES]:
+    for case in [*CUT, *(case for case, _ in STACKS + NO_PLACE + WEIGHTS + FEW_ROWS + LOST_COLOUR + EMPTY_SIZES), *NUMBERS_UNDER_NAMES]:
         refusal(case.plot())
     without = [first for first, last in written if not reached & set(range(first, last + 1))]
     assert len(written) > 5 and without == [], f"lines of false_plot.py with a refusal that no case here reaches: {without}"

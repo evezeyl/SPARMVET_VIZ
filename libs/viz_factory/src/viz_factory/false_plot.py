@@ -360,7 +360,7 @@ def empty_look_words(df: pd.DataFrame, mapping: dict, look: str) -> tuple:
             f"{_groups_of(df, mapping, empty)}: these shapes cannot be drawn correctly")
     fix = (f"write na_value in the scale of {_LOOK_WORDS[look]} (add the layer plotnine_scale_{look}_{kind} with na_value: {_NA_VALUES[look]}, "
            f"or write na_value in the scale the recipe already has), or fill the empty cells of '{column}' in a step of the recipe, "
-           f"or take {look} out of the mapping of the plot")
+           f"or fill them in your data file if they are empty there, or take {look} out of the mapping of the plot")
     return what, fix
 
 
@@ -851,7 +851,10 @@ class Watch:
             column = lay.mapping.get("size")
             if not (isinstance(column, str) and column in table.columns and "size" in lay.data):
                 continue
-            if type(lay.geom).__name__ not in LINE_SHAPES or not lay.data["size"].isna().any():
+            if type(lay.geom).__name__ not in LINE_SHAPES:
+                continue
+            drawn = lay.data[[ae for ae in lay.geom.REQUIRED_AES if ae in lay.data]].notna().all(axis=1)   # a row without its place draws nothing with any size
+            if not lay.data.loc[drawn, "size"].isna().any():
                 continue
             if table[column].isna().any():
                 raise FalsePlot(*empty_look_words(table, dict(lay.mapping), "size"), layer_index=index)

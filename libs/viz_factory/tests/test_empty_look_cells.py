@@ -11,6 +11,7 @@ from matplotlib import pyplot as plt
 from plot_rows_cases import layer, make
 from utils.errors import VisualizationError
 from viz_factory.checked_plot import draw_checked
+from viz_factory.rows_not_drawn import rows_not_drawn
 from viz_factory.viz_factory import VizFactory
 
 matplotlib.use("Agg")
@@ -63,6 +64,7 @@ def test_an_empty_cell_is_refused_in_plain_words(look, column, geom, mapping, na
     assert f"the column '{column}' is the {words} of the figure, and it has no value in {len(rows)} of 12 rows" in said
     assert f"{scale} with na_value: {na_value}" in said
     assert f"take {look} out of the mapping" in said
+    assert "or fill them in your data file if they are empty there" in said
     assert "Error" not in said and "documentation" not in said
 
 
@@ -101,3 +103,21 @@ def test_a_failure_that_the_empty_cells_do_not_cause_is_not_blamed_on_them():
 def test_every_cell_empty_is_refused_in_the_same_words():
     said = refusal(holed("cat", list(range(12))), {**POINT, "shape": "cat"}, layer("geom_point"))
     assert "it has no value in 12 of 12 rows" in said
+
+
+# rows that have no y draw nothing with or without the look: an empty cell of the look in them changes no picture
+NO_PLACE = pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [None] * 3, "g": ["a", "b", "c"], "num": [None] * 3, "cat": [None] * 3, "lo": [0.0] * 3, "hi": [20.0] * 3},
+                        schema=TABLE.schema)
+CROSSBAR_ON_Y = {"x": "x", "y": "y", "ymin": "y", "ymax": "hi"}
+
+
+@pytest.mark.parametrize("geom, mapping", [("geom_boxplot", BOX), ("geom_violin", BOX), ("geom_crossbar", CROSSBAR), ("geom_crossbar", CROSSBAR_ON_Y)],
+                         ids=["boxplot", "violin", "crossbar", "crossbar-from-y"])
+def test_an_empty_size_in_rows_that_draw_nothing_is_not_refused(geom, mapping):
+    draw(pl.concat([TABLE, NO_PLACE]), {**mapping, "size": "num"}, layer(geom))
+
+
+def test_the_rows_that_draw_nothing_are_still_told_as_not_drawn():
+    plot = make(pl.concat([TABLE, NO_PLACE]), {**CROSSBAR_ON_Y, "size": "num"}, layer("geom_crossbar"))
+    losses = rows_not_drawn(plot).layers[0].losses
+    assert sorted(row for loss in losses for row in loss.rows) == [12, 13, 14]
