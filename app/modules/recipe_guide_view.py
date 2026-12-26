@@ -155,10 +155,9 @@ def recipe_shown(orchestrator, recipe_id: str) -> RecipeShown:
 def status_line(view: GuideView, *, tell_newer: bool = True) -> str:
     """The one short line under the button, so that the user knows without opening the page that there is no guide or that there is something to read first; "" when there is nothing to say.
     `tell_newer`: False while HOME's notice of a changed recipe stands, which says it (item 636: never two notices that say nearly the same)."""
-    if view.newer_word and tell_newer:
-        return f"The recipe has a {view.newer_word} guide. Press ?Recipe guide to read it."
+    lines = [f"The recipe has a {view.newer_word} guide. Press ?Recipe guide to read it."] if view.newer_word and tell_newer else []
     if view.missing:
-        return "This recipe has no guide: its author wrote no overall explanation of it."
-    if not view.notices:
-        return ""
-    return "There is 1 note about this guide." if len(view.notices) == 1 else f"There are {len(view.notices)} notes about this guide."
+        lines.append("This recipe has no guide: its author wrote no overall explanation of it.")
+    elif view.notices:
+        lines.append("There is 1 note about this guide." if len(view.notices) == 1 else f"There are {len(view.notices)} notes about this guide.")
+    return " ".join(lines)

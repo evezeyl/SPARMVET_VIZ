@@ -341,6 +341,10 @@ def _label_of(copy: FlatCopy) -> str:
     return str((info or {}).get("ui_label") or copy.recipe_id) if isinstance(info, dict) else copy.recipe_id
 
 
+def _one_line_end(data: bytes) -> bytes:
+    return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 def newer_guide(run: RecipeRun | None, template_path: Path) -> Guide | None:
     """Item 636: the guide the recipe file `template_path` has NOW, when the session of `run` keeps another one, or none: compared by CONTENT, never by a date of a file. None when the two are
     the same, when the recipe has no guide now, or when `run` is not a session's own copy (then the guide shown is the recipe's own). Read with the one safe reader; nothing is written."""
@@ -349,8 +353,9 @@ def newer_guide(run: RecipeRun | None, template_path: Path) -> Guide | None:
     now = read_guide(find_guide(Path(template_path)))
     if now is None:
         return None
-    kept = run.guide.sha256 if run.guide is not None else _guide_record(run)[0].get("sha256")
-    return None if kept == now.sha256 else now
+    if run.guide is not None:      # the same text with other line ends (another computer wrote the file) is the same guide
+        return None if _one_line_end(run.guide.data) == _one_line_end(now.data) else now
+    return None if _guide_record(run)[0].get("sha256") == now.sha256 else now
 
 
 def guide_changed_in_session(run: RecipeRun) -> bool:

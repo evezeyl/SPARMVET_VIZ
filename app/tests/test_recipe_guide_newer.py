@@ -12,6 +12,8 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_guide_newer
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.modules import recipe_copy as rc
 from app.modules import recipe_guide_view as gv
 from app.modules import session_register as sr
@@ -32,7 +34,7 @@ def test_the_same_guide_written_again_says_nothing_and_another_one_is_told(world
     page = gv.page_view(view, DEMO, world.manager)
     assert page.newer_word == "newer" and page.text == OLD.decode(), "the session's own guide stays on the page"
     assert page.newer.text == NEW.decode() and "newer guide" in page.newer.note and "export holds its own guide" in page.newer.note
-    assert gv.status_line(page) == "The recipe has a newer guide. Press ?Recipe guide to read it."
+    assert gv.status_line(page) == "The recipe has a newer guide. Press ?Recipe guide to read it. There are 3 notes about this guide."
     world.guide.unlink()
     page = gv.page_view(view, DEMO, world.manager)
     assert page.newer is None and page.newer_word == ""
@@ -72,6 +74,25 @@ def test_a_session_without_a_guide_is_told_on_the_line_and_shows_the_text_once(w
     page = gv.page_view(_reopened(world, sid=sid), DEMO, world.manager)
     assert page.text == NEW.decode() and page.newer is None and page.newer_word == "newer"
     assert "newer guide" in gv.status_line(page)
+
+
+def test_a_guide_that_differs_only_in_its_line_ends_is_the_same_guide(world):
+    """A recipe folder copied to Windows and back changes nothing a reader sees. MUTATION: the byte comparison -> fails."""
+    _, sid = _session(world)
+    world.guide.write_bytes(OLD.replace(b"\n", b"\r\n"))
+    assert world.guide.read_bytes() != OLD
+    page = gv.page_view(_reopened(world, sid=sid), DEMO, world.manager)
+    assert page.newer is None and page.newer_word == ""
+
+
+def test_the_newer_guide_line_does_not_hide_the_other_lines(world):
+    """MUTATION: return as soon as the newer line is written -> fails."""
+    _, sid = _session(world)
+    world.guide.write_bytes(NEW)
+    page = gv.page_view(_reopened(world, sid=sid), DEMO, world.manager)
+    with_note = replace(page, notices=("one note",))
+    assert gv.status_line(with_note) == "The recipe has a newer guide. Press ?Recipe guide to read it. There is 1 note about this guide."
+    assert gv.status_line(with_note, tell_newer=False) == "There is 1 note about this guide."
 
 
 def test_one_notice_when_the_recipe_and_the_guide_both_changed(world):
