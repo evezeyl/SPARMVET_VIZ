@@ -5,13 +5,13 @@ the words of the message and writes every request it gets to the file `SPARMVET_
 The folder of the sessions is `SPARMVET_TEST_BLUEPRINT_FOLDER`.
 
 Words that the fake answers to: `head` a valid step (polars_head, 5 rows) in tier 1 of the table; `bad` an edit that the check dislikes; `empty` an explanation and no edit;
-`missing` an edit at a path that does not exist; `fail` the backend fails; `contact` the same step and an edit of the contact; `data` a request for the first 3 rows of the table (a valid `head` proposal after the person's Yes).
+`missing` an edit at a path that does not exist; `fail` the backend fails; `contact` the same step and an edit of the contact; `with a reason` the same step and the reason of the table (a text with its own tick); `data` a request for the first 3 rows of the table (a valid `head` proposal after the person's Yes).
 
 Run by `app/tests/test_blueprint_helper_browser.py`.
 
 # @deps
 # consumes: app/blueprint/screen.py, app/blueprint/helper_tab.py, app/blueprint/helper_access.py, app/blueprint/helper_proposal.py
-# consumed_by: app/tests/test_blueprint_helper_browser.py
+# consumed_by: app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_ticks_browser.py
 # @end_deps
 """
 import json
@@ -35,6 +35,7 @@ MODE = os.environ.get("SPARMVET_TEST_HELPER_MODE", "both")
 
 HEAD = {"op": "insert_item", "path": ["data_schemas", "isolates", "tier1", "steps"], "index": 0, "value_json": json.dumps({"action": "polars_head", "n": 5}),
         "why": "keep the first 5 rows to look at the shape of the table; it removes 15 rows from the table"}
+REASON = {"op": "add_key", "path": ["data_schemas", "isolates"], "key": "why", "value_json": json.dumps("One line for each isolate."), "why": "say why the table is there"}
 BAD = {"op": "add_key", "path": [], "key": "not_a_recipe_key", "value_json": "1", "why": "a note for the person; it changes no data"}
 MISSING = {"op": "set_value", "path": ["no_such_key", "deeper"], "value_json": "1", "why": "a value that is not there"}
 
@@ -57,6 +58,8 @@ class FakeAdapter:
             return parse_proposal({"explanation": "Change a value.", "edits": [MISSING]})
         if "data" in message and "first 3 rows" not in request.user_text.lower():
             return parse_proposal({"explanation": "I need to see rows.", "edits": [], "data_request": {"table": "isolates", "rows": 3, "reason": "to see how the weights are written"}})
+        if "with a reason" in message:
+            return parse_proposal({"explanation": "Keep the first five rows and say why the table is there.", "edits": [HEAD, REASON]})
         return parse_proposal({"explanation": "Keep the first five rows.", "edits": [HEAD]})
 
 

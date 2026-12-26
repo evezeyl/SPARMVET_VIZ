@@ -4,6 +4,7 @@ What the person sees: the tab "Claude", the last tab of the centre. In it: the t
 person's own), the choice of backend when the deployment allows both, the key field, a line that says what is sent, the message box, and the answer. A proposal is shown as
 the DIFF of each file of the draft and the check before and after (section 7.2): "Claude proposes 2 changes (shown below). After them: 1 error, 3 warnings (now: 2 errors).
 Nothing changes until you click Apply." Apply makes ONE change of the draft (origin `claude`); the screen's Undo takes it back. Discard changes nothing. Claude never writes.
+The changes to the recipe are taken with one tick and every text with its own (D-1970, `helper_ticks.py`); only what is ticked is applied, after the same check.
 
 What it does not do: it does not choose for the person (a backend is chosen by the person when both are allowed, rows of the files are sent only after a Yes, a proposal is applied only on
 a click, an unusable proposal is shown as not applicable with its reason and nothing is changed). Building never depends on it: with the helper off at either level nothing here
@@ -20,9 +21,9 @@ fragment other places read goes into this recipe's own copy of the file, never i
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence, function:path_warning, function:path_keys, function:file_paths, function:offer_box
-# consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
-# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_paths.py
+# provides: constant:DATA_WARNING, class:HelperPanel, function:files_summary, function:before_sending_sentence, function:unread_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence, function:path_warning, function:path_keys, function:file_paths, function:offer_box, function:refused_because, function:ticked_change
+# consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), helper_ticks.py, app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
+# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py, app/tests/test_blueprint_helper_paths.py, app/tests/test_blueprint_helper_ticks.py, app/tests/test_blueprint_helper_ticks_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
 # @end_deps
 """
@@ -47,10 +48,11 @@ from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder,
                                          key_holder, load_preferences, make_adapter, save_preferences, status)
 from app.blueprint.helper_adapters import AskFailed
 from app.blueprint.helper_contact import MAX_SEARCHED, redact
-from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
+from app.blueprint.helper_proposal import NotApplicable, Proposal, Reviewed, apply_reviewed, review
 from app.blueprint.helper_request import (DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data,
                                           problem_paths, recipe_files_text,
                                           recipe_paths, row_paths, talk_paths)
+from app.blueprint.helper_ticks import Parts, chosen, label, left_over, split
 from app.blueprint.settings import ScreenHooks
 from app.blueprint.typed_values import TextDrafts, resend_after_redraw
 from utils.recipe_edit import Change, EditRefused
@@ -189,6 +191,36 @@ def check_after(session: Any, change: Change, name_check: Any) -> BuildReport:
         return CheckService(name_check=name_check, data_folders=session.data_folders).build_check(recipe)
 
 
+def refused_because(session: Any, proposal: Proposal, known: Sequence[BuildReport], name_check: Any) -> Tuple[Optional[Reviewed], str]:
+    """The reviewed change of a ticked part of a proposal, or None and why it is not applied: it cannot be placed, or leaving items out causes an error of the check,
+    one that no report of `known` has (the draft now, and the whole proposal, which is applied as it is when everything is ticked). Nothing is written. PROVISIONAL."""
+    result = review(session, proposal)
+    if isinstance(result, NotApplicable):
+        return None, result.reason
+    held = {(f.code, f.path, f.message) for report in known for f in report.errors}
+    new = [f for f in check_after(session, result.change, name_check).errors if (f.code, f.path, f.message) not in held]
+    if new:
+        more = f" (and {len(new) - 1} more)" if len(new) > 1 else ""
+        return None, f"with only what is ticked, the check of the recipe finds: [{new[0].code}] {new[0].path}: {new[0].message.rstrip('.')}{more}"
+    return result, ""
+
+
+def ticked_change(session: Any, parts: Parts, whole: Reviewed, after: BuildReport, take: bool, taken: set, report: BuildReport,
+                  name_check: Any) -> Tuple[Optional[Reviewed], str, bool]:
+    """What Apply writes for these ticks: (the change or None, why not, True when the proposal no longer holds). `whole` and `after` are the whole proposal and its
+    check, `report` the check of the draft now. None with no reason: nothing is ticked. Nothing is written."""
+    if take and len(taken) == len(parts.texts):
+        return whole, "", False                                  # `apply_reviewed` refuses it when a file changed since
+    session.reread()
+    if session.recipe()[0] != parts.before:
+        return None, "the draft changed since Claude's proposal. Nothing was changed. Ask again.", True
+    part = chosen(parts, take, taken)
+    if not part.edits:
+        return None, "", False
+    reviewed, why = refused_because(session, part, (report, after), name_check)
+    return reviewed, "" if reviewed else f"{why}. Nothing was changed. Tick other items, or ask again.", False
+
+
 # -- the panel -----------------------------------------------------------------------------------------------------------------------------------------------
 
 AdapterFactory = Callable[..., Any]
@@ -244,6 +276,20 @@ class HelperPanel:
 
         def state():
             return status(deployment, prefs.get())
+
+        serial = {"n": 0}                           # numbers the proposals, so that the ticks of one are never read for another
+
+        def tick_id(p: dict, part: Any) -> str:
+            return f"helper_tick_{p['serial']}_{part}"
+
+        def ticked(p: dict, part: Any) -> bool:
+            """A tick the page has not reported yet is on, as it is drawn."""
+            box = input[tick_id(p, part)]
+            return bool(box()) if box.is_set() else True
+
+        def ticks(p: dict) -> Tuple[bool, set]:
+            parts: Parts = p["parts"]
+            return (ticked(p, "changes") if parts.changes else True), {n for n in range(len(parts.texts)) if ticked(p, n)}
 
         def note(text: str) -> None:
             notice.set(text)
@@ -508,8 +554,25 @@ class HelperPanel:
                 return
             if result.contact_kept:
                 note(result.contact_kept)
-            pending.set({"proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
+            serial["n"] += 1
+            parts = split(m.session.recipe()[0], result.proposal)
+            for n in range(len(parts.texts)):
+                _line_output(serial["n"], n)
+            pending.set({"serial": serial["n"], "parts": parts,
+                         "proposal": result.proposal, "reviewed": result, "session": m.session, "before": before.line, "after": after.line, "report": after,
                          "diff": diff_of(result.change, Path(m.session.recipe_folder))})
+
+        def _line_output(number: int, n: int) -> None:
+            """The line under the box of text `n` of proposal `number`."""
+            def body():
+                p = pending.get()
+                if p is None or p["serial"] != number:
+                    return None
+                line = left_over(p["parts"], *ticks(p)).get(n)
+                return ui.div(line, class_="spv-bp-tickline") if line else None
+
+            body.__name__ = f"helper_line_{number}_{n}"
+            render.ui(body)
 
         # -- the person's Yes or No to a request for data --------------------------------------------------------------------------------------------------------
         @reactive.effect
@@ -541,8 +604,17 @@ class HelperPanel:
             if held is None or m is None or held["session"] is not m.session:
                 pending.set(None)
                 return
+            parts: Parts = held["parts"]
+            take, taken = ticks(held)
             try:
-                line = apply_reviewed(m.session, held["reviewed"])
+                reviewed, why, gone = ticked_change(m.session, parts, held["reviewed"], held["report"], take, taken, m.report(), m.settings.name_check)
+                if reviewed is None:
+                    if gone:
+                        pending.set(None)
+                    if why:
+                        note(f"Not applied: {why}")
+                    return                                   # no reason: nothing ticked, the button is off
+                line = apply_reviewed(m.session, reviewed)
             except EditRefused as error:
                 pending.set(None)
                 note(f"Not applied: {error.reason}. The draft changed since Claude's proposal, or the proposal no longer fits it. Nothing was changed. Ask again.")
@@ -604,6 +676,37 @@ class HelperPanel:
             whys = ui.tags.ul(*[ui.tags.li(item.why) for item in proposal.edits])
             copies = [ui.div(own_copy_sentence(shared, new), class_="spv-bp-note", id=hooks_id("helper_own_copy")) for shared, new in p["reviewed"].own_copies]
             return ui.div(ui.div(proposal_sentence(len(proposal.edits), p["after"], p["before"]), class_="spv-bp-h", id=hooks_id("helper_proposal_text")),
-                          whys, *copies, *files,
-                          ui.input_action_button("helper_apply", "Apply", class_="spv-bp-btn spv-bp-primary"),
-                          ui.input_action_button("helper_discard", "Discard", class_="spv-bp-btn"), class_="spv-bp-shared", id=hooks_id("helper_proposal"))
+                          *copies, *files, ui.div(*_tick_boxes(p, whys), id=hooks_id("helper_ticks")), ui.output_ui("helper_apply_box"),
+                          class_="spv-bp-shared", id=hooks_id("helper_proposal"))
+
+        def _tick_boxes(p: dict, whys: Any) -> list:
+            parts: Parts = p["parts"]
+            # Claude's line for each edit stands above the boxes: under one box it would read as belonging to that box alone.
+            boxes: List[Any] = [whys, ui.div("Untick what you do not want. Only what is ticked is applied.", class_="spv-bp-note")]
+            with reactive.isolate():                  # a redraw keeps the ticks; a tick must not draw its own box again (R4)
+                if parts.changes:
+                    boxes.append(ui.input_checkbox(tick_id(p, "changes"), "The changes to the recipe, all together", value=ticked(p, "changes")))
+                if parts.texts:
+                    boxes.append(ui.div("Texts, each with its own tick", class_="spv-bp-h"))
+                for n, item in enumerate(parts.texts):
+                    value = " / ".join(item.new) if isinstance(item.new, list) else item.new
+                    words = label(parts, item) + (f": {value}" if value is not None else "")
+                    boxes.append(ui.input_checkbox(tick_id(p, n), words, value=ticked(p, n), width="100%"))
+                    boxes.append(ui.output_ui(f"helper_line_{p['serial']}_{n}"))
+            return boxes
+
+        @render.ui
+        def helper_apply_box():
+            p = pending.get()
+            if p is None:
+                return None
+            take, taken = ticks(p)
+            parts: Parts = p["parts"]
+            nothing = not chosen(parts, take, taken).edits
+            lines = []
+            if nothing:
+                on = bool(taken) or (parts.changes and take)
+                lines.append(ui.div("Nothing that can be applied is ticked." if on else "Nothing is ticked, so there is nothing to apply.", class_="spv-bp-note"))
+            return ui.div(ui.div(*lines, id=hooks_id("helper_left_over")),
+                          ui.input_action_button("helper_apply", "Apply", class_="spv-bp-btn spv-bp-primary", disabled=nothing),
+                          ui.input_action_button("helper_discard", "Discard", class_="spv-bp-btn"))

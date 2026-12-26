@@ -17,7 +17,7 @@ Not judged: whether a column is numbers or text (the data are not read), and a s
 The rows of `_PARTNERS` are the settings known to do nothing whatever the data.
 
 # @deps
-# provides: function:setting_advices
+# provides: function:text_params, function:guide_titles, function:setting_advices
 # consumes: libs/utils/src/utils/component_names.py, libs/utils/src/utils/plot_text_check.py; catalogues `partial_themes` and `component_creates` (app/shared/catalogues.py)
 # consumed_by: libs/utils/src/utils/recipe_check.py
 # doc: .claude/design/plot_config_cascade.md (section 3.2), .claude/design/recipe_format_spec.md
@@ -38,6 +38,7 @@ _LEGEND = ("color", "fill", "shape", "size", "alpha", "linetype", "stroke")     
 _PLOT_TEXTS = ("title", "subtitle", "caption", "tag")
 _FACET_SETTINGS = ("facet_scales", "facet_space", "facet_margins", "facet_labeller")   # they change a facet, they are none
 _GUIDE_SETTINGS = ("title", "nrow", "ncol", "direction", "reverse", "nbin")
+_TITLE_SHORTCUTS = {"xlab": "x", "ylab": "y", "ggtitle": "title"}      # component -> the key of the figure it writes
 _SHORTCUT = {"guide_nrow": "nrow", "guide_ncol": "ncol", "guide_title": "title", "guide_direction": "direction",
              "guide_reverse": "reverse"}
 _SHORTCUT_ABSENT = {"direction": "horizontal", "reverse": True}
@@ -412,6 +413,34 @@ def _guides(figure: _Figure, scales: Dict[str, _Writing]) -> Tuple[set, Dict[str
     return hidden_ones, events
 
 
+def text_params(name: str, params: dict) -> Tuple[str, ...]:
+    """The parameters of the layer `name` that hold a text the reader of the figure sees. A `guides` layer holds none: its values are the kind of each
+    guide (a word) or false."""
+    plain = plotnine_name_of(name)
+    if plain == "labs":
+        keys = tuple(params)
+    elif plain in _TITLE_SHORTCUTS:
+        keys = (_TITLE_SHORTCUTS[plain], "label", "value") + (("subtitle",) if plain == "ggtitle" else ())
+    elif plain in ("annotate", "geom_text", "geom_label"):          # a `label` in params is one fixed text; a column is named under `mapping`
+        keys = ("label",)
+    elif is_family(name, "scale"):
+        keys = ("name",)
+    elif plain == "guide_title":
+        keys = ("title", "value")
+    elif plain in ("guide_legend", "guide_colorbar", "guide_colourbar"):
+        keys = ("title",)
+    else:
+        keys = ()
+    return tuple(key for key in keys if isinstance(params.get(key), (str, list)))
+
+
+def guide_titles(plot: dict) -> Tuple[Tuple[str, object], ...]:
+    """(aesthetic, title) of each legend title written in the `guides` block of a plot."""
+    guides = plot.get("guides")
+    return tuple((aesthetic, guide["title"]) for aesthetic, guide in (guides.items() if isinstance(guides, dict) else ())
+                 if isinstance(guide, dict) and isinstance(guide.get("title"), (str, list)))
+
+
 # -- titles ------------------------------------------------------------------------------------------------------------
 def _titles(figure: _Figure, scales: Dict[str, _Writing], guides: Dict[str, List[_Guide]]) -> Dict[str, List[_Writing]]:
     """Report the titles that do not show; return every title writing per aesthetic. A guide title beats the name of a scale,
@@ -427,8 +456,8 @@ def _titles(figure: _Figure, scales: Dict[str, _Writing], guides: Dict[str, List
             for key, value in params.items():
                 if value is not None:
                     add(key, 1, figure.writing(tier, path, f"{key} of {words}", value))
-        elif plain in ("xlab", "ylab", "ggtitle"):
-            key = {"xlab": "x", "ylab": "y", "ggtitle": "title"}[plain]
+        elif plain in _TITLE_SHORTCUTS:
+            key = _TITLE_SHORTCUTS[plain]
             value = params.get(key, params.get("label", params.get("value")))
             if value is not None:
                 add(key, 1, figure.writing(tier, path, words, value))
