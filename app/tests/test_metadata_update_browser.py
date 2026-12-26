@@ -129,7 +129,9 @@ def test_a_metadata_upload_of_the_demo_recipe_is_an_update_of_the_same_session(p
     manager.delete_all_sessions()
     lines = DEMO_META.read_text().splitlines(keepends=True)
     update = tmp_path / "demo_metadata_v2.tsv"
-    update.write_text(lines[0] + lines[1].replace("Broiler", "Layer") + "".join(lines[2:]))
+    changed_row = lines[1].replace("\tLayer\t", "\tBroiler\t")
+    assert changed_row != lines[1]   # the same file again is refused as identical metadata, not taken as an update
+    update.write_text(lines[0] + changed_row + "".join(lines[2:]))
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
         (before,) = [r["session_id"] for r in registers_of_recipe(manager.root, DEMO)]

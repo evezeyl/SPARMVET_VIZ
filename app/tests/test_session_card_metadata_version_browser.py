@@ -52,7 +52,9 @@ def test_the_card_of_the_session_shows_the_new_metadata_version_right_after_the_
     sm = SessionManager(bootloader.get_location("user_data"))
     lines = open(DEMO_META, encoding="utf-8").read().splitlines(keepends=True)
     update = tmp_path / "demo_metadata_v2.tsv"
-    update.write_text(lines[0] + lines[1].replace("Broiler", "Layer") + "".join(lines[2:]))
+    changed_row = lines[1].replace("\tLayer\t", "\tBroiler\t")
+    assert changed_row != lines[1]   # the same file again is refused as identical metadata, not taken as an update
+    update.write_text(lines[0] + changed_row + "".join(lines[2:]))
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
