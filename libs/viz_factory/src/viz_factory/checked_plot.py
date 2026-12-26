@@ -2,7 +2,7 @@
 """A plot that explains its own failure: the plot the factory builds, and the one checked call that draws it (VIZ-STANDARD-1, V7).
 
 # @deps
-# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
+# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:can_be_drawn, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
 # consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 import numpy as np
-from plotnine import aes, ggplot
+from plotnine import aes, element_text, ggplot, labs, theme
 from utils.component_names import is_family
 from utils.errors import VisualizationError
 
@@ -395,6 +395,50 @@ class CheckedPlot(GuardedPlot):
         super()._build()
 
 
+_CAPTION_SIZE = 9   # points
+
+
+def _wrapped(text: str, points: float) -> str:
+    """`text` broken into lines that are no wider than `points` at the size of the caption, measured as matplotlib writes it. A word wider than a line is cut."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    measure, font = TextToPath(), FontProperties(size=_CAPTION_SIZE)
+
+    def fits(line: str) -> bool:
+        return measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points
+
+    lines: list = []
+    for written in text.split("\n"):
+        line = ""
+        for word in written.split(" "):
+            joined = f"{line} {word}" if line else word
+            if fits(joined):
+                line = joined
+                continue
+            if line:
+                lines.append(line)
+            line = word
+            while len(line) > 1 and not fits(line):
+                cut = next(n for n in range(len(line) - 1, 0, -1) if fits(line[:n]) or n == 1)
+                lines.append(line[:cut])
+                line = line[cut:]
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def with_sentence_below(plot, sentence: str, width_inches: float):
+    """A copy of `plot` with `sentence` under the drawing, after the caption of the recipe, wrapped to the width of the picture.
+
+    For a picture that leaves the app: it is used alone, so what the screen says beside the figure is written in it. The caption then starts at the left edge of the
+    picture, not of the panel, so that its width is known before the drawing. PROVISIONAL place."""
+    caption = "\n".join(text for text in (plot.labels.caption, sentence) if text)
+    # a tenth of the width is left free: the margin of the picture, and a font of the recipe's theme that is wider than the one measured
+    wrapped = _wrapped(caption, width_inches * 72 * 0.9)
+    # the theme of the recipe may hide the caption (theme_void with a blank element): the sentence must stand
+    return plot + labs(caption=wrapped) + theme(plot_caption=element_text(size=_CAPTION_SIZE, ha="left"), plot_caption_position="plot")
+
+
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:
     if isinstance(exc, VisualizationError):
         return exc
@@ -451,6 +495,18 @@ def applied_theme(plot) -> Optional[dict]:
                         "from": _TIER_WORDS.get(s.tier, "the plot")} for s in steps],
         "plotnine_default": {"applies": not complete, "name": type(theme_get()).__name__},
     }
+
+
+def can_be_drawn(plot, plot_id: str = "plot") -> bool:
+    """Whether `plot` draws; a figure drawn to find out is thrown away. For a screen that writes a sentence under a figure only when there is a figure."""
+    from matplotlib import pyplot as plt
+
+    try:
+        figure = draw_checked(copy.deepcopy(plot), plot_id)
+    except VisualizationError:
+        return False
+    plt.close(figure)
+    return True
 
 
 def show_draw_errors(plot: CheckedPlot, on_error: Optional[Callable[[VisualizationError], None]] = None,

@@ -187,3 +187,20 @@ def test_the_report_and_the_notes_file_keep_what_a_reader_must_know_about_grey_g
         assert "Shown in grey, because the list of colours is too short: 'B'" in held, (place, held)
         assert said in held, (place, held)
         assert "Suggestion" not in held, (place, held)
+
+
+def test_a_gallery_figure_without_rows_says_that_it_has_none_and_counts_no_rows(tmp_path, monkeypatch):
+    import shutil
+    from pathlib import Path
+
+    from app.modules.gallery_examples import render_example
+    from app.shared.plot_rows_line import no_row_line
+
+    folder = tmp_path / "assets" / "gallery_data" / "point_simple"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "assets" / "gallery_data" / "point_simple", folder)
+    monkeypatch.chdir(tmp_path)
+    data = folder / "example_data.tsv"
+    data.write_text(data.read_text().splitlines()[0] + "\n")
+    said: list = []
+    render_example(folder, tmp_path / "work", tmp_path / "p.png", rows_to=said)
+    assert said == [no_row_line().text], said

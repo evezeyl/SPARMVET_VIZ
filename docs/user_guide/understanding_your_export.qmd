@@ -74,6 +74,8 @@ A figure can leave rows of its table out: a value is empty, or lies outside the 
 
 Under a figure that an audit step reaches, the app also says how many audit steps change it and, for steps that remove rows, how many of your entities they removed from the figure and how many have fewer rows (in the recipe's own word for them, else "entities"). If the app cannot count this, it says why. In **Compare**, each picture has its own sentences about rows and warnings; the sentence about the audit steps stands under the audited picture only. A trial that is not added gets no such sentence. The Gallery shows the sentence about rows not drawn under the preview picture.
 
+A figure whose table has no row at all says "This table has no row, so there is nothing to draw.": on the screen under the figure, in the exported picture below the drawing, and in the report. After an audit step it also says that the step left no row. The picture names the step by its column and place only, so that no names of entities travel in it; the report holds the step in full.
+
 ## The fingerprint analogy
 
 Think of a fingerprint as a seal on a letter. If you open the letter and change even one word, then reseal it, a careful reader can tell the seal is different — even if the letter looks the same at a glance.

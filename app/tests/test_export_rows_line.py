@@ -28,7 +28,7 @@ def _report(tmp_path, monkeypatch, layers: str, data: str | None = None, group_t
     return z.read(next(n for n in z.namelist() if n.endswith("report.qmd"))).decode()
 
 
-def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_type: str = "Categorical") -> zipfile.ZipFile:
+def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_type: str = "Categorical", values: dict | None = None) -> zipfile.ZipFile:
     """The zip of an export of the tiny recipe whose plot draws `group` against `sample_id` with `layers`."""
     world = World(tmp_path)
     if data:
@@ -41,7 +41,7 @@ def _export(tmp_path, monkeypatch, layers: str, data: str | None = None, group_t
     recipe.write_text(text.replace(old, "        mapping: {x: sample_id, y: group}\n        layers:\n" + layers))
     clear_data_analysis_recipe_cache()
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
-    return zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch))[0]))
+    return zipfile.ZipFile(io.BytesIO(_run(_download_function(world, view, [], monkeypatch, extra_values=values))[0]))
 
 
 POINTS = "          - name: plotnine_geom_point\n            params: {}\n"

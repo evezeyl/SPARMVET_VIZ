@@ -34,7 +34,7 @@ from typing import Optional, Tuple, Union
 import polars as pl
 
 from app.shared.catalogues import checker_catalogs
-from app.shared.plot_rows_line import plot_lines
+from app.shared.plot_rows_line import has_no_row, no_row_line, plot_lines
 from viz_gallery.gallery_manager import RECIPE_FILE, Examples, GalleryManager
 from viz_gallery.taxonomy import the_plot
 
@@ -151,7 +151,8 @@ def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], ou
         raw, plot_id, table = _build(Path(example_dir), Path(work_dir))
         plot = PlotEngines().render(table, raw, plot_id)
         if rows_to is not None:
-            rows_to.extend(line.text for line in plot_lines(plot))      # asked before the plot is drawn
+            lines = [no_row_line()] if has_no_row(plot) else plot_lines(plot)      # asked before the plot is drawn
+            rows_to.extend(line.text for line in lines)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         plot.save(out_path, verbose=False, **(size or PREVIEW_SIZE))
     return out_path

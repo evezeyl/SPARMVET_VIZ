@@ -51,7 +51,7 @@ from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
-from app.shared.plot_rows_line import place_origins, plot_lines
+from app.shared.plot_rows_line import has_no_row, no_row_line, place_origins, plot_lines
 from app.shared.build import tier1_path_for
 from typing import Callable
 from utils import recipe_tiers
@@ -66,6 +66,7 @@ from app.modules.figure_notes import FigureNotes, figure_audit_line, figure_note
 from app.modules.audit_trial import figures_and_every
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from viz_factory.checked_plot import plot_warnings
+from viz_factory.checked_plot import with_sentence_below
 from viz_factory.errors import NoRowToDraw
 from app.modules.export_refusal import export_refusal
 from app.modules.import_switch import import_allowed
@@ -1557,8 +1558,16 @@ def define_export_server(input, output, session, *,
                                                  colours_of=_original, **render_seed_args(_plot_seeds[p_id]))
                         # before anything draws the figure: a drawn plot cannot always be counted
                         # the place is looked up inside the call that catches: the line about a figure never costs the figure
-                        rows_lines[p_id] = plot_lines(fig, lambda columns, _p=p_id: place_origins(
-                            cfg.raw_config, _graph0, _plans_for_split, _ep.plot_place(_graph0, _p))(columns))
+                        picture = fig
+                        if has_no_row(fig):   # the figure is empty axes: it says so, in the report and in the picture itself
+                            _why = lambda in_picture, _p=p_id: why_no_row(   # noqa: E731
+                                orchestrator, data_analysis_recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, _p,
+                                _place_nodes_all, _plans, in_picture=in_picture) if _p in audited_plots else ""
+                            rows_lines[p_id] = [no_row_line(_why(False))]
+                            picture = with_sentence_below(fig, no_row_line(_why(True)).text, plot_width)
+                        else:
+                            rows_lines[p_id] = plot_lines(fig, lambda columns, _p=p_id: place_origins(
+                                cfg.raw_config, _graph0, _plans_for_split, _ep.plot_place(_graph0, _p))(columns))
                         # the record comes from the plot that was just drawn, by the dispatcher that drew it (D-0248)
                         drawn_records[p_id] = viz_factory.record_of(fig, synthetic_data_analysis_recipe, p_id)
                         # WHY: a failure to read the warnings must not lose the picture; it is named in the bundle
@@ -1574,7 +1583,7 @@ def define_export_server(input, output, session, *,
 
                         # Save user-chosen format → zip under {dataset}/plots/
                         plot_path = tmpdir_path / f"{render_name(p_id)}.{plot_fmt}"
-                        fig.save(str(plot_path), verbose=False,
+                        picture.save(str(plot_path), verbose=False,
                                  format=plot_fmt, dpi=dpi,
                                  width=plot_width, height=plot_height)
 
@@ -1593,7 +1602,7 @@ def define_export_server(input, output, session, *,
                         # (LuaLaTeX cannot embed SVGs without rsvg-convert)
                         if qmd_plot_fmt != plot_fmt:
                             qmd_path = tmpdir_path / f"{render_name(p_id)}.{qmd_plot_fmt}"
-                            fig.save(str(qmd_path), verbose=False,
+                            picture.save(str(qmd_path), verbose=False,
                                      format=qmd_plot_fmt, dpi=dpi,
                                      width=plot_width, height=plot_height)
                             with open(qmd_path, "rb") as f:
