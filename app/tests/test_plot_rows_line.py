@@ -138,10 +138,11 @@ def test_the_origins_of_the_columns_of_the_demo():
     graph = build_graph(loaded.raw)
     plans = compose_plan_book(DataOrchestrator(recipes), "1_test_data_ST22_dummy", loaded, graph)
     markers = resolve_markers(loaded.raw)
-    found = column_origins(graph, plans, markers, "T1:ST22_Anchor", ["source", "identity", "sample_id", "no_such_column"])
+    found = column_origins(graph, plans, markers, "T1:ST22_Anchor", ["source", "sample_id", "no_such_column"])
+    formula = column_origins(graph, plans, markers, "T1:ResFinder", ["identity"])   # the anchor keeps no column of ResFinder
     clear_data_analysis_recipe_cache()
     assert found["source"] == Origin("table", "metadata_schema", markers["metadata_schema"][0])   # through two joins, unchanged
-    assert found["identity"] == Origin("step")      # recomputed by a formula
+    assert formula["identity"] == Origin("step")    # recomputed by a formula
     assert found["sample_id"] == Origin("step")     # the join key comes from every table that was joined on it
     assert found["no_such_column"] == Origin("unknown")
 
