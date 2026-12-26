@@ -17,7 +17,7 @@ import polars as pl
 import pytest
 
 from app.blueprint import screen_model
-from app.blueprint.form_text import (EMPTY_TOKEN, NOT_IN_LIST, as_browser, element_control, format_list, format_text, param_control, parse_list,
+from app.blueprint.form_text import (EMPTY_TOKEN, NOT_A_COLUMN, NOT_IN_LIST, as_browser, element_control, format_list, format_text, param_control, parse_list,
                                      parse_text, untouched)
 from app.blueprint.screen_model import Done, ScreenModel, Shared, coerce_param
 from app.blueprint.settings import BlueprintSettings
@@ -244,7 +244,7 @@ def test_a_step_value_the_box_does_not_offer_is_marked_and_kept(tmp_path, step):
     holding = [c for c in controls.values() if value in ([c.shown] if isinstance(c.shown, str) else c.shown)]
     assert len(holding) == 1, controls                                     # the box shows the value the recipe holds
     if holding[0].choices:                                                 # a list marks it; with no list (the columns are not known) it is a text box
-        assert holding[0].choices[value] == f"{value} {NOT_IN_LIST}"
+        assert holding[0].choices[value] == f"{value} {NOT_IN_LIST if step.get('op') == 'about' else NOT_A_COLUMN}"
     else:
         assert model.columns_here(sel) == ()
     got = _shown(controls.items())
@@ -283,7 +283,8 @@ def test_an_empty_value_in_a_chosen_list_is_shown_in_a_box_that_can_say_it():
 ])
 def test_every_list_marks_the_value_it_does_not_offer(widget, multi, value, extra):
     control = param_control(widget, multi, value, **extra)
-    assert control.choices["gone"] == f"gone {NOT_IN_LIST}" and control.choices["a"] == "a"
+    mark = NOT_A_COLUMN if widget == "column_selector" else NOT_IN_LIST
+    assert control.choices["gone"] == f"gone {mark}" and control.choices["a"] == "a"
     assert untouched(control, as_browser(control))
 
 

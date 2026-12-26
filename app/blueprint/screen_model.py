@@ -29,7 +29,7 @@ import os
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import yaml
 from utils.strict_yaml import load_no_shortcuts
@@ -244,6 +244,7 @@ class ScreenModel:
         self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.catalogs = checker_catalogs()
         self._cache: Dict[str, tuple] = {}
+        self._opened: Optional[tuple] = None      # (stamp, what HOME's opening found): only when the maker asked
 
     # -- reading the draft ---------------------------------------------------------------------------------------------------------------------------------
     def raw(self) -> Optional[dict]:
@@ -350,6 +351,29 @@ class ScreenModel:
 
     def home_says(self) -> HomeVerdict:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
+
+    def check_opening(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> None:
+        """Run HOME's opening on the draft (tables and figures): HOME does it when it opens a recipe, so it is part of "What HOME would say". Not run when HOME would not get
+        that far (refused, or data it cannot read)."""
+        verdict = self.home_says()
+        self._opened = None if verdict.refused or verdict.data_problems else (self._stamp(), self.preview_service.opening(progress))
+
+    def opening_words(self) -> Tuple[str, Tuple[str, ...]]:
+        """(sentence, one line per problem) about the figures, for "What HOME would say". Words PROVISIONAL."""
+        verdict = self.home_says()
+        if verdict.refused or verdict.data_problems:
+            return "The figures were not drawn: HOME would not get that far.", ()
+        if self._opened is None or self._opened[0] != self._stamp():
+            return "The figures of the recipe as it is now are not checked. Click 'See why' to close this and again to check them.", ()
+        found = self._opened[1]
+        if found.stopped:
+            return f"The figures could not be checked. {found.stopped}", tuple(found.problems)
+        lines = tuple(found.problems) + tuple(found.warnings)
+        if found.problems:
+            n = len(found.problems)
+            return (f"When HOME opens it, HOME reports {n} problem{'s' if n != 1 else ''} (it opens the recipe all the same). "
+                    "This may be a problem of the data file and not of the recipe: look at the data first."), lines
+        return "Its tables were built and its figures drawn as HOME does when it opens a recipe: no problem.", lines
 
     # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
     def _problem_counts(self, severity: str = "error") -> Dict[str, int]:

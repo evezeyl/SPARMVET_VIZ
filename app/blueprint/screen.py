@@ -920,6 +920,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.see_why)
     def _see_why():
         show_home.set(not show_home.get())
+        m = current()
+        if m is not None and show_home.get():
+            with ui.Progress(min=0, max=1) as bar:
+                bar.set(message="Building the tables and drawing the figures as HOME does")
+
+                def progress(tables_done, tables_total, plots_done, plots_total):
+                    bar.set((tables_done + plots_done) / max(tables_total + plots_total, 1),
+                            message=f"Working as HOME does: tables {tables_done} of {tables_total}, figures {plots_done} of {plots_total}")
+
+                m.check_opening(progress)
         changed()
 
     @render.ui
@@ -928,7 +938,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         m = model.get()
         if m is None or not show_home.get():
             return ui.div()
-        return ui.div(ui.strong("What HOME would say: "), m.home_says().text, class_="spv-bp-note", id=ns("home_says"))
+        sentence, lines = m.opening_words()
+        return ui.div(ui.strong("What HOME would say: "), m.home_says().text, ui.div(sentence, id=ns("home_figures")),
+                      *[ui.div(line, class_="spv-bp-nodenote") for line in lines], class_="spv-bp-note", id=ns("home_says"))
 
     # ------------------------------------------------------------------ the centre: table, plot, recipe text, problems
     @reactive.calc
