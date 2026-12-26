@@ -120,15 +120,8 @@ PLOTS = [(r, p) for r, plots in sorted(COUNTS_BEFORE.items()) for p in sorted(pl
 # multi-resistance rule changed (items 460, 483, 486, 492, 499, 500): every demo record holds the new data, so it needs no list of later changes. What the new tables hold is checked against hand-written
 # Polars code in `app/tests/equality/`. The records of the other recipes are the ones recorded before the migration.
 # The demo records that item 628 moved (the sample lines, the moved columns, the new words) were recorded again on 2026-12-25.
-CHANGES_BY_THE_COMPLETION = {}
-EMPTY = "<null>"
-# D-1327 (Eve, 2026-12-13): the figshare recipe names the missing values of the gene family in the tier 2 of its join: the 63283 rows with no family are 63017 rows of plasmid replicons (they have a
-# gene identifier) and 266 rows of genes whose family the file does not state (the text NA); the counts of every other family are the ones recorded before.
-FIGSHARE_FAMILY_NAMED = {"rows": 203146, "set": {"gene_name_family": {EMPTY: None, "plasmid replicon": 63017, "family not stated": 266}}}
-for _plot in ("plot_a_phenotype_bar", "plot_b_genotype_bar", "plot_c_resistance_class"):
-    CHANGES_BY_THE_COMPLETION[("figshare_integration", _plot)] = FIGSHARE_FAMILY_NAMED
-
-
+# The figshare records were recorded again on 2026-12-26: tests and genes are no longer joined to each other, the column of the results is `test_result` and plasmid replicons are left out of the
+# gene figures (items 656, 671 to 683). What the new figure tables hold is checked against a count from the data files in `test_figshare_figures_equal_the_data.py`.
 # D-0757, D-0758, D-0759 (Eve, 2026-11-29): the hit tables keep only the best hit per sample and gene, with identity above 90 and overlap above 80, before they are joined. The plots that read
 # ResFinder, PlasmidFinder or a table joined from them therefore have other rows; their expected counts are the ones recorded after this decided change (`golden/categorical_counts_after_best_hit.json`).
 COUNTS_AFTER_BEST_HIT = json.loads((GOLDEN / "categorical_counts_after_best_hit.json").read_text())
@@ -136,23 +129,9 @@ COUNTS_AFTER_BEST_HIT = json.loads((GOLDEN / "categorical_counts_after_best_hit.
 
 
 def _expected(recipe_id, plot_id):
-    """(rows, {column: [[value, n], ...]}) recorded before the migration, with the changes of the completion applied (None removes a value); the plots changed by the best hit rule use their own record."""
-    if plot_id in COUNTS_AFTER_BEST_HIT.get(recipe_id, {}):
-        rec = COUNTS_AFTER_BEST_HIT[recipe_id][plot_id]
-        return rec["rows"], rec["counts"]
-    before = COUNTS_BEFORE[recipe_id][plot_id]
-    change = CHANGES_BY_THE_COMPLETION.get((recipe_id, plot_id))
-    if change is None:
-        return before["rows"], before["counts"]
-    counts = {c: {v: n for v, n in pairs} for c, pairs in before["counts"].items()}
-    for column, edits in change["set"].items():
-        table = counts.setdefault(column, {})
-        for value, n in edits.items():
-            if n is None:
-                table.pop(value, None)
-            else:
-                table[value] = n
-    return change["rows"], {c: sorted([v, n] for v, n in table.items()) for c, table in counts.items()}
+    """(rows, {column: [[value, n], ...]}) as recorded; the plots changed by the best hit rule use their own record."""
+    record = COUNTS_AFTER_BEST_HIT.get(recipe_id, {}).get(plot_id) or COUNTS_BEFORE[recipe_id][plot_id]
+    return record["rows"], record["counts"]
 
 
 @pytest.mark.parametrize("recipe_id,plot_id", PLOTS, ids=[f"{r}:{p}" for r, p in PLOTS])
@@ -171,16 +150,12 @@ def test_counts_per_category_equal_to_before(recipe_id, plot_id):
 # The tables whose content is NOT the one recorded before the migration. Two causes, both decided: the completion of the ids (D-0613: every table that takes part carries a marker column
 # `<table>_not_in_original_data`; ResFinder has the 4 added lines and the status "no hit") and the one big move of the recipes (D-0586, D-0610, D-0613: a joined table starts from a data table, so
 # its rows come in another order, the content being the same; the two QA tables made from the metadata alone carry their own marker; MLST keeps its own marker in `3_test_no_joins` too; the figshare join
-# carries the three markers). Rows are never added or lost by the move: the row counts of every table of the list are the ones of the file (checked by `test_golden_baseline`). No other table moves.
-CONTENT_CHANGED_BY_THE_COMPLETION = {
-    f"{recipe}/{kind}/{name}" for (recipe, kind), names in {
-        ("figshare_integration", "t1"): ["figshare_triple_join"], ("figshare_integration", "t2"): ["figshare_triple_join"],
-        ("figshare_integration", "plots"): ["plot_a_phenotype_bar", "plot_b_genotype_bar", "plot_c_resistance_class"],
-    }.items() for name in names} | {"stress_test_master/plots/stress_species_amr", "stress_test_master/t1/Master_Collection", "stress_test_master/t2/Master_Collection"}
+# carries the three markers; its records are now those of the new recipe, so it is not in the list). Rows are never added or lost by the move: the row counts of every table of the list are the ones of the file (checked by `test_golden_baseline`). No other table moves.
+CONTENT_CHANGED_BY_THE_COMPLETION = {"stress_test_master/plots/stress_species_amr", "stress_test_master/t1/Master_Collection", "stress_test_master/t2/Master_Collection"}
 
 
 # The recipes that the mapping of the rewrite lists; a recipe not in it (no named place) is unchanged by it.
-MAPPED_RECIPES = {"1_test_data_ST22_dummy", "figshare_integration"}
+MAPPED_RECIPES = {"1_test_data_ST22_dummy"}
 
 
 def _named_t2_of_old_tier2(recipe_id):
@@ -199,7 +174,9 @@ def test_every_table_has_the_content_it_had_before():
         for kind, tables in kinds.items():
             for name, rec in tables.items():
                 if kind == "t2":
-                    now = found[recipe_id]["t2"][t2_of[name]] if name in t2_of else found[recipe_id]["t1"].get(name, {})
+                    # a record of a figshare named T2 is under the id of the place itself
+                    held = found[recipe_id]["t2"]
+                    now = held[t2_of[name]] if name in t2_of else held[name] if name in held else found[recipe_id]["t1"].get(name, {})
                 else:
                     now = found[recipe_id][kind].get(name, {})
                 got = {"rows": now.get("rows"), "names": [c.split(":")[0] for c in now.get("columns", [])], "sha256": now.get("sha256")}
@@ -214,14 +191,14 @@ FG = PIPELINES / "figshare_integration" / "input_fields" / "fg_phenotypes_input_
 
 
 def test_the_enum_order_is_written_in_the_recipe():
-    field = yaml.safe_load(FG.read_text())["predicted_phenotype"]
+    field = yaml.safe_load(FG.read_text())["test_result"]
     assert field["type"] == "Enum"
     assert field["categories"] == ["S", "I", "R", "NI"]
 
 
 def test_the_enum_order_is_the_order_of_the_plot_legend_and_levels():
     plot, fig = _render("figshare_integration", "plot_a_phenotype_bar")
-    assert plot.data["predicted_phenotype"].cat.categories.tolist() == ["S", "I", "R", "NI"]
+    assert plot.data["test_result"].cat.categories.tolist() == ["S", "I", "R", "NI"]
     drawn = [t.get_text() for t in fig.findobj(matplotlib.text.Text) if t.get_text() in {"S", "I", "R", "NI"}]
     assert drawn == ["S", "I", "R", "NI"]
 
@@ -244,7 +221,7 @@ def test_a_value_outside_the_enum_list_is_refused_naming_column_and_value(tmp_pa
     with pytest.raises(Exception) as exc:  # noqa: PT011 - the type is the engine's; the text is what the user reads
         _render("figshare_integration", "plot_a_phenotype_bar", base=base)
     message = str(exc.value)
-    assert "The column 'predicted_phenotype' is declared as Enum with the values S, I, R" in message and "'NI'" in message
+    assert "The column 'test_result' is declared as Enum with the values S, I, R" in message and "'NI'" in message
     assert "Suggestion: add the value to `categories`" in exc.value.tip
 
 
@@ -252,7 +229,7 @@ def test_a_changed_enum_order_changes_the_drawn_order(tmp_path):
     """The test above is not vacuous: another written order gives another drawn order."""
     base = _figshare_copy_with_categories(["NI", "R", "I", "S"], tmp_path)
     plot, _ = _render("figshare_integration", "plot_a_phenotype_bar", base=base)
-    assert plot.data["predicted_phenotype"].cat.categories.tolist() == ["NI", "R", "I", "S"]
+    assert plot.data["test_result"].cat.categories.tolist() == ["NI", "R", "I", "S"]
 
 
 # -- (4) join keys: the same type on both sides -----------------------------------------------

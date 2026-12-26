@@ -58,9 +58,9 @@ def test_the_recipes_left_out_are_exactly_these():
     """A recipe that is left out is not compared with the old values any more, so no name comes in by itself."""
     copies = "app/tests/equality/recipes 1_test_data_ST22_dummy_"
     assert set(gate.LEFT_OUT) == {"testing/recipes cgmlst_hamming", "testing/recipes 1_test_data_ST22_dummy", "testing/recipes 3_test_no_joins",
-                                  copies + "dirty", copies + "dirty_no_null_text", copies + "emptied"}, (
+                                  "testing/recipes figshare_integration", copies + "dirty", copies + "dirty_no_null_text", copies + "emptied"}, (
         "LEFT_OUT of assets/scripts/golden_vs_s0.py changed. A name may be added only when the data of that recipe changed on purpose, by a decision "
-        "(item 529); write which data file changed beside it, then change this list.")
+        "(item 529), or when its tables were decided anew; write which data file or item beside it, then change this list.")
 
 
 def test_the_counts_of_the_named_places(found):
@@ -85,7 +85,7 @@ def test_the_counts_of_the_named_places(found):
             total[1] += tier == "tier3"
     raw = ConfigManager(str(ROOT / "testing" / "recipes" / "retest" / "retest_tier2.yaml")).raw_config
     total[0] += sum(1 for t, _, _ in named_place_index(raw).values() if t == "tier2")
-    assert total == [16, 11]     # demo: 12 T2 and 8 T3; cgmlst: 2 and 3; figshare: 1; retest_tier2: 1
+    assert total == [18, 11]     # demo: 12 T2 and 8 T3; cgmlst: 2 and 3; figshare: 3; retest_tier2: 1
     eq = [0, 0]
     for rid in ("1_test_data_ST22_dummy_dirty", "1_test_data_ST22_dummy_dirty_no_null_text", "1_test_data_ST22_dummy_emptied"):
         raw = ConfigManager(str(ROOT / "app" / "tests" / "equality" / "recipes" / f"{rid}.yaml")).raw_config
@@ -113,14 +113,14 @@ def test_a_removed_component_is_left_out_only_when_its_record_is_a_refusal():
 
 def test_a_dropped_plot_a_dropped_table_and_a_dropped_recipe_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
-    rec = broken["baseline"]["recipes"]["figshare_integration"]
-    del rec["plots"]["plot_a_phenotype_bar"]
-    del rec["reads"]["plot_b_genotype_bar"]
-    del rec["t1"]["figshare_triple_join"]
-    del broken["baseline"]["recipes"]["stress_test_master"]
+    rec = broken["baseline"]["recipes"]["stress_test_master"]
+    del rec["plots"]["stress_species_amr"]
+    del rec["reads"]["stress_species_amr"]
+    del rec["t1"]["Master_Collection"]
+    del broken["s0"]["sets"]["testing/recipes/retest"]["recipes"]["retest_tier2"]
     text = "\n".join(gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping))
-    assert "plot plot_a_phenotype_bar" in text and "table read by plot_b_genotype_bar" in text and "T1 of figshare_triple_join" in text
-    assert "stress_test_master: recipe of S0 not built" in text
+    assert "plot stress_species_amr" in text and "table read by stress_species_amr" in text and "T1 of Master_Collection" in text
+    assert "retest_tier2: recipe of S0 not built" in text
 
 
 def _recorded(old):
@@ -152,11 +152,13 @@ def test_every_picture_set_recipe_that_is_not_left_out_is_still_compared(old):
 
 def test_a_changed_table_and_a_changed_place_are_differences(old, mapping, found):
     broken = copy.deepcopy(found)
-    reads = broken["baseline"]["recipes"]["figshare_integration"]["reads"]
-    reads["plot_a_phenotype_bar"]["sha256"] = "0" * 64
-    reads["plot_b_genotype_bar"]["place"] = "T1"
+    broken["baseline"]["recipes"]["stress_test_master"]["reads"]["stress_species_amr"]["sha256"] = "0" * 64
     lines = gate.compare_sets(old["baseline"], old["from_s0_golden"], broken["baseline"], broken["s0"], mapping)
-    assert any("table read by plot_a_phenotype_bar" in line for line in lines) and any("place of plot_b_genotype_bar" in line for line in lines)
+    assert any("table read by stress_species_amr" in line for line in lines)
+    moved = copy.deepcopy(found)
+    moved["baseline"]["recipes"]["stress_test_master"]["reads"]["stress_species_amr"]["place"] = "T2"
+    lines = gate.compare_sets(old["baseline"], old["from_s0_golden"], moved["baseline"], moved["s0"], mapping)
+    assert any("place of stress_species_amr" in line for line in lines)
 
 
 def test_the_new_words_of_a_failed_table_excuse_only_the_words(old, mapping, found):
@@ -190,10 +192,9 @@ def test_a_changed_gallery_picture_and_a_dropped_example_are_differences(old, ma
 
 
 def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping, monkeypatch):
-    """Break one migrated step on purpose (the figshare named T2 gives one row only): the table the plots read changes, so the gate sees it."""
+    """Break the table a plot reads on purpose (it gives one row only): the gate sees it."""
     from app.modules.orchestrator import DataOrchestrator
     gb = gate._gb()
-    assert "gene_family_named:" in (ROOT / "testing" / "recipes" / "figshare_integration.yaml").read_text(encoding="utf-8")
     original = DataOrchestrator.materialize_plot_table
 
     def without_rows(self, *args, **kwargs):
@@ -201,14 +202,14 @@ def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping, 
 
     monkeypatch.setattr(DataOrchestrator, "materialize_plot_table", without_rows)
     monkeypatch.chdir(ROOT)
-    record = gb.build_recipe("figshare_integration", Path("testing/recipes"), True, True)
-    lines = gate.compare_recipe("testing/recipes", "figshare_integration", old["baseline"]["recipes"]["figshare_integration"], record, mapping)
+    record = gb.build_recipe("stress_test_master", Path("testing/recipes"), True, True)
+    lines = gate.compare_recipe("testing/recipes", "stress_test_master", old["baseline"]["recipes"]["stress_test_master"], record, mapping)
     assert any("table read by" in line for line in lines)
 
 
 def test_a_changed_plot_picture_and_a_dropped_plot_picture_are_differences(old):
     now = copy.deepcopy(old["from_s0b_pictures"])
-    now["sets"]["testing/recipes"]["recipes"]["figshare_integration"]["pictures"]["plot_a_phenotype_bar"]["rgba_sha256"] = "0" * 64
+    now["sets"]["testing/recipes"]["recipes"]["stress_test_master"]["pictures"]["stress_species_amr"]["rgba_sha256"] = "0" * 64
     del now["sets"]["testing/recipes/retest"]["recipes"]["retest_tier2"]["pictures"]["value_by_group"]
     lines = gate.compare_pictures(old["from_s0b_pictures"], now, {})
-    assert any("plot plot_a_phenotype_bar" in line for line in lines) and any("plot value_by_group" in line for line in lines) and len(lines) == 2
+    assert any("plot stress_species_amr" in line for line in lines) and any("plot value_by_group" in line for line in lines) and len(lines) == 2

@@ -63,7 +63,7 @@ def test_the_button_opens_the_guide_with_nothing_framed_and_undo_keeps_tab_and_l
     expect(body).to_contain_text(GUIDE_SUFFIX, timeout=30000)
     # the tab is below the map: the button brings it into view, else it looks as if nothing happened
     expect(body.locator(".spv-bp-note").first).to_be_in_viewport(timeout=10000)
-    expect(body.locator(".spv-guide-text")).to_be_visible()
+    expect(body.locator(".spv-guide-text").first).to_be_visible()
     expect(body.locator(".spv-guide-here")).to_have_count(0)
     _guide_entry(page).locator("button:has-text('Open')").click()
     expect(body.locator(".spv-guide-here")).to_have_count(1, timeout=30000)
@@ -88,7 +88,7 @@ def test_the_sentence_asked_for_is_forgotten_when_another_draft_is_opened(used_p
     _wait(page)
     page.get_by_role("tab", name="Guide").click()
     _wait(page)
-    expect(body.locator(".spv-guide-text")).to_be_visible(timeout=30000)
+    expect(body.locator(".spv-guide-text").first).to_be_visible(timeout=30000)
     expect(body).not_to_contain_text("no longer in the list")
 
 

@@ -1569,8 +1569,8 @@ select.spv-bp-typesel { padding-right: 22px; background-position: right 6px cent
 .spv-guide-text th, .spv-guide-text td { border: 1px solid #cbd5e1; padding: 3px 6px; text-align: left; vertical-align: top; }
 .spv-guide-text th { background: #f1f5f9; }
 .spv-guide-text pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; overflow: auto; }
-.spv-guide-outline > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; margin-top: 8px; }
-.spv-guide-outline > summary:focus-visible { outline: 2px solid #1a1a1a; }
+.spv-guide-details > summary, .spv-guide-outline > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; margin-top: 8px; }
+.spv-guide-details > summary:focus-visible, .spv-guide-outline > summary:focus-visible { outline: 2px solid #1a1a1a; }
 .spv-guide-places, .spv-guide-places ol { padding-left: 1.2rem; }
 .spv-guide-places > li { margin-bottom: 6px; }
 .spv-guide-place { font-weight: 600; }

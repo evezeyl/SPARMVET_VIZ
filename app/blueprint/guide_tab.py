@@ -6,7 +6,7 @@ The guide is read from the draft's folder each time the tab is drawn. The senten
 
 # @deps
 # provides: function:mount, function:draft_page, function:guide_tab_ui
-# consumes: app/blueprint/into_view.py, app/blueprint/used_lists.py (old_texts), app/blueprint/words.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py (reread_guide), app/shared/guide_page.py, libs/utils/src/utils/recipe_guide.py (find_guide, read_guide)
+# consumes: app/blueprint/into_view.py, app/blueprint/used_lists.py (old_texts), app/blueprint/words.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py (reread_guide), app/shared/guide_page.py, libs/utils/src/utils/recipe_guide.py (find_guide, read_guide, writer_advices, QUICK_FORM)
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_guide_tab.py, app/tests/test_blueprint_guide_tab_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (the tab Guide)
 # @end_deps
@@ -18,7 +18,8 @@ from shiny import reactive, render, ui
 from app.blueprint import into_view, used_lists, words
 from app.shared.guide_page import GuideView, guide_page_ui, read_page
 from blueprint_arch.draft_session import SessionRefused
-from utils.recipe_guide import FIRST_SENTENCE, HEADINGS, VERSION_LINE, find_guide, guide_name, read_guide, version_of
+from utils.recipe_guide import (DETAILS_HEADING, FIRST_SENTENCE, MORE_HEADING, QUICK_FORM, VERSION_LINE, find_guide, guide_name, read_guide, version_of,
+                                writer_advices)
 
 
 def draft_page(model) -> GuideView:
@@ -32,10 +33,10 @@ def draft_page(model) -> GuideView:
 def _writer_note(model) -> str:
     """What to write, and where, for a draft that has no guide."""
     session = model.session
-    headings = ", ".join(f'"{title}"' if expected else f'"{title}" (if you wish)' for title, expected in HEADINGS)
+    parts = ", ".join(f'the heading "{text}"' if heading else f'the warning "{text}"' for text, heading in QUICK_FORM)
     origin = session.guide_origin()
     what = words.GUIDE_WRITE.format(name=guide_name(session.recipe_id), version=VERSION_LINE, label=version_of(model.raw()) or "(the version of the recipe)",
-                                    first=FIRST_SENTENCE, headings=headings)
+                                    first=FIRST_SENTENCE, parts=parts, more=MORE_HEADING, details=DETAILS_HEADING)
     return f"{what} {words.GUIDE_PUT.format(file=origin) if origin else words.GUIDE_PUT_IMPORT}"
 
 
@@ -80,6 +81,7 @@ def guide_tab_ui(model, asked: str = "", *, button: str = "", said: str = ""):
         ui.div(said, class_="spv-bp-note spv-guide-said", role="status") if said else None,
         ui.div(words.GUIDE_AT.format(line=at.line, word=at.word), ui.div(at.sentence, class_="spv-bp-nodenote"), class_="spv-guide-note", role="status") if at else None,
         ui.div(words.GUIDE_AT_GONE, class_="spv-bp-note") if asked and at is None else None,
+        *[ui.div(words.GUIDE_ADVICE.format(advice=advice), class_="spv-guide-note spv-guide-advice", role="note") for advice in writer_advices(page.text) if page.text],
         ui.div(words.GUIDE_AS_HOME, class_="spv-bp-h"),
         guide_page_ui(page, mark=(at.line, at.word) if at else None, writer_note=_writer_note(model) if page.missing else "")), at is not None
 

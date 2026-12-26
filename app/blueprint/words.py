@@ -105,10 +105,12 @@ GUIDE_PROBLEM = "The guide was not read again. {problem}"
 GUIDE_KEPT = "The draft keeps its copy."
 # a draft without a guide (the one who writes the recipe is told what to write, not to ask an author)
 GUIDE_WRITE = ("This recipe has no guide yet. To write one, make a text file named {name}. Its first line is \"{version} {label}\", then comes the sentence \"{first}\", "
-               "then the headings (each after ##): {headings}.")
+               "then the quick guide, in this order (each heading after ##): {parts}. Only if necessary, add details: the heading \"{more}\" that says what they hold, "
+               "then the heading \"{details}\" with the details under it.")
 GUIDE_PUT = "Put it beside the recipe file, as {file}, then press \"Read the guide again\"."
 GUIDE_PUT_IMPORT = "Put it in the folder of the recipe file you import, and import the recipe. The name follows the recipe file."
 GUIDE_AS_HOME = "What a user of this recipe reads in HOME:"
+GUIDE_ADVICE = "Advice for the writer of the guide (nothing is refused): {advice}"
 GUIDE_AT = "Framed below: line {line} of the guide, which still says {word}."
 GUIDE_AT_GONE = "That sentence is no longer in the list, so nothing is framed."
 GUIDE_UNREAD = "The places and steps of the recipe cannot be listed, and its version not compared: the recipe does not read as it is now."

@@ -6,7 +6,7 @@ It is read only; nothing here writes a guide. Every sentence is PROVISIONAL.
 
 # @deps
 # provides: class:GuideView, class:NewerGuide, function:read_page, function:guide_page_ui, function:guide_text_html, constant:NO_GUIDE, constant:WHY_A_GUIDE
-# consumes: libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_is_number, version_notice, form_notices, outline_of), app/shared/safe_markdown.py
+# consumes: libs/utils/src/utils/recipe_guide.py (guide_name, guide_version, version_of, version_is_number, version_notice, form_notices, outline_of, layers), app/shared/safe_markdown.py
 # consumed_by: app/modules/recipe_guide_view.py, app/handlers/recipe_guide_handlers.py, app/blueprint/guide_tab.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/spaces/BLUEPRINT.md (the tab Guide)
 # @end_deps
@@ -105,6 +105,24 @@ def _step_lists(place) -> list:
     return out
 
 
+DETAILS_SUMMARY = "Details: more about the data, the steps and the figures"      # PROVISIONAL words
+
+
+def _text_ui(text: str, mark: Optional[Tuple[int, str]]):
+    """The author's text: the quick guide open, the details folded (items 692, 693); a guide with no layers as one text. The fold is opened when the framed line is in it."""
+    parts = recipe_guide.layers(text)
+    if not parts.details:
+        return ui.div(ui.HTML(guide_text_html(text, mark=mark)), class_="spv-guide-text")
+    inside = mark is not None and mark[0] >= parts.offset
+    return ui.TagList(
+        ui.div(ui.HTML(guide_text_html(parts.quick, mark=None if inside else mark)), class_="spv-guide-text"),
+        ui.tags.details(
+            ui.tags.summary(DETAILS_SUMMARY),
+            ui.div(ui.HTML(guide_text_html(parts.details, mark=(mark[0] - parts.offset, mark[1]) if inside else None)), class_="spv-guide-text"),
+            open=True if inside else None,
+            class_="spv-guide-details"))
+
+
 def _place_ui(place):
     reads = f"reads {', '.join(place.reads)}" if place.reads else ""
     return ui.tags.li(
@@ -135,7 +153,7 @@ def guide_page_ui(view: GuideView, *, mark: Optional[Tuple[int, str]] = None, wr
         *[ui.div(line, class_="spv-guide-note", role="note") for line in notices],
         ui.div(view.newer.note, class_="spv-guide-note", role="note") if view.newer else None,
         ui.div(missing_note, class_="spv-guide-note", role="note") if missing_note else None,
-        ui.div(ui.HTML(guide_text_html(view.text, mark=mark)), class_="spv-guide-text") if view.text else None,
+        _text_ui(view.text, mark) if view.text else None,
         ui.tags.details(
             ui.tags.summary("The places and steps, read from the recipe"),
             ui.tags.ul(*[_place_ui(place) for place in view.outline], class_="spv-guide-places"),

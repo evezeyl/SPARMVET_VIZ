@@ -1257,159 +1257,85 @@
    "plots": {
     "plot_a_phenotype_bar": {
      "columns": [
-      "sample_id:String",
       "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Categorical",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
-      "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "test_result:Categorical",
+      "tests:UInt32",
+      "antibiotic_n:String"
      ],
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+     "rows": 55,
+     "sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815"
     },
     "plot_b_genotype_bar": {
      "columns": [
-      "sample_id:String",
-      "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Categorical",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
       "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "hit:String",
+      "samples_of_host:UInt32",
+      "samples_with:UInt32",
+      "percent:Float64",
+      "shown:String"
      ],
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+     "rows": 211,
+     "sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1"
     },
     "plot_c_resistance_class": {
      "columns": [
-      "sample_id:String",
-      "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Categorical",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
       "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "hit:String",
+      "samples_of_host:UInt32",
+      "samples_with:UInt32",
+      "percent:Float64",
+      "shown:String"
      ],
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+     "rows": 108,
+     "sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52"
     }
    },
    "reads": {
     "plot_a_phenotype_bar": {
      "columns": [
-      "sample_id:String",
       "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
-      "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "test_result:Enum(categories=['S', 'I', 'R', 'NI'])",
+      "tests:UInt32",
+      "antibiotic_n:String"
      ],
      "place": "T2",
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c",
-     "table": "gene_family_named"
+     "rows": 55,
+     "sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815",
+     "table": "results_per_antibiotic"
     },
     "plot_b_genotype_bar": {
      "columns": [
-      "sample_id:String",
-      "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
       "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "hit:String",
+      "samples_of_host:UInt32",
+      "samples_with:UInt32",
+      "percent:Float64",
+      "shown:String"
      ],
      "place": "T2",
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c",
-     "table": "gene_family_named"
+     "rows": 211,
+     "sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1",
+     "table": "family_by_host"
     },
     "plot_c_resistance_class": {
      "columns": [
-      "sample_id:String",
-      "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
       "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "hit:String",
+      "samples_of_host:UInt32",
+      "samples_with:UInt32",
+      "percent:Float64",
+      "shown:String"
      ],
      "place": "T2",
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c",
-     "table": "gene_family_named"
+     "rows": 108,
+     "sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52",
+     "table": "class_by_host"
     }
    },
    "t1": {
-    "figshare_triple_join": {
+    "genes_by_sample": {
      "columns": [
       "sample_id:String",
-      "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-      "fg_phenotypes_not_in_original_data:Boolean",
       "gene:String",
       "gene_type:String",
       "gene_identifier:String",
@@ -1423,33 +1349,61 @@
       "animal_infection_site_uti:String",
       "metadata_schema_not_in_original_data:Boolean"
      ],
-     "rows": 203146,
-     "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     "rows": 10839,
+     "sha256": "103e8dda734644235fa31f86ff4e01e682421f6fda9a23ac405fd2adac03c7f8"
+    },
+    "tests_by_sample": {
+     "columns": [
+      "sample_id:String",
+      "mic_id:String",
+      "breakpoint:Categorical",
+      "test_result:Enum(categories=['S', 'I', 'R', 'NI'])",
+      "fg_phenotypes_not_in_original_data:Boolean",
+      "host_animal_species:String",
+      "host_animal_common:String",
+      "specimen_source_tissue:String",
+      "final_diagnosis:String",
+      "animal_infection_site_uti:String",
+      "metadata_schema_not_in_original_data:Boolean"
+     ],
+     "rows": 18437,
+     "sha256": "4a0c0e3a051f065e50709ca811ffc0959d85c838d6b35948553aa30c075c17aa"
     }
    },
    "t2": {
-    "gene_family_named": {
+    "class_by_host": {
      "columns": [
-      "sample_id:String",
-      "mic_id:String",
-      "breakpoint:Categorical",
-      "predicted_phenotype:Enum(categories=['S', 'I', 'R', 'NI'])",
-      "fg_phenotypes_not_in_original_data:Boolean",
-      "gene:String",
-      "gene_type:String",
-      "gene_identifier:String",
-      "gene_name_family:String",
-      "resistance_class:String",
-      "fg_genotypes_not_in_original_data:Boolean",
-      "host_animal_species:String",
       "host_animal_common:String",
-      "specimen_source_tissue:String",
-      "final_diagnosis:String",
-      "animal_infection_site_uti:String",
-      "metadata_schema_not_in_original_data:Boolean"
+      "hit:String",
+      "samples_of_host:UInt32",
+      "samples_with:UInt32",
+      "percent:Float64",
+      "shown:String"
      ],
-     "rows": 203146,
-     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
+     "rows": 108,
+     "sha256": "b7c80043c71740c8121c9b80d32f71fd76568b6e3c98e2c1a24f010f89cd7c52"
+    },
+    "family_by_host": {
+     "columns": [
+      "host_animal_common:String",
+      "hit:String",
+      "samples_of_host:UInt32",
+      "samples_with:UInt32",
+      "percent:Float64",
+      "shown:String"
+     ],
+     "rows": 211,
+     "sha256": "45878843a8989340a65dce14e646e23334627371e549996443f575cff19343e1"
+    },
+    "results_per_antibiotic": {
+     "columns": [
+      "mic_id:String",
+      "test_result:Enum(categories=['S', 'I', 'R', 'NI'])",
+      "tests:UInt32",
+      "antibiotic_n:String"
+     ],
+     "rows": 55,
+     "sha256": "bb7fc8d516f511663129a3c0174ea3f11c463b09fb1ef2b64d03f9b31516a815"
     }
    }
   },
