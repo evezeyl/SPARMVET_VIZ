@@ -84,6 +84,7 @@ class TemplateNotice:
     problems: tuple                  # why the template does not pass its gate or cannot be read; empty when it does
     other_guide: bool = False        # the recipe has another guide now than the session keeps (item 636)
     texts_changed: bool = False      # headings or sentences of recipe steps differ; they are no part of `parts` (item 649)
+    only_words: bool = False         # and nothing else is written differently (`words_only`)
 
     @property
     def can_start_new(self) -> bool:
@@ -95,6 +96,12 @@ def differing_parts(copy_raw: Mapping, template_raw: Mapping) -> list[tuple[str,
     """The top-level parts of the two flat recipes that are not equal, in the template's order and then those only the copy has: `[(key, words)]`. Reads nothing else."""
     keys = list(template_raw) + [k for k in copy_raw if k not in template_raw]
     return [(str(k), _PART_WORDS.get(str(k), str(k))) for k in keys if copy_raw.get(k) != template_raw.get(k)]
+
+
+def words_only(copy_raw: Mapping, template_raw: Mapping) -> bool:
+    """True when the two recipes without the headings and sentences of their steps are written the same: the same order in every mapping and list, and the same kind of every value (1, 1.0 and true
+    differ). `==` sees none of this, and the order of columns, of new columns or of plots changes what is shown; so only then may the notice say that no table and no figure changes."""
+    return repr(without_recipe_step_texts(copy_raw)) == repr(without_recipe_step_texts(template_raw))
 
 
 def _texts_differ(copy_raw: Mapping, template_raw: Mapping, *, same_without_texts: bool) -> bool:
@@ -144,7 +151,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
     problems: list[str] = []
     parts: list[tuple[str, str]] = []
     label = run.label
-    texts_changed = False
+    texts_changed = only_words = False
     try:
         fresh = rc.fresh_template(template_path, run.recipe_id)      # kept while no file of the template changed: HOME asks on every redraw
     except rc.CopyError as exc:
@@ -160,6 +167,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
         bare_copy, bare_template = without_recipe_step_texts(copy.raw), without_recipe_step_texts(template_raw)
         parts = differing_parts(bare_copy, bare_template)
         texts_changed = _texts_differ(copy.raw, template_raw, same_without_texts=not parts)
+        only_words = texts_changed and words_only(copy.raw, template_raw)
         try:
             problems = [str(p) for p in gate(str(template_path))]
         except Exception as exc:      # noqa: BLE001 - a check that raises refuses the template, as the gate does
@@ -175,7 +183,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
         return None
     return TemplateNotice(recipe_id=run.recipe_id, label=label, session_id=run.session_id, template_key=key, copy_content_sha256=run.content_sha256,
                           changed_on=changed_on(template_path), parts=tuple(parts), problems=tuple(problems), other_guide=rc.newer_guide(run, template_path) is not None,
-                          texts_changed=texts_changed)
+                          texts_changed=texts_changed, only_words=only_words)
 
 
 def pending(session_manager, orchestrator, recipe_id: str, gate: Callable[[str], Sequence[str]]) -> TemplateNotice | None:
@@ -201,10 +209,12 @@ def notice_lines(notice: TemplateNotice, *, sessions_offered: bool) -> list[str]
     if notice.parts:
         lines.append("Parts that differ: " + ", ".join(words for _key, words in notice.parts) + "."
                      + (" Headings or sentences of recipe steps changed too." if notice.texts_changed else ""))
-    elif notice.texts_changed:
+    elif notice.only_words:
         kept = "'Keep my copy' keeps the old words"
         lines.append("Only headings or sentences of recipe steps differ: no table and no figure changes. "
                      + (f"{kept}; a new session on the new template shows the new ones." if notice.can_start_new else f"{kept}."))
+    elif notice.texts_changed:
+        lines.append("Headings or sentences of recipe steps differ. The template is also written differently from the copy (an order or the kind of a value), so a table or a figure can differ.")
     elif notice.can_start_new:
         lines.append("No top-level part differs; the template is written differently from the copy.")
     if notice.problems:

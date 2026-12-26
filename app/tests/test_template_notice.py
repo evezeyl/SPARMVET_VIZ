@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from copy import deepcopy
 from dataclasses import replace
 import re
 import shutil
@@ -174,7 +175,7 @@ def test_the_notice_names_the_template_the_day_and_the_parts_that_differ(world):
 
 # -- headings and sentences of steps (item 579, item 649): words only are not said as a change of a table -----------------------
 
-def _head_step(path: Path, n: int, heading: str, sentence: str = "Why.") -> None:
+def _head_step(path: Path, n: int | str, heading: str, sentence: str = "Why.") -> None:
     """The table `Quality_metrics` keeps its first `n` rows, in a step with this heading and sentence."""
     text = path.read_text(encoding="utf-8")
     start = text.index(f"  {TABLE}:")
@@ -223,6 +224,50 @@ def test_when_no_heading_or_sentence_changed_the_notice_says_nothing_of_them(hea
     assert notice.parts and not notice.texts_changed
     assert "eading" not in " ".join(tn.notice_lines(notice, sessions_offered=True))
 
+
+# -- "only headings or sentences differ" is said only of recipes that are otherwise written the same (order and kind of value) ---
+
+_BARE = {"data_schemas": {"t": {"input_fields": {"a": "String", "b": "Int64"}, "tier1": {"steps": [{"action": "polars_head", "n": 1}, {"action": "polars_with_columns", "named_exprs": {"x": "1", "y": "2"}}]}}},
+         "analysis_groups": {"g": {"plots": {"p1": {}, "p2": {}}}}}
+
+
+def _swapped(mapping: dict) -> dict:
+    return dict(reversed(list(mapping.items())))
+
+
+def _changed(kind: str) -> dict:
+    raw = deepcopy(_BARE)
+    table, groups = raw["data_schemas"]["t"], raw["analysis_groups"]["g"]
+    steps = table["tier1"]["steps"]
+    if kind == "true":
+        steps[0]["n"] = True
+    elif kind == "float":
+        steps[0]["n"] = 1.0
+    elif kind == "input_fields":
+        table["input_fields"] = _swapped(table["input_fields"])
+    elif kind == "named_exprs":
+        steps[1]["named_exprs"] = _swapped(steps[1]["named_exprs"])
+    elif kind == "plots":
+        groups["plots"] = _swapped(groups["plots"])
+    steps[0]["ui_label"] = "A new heading"
+    return raw
+
+
+@pytest.mark.parametrize("kind", ["true", "float", "input_fields", "named_exprs", "plots"])
+def test_words_only_is_false_when_something_else_is_written_differently(kind):
+    assert not tn.words_only(_BARE, _changed(kind))
+
+
+def test_words_only_is_true_for_a_heading_alone():
+    assert tn.words_only(_BARE, _changed("nothing else"))
+
+
+def test_a_number_written_as_another_kind_with_a_new_heading_is_not_said_to_change_nothing(headed_world):
+    _head_step(headed_world.template, "3.0", "Keep a few")
+    notice = _notice(headed_world)
+    said = " ".join(tn.notice_lines(notice, sessions_offered=True))
+    assert notice.texts_changed and "no table and no figure changes" not in said, said
+    assert "so a table or a figure can differ" in said, said
 
 # -- Keep my copy ---------------------------------------------------------------------------------------------------------------
 
