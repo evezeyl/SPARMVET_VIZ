@@ -25,8 +25,13 @@ The test data of this recipe is invented and is not real samples.
 
 ## What each figure shows and does not show
 
-- **Isolates with missing alleles** and **Percent of alleles typed per isolate** count the isolates that are in at least one pair of the table.\n- In **Isolates with missing alleles**, the last place, "missing" (grey), holds the isolates with no count of missing alleles: it is not known how many are missing, which is not the same as none.\n\n## Why some colours are tied to a category\n\nThree figures give a class a fixed colour: the categories of missing alleles (green, light green, orange, red, and grey for "missing"), the percent typed (green, orange, red) and the pairs of the distance figure (red for a close pair, blue for the others). A colour is tied to a category only where it has a meaning: green reads as good, red as poor, grey as not known, and red in the distance figure draws the eye to close pairs. The classes are made by this recipe from limits on a number, so no new name can appear. If you change a limit or a name in the recipe, change its colour with it: a class that no rule names takes the colour of the last rule. Where a colour has no meaning, leave the choice to the plot.
+- **Isolates with missing alleles** and **Percent of alleles typed per isolate** count the isolates that are in at least one pair of the table.
+- In **Isolates with missing alleles**, the last place, "missing" (grey), holds the isolates with no count of missing alleles: it is not known how many are missing, which is not the same as none.
 - **Hamming distances** shows one point for each value of (missing alleles of the pair, hamming), sized by the number of pairs. Pairs share isolates, so they are not independent; no test is made. A pair with an isolate that lost many alleles shows a lower distance partly because fewer loci are compared.
+
+## Why some colours are tied to a category
+
+Three figures give a class a fixed colour: the categories of missing alleles (green, light green, orange, red, and grey for "missing"), the percent typed (green, orange, red) and the pairs of the distance figure (red for a close pair, blue for the others). A colour is tied to a category only where it has a meaning: green reads as good, red as poor, grey as not known, and red in the distance figure draws the eye to close pairs. The classes are made by this recipe from limits on a number, so no new name can appear. If you change a limit or a name in the recipe, change its colour with it: a class that no rule names takes the colour of the last rule. Where a colour has no meaning, leave the choice to the plot.
 
 ## Do not do
 

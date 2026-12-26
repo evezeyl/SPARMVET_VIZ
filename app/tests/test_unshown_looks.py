@@ -8,6 +8,7 @@
 import io
 
 import matplotlib
+import plotnine
 import polars as pl
 import pytest
 
@@ -98,3 +99,75 @@ def test_a_layer_that_does_not_take_the_mapping_of_the_plot_does_not_count():
     with pytest.raises(VisualizationError, match="no layer of this figure shows label"):
         draw(mapping, layers)
     assert len(checked(mapping, layers)) == 1
+
+
+POINTS = L("plotnine_geom_point")
+LINES = [L("plotnine_geom_hline", yintercept=1), L("plotnine_geom_vline", xintercept=2), L("plotnine_geom_abline", slope=1, intercept=0)]
+
+
+@pytest.mark.parametrize("line", LINES, ids=["hline", "vline", "abline"])
+def test_a_reference_line_does_not_take_the_mapping_in_the_check_as_in_the_drawing(line):
+    """plotnine gives these geoms `inherit_aes` false by itself: they show no column of the mapping of the plot."""
+    with pytest.raises(VisualizationError, match="no layer of this figure shows linetype"):
+        draw({"x": "x", "y": "v", "linetype": "g"}, [POINTS, line])
+    [problem] = checked({"x": "x", "y": "v", "linetype": "g"}, [POINTS, line])
+    assert "no layer of this figure shows linetype" in problem.message
+    draw({"x": "x", "y": "v"}, [line])
+    assert checked({"x": "x", "y": "v"}, [line]) == []
+
+
+def limits_of(column, values, **more):
+    """The draw and the check of bars with `values` written as the limits of x, the column of x of the type of the table."""
+    table = pl.DataFrame({"k": [2, 3, 4], "t": ["2", "3", "4"]})
+    layers = [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=values)]
+    recipe = {"info": {"ui_label": "T"}, "data_schemas": {"T": {"input_fields": {"k": {"type": "Int64"}, "t": {"type": "String"}}, "tier1": {"steps": []}}},
+              "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "T", "mapping": {"x": column}, "layers": layers}}}}}
+    found = [p for p in check_recipe(recipe, catalogs=checker_catalogs()).problems if p.code == "PS16"]
+    draw_checked(VizFactory().render(table, {"plots": {"p": {"mapping": {"x": column}, "layers": layers}}}, "p"), "p").savefig(io.BytesIO(), format="png")
+    return found, recipe
+
+
+@pytest.mark.parametrize("values", [[3, 2, 4], [2, 3, 4]], ids=["reordered", "in order"])
+def test_a_list_of_categories_for_a_column_of_numbers_is_refused_by_draw_and_check(values):
+    with pytest.raises(VisualizationError, match="'k' holds numbers.*Fix: [Mm]ake the column text"):
+        limits_of("k", values)
+    recipe = {"info": {"ui_label": "T"}, "data_schemas": {"T": {"input_fields": {"k": {"type": "Int64"}}, "tier1": {"steps": []}}},
+              "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "T", "mapping": {"x": "k"},
+                                                                        "layers": [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=values)]}}}}}
+    [problem] = [p for p in check_recipe(recipe, catalogs=checker_catalogs()).problems if p.code == "PS16"]
+    assert problem.severity == "E" and problem.path.endswith("mapping.x")
+
+
+def test_a_list_of_categories_for_text_and_a_reference_line_at_a_number_are_not_refused():
+    found, _ = limits_of("t", ["3", "2", "4"])
+    assert found == []
+    draw({"x": "g"}, [L("plotnine_geom_bar"), L("plotnine_scale_x_discrete", limits=["b", "a"]), L("plotnine_geom_vline", xintercept=1.5)])
+
+
+@pytest.mark.parametrize("mapping,layer", [({"x": "g", "width": "n"}, L("plotnine_geom_bar")),
+                                          ({"x": "g", "y": "v", "width": "v"}, L("plotnine_geom_boxplot")),
+                                          ({"x": "v", "width": "v"}, L("plotnine_geom_dotplot"))], ids=["counts", "boxplot", "dots along x"])
+def test_a_width_that_the_statistic_writes_over_is_refused_by_draw_and_check(mapping, layer):
+    with pytest.raises(VisualizationError, match="no layer of this figure shows width"):
+        draw(mapping, [layer])
+    assert [p for p in checked(mapping, [layer]) if "shows width" in p.message]
+
+
+@pytest.mark.parametrize("mapping,layer", [({"x": "g", "y": "v", "width": "v"}, L("plotnine_geom_violin")),
+                                          ({"x": "g", "y": "v", "width": "v"}, L("plotnine_geom_dotplot", binaxis="y"))], ids=["violin", "dots along y"])
+def test_a_width_that_is_used_is_not_refused(mapping, layer):
+    draw(mapping, [layer])
+    assert checked(mapping, [layer]) == []
+
+
+@pytest.mark.parametrize("layer,mapped", [("geom_bar", {"x": "g"}), ("geom_boxplot", {"x": "g", "y": "v"})], ids=["counts", "boxplot"])
+def test_plotnine_still_writes_over_a_mapped_width(layer, mapped):
+    """The reason of the rule, asked of plotnine itself: the marks are as wide with a width column as without it."""
+    frame = DF.to_pandas().assign(narrow=0.2)
+    edges = []
+    for extra in ({}, {"width": "narrow"}):
+        built = plotnine.ggplot(frame, plotnine.aes(**mapped, **extra)) + getattr(plotnine, layer)()
+        built._build()
+        data = built.layers[0].data
+        edges.append((list(data["xmin"]), list(data["xmax"])))
+    assert edges[0] == edges[1]
