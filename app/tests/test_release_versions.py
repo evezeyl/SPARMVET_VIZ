@@ -208,11 +208,12 @@ def _connect_tree(tmp_path: Path) -> Path:
     """A copy of what bundle_connect.sh needs, with a stand-in interpreter: no wheel is built and nothing is uploaded; the upload step keeps the VERSION.txt it saw."""
     tree = tmp_path / "app"
     (tree / "assets" / "scripts").mkdir(parents=True)
-    (tree / ".venv" / "bin").mkdir(parents=True)
     shutil.copy(ROOT / "assets" / "scripts" / "bundle_connect.sh", tree / "assets" / "scripts")
     shutil.copy(ROOT / "pyproject.toml", tree)
     (tree / "requirements-connect.txt").write_text("app\n", encoding="utf-8")
-    stub = tree / ".venv" / "bin" / "python"
+    script = (tree / "assets" / "scripts" / "bundle_connect.sh").read_text(encoding="utf-8")
+    stub = tree / re.search(r'^PYTHON="\./(.+)"$', script, re.M).group(1)      # the interpreter the script names, inside this copy
+    stub.parent.mkdir(parents=True)
     stub.write_text('#!/bin/sh\ncase "$*" in\n  *"pip wheel"*) touch pkgs/x.whl ;;\n  *app.src.main*) : ;;\n  *rsconnect*) cp VERSION.txt ../uploaded.txt ;;\n'
                     f'  *) PYTHONPATH="{ROOT / "assets" / "scripts"}" exec "{sys.executable}" "$@" ;;\nesac\n', encoding="utf-8")
     stub.chmod(0o755)

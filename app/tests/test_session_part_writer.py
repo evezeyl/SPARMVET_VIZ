@@ -329,14 +329,14 @@ def test_after_a_reshuffle_saved_as_the_handler_saves_it_the_export_is_made_and_
 
 
 def test_the_reshuffle_and_the_unpin_handlers_save_the_session():
-    """The wiring: both handlers call `_save_pins_of_session` after they set the pins (the browser walk of the Reshuffle runs with saving off, so this is checked here)."""
+    """The wiring: both handlers call `_pin_seed`, which writes the line of the log (item 577) and calls `_save_pins_of_session` (the browser walk of the Reshuffle runs with saving off, so this is checked here)."""
     import ast
     src = (Path(__file__).resolve().parents[1] / "handlers" / "home_theater.py").read_text()
     tree = ast.parse(src)
-    for name in ("_handle_reshuffle", "_handle_unpin"):
+    for name, called in (("_handle_reshuffle", "_pin_seed"), ("_handle_unpin", "_pin_seed"), ("_pin_seed", "_save_pins_of_session")):
         funcs = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name]
         assert funcs, name
-        assert any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_save_pins_of_session" for c in ast.walk(funcs[0])), name
+        assert any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == called for c in ast.walk(funcs[0])), (name, called)
 
 
 def _saves_on_disk(manager, sid):
