@@ -144,6 +144,15 @@ def test_what_is_never_read(tmp_path):
     assert findings(build(tmp_path, {name: bad for name in never})) == {}
 
 
+@pytest.mark.parametrize("name", ["tmp/a.md", "tmpAI/reports/a.md"])
+def test_a_tracked_scratch_file_is_found(tmp_path, name):
+    """These folders are never read, so only git says that a file of theirs is tracked."""
+    root = build(tmp_path, {name: "scratch\n"})
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    assert any(name in item for item in findings(root).get("file that should not be tracked", []))
+
+
 def test_exit_code_and_no_edit(tmp_path, capsys):
     root = build(tmp_path, {"CLAUDE.md": "Read `app/gone.py`.\n"})
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}

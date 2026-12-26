@@ -4,6 +4,7 @@
 # It never changes the branch or a file of the tree: on another branch, or with changes that are not
 # committed, it refuses and runs nothing. Only the reports under .claude/logs/audits/ are written: not in git,
 # one for each check, replaced at its next run, so that old results do not pile up and get read as today's.
+# A report not yet triaged is replaced too: the next run writes again every finding that is still there.
 
 set -euo pipefail
 

@@ -22,7 +22,7 @@ The rule is: **do it properly or do not do it at all.**
 
 - One authoritative way to do each thing — not two with one "for backwards compat".
 - Every deprecated item has a removal task. No orphaned deprecations.
-- Every removed item has a clear tombstone. No silent disappearances.
+- No silent disappearances: the commit that removes something says what replaces it. A tombstone notice (section 2c) is written as well only when what was removed can still be met in a recipe, a script or a setting that somebody has; replaced wording gets none.
 - A section number of a rule file is never reused or renumbered, because code, tests and the ledger name it.
 - A rule text that describes something that no longer exists is removed, or rewritten where part of it still applies, because an agent that follows a rule about removed code builds the wrong thing. Agents check this themselves against the code and bring the owner only what is ambiguous (D-1892).
 - Compatibility shims that have no removal plan are tech debt in disguise — name them and schedule them.

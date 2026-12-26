@@ -18,7 +18,7 @@ One page for the audit scripts. It replaces the triage protocol, the schedule pa
 
 The runner works only on the branch `dev` with nothing uncommitted (the reports do not count). Otherwise it refuses with one line and runs nothing; it never changes the branch. Reports go to `.claude/logs/audits/audit_<name>.md`.
 
-**A check keeps one report, on your computer.** Old reports piled up by the hundred and were read as the state of today. So the folder is not in git, and each run replaces the report of the same check. What must last goes into a task. What each check looks for: `.claude/skills/hygiene/SKILL.md`.
+**A check keeps one report, on your computer.** Old reports piled up by the hundred and were read as the state of today. So the folder is not in git, and each run replaces the report of the same check. What must last goes into a task. A script reads the tree as it is, so the next run writes again every finding that is still there, also one that nobody had triaged. A report of an agent review (section 5) is not rewritten by any run: triage it before the same review is asked again. What each check looks for: `.claude/skills/hygiene/SKILL.md`.
 
 One script alone, on any branch: `.venv/bin/python scripts/audit_<name>.py --project-root . --output <file>`. Which scripts need `PYTHONPATH` or another option: `--help` and `rules_toolchain.md`.
 
