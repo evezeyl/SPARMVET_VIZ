@@ -48,6 +48,15 @@ LEFT_OUT = {
 CHANGED_COMPONENTS_AFTER_S0 = {
     "modif_theme_void": "the app's computed axis text drew y tick labels over a written theme_void; what the recipe writes wins (plot_config_cascade.md 6.1)",
     "plotnine_theme_void": "as modif_theme_void",
+    "plotnine_geom_errorbar": "its example now maps columns the layer can show (the S0 picture was empty or cut); the ranges fill the axis",
+    "plotnine_geom_linerange": "as plotnine_geom_errorbar",
+    "plotnine_geom_ribbon": "as plotnine_geom_errorbar",
+    "plotnine_scale_linetype": "its example now maps columns the layer can show (the S0 picture was empty or cut); lines, not points",
+    "plotnine_scale_linetype_discrete": "as plotnine_scale_linetype",
+    "plotnine_scale_linetype_identity": "as plotnine_scale_linetype",
+    "plotnine_scale_linetype_manual": "as plotnine_scale_linetype",
+    "plotnine_scale_x_discrete": "its example now maps columns the layer can show (the S0 picture was empty or cut); the points at their categories",
+    "plotnine_scale_y_discrete": "as plotnine_scale_x_discrete",
 }
 # Components removed from the app after S0 (old name -> why). Only one whose record is a refusal is left out: a removed component that drew a
 # picture stays a difference.

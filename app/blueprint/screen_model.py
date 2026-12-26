@@ -381,7 +381,7 @@ class ScreenModel(FormParts):
         if verdict.refused:
             report = refused_report("HOME would refuse the recipe.")
         elif missing:
-            report = no_data_report([RunLine(f"Table {t}: {why}", self._key_of_table(t, 1)) for t, why in missing.items()])
+            report = no_data_report([RunLine(f"Table {t}: {why}", self._key_of_table(t, 1)) for t, why in missing.items()], test_lab_offered=self.settings.test_lab_offered)
         else:
             # the run is made also when HOME's data check finds a fault: the run names the table and the step, which the check's sentence does not
             report = report_of(self.preview_service.opening(progress), self._key_of_failure)

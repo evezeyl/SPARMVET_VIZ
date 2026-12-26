@@ -179,7 +179,7 @@ def browser_flow(url: str) -> int:
             open_group(page)
             from smoke_release_image import add_audit_step
             add_audit_step(page)
-            size = export_and_check_report(page)
+            size = export_and_check_report(page, in_container=True)
             check_nothing_external(page)
             return size
         finally:
