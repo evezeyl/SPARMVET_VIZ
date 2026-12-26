@@ -1,128 +1,86 @@
-"""The demo data generator writes one common set of sample ids, from a written seed (DATA-IDS-FIX-1, ledger D-0205).
-
-Her decision: "The same set of ids is used across all the datasets of the recipes, so there is a logical
-correspondence: the datasets reflect analyses on the same samples". The generator
-(`assets/scripts/generate_demo_data.py`) must therefore (a) give every table ids of ONE set, (b) give the MLST
-table one row per sample and scheme, (c) give the same files for the same seed, byte for byte.
+"""The demo data generator: the same seed writes the same bytes, another seed other files, and it writes only
+into the folder it is told (item 382).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_demo_data_generator.py -q
 """
-import importlib.util
-from pathlib import Path
+import hashlib
+import subprocess
+import sys
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "assets" / "scripts" / "generate_demo_data.py"
-_spec = importlib.util.spec_from_file_location("generate_demo_data", SCRIPT)
-gen = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gen)
+from app.tests.demo_data_files import (FILES, SCRIPT, SHIPPED, SHIPPED_FILES_REPLACED, by_sample, passes, read_tables,
+                                       run_generator)
+
+# SHA-256 of each file of the default seed: a change of the data is made on purpose, here.
+PINNED = {
+    "metadata": "efb9bdd0d2563f6b27093c991271331be724c1e237aaa93be21c93c17cf091e6",
+    "Summary": "c16eeb4bf69f2f2487cabeb359e4718e307a4ad9051b169a00d7f972c2d5c763",
+    "Quality_metrics": "6f8f56858a27efdef57286efbcf9e947e2cdd6529887d426ab50b4ad202ead43",
+    "FastP": "0e6083436402e5ca27990789be7f65dc4b170d5522900262d1db0724eaf1841a",
+    "Quast": "c0e1f17a4b80c0ce7831f7fb867ed9a0465f35d18d84697e97b8cfc36a273441",
+    "Bracken": "ccfe24b8a74fb3d1919b1e01b9325bc46371e216bd97cef30cd801574e99589c",
+    "ResFinder": "35867aac06e99380ee91139c1d160e7722ee34846b29d1d7dc5c39d6b685788c",
+    "PlasmidFinder": "85767b4d42abb5b187153c7d01add8b54dc84c1da0be86d13da7982e41759a14",
+    "MLST": "e13c035a1e4eefa0a371b867f5c7e1a1f1cf1866ef8738ed7084a9f468c639c3",
+    "VirulenceFinder": "5660d406e887b4f38d7f65d6e7b7df6c24df0a2fd237c711ca0ba72024050ad0",
+}
 
 
-def _run(out_dir, *extra):
-    return gen.main(["--out-dir", str(out_dir), *extra])
+def _bytes(folder):
+    return {name: (folder / filename).read_bytes() for name, filename in FILES.items()}
 
 
-def _read(out_dir, name):
-    return gen.read_tsv(Path(out_dir) / gen.OUTPUT_NAMES[name])
+@pytest.fixture(scope="module")
+def default_run(tmp_path_factory):
+    out = tmp_path_factory.mktemp("default")
+    result = run_generator(out)
+    assert result.returncode == 0, result.stderr
+    return out
 
 
-def _ids(out_dir, name):
-    header, rows = _read(out_dir, name)
-    column = header.index("sample_id")
-    return [r[column] for r in rows]
+def test_the_same_seed_writes_the_same_bytes(default_run, tmp_path):
+    assert run_generator(tmp_path).returncode == 0
+    assert _bytes(tmp_path) == _bytes(default_run)
 
 
-def test_the_same_seed_writes_the_same_files_byte_for_byte(tmp_path):
-    assert _run(tmp_path / "a", "--seed", "7") == 0
-    assert _run(tmp_path / "b", "--seed", "7") == 0
-    for filename in gen.OUTPUT_NAMES.values():
-        assert (tmp_path / "a" / filename).read_bytes() == (tmp_path / "b" / filename).read_bytes()
+def test_the_bytes_of_the_default_seed_are_pinned(default_run):
+    assert {name: hashlib.sha256(data).hexdigest() for name, data in _bytes(default_run).items()} == PINNED
 
 
-def test_another_seed_writes_other_files(tmp_path):
-    _run(tmp_path / "a", "--seed", "7")
-    _run(tmp_path / "b", "--seed", "8")
-    name = gen.OUTPUT_NAMES["metadata"]
-    assert (tmp_path / "a" / name).read_bytes() != (tmp_path / "b" / name).read_bytes()
+def test_only_the_ten_files_are_written(default_run):
+    assert sorted(p.name for p in default_run.iterdir()) == sorted(FILES.values())
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3, 20261117])
-def test_every_id_of_every_table_is_in_the_one_common_set(tmp_path, seed):
-    _run(tmp_path, "--seed", str(seed))
-    common = {i for i in _ids(tmp_path, "metadata") if i not in gen.NO_ID_MARKERS}
-    assert len(common) == 27
-    for name in ("mlst", "resfinder"):
-        assert set(_ids(tmp_path, name)) <= common, name
-    # the metadata has one row per sample of the set (no repeat)
-    meta_ids = [i for i in _ids(tmp_path, "metadata") if i not in gen.NO_ID_MARKERS]
-    assert len(meta_ids) == len(set(meta_ids))
+def test_another_seed_writes_other_files_with_the_same_designed_numbers(tmp_path, default_run):
+    assert run_generator(tmp_path, "--seed", "5").returncode == 0
+    assert all(_bytes(tmp_path)[name] != data for name, data in _bytes(default_run).items())
+    tables = read_tables(tmp_path)
+    samples = {r["sample_id"] for r in tables["metadata"]}
+    assert len(samples - set(by_sample(tables["ResFinder"]))) == 4
+    assert len([s for s, hits in by_sample(tables["ResFinder"]).items() if not any(passes(h) for h in hits)]) == 12
 
 
-def test_mlst_has_one_row_per_sample_and_scheme_and_resfinder_may_have_several(tmp_path):
-    _run(tmp_path, "--seed", "5")
-    header, rows = _read(tmp_path, "mlst")
-    keys = [(r[header.index("sample_id")], r[header.index("Scheme")]) for r in rows]
-    assert len(keys) == len(set(keys)) == 15
-    res_ids = _ids(tmp_path, "resfinder")
-    assert len(res_ids) > len(set(res_ids))
-
-
-def test_the_metadata_lines_without_an_id_are_kept_on_purpose_and_can_be_turned_off(tmp_path):
-    _run(tmp_path / "a", "--seed", "5")
-    no_id = [i for i in _ids(tmp_path / "a", "metadata") if i in gen.NO_ID_MARKERS]
-    assert sorted(no_id) == sorted(gen.NO_ID_MARKERS)
-    _run(tmp_path / "b", "--seed", "5", "--metadata-lines-without-id", "0")
-    assert not [i for i in _ids(tmp_path / "b", "metadata") if i in gen.NO_ID_MARKERS]
-    assert len(_ids(tmp_path / "b", "metadata")) == 27
-
-
-def test_the_smallest_set_still_works(tmp_path):
-    assert _run(tmp_path, "--n-samples", "1", "--metadata-lines-without-id", "0", "--mlst-share", "1") == 0
-    assert len(_ids(tmp_path, "metadata")) == 1
-    assert set(_ids(tmp_path, "mlst")) == set(_ids(tmp_path, "metadata"))
-
-
-def test_no_messy_value_in_the_id_or_scheme_column_and_none_when_asked(tmp_path):
-    _run(tmp_path, "--seed", "9", "--messy-fraction", "1")
-    header, rows = _read(tmp_path, "mlst")
-    assert {r[header.index("Scheme")] for r in rows} == {"ecoli_achtman_4"}
-    assert all(r[0].startswith("SYN_") for r in rows)
-    _run(tmp_path / "clean", "--seed", "9", "--messy-fraction", "0")
-    header, rows = _read(tmp_path / "clean", "mlst")
-    assert not any(v in gen.MESSY_VALUES for r in rows for v in r[2:3])
+def test_the_folder_must_be_named():
+    result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
+    assert result.returncode != 0 and "--out" in result.stderr
 
 
 def test_files_that_exist_are_not_replaced_without_overwrite(tmp_path):
-    _run(tmp_path, "--seed", "1")
-    before = (tmp_path / gen.OUTPUT_NAMES["metadata"]).read_bytes()
-    with pytest.raises(SystemExit):
-        _run(tmp_path, "--seed", "2")
-    assert (tmp_path / gen.OUTPUT_NAMES["metadata"]).read_bytes() == before
-    assert _run(tmp_path, "--seed", "2", "--overwrite") == 0
-    assert (tmp_path / gen.OUTPUT_NAMES["metadata"]).read_bytes() != before
-
-
-@pytest.mark.parametrize("bad", [["--messy-fraction", "2"], ["--n-samples", "0"], ["--mlst-share", "0"]])
-def test_bad_arguments_are_refused(tmp_path, bad):
-    with pytest.raises(SystemExit):
-        _run(tmp_path, *bad)
+    (tmp_path / FILES["MLST"]).write_text("kept\n")
+    result = run_generator(tmp_path)
+    assert result.returncode != 0 and "--overwrite" in result.stderr
+    assert (tmp_path / FILES["MLST"]).read_text() == "kept\n"
+    assert len(list(tmp_path.iterdir())) == 1
+    assert run_generator(tmp_path, "--overwrite").returncode == 0
+    assert (tmp_path / FILES["MLST"]).read_text() != "kept\n"
 
 
 def test_help_runs():
-    with pytest.raises(SystemExit) as stop:
-        gen.main(["--help"])
-    assert stop.value.code == 0
+    result = run_generator("unused", "--help")
+    assert result.returncode == 0 and "--seed" in result.stdout
 
 
-def test_the_check_names_a_foreign_id_and_a_repeated_sample_and_scheme():
-    """The check itself must be able to fail: break the tables once."""
-    tables = {
-        "metadata": (["sample_id", "Source"], [["SYN_1", "a"], ["", "b"]]),
-        "mlst": (["sample_id", "Scheme"], [["SYN_1", "s"], ["SYN_1", "s"], ["SYN_9", "s"]]),
-        "resfinder": (["sample_id", "Gene"], [["SYN_1", "x"], ["SYN_1", "y"]]),
-    }
-    problems = gen.check_one_set(tables, ["SYN_1"])
-    assert any("mlst" in p and "SYN_9" in p for p in problems)
-    assert any("repeated" in p and "SYN_1" in p for p in problems)
-    assert not any(p.startswith("metadata") or p.startswith("resfinder") for p in problems)
+@pytest.mark.skipif(not SHIPPED_FILES_REPLACED, reason="the shipped files are replaced in stage 2")
+def test_the_shipped_files_are_a_fresh_run_of_the_default_seed(default_run):
+    assert _bytes(SHIPPED) == _bytes(default_run)

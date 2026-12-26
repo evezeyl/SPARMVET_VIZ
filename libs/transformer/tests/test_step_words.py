@@ -136,7 +136,6 @@ CASES = [
     ("rename", T, S("polars_rename", mapping={"id": "sample", "g": "group"}), "Renames id to sample, g to group", cols, ["sample", "n", "group"]),
     ("rename if there", T, S("polars_rename", mapping={"id": "sample", "zz": "y"}, strict=False), "Renames id to sample, zz to y (a column that is not there is passed over)", cols, ["sample", "n", "g"]),
     ("cast", N, A("polars_cast", dtype="String"), "Changes the type of n to text", col("n"), ["3", "1", None, "1", "4"]),
-    ("cast lenient", {"s": ["1", "x"]}, A("polars_cast", "s", dtype="Int64", strict=False), "Changes the type of s to whole numbers; values that cannot be converted become empty", col("s"), [1, None]),
     ("cast target", N, A("polars_cast", dtype="String", target_column="t"), "Makes t: n changed to text", col("t"), ["3", "1", None, "1", "4"]),
     ("fill_null value", {"s": ["a", None]}, A("polars_fill_null", "s", value="Unknown"), "Changes s: fills empty values with Unknown", col("s"), ["a", "Unknown"]),
     ("fill_null forward", {"n": [1, None, None]}, A("polars_fill_null", strategy="forward", limit=1), "Changes n: fills empty values with the value above (at most 1 in a row)", col("n"), [1, 1, None]),

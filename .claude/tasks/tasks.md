@@ -157,6 +157,8 @@ Open:
   - `app/tests/test_id_warning_browser.py:80` clicks a header by its visibility.
   - The message of loess for evenly spaced x.
   - The count of a density counts rows, not weights.
+- [ ] **DEMO-GUIDE-REVIEW-642** `[sonnet/low]` (642): Eve reviews the demo guide (`testing/recipes/1_test_data_ST22_dummy_readme.md`), also its length, before the next deployment; an agent then makes the corrections she asks.
+- [ ] **CLAUDE-MD-ARCHIVE-LINE-644** `[haiku/low]` (644): look again at line 64 of `CLAUDE.md` (the line on superseded content and the archive) when the cleaning steps are done; the line is edited once the folder is gone from `dev`.
 
 
 ## Added 2026-12-25 (answers 483 to 526, ledger D-1900 to D-1941; and findings)

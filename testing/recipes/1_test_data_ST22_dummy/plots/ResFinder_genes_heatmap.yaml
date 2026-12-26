@@ -1,12 +1,12 @@
 ui_label: "AMR Heatmap"
-description: "Heatmap showing AMR gene presence across samples."
+description: "Which antimicrobial resistance genes ResFinder reports in each sample (identity above 90, overlap above 80), coloured by the predicted drug. Disinfectant and stress-tolerance genes are not here: they have their own heatmap."
 taxonomy: {"family": "Correlation", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Intermediate"}
 from: hits_no_hit_labelled
 layers:
 - name: plotnine_geom_tile
   params:
-    color: white
-    size: 0.1
+    color: '#b0b0b0'
+    size: 0.3
 - name: modif_element_text
   params:
     target: axis_text_x
@@ -20,9 +20,52 @@ layers:
     size: 4
 - name: modif_theme_minimal
   params: {}
+# The grid lines of the panel are off and every cell of a gene, also a white one, is framed by the border of its tile. The grey column has grey cells only.
+- name: modif_element_blank
+  params:
+    target: panel_grid
+# The column "no AMR gene" is not a gene: a panel of its own, right of the genes; the panel headings are hidden.
+# The room at the ends of each panel is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
+- name: plotnine_scale_x_discrete
+  params:
+    expand: [0, 0.6]
+- name: modif_facet_grid
+  params:
+    cols: [no_hit_column]
+    scales: free_x
+    space: free_x
+- name: step_theme_custom
+  params:
+    # The title and the caption start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    plot_title_position: plot
+    plot_caption_position: plot
+    plot_caption:
+      name: element_text
+      params: {linespacing: 1.7, ha: left}
+    # Small legend keys, so that the legend of the drugs does not reach the title at the export size.
+    legend_key_size: 11
+    legend_text:
+      name: element_text
+      params: {size: 8}
+    strip_text_x:
+      name: element_blank
+    strip_background:
+      name: element_blank
+# The colours follow the order of the table's categories: "no reported result" (white), "no AMR gene reported" (grey), then the drugs from Z to A;
+# the legend is shown in reverse, so it reads the drugs from A to Z, then "no AMR gene reported", then "no reported result".
+# Data with more than 14 drugs needs more colours here (plotnine refuses the figure otherwise).
+- name: modif_guide_legend
+  params:
+    mapping: fill
+    reverse: true
+- name: plotnine_scale_fill_manual
+  params:
+    values: ['#FFFFFF', '#BBBBBB', '#E69F00', '#56B4E9', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#000000', '#882255', '#117733', '#88CCEE', '#AA4499', '#999933', '#661100', '#888888']
 - name: plotnine_labs
   params:
-    title: AMR Genes Presence by Category
+    title: Antimicrobial resistance genes in each sample, coloured by predicted drug
+    fill: Predicted drug
+    caption: "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample."
 mapping:
   x: gene
   y: sample_id

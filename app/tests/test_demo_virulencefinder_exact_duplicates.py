@@ -2,6 +2,7 @@
 
 Eve (D-0751): exact duplicates are removed from the data file the recipe reads, not by a recipe step. The file had 1315 lines of which 331
 were exact repeats; the 984 different lines were kept in their order. The recipe tier 1 of VirulenceFinder has no step that removes them.
+Since 2026-12-24 the file holds invented data (items 457 to 461): 930 lines, all different. The rule of D-0751 is the same.
 """
 from pathlib import Path
 
@@ -21,12 +22,12 @@ def _lines():
 
 def test_the_data_file_has_no_exact_duplicate_line():
     lines = _lines()
-    assert len(lines) == len(set(lines)) == 984
+    assert len(lines) == len(set(lines)) == 930
 
 
 def test_no_exact_duplicate_row_over_all_columns_as_read():
     df = pl.read_csv(DATA, separator="\t", infer_schema_length=0)
-    assert df.height == 984
+    assert df.height == 930
     assert df.is_duplicated().sum() == 0
 
 

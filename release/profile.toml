@@ -65,6 +65,10 @@ dest = "recipes/figshare_integration"
 src = "testing/recipes/cgmlst_hamming.yaml"
 dest = "recipes/cgmlst_hamming.yaml"
 
+[[copy]]
+src = "testing/recipes/cgmlst_hamming_readme.md"
+dest = "recipes/cgmlst_hamming_readme.md"
+
 # The example data those recipes list (public: made for the tests of the project).
 [[copy]]
 src = "testing/data/1_test_data_ST22_dummy"

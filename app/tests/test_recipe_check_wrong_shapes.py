@@ -92,7 +92,7 @@ def test_a_step_whose_action_is_not_text_is_ST01_also_without_catalogs_and_in_ti
         result = check_recipe(broken(raw, schema, ["polars_filter"]), "build", catalogs=catalog)
         assert "ST01" in result.codes() and not result.ok
     mutated = copy.deepcopy(raw)
-    first_named_t2 = next(iter(mutated["data_schemas"]["ResFinder"]["tier2"].values()))
+    first_named_t2 = next(iter(mutated["joins"]["ResFinder_with_metadata"]["tier2"].values()))
     first_named_t2["steps"] = [{"action": {"a": 1}}]
     assert "ST01" in check(mutated, catalogs).codes()
     result = check(broken(raw, JOIN_STEP + ("action",), ["polars_join"]), catalogs, True)
@@ -139,11 +139,11 @@ def put_step(raw, place, step):
     elif place == "join_tier1":
         out["joins"]["ResFinder_with_metadata"]["tier1"]["steps"].insert(0, step)
     elif place == "tier2":
-        next(iter(out["data_schemas"]["ResFinder"]["tier2"].values()))["steps"].insert(0, step)      # the first named T2 of the table
+        next(iter(out["joins"]["ResFinder_with_metadata"]["tier2"].values()))["steps"].insert(0, step)      # the first named T2 of the table
     elif place == "metadata_tier1":
         out["metadata_schema"]["tier1"]["steps"].insert(0, step)
     else:
-        next(iter(out["data_schemas"]["ResFinder"]["tier3"].values()))["steps"].insert(0, step)      # the first named T3 of the table (a plot holds no steps, D-1426)
+        next(iter(out["joins"]["ResFinder_with_metadata"]["tier3"].values()))["steps"].insert(0, step)      # the first named T3 of the table (a plot holds no steps, D-1426)
     return out
 
 

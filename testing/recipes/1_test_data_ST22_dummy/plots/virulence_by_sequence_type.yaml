@@ -1,27 +1,31 @@
 ui_label: "Virulence genes by sequence type"
-description: "For each sequence type (ST), the share of its samples that carry each virulence gene: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. No tile = the gene was not found in any sample of that ST. \"None of the 11 preselected genes\" is not a gene: no listed gene was found, or the sample has no VirulenceFinder result."
+description: "For each sequence type (ST), the share of its samples with each virulence gene reported: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. An empty cell = no reported result for the gene in that ST. \"None of the 11 preselected genes reported\" is not a gene: the sample has no reported result for a listed gene."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
-from: gene_share_by_st
+from: gene_share_grid
 mapping:
-  x: Selected_Virulence_Genes
+  x: gene_axis_text
   y: sequence_type_label
   fill: share_of_samples_pct
   label: tile_count_label
 layers:
 - name: plotnine_geom_tile
   params:
-    color: white
-    size: 0.1
+    color: '#b0b0b0'
+    size: 0.3
+# A cell with no reported result has an empty number on purpose (the tile layer draws the empty cell).
+# na_rm says so: no line under the figure counts these cells as rows that are not drawn.
 - name: plotnine_geom_text
   params:
     color: white
     size: 7
+    na_rm: true
 - name: plotnine_scale_fill_gradient
   params:
     low: '#4292c6'
     high: '#08306b'
     limits: [0, 100]
     name: '% of the samples of the ST'
+    na_value: white
 - name: modif_element_text
   params:
     target: axis_text_x
@@ -33,19 +37,27 @@ layers:
     cols: [after_the_genes]
     scales: free_x
     space: free_x
+# The grid lines of the panel are off and every cell, also an empty one, is framed by the border of its tile.
+- name: modif_element_blank
+  params:
+    target: panel_grid
 - name: step_theme_custom
   params:
+    plot_subtitle:
+      name: element_text
+      params: {linespacing: 1.7}
     strip_text_x:
       name: element_blank
     strip_background:
       name: element_blank
-# The long name is written on several lines so that it leaves room for the rows; the data keeps the name on one line.
+# The long name is written on several lines (the column gene_axis_text of the table) so that it leaves room for the rows.
 - name: plotnine_scale_x_discrete
   params:
-    labels: {"None of the 11 preselected genes": "None of the 11\npreselected\ngenes"}
+    # expand is written out: without it plotnine cuts off the right side of the frame in a panel of one column.
+    expand: [0, 0.6]
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type
-    subtitle: "Colour: share of the samples of the ST that carry the gene.\nNumber: how many samples. n = samples of the ST.\nNo tile: the gene was not found in that ST.\n\"None of the 11 preselected genes\" is not a gene: no listed gene\nwas found, or the sample has no VirulenceFinder result."
+    subtitle: "Colour: share of the samples of the ST with the gene reported.\nNumber: how many samples. n = samples of the ST.\nEmpty cell: no reported result for the gene in that ST.\n\"None of the 11 preselected genes reported\" is not a gene:\nthe sample has no reported result for a listed gene."
     x: Virulence gene
     y: Sequence type

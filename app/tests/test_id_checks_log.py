@@ -61,9 +61,10 @@ def test_the_log_is_written_in_a_folder_of_the_user_folder_with_the_numbers_and_
 def test_the_findings_are_in_plain_words_and_nothing_is_a_refusal(tmp_path):
     run, _, _ = demo_run(tmp_path)
     assert run.error is None and run.report.check3_ok
-    # two findings for ResFinder (4 ids of the metadata missing; the 4 added lines) and two for PlasmidFinder (1 id; the 1 added line, added to the demo recipe on 2026-11-29)
-    assert len(run.lines) == 4 and [("ResFinder" in line, "PlasmidFinder" in line) for line in run.lines] == [(True, False)] * 2 + [(False, True)] * 2
-    assert run.log_warning is None and "ResFinder" in run.log_text and "PlasmidFinder" in run.log_text
+    # two findings (the ids of the metadata that are missing; the added lines) for each of the three tables of the demo that lack ids, in the order of the recipe:
+    # ResFinder (4 ids), PlasmidFinder (1), VirulenceFinder (1)
+    assert [line.split(":")[0] for line in run.lines] == ["In ResFinder"] * 2 + ["In PlasmidFinder"] * 2 + ["In VirulenceFinder"] * 2
+    assert run.log_warning is None and all(table in run.log_text for table in ("ResFinder", "PlasmidFinder", "VirulenceFinder"))
 
 
 def test_opening_the_same_recipe_on_the_same_data_again_writes_nothing_new(tmp_path):

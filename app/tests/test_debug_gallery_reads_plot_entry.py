@@ -46,7 +46,7 @@ ALL_PLOTS_RECIPE = PROJECT_ROOT / "testing/recipes/1_test_data_ST22_dummy.yaml"
 
 @pytest.mark.skipif(not ALL_PLOTS_RECIPE.exists(), reason="shipped ST22 demo recipe not present")
 def test_gallery_renders_every_plot_including_those_on_source_tables(tmp_path):
-    """The 20 plots of the 1_ recipe: 16 read joins, 4 read a source table directly (ResFinder, QA_year_types, QA_aggregated_no_key). Plots with their own tier3 steps (the
+    """The 22 plots of the 1_ recipe (item 460 adds resistance genes by sequence type, item 518 the disinfectant genes): 18 read joins, 4 read a source table directly (ResFinder, QA_year_types, QA_aggregated_no_key). Plots with their own tier3 steps (the
     amr_heatmap and the three plots that count samples) are drawn from the table with those steps applied."""
     tmp_root = tmp_path / "assembled"
     out_root = tmp_path / "plots"
@@ -57,4 +57,4 @@ def test_gallery_renders_every_plot_including_those_on_source_tables(tmp_path):
     found = SUMMARY.search(gallery.stdout)
     assert found, gallery.stdout
     rendered, total, failed = map(int, found.groups())
-    assert total == 20 and rendered == 20 and failed == 0, gallery.stdout
+    assert total == 22 and rendered == 22 and failed == 0, gallery.stdout

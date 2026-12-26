@@ -73,7 +73,7 @@ def test_demo_resfinder_number_through_the_real_places(tmp_path):
     audited = PlaceAudit(orch, tmp_path / "a1", tmp_path / "a2").place_lazy(rid, "T1:ResFinder", [node])
     got = sample_counts(original, audited, entity_id_columns(raw))
     table = original.collect()
-    assert plain_samples(table) == (got.before, got.after) == (42, 23)
+    assert plain_samples(table) == (got.before, got.after) == (42, 24)     # 24: counted from the hits file with the csv module (identity below 99)
     data = Path(__file__).resolve().parents[2] / "testing" / "data" / "1_test_data_ST22_dummy"      # the 42 are the ids of the two raw files together (38 in the hits file, 4 only in the metadata: completion lines)
     ids = set(pl.read_csv(data / "test_data_ResFinder_20260307_105756.tsv", separator="\t", infer_schema_length=0)["sample_id"])
     ids |= set(pl.read_csv(data / "test_metadata_20260307_105756.tsv", separator="\t", infer_schema_length=0)["sample_id"])

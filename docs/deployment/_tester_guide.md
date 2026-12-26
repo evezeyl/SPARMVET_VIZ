@@ -84,6 +84,7 @@ sparmvet/
     figshare_integration.data.yaml
     figshare_integration/
     cgmlst_hamming.yaml
+    cgmlst_hamming_readme.md     # its guide
   example_data/                  # the demo data; the .data.yaml file of a recipe says which files
   my_data/                       # YOUR data (user_data): you may back it up
     SPARMVET-VIZ_APP/            # made by the app at the first start

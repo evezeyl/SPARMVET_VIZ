@@ -85,7 +85,7 @@ def test_the_export_draws_the_plot_entries_with_their_content():
     from app.handlers.export_handlers import export_plot_entries
     raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").config.raw_config
     entries = export_plot_entries(raw)
-    assert len(entries) == 20 and len({p for p, _ in entries}) == 20   # 17 until RECIPES-CONSOLIDATE-ST22 (2026-11-29)
+    assert len(entries) == 22 and len({p for p, _ in entries}) == 22   # 2026-12-24: resistance genes by sequence type (item 460), disinfectant genes (item 518)
     for p_id, entry in entries:
         assert "spec" not in entry and entry["from"] and entry["layers"] and entry["ui_label"], p_id
 

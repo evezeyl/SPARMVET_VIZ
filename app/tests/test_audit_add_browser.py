@@ -108,9 +108,9 @@ def test_add_after_the_mark_and_the_reason_writes_the_step_and_it_equals_a_fresh
     assert trial_files(), "the trial's tables are in the trial's own folder until the step is added"
     sessions_before = session_file_count()
     page.locator(ADD).click()
-    wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(f"{ADD_NOTICE}", timeout=30_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text(f"{ADD_NOTICE}", timeout=60_000)      # read before the quiet page: the line stays 8 s
     expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 1 place", timeout=30_000)
+    wait_shiny(page, 60_000)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     assert trial_files() == [], "the trial's folder is empty after Add"
     expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder", timeout=20_000)
@@ -162,9 +162,10 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     reason_box(page).press("Tab")
     expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
     page.locator(ADD).first.click()                                                     # ONE place
-    wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=30_000)
+    # the line stays some seconds and the page can compute longer than that: it is read BEFORE waiting for the quiet page (as in `browser_view.add_to_pipeline`)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=90_000)
     expect(page.locator("#shiny-notification-panel")).to_contain_text("recomputed on the new state", timeout=30_000)
+    wait_shiny(page, 60_000)
     expect(entry).to_contain_text("written at 1 of 2 places")
     expect(page.locator(ADD), "the other place is still pending").to_have_count(1, timeout=15_000)
     assert reason_box(page).count() == 0 and REASON in entry.inner_text(), "the reason is locked: the same at every place"
@@ -209,9 +210,10 @@ def test_a_double_click_adds_the_step_once(ready: Page, tables):
     expect(page.locator(ADD)).to_be_enabled(timeout=15_000)
     sessions_before = session_file_count()
     page.locator(ADD).dblclick()
-    wait_shiny(page, 60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=30_000)
+    # the line stays 8 s and the page can compute longer than that after an add: it is read before waiting for the quiet page (as in the demo walk)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text(ADD_NOTICE, timeout=60_000)
     assert notices(page).count(ADD_NOTICE) == 1
+    wait_shiny(page, 60_000)
     expect(page.locator("[id^='t3_delete_']")).to_have_count(1, timeout=15_000)
     wait_preview_rows(page, tables["kept_resfinder"], timeout=60_000)
     if GHOST:
@@ -293,7 +295,7 @@ def test_a_box_the_user_opened_in_the_right_panel_stays_open_when_the_panel_is_d
     places of the path (`audit_tiers.tier_value`). MUTATION F1 (the folds are forgotten at each draw) fails here."""
     page = ready
     enter_audit(page)
-    first, new = "T1:ResFinder", HEATMAP_PLACE                      # the path of the named T2 is T1:ResFinder and T2:hits_by_gene_count; the named T3 the plot reads adds T3:hits_no_hit_labelled
+    first, new = "T1:ResFinder_genes", HEATMAP_PLACE                      # the path of the named T2 is T1:ResFinder_genes and T2:hits_by_gene_count; the named T3 the plot reads adds T3:hits_no_hit_labelled
     box = lambda place: page.locator(f"#audit_tier_boxes > details[data-fold='{tier_value(place)}']")          # noqa: E731
     for want in (True, False):
         show_place(page, "T2:hits_by_gene_count", keep_chosen=False)
