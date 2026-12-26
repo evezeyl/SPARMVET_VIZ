@@ -66,7 +66,7 @@ CAUSE_RECIPE, CAUSE_LIMIT, CAUSE_OTHER = "recipe", "limit", "other"
 
 @dataclass(frozen=True)
 class PlanFailure:
-    """The engine could not give the plan here. `sentence` is the engine's own sentence, carried as data and never reworded;
+    """The engine could not give the plan here. `sentence` is the engine's own sentence, carried as data and never reworded (only a count of failing values is left out);
     `node` and `step` name where the engine failed first (None when the caller does not know)."""
     sentence: str
     node: Optional[str] = None

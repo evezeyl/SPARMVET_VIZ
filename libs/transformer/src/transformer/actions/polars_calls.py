@@ -31,7 +31,7 @@ from transformer import step_rows
 from transformer.actions.base import ACTION_SCHEMAS, register_action
 from utils.errors import TransformationError
 from utils.fix_text import split_fix
-from utils.formula_check import YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
 from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
 from utils.polars_types import text_dtype_names
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
@@ -475,6 +475,8 @@ def _expr(action, path, description, example, rules=None):
             kwargs["dtype"] = _dtype(kwargs["dtype"])
         columns = spec["columns"]
         if action == "polars_cast":
+            if "strict" in spec and spec["strict"] is not True:
+                raise TransformationError(f"step polars_cast: strict is not true: {LOOSE_CHANGE_WHAT}", tip=f"Suggestion: {LOOSE_CHANGE_FIX}")
             if spec.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(columns)
                 raise TransformationError(f"step polars_cast: {what}", tip=f"Suggestion: {fix}")
@@ -494,8 +496,8 @@ def _expr(action, path, description, example, rules=None):
     return _define(action, EXPR, tuple(path), run, description, example, rules)
 
 
-_expr("polars_cast", ["Expr", "cast"], "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).",
-      "- action: polars_cast\n  columns: [year]\n  dtype: Int64\n  strict: true")
+_expr("polars_cast", ["Expr", "cast"], "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). A value that cannot be converted stops the step: `strict: false` is refused.",
+      "- action: polars_cast\n  columns: [year]\n  dtype: Int64")
 _expr("polars_fill_null", ["Expr", "fill_null"], "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both.",
       "- action: polars_fill_null\n  columns: [country]\n  value: Unknown", rules=[{"one_of": ["value", "strategy"]}])
 _expr("polars_fill_nan", ["Expr", "fill_nan"], "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan).",

@@ -38,7 +38,7 @@ def test_a_written_format_and_a_cast_of_a_date_or_a_number_are_allowed(text):
 
 
 @pytest.mark.parametrize("text", [
-    "pl.col('s').cast(pl.Date)", "pl.col('c').cast(pl.Date)", "pl.col('s').str.strip_chars().cast(pl.Datetime, strict=False)",
+    "pl.col('s').cast(pl.Date)", "pl.col('c').cast(pl.Date)", "pl.col('s').str.strip_chars().cast(pl.Datetime)",
     "pl.col('s', 'd').cast(pl.Date)", "pl.col('l').cast(pl.List(pl.Date))", "pl.col('l').list.eval(pl.element().cast(pl.Date))",
 ])
 def test_the_run_refuses_a_cast_of_text_that_the_text_alone_cannot_tell(text):
@@ -97,7 +97,7 @@ def test_a_written_format_is_read_as_written():
 @pytest.mark.parametrize("pattern", ["^s$", "^[sc]$", "*"])
 def test_a_column_pattern_is_resolved_before_the_rule_is_applied(pattern):
     with pytest.raises(TransformationError, match="does not guess"):
-        run("polars_cast", {"columns": [pattern], "dtype": "Date", "strict": False}).collect()
+        run("polars_cast", {"columns": [pattern], "dtype": "Date"}).collect()
 
 
 def test_a_column_pattern_cannot_cut_decimals_either():
@@ -154,7 +154,7 @@ def make(formula, *values):
     ("pl.col('s').str.to_datetime('%d/%m/%Y %H:%M')", "03/04/24 10:00"),
     ("pl.col('s').str.strptime(pl.Date, '%Y-%m-%d')", "24-04-03"),
     ("pl.col('s').str.to_date('%d/%m/%Y').dt.year()", "03/04/24"),
-    ("pl.when(pl.col('s') == 'x').then(None).otherwise(pl.col('s').str.to_date('%F', strict=False))", "24-04-03"),
+    ("pl.when(pl.col('s') == 'x').then(None).otherwise(pl.col('s').str.to_date('%F'))", "24-04-03"),
 ])
 def test_a_year_not_written_with_four_digits_is_refused_at_the_run(formula, value):
     with pytest.raises(TransformationError, match="the year is not written with four digits") as told:
@@ -164,7 +164,9 @@ def test_a_year_not_written_with_four_digits_is_refused_at_the_run(formula, valu
 
 def test_a_year_written_with_four_digits_and_a_two_digit_branch_that_gives_the_value_are_read():
     assert make("pl.col('s').str.to_date('%d/%m/%Y')", "03/04/2024", "03/04/0024").collect()["made"].to_list() == [datetime.date(2024, 4, 3), datetime.date(24, 4, 3)]
-    mixed = "pl.coalesce(pl.col('s').str.to_date('%d/%m/%y', strict=False), pl.col('s').str.to_date('%d/%m/%Y', strict=False))"
+    # each reading gets only the rows written its way: a change of type may not go on past a text it cannot read (FOR_EVE item 558)
+    mixed = ("pl.coalesce(pl.when(pl.col('s').str.len_chars() == 8).then(pl.col('s')).str.to_date('%d/%m/%y'), "
+             "pl.when(pl.col('s').str.len_chars() == 10).then(pl.col('s')).str.to_date('%d/%m/%Y'))")
     assert make(mixed, "03/04/24", "03/04/2024").collect()["made"].to_list() == [datetime.date(2024, 4, 3)] * 2
 
 
@@ -207,7 +209,7 @@ def test_the_refusal_names_the_value_when_the_first_column_is_empty():
 @pytest.mark.parametrize("first", ["", "  "])
 def test_the_refusal_does_not_name_the_empty_text_of_another_column(first):
     table = pl.DataFrame({"p": [first], "q": ["01-01-24"]}).lazy()
-    formula = "pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y', strict=False), pl.col('q').str.to_date('%d-%m-%Y', strict=False))"
+    formula = "pl.coalesce(pl.when(pl.col('p').str.strip_chars() != '').then(pl.col('p')).str.to_date('%d-%m-%Y'), pl.col('q').str.to_date('%d-%m-%Y'))"
     with pytest.raises(TransformationError, match="read as the year 24") as told:
         run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
     assert "'01-01-24' (read as the year 24)" in str(told.value) and repr(first) not in str(told.value)
@@ -215,7 +217,7 @@ def test_the_refusal_does_not_name_the_empty_text_of_another_column(first):
 
 def test_the_refusal_quotes_the_text_that_was_read_wrong_not_an_unreadable_one():
     table = pl.DataFrame({"p": ["unknown"], "q": ["01-01-24"]}).lazy()
-    formula = "pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y', strict=False), pl.col('q').str.to_date('%d-%m-%Y', strict=False))"
+    formula = "pl.coalesce(pl.when(pl.col('p') != 'unknown').then(pl.col('p')).str.to_date('%d-%m-%Y'), pl.col('q').str.to_date('%d-%m-%Y'))"
     with pytest.raises(TransformationError, match="read as the year 24") as told:
         run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
     assert "'01-01-24'" in str(told.value) and "unknown" not in str(told.value)
@@ -224,8 +226,8 @@ def test_the_refusal_quotes_the_text_that_was_read_wrong_not_an_unreadable_one()
 def test_when_the_wrong_text_cannot_be_told_the_columns_are_named_and_no_value():
     table = pl.DataFrame({"p": [None], "q": ["01-01-24"]}, schema={"p": pl.String, "q": pl.String}).lazy()
     # the year of the result does not come from a reading call alone: the second call reads with %y and the step turns its year back
-    formula = ("pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y', strict=False), "
-               "pl.col('q').str.to_date('%d-%m-%y', strict=False).dt.offset_by('-2000y'))")
+    formula = ("pl.coalesce(pl.col('p').str.to_date('%d-%m-%Y'), "
+               "pl.col('q').str.to_date('%d-%m-%y').dt.offset_by('-2000y'))")
     with pytest.raises(TransformationError, match="read as the year 24") as told:
         run("polars_with_columns", {"named_exprs": {"made": formula}}, table)
     said = str(told.value)

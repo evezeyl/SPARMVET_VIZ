@@ -1,4 +1,5 @@
 # engine: python-plotnine+python-polars (draws with plotnine; takes a Polars table and hands plotnine a pandas copy)
+import numpy as np
 import pandas as pd
 import polars as pl
 from plotnine import ggplot, aes
@@ -9,14 +10,16 @@ from viz_factory.arguments import list_only_arguments
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
-from utils.component_names import plotnine_name_of
+from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.axis_zoom import zoom_refusals
 from utils.list_params import text_for_list
+from utils.scale_labels import label_list_refusal
 from utils.polars_types import times_finer_than_microseconds
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
-from viz_factory.label_pairing import unpaired_labels
+from viz_factory.label_pairing import scale_values, unpaired_labels
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
 from viz_factory.false_plot import brewer_type, groups_without_a_colour, rows_without_weight, install_weight_copies
@@ -32,7 +35,7 @@ import difflib
 
 # @deps
 # provides: class:VizFactory, function:VizFactory.render, constant:DEFAULT_RANDOM_STATE, function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)
-# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/own_defaults.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/label_pairing.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
+# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/own_defaults.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/label_pairing.py, libs/utils/src/utils/scale_labels.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
 # consumed_by: libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py, HOME, the export, Blueprint and the gallery through PlotEngines), app/handlers/home_theater.py (show_draw_errors), app/tests/test_render_every_plot.py, libs/viz_factory/tests/
 # doc: .claude/rules/rules_viz_factory.md, .claude/knowledge/architecture_decisions.md (ADR-081, ADR-090, ADR-094, ADR-106)
 # @end_deps
@@ -121,8 +124,33 @@ def _refuse_text_for_list(layer_name: str, params: dict, plot_id: str, where: st
     for key, value in params.items():
         text = text_for_list(layer_name, key, value, list_only)
         if text:
-            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1].capitalize(), layer=where,
+            raise plot_failure(plot_id, f"{layer_name}: {text[0]}", text[1][:1].upper() + text[1][1:], layer=where,
                                evidence={key: value})
+
+
+def _transformation_of(trans) -> Optional[str]:
+    """None for a plain axis; "reverse" for one that runs from the high value to the low one; else the name of the transformation."""
+    try:
+        one, two = trans.transform(np.array([1.0, 2.0]))
+        if one > two:
+            return "reverse"
+    except (TypeError, ValueError, AttributeError):   # a transformation of dates or durations takes no plain number: it runs upwards
+        return None
+    name = type(trans).__name__.removesuffix("_trans")
+    return None if name == "identity" else name
+
+
+def _built_transformations(p) -> dict:
+    """{axis: transformation} of each position scale that the plot holds; an axis without one is not in it."""
+    return {axis: _transformation_of(getattr(scale, "_trans", None)) for scale in p.scales for axis in ("x", "y") if axis in scale.aesthetics}
+
+
+def _refuse_label_list(layer_name: str, params: dict, df, mapping: dict, plot_id: str, where: str) -> None:
+    """Raise when a scale takes its names as a plain list (FOR_EVE item 557, `utils.scale_labels`); the message shows the values of the data when the scale has them."""
+    aesthetic = scale_aesthetic(layer_name)
+    found = label_list_refusal(layer_name, params, scale_values(df, mapping, aesthetic)) if aesthetic else None
+    if found:
+        raise plot_failure(plot_id, f"{layer_name}: {found[0]}", found[1][:1].upper() + found[1][1:], layer=where, evidence={"labels": params.get("labels")})
 
 
 def _refuse_non_number(where: str, written, plot_id: str) -> None:
@@ -418,6 +446,7 @@ class VizFactory:
                 raise plot_failure(plot_id, "a layer has no name", "write name: plotnine_geom_point (or another component) for every layer",
                                    layer=where)
             _refuse_text_for_list(layer_name, layer_params, plot_id, where)
+            _refuse_label_list(layer_name, layer_params, df_pandas, mapping_spec, plot_id, where)
             if layer_name not in BATCHED_COMPONENTS:
                 _refuse_unseeded_layer(layer_name, layer_params, plot_id, where, "random_state" in plot_defaults)
                 layer_params = _seed_random_components(layer_name, layer_params, recipe_seed)
@@ -449,6 +478,12 @@ class VizFactory:
             p = apply(p, step)
         if deferred:
             print(f"Applied axis text overrides: {[s.params.get('target') for s in deferred]}")
+
+        # A zoom is judged against the direction and the transformation of the scales the layers have just made, whichever layer made them.
+        for place, _key, what, fix in zoom_refusals(resolved["layers"], _built_transformations(p))[:1]:
+            layer_spec = resolved["layers"][place]
+            raise plot_failure(plot_id, f"{layer_spec['name']}: {what}", fix[:1].upper() + fix[1:],
+                               layer=layer_label(layer_spec.get("_tier"), layer_spec.get("_layer_no"), str(layer_spec["name"])), evidence=layer_spec.get("params"))
 
         # 8. Apply flat labels / guides blocks (backwards-compat with spec-level dicts).
         # In typical data analysis recipes these come from a labs layer; the flat keys are legacy.
