@@ -579,9 +579,13 @@ class TestPhase25Panels:
         page.goto(shiny_app.url)
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Gallery", exact=True).first.click()
-        page.wait_for_selector("#gallery_sidebar_accordion", timeout=15_000)
-        expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible()
-        assert page.locator("#audit_sidebar #notification_log_panel_ui").count() == 0, \
+        page.wait_for_selector("#gallery_sidebar_accordion", timeout=OPENING_WAIT_MS)
+        # each user space has an Alerts output of its own (fc57874e2); HOME's plain id must be gone, so that HOME's panel, still on the page for a moment, cannot stand in for this one
+        panel = page.locator("#sidebar_tools_ui #notification_log_gallery_ui")
+        expect(panel).to_be_visible(timeout=OPENING_WAIT_MS)      # the left panel is drawn when the server is free of the opening
+        expect(panel.locator("#notification_log_accordion")).to_contain_text("Alerts (")
+        expect(page.locator("#notification_log_panel_ui")).to_have_count(0, timeout=15_000)
+        assert page.locator("#audit_sidebar #notification_log_gallery_ui").count() == 0, \
             "Alerts must not also render in the right sidebar (no duplicate DOM id, REG-10)"
 
     @pytest.mark.skipif(
@@ -594,8 +598,12 @@ class TestPhase25Panels:
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
         page.wait_for_selector(".spv-bp-screen", timeout=20_000)
-        expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible()
-        assert page.locator("#audit_sidebar #notification_log_panel_ui").count() == 0, \
+        # each user space has an Alerts output of its own (fc57874e2); HOME's plain id must be gone, so that HOME's panel, still on the page for a moment, cannot stand in for this one
+        panel = page.locator("#sidebar_tools_ui #notification_log_blueprint_ui")
+        expect(panel).to_be_visible(timeout=OPENING_WAIT_MS)      # the left panel is drawn when the server is free of the opening
+        expect(panel.locator("#notification_log_accordion")).to_contain_text("Alerts (")
+        expect(page.locator("#notification_log_panel_ui")).to_have_count(0, timeout=15_000)
+        assert page.locator("#audit_sidebar #notification_log_blueprint_ui").count() == 0, \
             "Alerts must not also render in the right sidebar (no duplicate DOM id, REG-10)"
 
     def test_global_export_panel_visible(self, page: Page, shiny_app: ShinyAppProc):
