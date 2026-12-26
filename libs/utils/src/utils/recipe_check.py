@@ -60,7 +60,8 @@ from utils import audit_place_id, id_completion, join_keys, key_drop, portable_n
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
-from utils.step_texts import TEXT_KEYS
+from utils.recipe_uses import RecipeUses
+from utils.step_texts import COLUMN_TEXTS, FIELD_TEXT, STEP_WORD_KEYS, TEXT_KEYS
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
@@ -419,6 +420,7 @@ class _Check:
         self.groups(raw)
         self.id_names(raw)
         self.plot_defaults(raw)
+        self.column_text_advice(raw)
         # the advice about a zoom says nothing next to its refusal
         self.result.problems = [p for p in self.result.problems if not (p.code == "PS07" and p.path in self.refused_zooms)]
         if self.profile == "gallery":
@@ -766,6 +768,10 @@ class _Check:
                 self.add("FD05", f"{path}.categories", "an Enum needs its levels, in order", "write categories: [low, high]")
         if "is_entity_id" in definition and not isinstance(definition["is_entity_id"], bool):
             self.add("FD05", f"{path}.is_entity_id", "is_entity_id is true or false", "write true or false")
+        if FIELD_TEXT in definition and (not isinstance(definition[FIELD_TEXT], str) or not definition[FIELD_TEXT].strip()):
+            self.add("FD09", f"{path}.{FIELD_TEXT}", f"{FIELD_TEXT} is a text that is not empty", f"write what the column means, or remove {FIELD_TEXT}")
+        else:
+            self.cut_description(f"{path}.{FIELD_TEXT}", definition.get(FIELD_TEXT))
         self.missing_values(definition, path, required=False)
 
     def date_format(self, definition: dict, type_name: str, path: str) -> None:
@@ -1285,14 +1291,18 @@ class _Check:
                 self.add("ST08", f"{where}.columns", problem, "use a row filter or a removal by key instead")
 
     def step_text_rules(self, step: dict, where: str) -> None:
-        """The heading (`ui_label`) and the sentence (`description`) of a group of steps (item 579): words for the reader, on the recipe's own steps only."""
-        given = [key for key in TEXT_KEYS if key in step]
+        """The heading (`ui_label`) and sentence (`description`) of a group of steps (item 579) and the explanations of columns (`column_descriptions`): words for the reader, on the
+        recipe's own steps only."""
+        given = [key for key in STEP_WORD_KEYS if key in step]
         if not given:
             return
         if recipe_tiers.is_audit_step(step):
-            self.add("ST08", f"{where}.{given[0]}", "an audit step holds no heading and no sentence; its reason is written in comment", f"remove {', '.join(given)}")
+            self.add("ST08", f"{where}.{given[0]}", "an audit step holds no heading, sentence or explanation of a column; its reason is written in comment", f"remove {', '.join(given)}")
             return
-        for key in given:
+        texts = step.get(COLUMN_TEXTS)
+        if COLUMN_TEXTS in step and not (isinstance(texts, dict) and texts and all(isinstance(t, str) and t.strip() for t in texts.values())):
+            self.add("ST26", f"{where}.{COLUMN_TEXTS}", f"{COLUMN_TEXTS} maps a column to a text that is not empty", f"write {COLUMN_TEXTS}: {{<column>: <what it means>}}, or remove it")
+        for key in (k for k in TEXT_KEYS if k in step):
             if not isinstance(step[key], str) or not step[key].strip():
                 self.add("ST24", f"{where}.{key}", f"{key} is a text that is not empty", f"write the text, or remove {key}")
         if "description" in step and "ui_label" not in step:
@@ -2116,6 +2126,24 @@ class _Check:
         text = text_for_list(name, key, value, list_only.get(name, ()))
         if text:
             self.add("PS04", f"{where}.params.{key}", *text)
+
+    def column_text_advice(self, raw: dict) -> None:
+        """ST27 (advice, never refuses): an explanation of a column (`column_descriptions`) that its step neither makes nor changes. Silent when the app cannot tell the columns of the step,
+        and when the recipe cannot be read as connected places (the other checks say why)."""
+        uses = RecipeUses(raw, ())
+        if uses.graph is None:
+            return
+        for node_id in uses.graph.nodes():
+            node = uses.graph.node(node_id)
+            for index, step in enumerate(node.steps):
+                texts = step.get(COLUMN_TEXTS) if isinstance(step, dict) else None
+                changed = uses.changed_by(node_id, index) if isinstance(texts, dict) else None
+                if changed is None:
+                    continue
+                for name in texts:
+                    if str(name) not in changed:
+                        self.add("ST27", f"{node.steps_path}[{index}].{COLUMN_TEXTS}.{name}", f"this step neither makes nor changes a column {name}",
+                                 "Suggestion: write the explanation on the step that makes or changes the column, or on the column of the file.", "A")
 
     def plot_defaults(self, raw: dict) -> None:
         defaults = raw.get("plot_defaults")

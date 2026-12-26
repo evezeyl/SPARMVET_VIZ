@@ -10,7 +10,7 @@ comes after is found by name only. A list that misses something without a word l
 Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engine, no data. What a step does to the names is read from `utils.step_effects` (one place for action names).
 
 # @deps
-# provides: method:RecipeUses.step_facts, method:RecipeUses.columns_before, method:RecipeUses.columns_of, constant:RIGHT_TABLE_PARAMS, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
+# provides: method:RecipeUses.step_facts, method:RecipeUses.columns_before, method:RecipeUses.columns_of, constant:RIGHT_TABLE_PARAMS, class:RecipeUses, method:RecipeUses.origin, method:RecipeUses.changed_by, class:Origin, class:Event, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
 # consumes: libs/utils/src/utils/action_names.py (JOIN_ASOF), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
 # consumed_by: app/blueprint/used_lists.py, app/blueprint/screen_model.py, libs/utils/tests/test_column_offers.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
@@ -27,6 +27,7 @@ from utils import action_names, join_keys, recipe_tiers, step_effects
 from utils.component_names import is_family
 from utils.plan_book import is_pattern
 from utils.plot_text_check import FACET_PARAMETERS, facet_variables
+from utils.step_texts import COLUMN_TEXTS
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.step_words import Known
 
@@ -165,6 +166,27 @@ class PlaceReader:
     kind: str
 
 
+@dataclass(frozen=True)
+class Event:
+    """One thing that happens to a column: `kind` "source" (a column of a file: `number` None, `field` its definition), "made" or "changed" (by the step `number` of `node`), or "text" (the step
+    writes an explanation, `text`)."""
+    ident: int
+    node: str
+    number: Optional[int]
+    kind: str
+    name: str
+    text: str = ""
+    field: Optional[Mapping] = None
+
+
+@dataclass(frozen=True)
+class Origin:
+    """Where the column of one place comes from (`RecipeUses.origin`). `events`: what happens to it on the way to the place, in the order of the lineage; `from_data`: its name comes from the
+    data, the recipe does not list it."""
+    events: Tuple[Event, ...] = ()
+    from_data: bool = False
+
+
 class _Table:
     """The columns at one point: name to column identity. `open`: there may be columns the recipe does not name. `only_read`: names a step reads that no table declares
     and no step makes (a misspelled name is one): their uses are listed, but they are not told as columns."""
@@ -227,6 +249,8 @@ class RecipeUses:
         self._parent: List[int] = []                                            # union-find over column identities
         self._uses: List[Tuple[int, Use]] = []
         self._made: List[Tuple[int, Use]] = []
+        self._events: List[Event] = []
+        self._changed: Dict[Tuple[str, int], Optional[frozenset]] = {}          # (node, step index): the names the step makes or changes; None: the app cannot tell
         self._notes: Dict[int, List[str]] = {}
         self._named: Dict[str, Set[int]] = {}                                   # every identity that ever had a name
         self._end: Dict[str, _Table] = {}
@@ -321,10 +345,55 @@ class RecipeUses:
         for number, step in enumerate(node.steps, start=1):
             facts.append(table.known(self._joined(step)))
             if isinstance(step, Mapping):
+                before, known = table, len(self._parent)
                 table = self._step(node_id, scope, number, step, table)
+                self._record(node_id, number, step, before, table, known)
         if node.kind == "T1":
             self._labels(node_id, scope, table, recipe_tiers.collection_body(self.raw, node.name))
         self._end[node_id] = table
+
+    def _record(self, node_id: str, number: int, step: Mapping, before: _Table, after: _Table, known: int) -> None:
+        """What step `number` makes, changes and explains, as events; `known`: the number of identities before the step."""
+        flow = step_effects.flow_of(step, tuple(before.names))
+        action = step.get("action")
+        joining = flow.join
+        made = {name for name, ident in after.names.items() if ident >= known and name not in after.only_read} if not joining else set()
+        changed: Set[str] = set()
+        if not joining:
+            written = set(step_effects.written_names(step))
+            acted = set(flow.made) | written
+            if not written and isinstance(action, str) and action not in join_keys.ROW_STEPS and action not in (action_names.DROP, action_names.SELECT, action_names.RENAME):
+                acted |= set(_plain_names(step.get("columns")))
+            changed = {name for name in acted if name in before.names and after.names.get(name) == before.names[name]}
+        for kind, names in (("made", made), ("changed", changed)):
+            self._events.extend(Event(after.names[name], node_id, number, kind, name) for name in sorted(names))
+        texts = step.get(COLUMN_TEXTS)
+        if isinstance(texts, Mapping):
+            self._events.extend(Event(after.names[str(name)], node_id, number, "text", str(name), text=" ".join(text.split()))
+                                for name, text in texts.items() if str(name) in after.names and isinstance(text, str) and text.strip())
+        brought = set(after.names) - set(before.names)
+        told = not flow.lost and (not joining or not after.open)
+        self._changed[(node_id, number - 1)] = frozenset(made | changed | brought) if told else None
+
+    def changed_by(self, node_id: str, index: int) -> Optional[frozenset]:
+        """The column names step `index` (from 0) of a place makes or changes (a join: those it brings); None when the app cannot tell."""
+        return self._changed.get((node_id, index))
+
+    def origin(self, node_id: str, name: str) -> Origin:
+        """Where the column `name` of the place `node_id` comes from and what happens to it on the way."""
+        table = self._end.get(node_id)
+        if self.graph is None or table is None:
+            return Origin()
+        ident = table.names.get(name)
+        if ident is None:
+            return Origin(from_data=table.open)
+        root = self._find(ident)
+        behind = self.graph.lineage_back(node_id)
+        upstream = {*behind, node_id}
+        depth = {nid: (len(self.graph.lineage_back(nid)), place) for place, nid in enumerate(self.graph.nodes()) if nid in upstream}
+        events = tuple(sorted((e for e in self._events if e.node in upstream and self._find(e.ident) == root), key=lambda e: (*depth[e.node], e.number or 0)))
+        started = any(e.kind in ("source", "made") for e in events)
+        return Origin(events, from_data=not started and table.open)
 
     def _joined(self, step: Any) -> Optional[Known]:
         """The columns of the table a join brings in, for a table of the data only: the names of a joined table may miss the key copy a full join keeps."""
@@ -338,6 +407,7 @@ class RecipeUses:
         table = _Table(open_=not (isinstance(fields, Mapping) and fields))
         for name in (fields if isinstance(fields, Mapping) else []):
             table.names[str(name)] = self._new(str(name))
+            self._events.append(Event(table.names[str(name)], f"DS:{table_id}", None, "source", str(name), field=fields[name] if isinstance(fields[name], Mapping) else None))
             kind = fields[name].get("type") if isinstance(fields[name], Mapping) else None
             if isinstance(kind, str):
                 (table.decimal if kind.startswith("Float") else table.no_nan).add(str(name))

@@ -1,0 +1,133 @@
+"""Explanations of columns (D-2016, D-2017, D-2019; item 649): the two keys, their checks, where a column comes from, the lines said of it, and that the texts change no key of a stored table.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_column_notes.py -q
+"""
+from copy import deepcopy
+
+import pytest
+
+from utils.column_notes import FROM_DATA, column_notes
+from utils.recipe_check import check_recipe
+from utils.recipe_uses import RecipeUses
+from utils.step_texts import column_texts, without_recipe_step_texts
+from utils.table_keys import table_definition_for_key, tier1_material
+
+
+def _field(kind="String", **extra):
+    return {"type": kind, **extra}
+
+
+def _recipe() -> dict:
+    """A table `a` of two columns (one under another header in the file), a table `b`, a step that makes `high`, a step that changes it, a rename, and a join."""
+    a = {"ui_label": "Lab results", "input_fields": {"sample_id": _field(is_entity_id=True), "identity": _field("Float64", original_name="Identity (%)", description="Percent of identical bases.")},
+         "tier1": {"steps": [
+             {"action": "polars_with_columns", "named_exprs": {"high": "pl.col('identity') > 90"}, "column_descriptions": {"high": "A hit above 90."}},
+             {"action": "polars_with_columns", "named_exprs": {"high": "pl.col('high') & pl.col('identity').is_not_null()"}},
+             {"action": "polars_rename", "mapping": {"identity": "ident"}}]}}
+    b = {"ui_label": "Sites", "input_fields": {"sample_id": _field(is_entity_id=True), "site": _field(description="Where it was taken.")}, "tier1": {"steps": []}}
+    return {"data_schemas": {"a": a, "b": b},
+            "joins": {"j": {"ui_label": "Both", "from": ["a", "b"], "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "b", "on": "sample_id", "how": "left"}]}}}}
+
+
+def test_a_column_of_a_file_says_its_explanation_the_file_and_its_header():
+    notes = column_notes(_recipe())
+    assert notes["DS:a"]["identity"] == ["Percent of identical bases.", "From the file of Lab results.", 'In the file: "Identity (%)"']
+    assert notes["DS:a"]["sample_id"] == ["From the file of Lab results."], "no text written, no header of its own"
+    assert notes["DS:b"]["site"][0] == "Where it was taken."
+
+
+def test_the_text_follows_a_rename_and_a_join():
+    notes = column_notes(_recipe())
+    assert notes["T1:a"]["ident"][:3] == ["Percent of identical bases.", "From the file of Lab results.", 'In the file: "Identity (%)"']
+    joined = notes["T1:j"]
+    assert joined["ident"][0] == "Percent of identical bases." and joined["site"][0] == "Where it was taken."
+
+
+def test_a_made_column_says_its_step_and_an_explanation_older_than_a_change_says_so():
+    lines = column_notes(_recipe())["T1:a"]["high"]
+    assert lines[0] == "A hit above 90."
+    assert lines[1] == "This explanation was written before the column was changed at " + lines[1].split(" at ")[1] and lines[1].endswith(", step 2.")
+    assert lines[2].startswith("Made in ") and ", step 1: " in lines[2]
+
+
+def test_a_newer_explanation_replaces_the_older_one_and_nothing_is_said_of_the_older():
+    raw = _recipe()
+    raw["data_schemas"]["a"]["tier1"]["steps"][1]["column_descriptions"] = {"high": "Above 90 and known."}
+    lines = column_notes(raw)["T1:a"]["high"]
+    assert lines[0] == "Above 90 and known." and not any("written before" in line for line in lines)
+
+
+def test_columns_named_by_the_data_say_so():
+    raw = _recipe()
+    raw["data_schemas"]["a"]["tier1"]["steps"] = [{"action": "polars_pivot", "on": "identity", "index": "sample_id", "values": "identity", "aggregate_function": "len"}]
+    raw["joins"] = {}
+    uses = RecipeUses(raw, ())
+    assert uses.origin("T1:a", "95.0").from_data and not uses.origin("T1:a", "sample_id").from_data
+    assert uses.origin("T1:a", "sample_id").events[0].kind == "source"
+
+
+def test_no_text_and_no_recipe_graph_give_no_explanation():
+    assert column_notes({"data_schemas": {}}) == {}
+    assert column_notes({"data_schemas": {"a": {"input_fields": {}, "tier1": {"steps": []}}}}) == {}
+    assert column_notes({"joins": {"j": {"from": ["missing"], "tier1": {"steps": []}}}}) == {}
+
+
+def test_the_texts_are_in_no_key_of_a_stored_table_and_a_column_named_description_stays():
+    raw = _recipe()
+    raw["data_schemas"]["b"]["input_fields"]["description"] = _field()
+    changed = deepcopy(raw)
+    changed["data_schemas"]["a"]["input_fields"]["identity"]["description"] = "Another."
+    changed["data_schemas"]["a"]["tier1"]["steps"][0]["column_descriptions"] = {"high": "Another."}
+    for table in ("a", "b"):
+        assert table_definition_for_key(raw["data_schemas"][table]) == table_definition_for_key(changed["data_schemas"][table])
+    assert tier1_material(raw) == tier1_material(changed)
+    assert without_recipe_step_texts(raw) == without_recipe_step_texts(changed)
+    assert "description" in without_recipe_step_texts(raw)["data_schemas"]["b"]["input_fields"]
+    assert column_texts(raw) != column_texts(changed)
+
+
+def test_the_texts_of_the_recipe_by_place():
+    assert column_texts(_recipe()) == {"T1:a": [("identity", "Percent of identical bases."), ("high", "A hit above 90.")], "T1:b": [("site", "Where it was taken.")]}
+
+
+def _codes(raw) -> list:
+    return [(p.code, p.severity, p.path.rsplit(".", 1)[-1]) for p in check_recipe(raw).problems if p.code in ("FD01", "FD09", "ST08", "ST26", "ST27")]
+
+
+def test_the_check_takes_the_two_keys():
+    assert _codes(_recipe()) == []
+
+
+@pytest.mark.parametrize("value", ["", "  ", 3, None])
+def test_an_explanation_of_a_column_of_a_file_is_a_text(value):
+    raw = _recipe()
+    raw["data_schemas"]["a"]["input_fields"]["identity"]["description"] = value
+    assert ("FD09", "E", "description") in _codes(raw)
+
+
+@pytest.mark.parametrize("value", [{}, [], "text", {"high": ""}, {"high": 2}])
+def test_explanations_of_a_step_are_a_mapping_of_texts(value):
+    raw = _recipe()
+    raw["data_schemas"]["a"]["tier1"]["steps"][0]["column_descriptions"] = value
+    assert ("ST26", "E", "column_descriptions") in _codes(raw)
+
+
+def test_an_explanation_of_a_column_the_step_neither_makes_nor_changes_is_an_advice():
+    raw = _recipe()
+    steps = raw["data_schemas"]["a"]["tier1"]["steps"]
+    steps[0]["column_descriptions"] = {"high": "A hit.", "identity": "Not changed here.", "nothing": "No such column."}
+    assert [c for c in _codes(raw) if c[0] == "ST27"] == [("ST27", "A", "identity"), ("ST27", "A", "nothing")]
+
+
+def test_a_cast_and_a_join_change_the_columns_they_explain():
+    raw = _recipe()
+    raw["data_schemas"]["a"]["tier1"]["steps"].append({"action": "polars_cast", "columns": ["ident"], "dtype": "Float32", "column_descriptions": {"ident": "As a small number."}})
+    raw["joins"]["j"]["tier1"]["steps"][0]["column_descriptions"] = {"site": "Brought by the join."}
+    assert _codes(raw) == []
+
+
+def test_nothing_is_said_of_a_column_after_a_step_the_app_cannot_follow():
+    raw = _recipe()
+    raw["data_schemas"]["a"]["tier1"]["steps"] = [{"action": "polars_unnest", "columns": "identity", "column_descriptions": {"anything": "From the data."}}]
+    raw["joins"] = {}
+    assert not [c for c in _codes(raw) if c[0] == "ST27"]

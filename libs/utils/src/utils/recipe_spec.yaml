@@ -80,10 +80,11 @@ elements:
       type: {kind: choice, choices_from: source.types, help: "How the file is read"}
   field:
     required: [type]
-    optional: [ui_label, categories, precision, scale, format, time_unit, time_zone, original_name, is_entity_id, null_values, strip]
+    optional: [ui_label, description, categories, precision, scale, format, time_unit, time_zone, original_name, is_entity_id, null_values, strip]
     keys:
       type: {kind: choice, choices_from: polars_text_types, help: "The Polars type the column is read as"}
       ui_label: {kind: text, help: "The name of the column shown in the app"}
+      description: {kind: long_text, help: "What the column of the file means, for the reader; it changes no result"}
       categories: {kind: text_list, help: "The levels of an Enum, in their order"}
       precision: {kind: whole_number, help: "The number of digits of a Decimal"}
       scale: {kind: whole_number, help: "The number of digits after the point of a Decimal; required for a Decimal (FD08)"}
@@ -205,6 +206,7 @@ step_keys:
   comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
   ui_label: {kind: text, help: "A heading for this step and the steps below it, up to the next heading; the reader sees it; it changes no result"}
   description: {kind: long_text, help: "One or two sentences under the heading, for the reader (needs a heading); it changes no result"}
+  column_descriptions: {kind: mapping, help: "For columns this step makes or changes: {column: what it means}, for the reader; it changes no result"}
 
 # The kinds of a key in the `keys:` blocks: what a form shows for it. The value of a key is judged by the checker, not by the kind.
 key_kinds:

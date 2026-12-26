@@ -25,7 +25,7 @@ from typing import Any, Callable, List, Optional
 
 from app.modules.export_places import PlaceReader, places_with_files
 from utils.portable_names import ascii_token
-from utils.step_texts import recipe_texts
+from utils.step_texts import column_texts, recipe_texts
 
 FOLDER = "step_texts"
 KEPT = 20      # checked states kept for a recipe
@@ -41,8 +41,8 @@ def record_path(logs_folder: Path, recipe_id: str) -> Path:
 
 
 def texts_of(raw: Any) -> dict:
-    """The texts of a recipe as the record holds them: {place: [[heading, sentence], ...]}."""
-    return {place: [list(pair) for pair in pairs] for place, pairs in recipe_texts(raw).items()}
+    """The texts of a recipe as the record holds them: {"steps": {place: [[heading, sentence], ...]}, "columns": {place: [[column, explanation], ...]}}."""
+    return {kind: {place: [list(pair) for pair in pairs] for place, pairs in read(raw).items()} for kind, read in (("steps", recipe_texts), ("columns", column_texts))}
 
 
 def texts_hash(texts: dict) -> str:
@@ -50,10 +50,10 @@ def texts_hash(texts: dict) -> str:
 
 
 def read_record(path: Path) -> Optional[list]:
-    """The checked states of the texts, each {"hash", "steps"}, the last checked at the end; None when nothing was ever recorded; [] when there is a record that cannot be read."""
+    """The checked states of the texts, each {"hash", "steps", "columns"}, the last checked at the end; None when nothing was ever recorded; [] when there is a record that cannot be read."""
     try:
         states = json.loads(path.read_text(encoding="utf-8"))["states"]
-        if states and all(isinstance(state["hash"], str) and isinstance(state["steps"], dict) for state in states):
+        if states and all(isinstance(state["hash"], str) and isinstance(state["steps"], dict) and isinstance(state["columns"], dict) for state in states):
             return states
     except (FileNotFoundError, NotADirectoryError):
         return None
@@ -66,7 +66,7 @@ def add_state(path: Path, texts: dict) -> None:
     """Keep these texts as checked, as the last one. Several states are kept, so that a session on an older copy does not ask again for words that were already checked.
     Written whole and put in place at once; of two that write at the same moment one state can be lost, and it is then asked about again."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    this = {"hash": texts_hash(texts), "steps": texts}
+    this = {"hash": texts_hash(texts), **texts}
     states = [*(state for state in read_record(path) or [] if state["hash"] != this["hash"]), this][-KEPT:]
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False) as scratch:
         json.dump({"states": states}, scratch, ensure_ascii=False, indent=1)
@@ -88,7 +88,29 @@ def _said(pair: list) -> str:
 
 
 def changed_lines(old: dict, new: dict, place_name: Callable[[str], str]) -> List[str]:
-    """One line for each heading or sentence that changed, came or went, with the old and the new words."""
+    """One line for each heading, sentence or explanation of a column that changed, came or went, with the old and the new words. `old`, `new`: as `texts_of`."""
+    return _column_lines(old["columns"], new["columns"], place_name) + _step_lines(old["steps"], new["steps"], place_name)
+
+
+def _column_lines(old: dict, new: dict, place_name: Callable[[str], str]) -> List[str]:
+    lines: List[str] = []
+    for place in [*new, *(p for p in old if p not in new)]:
+        before, after = [tuple(p) for p in old.get(place, [])], [tuple(p) for p in new.get(place, [])]
+        for column in dict.fromkeys(name for name, _ in [*after, *before]):
+            was, now = [t for n, t in before if n == column], [t for n, t in after if n == column]
+            if was == now:
+                continue
+            said = f"{place_name(place)}: the explanation of the column {column}"
+            if not was:
+                lines.append(f"{said} is new: '{' / '.join(now)}'.")
+            elif not now:
+                lines.append(f"{said} is gone: '{' / '.join(was)}'.")
+            else:
+                lines.append(f"{said} was '{' / '.join(was)}' and is now '{' / '.join(now)}'.")
+    return lines
+
+
+def _step_lines(old: dict, new: dict, place_name: Callable[[str], str]) -> List[str]:
     lines: List[str] = []
     for place in [*new, *(p for p in old if p not in new)]:
         before, after = [list(p) for p in old.get(place, [])], [list(p) for p in new.get(place, [])]
@@ -115,14 +137,15 @@ NOT_KEPT = "The words you check cannot be kept in the app folder, so they are as
 
 def stop_text(lines: List[str]) -> str:
     return "\n".join(["The export has not been made.",
-                      "Headings or sentences of the recipe changed since they were last checked here:", "",
+                      "Headings, sentences or explanations of columns of the recipe changed since they were last checked here:", "",
                       *(f"- {line}" for line in lines), "", _AGAIN])
 
 
 def unknown_text(texts: dict, why: str, place_name: Callable[[str], str]) -> str:
-    """The stop when there is nothing to compare with: `why`, then the headings and sentences as they are."""
-    lines = [f"- {place_name(place)}: {_said(pair)}." for place, pairs in texts.items() for pair in pairs]
-    return "\n".join(["The export has not been made.", why, "These are the headings and sentences of the recipe:", "", *lines, "", _AGAIN])
+    """The stop when there is nothing to compare with: `why`, then the texts as they are."""
+    lines = [f"- {place_name(place)}: {_said(pair)}." for place, pairs in texts["steps"].items() for pair in pairs]
+    lines += [f"- {place_name(place)}: the column {name}: '{text}'." for place, pairs in texts["columns"].items() for name, text in pairs]
+    return "\n".join(["The export has not been made.", why, "These are the headings, sentences and explanations of columns of the recipe:", "", *lines, "", _AGAIN])
 
 
 def rebuild_tables(orchestrator, recipe_id: str, tables_folder: Path, keys, graph, told: Optional[Callable] = None) -> None:

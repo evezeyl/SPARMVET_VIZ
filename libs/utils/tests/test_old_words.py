@@ -131,3 +131,23 @@ def test_a_heading_and_a_sentence_of_a_step_are_read():
         return recipe
     found = [(f.field, f.word) for f in old_words([with_texts(90)], with_texts(95), "") if f.node == "T1:hits"]
     assert found == [("step 1, ui_label", "90"), ("step 1, description", "90")]
+
+
+def test_the_explanations_of_columns_are_read_and_are_no_values_of_the_recipe():
+    """D-2016, D-2017: an explanation can name an old value too; a number that stands only in an explanation is no limit of the recipe."""
+    def with_texts(limit):
+        recipe = _recipe(limit)
+        hits = recipe["data_schemas"]["hits"]
+        hits["input_fields"]["identity"]["description"] = "Hits count above 90."
+        hits["tier1"]["steps"][0].update(column_descriptions={"ok": "True above 90."}, comment="")
+        return recipe
+    found = [(f.field, f.word) for f in old_words([with_texts(90)], with_texts(95), "") if f.node == "T1:hits"]
+    assert found == [("explanation of identity", "90"), ("step 1, explanation of ok", "90")]
+
+
+def test_a_rewritten_explanation_is_no_value_that_went_away():
+    def with_text(text):
+        recipe = _recipe()
+        recipe["data_schemas"]["hits"]["tier1"]["steps"][0]["column_descriptions"] = {"ok": text}
+        return recipe
+    assert old_words([with_text("resistant")], with_text("susceptible"), "The resistant hits.") == ()

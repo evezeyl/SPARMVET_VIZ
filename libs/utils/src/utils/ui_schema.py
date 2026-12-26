@@ -21,7 +21,7 @@ from typing import Any, Iterable, List, Optional
 
 from utils import action_names
 from utils import recipe_tiers
-from utils.step_texts import TEXT_KEYS
+from utils.step_texts import STEP_WORD_KEYS
 
 WIDGETS = (
     "column_selector",     # one column, or several when `multi`
@@ -71,7 +71,7 @@ def shape_problem(param_def: dict, value: Any) -> Optional[str]:
 # Keys every step may carry besides the action's own parameters (spec 7.5): the note (`comment`, which is also the reason of an audit step) and the `id` (the audit id,
 # legal only on an audit step in an audit recipe: the checker judges where it stands, the engine reads steps that were already checked, D-1280), and the heading and sentence
 # of a group of steps (`utils.step_texts`, item 579).
-STEP_KEYS = ("action", "id", "comment") + TEXT_KEYS
+STEP_KEYS = ("action", "id", "comment") + STEP_WORD_KEYS
 
 # Old spellings of the column selector that the wrangler used to guess (spec 7.5, decision DEC14).
 _COLUMN_ALIASES = ("column", "source", "source_column", "target_column")

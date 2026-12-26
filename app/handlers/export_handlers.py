@@ -859,7 +859,7 @@ def define_export_server(input, output, session, *,
         states = read_record(path)
         if states and texts_hash(now) in {state["hash"] for state in states}:
             return None, (path, now)
-        if states is None and (not now or can_keep(path)):      # the first export of this recipe: nothing to compare with
+        if states is None and (not any(now.values()) or can_keep(path)):      # the first export of this recipe: nothing to compare with
             return None, (path, now)
         stamp = (str(path), texts_hash(now))
         with reactive.isolate():
@@ -876,13 +876,13 @@ def define_export_server(input, output, session, *,
             rebuild_tables(orchestrator, recipe_id, bootloader.get_app_folder("tables"), export_keys, graph, told)
             _told_texts.update(at=stamp, n=_told_texts["n"] + 1)
         if states:
-            return stop_text(changed_lines(states[-1]["steps"], now, place_name)), None
+            return stop_text(changed_lines(states[-1], now, place_name)), None
         why = "The record of the words you checked cannot be read." if states == [] else NOT_KEPT
         return unknown_text(now, why, place_name), None
 
     def _keep_checked_texts(path, texts) -> None:
         """The texts of the export that is made are checked from now on. An export is never lost because they cannot be kept: that is said, and they are asked about again."""
-        if not texts and not can_keep(path):      # no heading anywhere: nothing to tell the user about
+        if not any(texts.values()) and not can_keep(path):      # no text anywhere: nothing to tell the user about
             return
         try:
             add_state(path, texts)

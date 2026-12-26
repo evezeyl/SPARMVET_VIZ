@@ -8,7 +8,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - entity: required noun (text), plural (text), population (choice); optional -
 - schema: required ui_label (text), source (element source), null_values (text_list), strip (bool), input_fields (elements field), tier1 (element tier); optional why (text), description (long_text), comment (long_text), tier2 (elements named_t2), tier3 (elements named_t3), completion (completion)
 - source: required type (choice); optional -; types: local_tsv, local_parquet
-- field: required type (choice); optional ui_label (text), categories (text_list), precision (whole_number), scale (whole_number), format (text), time_unit (text), time_zone (text), original_name (text), is_entity_id (bool), null_values (text_list), strip (bool)
+- field: required type (choice); optional ui_label (text), description (long_text), categories (text_list), precision (whole_number), scale (whole_number), format (text), time_unit (text), time_zone (text), original_name (text), is_entity_id (bool), null_values (text_list), strip (bool)
 - join: required ui_label (text), from (table_list), tier1 (element tier); optional why (text), description (long_text), comment (long_text), labels (mapping), tier2 (elements named_t2), tier3 (elements named_t3)
 - named_t2: required ui_label (text), from (choice), steps (steps); optional why (text), description (long_text), data_engine (choice)
 - named_t3: required ui_label (text), from (choice), steps (steps); optional why (text), description (long_text), data_engine (choice)
@@ -17,7 +17,7 @@ Made by assets/scripts/build_recipe_agent_instructions.py from recipe_spec.yaml,
 - tier: required steps (steps); optional data_engine (choice)
 - plot_defaults: required -; optional palette (free), theme (choice), layers (element_list layer), random_state (whole_number)
 - layer: required name (choice); optional params (params), comment (long_text)
-- step: action (choice), comment (long_text), ui_label (text), description (long_text); then the parameters of the action (the detail of an action gives them)
+- step: action (choice), comment (long_text), ui_label (text), description (long_text), column_descriptions (mapping); then the parameters of the action (the detail of an action gives them)
 - tiers: a schema has tier1, tier2, tier3; a join has tier1, tier2, tier3
 - kinds of a key: text = one line of text; long_text = text over one or more lines; bool = true or false; whole_number = a whole number; choice = one value of the named source `choices_from`; text_list = a list of texts (may be empty); mapping = a mapping of a name to a value; element = a nested element of this file (`element`); elements = a mapping of ids, each an element of this file (`element`); element_list = a list, each item an element of this file (`element`); table_list = an ordered list of table ids from `choices_from`; the first is the base; steps = an ordered list of steps; each step's action is a choice of the place, its parameters come from the action's registry entry; params = the arguments of the component the layer names, from its registry entry; taxonomy = one term per axis of gallery.axes, from gallery.terms; completion = the completion block of a table (the keys of `completion.keys`); fixed = written by the app; shown, not edited; free = the form of the value is not described as data: written as YAML text and judged by the checker
 

@@ -37,7 +37,7 @@ from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 NUMBER, WORD = "number", "word"
 
 # Arguments that say how a step works or why, not what it is limited to or called.
-_NOT_A_VALUE = {"action", "comment", "ui_label", "description", "why", "how", "op", "na", "dtype", "keep", "maintain_order", "descending", "nulls_last", "closed", "coalesce", "validate", "strategy",
+_NOT_A_VALUE = {"action", "comment", "ui_label", "description", "column_descriptions", "why", "how", "op", "na", "dtype", "keep", "maintain_order", "descending", "nulls_last", "closed", "coalesce", "validate", "strategy",
                 "method", "interpolation", "engine", "data_engine", "aggregate_function", "relationship", "join_nulls", "suffix"}
 _NOT_SEARCHED = (0, 1)
 _WHOLE = "*"                                       # the place of a recipe that cannot be read as places
@@ -332,9 +332,16 @@ def _texts(raw: Any, graph: Optional[RecipeGraph]) -> Iterable[Tuple[str, str, s
         body = graph.place_entry(node_id) if node.kind in ("T2", "T3", "PS") else recipe_tiers.collection_body(raw, node.name)
         for field, text in _own(body):
             yield node_id, field, text, ()
+        fields = body.get("input_fields") if node.kind == "T1" and isinstance(body, Mapping) else None
+        for name, field in (fields.items() if isinstance(fields, Mapping) else []):
+            yield from ((node_id, f"explanation of {name}", text, ()) for _, text in _own(field, ("description",)))
         for number, step in enumerate(node.steps, start=1):
             for field, text in _own(step, ("ui_label", "comment", "why", "description")):
                 yield node_id, f"step {number}, {field}", text, ()
+            explained = step.get("column_descriptions") if isinstance(step, Mapping) else None
+            for name, text in (explained.items() if isinstance(explained, Mapping) else []):
+                if isinstance(text, str) and text.strip():
+                    yield node_id, f"step {number}, explanation of {name}", text, ()
         labels = body.get("labels") if isinstance(body, Mapping) else None
         yield from ((node_id, f"display name of {name}", text, ()) for name, text in (labels if isinstance(labels, Mapping) else {}).items() if isinstance(text, str))
     groups = raw.get("analysis_groups")
