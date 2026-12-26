@@ -2017,7 +2017,7 @@ class _Check:
             if isinstance(params, dict) and isinstance(params.get("limits"), list) and dtype is not None and dtype.is_numeric():
                 self.add("PS16", f"{path}.mapping.{axis}", f"the limits written for {axis} name categories, and the column '{column}' holds numbers: "
                          "each number would stand at the place with that number, under the name of another value",
-                         "make the column text, or ordered categories, in a step of the recipe, or take the limits out")
+                         f"make the column text, or ordered categories, in a step of the recipe, or take the layer {name} out")
 
     def weight_use(self, column: Any, layers: Any, path: str) -> None:
         """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""

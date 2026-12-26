@@ -699,7 +699,8 @@ class Watch:
                         if ae == axis and lay.inherit_aes and isinstance(lay.mapping.get(ae), str):
                             raise FalsePlot(f"the limits written for {axis} ({_first(limits)}) name categories, and the column '{lay.mapping[ae]}' holds numbers: "
                                             "plotnine would put each number at the place with that number, under the name of another value",
-                                            "make the column text, or ordered categories, in a step of the recipe, or take the limits out",
+                                            f"make the column text, or ordered categories, in a step of the recipe, or take out what writes the limits (the layer "
+                                            f"plotnine_scale_{axis}_discrete, or {axis} in plotnine_lims)",
                                             asked_by=lambda name, params, axis=axis: _writes_limits(name, params, axis))
                         continue
                     if values.dtype.kind not in "ObUS":
