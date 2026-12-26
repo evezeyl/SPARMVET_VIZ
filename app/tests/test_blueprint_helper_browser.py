@@ -320,3 +320,20 @@ def test_a_proposal_applied_while_a_step_is_edited_does_not_make_the_save_replac
         page.close()
     finally:
         generator.close()
+
+
+def test_the_question_box_keeps_what_is_typed_when_it_is_drawn_again(helper: Page):
+    page = helper
+    _claude(page)
+    typed = "a question not sent yet"
+    page.fill("#bp-helper_message", typed)
+    _wait(page)
+    page.locator(".spv-bp-tree button").last.click()          # another place is chosen: the panel is drawn again
+    _wait(page)
+    _claude(page)
+    expect(page.locator("#bp-helper_message")).to_have_value(typed)
+    page.fill("#bp-helper_message", "")
+    _wait(page)
+    page.locator(".spv-bp-tree button").first.click()
+    _wait(page)
+    expect(page.locator("#bp-helper_message")).to_have_value("")
