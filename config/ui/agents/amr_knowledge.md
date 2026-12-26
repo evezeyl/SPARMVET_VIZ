@@ -11,7 +11,7 @@ deployment yet: the key that names an addition changes its meaning in slice S16,
 
 **Resistance interpretation:**
 - Identity threshold for calling resistance: typically >= 90% (adjust per tool and lab policy)
-- Multi-resistance: presence of >= 3 distinct resistance classes
+- Predicted multidrug resistant: genes predict resistance in >= 3 antimicrobial categories. It is a prediction from genes, not a measured resistance
 
 **Common visualisations:**
 - Distribution of phenotypes by year or country: `plotnine_geom_bar` with `fill: phenotype`, `x: Year`, `facet_by: Country`

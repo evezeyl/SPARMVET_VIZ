@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from utils import key_drop
+from utils.entity_words import EntityWords
 from app.tests.listed_data import copy_listing
 import yaml
 from utils.strict_yaml import dump_plain
@@ -298,7 +299,7 @@ def test_the_report_line_names_the_step_by_its_words_and_the_id_audit_steps_yaml
                            name_of=place_namer(world["loaded"].raw, audit_graph))
     from app.modules.audit_places import node_of_copy_step
     records = place_step_records(world["graph"], nodes, world["loaded"].raw)
-    facts = dict(zip([r["id"] for r in records], step_facts(records, [])))
+    facts = dict(zip([r["id"] for r in records], step_facts(records, [], EntityWords())))
     words = {cid: f"{facts[nid]['what']} at {facts[nid]['where']} (step {nid} in audit_steps.yaml)" for cid, nid in node_of_copy_step(nodes).items()}
     line = ep.audited_file_sentences(index, step_words=words)[0]
     assert all(n["id"] in line for n in nodes), "the id audit_steps.yaml holds is in the line"

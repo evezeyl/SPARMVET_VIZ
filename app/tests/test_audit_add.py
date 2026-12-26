@@ -154,7 +154,7 @@ def test_a_decision_written_at_some_places_is_partial_and_the_sentence_says_whic
     [d] = decisions(records)
     assert d["written"] == ["T1:ResFinder", "T2:hits_by_gene_count"] and d["not_written"] == ["T3:hits_no_hit_labelled"] and d["partial"] is True
     [sentence] = coverage_sentences(records, place_namer(_raw(), graph))
-    assert "written at 2 of 3 places" in sentence and "100 rows before, 60 after" in sentence and 'NOT written at: T3: Gene hits, an empty gene shown as "no hit" (for the heatmap)' in sentence and "Place hits" not in sentence and "(tier" not in sentence and "PARTIAL DECISION" in sentence
+    assert "written at 2 of 3 places" in sentence and "100 rows before, 60 after" in sentence and 'NOT written at: T3: Antimicrobial resistance genes, one cell per sample and gene (for the heatmap)' in sentence and "Place hits" not in sentence and "(tier" not in sentence and "PARTIAL DECISION" in sentence
     assert "identity" in sentence
 
 

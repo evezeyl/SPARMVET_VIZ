@@ -1314,57 +1314,57 @@
    "recipes": {
     "1_test_data_ST22_dummy_dirty": {
      "pictures": {
-      "multi_resistance_by_country": {
-       "height": 600,
-       "rgba_sha256": "f1e86daa791fdf8576dd10f5c062b1e6a010bc73ac6b4ad8cb2a24a126133bc3",
-       "width": 960
-      },
-      "multi_resistance_by_source": {
-       "height": 600,
-       "rgba_sha256": "b25c9f69da988d08be9cd00756647bb7353e73dfaa6f455daee4ca54b6285af6",
-       "width": 960
-      },
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc",
+       "rgba_sha256": "0aee6835880392bc3a16fefd33f077f07cc59bfcd61013340beefc8514d93588",
+       "width": 960
+      },
+      "predicted_mdr_by_country": {
+       "height": 600,
+       "rgba_sha256": "82e0758e31de1a31f95a81138d3c4d320b44ddbdc22b32cdb21ef798937ddf2f",
+       "width": 960
+      },
+      "predicted_mdr_by_source": {
+       "height": 600,
+       "rgba_sha256": "90cd7681f0ff781c768d593ffb57f8721100ff123f2907588f8b05f8db7eaefb",
        "width": 960
       }
      }
     },
     "1_test_data_ST22_dummy_dirty_no_null_text": {
      "pictures": {
-      "multi_resistance_by_country": {
-       "height": 600,
-       "rgba_sha256": "f1e86daa791fdf8576dd10f5c062b1e6a010bc73ac6b4ad8cb2a24a126133bc3",
-       "width": 960
-      },
-      "multi_resistance_by_source": {
-       "height": 600,
-       "rgba_sha256": "7b1f75d89c41828e8c255dfdad8ab117f17ee0315d82bb8ff9334232a7360873",
-       "width": 960
-      },
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "bc9872ad159ef93072110810b98bb482f552722bd28af278d19b535e842466fc",
+       "rgba_sha256": "0aee6835880392bc3a16fefd33f077f07cc59bfcd61013340beefc8514d93588",
+       "width": 960
+      },
+      "predicted_mdr_by_country": {
+       "height": 600,
+       "rgba_sha256": "82e0758e31de1a31f95a81138d3c4d320b44ddbdc22b32cdb21ef798937ddf2f",
+       "width": 960
+      },
+      "predicted_mdr_by_source": {
+       "height": 600,
+       "rgba_sha256": "e19febc0e9bde2169d3b4ad62f9005819aa3144d6a4fd576bb19207321013ee1",
        "width": 960
       }
      }
     },
     "1_test_data_ST22_dummy_emptied": {
      "pictures": {
-      "multi_resistance_by_country": {
-       "height": 600,
-       "rgba_sha256": "a57ff5e8f396f6aecc0cd618ef75f28328776a3022bdee5ff8d3d82412fa74a9",
-       "width": 960
-      },
-      "multi_resistance_by_source": {
-       "height": 600,
-       "rgba_sha256": "d232af32a67cffb36a5b5ca9af50860daa221cd94a9250d24be22b7d8d6e43eb",
-       "width": 960
-      },
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "acfde22be7da998e925a05adf89c3028686a4c2ba9a01bd14af4915c2e4c529a",
+       "rgba_sha256": "a6add3bdc87512367616432ac98ebf82f2cdca7005d7b8b2095875750eb19c65",
+       "width": 960
+      },
+      "predicted_mdr_by_country": {
+       "height": 600,
+       "rgba_sha256": "d3cb40250cabd52f08dfc713d6d65b84e6405754730b292f6ef2c5148735adad",
+       "width": 960
+      },
+      "predicted_mdr_by_source": {
+       "height": 600,
+       "rgba_sha256": "51fcb042db96645ce8ab3cc5c90b90b9f46c21f1d90ec717703cc359ebde7d0e",
        "width": 960
       }
      }
@@ -1388,102 +1388,112 @@
      "pictures": {
       "amr_heatmap": {
        "height": 600,
-       "rgba_sha256": "f1f5af5ead2b72c27ab5c4532e235d8055fd32a70335645eed3d3cfdc2dd1eeb",
+       "rgba_sha256": "25adfc35a3122e6e9fc2a74cfda8fe7d48ce0c8070c97432232559a557c4adb6",
        "width": 960
       },
       "assembly_quality_dotplot": {
        "height": 600,
-       "rgba_sha256": "1b08dc27d2c755c6889b25f370d498e072948eff446cd7b8cbbc4e98ae445e02",
+       "rgba_sha256": "ba3e0d930a276672f953242dd6c2e52425cfc49203fbca406bb3b600a73c6915",
+       "width": 960
+      },
+      "disinfectant_heatmap": {
+       "height": 600,
+       "rgba_sha256": "0a1cad17c00caa896e3ee2b4bb49aa22ac2ce3ea64fc728dfd996a12157453aa",
        "width": 960
       },
       "miaou": {
        "height": 600,
-       "rgba_sha256": "d5330343f0dd68f5101a6b99635aec17c44cf6ef29c0f63e6ffc387426128077",
+       "rgba_sha256": "44a25301df6041bb4fca0b4cf366cfd5da0c555b6f38497a34d3f3ae683ff73a",
        "width": 960
       },
       "mlst_bar": {
        "height": 600,
-       "rgba_sha256": "4c18135a5dec7176cb4623407d5e0547ed7344e68cc5c558325bc23eb60c4c42",
-       "width": 960
-      },
-      "multi_resistance_by_country": {
-       "height": 600,
-       "rgba_sha256": "a57ff5e8f396f6aecc0cd618ef75f28328776a3022bdee5ff8d3d82412fa74a9",
-       "width": 960
-      },
-      "multi_resistance_by_source": {
-       "height": 600,
-       "rgba_sha256": "d232af32a67cffb36a5b5ca9af50860daa221cd94a9250d24be22b7d8d6e43eb",
+       "rgba_sha256": "4043f6c97c73d0045264ee4003dc1e580b50a73a50a29c8a5270be62ab848765",
        "width": 960
       },
       "phenotype_genome_length_fragmentation": {
        "height": 600,
-       "rgba_sha256": "8b4182018e8fce930e693c11d43d9f032fb21df1221bccd4c34a744e3fb5443c",
+       "rgba_sha256": "64c16b83bc82ed0047095f3256652ff533e1d65b7cd1a283f4762c98c5cc00e2",
        "width": 960
       },
       "plasmid_by_country": {
        "height": 600,
-       "rgba_sha256": "ec03a126c6ec514f40ed4b6d8fc6f59a9fb51ff85e6bbf7e05d8739d9df5e348",
+       "rgba_sha256": "bd0192b15f4b60ac1bc69aff4263aae0a64ef8ad849d852ba1f0b500cb0c0551",
+       "width": 960
+      },
+      "predicted_mdr_by_country": {
+       "height": 600,
+       "rgba_sha256": "d3cb40250cabd52f08dfc713d6d65b84e6405754730b292f6ef2c5148735adad",
+       "width": 960
+      },
+      "predicted_mdr_by_source": {
+       "height": 600,
+       "rgba_sha256": "51fcb042db96645ce8ab3cc5c90b90b9f46c21f1d90ec717703cc359ebde7d0e",
        "width": 960
       },
       "qa_aggregated_no_key": {
        "height": 600,
-       "rgba_sha256": "c5878bfc583d68d81c8e44b76868075a1cbd2a8e2b5ae8846cd8abb5705757ed",
+       "rgba_sha256": "303f5e90c759db28a67c7bb92279313bf4b0e11ddfd2aaa1815ae739dfbd0ff4",
        "width": 960
       },
       "qa_amr_genes_per_sample": {
        "height": 600,
-       "rgba_sha256": "67861bcbade5b0b7630c3abbec751515da6ff91c4db781d69aa7302db26a4e8a",
+       "rgba_sha256": "089a8840943bf13a1dcdc8601d742762f0fd928869aef30a969a05530d1358ea",
        "width": 960
       },
       "qa_facet_by_mapping": {
        "height": 600,
-       "rgba_sha256": "8d14e3a4a245f4b096ea822f829e602920ccfd10044786c6742862b132b15ac9",
+       "rgba_sha256": "d183e0e249974cb51601c85f7e4621c60e7e1547ad1b24bd67061c81f9430cbb",
        "width": 960
       },
       "qa_fanout_rows_per_sample": {
        "height": 600,
-       "rgba_sha256": "b83d62b3254a540fdc94cb5a4e7f5189b09b15d304830a725ed2f413e1fc2d77",
+       "rgba_sha256": "45f677ea406fea62b1eaf05c829b190cbbb1183041d588460da548a35c24702b",
        "width": 960
       },
       "qa_l50_integer": {
        "height": 600,
-       "rgba_sha256": "66d2ff290d8677b42de24be12fa2e3231f9eba80862f499d4472c05267ca8834",
+       "rgba_sha256": "6f3d4dfe866438396e442528e29431cec5712e3b33e6d6d3b4287c1057d81fc8",
        "width": 960
       },
       "qa_population_zscore": {
        "height": 600,
-       "rgba_sha256": "de00e19df43f2264f9bfd5fa1c344ce4f5816d98210420d01f1dd374076a255f",
+       "rgba_sha256": "1347f9e0192ee2bd7c16dac8d72ea5d69edf4c3a8dffa5dd4e8cbf6f80ded1c1",
        "width": 960
       },
       "qa_sequence_type_missing": {
        "height": 600,
-       "rgba_sha256": "20924db67c1eb2633383f975360425531b179f3ed2d914ced2744a1cddd74b64",
+       "rgba_sha256": "435a7227aed16ac8f2e4b71984b1f7ebff28805070171c341181e793453e6813",
        "width": 960
       },
       "qa_year_label": {
        "height": 600,
-       "rgba_sha256": "0c4a0dad55e1a6d1e176a063e7d5c622027a5ab420140df6bbc4e096ec169fe8",
+       "rgba_sha256": "85abeab5cdc422602cd95184ea9f3a682782ab66d61fe0d5fc223a3bd5fac6d2",
        "width": 960
       },
       "qc_reads_horizontal_barplot": {
        "height": 600,
-       "rgba_sha256": "12d379eb483bbc885004852528480af68e67991f958d7e6c3ee35de5456be5a7",
+       "rgba_sha256": "e36318781368f121072cba7f7f62851e619a205d61280fdc8074630dfba9f591",
+       "width": 960
+      },
+      "resfinder_by_sequence_type": {
+       "height": 600,
+       "rgba_sha256": "b74a3afbb2d9a0a49e9b07cfb9d3b408163bafa812a9ce995f43fc3a00a4a74a",
        "width": 960
       },
       "virulence_bar": {
        "height": 600,
-       "rgba_sha256": "b3ff050a1c35cbd9798f2d4daced671ac22490a5346158dbeb4cd7d8c164da24",
+       "rgba_sha256": "e3b2dac858eedc39f9b5dc6710b26910e1bf8f17bb6537245d6425c4c1c708ee",
        "width": 960
       },
       "virulence_by_sequence_type": {
        "height": 600,
-       "rgba_sha256": "411a6acde77fae8a6a340df51155e231fb25290fec47b824c2580d46a1f646f0",
+       "rgba_sha256": "efd0fa68533060f422dc96ac9644808075e0e72be225f235dd9eae8fcf38a1cc",
        "width": 960
       },
       "year_distribution": {
        "height": 600,
-       "rgba_sha256": "cc7a5d3cf4e23d7fe9c9b6713a94c6cf38f61e9923d5cd286d95428aca7fe0f4",
+       "rgba_sha256": "891dfe1bb29a53d8463e8de264f8b54a4dbe9c357c719812dbf1f6a256d0c71b",
        "width": 960
       }
      }
@@ -1492,7 +1502,7 @@
      "pictures": {
       "sequence_type_counts": {
        "height": 600,
-       "rgba_sha256": "6a21602e71afbed47a992debcbd5b2d3bfe119f23df050f8eb87374861557635",
+       "rgba_sha256": "92d1358faa8983af42fbe81b551015baa8a9ecdf95d6503ebf847df0f5aba47c",
        "width": 960
       }
      }
@@ -1506,12 +1516,12 @@
       },
       "missing_alleles_categories": {
        "height": 600,
-       "rgba_sha256": "a02df7e5e0123144da37bafd5056f2245d45f96c043697df7cac1e06b79d9c9d",
+       "rgba_sha256": "69885c3b5d4f2958eef62d708b809b4265b2f06e604b83f8f9cc5a4edf73f969",
        "width": 960
       },
       "pct_typed": {
        "height": 600,
-       "rgba_sha256": "a9ce5a2d8b1d21c0b70c63d8f6bd763a7c1c73cfa02b5f9999204ecde23d5814",
+       "rgba_sha256": "ae8dce9716cdd1010bf158242156a8e3e2db9600f83cad2994fe1a9c7d9d15fe",
        "width": 960
       }
      }

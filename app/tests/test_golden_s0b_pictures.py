@@ -65,9 +65,9 @@ def test_every_picture_is_pixel_identical(expected, found):
 
 def test_the_baseline_covers_the_plots_and_the_components(expected):
     counts = {f: sum(len(r.get("pictures", {})) for r in st["recipes"].values()) for f, st in expected["sets"].items()}
-    assert counts == {"testing/recipes": 28, "testing/recipes/retest": 5, "app/tests/equality/recipes": 9, "app/tests/fixtures": 1}
+    assert counts == {"testing/recipes": 30, "testing/recipes/retest": 5, "app/tests/equality/recipes": 9, "app/tests/fixtures": 1}     # 30: the demo recipe 22, the other testing recipes 8
     drawn = [p for st in expected["sets"].values() for r in st["recipes"].values() for p in r["pictures"].values() if "rgba_sha256" in p]
-    assert len(drawn) == 40            # the three others are the failures recorded in from_s0_golden.json (bad_select, broken_header, simple_recipe)
+    assert len(drawn) == 42            # the three others are the failures recorded in from_s0_golden.json (bad_select, broken_header, simple_recipe)
     assert all((p["width"], p["height"]) == (960, 600) for p in drawn)
     assert not [p for p in drawn if p.get("deterministic") is False]
     assert len(expected["components"]) == 262          # 259 plus the exact plotnine_geom_jitter, plotnine_geom_sina and plotnine_stat_sina (commit c7a46ba56), added to the record on 2026-12-20; step_guide_label (a component that never worked) is removed

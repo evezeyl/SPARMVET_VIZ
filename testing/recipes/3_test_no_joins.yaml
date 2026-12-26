@@ -13,6 +13,9 @@ info:
     failing with "No assembly or data_schema 'Untitled_Collection' found".
   version: '1.0'
 
+# What is counted, in the words of the app, and the table that lists each one once.
+entity: {noun: sample, plural: samples, population: MLST}
+
 # Reuses the MLST data schema's real files from 1_test_data_ST22_dummy — same source
 # TSV, same input_fields/wrangling fragments — just with no joins: block anywhere.
 data_schemas:

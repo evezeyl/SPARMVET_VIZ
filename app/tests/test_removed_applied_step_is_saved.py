@@ -16,6 +16,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_removed_applied_st
 # @end_deps
 """
 import asyncio
+import warnings
 from types import SimpleNamespace
 
 import pytest
@@ -170,4 +171,20 @@ def test_a_session_that_cannot_be_written_is_told_in_one_plain_line_and_the_remo
         assert s.committed() == ["b"]
         warnings = [m for t, m in s.notes if t == "warning"]
         assert len(warnings) == 1 and "not saved" in warnings[0]
+    asyncio.run(scenario())
+
+
+def test_a_value_from_the_page_that_is_not_a_fold_is_ignored_without_a_fault(tmp_path, monkeypatch):
+    async def scenario():
+        s = Screen(tmp_path, monkeypatch)
+        await _flush()
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            for told in ("x", 1, {"open": True}):
+                s.input.set("audit_incomplete_open", told)
+                await _flush()
+                s.input.set("audit_fold", told)
+                await _flush()
+        assert not [str(w.message) for w in seen if "audit_stack" in str(w.message) or "has no attribute" in str(w.message)]
+        assert s.committed() == ["a", "b"]
     asyncio.run(scenario())

@@ -1,71 +1,92 @@
-sample_id	Gene	Predicted Phenotype	%Identity	%Overlap	Accession
-32557144	sul1	tetracycline	97.75156890429113	93.15334158275918	AF024602
-32557144	dfrA17	unknown[sitABCD_1_AY598030]	98.90049815898101	65.33102129192022	AY034138
-97991777	sul1	kanamycin	97.77432927837651	98.22494061663446	NC_009838
-80700308	sul2	unknown[sitABCD_1_AY598030]	97.90649140260933	79.07307726701926	AY458016
-51573804	blaTEM-1C	tetracycline	98.30078260689994	87.74251939795279	X68232
-51573804	qacE	unknown[qacE_1_X68232]	97.1096371830409	97.81221705338785	AY458016
-35115511	aadA5	ampicillin	97.10370497541682	94.86032262280224	X02340
-84937100	blaTEM-1C	gentamicin	99.59022247983366	75.61496837894157	U12338
-10668076	blaTEM-1C	unknown[qacE_1_X68232]	95.19353417743119	93.58063856312506	U12338
-13139213	qacE	unknown[qacE_1_X68232]	95.41222372788148	86.71884112816015	FJ560503
-50677095	dfrA17	kanamycin	98.75748800009629	77.84010059736318	NC_009838
-82707226	dfrA17	spectinomycin	95.05537111898495	96.61490452081244	U12338
-82707226	aac(3)-VIa	spectinomycin	96.61997166760817	86.73453980912254	FJ460238
-82707226	aac(3)-VIa	sulfisoxazole	96.7803431111533	68.72175664682374	AF024602
-93593215	aadA5	spectinomycin	95.03497274615835	69.75534062868205	X02340
-20545497	aph(3'')-Ib	unknown[sitABCD_1_AY598030]	99.18569351340348	69.7691430304478	M28829
-20545497	blaTEM-1B	tetracycline	99.25717043363375	95.68098600971365	AF534183
-29208527	blaTEM-1B	unknown[sitABCD_1_AY598030]	99.24410841143387	77.09214389257374	M28829
-29208527	qacE	trimethoprim	98.6231477288696	86.99938805400521	M28829
-71729785	qacE	kanamycin	95.30775102551286	70.69889262520942	FJ560503
-71729785	sul1	kanamycin	95.78412332046557	82.79353503932649	AY034138
-79062032	tet(A)	spectinomycin	96.04925732942354	90.47268672394958	AF137361
-66108847	aac(3)-VIa	ampicillin	95.56188903983639	99.99874660874414	NC_009838
-58753373	sul2	sulfisoxazole	94.98075487373936	92.41070952515696	AY458016
-58753373	aac(3)-VIa	trimethoprim	98.05270677194851	85.94438796311755	AY598030
-66678807	dfrA17	trimethoprim	97.36207786437987	98.04889994617318	M28829
-66678807	blaTEM-1C	trimethoprim	95.97384396884111	86.66540568588137	FJ460238
-93342950	sul2	sulfisoxazole	96.39484673892636	86.68865988058126	AF024602
-93342950	aph(6)-Id	unknown[sitABCD_1_AY598030]	99.74265357412686	80.58331558967109	FJ460238
-93342950	qacE	ampicillin	97.50550042764026	77.00707659936643	AF024602
-70113871	sul2	trimethoprim	99.2086358371125	93.52194355815561	AY034138
-70113871	aac(3)-VIa	streptomycin	96.04866321056657	86.05752239010137	X02340
-70113871	aadA5	trimethoprim	96.18594411475989	98.63223484729154	U12338
-70113871	sitABCD	streptomycin	95.86540732164882	88.85165095083212	X68232
-70113871	sitABCD	kanamycin	98.8181132196819	89.37322029945788	AY598030
-40165219	tet(A)	kanamycin	96.42182871692278	69.60406674191906	FJ560503
-76406824	sitABCD	sulfisoxazole	95.07981513125554	74.73995795485689	AF137361
-16632098	tet(A)	kanamycin	96.63590440197312	88.36402142421008	AY034138
-16632098	dfrA17	unknown[qacE_1_X68232]	95.38289512714088	87.76376517204466	FJ560503
-16632098	blaTEM-1B	streptomycin	99.80011744195907	85.22593228712489	NC_009838
-16632098	aac(3)-VIa	tetracycline	96.9130992098984	81.64616171051529	X68232
-16632098	blaTEM-1B	unknown[qacE_1_X68232]	95.16733173734204	69.06947083829189	NC_009838
-16632098	aadA5	sulfisoxazole	95.74316907703441	91.66486298316434	AY458016
-16632098	blaTEM-1B	ampicillin	98.18618897960484	87.3350551572647	AF137361
-16632098	aph(3'')-Ib	gentamicin	96.35424095699268	64.99570032033937	AY034138
-43436587	sitABCD	gentamicin	96.66094438596707	90.34041506009757	M28829
-36428015	sul1	streptomycin	98.07808497944362	70.8773626422688	U12338
-99275906	aph(6)-Id	gentamicin	98.67441167871175	75.0305142099274	AF534183
-99275906	aac(3)-VIa	sulfisoxazole	96.35965844735867	67.35929358202928	U12338
-99275906	sul1	sulfisoxazole	99.78162127803552	66.47922730035762	U12338
-49994085	sul1	tetracycline	95.55510119003966	76.99128729562838	FJ460238
-87128979	ant(3'')-Ia	ampicillin	99.4018645684007	86.33236768738358	AF137361
-87128979	blaTEM-1B	trimethoprim	95.80516346379028	92.58144375411243	X68232
-87128979	blaTEM-1B	trimethoprim	98.40095754091527	76.71720921135812	AY034138
-87128979	blaTEM-1B	kanamycin	98.44970771448487	78.17553713627642	AF024602
-11843673	qacE	gentamicin	99.54494917309306	67.14619602718095	FJ460238
-11843673	aadA5	spectinomycin	99.69471036429898	95.48672611702699	AY458016
-36314917	qacE	spectinomycin	96.56512144482956	94.52983090440328	AF534183
-36314917	sitABCD	tetracycline	96.76768596882611	81.90592161862637	AF024602
-73933383	tet(A)	unknown[sitABCD_1_AY598030]	98.63508436879663	84.67176699969349	AF534183
-52364446	aph(3'')-Ib	trimethoprim	96.72471212000647	86.88380066512192	AF024602
-52364446	sitABCD	tetracycline	98.04469744628861	99.99484546618308	AY598030
-12244317	sul1	tetracycline	98.2307155166415	83.46813325404075	AF137361
-12244317	sul1	streptomycin	99.63092347572719	68.41517977840691	FJ560503
-63661633	tet(A)	sulfisoxazole	95.6064730103974	75.61993134071794	AF534183
-61096143	tet(A)	ampicillin	97.74735853763343	77.05345503150622	M28829
-59677542	aadA5	gentamicin	98.00970328411178	74.72423718213881	X68232
-83352530	ant(3'')-Ia	unknown[qacE_1_X68232]	97.9502190257004	94.24775262870179	X02340
-25542390	blaTEM-1B	unknown[qacE_1_X68232]	99.70351173320313	82.72766182743244	FJ560503
-25542390	aph(6)-Id	ampicillin	96.48660693060386	78.80983768068167	NC_009838
+sample_id	Gene	Predicted Phenotype	CGE Predicted Phenotype	%Identity	%Overlap	Accession
+20305804	dfrA17	trimethoprim	Trimethoprim	98.82	100.00	FJ460238
+20305804	aadA5	spectinomycin	Spectinomycin, Streptomycin	98.54	100.00	AF137361
+20305804	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	94.78	100.00	X68232
+20305804	sul1	sulfamethoxazole	Sulfamethoxazole	97.74	100.00	U12338
+20305804	sul1	sulfamethoxazole	Sulfamethoxazole	99.64	100.00	U12338
+45341178	ant(3'')-Ia	streptomycin	Streptomycin	98.69	100.00	X02340
+45341178	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	98.51	100.00	AY598030
+98666401	aph(3'')-Ib	streptomycin	Streptomycin	92.40	61.69	AF024602
+98666401	aph(6)-Id	streptomycin	Streptomycin	80.81	91.28	M28829
+54433324	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	80.28	94.68	AY598030
+56464969	dfrA17	trimethoprim	Trimethoprim	97.73	100.00	FJ460238
+56464969	aadA5	spectinomycin	Spectinomycin, Streptomycin	97.28	99.75	AF137361
+56464969	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	99.82	100.00	X68232
+56464969	sul1	sulfamethoxazole	Sulfamethoxazole	98.97	100.00	U12338
+56464969	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	99.21	100.00	AY458016
+56464969	aph(3'')-Ib	streptomycin	Streptomycin	99.60	100.00	AF024602
+56464969	aph(6)-Id	streptomycin	Streptomycin	98.83	100.00	M28829
+56464969	sul2	sulfamethoxazole	Sulfamethoxazole	93.95	100.00	AF542061
+12766138	aadA5	spectinomycin	Spectinomycin, Streptomycin	82.31	90.24	AF137361
+87234159	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	97.51	100.00	AY458016
+87234159	aph(3'')-Ib	streptomycin	Streptomycin	98.06	100.00	AF024602
+87234159	aph(6)-Id	streptomycin	Streptomycin	97.66	100.00	M28829
+87234159	sul2	sulfamethoxazole	Sulfamethoxazole	93.46	100.00	AF542061
+87234159	tet(A)	doxycycline	Doxycycline, Tetracycline	96.30	100.00	AJ313332
+76742796	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	99.47	98.84	AY458016
+76742796	aph(3'')-Ib	streptomycin	Streptomycin	99.76	100.00	AF024602
+76742796	aph(6)-Id	streptomycin	Streptomycin	98.16	100.00	M28829
+76742796	sul2	sulfamethoxazole	Sulfamethoxazole	98.24	100.00	AF542061
+25274963	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	99.94	100.00	AY458016
+60582851	dfrA17	trimethoprim	Trimethoprim	96.29	100.00	FJ460238
+60582851	aadA5	spectinomycin	Spectinomycin, Streptomycin	98.93	100.00	AF137361
+60582851	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	98.36	100.00	X68232
+60582851	sul1	sulfamethoxazole	Sulfamethoxazole	99.06	100.00	U12338
+60582851	tet(A)	doxycycline	Doxycycline, Tetracycline	98.24	100.00	AJ313332
+10001321	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	93.53	100.00	AY598030
+17429049	dfrA17	trimethoprim	Trimethoprim	98.05	100.00	FJ460238
+17429049	aadA5	spectinomycin	Spectinomycin, Streptomycin	99.78	100.00	AF137361
+17429049	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	97.83	100.00	X68232
+17429049	sul1	sulfamethoxazole	Sulfamethoxazole	98.91	100.00	U12338
+97750941	aac(3)-VIa	gentamicin	Gentamicin, Sisomicin, Netilmicin, Tobramycin	99.49	100.00	M88012
+97750941	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	98.11	100.00	AY598030
+74956817	dfrA17	trimethoprim	Trimethoprim	99.88	82.49	FJ460238
+74956817	aadA5	spectinomycin	Spectinomycin, Streptomycin	98.88	100.00	AF137361
+74956817	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	99.04	100.00	X68232
+74956817	sul1	sulfamethoxazole	Sulfamethoxazole	98.67	100.00	U12338
+74956817	tet(A)	doxycycline	Doxycycline, Tetracycline	99.81	100.00	AJ313332
+74956817	tet(A)	doxycycline	Doxycycline, Tetracycline	99.63	87.17	AJ313332
+72917258	ant(3'')-Ia	streptomycin	Streptomycin	95.02	72.43	X02340
+91356698	aac(3)-VIa	gentamicin	Gentamicin, Sisomicin, Netilmicin, Tobramycin	97.76	100.00	M88012
+55278489	tet(A)	doxycycline	Doxycycline, Tetracycline	92.30	70.83	AJ313332
+97155247	aac(3)-VIa	gentamicin	Gentamicin, Sisomicin, Netilmicin, Tobramycin	83.56	93.89	M88012
+95326495	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	92.53	100.00	AY458016
+95326495	aph(3'')-Ib	streptomycin	Streptomycin	99.14	100.00	AF024602
+95326495	aph(6)-Id	streptomycin	Streptomycin	92.66	100.00	M28829
+95326495	sul2	sulfamethoxazole	Sulfamethoxazole	98.04	100.00	AF542061
+30900170	blaTEM-1C	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	98.72	100.00	FJ560503
+30900170	tet(A)	doxycycline	Doxycycline, Tetracycline	97.02	100.00	AJ313332
+22125360	tet(A)	doxycycline	Doxycycline, Tetracycline	98.90	100.00	AJ313332
+38928123	sul1	sulfamethoxazole	Sulfamethoxazole	89.74	99.88	U12338
+69335837	tet(A)	doxycycline	Doxycycline, Tetracycline	98.60	100.00	AJ313332
+69335837	tet(A)	doxycycline	Doxycycline, Tetracycline	98.60	100.00	X00006
+56881260	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	99.91	75.38	AY458016
+13290312	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	99.53	100.00	AY598030
+38535009	dfrA17	trimethoprim	Trimethoprim	98.06	77.85	FJ460238
+58337686	ant(3'')-Ia	streptomycin	Streptomycin	97.24	100.00	X02340
+58337686	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	91.98	100.00	AY598030
+99548916	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	98.70	95.59	AY458016
+99548916	tet(A)	doxycycline	Doxycycline, Tetracycline	98.57	100.00	AJ313332
+99548916	aac(3)-VIa	gentamicin	Gentamicin, Sisomicin, Netilmicin, Tobramycin	99.80	100.00	M88012
+24620701	aac(3)-VIa	gentamicin	Gentamicin, Sisomicin, Netilmicin, Tobramycin	98.62	100.00	M88012
+44513244	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	81.33	97.60	X68232
+44513244	sul1	sulfamethoxazole	Sulfamethoxazole	94.69	70.48	U12338
+28399454	ant(3'')-Ia	streptomycin	Streptomycin	90.97	100.00	X02340
+83238036	sul2	sulfamethoxazole	Sulfamethoxazole	83.96	99.26	AF542061
+18156666	blaTEM-1C	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	92.25	98.84	FJ560503
+18156666	aph(3'')-Ib	streptomycin	Streptomycin	97.62	100.00	AF024602
+18156666	aph(6)-Id	streptomycin	Streptomycin	97.02	100.00	M28829
+18156666	sul2	sulfamethoxazole	Sulfamethoxazole	97.96	100.00	AF542061
+18156666	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	98.16	91.12	AY598030
+18156666	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	98.72	100.00	AY598030
+13094450	dfrA17	trimethoprim	Trimethoprim	100.00	100.00	FJ460238
+13094450	aadA5	spectinomycin	Spectinomycin, Streptomycin	98.97	100.00	AF137361
+13094450	qacE	unknown[qacE_1_X68232]	Benzylkonium Chloride, Ethidium Bromide, Chlorhexidine, Cetylpyridinium Chloride	98.71	87.69	X68232
+13094450	sul1	sulfamethoxazole	Sulfamethoxazole	99.30	100.00	U12338
+84720965	blaTEM-1C	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	99.58	69.57	FJ560503
+84720965	tet(A)	doxycycline	Doxycycline, Tetracycline	80.91	99.67	AJ313332
+83748448	tet(A)	doxycycline	Doxycycline, Tetracycline	97.35	100.00	AJ313332
+67531733	tet(A)	doxycycline	Doxycycline, Tetracycline	98.86	100.00	AJ313332
+67531733	sitABCD	unknown[sitABCD_1_AY598030]	Hydrogen peroxide	99.26	100.00	AY598030
+70298020	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	98.06	100.00	AY458016
+70298020	blaTEM-1B	amoxicillin	Amoxicillin, Ampicillin, Cephalothin, Piperacillin, Ticarcillin	98.08	93.38	AY458016

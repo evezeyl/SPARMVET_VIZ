@@ -88,6 +88,7 @@ from app.modules.audit_log_use import log_of as _audit_log_of, record_export as 
 from app.modules.metadata_update import set_aside_nodes
 from app.modules.session_manager import normalise_audit_steps
 from app.modules.audit_steps_table import step_facts, readme_line, rows_removed_words, samples_removed_words
+from utils.entity_words import entity_words
 from utils.place_names import place_namer
 from app.modules.audit_places import audit_copy_for, node_of_copy_step, steps_by_place_yaml, place_step_records, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
@@ -1571,7 +1572,7 @@ def define_export_server(input, output, session, *,
                 _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
                 _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
                 # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
-                _step_facts = step_facts(_place_records, _audit_records)
+                _step_facts = step_facts(_place_records, _audit_records, entity_words(cfg.raw_config))
                 # the audit recipe's step ids (`audit_<8 hex>_<k>`) stand nowhere else in the bundle: the report names each step by its condition and place and gives the id audit_steps.yaml holds
                 _copy_step_node = node_of_copy_step(_place_nodes_all)
                 _fact_of_node = {_r["id"]: _f for _r, _f in zip(_place_records, _step_facts)}
@@ -1988,7 +1989,7 @@ def define_export_server(input, output, session, *,
                 qmd_lines += ["### Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
                               *([f"Not drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step): {_qp('; '.join(f'{_p} ({_why})' for _p, _why in sorted(_undrawn.items())))}.", ""] if _undrawn else []),
-                              "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |",
+                              f"| Step | What | Where | Why | Rows removed | {_qp(entity_words(cfg.raw_config).title())} removed | Plots affected | Date |",
                               "|--|--------|-------|---------------|-----|-----------|--------|-----|"]
                 for _i, (_r, _f) in enumerate(zip(_place_records, _step_facts), 1):
                     _plots = _qp(", ".join(_f["plots"]) or "none")
@@ -2264,7 +2265,7 @@ def define_export_server(input, output, session, *,
                 *(["", "Plots NOT drawn, because the table they read cannot be built (the recipe is at fault there, not an audit step):",
                    *[f"  {_p}: {_why}" for _p, _why in sorted(_undrawn.items())]] if _undrawn else []),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
-                   *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
+                   *[readme_line(_i, _f, entity_words(cfg.raw_config)) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, _place_name, _set_aside_pairs)],
                    "  The table of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  The audited table of every place an audit step reaches is written BESIDE its original (a place no step reaches has only its original):",

@@ -3,7 +3,7 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_home_return_state.py -q
 
 # @deps
-# consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/src/ui.py, app/src/www/return_state.js
+# consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/src/ui.py, app/src/www/return_state.js
 # doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules
 # @end_deps
 

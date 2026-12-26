@@ -51,11 +51,11 @@ No warranty is given for the data (CC BY 4.0, section 5).
 
 ## 2. "ST22 dummy" example data (recipe `1_test_data_ST22_dummy`)
 
-Files in a release: `example_data/1_test_data_ST22_dummy/`. A small dummy dataset made by the project from the structure of a
-real test dataset (`1_test_data_ST22`); the values, including the countries, were edited by hand. The Norwegian Veterinary
-Institute (decision of its project owner, 2026-12-07) confirms that it holds nothing that may not be public. It is part of the
-software and covered by the Apache License 2.0. (The statement of the owner is a decision recorded in the project's ledger,
-D-1088; it has not been verified by a third party.)
+Files in a release: `example_data/1_test_data_ST22_dummy/`. A small dataset of 42 invented samples, made by the project with
+`assets/scripts/generate_demo_data.py` from a fixed seed; no value of an earlier real or edited file is copied. The names of
+genes and plasmids, their accessions, the sequence types and the serotypes come from public databases and publications, cited
+with their licences in `assets/demo_reference/README.md`. The data shows what the app can do; it holds no findings. It is part
+of the software and covered by the Apache License 2.0.
 
 ## 3. Gallery examples (`assets/gallery_data/`)
 

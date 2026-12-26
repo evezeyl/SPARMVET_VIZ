@@ -243,36 +243,36 @@ def test_the_bundle_records_the_keys_and_has_the_data(loaded):
 
 
 def test_a_table_with_named_places_has_a_file_and_a_key_for_each_and_the_files_hold_the_tables(loaded):
-    """RECIPE-DATASET-TIER2-1 (issue 77), in the `from:` form: ResFinder writes a named T2 `hits_by_gene_count` and a named T3 `hits_no_hit_labelled` on it, and the plot `amr_heatmap` reads
+    """RECIPE-DATASET-TIER2-1 (issue 77), in the `from:` form: the joined table ResFinder_genes writes a named T2 `hits_by_gene_count` and a named T3 `hits_no_hit_labelled` on it, and the plot `amr_heatmap` reads
     the T3. The bundle holds a file for each, named after the place; the README names the same files and gives each place its key (a hash, the key of the place it reads and its own part);
     the Tiers line names T2 and T3; the report gives the keys; and each file holds the table the app builds for the place (not only its name)."""
     z = _download(loaded)
     names = z.namelist()
     files = _table_files(z)
-    assert "ResFinder/T2_hits_by_gene_count.tsv" in files and "ResFinder/T3_hits_no_hit_labelled.tsv" in files, sorted(files)
-    assert not any(n.endswith("/ResFinder/T2_data.tsv") or "T3_data" in n for n in names), "the old names of the files (T2_data, T3_data_<plot>) are gone"
+    assert "ResFinder_genes/T2_hits_by_gene_count.tsv" in files and "ResFinder_genes/T3_hits_no_hit_labelled.tsv" in files, sorted(files)
+    assert not any(n.endswith("/ResFinder_genes/T2_data.tsv") or "T3_data" in n for n in names), "the old names of the files (T2_data, T3_data_<plot>) are gone"
     readme = next(z.read(n).decode() for n in names if n.endswith("README.txt"))
     assert re.search(r"^Tiers +: T1, T2, T3", readme, re.M), "the Tiers line names T2 and T3 when their files are in the bundle (HOME-WALK F)"
-    t2 = re.search(rf"^  ResFinder: place hits_by_gene_count: key=({KEY}\.s2-[0-9a-f]{{32}})$", readme, re.M)
-    t3 = re.search(rf"^  ResFinder: place hits_no_hit_labelled: key=({KEY}\.s2-[0-9a-f]{{32}}\.s3-[0-9a-f]{{32}})$", readme, re.M)
+    t2 = re.search(rf"^  ResFinder_genes: place hits_by_gene_count: key=({KEY}\.s2-[0-9a-f]{{32}})$", readme, re.M)
+    t3 = re.search(rf"^  ResFinder_genes: place hits_no_hit_labelled: key=({KEY}\.s2-[0-9a-f]{{32}}\.s3-[0-9a-f]{{32}})$", readme, re.M)
     assert t2 and t3 and t3.group(1).startswith(t2.group(1) + "."), "the key of the named T3 is the key of the named T2 it reads and its own part"
     # the README tells the same names as the files: each file of the bundle is a line of "Tables and plots", and a plot says the file of the place it reads
     for member in ("T2_hits_by_gene_count.tsv", "T3_hits_no_hit_labelled.tsv"):
         assert re.search(rf"^    {re.escape(member)}  T[23]: ", readme, re.M), f"the README does not tell {member}"
-    assert re.search(r"plot amr_heatmap \(.*\): picture ResFinder/plots/amr_heatmap\.svg; reads T3: [^;]*; its table is ResFinder/T3_hits_no_hit_labelled\.tsv", readme)
+    assert re.search(r"plot amr_heatmap \(.*\): picture ResFinder_genes/plots/amr_heatmap\.svg; reads T3: [^;]*; its table is ResFinder_genes/T3_hits_no_hit_labelled\.tsv", readme)
     qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
     assert t2.group(1) in qmd and t3.group(1) in qmd, "the report gives the keys of the places"
     # the content of a file is the table of the app, for a named T2, a named T3 on it, and the T1 of its table
     tables = _app_tables(["hits_by_gene_count", "hits_no_hit_labelled"])
-    _same_table(files["ResFinder/T2_hits_by_gene_count.tsv"], tables["hits_by_gene_count"])
-    _same_table(files["ResFinder/T3_hits_no_hit_labelled.tsv"], tables["hits_no_hit_labelled"])
-    assert "no hit" in files["ResFinder/T3_hits_no_hit_labelled.tsv"].decode(), "the T3 holds its own step (an empty gene shown as no hit), not the table of the T2"
-    assert files["ResFinder/T2_hits_by_gene_count.tsv"] != files["ResFinder/T3_hits_no_hit_labelled.tsv"]
+    _same_table(files["ResFinder_genes/T2_hits_by_gene_count.tsv"], tables["hits_by_gene_count"])
+    _same_table(files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"], tables["hits_no_hit_labelled"])
+    assert "no hit" in files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"].decode(), "the T3 holds its own step (an empty gene shown as no hit), not the table of the T2"
+    assert files["ResFinder_genes/T2_hits_by_gene_count.tsv"] != files["ResFinder_genes/T3_hits_no_hit_labelled.tsv"]
 
 
 def test_the_rerun_of_a_named_t2_equals_the_table_of_home(loaded, tmp_path, monkeypatch):
     """Export, import it (the re-run) and compare the re-run's named T2 `hits_by_gene_count` of
-    ResFinder with the table that HOME shows for the original recipe, and with the file the bundle holds for it."""
+    ResFinder_genes with the table that HOME shows for the original recipe, and with the file the bundle holds for it."""
     import shutil
     import polars as pl
     from app.modules.orchestrator import DataOrchestrator
@@ -300,19 +300,19 @@ def test_the_rerun_of_a_named_t2_equals_the_table_of_home(loaded, tmp_path, monk
         home_keys = home_orch.compute_data_analysis_recipe_keys(original_id)
         home_t2 = home_orch.materialize_tier2(original_id, "hits_by_gene_count", work / "home.parquet",
                                               keys=home_keys) if home_orch.materialize_tier1(
-            original_id, "ResFinder", work / "home.parquet", keys=home_keys) is not None else None
+            original_id, "ResFinder_genes", work / "home.parquet", keys=home_keys) is not None else None
         home_df = home_t2.collect()
         register = sm.read_register(session_id)
         re_orch = DataOrchestrator(recipes_dir, copy_opener=CopyOpener(sm), intake_dir=sm.new_intake_dir())
         sm.follow_session_data(re_orch, original_id, register)
         re_orch.set_recipe_run(original_id, sm.run_of_session(register))      # the order HOME's sync uses
         re_keys = re_orch.compute_data_analysis_recipe_keys(original_id)
-        re_orch.materialize_tier1(original_id, "ResFinder", work / "re.parquet", keys=re_keys)
+        re_orch.materialize_tier1(original_id, "ResFinder_genes", work / "re.parquet", keys=re_keys)
         re_df = re_orch.materialize_tier2(original_id, "hits_by_gene_count", work / "re.parquet", keys=re_keys).collect()
         assert "total_gene_count" in home_df.columns
         assert re_df.columns == home_df.columns
         assert re_df.equals(home_df), "the re-run's named T2 differs from HOME's table"
-        _same_table(z.read(next(n for n in z.namelist() if n.endswith("/ResFinder/T2_hits_by_gene_count.tsv"))), home_df)      # and the file of the bundle is that table
+        _same_table(z.read(next(n for n in z.namelist() if n.endswith("/ResFinder_genes/T2_hits_by_gene_count.tsv"))), home_df)      # and the file of the bundle is that table
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

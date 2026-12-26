@@ -63,6 +63,9 @@ def staged(tmp_path_factory, profile):
     return stage
 
 
+CGMLST_SHIPPED = ("recipes/cgmlst_hamming.yaml", "recipes/cgmlst_hamming_readme.md")   # the recipe and its guide, no data
+
+
 # ---- the list of what ships ------------------------------------------------------------------------------------------------------------------------------------
 
 def test_every_listed_source_exists(profile):
@@ -84,7 +87,7 @@ def test_what_must_not_ship_is_not_staged(staged):
     assert not [f for f in shipped if f.startswith("libs/test_lab")], "the Test Lab library is not part of the demo"
     assert not [f for f in shipped if f.startswith("config/app_features/") and f != "config/app_features/release.yaml"], "only the release app features ship (no developer, no qa)"
     assert not [f for f in shipped if "blueprint_standard" in f or "testlab_standard" in f or f.startswith("config/ui/agents")]
-    assert not [f for f in shipped if "cgmlst" in f.lower() and f != "recipes/cgmlst_hamming.yaml"], "the cgMLST recipe ships without any data or example-data file"
+    assert not [f for f in shipped if "cgmlst" in f.lower() and f not in CGMLST_SHIPPED], "the cgMLST recipe ships without any data or example-data file"
     assert not [f for f in shipped if f.endswith((".pyc",)) or "__pycache__" in f]
 
 
@@ -101,7 +104,7 @@ def test_the_examples_and_the_three_recipes_ship_and_cgmlst_has_no_data(staged):
                    "recipes/1_test_data_ST22_dummy.yaml", "recipes/figshare_integration.yaml", "recipes/cgmlst_hamming.yaml"]:
         assert (staged / needed).is_file(), needed
     assert not (staged / "recipes" / "cgmlst_hamming.data.yaml").exists()
-    assert not [p for p in staged.rglob("*") if p.is_file() and "cgmlst" in p.as_posix().lower() and p.name != "cgmlst_hamming.yaml"]
+    assert not [p for p in staged.rglob("*") if p.is_file() and "cgmlst" in p.as_posix().lower() and p.relative_to(staged).as_posix() not in CGMLST_SHIPPED]
     text = (staged / "recipes" / "cgmlst_hamming.yaml").read_text(encoding="utf-8")
     assert "USER_DIRECTORY" not in text and "own two files" in text
     readme = (staged / "examples" / "README.txt").read_text(encoding="utf-8")

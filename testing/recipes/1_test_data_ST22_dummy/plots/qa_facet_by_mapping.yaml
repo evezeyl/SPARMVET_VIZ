@@ -9,9 +9,13 @@ mapping:
 layers:
 - name: plotnine_geom_bar
   params: {}
+- name: modif_scale_y_continuous
+  params:
+    breaks_integer: true
+    expand: [0, 0, 0.05, 0]
 - name: plotnine_labs
   params:
     title: "QA: facet_by written in mapping"
-    subtitle: "Expect 3 panels: France, Germany, Norway"
+    subtitle: "Without an audit step, expect 3 panels: France, Germany, Norway"
     x: Year
     y: Samples

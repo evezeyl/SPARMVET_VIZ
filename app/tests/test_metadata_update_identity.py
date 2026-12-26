@@ -55,7 +55,8 @@ def _upload(tmp_path, text: str, name: str = "metadata_v2.tsv") -> Candidate:
 
 def _demo_changed_text() -> str:
     lines = DEMO_META.read_text().splitlines(keepends=True)
-    return lines[0] + lines[1].replace("Broiler", "Layer") + "".join(lines[2:])
+    assert "\tLayer\t" in lines[1], "the first sample is a layer: the change below must change something"
+    return lines[0] + lines[1].replace("\tLayer\t", "\tBroiler\t") + "".join(lines[2:])
 
 
 # -- D-1018: the tables that read the metadata file are metadata for the identity ------------------------------------------------------------------------------------

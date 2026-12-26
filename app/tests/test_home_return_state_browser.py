@@ -58,7 +58,7 @@ _SNAPSHOT_JS = r"""() => {
     staged_rows: text('#filter_rows_ui'),
     trial_panel: text('.spv-trial-panel') ? 'present' : null,
     left_panels_open: open('#nav_accordion'),
-    right_tiers_open: open('#audit_tier_accordion'),
+    right_boxes_open: [...document.querySelectorAll('#audit_sidebar details[data-fold][open]')].map(d => d.dataset.fold),
     session_groups_open: open('#session_groups_accordion'),
     preview_title: text('#home_data_preview_title'),
   };
@@ -141,7 +141,7 @@ def test_exploration_comes_back_as_it_was(home: Page, space: str):
 
 def test_exploration_source_table_and_a_folded_data_panel_come_back(home: Page):
     page = home
-    open_plot(page, "multi_resistance_by_country")          # a plot built from several source tables
+    open_plot(page, "predicted_mdr_by_country")          # a plot built from several source tables
     set_view(page, "SRC")
     page.wait_for_function("() => { const e = document.querySelector('#source_table'); return e && e.options.length > 1; }", timeout=30_000)          # the list of source tables is drawn by the server after the choice
     options = page.eval_on_selector("#source_table", "el => Array.from(el.options).map(o => o.value)")
@@ -217,14 +217,14 @@ def _audit_state(page: Page, with_trial: bool) -> None:
     page.locator("#acc_home_data > .accordion-item > .accordion-header .accordion-button").click()          # fold the data panel
     page.wait_for_timeout(900)
     if with_trial:
-        page.locator("#audit_tier_accordion .accordion-button").first.click()      # fold the first tier of the right panel
+        page.locator("#audit_tier_boxes > details > summary").first.click()      # open the box of the first tier of the right panel
         page.wait_for_timeout(600)
 
 
 @NEEDS_AUDIT
 @pytest.mark.parametrize("space", SPACES)
 def test_audit_with_a_trial_comes_back_as_it_was(home: Page, space: str):
-    """Audit: the mode, the plot shown, the place chosen, Compare, a trial in progress, a folded data panel and a folded tier of the right panel."""
+    """Audit: the mode, the plot shown, the place chosen, Compare, a trial in progress, a folded data panel and an opened box of the right panel."""
     page = home
     _audit_state(page, with_trial=True)
     before = snapshot(page)

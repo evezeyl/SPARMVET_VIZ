@@ -91,7 +91,7 @@ def id_set_refusal(file_name: str, id_column: str, check: IdSetCheck) -> Optiona
     message = (f"The metadata file '{file_name}' would change the set of ids of this session; " + "; ".join(parts)
                + ". The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them.")
     way_out = ("A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file "
-               "(remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.")
+               "(remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.")
     return f"{message}{SEPARATOR}{way_out}"
 
 
@@ -175,7 +175,7 @@ def _samples_of(removed: Optional[dict]) -> Tuple[Optional[int], str]:
     """(the distinct sample ids that lost ALL their rows at the place, the plain words of where the count comes from or why it is not given), read from the `removed_ids` dict of
     `audit_run.removed_ids` on the table before and after the step, measured on the data now read (D-1338). None and the reason when the place has no entity id column."""
     if not removed:
-        return None, "not given: the app could not count the samples of this step"
+        return None, "not given: the app could not count the ids this step removes"
     if removed.get("ids") is None or removed.get("distinct") is None:
         return None, f"not given: {removed.get('why') or 'the audit log gives no ids for this step'}"
     return int(removed["distinct"]), f"by the column {removed.get('column')}"

@@ -14,6 +14,7 @@ The Gallery examples' own data is read through the ingestion and compared with t
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_every_recipe_follows_the_spec.py -q
 """
+import re
 import shutil
 from pathlib import Path
 
@@ -27,6 +28,7 @@ from app.shared.gate import checker_problems, validate_data_analysis_recipe
 from app.modules.home_data_check import validate_data_analysis_recipe_data
 from app.shared.catalogues import checker_catalogs
 from app.modules.gallery_examples import check_gallery
+from utils import recipe_guide
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
@@ -359,3 +361,106 @@ def test_an_excused_check_that_passes_makes_the_guard_fail(tmp_path):
     assert run_check("recipe_check", target) == []
     assert "now passes" in excuse_verdict(run_check("recipe_check", target), True)
     assert excuse_verdict(["an error"], True) is None
+
+
+# -- what a removal in the audit can make false (item 628) ------------------------------------------------------------------
+# A recipe that completes combinations, joins from the left or fills empty values can turn a removed result into a result that says "none", or keep a number worked out
+# before the removal. Every such recipe has a case: the test that removes results from it and checks what its figures say, or the reason why there is none yet.
+
+REMOVAL_CASES = {
+    "testing/recipes/1_test_data_ST22_dummy.yaml": "app/tests/test_demo_removal_cases.py",
+    "testing/recipes/cgmlst_hamming.yaml": "app/tests/test_cgmlst_removal_cases.py",
+    "testing/recipes/3_test_no_joins.yaml": "a test recipe of the engine: it fills one missing sequence type and draws no figure from results",
+    "testing/recipes/figshare_integration.yaml": "OPEN (question 104): what the phenotype figure counts is not decided; no case yet",
+}
+
+
+def _nodes(node):
+    if isinstance(node, dict):
+        yield node
+        for value in node.values():
+            yield from _nodes(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _nodes(value)
+    else:
+        yield node
+
+
+def removal_sensitive(raw) -> set:
+    """The constructs of a recipe that can make a removal say something false: completed combinations, left (right, full) joins, filled empty values."""
+    found = set()
+    for node in _nodes(raw):
+        if isinstance(node, str) and (".fill_null(" in node or ".fill_nan(" in node):
+            found.add("a fill of empty values in an expression")
+        if not isinstance(node, dict):
+            continue
+        action = node.get("action")
+        if action in ("step_complete", "polars_fill_null", "polars_fill_nan", "polars_interpolate"):
+            found.add(action)
+        if action in ("polars_join", "polars_join_asof", "modif_join_where") and node.get("how") in ("left", "right", "full"):
+            found.add(f"{action} how: {node['how']}")
+    return found
+
+
+def shipped_recipe_files() -> list:
+    return [p for folder in recipe_folders() for p in find_data_analysis_recipes(folder)] + sorted(GALLERY.rglob(GALLERY_RECIPE))
+
+
+def missing_cases(files, cases) -> list:
+    """One plain message for each recipe that needs a removal case and has none, and for each entry that is no longer needed."""
+    messages, seen = [], set()
+    for path in files:
+        raw, _ = load_recipe(path)
+        found = removal_sensitive(raw)
+        name = rel(path)
+        if not found:
+            continue
+        seen.add(name)
+        if name not in cases:
+            messages.append(f"{name} uses {', '.join(sorted(found))}: after a removal in the audit its figures can say something false. Write a test that removes results from "
+                            f"it and checks what its figures then say (as app/tests/test_demo_removal_cases.py does), and add it to REMOVAL_CASES in {Path(__file__).name}.")
+    messages += [f"{name} is in REMOVAL_CASES and needs no case: take the entry out" for name in cases if name not in seen]
+    messages += [f"{name}: the case file {case} of REMOVAL_CASES does not exist" for name, case in cases.items() if case.endswith(".py") and not (ROOT / case).is_file()]
+    return messages
+
+
+def test_every_recipe_that_can_say_something_false_after_a_removal_has_a_case():
+    assert missing_cases(shipped_recipe_files(), REMOVAL_CASES) == []
+
+
+def test_a_new_recipe_with_a_left_join_or_a_completion_and_no_case_is_named():
+    files = shipped_recipe_files()
+    messages = missing_cases(files, {k: v for k, v in REMOVAL_CASES.items() if not k.endswith("1_test_data_ST22_dummy.yaml")})
+    assert len(messages) == 1 and "1_test_data_ST22_dummy.yaml uses" in messages[0] and "step_complete" in messages[0] and "REMOVAL_CASES" in messages[0]
+    assert removal_sensitive({"steps": [{"action": "polars_join", "how": "inner"}, {"action": "polars_select"}]}) == set()
+    assert removal_sensitive({"steps": [{"action": "polars_with_columns", "named_exprs": {"a": "pl.col('a').fill_null(0)"}}]}) != set()
+
+
+# A shipped recipe does not say that something was looked for and is absent: after a removal the same words would be false (item 630).
+ABSENCE_WORDS = re.compile(r"\bno[- ]hits?\b|\bnot found\b|\bhas none\b", re.IGNORECASE)
+
+
+def absence_claims(path: Path) -> list:
+    """The places of a recipe (every value and key, the comments of the steps included) and of its guide that claim an absence."""
+    raw, _ = load_recipe(path)
+    texts = [str(node) for node in _nodes(raw) if isinstance(node, str)]
+    texts += [str(key) for node in _nodes(raw) if isinstance(node, dict) for key in node]
+    guide = recipe_guide.find_guide(path)
+    if guide is not None and guide.name.endswith(recipe_guide.GUIDE_SUFFIX):
+        texts += guide.read_text(encoding="utf-8").splitlines()
+    return [text for text in texts if ABSENCE_WORDS.search(text)]
+
+
+def test_no_shipped_recipe_says_that_something_is_absent():
+    found = {rel(path): claims[:5] for path in shipped_recipe_files() if (claims := absence_claims(path))}
+    assert found == {}
+
+
+@pytest.mark.parametrize("text", ["no hit", "a no-hit line", "The gene was Not Found.", "the sample has none of the listed genes"])
+def test_the_words_of_absence_are_recognised(tmp_path, text):
+    recipe = tmp_path / "r.yaml"
+    recipe.write_text(yaml.safe_dump({"id": "r", "tier1": {"steps": [{"action": "polars_select", "comment": text}]}}), encoding="utf-8")
+    assert absence_claims(recipe) == [text]
+    (tmp_path / "r_readme.md").write_text(f"In the guide: {text}\n", encoding="utf-8")
+    assert len(absence_claims(recipe)) == 2
