@@ -317,7 +317,7 @@ def test_the_fields_of_an_empty_table_are_proposed_from_its_file(page_: Page, tm
 
 
 def test_a_column_the_table_lacks_is_marked_in_the_box_and_kept_by_save(page_: Page, tmp_path):
-    """The step sorts by a column that is not there, in an order that is not the order of the table: the box shows it as not in the list, and Save writes nothing."""
+    """The step sorts by a column that is not there, in an order that is not the order of the table: the box marks it as not a column, and Save writes nothing."""
     page = page_
     step = {"action": "polars_sort", "by": ["score", "gone", "sample_id"], "maintain_order": True}
     source = write_source(tmp_path / "unknown", dict(CLEAN, t1=[step]))
@@ -328,7 +328,7 @@ def test_a_column_the_table_lacks_is_marked_in_the_box_and_kept_by_save(page_: P
     _pick(page, "tier:schema:T:tier1", "Tier 1 of table T")
     _step_button(page, 0, "Edit").click()
     expect(page.locator("#bp-step_save")).to_be_visible(timeout=TIMEOUT)
-    expect(page.locator("#bp-right_view")).to_contain_text("gone (not in the list)", timeout=TIMEOUT)
+    expect(page.locator("#bp-right_view")).to_contain_text("gone (not a column here)", timeout=TIMEOUT)
     _wait(page)
     page.click("#bp-step_save")
     expect(page.locator("#bp-step_save")).to_have_count(0, timeout=60_000)

@@ -261,7 +261,9 @@ def test_the_line_about_the_metadata_names_the_whole_next_step_as_the_screen_has
         _wait(page)
         # the fields are called what the line says
         page.fill("#bp-sp_right_ingredient", "metadata_schema")
-        page.fill("#bp-sp_on", "sample")
+        page.click("#bp-sp_on + .selectize-control .selectize-input")      # the columns of the data table are offered
+        page.locator("#bp-sp_on + .selectize-control .option[data-value='sample']").click()
+        page.keyboard.press("Escape")
         page.select_option("#bp-sp_how", "left")
         page.select_option("#bp-sp_maintain_order", "left_right")
         page.click("#bp-step_save")
