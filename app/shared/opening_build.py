@@ -145,6 +145,18 @@ def large_plot_warning(plot_id: str, rows: int, limit: int) -> str:
             f"Suggestion: count or aggregate in the recipe first (a tier-2 step of its table or a tier-3 step of the plot), so the plot receives fewer rows.")
 
 
+@dataclass(frozen=True)
+class OpeningFailure:
+    """One table or figure that failed, with its place: `kind` "table" or "plot"; `ident` the table, named place or plot; `target` the table it belongs to; `tier`
+    1, 2 or 3 (None for a plot); `step` the number of the first step that fails (1-based; None when no step is named); `text` the sentence of `problems`."""
+    kind: str
+    ident: str
+    target: Optional[str]
+    tier: Optional[int]
+    step: Optional[int]
+    text: str
+
+
 @dataclass
 class OpeningResult:
     """What the opening found. `problems` are plain sentences about the RECIPE or its data (a plot that cannot be drawn is named with its reason): they are reported, the recipe is not refused for them (D-0766). `warnings` do not refuse.
@@ -157,6 +169,12 @@ class OpeningResult:
     stopped: Optional[str] = None
     swept: list = field(default_factory=list)   # the stored Tier 3 files of plots that are not in the recipe any more, removed at the start of the opening
     unnamed: list = field(default_factory=list)   # the stored tables of the old naming (no recipe id in the name, D-0771), removed at the opening: they belong to no recipe and are built again
+    failures: list = field(default_factory=list)          # `OpeningFailure`, one for each problem that names a table or a figure (BLUEPRINT opens the place)
+    tables_total: int = 0
+    plots_total: int = 0
+    tables_not_built: set = field(default_factory=set)    # failed, or not tried because something it reads failed
+    plots_not_drawn: set = field(default_factory=set)
+    empty_figures: list = field(default_factory=list)     # figures of a table with no row: valid, nothing is drawn
     tables_done: int = 0   # tables of the plan that were gone through (built, or read because their stored file carries their key): the count follows the plan
 
     @property
@@ -303,6 +321,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     tables_total = sum(1 for i in items if i.is_table)
     plots_total = sum(1 for i in items if i.kind == PLOT)
     done_tables = done_plots = 0
+    result.tables_total, result.plots_total = tables_total, plots_total
     failed_tables: set = set()
     failed_places: set = set()   # named T2, named T3 and steps for one plot that failed: what reads them is skipped
     failed_plots: set = set()
@@ -328,7 +347,9 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
                 skipped[source] = (failed_items[source], cause)         # fails only because of the table that was told: "Not checked"
                 continue
             told_sources.add(source)
-            result.problems.append(f"Dataset '{source}' could not be loaded: {_plain(source_error)}")
+            told_as = f"Dataset '{source}' could not be loaded: {_plain(source_error)}"
+            result.problems.append(told_as)
+            result.failures.append(OpeningFailure("table", source, source, 1, _step_of_error(source_error, source), told_as))
 
 
     try:
@@ -387,7 +408,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
                     stage = "draw"
                     draw(item.ident, table)
         except NoRowToDraw:
-            pass   # a table with no row is valid: the recipe opens, and the figure says so where it is shown
+            result.empty_figures.append(item.ident)   # a table with no row is valid: the recipe opens, and the figure says so where it is shown
         except Exception as error:
             kind = failure_kind(error)
             # the drawing is the plot engine's own check (`draw_checked` turns every failure of a plot into the one error form), so a failure of the drawing that is
@@ -400,6 +421,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             sources = getattr(error, "failed_sources", None) if item.kind == TIER1 else None
             if item.kind == PLOT:
                 result.problems.append(_plot_problem(item.ident, error))
+                result.failures.append(OpeningFailure("plot", item.ident, item.target, None, None, result.problems[-1]))
             elif sources:
                 # a table that could not read its sources: each source that failed is told ONCE with its own reason; the table itself only fails because of them (told under "Not checked")
                 tell_sources(item, sources)
@@ -408,6 +430,8 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             else:
                 result.problems.append(_table_problem(raw, item, error))
                 failed_items[item.ident] = item
+                result.failures.append(OpeningFailure("table", item.ident, item.target or item.ident, {TIER1: 1, TIER2: 2, TIER3: 3}[item.kind],
+                                                      _step_of_error(error, item.ident), result.problems[-1]))
             if item.kind == TIER1:
                 failed_tables.add(item.ident)
             elif item.kind in (TIER2, TIER3):
@@ -422,7 +446,15 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
         if progress:
             progress(done_tables, tables_total, done_plots, plots_total)
     result.problems.extend(_not_checked_lines(raw, failed_items, skipped))
+    result.tables_not_built = {i.ident for i in items if i.is_table and (i.ident in failed_tables or i.ident in failed_places or i.ident in failed_items or i.ident in skipped)}
+    result.plots_not_drawn = {i.ident for i in items if i.kind == PLOT and (i.ident in failed_plots or f"plot:{i.ident}" in skipped)}
     return result
+
+
+def _step_of_error(error: BaseException, ident: str) -> Optional[int]:
+    """The step the engine's explanation named for `ident`, when it named one (`failed_at`, app/shared/build.py)."""
+    at = getattr(error, "failed_at", None)
+    return at.step if at is not None and at.name == ident else None
 
 
 def _row_count(table: pl.LazyFrame) -> Optional[int]:

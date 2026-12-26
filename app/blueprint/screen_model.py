@@ -38,6 +38,7 @@ from datetime import date
 from app.blueprint import words
 from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
+from app.blueprint.complete_run import RunLine, RunReport, no_data_report, refused_report, report_of, unread_data_report
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_list, untouched
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
@@ -64,6 +65,7 @@ from utils.step_words import Known
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
 NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
+DATA_LEFT_OUT = "This recipe was run completely with example data that is not included."     # offered for the guide, never written (item 696, D-1663)
 KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
 
 ADVICE_NOTE = "Correct it, or explain it in the guide of the recipe: users of HOME do not see this advice."      # PROVISIONAL words
@@ -221,7 +223,7 @@ class ScreenModel(FormParts):
         self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.catalogs = checker_catalogs()
         self._cache: Dict[str, tuple] = {}
-        self._opened: Optional[tuple] = None      # (stamp, what HOME's opening found): only when the maker asked
+        self._run: Optional[tuple] = None         # (stamp, the report of the complete run): only when the maker asked ("See why", Export for HOME)
 
     # -- reading the draft ---------------------------------------------------------------------------------------------------------------------------------
     def raw(self) -> Optional[dict]:
@@ -341,28 +343,80 @@ class ScreenModel(FormParts):
     def home_says(self) -> HomeVerdict:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
 
-    def check_opening(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> None:
-        """Run HOME's opening on the draft (tables and figures): HOME does it when it opens a recipe, so it is part of "What HOME would say". Not run when HOME would not get
-        that far (refused, or data it cannot read)."""
+    def missing_data(self) -> Tuple[str, ...]:
+        """The tables read from a file (data, look-up and metadata) that the example data gives no file for (item 670)."""
+        raw = self.raw() or {}
+        tables = [name for section in recipe_tiers.SCHEMA_SECTIONS for name in (raw.get(section) or {})]
+        if raw.get(recipe_tiers.METADATA_SCHEMA) is not None:
+            tables.append(recipe_tiers.METADATA_SCHEMA)
+        entries = DraftTableReader(self.session.recipe_file, self.session.data_folders).entries()
+        return tuple(t for t in tables if (entry := entries.get(t)) is None or not entry.usable)
+
+    def run_complete(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> RunReport:
+        """Every table built and every figure drawn, as HOME does when it opens a recipe. Run once for one state of the recipe and data (a run stopped by the machine
+        or the app is run again). Not tried when HOME would not get that far: refused, a table with no data, data it cannot read."""
+        self.session.reread()      # another window may have written the draft
+        stamp = self._stamp()
+        if self._run is not None and self._run[0] == stamp and not self._run[1].stopped:
+            return self._run[1]
         verdict = self.home_says()
-        self._opened = None if verdict.refused or verdict.data_problems else (self._stamp(), self.preview_service.opening(progress))
+        missing = self.missing_data()
+        if verdict.refused:
+            report = refused_report("HOME would refuse the recipe.")
+        elif missing:
+            report = no_data_report([RunLine(f"Table {t}: no example data.", self._key_of_table(t, 1)) for t in missing])
+        elif verdict.data_problems:
+            report = unread_data_report([RunLine(p.text()) for p in verdict.data_problems])
+        else:
+            report = report_of(self.preview_service.opening(progress), self._key_of_failure)
+        self._run = (stamp, report)
+        return report
+
+    def run_report(self) -> Optional[RunReport]:
+        """The report of the recipe as it is now; None when it was not run."""
+        return self._run[1] if self._run is not None and self._run[0] == self._stamp() else None
+
+    def _key_of_table(self, table: str, tier: int, ident: Optional[str] = None) -> str:
+        """The tree key of the tier 1 of a table or joined table, or of its named place `ident`."""
+        raw = self.raw() or {}
+        if table in (raw.get("joins") or {}):
+            path: Tuple[Any, ...] = ("joins", table)
+        elif table == recipe_tiers.METADATA_SCHEMA:
+            path = (recipe_tiers.METADATA_SCHEMA,)
+        else:
+            section = next((s for s in recipe_tiers.SCHEMA_SECTIONS if table in (raw.get(s) or {})), "data_schemas")
+            path = (section, table)
+        return self.key_of_path((*path, "tier1") if tier == 1 else (*path, f"tier{tier}", ident))
+
+    def _key_of_failure(self, failure) -> str:
+        if failure.kind == "plot":
+            return self.key_of_path(("analysis_groups", next((g for g, body in ((self.raw() or {}).get("analysis_groups") or {}).items()
+                                                            if failure.ident in ((body or {}).get("plots") or {})), ""), "plots", failure.ident))
+        key = self._key_of_table(failure.target, failure.tier, failure.ident)
+        return f"{key}{STEP_MARK}{failure.step - 1}" if failure.step and key.startswith("tier:") else key
+
+    def check_opening(self, progress: Optional[Callable[[int, int, int, int], None]] = None) -> None:
+        """The complete run, asked by "See why"."""
+        self.run_complete(progress)
 
     def opening_words(self) -> Tuple[str, Tuple[str, ...]]:
         """(sentence, one line per problem) about the figures, for "What HOME would say". Words PROVISIONAL."""
         verdict = self.home_says()
-        if verdict.refused or verdict.data_problems:
+        report = self.run_report()
+        if verdict.refused:
             return "The figures were not drawn: HOME would not get that far.", ()
-        if self._opened is None or self._opened[0] != self._stamp():
+        if report is None:
+            if verdict.data_problems or self.missing_data():
+                return "The figures were not drawn: HOME would not get that far.", ()
             return "The figures of the recipe as it is now are not checked. Click 'See why' to close this and again to check them.", ()
-        found = self._opened[1]
-        if found.stopped:
-            return f"The figures could not be checked. {found.stopped}", tuple(found.problems)
-        lines = tuple(found.problems) + tuple(found.warnings)
-        if found.problems:
-            n = len(found.problems)
-            return (f"When HOME opens it, HOME reports {n} problem{'s' if n != 1 else ''} (it opens the recipe all the same). "
-                    "This may be a problem of the data file and not of the recipe: look at the data first."), lines
-        return "Its tables were built and its figures drawn as HOME does when it opens a recipe: no problem.", lines
+        lines = tuple(line.text for line in report.lines)
+        if report.stopped or not report.complete and not report.lines:
+            return report.summary, lines
+        if report.complete:
+            return f"{report.summary} Its tables were built and its figures drawn as HOME does when it opens a recipe: no problem.", lines
+        n = len(lines)
+        return (f"{report.summary} HOME would report {n} problem{'s' if n != 1 else ''}. "
+                "This may be a problem of the data file and not of the recipe: look at the data first."), lines
 
     # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
     def _problem_counts(self, severity: str = "error") -> Dict[str, int]:
@@ -1401,15 +1455,32 @@ class ScreenModel(FormParts):
     def export_id_words(self, today: date) -> str:
         return f"The recipe id stays {self.session.recipe_id}; the date {today.isoformat()} is in the folder name."
 
-    def export_for_home(self, target_dir: Union[str, Path], today: date) -> Tuple[bool, str]:
-        """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142). Returns (done, the words for the user); nothing is written when not done."""
-        result = export_for_home(self.session.recipe_file, target_dir, today, check=self.check)
+    def export_data_files(self) -> Tuple[str, ...]:
+        """The names of the data files that an Export for HOME copies (D-1786: they are listed before)."""
+        entries = DraftTableReader(self.session.recipe_file, self.session.data_folders).entries()
+        return tuple(sorted({Path(e.path).name for e in entries.values() if e.usable}))
+
+    def export_for_home(self, target_dir: Union[str, Path], today: date, *, with_data: bool = True,
+                        progress: Optional[Callable[[int, int, int, int], None]] = None) -> Tuple[bool, str]:
+        """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142) and the complete run of the state that is exported built every
+        table and drew every figure (items 669, 670). `with_data` False leaves the data files out (D-1786). Returns (done, the words for the user); nothing is written
+        when not done."""
+        report = self.run_complete(progress)
+        if not report.complete and not report.refused:
+            return False, f"Not exported for HOME. {report.summary} Nothing was written. Export session keeps or shares unfinished work."
+        stamp = self._stamp()
+        if self._run is None or self._run[0] != stamp:
+            return False, "Not exported: the recipe or its data changed during the run. Nothing was written. Press Export for HOME again."
+        result = export_for_home(self.session.recipe_file, target_dir, today, check=self.check, with_data=with_data)
         if isinstance(result, ExportRefused):
             return False, result.text + ("" if not result.problems else " " + " ".join(result.problems))
         n_inc = max(0, len([p for p in result.folder.rglob("*") if p.is_file()]) - 1 - len(result.data_files))
         words = (f"HOME would open this recipe. BLUEPRINT wrote the folder {result.folder} with the recipe ({result.id_change.lower()}), "
                  f"{n_inc} included {'file' if n_inc == 1 else 'files'} and {len(result.data_files)} data {'file' if len(result.data_files) == 1 else 'files'}. "
                  "Move them into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME.")
+        if not with_data:
+            words += (" The data files were left out. For the guide (BLUEPRINT does not change it; write it in the details, or at the pointer when there are none): "
+                      f"\"{DATA_LEFT_OUT}\"")
         if result.warnings:
             words += " " + " ".join(result.warnings)
         return True, words

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import html
 import json
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -320,8 +321,21 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         m = model.get()
         if m is None:
             return ui.div()
-        return ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
-                      "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note")
+        files = m.export_data_files()
+        return ui.div(f"Export for HOME. {m.export_id_words(date.today())} The recipe is exported only when every table has example data, every table is built and every "
+                      "figure drawn (building, saving and Export session are never stopped). BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.",
+                      ui.div("Data files that will be copied: " + (", ".join(files) if files else "none") + ".", class_="spv-bp-nodenote"), class_="spv-bp-note")
+
+    export_ran: reactive.Value[bool] = reactive.Value(False)     # the export box shows the run of the last press
+
+    @render.ui
+    def export_report():
+        rev.get()
+        m = model.get()
+        report = m.run_report() if m is not None and export_ran.get() else None
+        if report is None:
+            return ui.div()
+        return ui.div(ui.strong(report.summary), *_run_lines(report.lines), class_="spv-bp-note" + ("" if report.complete else " spv-bp-bad"), id=ns("export_run"), role="alert")
 
     @render.ui
     def export_panel():
@@ -337,8 +351,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return ui.div(
                 ui.output_ui("export_home_note"),
                 ui.input_text("export_home_target", "Write the folder into", value=folder, width="100%"),
+                ui.input_checkbox("export_no_data", "Do not include the data files (for example private data)", value=False),
                 ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
-                ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
+                ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), ui.output_ui("export_report"), class_="spv-bp-export", id=ns("export_box"))
         return ui.div(
             ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
                    "It keeps unfinished work too.", class_="spv-bp-note"),
@@ -350,6 +365,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.effect
     @reactive.event(input.export_home_open)
     def _export_home_open():
+        export_ran.set(False)
         export_kind.set("home")
         changed()
 
@@ -375,9 +391,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
             return
         try:
-            _done, words = m.export_for_home(Path(target).expanduser(), date.today())
+            with _run_progress() as progress:
+                _done, words = m.export_for_home(Path(target).expanduser(), date.today(), with_data=not val("export_no_data", False), progress=progress)
         except OSError as error:
             _done, words = False, f"Not exported: the folder could not be written ({error}). Nothing was written."
+        export_ran.set(True)
         say(words)
         changed()
 
@@ -972,15 +990,26 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         show_home.set(not show_home.get())
         m = current()
         if m is not None and show_home.get():
-            with ui.Progress(min=0, max=1) as bar:
-                bar.set(message="Building the tables and drawing the figures as HOME does")
-
-                def progress(tables_done, tables_total, plots_done, plots_total):
-                    bar.set((tables_done + plots_done) / max(tables_total + plots_total, 1),
-                            message=f"Working as HOME does: tables {tables_done} of {tables_total}, figures {plots_done} of {plots_total}")
-
+            with _run_progress() as progress:
                 m.check_opening(progress)
         changed()
+
+    @contextmanager
+    def _run_progress():
+        """The progress bar of a complete run: what it is given counts tables and figures."""
+        with ui.Progress(min=0, max=1) as bar:
+            bar.set(message="Building the tables and drawing the figures as HOME does")
+
+            def progress(tables_done, tables_total, plots_done, plots_total):
+                bar.set((tables_done + plots_done) / max(tables_total + plots_total, 1),
+                        message=f"Working as HOME does: tables {tables_done} of {tables_total}, figures {plots_done} of {plots_total}")
+
+            yield progress
+
+    def _run_lines(lines) -> List[Any]:
+        """The lines of a complete run: one with a place opens it, as a line of the Alerts panel does."""
+        return [ui.div(ui.tags.button(line.text, type="button", class_="spv-alert-link", onclick=_click(ns("alert_pick"), line.key)) if line.key else line.text,
+                       class_="spv-bp-nodenote") for line in lines]
 
     @render.ui
     def home_view():
@@ -989,8 +1018,10 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None or not show_home.get():
             return ui.div()
         sentence, lines = m.opening_words()
+        report = m.run_report()
         return ui.div(ui.strong("What HOME would say: "), m.home_says().text, ui.div(sentence, id=ns("home_figures")),
-                      *[ui.div(line, class_="spv-bp-nodenote") for line in lines], class_="spv-bp-note", id=ns("home_says"))
+                      *(_run_lines(report.lines) if report is not None else [ui.div(line, class_="spv-bp-nodenote") for line in lines]),
+                      class_="spv-bp-note", id=ns("home_says"))
 
     # ------------------------------------------------------------------ the centre: table, plot, recipe text, problems
     @reactive.calc

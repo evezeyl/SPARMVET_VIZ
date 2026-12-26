@@ -111,29 +111,38 @@ def test_data_given_by_an_absolute_path_is_copied_too(tmp_path, check):
     assert str(other) not in (result.folder / "d.data.yaml").read_text(encoding="utf-8")
 
 
-def test_a_recipe_without_example_data_is_exported_with_the_warning_of_homes_data_check(tmp_path, check):
+def test_a_recipe_without_example_data_is_not_exported_unless_the_data_is_left_out(tmp_path, check):
+    """Item 670: no export for HOME while a table has no example data; leaving the data out (item 696) writes no data check of the folder."""
     draft = _draft(tmp_path, with_data=False)
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
+    assert isinstance(result, ex.Refused) and any("no data file" in p for p in result.problems)
+    assert not (tmp_path / "exports").exists()
+    left_out = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check, with_data=False)
+    assert isinstance(left_out, ex.Exported) and left_out.data_files == ()
+
+
+def test_the_data_left_out_is_not_written_into_the_folder(tmp_path, check):
+    draft = _draft(tmp_path)
+    result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check, with_data=False)
     assert isinstance(result, ex.Exported) and result.data_files == ()
-    assert not (result.folder / "d.data.yaml").exists()
-    assert any("no data file" in w for w in result.warnings)
+    assert not (result.folder / "data").exists() and not (result.folder / "d.data.yaml").exists()
 
 
 def test_a_listed_file_outside_the_allowed_folders_is_told_and_not_copied(tmp_path):
     """D-1596: the export reads the draft's list through the same judge; a file that ends outside is not copied and the warning names it."""
     draft = _draft(tmp_path)
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=CheckService(name_check=name_problem))
-    assert isinstance(result, ex.Exported) and result.data_files == ()
-    assert any("lies outside the folders this app may read" in w and "../elsewhere/x.tsv" in w for w in result.warnings)
-    assert not (result.folder / "data").exists()
+    assert isinstance(result, ex.Refused)
+    assert any("lies outside the folders this app may read" in p and "../elsewhere/x.tsv" in p for p in result.problems)
+    assert not (tmp_path / "exports").exists()
 
 
 def test_a_listed_file_that_is_not_there_is_told_and_left_out(tmp_path, check):
     draft = _draft(tmp_path, data_at="../elsewhere/gone.tsv")
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
-    assert isinstance(result, ex.Exported) and result.data_files == ()
-    assert any("it was not copied" in w for w in result.warnings)
-    assert not (result.folder / "data").exists()
+    assert isinstance(result, ex.Refused)
+    assert any("it was not copied" in p for p in result.problems)
+    assert not (tmp_path / "exports").exists()
 
 
 def test_a_recipe_that_home_would_refuse_writes_nothing(tmp_path, check):
@@ -336,6 +345,7 @@ def test_the_demo_recipe_exports_without_the_date_in_its_id_and_passes_homes_gat
     shutil.copy(ROOT / f"testing/recipes/{name}.yaml", folder / f"{name}.yaml")
     shutil.copytree(ROOT / f"testing/recipes/{name}", folder / name)
     listing = (ROOT / f"testing/recipes/{name}.data.yaml").read_text(encoding="utf-8").replace("../data", str(ROOT / "testing/data"))
+    listing = listing.replace("../../config", str(ROOT / "config"))
     (folder / f"{name}.data.yaml").write_text(listing, encoding="utf-8")
     assert not check.home_would_say(folder / f"{name}.yaml").refused
     result = ex.export_for_home(folder / f"{name}.yaml", tmp_path / "exports", DAY, check=check)
