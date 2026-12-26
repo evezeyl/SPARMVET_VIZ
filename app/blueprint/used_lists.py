@@ -272,7 +272,18 @@ def this_is_right(model, key: str) -> None:
         _keep(model, state)
 
 
-def guide_checked(model) -> None:
+def checked_drawn(model) -> Tuple[str, str]:
+    """What "I checked it" is about: the recipe and the guide as they are now."""
+    return recipe_mark(model.raw() or {}), _guide(model)
+
+
+def guide_checked(model, drawn: Optional[Tuple[str, str]] = None) -> bool:
+    """`drawn`: `checked_drawn` when the button was shown; a recipe or guide changed since (another window) is not marked as checked, and False is returned."""
+    if drawn is not None:
+        model.session.reread()
+        if checked_drawn(model) != drawn:
+            return False
     state = _state(model)
     state["guide_checked"] = recipe_mark(model.raw() or {})
     _keep(model, state)
+    return True

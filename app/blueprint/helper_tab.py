@@ -47,6 +47,7 @@ from app.blueprint.helper_contact import MAX_SEARCHED, redact
 from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
 from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
 from app.blueprint.settings import ScreenHooks
+from app.blueprint.typed_values import TextDrafts, resend_after_redraw
 from utils.recipe_edit import Change, EditRefused
 
 PREFERENCES_FILE = "helper_preferences.json"
@@ -182,7 +183,7 @@ class HelperPanel:
     # -- the tab ----------------------------------------------------------------------------------------------------------------------------------------------
     def tab_ui(self):
         """The tab, the last of the centre. Called inside the screen's module, so the ids belong to the screen's namespace."""
-        return ui.nav_panel("Claude", ui.div(ui.div(OWN_WAY_LINE, class_="spv-bp-note"), ui.output_ui("helper_controls"), ui.output_ui("helper_ask_box"), ui.output_ui("helper_view"), class_="spv-bp-helper", id="helper_tab"),
+        return ui.nav_panel("Claude", ui.div(ui.div(OWN_WAY_LINE, class_="spv-bp-note"), ui.output_ui("helper_controls"), ui.output_ui("helper_ask_box"), ui.output_ui("helper_view"), class_="spv-bp-helper", id="helper_tab"), resend_after_redraw("spv-bp-askbox"),
                             value="Claude")
 
     # -- the server, mounted once by the screen ---------------------------------------------------------------------------------------------------------------
@@ -212,6 +213,15 @@ class HelperPanel:
 
         def note(text: str) -> None:
             notice.set(text)
+
+        questions = TextDrafts()                    # what is in the question box, per draft, kept while the box is drawn again (cleared by emptying it)
+        asked: dict = {"key": None}                 # the draft the box on the page belongs to
+
+        @reactive.effect
+        def _keep_question():
+            value = input.helper_message()
+            if asked["key"] is not None:
+                questions.typed(asked["key"], "", value)
 
         def own(m: Any) -> None:
             """A conversation belongs to one draft: another draft starts a new one (what was said about the first is not said about the second)."""
@@ -328,11 +338,14 @@ class HelperPanel:
                 return ui.div()
             sentence = before_sending_sentence(m.session, state().backend, len(m.report().findings))
             unread = unread_sentence(m.session)
+            asked["key"] = str(m.session.folder)
+            typed = questions.shown(asked["key"], "")[0]
+            input["helper_message"].freeze()          # what the server holds is of the box before this one
             return ui.div(ui.div(sentence, class_="spv-bp-note", id=hooks_id("helper_before")),
                           ui.div(unread, class_="spv-bp-warn", id=hooks_id("helper_unread")) if unread else None,
-                          ui.input_text_area("helper_message", "What do you want Claude to help with?", rows=3, width="100%",
+                          ui.input_text_area("helper_message", "What do you want Claude to help with?", value=typed, rows=3, width="100%",
                                              placeholder="for example: keep only the rows with score at least 90"),
-                          ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"))
+                          ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"), class_="spv-bp-askbox")
 
         @reactive.extended_task
         async def ask_task(adapter, request):

@@ -30,7 +30,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 `recipe/data/` for the data copies, the folder `imported/` for an include that left the recipe's folder, every sentence.
 
 # @deps
-# provides: constant:IMPORT_LIMITS, class:ImportLimits, class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, class:EarlierRecipes, constant:SESSION_FORMAT
+# provides: constant:IMPORT_LIMITS, class:ImportLimits, class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, class:EarlierRecipes, class:GuideRead, constant:SCAFFOLD_PREFIX, constant:SESSION_FORMAT
 # consumes: libs/utils/src/utils/links.py (files_below), libs/utils/src/utils/zip_check.py, libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_guide.py (find_guide, guide_name, read_guide), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py, app/blueprint/preview_service.py, app/blueprint/helper_proposal.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
@@ -45,6 +45,7 @@ import posixpath
 import re
 import secrets
 import shutil
+import tempfile
 import time
 import zipfile
 from dataclasses import dataclass
@@ -64,7 +65,7 @@ from utils.recipe_check import RECIPE_ID_FORM, spec
 from utils import recipe_branch, zip_check
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
-from utils.recipe_guide import find_guide, guide_name, read_guide
+from utils.recipe_guide import find_guide, guide_file_of, guide_name, read_guide
 from utils.recipe_loader import RecipeReadCache, load_recipe
 from utils.strict_yaml import dump_plain, load_strict
 from utils.timestamps import now_iso
@@ -148,6 +149,18 @@ class OutsideIncludes(SessionRefused):
         listed = "; ".join(f"{name} (read at {where})" for name, where in files)
         super().__init__(f"The recipe includes {len(files)} file(s) outside its own folder: {listed}. They cannot be copied at the same place. "
                          "Import again and choose to copy them into the draft (each include line then reads the copy), or cancel. Nothing was written.")
+
+
+SCAFFOLD_PREFIX = "bp_scaffold_"      # the scratch folder a new recipe is written in before it is imported: it is gone after, so it is not a place to read from
+
+
+@dataclass(frozen=True)
+class GuideRead:
+    """What "read the guide again" did. `outcome`: "read" (the draft's copy is now the file's text), "same" (the file reads as the copy), "gone" (no guide file is there)
+    or "problem" (there is one that cannot be used; `problem` says why). In the last two the draft keeps its copy. `file`: the guide file that was looked for."""
+    outcome: str
+    file: Path
+    problem: str = ""
 
 
 @dataclass(frozen=True)
@@ -264,6 +277,42 @@ class DraftSession:
     def read_cache(self) -> RecipeReadCache:
         """The cache of the included files read (its counters say how many were parsed and how many reused)."""
         return self._cache
+
+    def recipe_origin(self) -> Optional[Path]:
+        """The recipe file on this computer that this draft was imported from, as the app recorded it in the card. None when there is none: a new recipe, or a draft from a
+        session file (the path of the computer it came from is never taken in, `import_session`)."""
+        came = self.card.get("imported_from")
+        written = came.get("path") if isinstance(came, dict) else None
+        if not isinstance(written, str) or not os.path.isabs(written):
+            return None
+        origin = Path(written)
+        if origin.name != f"{self.recipe_id}.yaml":
+            return None
+        if origin.is_relative_to(tempfile.gettempdir()) and any(part.startswith(SCAFFOLD_PREFIX) for part in origin.parts):
+            return None                 # a new recipe made before the card left the scratch path out
+        return origin
+
+    def guide_origin(self) -> Optional[Path]:
+        """The guide file beside the recipe file this draft was imported from (there or not), None when the draft has no such place."""
+        origin = self.recipe_origin()
+        return None if origin is None else find_guide(origin) or guide_file_of(origin)
+
+    def reread_guide(self) -> GuideRead:
+        """Replace the draft's copy of the guide by the guide as it is now where the recipe came from: found, read and limited as at the import. Only the draft's copy is
+        written; nothing is written where it is read."""
+        file = self.guide_origin()
+        if file is None:
+            raise SessionRefused("This draft records no place on this computer to read the guide from. Nothing was changed.")
+        guide = read_guide(find_guide(self.recipe_origin()))
+        if guide is None:
+            return GuideRead("gone", file)
+        if guide.problem:
+            return GuideRead("problem", file, guide.problem)
+        copy = self.recipe_folder / guide_name(self.recipe_id)
+        if copy.is_file() and copy.read_bytes() == guide.data:
+            return GuideRead("same", file)
+        _write_atomic(copy, guide.data)
+        return GuideRead("read", file)
 
     def recipe(self) -> Tuple[Optional[dict], list]:
         """The recipe as it reads now (a dictionary, or None when the main file does not read) and the problems of reading it.
@@ -601,9 +650,11 @@ class DraftStore:
         imported from is not touched. The question to the user (with the session's name) is the screen's."""
         shutil.rmtree(self._folder(session_id))
 
-    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False, data_folders: Sequence[Path] = ()) -> ImportResult:
+    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False, data_folders: Sequence[Path] = (),
+                      record_origin: bool = True) -> ImportResult:
         """A new session with a copy of the recipe file `source` and of every file it includes, at the same relative paths, and
         of its guide, its example-data file and the data files it lists (design 6.3). Nothing is ever written next to `source`.
+        `record_origin=False`: `source` is a scratch file of the app (a new recipe), so the card records nothing about it.
 
         An include that leaves the recipe's folder is refused (`OutsideIncludes`, nothing written) unless `copy_outside`: the file
         is then copied into `imported/` of the draft and the include line reads the copy (each such line is told in the notes;
@@ -654,7 +705,8 @@ class DraftStore:
             notes += self._copy_guide(source, recipe_id, recipe_folder)
             notes += self._copy_example_data(source, recipe_id, recipe_folder, data_folders)
             card = self._card(sid, (name or recipe_id).strip() or recipe_id, recipe_id)
-            card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
+            if record_origin:
+                card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
             return ImportResult(self._finish(tmp, card), tuple(notes))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

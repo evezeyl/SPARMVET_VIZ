@@ -97,6 +97,7 @@ Built, on dev:
 Built, waits for its merge (on task/merge-11):
 
 - [ ] **RECIPE-COMMENTS-667** `[sonnet/medium]` (667; brief `tmpAI/briefs/recipe_comments_667.md`): a session keeps the recipe's comments, the comment lines of the files too, and they are visible; a button to them in HOME, and in BLUEPRINT if it can be tied to what is being built; not in GALLERY or TEST_LAB.
+- [ ] **GUIDE-WORK-TRY-1** `[sonnet/low]` (678, question 112 A): Eve tries the work with the guide in BLUEPRINT ("Read the guide again"; steps in `tmpAI/reports/guide_try_steps.md`), then we settle the way of working. Until then it is PROVISIONAL (`.claude/design/spaces/BLUEPRINT.md` 8.5). Done when: her three answers are recorded.
 - [ ] **STEPS-IN-WORDS-579** `[sonnet/medium]`: (579, 635, 649; D-1994, D-2063; brief `step_texts_build_579.md`) slice 1 merged (1582817ac). Open: S2 `[sonnet/high]` (headings and sentences of the recipe maker, counts beside each group) and S3 `[sonnet/medium]`. Item 649: a changed heading or sentence shows at once; before an export a rebuild, after which the app says what changed, the user looks and starts the export.
 
 Being built:
