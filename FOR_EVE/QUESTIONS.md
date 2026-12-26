@@ -1746,3 +1746,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **692 (2026-12-26) Where "Do not do" stands in a recipe guide (question 122, part 1).** Her answer: A, right after the question the recipe answers.
 
 **693 (2026-12-26) The length of a recipe guide (question 122, part 2).** Her answer: a guide has two layers. 1. A quick guide of at most 600 words, with "Do not do", that points to the details for whoever wonders. 2. The details, the scientific part. READING, flagged: the quick guide keeps the order of item 692 (the question, then "Do not do"), and the details have no word limit.
+
+**694 (2026-12-26) What was tried, and the quick guide (question 122, part 3).** Her answer: what was tried goes in the details, if necessary. The quick guide holds do and do not do for the cases of use the recipe was meant for (for example removing samples, simple uses), warns that other use can go wrong, and refers to the details if there are any. The short guide should be enough for the user: who does something the quick guide does not mention, with no details given, may get misleading results and must verify them.
