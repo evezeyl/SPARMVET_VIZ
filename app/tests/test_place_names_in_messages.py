@@ -13,7 +13,8 @@ import pytest
 from shiny import reactive
 
 from app.handlers import audit_stack
-from app.modules import audit_log, export_audit_check, opening_build, template_notice
+from app.modules import audit_log, export_audit_check, template_notice
+from app.shared import opening_build
 from app.modules.audit_log import EVENT_ADDED, EVENT_REMOVED  # noqa: F401 - the two events the log view names places in
 from app.modules.audit_run import RecipeFault
 from app.modules.session_manager import key_drop_notice, split_key_drops

@@ -1181,10 +1181,9 @@ def test_the_advice_on_an_axis_says_what_is_true_and_one_free_end_is_no_complain
     assert len(found) == 1 and words in found[0].message and bool(found[0].fix) == complaint
 
 
-def test_a_zoom_on_an_axis_that_coord_trans_transforms_is_told_as_what_it_is():
-    """plotnine 0.15.4 transforms the two ends twice: `ylim: [2, 20]` with `y: log10` shows about 0.3 to 1.4."""
-    [(severity, key, message)] = _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "ylim": [2, 20]})
-    assert (severity, key) == ("A", "ylim") and "The plot shows another part of the y axis than the numbers say" in message
+def test_a_zoom_on_an_axis_that_coord_trans_transforms_is_refused_and_the_other_axis_can_be_zoomed():
+    """plotnine 0.15.4 transforms the two ends twice: `ylim: [2, 20]` with `y: log10` shows about 0.3 to 1.4 (`test_recipe_check_zoom.py`, item 573)."""
+    assert _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "ylim": [2, 20]}) == []
     [(_, _, message)] = _fixed_axis_advices("plotnine_coord_trans", {"y": "log10", "xlim": [2, 20]})
     assert "it shows the x axis from 2 to 20" in message, "the other axis can be zoomed"
 
@@ -1244,7 +1243,7 @@ COORD_LOG = {"name": "plotnine_coord_trans", "params": {"y": "log10"}}
 
 @pytest.mark.parametrize("layers, mapping, message, fix", [      # that each way draws: test_every_remedy_works.py
     ([bars(), LOG], {"fill": "w"}, STACK, "draw bars side by side (`position: dodge`), draw points, or use a plain axis for the stack."),
-    ([bars("plotnine_geom_area"), LOG], {"fill": "w"}, STACK, "draw a line for each group (plotnine_geom_line), or use a plain axis for the stack."),
+    ([bars("plotnine_geom_area"), LOG], {"fill": "w"}, STACK, "draw a line for each group (plotnine_geom_line, with `color` in the place of `fill`), or use a plain axis for the stack."),
     ([bars(), COORD_LOG], {"fill": "w"}, STACK, "draw points, or use a plain axis for the stack."),
     ([bars(), COORD_LOG], {}, "the app refuses the plot: a bar starts at 0", "draw points, or use a plain axis for the bars."),
     ([bars("plotnine_geom_histogram"), LOG], {"fill": "w", "y": None}, STACK, "draw bars side by side (`position: dodge`), or use a plain axis for the stack."),

@@ -14,7 +14,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
-# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/blueprint/words.py, app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/form_panels.py, app/blueprint/new_recipe_flow.py, app/blueprint/used_lists.py, app/blueprint/used_panel.py, app/blueprint/guide_tab.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_new_recipe_steps_browser.py, app/tests/test_blueprint_new_recipe_refused_then_right_browser.py, app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
@@ -39,12 +39,14 @@ from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, Sc
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
-from app.blueprint.form_text import LIST_HELP, Control
+from app.blueprint.form_panels import FormPanels
+from app.blueprint.form_text import LIST_HELP, Control, param_control
 from app.shared.recipe_text_view import recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
+from utils.recipe_uses import RIGHT_TABLE_PARAMS
 
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
@@ -57,9 +59,10 @@ def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
         return ui.input_text_area(ns_id, label, value=control.shown, rows=rows, width="100%")
     if control.widget == "text":
         return ui.input_text(ns_id, label, value=control.shown, width="100%")
-    make = ui.input_selectize if control.widget == "selectize" else ui.input_select
     selected = list(control.shown) if control.multi else control.shown
-    return make(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%")
+    if control.widget == "selectize":
+        return ui.input_selectize(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%", options={"create": control.typed})
+    return ui.input_select(ns_id, label, choices=control.choices, selected=selected, multiple=control.multi, width="100%")
 
 
 def _esc(value: Any) -> str:
@@ -918,6 +921,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.event(input.see_why)
     def _see_why():
         show_home.set(not show_home.get())
+        m = current()
+        if m is not None and show_home.get():
+            with ui.Progress(min=0, max=1) as bar:
+                bar.set(message="Building the tables and drawing the figures as HOME does")
+
+                def progress(tables_done, tables_total, plots_done, plots_total):
+                    bar.set((tables_done + plots_done) / max(tables_total + plots_total, 1),
+                            message=f"Working as HOME does: tables {tables_done} of {tables_total}, figures {plots_done} of {plots_total}")
+
+                m.check_opening(progress)
         changed()
 
     @render.ui
@@ -926,7 +939,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         m = model.get()
         if m is None or not show_home.get():
             return ui.div()
-        return ui.div(ui.strong("What HOME would say: "), m.home_says().text, class_="spv-bp-note", id=ns("home_says"))
+        sentence, lines = m.opening_words()
+        return ui.div(ui.strong("What HOME would say: "), m.home_says().text, ui.div(sentence, id=ns("home_figures")),
+                      *[ui.div(line, class_="spv-bp-nodenote") for line in lines], class_="spv-bp-note", id=ns("home_says"))
 
     # ------------------------------------------------------------------ the centre: table, plot, recipe text, problems
     @reactive.calc
@@ -1276,6 +1291,26 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         return ui.div(*out)
 
     @reactive.effect
+    @reactive.event(input.sp_right_ingredient)
+    def _right_table_chosen():
+        # the columns of the table that is joined in: offered in the boxes that read it (`right_on`, `by_right`); what is chosen in them stays (R4: the boxes are not drawn again)
+        m = model.get()
+        sel = sel_of(m) if m else None
+        action = chosen_action.get()
+        if m is None or sel is None or sel.kind != "tier" or not action:
+            return
+        chosen = str(input.sp_right_ingredient() or "")
+        form, _, controls = m.step_controls(sel, action, editing.get())
+        for f in form.fields:
+            if f.key in RIGHT_TABLE_PARAMS and controls[f.key].widget == "selectize":
+                known = m.right_columns(sel, chosen or None)
+                held = val(f"sp_{f.key}", ())
+                held = [held] if isinstance(held, str) else list(held or ())
+                offered = param_control(f.widget, f.multi, held if f.multi else (held[0] if held else None), columns=known.names, complete=known.complete)
+                if offered.widget == "selectize":
+                    ui.update_selectize(f"sp_{f.key}", choices=offered.choices, selected=held)
+
+    @reactive.effect
     @reactive.event(input.step_action)
     def _action_changed():
         chosen_action.set(str(input.step_action() or ""))
@@ -1516,10 +1551,12 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                                    ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"]),
                                               _format_input(r["name"], r["type"], r["format"]),
                                               _scale_input(r["name"], r["type"], r["scale"], m.data_decimals(sel, r["name"]) if r["type"] == "Decimal" else None)),
-                                   ui.tags.td(ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
+                                   ui.tags.td(ui.tags.button("All keys", type="button", class_="spv-bp-btn", onclick=_click(ns("field_open"), r["name"])),
+                                              ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
         if rows:
             out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
             out.append(ui.div("A field that is deleted is not imported by HOME. A change of a type changes how HOME reads that column.", class_="spv-bp-nodenote"))
+        out.extend(panels.field_view(m, sel))
         out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv"]))
         return ui.div(*out)
 
@@ -1600,27 +1637,25 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     # --- the other elements: a generated form of the keys a text field can hold
     def element_panel(m: ScreenModel, sel: Selection, heading: bool = True):
         out: List[Any] = [ui.h5(sel.label)] if heading else []
-        form = m.element_form(sel)
-        if form is None:
+        if sel.element is None:
             return ui.div(*out, ui.div("Choose a part of a table, a join or a plot.", class_="spv-bp-note"))
-        for f, control in m.element_controls(sel):
-            help_line = ui.div(f.help, class_="spv-bp-nodenote") if f.help else ""
-            if f.kind == "steps" and sel.kind == "tier":
-                continue                                              # the steps of a named place are edited in the list of steps below
-            if sel.holder == "named_t2" and f.key == "from":
-                out.append(ui.div(ui.strong("from: "), str(f.value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
-                continue
-            if control is not None:
-                out.append(control_input_of(f"ef_{f.key}", f.key, control, rows=3))
+        part = m.keys_part(sel)
+        if sel.holder == "named_t2":
+            out.append(ui.div(ui.strong("from: "), str(m.element_form(sel).field("from").value), " (fixed: a named T2 reads the table it sits in)", class_="spv-bp-nodenote"))
+        for row in part.rows:
+            if row.control is not None:
+                out.append(control_input_of(f"ef_{row.name}", row.label, row.control, rows=3))
             else:
-                out.append(ui.div(ui.strong(f.key + ": "), "kept as written. Change it in the recipe text." if f.present else "not set.", class_="spv-bp-nodenote"))
-            out.append(help_line)
-            if control is not None and control.read == "list":
+                out.append(ui.div(ui.strong(row.label + ": "), row.text, class_="spv-bp-nodenote"))
+            if row.help:
+                out.append(ui.div(row.help, class_="spv-bp-nodenote"))
+            if row.control is not None and row.control.read == "list":
                 out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
-            for problem in f.problems:
-                out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
-        if any(f.kind in KINDS_EDITED_IN_A_FORM for f in form.fields):
+            for problem in row.problems:
+                out.append(ui.div(problem, class_="spv-bp-note spv-bp-bad"))
+        if any(row.control is not None for row in part.rows):
             out.append(ui.input_action_button("elem_save", "Save", class_="spv-bp-btn spv-bp-primary"))
+        out.extend(panels.element_views(m, sel))
         if sel.kind == "plot":
             copy_offer = {a: why for a, why in m.branch_offers(sel).items() if why is None}      # a plot has no steps: the one thing it offers is a copy of itself
             if copy_offer:
@@ -1634,18 +1669,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         sel = sel_of(m) if m else None
         if m is None or sel is None:
             return
-        boxes = [f.key for f, control in m.element_controls(sel) if control is not None]
-        got = {key: val(f"ef_{key}", MISSING) for key in boxes}
-        made = 0
-        for key, kind, value in m.changed_values(sel, {k: v for k, v in got.items() if v is not MISSING}):
-            result = m.set_value(sel, key, kind, value)
-            if isinstance(result, (Shared, Refused)):
-                finish(result, lambda both, k=key, kd=kind, t=value: m.set_value(sel, k, kd, t, change_shared=both))
-                return
-            if result.what != "Nothing changed.":
-                made += 1
-        say(f"Saved {made} change{'s' if made != 1 else ''}." if made else "Nothing changed.")
-        changed()
+        part = m.keys_part(sel)
+        got = {row.name: val(f"ef_{row.name}", MISSING) for row in part.rows if row.control is not None}
+        got = {name: value for name, value in got.items() if value is not MISSING}
+        finish(m.save_part(part, got), lambda both: m.save_part(part, got, change_shared=both))
+
+    panels = FormPanels(input, ns, current=current, sel_of=sel_of, val=val, finish=finish, say=say, changed=changed, box=control_input_of)
+    panels.register()
 
 
 __all__ = ["blueprint_ui", "blueprint_server"]

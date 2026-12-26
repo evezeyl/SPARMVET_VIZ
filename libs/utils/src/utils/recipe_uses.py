@@ -10,9 +10,9 @@ comes after is found by name only. A list that misses something without a word l
 Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engine, no data. What a step does to the names is read from `utils.step_effects` (one place for action names).
 
 # @deps
-# provides: method:RecipeUses.step_facts, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
+# provides: method:RecipeUses.step_facts, method:RecipeUses.columns_before, method:RecipeUses.columns_of, constant:RIGHT_TABLE_PARAMS, class:RecipeUses, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
 # consumes: libs/utils/src/utils/action_names.py (JOIN_ASOF), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
-# consumed_by: app/blueprint/used_lists.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
+# consumed_by: app/blueprint/used_lists.py, app/blueprint/screen_model.py, libs/utils/tests/test_column_offers.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
@@ -166,7 +166,8 @@ class PlaceReader:
 
 
 class _Table:
-    """The columns at one point: name to column identity. `open`: there may be columns the recipe does not name."""
+    """The columns at one point: name to column identity. `open`: there may be columns the recipe does not name. `only_read`: names a step reads that no table declares
+    and no step makes (a misspelled name is one): their uses are listed, but they are not told as columns."""
 
     def __init__(self, names: Optional[Mapping[str, int]] = None, open_: bool = False, suffixed: Sequence = (), no_nan: Iterable[str] = (), decimal: Iterable[str] = ()) -> None:
         self.names: Dict[str, int] = dict(names or {})
@@ -174,12 +175,16 @@ class _Table:
         self.suffixed: List[Tuple[str, "_Table"]] = list(suffixed)          # (suffix, right table) of the joins whose clashes the recipe cannot tell
         self.no_nan: Set[str] = set(no_nan)                                 # names whose declared type cannot hold NaN and that no step has written
         self.decimal: Set[str] = set(decimal)                               # names whose declared type is a decimal number, likewise
+        self.only_read: Set[str] = set()
 
     def copy(self) -> "_Table":
-        return _Table(self.names, self.open, self.suffixed, self.no_nan, self.decimal)
+        found = _Table(self.names, self.open, self.suffixed, self.no_nan, self.decimal)
+        found.only_read = set(self.only_read)
+        return found
 
     def known(self, joined: Optional[Known] = None) -> Known:
-        return Known(tuple(self.names), not self.open, joined, frozenset(self.no_nan), frozenset(self.decimal))
+        names = tuple(n for n in self.names if n not in self.only_read)
+        return Known(names, not self.open, joined, frozenset(self.no_nan), frozenset(self.decimal))
 
 
 def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys: Sequence[str]) -> Tuple[Set[str], Set[str]]:
@@ -203,6 +208,11 @@ def _plain_names(value) -> Tuple[str, ...]:
     """The names a step lists, when each is a name as written; () for a pattern or another form."""
     names = [value] if isinstance(value, str) else value if isinstance(value, list) else []
     return tuple(names) if all(isinstance(n, str) and n != "*" and not is_pattern(n) for n in names) else ()
+
+
+# Parameters of a step that name columns of the table it joins in (`right_ingredient`), not of its own table. A new join action with a column parameter must say which table it reads
+# (test_column_offers.py).
+RIGHT_TABLE_PARAMS = ("right_on", "by_right")
 
 
 class RecipeUses:
@@ -233,6 +243,21 @@ class RecipeUses:
         for node_id in self.graph.nodes():
             self._walk(node_id)
 
+    # ------------------------------------------------------------------ the columns at a point
+    def columns_before(self, node_id: str, index: int) -> Optional[Known]:
+        """The columns of the table before step `index` (from 0; the number of steps: after the last) of a place (`T1:x`, `T2:x`, `T3:x`), by the names the recipe declares
+        or a step makes; a name that a step only reads is not one.
+        `complete` False: there may be columns the recipe does not name. None when the recipe has no such place."""
+        facts = self._facts.get(node_id)
+        if facts is None or node_id not in self._end or index < 0:
+            return None
+        return facts[index] if index < len(facts) else self._end[node_id].known()
+
+    def columns_of(self, table_id: str) -> Optional[Known]:
+        """The declared columns at the end of the tier 1 of a table or a joined table; None when the recipe has none of that name."""
+        end = self._end.get(f"T1:{table_id}")
+        return None if end is None else end.known()
+
     # ------------------------------------------------------------------ identities
     def _new(self, name: str) -> int:
         self._parent.append(len(self._parent))
@@ -252,17 +277,21 @@ class RecipeUses:
             self._parent[b] = a
 
     def _get(self, table: _Table, scope: str, name: str) -> int:
-        """The identity of `name` in `table`; a name the recipe did not tell before gets one (a column of the file, or of a step the app did not follow)."""
+        """The identity of `name` in `table`; a name the recipe did not tell before gets one (a column of the file, of a step the app did not follow, or a misspelled one)
+        and is marked as only read."""
         ident = table.names.get(name)
         if ident is None:
             for suffix, right in table.suffixed:
                 if name.endswith(suffix) and name[: -len(suffix)] in right.names:
                     ident = right.names[name[: -len(suffix)]]
+                    if name[: -len(suffix)] in right.only_read:
+                        table.only_read.add(name)
                     break
             if ident is None:
                 ident = self._lazy.get((scope, name))
                 if ident is None:
                     ident = self._lazy[(scope, name)] = self._new(name)
+                table.only_read.add(name)
             table.names[name] = ident
             self._named.setdefault(name, set()).add(ident)
         return ident
@@ -354,6 +383,7 @@ class RecipeUses:
             after.names = {n: i for n, i in table.names.items() if n not in moved}
             for old, new in flow.renamed:
                 after.names[new] = moved[old]
+                after.only_read.discard(new)
                 self._claimed.add((scope, new))
                 if (scope, new) in self._lazy:
                     self._union(self._lazy[(scope, new)], moved[old])
@@ -364,6 +394,7 @@ class RecipeUses:
         for name in flow.gone:
             after.names.pop(name, None)
         for name in flow.made:
+            after.only_read.discard(name)
             old = table.names.get(name)
             if old is None:
                 after.names[name] = self._new(name)
@@ -406,6 +437,7 @@ class RecipeUses:
         made = [str(step.get("variable_name") or "variable"), str(step.get("value_name") or "value")] if action == action_names.UNPIVOT else []
         kept = {n: self._get(table, scope, n) for n in stays}
         kept.update({n: after.names[n] if n in after.names else self._new(n) for n in made})
+        after.only_read.difference_update(made)
         if made:
             listed = step.get("on")
             on = [listed] if isinstance(listed, str) else [t for t in listed if isinstance(t, str)] if isinstance(listed, list) else []
@@ -496,6 +528,7 @@ class RecipeUses:
                 continue
             target = name + suffix if name in after.names else name
             after.names[target] = ident
+            (after.only_read.add if name in right.only_read else after.only_read.discard)(target)
             self._named.setdefault(target, set()).add(ident)
             for marks, brought in ((after.no_nan, right.no_nan), (after.decimal, right.decimal)):
                 marks.discard(target)

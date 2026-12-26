@@ -3,7 +3,7 @@ the opening. What the export writes of them is tested in the export tests (S6: `
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_leaf_result_plan.py -q
 """
-from app.modules.opening_build import collections_of, plan_places
+from app.shared.opening_build import collections_of, plan_places
 
 STEP = {"steps": [{"action": "polars_head", "n": 1}]}
 

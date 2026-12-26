@@ -31,7 +31,7 @@ If deleted: the walk and the gate of a key drop have no engine plan, only the na
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/shared/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
 # consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -45,7 +45,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils.place_names import place_name
 from utils.build_failure import step_failure_error
-from app.modules.opening_build import PLOT, TIER1, plan_places
+from app.shared.opening_build import PLOT, TIER1, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import recipe_tiers
