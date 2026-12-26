@@ -1678,3 +1678,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **658 (2026-12-26) Large files in TEST_LAB (question 106, part 2).** Her answer: A, a data file above the limit is refused everywhere, TEST_LAB too; the warning about the total of many files stays.
 
 **659 (2026-12-26) The limit of lines of a step (question 106, addition).** Her answer: A, keep it, and make sure it is clear and written as a known limit; it is revised if more is really needed. READING, flagged: written in the current limits page and the deployment guide with how to raise it, and said in the refusal; the same limit for parquet files.
+
+**660 (2026-12-26) Steps that change a column without a word (question 111).** Her answer: A, both cases are refused, and it is important that BLUEPRINT explains it and lets the recipe maker change it there. READING, flagged: BLUEPRINT names the step, says in plain words what is wrong and what to write, and the step can be corrected in BLUEPRINT.
