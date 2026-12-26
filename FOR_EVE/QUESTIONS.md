@@ -1758,3 +1758,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **698 (2026-12-26) A check at import (question 124, part 5).** Her answer: A with the sentence: "Import refuses what is broken or would differ from the recipe; anything else it finds is only shown, and no confirmation is asked." The old decision D-1272 goes to the history.
 
 **699 (2026-12-26) Large figures (question 125).** Her answer: A, the sign while a figure is drawn is enough for now; a large figure can take minutes and others wait.
+
+**700 (2026-12-26) Where the history of decisions is kept (question 123).** Her answer: A, a git branch of its own, "rules-history", and the branch is protected so that it is not deleted when merged branches are cleaned up. READING, flagged: A includes the line in .claude/settings.json that makes Claude ask before a git command that names the branch; it is added only when the branch is created, with her yes on the line then.
