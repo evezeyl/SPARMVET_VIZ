@@ -195,6 +195,15 @@ def _section_before(raw: dict, followers: tuple) -> Optional[str]:
     return next((k for k in raw if k in followers), None)
 
 
+def _time_and_size(path: Path) -> Tuple[Optional[int], Optional[int]]:
+    """When the file was written and its size; (None, None) when it is not there."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return None, None
+    return stat.st_mtime_ns, stat.st_size
+
+
 class ScreenModel(FormParts):
     """The screen's view of one open draft session."""
 
@@ -216,15 +225,18 @@ class ScreenModel(FormParts):
         return list(self.session.recipe()[1])
 
     def _stamp(self) -> tuple:
-        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, the data folder left out): the checks are kept
-        until it changes, so a redraw of the screen does not run them again."""
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, and of every data file the example-data
+        file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
         folder = self.session.recipe_folder
         found = []
         for path in folder.rglob("*"):
             if path.is_file() and path.suffix in (".yaml", ".yml"):
                 stat = path.stat()
                 found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
-        return tuple(sorted(found))
+        for entry in DraftTableReader(self.session.recipe_file, self.session.data_folders).entries().values():
+            if entry.path is not None:
+                found.append((str(entry.path), *_time_and_size(entry.path)))
+        return tuple(sorted(found, key=str))
 
     def _kept(self, name: str, make):
         stamp = self._stamp()
