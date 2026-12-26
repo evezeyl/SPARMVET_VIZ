@@ -45,6 +45,7 @@ Built, waits for its merge (on task/merge-11):
 - [ ] **IGNORED-SETTINGS-576** `[sonnet/high]` (576, D-1991): the systematic check of the parts of a figure, each case done correctly or refused; with the weight a layer would leave out (2595150df). Built, waits for its merge.
 - [ ] **SIZE-LIMITS-570** `[sonnet/medium]` (570, 571, 572; D-1985 to D-1987; brief `size_limits_94.md`): the limits on file size, rows made by a step and points of a curve. Built, waits for its merge.
 - [ ] **PLOT-SETTINGS-449-454**: items 449 to 451 built, wait for their merge; see its line below for the rest.
+- [ ] **GUIDE-WORK-TRY-1** `[sonnet/low]` (678, question 112 A): Eve tries the work with the guide in BLUEPRINT ("Read the guide again"; steps in `tmpAI/reports/guide_try_steps.md`), then we settle the way of working. Until then it is PROVISIONAL (`.claude/design/spaces/BLUEPRINT.md` 8.5). Done when: her three answers are recorded.
 - [ ] **TWO-GUIDE-BUTTONS-639** `[sonnet/low]` (639, D-2054): "?Recipe" and "?Recipe guide" (7216665bf, 031c77ea2, bd8517d84). Built, waits for its merge.
 - [ ] **STEPS-IN-WORDS-579** `[sonnet/medium]` (579, 635; D-1994; brief `step_texts_build_579.md`): slice 1 built (ae62ce159, 9e22d5531), waits for its merge. Open: S2 `[sonnet/high]` (headings and sentences of the recipe maker, counts beside each group) and S3 `[sonnet/medium]`.
 

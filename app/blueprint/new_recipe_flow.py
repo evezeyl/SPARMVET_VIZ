@@ -24,7 +24,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from app.shared.file_check import name_refusal, same_name_in_one_pick, size_refusal
 from app.blueprint.scaffold import KIND_METADATA, TEXT_TYPE, ScaffoldRefused, TableChoice, TableInfo, check_readable, column_note, read_file, scaffold_tables
 from utils.field_suggest import read_text_table
-from blueprint_arch.draft_session import DraftSession, DraftStore, SessionRefused
+from blueprint_arch.draft_session import SCAFFOLD_PREFIX, DraftSession, DraftStore, SessionRefused
 
 
 # PROVISIONAL (Eve proposed 20, 2026-12-23): how many rows of a file the preview popup shows. One constant.
@@ -138,11 +138,11 @@ class Created:
 def create_session(store: DraftStore, recipe_id: str, label: Optional[str], tables: Sequence[TableChoice], *, name: Optional[str] = None) -> Created:
     """Make the draft from the tables the user chose (each with its kind) and open it as a new session. NO join is made here: the joins are added later in the open recipe with "New join"
     (Eve 2026-12-23, the step by step way). Raises `ScaffoldRefused` (a choice is missing or wrong) or `SessionRefused`; nothing is left behind."""
-    out = Path(tempfile.mkdtemp(prefix="bp_scaffold_"))
+    out = Path(tempfile.mkdtemp(prefix=SCAFFOLD_PREFIX))
     try:
         result = scaffold_tables(recipe_id, tables, out, label=label)
         # the data files are the user's uploads, kept by the app in its own scratch folder (`UploadedFiles`): the app names that folder, the draft's list does not
-        imported = store.import_recipe(result.recipe_file, name=name or label or recipe_id, data_folders=tuple({Path(t.file).parent for t in tables}))
+        imported = store.import_recipe(result.recipe_file, name=name or label or recipe_id, data_folders=tuple({Path(t.file).parent for t in tables}), record_origin=False)
         return Created(imported.session, tuple(result.notes) + tuple(imported.notes))
     finally:
         shutil.rmtree(out, ignore_errors=True)

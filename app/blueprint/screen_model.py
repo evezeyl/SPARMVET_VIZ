@@ -31,8 +31,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+import yaml
+
 from datetime import date
 
+from app.blueprint import words
+from app.blueprint.open_forms import CHANGED_MEANWHILE, mark, value_at
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.form_text import Control, coerce_param, element_control, param_control, param_value, parse_list, untouched
@@ -49,6 +53,7 @@ from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
+from utils.recipe_guide import guide_name
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
                                delete_field, prefill_input_fields, same_recipe, set_field_format, set_field_scale, set_field_type)
 from utils.recipe_check import actions_at, spec
@@ -226,12 +231,13 @@ class ScreenModel(FormParts):
         return list(self.session.recipe()[1])
 
     def _stamp(self) -> tuple:
-        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, and of every data file the example-data
-        file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder and of its guide, and of every data file the
+        example-data file names, there or not): the checks are kept until it changes, so a redraw of the screen does not run them again, and a changed data file is checked again."""
         folder = self.session.recipe_folder
         found = []
+        guide = guide_name(self.session.recipe_id)      # read again from outside (the tab Guide): the list of old sentences follows
         for path in folder.rglob("*"):
-            if path.is_file() and path.suffix in (".yaml", ".yml"):
+            if path.is_file() and (path.suffix in (".yaml", ".yml") or path.name == guide):
                 stat = path.stat()
                 found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
         for entry in DraftTableReader(self.session.recipe_file, self.session.data_folders).entries().values():
@@ -938,9 +944,22 @@ class ScreenModel(FormParts):
         return not_imported_sentence(missing) if missing else ""
 
     # -- a data file for a table ---------------------------------------------------------------------------------------------------------------------------
-    def add_data_file(self, table_id: str, file_name: str, data: bytes) -> Result:
+    def listed_data(self, table_id: str) -> str:
+        """The data file listed for the table in the example-data file as it is now, "" when none."""
+        listing = self.session.example_data_file
+        if not listing.is_file():
+            return ""
+        found = read_example_data(listing, self.session.recipe_id, allowed=tuple(self.session.data_folders))
+        entry = found.entries.get(table_id)
+        return "" if entry is None else entry.text
+
+    def add_data_file(self, table_id: str, file_name: str, data: bytes, drawn: Optional[str] = None) -> Result:
         """Copy an uploaded file into the session (`recipe/data/`, by its SHA-256; a file of that name with other bytes gets another name) and list it for the table in the
-        example-data file. The file is not part of undo: an undo changes the recipe, not the data (said in the words)."""
+        example-data file. The file is not part of undo: an undo changes the recipe, not the data (said in the words). `drawn`: what `listed_data` gave when the upload
+        box was shown; another file listed since (another window) is not replaced."""
+        if drawn is not None and self.listed_data(table_id) != drawn:
+            self.session.reread()
+            return Refused(CHANGED_MEANWHILE)
         raw = self.raw()
         if not isinstance(raw, dict) or table_id not in recipe_tiers.schema_bodies(raw):
             return Refused(f"The recipe has no table {table_id}.")
@@ -1066,13 +1085,17 @@ class ScreenModel(FormParts):
         found.sort(key=lambda f: (f[0] != main, f[0].endswith(".data.yaml"), f[0]))
         return found
 
-    def replace_file(self, name: str, text: str) -> Result:
-        """Replace the text of one file (the recipe text tab, editable only with the flag, design 13). One edit, one undo."""
+    def replace_file(self, name: str, text: str, drawn: Optional[str] = None) -> Result:
+        """Replace the text of one file (the recipe text tab, editable only with the flag, design 13). One edit, one undo. `drawn`: the text of the file as the box
+        showed it; when the file reads otherwise now (another window), nothing is written."""
         if not self.settings.edit_text_enabled:
             return Refused("The recipe text is read-only in this deployment.")
         if name.endswith(".data.yaml"):
             return Refused("The example-data file is changed by uploading a data file, not in the text.")
         old = next((t for n, t in self.files() if n == name), None)
+        if drawn is not None and old != drawn:
+            self.session.reread()
+            return Refused(words.TEXT_CHANGED)
         if old is not None:
             # a text area sends one kind of new line and drops a first one: neither is a change the user made
             sent = text.replace("\r\n", "\n")
@@ -1081,7 +1104,15 @@ class ScreenModel(FormParts):
             text = "\n" + sent if old.startswith("\n") and not sent.startswith("\n") else sent
             if b"\r\n" in (self.session.recipe_folder / name).read_bytes():
                 text = text.replace("\n", "\r\n")
-        return self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+        result = self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+        if isinstance(result, Refused):
+            try:
+                yaml.compose(text, Loader=yaml.SafeLoader)
+            except yaml.MarkedYAMLError as error:
+                at = error.problem_mark
+                if at is not None:
+                    return Refused(f"Line {at.line + 1}, column {at.column + 1}: {error.problem}. The text does not read as YAML. Nothing was changed.")
+        return result
 
     # -- preview -------------------------------------------------------------------------------------------------------------------------------------------
     def place_of(self, sel: Selection, step: Optional[int] = None) -> Optional[Place]:
@@ -1118,15 +1149,31 @@ class ScreenModel(FormParts):
     def can_redo(self) -> bool:
         return self.session.can_redo()
 
-    def undo(self) -> Result:
+    def history(self) -> int:
+        """How many lines the journal of the draft has: it grows with every change, undo and redo, of any window."""
+        return len(self.session.journal.check())
+
+    def redrawn(self) -> int:
+        """The page is drawn again: the recipe is read again from its files, and `history()` is what the page then shows, so Undo and Redo act on it."""
+        self.session.reread()
+        return self.history()
+
+    def undo(self, drawn: Optional[int] = None) -> Result:
+        """`drawn`: `history()` as the button was shown; a change made since (another window) is not taken back unseen."""
         try:
+            if drawn is not None and drawn != self.history():
+                self.session.reread()
+                return Refused(CHANGED_MEANWHILE)
             line = self.session.undo()
         except EditRefused as error:
             return Refused(error.reason)
         return Done(f"Undone: '{line.get('what', '')}' (from the {line.get('origin', 'form')}).")
 
-    def redo(self) -> Result:
+    def redo(self, drawn: Optional[int] = None) -> Result:
         try:
+            if drawn is not None and drawn != self.history():
+                self.session.reread()
+                return Refused(CHANGED_MEANWHILE)
             line = self.session.redo()
         except EditRefused as error:
             return Refused(error.reason)
@@ -1279,8 +1326,18 @@ class ScreenModel(FormParts):
             text += (" Warning: the recipe would then fail its check (" + " ".join(plan.breaks) + "), and HOME does not open a recipe that fails its check until you fix it.")
         return DeleteQuestion(words, text, True, f"Delete it, let them read {plan.rewire_to}", breaks=plan.breaks)
 
-    def delete_place(self, sel: Selection, *, rewire: bool = False, change_shared: bool = False) -> Result:
-        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the confirmation of the question); never silently."""
+    def delete_drawn(self, sel: Selection) -> Optional[Tuple[str, str]]:
+        """What the delete form of a named place shows: the question and the mark of the place's content. None when there is no question."""
+        question = self.delete_question(sel)
+        return None if question is None else (question.text, mark(value_at(self.raw(), sel.path)))
+
+    def delete_place(self, sel: Selection, *, rewire: bool = False, change_shared: bool = False, drawn: Optional[Tuple[str, str]] = None) -> Result:
+        """Delete the named place as ONE edit (one undo). A place that is read is deleted only with `rewire=True` (the confirmation of the question); never silently.
+        `drawn`: what `delete_drawn` gave when the question was shown; a place or a reader changed since (another window) is not deleted."""
+        if drawn is not None:
+            self.session.reread()
+            if self.delete_drawn(sel) != drawn:
+                return Refused(CHANGED_MEANWHILE)
         if not self.is_named_place(sel):
             return Refused("Only a named T2 or a named T3 can be deleted here: choose one.")
         try:

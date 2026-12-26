@@ -29,7 +29,7 @@ from pathlib import Path
 
 REFERENCE_DIR = Path(__file__).resolve().parents[1] / "demo_reference"
 BITBUCKET = "https://bitbucket.org/genomicepidemiology"
-PROFILE_URL = "https://rest.pubmlst.org/db/pubmlst_escherichia_seqdef/schemes/1/profiles/{}"
+PROFILE_URL = "https://rest.pubmlst.org/db/pubmlst_escherichia_seqdef/schemes/1/profiles/{}"  # audit:allow-old-word (an address of PubMLST, not our word)
 LAST_FREE_DATE = "2024-12-31"
 LOCI = ["adk", "fumC", "gyrB", "icd", "mdh", "purA", "recA"]
 SEQUENCE_TYPES = [10, 22, 57, 69, 88, 93, 95, 101, 117, 131, 135, 141, 154, 355, 371, 428, 429]

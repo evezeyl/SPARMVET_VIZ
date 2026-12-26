@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:create_test_deployment
-# consumes: testing/deployments/ (writes deployment file), app/shared/helper_deployment.py (the `users` key, D-1157, D-1300)
+# consumes: config/app_features/ (the choices of --app-features), testing/deployments/ (writes deployment file), app/shared/helper_deployment.py (the `users` key, D-1157, D-1300)
 # consumed_by: app/tests/test_create_test_deployment_users.py
 # doc: docs/workflows/connector.qmd, .claude/knowledge/architecture_decisions.md#ADR-048
 # @end_deps
@@ -37,6 +37,8 @@ import yaml
 from pathlib import Path
 import sys
 
+APP_FEATURES_DIR = Path(__file__).resolve().parents[2] / "config" / "app_features"
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -52,9 +54,7 @@ def main():
     parser.add_argument("--project_root", required=False, default=".",
                         help="Project root path (default: '.' — repository root).")
     parser.add_argument("--app-features", required=False, default="developer",
-                        choices=["pipeline-static", "pipeline-exploration-simple",
-                                 "pipeline-exploration-advanced",
-                                 "standalone", "developer"],
+                        choices=sorted(p.stem for p in APP_FEATURES_DIR.glob("*.yaml")),
                         help="Default app features for this deployment (default: developer).")
     args = parser.parse_args()
 
