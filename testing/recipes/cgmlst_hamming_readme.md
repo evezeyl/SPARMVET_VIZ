@@ -10,6 +10,8 @@ How many alleles are missing in each isolate, and how far apart are the two isol
 
 ## Do not do
 
+These are Audit mode steps, run on the test data: choose the table on "Path of the data" and add a filter there. T1 is a file or joined table, T2 a table shared by figures.
+
 | Do not | What goes wrong | Do this instead |
 |---|---|---|
 | Remove an isolate by `isolate1` only, at Hamming distances (T1) | it stays in the pairs where it is `isolate2` (for one test isolate: 25 pairs), and in both typing figures (50 isolates) | write the condition for `isolate1` and for `isolate2` |
@@ -19,8 +21,6 @@ How many alleles are missing in each isolate, and how far apart are the two isol
 | At "Isolates per category of missing alleles" (T3), remove categories with few isolates and read the empty place as if there were no isolate | the isolate is there, its bar is not | read each bar with its count |
 
 ## Do
-
-These are Audit mode steps, run on the test data: choose the table on "Path of the data" and add a filter there. T1 is a file or joined table, T2 a table shared by figures.
 
 | To | Do this |
 |---|---|

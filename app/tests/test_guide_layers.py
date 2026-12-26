@@ -67,7 +67,8 @@ def test_a_shipped_guide_is_a_quick_guide_with_details(name):
     assert parts.quick.index("## Do not do") < parts.quick.index("## Do\n") < parts.quick.index(rg.OTHER_USES_WARNING) < parts.quick.index("## What each figure counts")
     assert rg.form_notices(text) == [] == rg.writer_advices(text)
     assert rg.version_notice(rg.guide_version(text), rg.version_of(raw)) == ""
-    [table] = re.findall(r"## Do not do\n\n(.*?)\n\n", parts.quick, re.DOTALL)
+    [(words, table)] = re.findall(r"## Do not do\n\n([^|]*?)\n\n(\|.*?)\n\n", parts.quick, re.DOTALL)
+    assert "Audit mode steps" in words, "the words of the app are explained before their first use, above the table"
     assert 1 <= len(table.split("\n")) - 2 <= 10
     assert "### What was tried" in parts.details
 

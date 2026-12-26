@@ -14,6 +14,8 @@ In *E. coli* from animals: for each antibiotic with a clinical cut-off, what sha
 
 ## Do not do
 
+These are Audit mode steps: choose the table on "Path of the data", then add a filter.
+
 | Do not | What goes wrong | Do this |
 |---|---|---|
 | Remove a sample at one table only (one file table or one joined table) | the other figures still count it | remove it at both file tables |
@@ -24,8 +26,6 @@ In *E. coli* from animals: for each antibiotic with a clinical cut-off, what sha
 | Remove small counts from a counted gene table (T2), then read an empty tile as "none" | the tile is empty because you removed it | leave the counts, and read the numbers in the tile |
 
 ## Do
-
-These are Audit mode steps: choose the table on "Path of the data", then add a filter.
 
 | To | Do this |
 |---|---|

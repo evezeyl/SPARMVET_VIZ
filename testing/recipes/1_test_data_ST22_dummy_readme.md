@@ -14,6 +14,8 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 ## Do not do
 
+Audit mode steps, run on demo data: choose the table on "Path of the data", add a filter. T1 is a file or joined table, T2 a table shared by figures. "The box" is the checkbox "Keep the rows with no value in this column".
+
 | Do not | What goes wrong | Do this instead |
 |---|---|---|
 | Remove a bad sample at one table only, such as ResFinder (T1) | other figures and n keep it | remove it in all ten file tables |
@@ -22,8 +24,6 @@ This guide describes the recipe as its author wrote it. It does not describe the
 | At "Samples, one row per sample, with predicted MDR" (T2), filter on a gene, drug or category | it shows one hit per sample: whole samples go by it, the multidrug result is not recalculated | filter at ResFinder (T1) |
 
 ## Do
-
-Audit mode steps, run on demo data: choose the table on "Path of the data", add a filter. T1 is a file or joined table, T2 a table shared by figures. "The box" is the checkbox "Keep the rows with no value in this column".
 
 | To | Do this |
 |---|---|
