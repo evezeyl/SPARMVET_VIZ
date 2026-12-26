@@ -4,7 +4,7 @@
 # @deps
 # provides: function:rows_not_drawn, function:nothing_can_be_lost, class:PlotCount, class:LayerCount, class:Loss, class:MarksLost
 # consumes: plotnine, pandas, numpy, libs/viz_factory/src/viz_factory/checked_plot.py
-# consumed_by: libs/viz_factory/tests/test_rows_not_drawn_vanished_groups.py, libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
+# consumed_by: app/shared/plot_rows_line.py, libs/viz_factory/tests/test_rows_not_drawn_vanished_groups.py, libs/viz_factory/tests/test_rows_not_drawn.py, libs/viz_factory/tests/test_rows_not_drawn_components.py, libs/viz_factory/tests/test_rows_not_drawn_short_way.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513)
 # @end_deps
 
@@ -25,6 +25,7 @@ What a caller gets (`PlotCount`), layer by layer, and what is kept apart because
 - `at_edge`: rows that ARE drawn although the axis has no place for their value (0 on a log axis, an infinite value).
 - `hidden_by_zoom`: rows that exist in the picture but lie outside the part shown (`coord_cartesian` with limits).
 - `partly`: rows with one of two marks missing (a rug tick on one side).
+- `without_band`: the groups whose trend line is drawn without the confidence band that was asked for (too few rows for one).
 
 "Drawn" means that the row has a mark, or a part in one, inside the panel. A mark that no eye can find is still drawn: one
 under another mark, one the author made invisible (`alpha: 0`, `size: 0`), a bar of height 0 or a rectangle of no width.
@@ -106,6 +107,7 @@ class LayerCount:
     at_edge: tuple[Loss, ...] = ()
     hidden_by_zoom: tuple[int, ...] = ()
     partly: tuple[Loss, ...] = ()
+    without_band: tuple[tuple[int, ...], ...] = ()   # one group of rows each: the trend line is drawn, the band asked for is not
 
     @property
     def rows(self) -> tuple[int, ...]:
@@ -387,6 +389,7 @@ class _Layer:
     mark_source: Optional[np.ndarray] = None
     exact: Optional[pd.DataFrame] = None            # mark -> row, for the statistics with one mark for each x
     marks: Optional[np.ndarray] = None              # the marks a reader can see (an empty bin is none)
+    bandless: list = field(default_factory=list)    # the rows of each group whose trend line got no band
     steps: list = field(default_factory=list)       # the steps of the build this layer went through
     by_group: bool = False                          # did the statistic work on a group of the panel it is at
 
@@ -712,6 +715,8 @@ def _group(layer: _Layer, compute_group, data: pd.DataFrame, scales):
     if not len(result):
         layer.empty.append((of_group, ONE_VALUE if few else OTHER))
         return result
+    if layer.stat == "stat_smooth" and layer.lay.stat.params["se"] and result[["ymin", "ymax"]].isna().all(axis=None):
+        layer.bandless.append(of_group)   # two rows fit a straight line exactly: there is nothing to judge its spread by
     if order is not None:
         if len(result) != len(of_group):
             raise _CannotCount(f"{layer.stat} did not give one mark for each row")
@@ -836,7 +841,8 @@ def _empty_panels(layout) -> set:
 def _count_layer(layer: _Layer, plot, empty_panels: set, component: str, number: Optional[int]) -> LayerCount:
     lay = layer.lay
     counted = dict(number=number, component=component, geom=layer.geom, stat=layer.stat, kind=_kind(layer),
-                   na_rm=bool(lay.geom.params.get("na_rm", False)))
+                   na_rm=bool(lay.geom.params.get("na_rm", False)),
+                  without_band=tuple(_numbers(rows) for rows in layer.bandless))
     layer.look(NOT_IN_SCALE)
     before = layer.ids()
     blame = layer.blame if layer.traced else layer.mark_blame

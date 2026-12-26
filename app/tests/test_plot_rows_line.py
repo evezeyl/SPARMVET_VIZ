@@ -1,0 +1,143 @@
+"""The line under a figure (`app/shared/plot_rows_line.py`, PLOT-ROWS-NOT-DRAWN S2): the numbers, the causes and the words.
+
+The split into "added to complete the ids" and "empty in the data" is tried with hand-made origins on a plot whose
+marker column says which rows were added, and the origins themselves on the demo recipe with the engine's plan.
+"""
+from pathlib import Path
+
+import polars as pl
+import pytest
+
+from app.modules.orchestrator import DataOrchestrator
+from app.modules.plan_composer import compose_plan_book
+from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, plot_lines, sentences
+from utils.id_completion import resolve_markers
+from utils.recipe_graph import build_graph
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from viz_factory.rows_not_drawn import PlotCount
+from viz_factory.viz_factory import VizFactory
+
+ROOT = Path(__file__).resolve().parents[2]
+XY = {"x": "x", "y": "y"}
+FIVE = {"x": [1.0, 2.0, 3.0, 4.0, 5.0], "y": [1.0, None, None, None, 5.0]}
+
+
+def _plot(data, mapping, layers):
+    recipe = {"plots": {"p": {"mapping": mapping, "layers": layers}}}
+    return VizFactory().render(pl.DataFrame(data, strict=False).lazy(), recipe, "p")
+
+
+def _layer(geom, **params):
+    return {"name": f"plotnine_geom_{geom}", "params": params}
+
+
+def _texts(plot, origins_of=None):
+    return [line.text for line in plot_lines(plot, origins_of)]
+
+
+def test_a_figure_that_draws_every_row_has_no_line():
+    assert plot_lines(_plot({"x": [1.0, 2.0], "y": [1.0, 2.0]}, XY, [_layer("point")])) == []
+
+
+def test_the_line_gives_the_rows_it_is_about():
+    [line] = plot_lines(_plot(FIVE, XY, [_layer("point")]))
+    assert line.text == "3 of 5 rows not drawn: no value in column y." and line.rows == (1, 2, 3)
+
+
+def test_the_empty_values_are_split_and_the_parts_add_up():
+    data = {**FIVE, "B_added": [False, True, False, None, False]}
+    asked = []
+
+    def origins_of(columns):
+        asked.append(columns)
+        return {"y": Origin("table", "B", "B_added")}
+
+    assert _texts(_plot(data, XY, [_layer("point")]), origins_of) == [
+        "3 of 5 rows not drawn: no value in column y. 1 is a row added to complete the ids (table B has none for it). "
+        "1 is empty in the data. 1 has no value because a step of the recipe gives none."]
+    assert asked == [("y",)]
+
+
+@pytest.mark.parametrize("origin, detail", [
+    (Origin("step"), " 3 have no value because a step of the recipe gives none."),
+    (Origin("unknown"), ""),
+    (Origin("table", "B", "not_in_this_table"), ""),
+])
+def test_no_split_is_guessed(origin, detail):
+    assert _texts(_plot(FIVE, XY, [_layer("point")]), lambda columns: {"y": origin}) == [
+        "3 of 5 rows not drawn: no value in column y." + detail]
+
+
+def test_origins_are_not_asked_when_no_value_is_empty():
+    plot = _plot({"x": [1.0, 2.0, 30.0], "y": [1.0, 2.0, 3.0]}, XY,
+                 [_layer("point"), {"name": "plotnine_lims", "params": {"x": [0, 10]}}])
+    assert _texts(plot, lambda columns: pytest.fail("asked")) == [
+        "1 of 3 rows not drawn: outside the axis limits you set. Check the limits in the recipe."]
+
+
+@pytest.mark.parametrize("geom, text", [
+    ("line", "1 row has no value in y: the line is broken there."),
+    ("area", "1 row has no value in y: the area is drawn straight across them."),
+    ("smooth", "1 row has no value in y: the curve is calculated without it."),
+])
+def test_an_empty_value_in_a_line_an_area_or_a_curve_has_its_own_words(geom, text):
+    data = {"x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], "y": [1.0, 2.0, None, 4.0, 3.0, 5.0]}
+    extra = {"method": "lm"} if geom == "smooth" else {}
+    assert _texts(_plot(data, XY, [_layer(geom, **extra)])) == [text]
+
+
+def test_a_statistic_says_not_used():
+    assert _texts(_plot(FIVE, XY, [_layer("boxplot")])) == ["3 of 5 rows not used: no value in column y."]
+
+
+def test_a_group_left_out_is_named_and_more_than_five_are_counted():
+    groups = ["A"] * 5 + list("BCDEFGH")
+    data = {"c": groups, "y": [1.0, 2.0, 3.0, 4.0, 5.0] + [1.0] * 7}
+    assert _texts(_plot(data, {"x": "c", "y": "y"}, [_layer("violin")])) == [
+        "7 of 12 rows not used: the groups B, C, D, E, F and 2 others have only one value each, too few for this shape."]
+
+
+def test_each_layer_is_named_when_the_layers_lose_different_rows_and_said_once_when_the_same():
+    data = {"x": [1.0, 2.0, 3.0], "y": [1.0, None, 3.0], "t": ["a", "b", None]}
+    different = _texts(_plot(data, XY, [_layer("point"), {"name": "plotnine_geom_text", "params": {}, "mapping": {"label": "t"}}]))
+    assert different == ["Point (layer 1): 1 of 3 rows not drawn: no value in column y.",
+                         "Text (layer 2): 2 of 3 rows not drawn: 1 has no value in column y; 1 has no value in column t."]
+    same = _texts(_plot(data, XY, [_layer("point"), _layer("point")]))
+    assert same == ["1 of 3 rows not drawn: no value in column y."]
+    named = _texts(_plot(data, XY, [_layer("point"), _layer("line")]))
+    assert [t.split(":")[0] for t in named] == ["Point (layer 1)", "Line (layer 2)"]
+
+
+def test_na_rm_silences_its_own_layer_only():
+    assert plot_lines(_plot(FIVE, XY, [_layer("point", na_rm=True)])) == []
+    assert _texts(_plot(FIVE, XY, [_layer("point", na_rm=True), _layer("point")])) == [
+        "Point (layer 2): 3 of 5 rows not drawn: no value in column y."]
+
+
+@pytest.mark.parametrize("se, lines", [
+    (True, ["No band around the trend line of the group A: it has 2 rows, too few to calculate one."]),
+    (False, []),
+])
+def test_a_trend_line_of_two_rows_says_that_it_has_no_band(se, lines):
+    data = {"x": [1.0, 2.0, 1.0, 2.0, 3.0], "y": [1.0, 3.0, 2.0, 4.0, 3.0], "g": ["A", "A", "B", "B", "B"]}
+    assert _texts(_plot(data, {"x": "x", "y": "y", "color": "g"}, [_layer("smooth", method="lm", se=se)])) == lines
+
+
+def test_a_count_that_could_not_be_made_is_said():
+    [line] = sentences(PlotCount(known=False, why_unknown="because", rows=3), None)
+    assert line.text == f"{NOT_COUNTED} Reason: because."
+
+
+def test_the_origins_of_the_columns_of_the_demo():
+    clear_data_analysis_recipe_cache()
+    recipes = ROOT / "testing" / "recipes"
+    loaded = load_data_analysis_recipe(recipes / "1_test_data_ST22_dummy.yaml")
+    graph = build_graph(loaded.raw)
+    plans = compose_plan_book(DataOrchestrator(recipes), "1_test_data_ST22_dummy", loaded, graph)
+    markers = resolve_markers(loaded.raw)
+    found = column_origins(graph, plans, markers, "T1:ST22_Anchor", ["source", "identity", "sample_id", "no_such_column"])
+    clear_data_analysis_recipe_cache()
+    assert found["source"] == Origin("table", "metadata_schema", markers["metadata_schema"][0])   # through two joins, unchanged
+    assert found["identity"] == Origin("step")      # recomputed by a formula
+    assert found["sample_id"] == Origin("step")     # the join key comes from every table that was joined on it
+    assert found["no_such_column"] == Origin("unknown")
