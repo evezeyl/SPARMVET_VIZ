@@ -65,7 +65,7 @@ def mount(input, output, session, *, current, shown_sel, rev, changed, say, ns: 
             elif text.in_guide:      # the tab Guide, at the sentence (app/blueprint/guide_tab.py)
                 buttons.append(ui.tags.button(words.OLD_OPEN, type="button", class_="spv-bp-btn", onclick=click(ns("guide_at"), text.key)))
             buttons.append(ui.tags.button(words.OLD_RIGHT, type="button", class_="spv-bp-btn", onclick=click(ns("old_right"), text.key)))
-            return ui.div(ui.div(ui.tags.b(text.where), f" ({words.OLD_SAYS.format(word=text.word)})"), ui.div(text.sentence, class_="spv-bp-nodenote"),
+            return ui.div(ui.div(ui.tags.b(text.where), f" ({words.OLD_SAYS.format(word=text.word)})" if text.word else None), ui.div(text.sentence, class_="spv-bp-nodenote"),
                           ui.div(*buttons, class_="spv-bp-row"), class_="spv-bp-form")
 
         shown, grouped = used_lists.guide_groups(found.texts)

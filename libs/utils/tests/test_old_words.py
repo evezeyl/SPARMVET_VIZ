@@ -12,7 +12,7 @@ import copy
 
 import pytest
 
-from utils.old_words import old_words, recipe_mark
+from utils.old_words import STEPS_CHANGED, old_words, recipe_mark
 
 
 def _recipe(limit=90, *, plot_text="", why="", angle=90):
@@ -163,3 +163,52 @@ def test_a_rewritten_explanation_is_no_value_that_went_away():
         recipe["data_schemas"]["hits"]["tier1"]["steps"][0]["column_descriptions"] = {"ok": text}
         return recipe
     assert old_words([with_text("resistant")], with_text("susceptible"), "The resistant hits.") == ()
+
+
+def _grouped(*actions, heading="Keep the good hits", sentence="Hits above the limit.", ops=()):
+    steps = [{"action": action} for action in actions]
+    for step, op in zip((s for s in steps if s["action"] == "modif_filter"), ops):
+        step["op"] = op
+    steps[0].update({"ui_label": heading, "description": sentence})
+    return {"info": {"ui_label": "R"}, "data_schemas": {"hits": {"input_fields": {"gene": {"type": "String"}}, "tier1": {"steps": steps}}}, "analysis_groups": {}}
+
+
+@pytest.mark.parametrize("now", [
+    _grouped("modif_filter", "polars_sort", "polars_unique"),           # added
+    _grouped("modif_filter"),                                          # removed
+    _grouped("polars_sort", "modif_filter"),                           # moved
+    _grouped("modif_filter", "polars_head"),                           # another action
+])
+def test_a_heading_whose_steps_changed_is_listed(now):
+    before = _grouped("modif_filter", "polars_sort")
+    (found,) = old_words([before], now)
+    assert (found.node, found.field, found.word) == ("T1:hits", f"step 1, {STEPS_CHANGED}", "")
+    assert found.sentence == "Keep the good hits: Hits above the limit."
+
+
+def test_a_changed_operator_under_a_heading_is_listed():
+    found = old_words([_grouped("modif_filter", ops=("ge",))], _grouped("modif_filter", ops=("lt",)))
+    assert [f.field for f in found] == [f"step 1, {STEPS_CHANGED}"]
+
+
+@pytest.mark.parametrize("now", [
+    _grouped("modif_filter", "polars_sort"),                                                   # nothing changed
+    _grouped("modif_filter", "polars_head", sentence="The first hits."),                       # the sentence was written again with the change
+    _grouped("modif_filter", "polars_head", heading="The first hits"),
+])
+def test_unchanged_steps_and_a_rewritten_text_are_not_listed(now):
+    assert old_words([_grouped("modif_filter", "polars_sort")], now) == ()
+
+
+def test_the_next_heading_ends_the_group_and_a_further_change_is_listed_again():
+    def two(*first, second=("polars_sort",)):
+        recipe = _grouped(*first)
+        more = [{"action": a} for a in second]
+        more[0]["ui_label"] = "Order"
+        recipe["data_schemas"]["hits"]["tier1"]["steps"] += more
+        return recipe
+    before = two("modif_filter")
+    (found,) = old_words([before], two("modif_filter", second=("polars_sort", "polars_head")))
+    assert found.sentence == "Order"
+    (again,) = old_words([before], two("modif_filter", second=("polars_sort", "polars_tail")))
+    assert again.key != found.key
