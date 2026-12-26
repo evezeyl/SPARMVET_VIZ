@@ -81,6 +81,8 @@ def test_the_page_says_what_is_being_drawn_and_that_a_click_waits(page: Page, br
         expect(other.locator(".shiny-plot-output img").first).to_be_visible(timeout=150_000)
         wait_shiny(other, 150_000)
 
+        page.evaluate("() => { window.__spvDone = []; window.jQuery(document).on('shiny:recalculated', e => window.__spvDone.push(e.target.id)); window.Shiny.setInputValue('spv_nobody_reads_this', 'same'); }")
+        wait_shiny(page, 150_000)
         hold.touch()
         page.locator(MODE_AUDIT).first.click()      # the figure is drawn again, and held
         expect(page.locator(SIGN)).to_contain_text(DRAWING, timeout=150_000)
@@ -98,6 +100,7 @@ def test_the_page_says_what_is_being_drawn_and_that_a_click_waits(page: Page, br
 
         hold.unlink()
         expect(page.locator(SIGN)).to_be_hidden(timeout=150_000)
+        assert any("plot_group_" in name for name in page.evaluate("window.__spvDone")), "the page is not told when a figure's output is finished"
         expect(other.locator(SIGN)).to_be_hidden(timeout=150_000)
         wait_shiny(page, 150_000)
         wait_shiny(other, 150_000)
@@ -105,6 +108,15 @@ def test_the_page_says_what_is_being_drawn_and_that_a_click_waits(page: Page, br
         # a click that sends an input no part of the app reads: the server answers every input, so no waiting line stays
         page.locator("body").click(position={"x": 2, "y": 2})
         page.evaluate("() => window.Shiny.setInputValue('spv_nobody_reads_this', Date.now())")
+        page.wait_for_timeout(5_000)
+        expect(page.locator(SIGN)).to_be_hidden()
+
+        # a click that changes nothing: Shiny sends nothing for a value it sent before, so nothing waits
+        page.locator("body").click(position={"x": 2, "y": 2})
+        page.evaluate("() => window.Shiny.setInputValue('spv_nobody_reads_this', 'once')")
+        page.wait_for_timeout(2_000)
+        page.locator("body").click(position={"x": 2, "y": 2})
+        page.evaluate("() => window.Shiny.setInputValue('spv_nobody_reads_this', 'once')")
         page.wait_for_timeout(5_000)
         expect(page.locator(SIGN)).to_be_hidden()
 
@@ -117,6 +129,14 @@ def test_the_page_says_what_is_being_drawn_and_that_a_click_waits(page: Page, br
             hold.unlink()
         assert download.value.path()      # waits for the whole zip: the headers come before the figures are drawn, and a fixture that stops a drawing app waits too long
         expect(page.locator(BAR)).to_have_count(0, timeout=150_000)      # the bar of the export goes with it
+
+        # a lost connection: no sign, and a click does not bring one back
+        page.evaluate("() => window.Shiny.shinyapp.$socket.close()")
+        page.wait_for_timeout(1_000)
+        page.locator("body").click(position={"x": 2, "y": 2})
+        page.evaluate("() => window.Shiny.setInputValue('spv_nobody_reads_this', 'after')")
+        page.wait_for_timeout(5_000)
+        expect(page.locator(SIGN)).to_be_hidden()
     finally:
         hold.unlink(missing_ok=True)
         if other_context is not None:

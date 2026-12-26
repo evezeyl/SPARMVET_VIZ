@@ -4,11 +4,13 @@
 //
 // Why: a large figure can take minutes and others wait. The page keeps its own clock and shows the sentence itself, after 3 seconds:
 //   - a figure of the page: the server sends a note before the draw (app/shared/drawing_note.py) with the output, the figure's name and
-//     the number of rows; the sign goes when the figure arrives, when the app is idle, when the figure leaves the page, or at a disconnection;
-//   - a click that gets no answer: "Your click is waiting", counted from that click;
-//     any message of the server takes it away;
+//     the number of rows; the sign goes when the server has finished that output, when the app is idle, or when the figure leaves the page;
+//   - a click that gets no answer: "Your click is waiting", counted from that click, only when an input was really sent (Shiny sends nothing
+//     for a value it sent before); any message of the server takes it away;
+//   - after a lost connection nothing is shown until the page is connected again;
 //   - a progress bar (the opening, the export, BLUEPRINT's check) gets the time passed beside it.
-// The clock is hidden from screen readers, so that the sentence is read once when it appears and not every second. Words PROVISIONAL.
+// The sign stays in the page and is empty when there is nothing to say, so that a screen reader hears what appears in it; the time is hidden
+// from screen readers, so that a sentence is read once and not every second. Words PROVISIONAL.
 (function () {
   if (window.__spvDrawingSign) return;
   window.__spvDrawingSign = true;
@@ -21,6 +23,7 @@
   var waiting = null;             // when the first click with no answer was made
   var gesture = 0;
   var box = null;
+  var lost = false;               // the connection is gone
 
   function now() { return Date.now(); }
 
@@ -53,6 +56,8 @@
     el.setAttribute("role", "status");
     el.setAttribute("aria-live", "polite");
     box = { el: el, draw: line(el, "spv-draw-line"), wait: line(el, "spv-wait-line") };
+    box.draw.row.hidden = true;
+    box.wait.row.hidden = true;
     return box;
   }
 
@@ -70,7 +75,7 @@
   function drawWords() {
     var from = drawing.rows ? " (from " + Number(drawing.rows).toLocaleString("en-US") + " rows)" : "";
     var name = drawing.name ? " '" + drawing.name + "'" : "";
-    return "Drawing the figure" + name + from + ". " + SENTENCE + " Time passed: ";
+    return "Drawing the figure" + name + from + ". " + SENTENCE + " ";
   }
 
   function onBars() {
@@ -82,22 +87,39 @@
       var note = bar.querySelector(".spv-bar-clock");
       if (!note) {
         var made = line(bar, "spv-bar-clock");
-        setText(made.words, SENTENCE + " Time passed: ");
+        setText(made.words, SENTENCE + " ");
         note = made.row;
       }
-      setText(note.querySelector(".spv-draw-time"), clock(bar.__spvSince));
+      setText(note.querySelector(".spv-draw-time"), "Time passed: " + clock(bar.__spvSince));
     }
   }
 
   function tick() {
-    onBars();
+    if (lost) {
+      var old = document.querySelectorAll(".spv-bar-clock");
+      for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+    } else {
+      onBars();
+    }
     var drawn = drawing && now() - drawing.since >= AFTER_MS && figureShown(drawing.id);
     var waits = waiting !== null && now() - waiting >= AFTER_MS;
-    if (!drawn && !waits) { if (box) box.el.style.display = "none"; return; }
     var s = sign();
-    show(s.draw, drawn ? drawWords() : "", drawn ? clock(drawing.since) : "");
-    show(s.wait, waits ? "The app is busy. Your click is waiting (" : "", waits ? clock(waiting) + ")." : "");
-    s.el.style.display = "block";
+    show(s.draw, drawn ? drawWords() : "", drawn ? "Time passed: " + clock(drawing.since) : "");
+    show(s.wait, waits ? "The app is busy. Your click is waiting" : "", waits ? " (" + clock(waiting) + ")." : "");
+    s.el.classList.toggle("spv-drawing-shown", !!(drawn || waits));
+  }
+
+  // only an input that leaves the page can wait for an answer
+  function watchSends() {
+    var app = window.Shiny && window.Shiny.shinyapp;
+    if (!app || app.__spvWatched) return;
+    app.__spvWatched = true;
+    var send = app.sendInput;
+    app.sendInput = function (values) {
+      var real = Object.keys(values).some(function (name) { return name.indexOf(".") !== 0; });
+      if (real && !lost && waiting === null && now() - gesture < GESTURE_MS) waiting = now();
+      return send.apply(this, arguments);
+    };
   }
 
   function clear() {
@@ -132,15 +154,18 @@
       window.addEventListener(type, function () { gesture = now(); }, true);
     });
     var $ = window.jQuery;
+    sign();
+    watchSends();
+    $(document).on("shiny:connected", function () { lost = false; watchSends(); });
     $(document).on("shiny:recalculating", function (e) {
       if (e.target && e.target.id) recalculating[e.target.id] = now();
     });
+    // "recalculated": the server has finished this output, its figure drawn; the value itself arrives only when the whole round is done
+    $(document).on("shiny:recalculated", function (e) { if (e.target && e.target.id) done(e.target.id); });
     $(document).on("shiny:value shiny:error", function (e) { if (e.name) done(e.name); });
-    $(document).on("shiny:inputchanged", function (e) {
-      if (waiting === null && e.name && e.name.indexOf(".client") !== 0 && now() - gesture < GESTURE_MS) waiting = now();
-    });
     $(document).on("shiny:message shiny:busy", function () { waiting = null; tick(); });
-    $(document).on("shiny:idle shiny:disconnected", clear);
+    $(document).on("shiny:idle", clear);
+    $(document).on("shiny:disconnected", function () { lost = true; clear(); });
     window.setInterval(tick, 1000);
   }
 
