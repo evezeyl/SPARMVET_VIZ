@@ -100,6 +100,7 @@ from utils.missing_values import column_missing_words
 from utils.polars_types import exact_times_as_text
 from utils.pipeline_error import capture_entry
 from app.modules.plot_seeds import RESHUFFLE_TITLE, reshuffle_offered, seed_caption, seed_in_use
+from viz_factory.errors import NoRowToDraw
 from viz_factory.viz_factory import show_draw_errors
 from app.modules.no_row_reason import why_no_row
 
@@ -288,7 +289,7 @@ def define_server(input, output, session, *,
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
     def _report_plot_exception(exc, component, location):
-        _report_issue(capture_entry(exc, component, location), str(exc), "error")
+        _report_issue(capture_entry(exc, component, location), str(exc), "message" if isinstance(exc, NoRowToDraw) else "error")   # an empty table is information
 
     # A reader that answers "nothing" for a recipe that cannot be opened or a table that cannot be built (told elsewhere) tells every OTHER fault once (`app/modules/reader_fault.py`).
     _reader_fault = make_reader_fault_teller(_report_issue, memory_for(session))
@@ -1304,8 +1305,7 @@ def define_server(input, output, session, *,
                 if _why is None:
                     return ""
                 recipe_id, plans, tried = _why
-                reason = why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans)
-                return reason or ("The step you are trying removes every row." if tried else "")      # PROVISIONAL words
+                return why_no_row(orchestrator, recipe_id, bootloader.get_app_folder("tables"), cfg.raw_config, p_id, _nodes, plans, tried=bool(tried))
 
             try:
                 # VIZ-STANDARD-1 V7: plotnine draws after this function returns, so a draw error used to escape the
