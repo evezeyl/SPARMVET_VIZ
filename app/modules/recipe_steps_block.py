@@ -12,6 +12,8 @@ that is closed at first. The numbers of the lines run on through the groups. The
 """
 from __future__ import annotations
 
+from typing import Callable, Optional
+
 from shiny import ui
 
 from app.modules.audit_sections import AuditFolds, section
@@ -25,14 +27,15 @@ def _list(rows: list, start: int, formulas: bool):
     return ui.tags.ol(*items, class_="spv-sec-recipe", start=str(start) if start != 1 else None)
 
 
-def recipe_steps_block(folds: AuditFolds, key: str, raw: dict, place: str):
-    """`key`: the fold key of the part (`audit_sections.recipe_part`)."""
+def recipe_steps_block(folds: AuditFolds, key: str, raw: dict, place: str, counts: Optional[Callable] = None):
+    """`key`: the fold key of the part (`audit_sections.recipe_part`). `counts(groups)`: {start of a headed group: the words of its counts} (`step_counts`), asked only here."""
     groups = recipe_groups(raw, place)
     if not groups:
         return ui.div(NO_STEPS, class_="text-muted spv-text-sm")
     if not any(group.heading for group, _ in groups):
         return _list([row for _, rows in groups for row in rows], 1, False)
     out, loose = [], []
+    counted = counts([g for g, _ in groups]) if counts is not None else {}
 
     def flush() -> None:
         if loose:
@@ -47,6 +50,7 @@ def recipe_steps_block(folds: AuditFolds, key: str, raw: dict, place: str):
         count = len(rows)
         out.append(ui.div(
             ui.div(group.heading, class_="spv-step-heading"),
+            ui.div(counted[group.start], class_="spv-step-count") if group.start in counted else None,
             ui.div(group.sentence, class_="spv-step-sentence") if group.sentence else None,
             section(folds, f"{key}:g{group.start}", f"{count} step{'s' if count != 1 else ''}", _list(rows, group.start + 1, True), level=2),
             class_="spv-step-group"))

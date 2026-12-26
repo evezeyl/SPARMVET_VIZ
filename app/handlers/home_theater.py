@@ -83,7 +83,7 @@ from app.shared.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
-from app.modules import incomplete_removal, place_samples
+from app.modules import incomplete_removal, place_samples, step_counts
 from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import audited_shape, effective_place, nodes_reaching_plot, nodes_signature, place_nodes, plots_below
 from utils.recipe_tiers import plot_table_of
@@ -598,6 +598,7 @@ def define_server(input, output, session, *,
         open_recipe["raw"] = lambda: _audited_raw(active_cfg().raw_config)
         open_recipe["check"] = lambda steps: _audit_steps_problem(steps)
         open_recipe["samples"] = lambda node: _samples_at(node)
+        open_recipe["step_counts"] = lambda node, groups: _step_counts_at(node, groups)
         open_recipe["incomplete"] = lambda node, here: _incomplete_at(node, here)
 
     def _place_words_of(place: str, table: bool = True) -> str:
@@ -767,6 +768,28 @@ def define_server(input, output, session, *,
         the readers raise: the right panel (`audit_stack`) tells the fault and shows no line."""
         raw = active_cfg().raw_config
         return place_samples.sample_counts(_original_place_lf(node), _audited_place_lf(node), entity_id_columns(raw))
+
+    _step_counts_memo: dict = {}
+
+    def _step_counts_at(node: str, groups):
+        """({start of a headed group of the recipe steps of `node`: its counts}, the recipe declares an entity id column, the fault or None) (`step_counts`, item 579). The tables read are those of
+        the view: in Audit mode the audited ones. Kept while the recipe, the data, the steps and the place are the same; a count with a fault is taken again."""
+        raw = active_cfg().raw_config
+        ids = entity_id_columns(raw)
+        keys = _data_analysis_recipe_keys()
+        memo_key = (_open_recipe_id(), keys.data_batch_hash, keys.data_analysis_recipe_sha256, _in_audit(), nodes_signature(_committed_place_nodes()), node, tuple(groups))
+        if memo_key not in _step_counts_memo:
+            def table_of(other: str):
+                audited = _audited_place_lf(other)
+                return audited if audited is not None else _original_place_lf(other)
+
+            counted, fault = step_counts.counts_at(node, groups, raw, _open_recipe_id(), orchestrator, table_of, ids)
+            if fault is not None:
+                return counted, bool(ids), fault
+            if len(_step_counts_memo) >= 32:
+                _step_counts_memo.clear()
+            _step_counts_memo[memo_key] = (counted, bool(ids), None)
+        return _step_counts_memo[memo_key]
 
     _incomplete_memo: dict = {}
 

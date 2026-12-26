@@ -127,6 +127,7 @@ def test_panel_groups_and_an_export_after_a_changed_sentence(page: Page, staged_
     boxes = _panel(page)
     expect(boxes.locator(".spv-step-heading")).to_have_text(["Keep the real runs", "Leave out the controls"])
     expect(boxes.locator(".spv-step-sentence")).to_have_text([OLD])
+    expect(boxes.locator(".spv-step-count")).to_have_text(["30 -> 26 rows, 30 -> 26 entities", "26 -> 24 rows, 26 -> 24 entities"], timeout=60_000)
     group = boxes.locator(".spv-step-group").first
     expect(group.locator("li").first).to_be_hidden()
     group.locator("summary").click()
