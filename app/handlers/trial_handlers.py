@@ -72,6 +72,7 @@ from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from utils.timestamps import now_iso
 from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold_summary
 from app.modules.audit_log import NOT_ADDED
+from app.modules.removal_facts import trial_lines
 from app.modules.audit_log_use import entity_id_columns, record_added, record_not_done
 from app.modules.log_wait import LogWait
 from app.modules.audit_sections import STEP, AuditFolds, section, warning
@@ -776,6 +777,15 @@ def define_trial_server(input, output, session, *,
         # a `details` element: the user can fold the answer away to see the table under it; it is drawn open again by every new Try (PROVISIONAL)
         return ui.tags.details(ui.tags.summary(fold_summary(record.kind), class_="spv-trial-summary-line"), ui.div(*body, class_="spv-trial-body"), open=True, class_="spv-trial-panel")
 
+    def _removal_box(record) -> list:
+        """What the tried step takes away from the figures (`removal_facts`), read before "Confirm and add": each sentence, with the ids it speaks of behind a fold. Empty when there is nothing to say."""
+        said = trial_lines(record.result.figures, record.result.no_value, entity_words(recipe_raw() if recipe_raw is not None else {}).short(), _name)
+        if not said:
+            return []
+        rows = [ui.div(line.text, ui.tags.details(ui.tags.summary(line.ids_title), ", ".join(line.ids), class_="spv-trial-removal-ids") if line.ids else None, class_="spv-trial-removal-line")
+                for line in said]
+        return [ui.div(*rows, class_="spv-trial-removal", role="note")]
+
     # ── The right panel: the counter, the reason, the initials and one button for each pending place (D-0778, D-0782) ───────────────────────────────────
     @output
     @render.ui
@@ -798,6 +808,7 @@ def define_trial_server(input, output, session, *,
         intended = tuple(record.intended or record.places)
         title = "; ".join(record.condition) if record.condition else "audit step"
         body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
+        body.extend(_removal_box(record))
         if locked:
             body.append(ui.div(ui.tags.b("Reason (written at the first place, the same at every place): "), locked, class_="spv-trial-reason-locked"))
         else:

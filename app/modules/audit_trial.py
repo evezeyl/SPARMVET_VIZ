@@ -61,13 +61,15 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
 from utils.place_names import place_namer
+from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import audit_copy_for, nodes_signature
+from app.modules.removal_facts import FigureFacts, figure_facts, no_value_count
 from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
 from utils.timestamps import now_iso
 from app.modules.orchestrator import DataOrchestrator
-from app.shared.build import TIER1_KEY_META, TIER2_KEY_META
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_parts, tier3_parts
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from app.modules.trial_guard import TRIAL_REASON
@@ -82,6 +84,9 @@ TRIAL_FOLDER = FOLDERS["audit_trial"]
 # The two tags of what a step reaches. PROVISIONAL words.
 TABLE_CHANGED = "table changed"
 NO_ROW_CHANGED = "no row changed"
+
+
+ROW_STEP_TYPES = ("filter_row", "exclusion_row")     # the tried steps that remove lines by a condition
 
 
 class TrialRefused(Exception):
@@ -125,6 +130,8 @@ class TrialResult:
     effects: Tuple[PlaceEffect, ...] = ()
     reaches: Tuple[ReachItem, ...] = ()
     error: Optional[str] = None
+    figures: Tuple[FigureFacts, ...] = ()           # what the tried row steps take away from each figure they reach (`removal_facts`); empty for a column drop
+    no_value: Tuple[Tuple[str, int], ...] = ()      # (column, removed lines that had no value in it) for each tried condition
 
 
 @dataclass
@@ -273,14 +280,52 @@ class PlaceTrial:
             effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
                                                               [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
                                                               place_namer(original.raw, graph))
+            places = [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list]
+            figures, no_value = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw))
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
             self._stored = _Stored(signature, None, result, set())
             return result
-        result = TrialResult(signature, tuple(effects), tuple(reaches))
+        result = TrialResult(signature, tuple(effects), tuple(reaches), figures=figures, no_value=no_value)
         self._stored = _Stored(signature, run, result, changed, pairs)
         return result
+
+    def _removal(self, recipe_id: str, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], tried: List[dict], places: List[str], pairs: dict, changed: Set[str],
+                 id_columns: List[str]) -> Tuple[Tuple[FigureFacts, ...], Tuple[Tuple[str, int], ...]]:
+        """What the tried row steps take away from each figure built from their places, and how many removed lines had no value in the column of each condition."""
+        rows = [(n, p) for n, p in zip(tried, places) if n.get("node_type") in ROW_STEP_TYPES]
+        if not rows:
+            return (), ()
+        written_at = {p for _, p in rows}
+        below: Set[str] = set(written_at)
+        for place in written_at:
+            below.update(graph.below(place))
+        copy_raw = run.context.audit_raw if run.context is not None else None
+
+        def steps_on(node: str, table: Any, steps: List[dict]) -> Any:
+            kind, ident = node.split(":", 1)
+            if kind == "T1" or copy_raw is None:
+                raise ValueError(f"the steps of {node} read other tables")
+            engine = (tier2_parts(copy_raw, ident) if kind == "T2" else tier3_parts(recipe_id, copy_raw, ident)[1:])
+            runner = engine[0] if kind == "T2" else engine[1]
+            return runner.wrangler.run(table, [dict(step) for step in steps])
+
+        found = []
+        for node_id in graph.nodes():
+            if node_id not in below or graph.node(node_id).kind != "P":
+                continue
+            facts = figure_facts(graph, graph.node(node_id).name, lambda n: self._pair(graph, run, audited_run, n), steps_on, id_columns, written_at)
+            if facts.gone or facts.fewer or (facts.why and node_id in changed):
+                found.append(facts)
+        counts: dict = {}
+        for node, place in rows:
+            column = str((node.get("params") or {}).get("column"))
+            if column in id_columns and not any(f.gone for f in found):
+                continue
+            before, after = pairs[place] if place in pairs else self._pair(graph, run, audited_run, place)
+            counts[column] = max(counts.get(column, 0), no_value_count(before, after, column))
+        return tuple(found), tuple(counts.items())
 
     def removed_ids(self, place: str, id_columns: Iterable[str]) -> dict:
         """The entities that lost all their rows at `place` with the step tried (AUDIT LOG, D-0688: all of them): `audit_run.removed_ids` on the table before and after. Call it BEFORE
