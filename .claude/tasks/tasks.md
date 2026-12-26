@@ -26,6 +26,13 @@ Before the release: **ARGS-REFUSE-RC-FNAME-1** (a recipe can pass `fname` and `r
 To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date values), **VIZ-NOT-ADDABLE-15-1** (theme and position layers lost silently). Parts are built in task/merge-1224c (see the two tasks).
 
 
+## Added 2026-12-26, after merge 12
+
+- [ ] **ENUM-EMPTY-CATEGORY-LEFT-OUT** `[sonnet/low]` (idea): an empty category of an Enum could be left out of the figure instead of refused.
+- [ ] **SAVED-FIGURE-LIMITS-FREE-X** `[sonnet/low]`: a figure that was drawn and is then saved again refuses its limits with free x facets. No use of it in the app was found.
+- [ ] **ANTHROPIC-LOADED-HELPER-OFF** `[haiku/low]`: running the app loads the library `anthropic` through shiny also with the helper off. Seen; no fault found.
+- [ ] **NAMED-COLOURS-142-3** `[sonnet/medium]` (question 142.3 B): two fixed colours and a list for the rest. Waits for her answer; not to build before.
+
 ## Added 2026-12-26 (items 685 to 695, ledger D-2099 to D-2109)
 
 Status as of the coordinator's note of 2026-12-26.
@@ -94,24 +101,24 @@ Built, on dev:
 - [x] **AS-RECEIVED-613** `[sonnet/low]` (613): 9e146e105; merge 8.
 - [x] **MERGE-TEST-RULE-608** `[haiku/low]` (608): the rule lines say what is done; see BROWSER-LIST-AFTER-MERGE-523 (merge 8).
 
-Built, waits for its merge (on task/merge-11):
+Waits for a merge, or partly built (merge 11 is in dev with merge 12):
 
 - [ ] **RECIPE-COMMENTS-667** `[sonnet/medium]` (667; brief `tmpAI/briefs/recipe_comments_667.md`): a session keeps the recipe's comments, the comment lines of the files too, and they are visible; a button to them in HOME, and in BLUEPRINT if it can be tied to what is being built; not in GALLERY or TEST_LAB.
+  - 2026-12-26: built on task/recipe-comments, not merged; goes into a later merge after its review.
 - [ ] **GUIDE-WORK-TRY-1** `[sonnet/low]` (678, question 112 A): Eve tries the work with the guide in BLUEPRINT ("Read the guide again"; steps in `tmpAI/reports/guide_try_steps.md`), then we settle the way of working. Until then it is PROVISIONAL (`.claude/design/spaces/BLUEPRINT.md` 8.5). Done when: her three answers are recorded.
 - [ ] **STEPS-IN-WORDS-579** `[sonnet/medium]`: (579, 635, 649; D-1994, D-2063; brief `step_texts_build_579.md`) slice 1 merged (1582817ac). Open: S2 `[sonnet/high]` (headings and sentences of the recipe maker, counts beside each group) and S3 `[sonnet/medium]`. Item 649: a changed heading or sentence shows at once; before an export a rebuild, after which the app says what changed, the user looks and starts the export.
 
 Being built:
 
-- [x] **RIGHT-PANEL-578-584**: (578, 581 to 584, 637, 638, 643, 648, 653) built and merged (19564fa1c: 5767b47ee, b1b54a5b7, 704462408, b6f4c0200, 0c8b6b988, 41cf6fe66): one box per tier with folds, the first box 'T1: <table>', no separate top box of row conditions, 'No audit step yet', the recipe's `entity` word. Open rest: RIGHT-PANEL-WISHES-CHECK.
 - [ ] **RIGHT-PANEL-WISHES-CHECK** `[sonnet/low]` (495, D-1910; M117, M118): check on the merged panel that a fold never hides a warning, that recipe steps and audit steps have different colours, little text and a visible insertion point; send pictures to Eve.
   - Carried from RIGHT-PANEL-SECTIONS-495 (item 684): (495, D-1910) the whole right panel of Audit mode as foldable sections; a fold never hides a warning; pictures to Eve. Brief `tmpAI/briefs/right_panel_sections_495.md`.
   - Carried from RECIPE-OVERVIEW-2 (item 684): her wishes of M117, M118 to check there: different colours for recipe steps and audit steps, little text, the insertion point visible.
   - Carried from RECIPE-OVERVIEW-2: the display is NOT FINAL (M117): per table the name with its Raw and Result counts, its recipe steps, the audit steps that reach it (applied, not concerned, not applied, broken) and a check line; recipe and audit steps readable in one ordered list; a new colour only with her yes; 2 or 3 solutions with pictures from the viewpoints, Eve decides.
 - [ ] **PLOT-REFUSALS-557-575** `[sonnet/high]` (557 to 560, 563, 565, 567 to 569, 573, 575): refused or said under the figure as each answer says; limits added to the known limits (573). On task/silent-faults-b.
-- [ ] **DEMO-ANSWERS-528-532** `[sonnet/high]`: (528, 529, 531, 532, 629, 642; brief `demo_answers_528_532.md`) with DEMO-FIGURES-483-518, on task/demo-data. Merge (642) after the guide says that its counts come from the demo data; she reviews the guide before the next deployment (it may be too long).
-  - Also still holds: merged only after the fault of 628 is fixed (D-2044) and with Eve's yes.
+  - 2026-12-26: task/silent-faults-b is merged with merge 12 (defeccaea; its report lists 560 and 575 as not done there, and 566, which is TREND-OVER-A-CHOSEN-RANGE). The weights of 575 are with PLOT-REFUSALS-AND-LIMITS-666. Check 560 before closing.
 - [ ] **RECIPES-CANNOT-SAY-FALSE-628** `[opus/high for part 1, then sonnet]`: (628, 642, 670, 671; D-2043; brief `removal_safe_recipes_628.md`) on task/demo-data, merged with DEMO-ANSWERS-528-532. Guides say the counts come from the demo data; example data for every table (670); template and test procedure for guides, study first (671).
   - The subject stays: the recipes cannot say something false after a removal (D-2043); the cases become examples for recipe makers.
+  - 2026-12-26: the demo part is in dev with merge 12.
 
 To build:
 
@@ -124,14 +131,11 @@ To build:
 - [ ] **LEGEND-NAMES-610** `[sonnet/medium]` (610; brief `legend_names_610.md`): HOME warns only for a near-miss of a name; the full comparison is in BLUEPRINT. A colour list naming a category not in the data: the figure is drawn, a note names it, nothing is refused (675); a colour is tied to a name only with a defined purpose (677), written for recipe makers.
   - Carried from LEGEND-PAIRING-CHECK-1 (item 684): a wrong capital or a missing level is reported and the pairing shown (D-0278 point 3; a plain list is now refused).
 - [ ] **COLUMN-EXPLANATIONS-318** `[sonnet/high]`: (601 to 604, 645 to 647, 649; `tmpAI/reports/column_explanations_318.md`, brief `column_explanations_build_646.md`) an optional explanation of a column, written on the step that makes it (645); where a created column was made; the header of the file; the two name keys are removed after their informative texts move into the explanations (646); no exception for old sessions (647); a changed explanation is not recalculated until the export (649).
-- [x] **NEW-SESSION-AND-GUIDE-TAB-633** `[sonnet/medium]`: (633, 634, 636) built with merge 12 (a83024071, 86d84b336, ecfa2bdcd). Left: 'Start a new session' also in the Session panel while a session is open (679, TWO-TABS-665-679); button 'Read the guide again' in BLUEPRINT (678, GUIDE-RELOAD-678).
 - [ ] **STEP-COMPLETE-599-600** `[sonnet/medium]` (599, 600): empty values are already left out of the combinations (`composite.py`, read); check that no empty column remains; refuse a result above 10 million rows with the setting of 571 (no such limit found in the step).
 - [ ] **RECIPE-MAKER-ADVICE-562** `[sonnet/low]` (529, 531, 562, 564, 567, 574, 596): what recipe makers are told: limits in the guide, good practice for categories and axes, the reversed axis, rounding, what a changed recipe needs. Partly written (02f393e4c, 0d363cdd5). Also: the step line limit as a known limit and how to raise it (659); colours and palettes (675 to 677); guide template and test procedure, study first (670, 671).
 - [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]` (535, 537 to 541, 555; with HELPER-WAY-B-498; brief `helper_build_498.md`): what the answers ask of the helper. Model choice and the preselected model (542, 556): HELPER-MODEL-AND-FAULTS-442.
 - [ ] **HELPER-PATH-WARNING-598** `[sonnet/medium]` (598; brief `helper_path_warning_598.md`): a full path in the text for Claude is named before sending.
 - [ ] **CHAINS-OF-CONSEQUENCES-536** `[opus/high plan]` (535, 536, 554; `tmpAI/reports/chains_design_536.md`): what of the design is not built yet; the "used in" lists are built.
-- [ ] **FILE-CLEAN-UP-586** `[sonnet/medium]`: (551, 586, 587, 589, 627, 644; brief `cleanup_586_589.md`) the archive folder and the old check reports are deleted with merge 12 (e7b685d86: 407199bec, 61d41e20d). Left: line 64 of CLAUDE.md after the folder is gone from dev (644); finished studies: OLD-STUDIES-CLEAN.
-  - The order of item 627 holds.
 - [ ] **REFERENCE-FILES-DECIDE-588** `[sonnet/medium]` (588, D-2003): decide from the two reports (`tmpAI/reports/golden_study_588_a.md`, `_b.md`; they count 25 and 22 files) which stored reference files go; commit before.
 - [ ] **MAIN-AND-WORKFLOWS-590** `[sonnet/medium]` (590, 591; brief `main_and_workflows_590_591.md`): workflow blocks named by commit, which `main` holds what. Before the next release.
 - [ ] **UNUSED-CODE-592** `[sonnet/medium]` (592): remove code that nothing uses, once, after the current fixes and before a release.
@@ -146,7 +150,6 @@ Open:
 - [ ] **RENDER-DOWNLOAD-GOES-AWAY** `[sonnet/low]`: shiny 1.10 warns that `render.download` will be removed in a later version (`tmpAI/reports/merge9_gate.md`).
 - [ ] **EXPORT-NAMES-NO-PILLOW-VERSION** `[haiku/low]`: an export does not name the version of pillow.
 - [ ] **REQUIREMENTS-CONNECT-STALE** `[sonnet/low]`: `requirements-connect.txt` no longer follows `uv.lock` (`tmpAI/reports/review_upgrade_shiny.md`).
-- [x] **FORMULA-WRITTEN-AS-TEXT** `[sonnet/medium]`: (660, brief `silent_steps_660.md`) built and merged (5c987b801: 18c485331, 9c09df73d, 303d00cd4): a formula as text, or a value of another type than the column, is refused by the check and at run; BLUEPRINT names the step and it is corrected there. Open rest: WHOLE-STEP-PROBLEM-IN-FORM.
 - [ ] **ID-WARNING-SHOWS-FULL-PATH** `[sonnet/low]`: the warning on ids in HOME shows the full path of the log file.
 - [ ] **HELPER-OLD-MODEL-NAME** `[haiku/low]`: `config/app_features/developer.yaml` and `qa.yaml` name an old Claude model. Goes with HELPER-MODEL-AND-FAULTS-442.
 - [ ] **FILTER-NOTICE-TEXT-D1263** `[sonnet/low]`: the notice under the Filters buttons says the plot is the Result and does not change, which stops being true when trials act live (D-1581). New words need Eve's yes (`tmpAI/reports/user_texts_1224.md`).
@@ -166,7 +169,6 @@ Open:
 
 Words on screen are PROVISIONAL.
 
-- [ ] **DEMO-FIGURES-483-518** `[sonnet/medium]` (483, 486, 492, 499, 500, 513, 514, 518; D-1900, D-1901, D-1907, D-1914, D-1915, D-1928, D-1929, D-1933): the new demo figures, the count named predicted multidrug resistance, the disinfectant plot, the guide and the white-cell words. Built on task/demo-data, not merged. The penicillin and cephalosporin check against the standard (492) is reported before any change. Merge (642) with the guide clarification; 'entity' word (643, 653); the demo recipe gets the `entity` section if its things are samples.
 - [ ] **REMOVAL-NOTE-SHORTER-494** `[sonnet/low]`: (494, 650, 653; D-1909; brief `removal_note_494.md`) names for one group only on screen; names of removed entities in report, audit steps and log, not in the figure; the recipe's word. Not built.
 - [ ] **METADATA-FORMAT-496-497** `[sonnet/medium]` (496, 497, D-1911, D-1912): check that a metadata file that does not follow the recipe's format is refused and that each guide explains the format; where the data files have no id column, compare the uploaded metadata on the linking column (no match: refused; some: say how many, the user decides). With METADATA-IDS-463.
 - [ ] **HELPER-WAY-B-498** `[opus/high plan, sonnet/medium build]` (498, 501, 502, D-1913, D-1916, D-1917): the list of allowed steps and the test results first, then the sheet; counts only after the question; no data value is ever sent. Next: the half-page design. Brief `tmpAI/briefs/helper_build_498.md`.
@@ -233,8 +235,6 @@ Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unle
   - Carried from ARGS-REFUSE-RC-FNAME-1 (item 684): `adjust_text` and `qhull_options`: the D-0280 report proposes no rule.
   - Also: whether `adjust_text` and `qhull_options` get a rule is a choice for Eve.
 - [ ] **METADATA-IDS-463** `[sonnet/high]` (463, 464; D-1877, D-1878): the recipe check refuses metadata with no id column; a metadata update is not let in unchecked; a linked upload folder is followed or said. Brief `tmpAI/briefs/metadata_ids_463.md`. Question 38 (compare the join column) waits for Eve.
-- [ ] **BLUEPRINT-FORMS-464** `[sonnet/high]` (464, D-1878): the forms offer what is needed to write a recipe. Brief `tmpAI/briefs/blueprint_forms_464.md`.
-  - **Stage 1 BUILT 2026-12-26** (branch `task/blueprint-forms`, not merged): columns before each step, typed values, the whole map for chained joins (605, 606), "See why" draws the figures (624). Stage 2 (the missing forms) built the same day on the same branch: field keys and new fields, source, completion, engine, join from and labels, mapping, layers, Gallery axes, absent sections. No form yet for the Gallery submission keys and some plot keys (`current_limits.md`).
 - [ ] **RELEASE-VERSIONS-465** `[sonnet/medium]` (465, D-1879): a release holds the version details; no git history is not a failure. Brief `tmpAI/briefs/release_versions_465.md`.
 - [x] **HYGIENE-WORKFLOW-479-480** `[sonnet/medium]` (479, 480, 482; D-1893, D-1894, D-1897, keep-list of D-1896): check every workflow file, script and command (does it run, does it find what it looks for), then correct; add to the hygiene skill, its check and a test everything Claude uses, the memory folder among them, and the keep-list of D-1895; settings values are never printed; changes to the hook, agent files or CLAUDE.md go to her as one list. Brief `tmpAI/briefs/workflow_hygiene_479.md`. Not built.
   - **Done:** merged into dev with merge 6 (71ba5b8bf; a003641ef, 2be7c2904, 2d1644552, 54c09cd3a, b931ebce5). Left: the guard (GUARD-HOLES-490) and the points that wait for Eve (`tmpAI/reports/hygiene_points_for_eve_479.md`).
