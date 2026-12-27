@@ -102,8 +102,8 @@ def test_the_same_uploads_again_open_no_session_and_say_what_can_be_done(page: P
         page.locator("#session_list_new").click()      # 4
         expect(page.locator("#home_session_list .spv-session-list-row")).to_have_count(0, timeout=OPENING_WAIT_MS)
         page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
-        expect(page.locator(".shiny-notification").filter(has_text=SEVERAL)).to_have_count(0, timeout=OPENING_WAIT_MS)
         _wait_shiny(page, OPENING_WAIT_MS)
+        assert page.locator(".shiny-notification").filter(has_text=SEVERAL).count() == 0      # not `expect`: it would wait until the passing notice has gone and then pass
         assert len(sessions()) == 3
 
         _choose(page, OTHER)      # 5
@@ -114,6 +114,6 @@ def test_the_same_uploads_again_open_no_session_and_say_what_can_be_done(page: P
         _wait_shiny(page, OPENING_WAIT_MS)
         page.locator("#home_session_list .spv-session-list-continue").first.click()
         page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
-        expect(page.locator(".shiny-notification").filter(has_text=SEVERAL)).to_have_count(0, timeout=OPENING_WAIT_MS)
         _wait_shiny(page, OPENING_WAIT_MS)
+        assert page.locator(".shiny-notification").filter(has_text=SEVERAL).count() == 0      # not `expect`: it would wait until the passing notice has gone and then pass
         assert len(sessions()) == 3
