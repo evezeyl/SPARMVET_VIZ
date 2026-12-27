@@ -1,7 +1,7 @@
 """The line under a figure: how many rows of its table are not drawn, and why (PLOT-ROWS-NOT-DRAWN, slice S2).
 
 # @deps
-# provides: function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Origin
+# provides: function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1965)
@@ -15,7 +15,7 @@ the table of the plot. The text names the counted thing "rows"; the words are PR
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Mapping, Optional, Sequence
 
 from utils.id_completion import resolve_markers
@@ -43,10 +43,19 @@ _UNKNOWN = Origin("unknown")
 
 
 @dataclass(frozen=True)
+class Cause:
+    """Why rows of one line are not drawn: `kind` is a cause of `rows_not_drawn` (`rnd.NO_VALUE`, ...), "zoom" or "too_few" (a trend line with no band);
+    `columns` are the columns the cause speaks of (none for a zoom or a group)."""
+    kind: str
+    columns: tuple = ()
+
+
+@dataclass(frozen=True)
 class Line:
     """One sentence, or one group of sentences, under a figure, and the rows (positions in the plot's table) it is about."""
     text: str
     rows: tuple[int, ...] = ()
+    causes: tuple[Cause, ...] = ()
     why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
 
 
@@ -128,7 +137,7 @@ def sentences(count, plot, origins_of=None) -> list[Line]:
         return lines[0][1]   # every layer says the same about the same rows: once
     if len(count.layers) == 1:
         return lines[0][1]
-    return [Line(f"{_layer_name(layer, count)}: {line.text}", line.rows) for layer, found in lines for line in found]
+    return [replace(line, text=f"{_layer_name(layer, count)}: {line.text}") for layer, found in lines for line in found]
 
 
 def _layer_name(layer, count) -> str:
@@ -166,21 +175,21 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
         cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, (), lost.marks > 1)
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
-        out.append(Line(f"{what}: {cause}.", lost.rows or ()))
+        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(lost.aesthetics)),)))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
         out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
-                        "Check the limits in the recipe.", layer.hidden_by_zoom))
+                        "Check the limits in the recipe.", layer.hidden_by_zoom, (Cause("zoom"),)))
     for loss in layer.partly:
         n = len(loss.rows)
         out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in {_the_columns(loss.columns)}.",
-                        loss.rows))
+                        loss.rows, (Cause(rnd.NO_VALUE, tuple(loss.columns)),)))
     for rows in layer.without_band:
         names, panels = _group_names(layer, plot, rows)
         of_group = f"the group {names[0]}" if len(names) == 1 else "one group"
         if not names and len(panels) == 1:
             of_group += f" in the panel {panels[0]}"
-        out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows))
+        out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows, (Cause("too_few"),)))
     return out
 
 
@@ -189,6 +198,7 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     rows = tuple(sorted(row for loss in losses for row in loss.rows))
     n = len(rows)
     detail = _split_detail(losses, plot, origins_of)
+    causes = tuple(Cause(loss.cause, tuple(loss.columns)) for loss in losses)
     # an empty value in a line, an area or a curve has a sentence of its own: nothing there is a missing mark
     if len(losses) == 1 and losses[0].cause == rnd.NO_VALUE and (
             layer.kind in (rnd.GAP, rnd.ACROSS) or layer.stat in ("stat_smooth", "stat_quantile")):
@@ -196,7 +206,7 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
                 "the area is drawn straight across them" if layer.kind == rnd.ACROSS else
                 f"the curve is calculated without {_is(n, 'it', 'them')}")
         head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_the_columns(losses[0].columns)}: {then}."
-        return Line(" ".join([head, *detail]), rows)
+        return Line(" ".join([head, *detail]), rows, causes)
     used = "used" if layer.kind == rnd.NOT_USED else "drawn"
     head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{_rows_of(n, total)} not {used}"
     if len(losses) == 1:
@@ -209,7 +219,7 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     text = f"{head}: {tail}."
     if any(loss.cause in (rnd.LIMITS, rnd.OUTSIDE_BINS) for loss in losses):
         text += " Check the limits in the recipe."
-    return Line(" ".join([text, *detail]), rows)
+    return Line(" ".join([text, *detail]), rows, causes)
 
 
 def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows, many: bool) -> str:

@@ -78,6 +78,7 @@ from utils.column_notes import column_notes
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
+from app.handlers.plot_rows_handlers import define_plot_rows_server, offered, show_rows_button, shown_rows_now
 from app.modules.figure_notes import facts_block, figure_audit_line, figure_notes, notes_block, plot_entry_of
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from app.shared.plot_rows_line import place_origins, plot_lines
@@ -164,6 +165,7 @@ class _Built(NamedTuple):
     on_error: Optional[Callable] = None
     why_no_row: Optional[Callable] = None
     spec: Optional[dict] = None      # the plot entry: its `ui_label` is said while it is drawn and on the lines under it
+    table: object = None             # the lazy table it is drawn from, before the plot's own `filters` ("Show these rows")
 
 
 # D-1097: the documentation is linked twice. The copy that ships with the app is linked RELATIVELY (no leading slash), so the link works behind a reverse proxy or under a path
@@ -233,6 +235,7 @@ class Picture(NamedTuple):
     figure: object
     spec: dict | None = None
     lines: tuple = ()
+    not_drawn: tuple = ()      # the lines about rows not drawn (`plot_rows_line.Line`), the first entries of `lines`
 
 
 def define_server(input, output, session, *,
@@ -1080,6 +1083,8 @@ def define_server(input, output, session, *,
         return bool(plot_id) and _trial_plot_reader(plot_id) is not None
     # The plot that stays above while a table of its lineage is shown (D-1423): the plot last shown, kept while the tables shown lie in its lineage, forgotten when a table outside it is shown or
     # Audit mode is left. Written only by `_track_held_plot` (R1); the plot area reads it.
+    shown_rows = reactive.Value(None)      # "Show these rows": the rows the data preview shows instead of its table (`plot_rows_handlers.ShownRows`)
+    figures_of_plots: dict = {}
     held_plot = reactive.Value(None)
     # The number of audit steps of a restored session, told by the band until the user shows something or leaves Audit mode (PROVISIONAL words).
     restored_steps = reactive.Value(0)
@@ -1444,12 +1449,14 @@ def define_server(input, output, session, *,
         return False
 
     def _lines_of(raw: dict, p_id: str, built, figure) -> tuple:
-        """The lines about a figure that come with its drawing: the rows it does not draw (the function of the export), then the warnings of the draw (grey groups, colours).
+        """The lines about a figure that come with its drawing, as (their sentences, the lines about rows not drawn among them, which hold their rows): the rows it does not draw
+        (the function of the export), then the warnings of the draw (grey groups, colours).
         A figure whose table has no row has the sentence that says so instead (question 117 A): none when it cannot be drawn at all, since it then holds the sentence itself."""
         try:
             empty = has_no_row(figure)
         except Exception:      # noqa: BLE001 - a line about the figure never costs the figure; `plot_lines` then says that the rows could not be counted
             empty = False
+        rows: list = []
         if empty:
             said = ()
             if can_be_drawn(built.plot, p_id):
@@ -1457,7 +1464,7 @@ def define_server(input, output, session, *,
         else:
             rows = plot_lines(figure, lambda columns: place_origins(raw, _open_graph(), _recipe_plans, _open_graph().plot_from(p_id))(columns))
             said = tuple(line.text for line in rows)
-        return said + tuple(figure_sentence(warning.problem) for warning in plot_warnings(figure))
+        return said + tuple(figure_sentence(warning.problem) for warning in plot_warnings(figure)), tuple(rows)
 
     def _audit_line_of(p_id: str) -> str | None:
         """The line about the audit steps of the figure `p_id` (`figure_notes.figure_audit_line`, the line of the report)."""
@@ -1489,7 +1496,8 @@ def define_server(input, output, session, *,
         # reports it to the alerts panel. The plot itself is drawn once, by Shiny. The lines are asked before it is drawn: a drawn plot cannot always be counted.
         try:
             figure = show_draw_errors(built.plot, on_error=built.on_error, on_warning=_report_plot_warning, why_no_row=built.why_no_row)
-            return Picture(figure, built.spec, _lines_of(raw, p_id, built, figure))
+            lines, not_drawn = _lines_of(raw, p_id, built, figure)
+            return Picture(figure, built.spec, lines, not_drawn)
         except Exception as e:      # noqa: BLE001 - told: `on_error` is the report of this plot (the alerts panel), and the figure says why
             built.on_error(e)
             return Picture(error_figure("Render error", plot_error_line(raw, p_id, e)))
@@ -1590,7 +1598,7 @@ def define_server(input, output, session, *,
             except Exception as e:
                 _report_draw_error(e)
                 return _Built(failed=("Render error", plot_error_line(cfg.raw_config, p_id, e)))
-            return _Built(plot=plot, on_error=_report_draw_error, why_no_row=_why_no_row, spec=spec)
+            return _Built(plot=plot, on_error=_report_draw_error, why_no_row=_why_no_row, spec=spec, table=lf)
 
         # The figure and the lines the app says about it are made together, once: the picture output draws the one and the output under it writes the other, so a line can never stand
         # under the figure of another state (a calc, not a value written by a render, R1).
@@ -1614,20 +1622,46 @@ def define_server(input, output, session, *,
             home_mode.get()      # as the figure above it
             picture = _picture()
             lines = list(picture.lines)
+            before = 0
             if _in_audit() and not _trial_reaches(p_id):
                 said = _audit_line_of(p_id)
                 if said:
                     lines.insert(0, said)
+                    before = 1
+            buttons = {}
+            if offered(_in_audit()):
+                drawn_for = _drawn_for()
+                buttons = {before + i: show_rows_button(drawn_for, p_id, i) for i, line in enumerate(picture.not_drawn) if line.rows}
             entry = plot_entry_of(active_cfg().raw_config, p_id)
             if not entry:
                 return ui.div()      # as the notes: the recipe open now has no such plot
-            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}")
+            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}", buttons=buttons)
 
+        figures_of_plots[p_id] = (_picture, _built_plot)
         return _group_plot_handler
 
     # Register one handler per discovered plot ID
     for _p_id, _spec in _all_group_plot_ids:
         _make_group_plot_handler(_p_id)
+
+    # "Show these rows" (D-1854): it only changes what the data preview shows. `_rows_key` is everything the rows were made from.
+    def _rows_key() -> tuple | None:
+        try:
+            keys = _data_analysis_recipe_keys()
+            state = home_state.get() if home_state is not None else {}
+            shown = _audit_viewed_safe() if _in_audit() else None
+            record = trial_state.get()
+            return (_open_recipe_id(), keys.data_analysis_recipe_sha256, keys.data_batch_hash, state.get("session_id") or "", _in_audit(), active_home_subtab.get(),
+                    data_view.get(), None if shown is None else (shown.place, shown.shown_plot, shown.table), nodes_signature(_committed_place_nodes()),
+                    None if record is None else record.serial)
+        except SilentException:
+            raise
+        except Exception as exc:      # what is open cannot be read: there is nothing the rows could belong to
+            _reader_fault(exc, "_rows_key", "the rows under the figure are no longer shown", TOLD_BY_THE_TABLE)
+            return None
+
+    define_plot_rows_server(input, output, session, shown_rows=shown_rows, rows_key=_rows_key, figures=figures_of_plots,
+                            click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Showing the rows"), notify=_notify, in_audit=_in_audit)
 
     # Phase 21-E / slice B: the original plot (the Result) for Compare, in Audit mode.
     # Identical to the regular handlers but skips all T3 audit nodes: always the plot's own table,
@@ -2241,6 +2275,7 @@ def define_server(input, output, session, *,
                     ),
                     # Phase 21-F-3: Column selector above the DataGrid
                     ui.output_ui("home_col_selector_ui"),
+                    ui.output_ui("shown_rows_ui"),
                     ui.output_data_frame("home_data_preview"),
                     ui.output_ui("home_column_notes_ui"),
                     value="data_panel",
@@ -3221,6 +3256,9 @@ def define_server(input, output, session, *,
         """The lazy table the data preview shows the head of: the view's table, then (Audit mode, T3) the audited steps, or (Exploration) the
         filters built on this view. The grid and the badge's row count both read it, so the count is the count of what the grid is cut from
         (D-0488). Raises what the table raises (an audit step that cannot run, a read error): each caller decides what to show."""
+        asked = shown_rows_now(shown_rows, _rows_key)
+        if asked is not None:
+            return asked.rows.lazy()      # "Show these rows": the rows a line under the figure names, never a filter and never exported
         lf = _resolve_active_lf(spec, with_trial=True)       # the preview shows the trial where the step being tried changes the table (FLOW-1)
         # ADR-098 (issue #56), D-0311: exploration filters change the table of the view shown (Source, T1, T2 or T3), never saved and
         # never a plot. They do not exist in Audit mode, where T3 is the audited table.
@@ -3344,7 +3382,7 @@ def define_server(input, output, session, *,
             # he did not hide (D-0050). Only a chooser built for the table now shown is read.
             built_for = safe_input(input, "preview_col_selector_key", None)
             now_key = _chooser_key(p_id)
-            if chosen and isinstance(chosen, (list, tuple)) and now_key is not None and built_for == now_key:
+            if shown_rows_now(shown_rows, _rows_key) is None and chosen and isinstance(chosen, (list, tuple)) and now_key is not None and built_for == now_key:
                 names = lf.collect_schema().names()
                 kept = [c for c in names if c in chosen]
                 # an empty choice shows every column, as the grid does
@@ -3404,7 +3442,7 @@ def define_server(input, output, session, *,
 
             # Apply column visibility selection (Phase 21-F-4) — preview-only filter
             visible = safe_input(input, "preview_col_selector", None)
-            if visible and isinstance(visible, (list, tuple)):
+            if shown_rows_now(shown_rows, _rows_key) is None and visible and isinstance(visible, (list, tuple)):      # the named rows are shown with all their columns (their ids)
                 visible_cols = [c for c in visible if c in df.columns]
                 if visible_cols:
                     df = df.select(visible_cols)
