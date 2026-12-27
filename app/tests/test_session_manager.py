@@ -133,7 +133,7 @@ def test_ensure_register_makes_a_session_with_a_stable_id_and_finds_it_again(sm,
     again = sm.ensure_register("my_pipeline", files)
     assert again["session_id"] == first["session_id"] and again["revision"] == first["revision"]      # found, nothing written
     assert first["data_analysis_recipe_id"] == "my_pipeline" and "metadata_schema" not in first["main_data"]["files"]
-    assert sm.session_dir(first["session_id"]).exists()
+    assert sm.folder_of(first["session_id"]).exists()
 
 
 def test_other_main_data_is_another_session_and_the_earlier_one_is_not_touched(sm, tmp_path):
@@ -180,12 +180,6 @@ def test_a_comment_only_edit_of_the_template_finds_the_same_session(sm, tmp_path
     two = sm.ensure_register("my_template", files, copy=two_copy)
     assert two["session_id"] == one["session_id"] and len(sm.list_all_sessions()) == 1
     assert sm.find_session("my_template", files, two_copy.content_sha256)["session_id"] == one["session_id"]
-
-
-def test_session_dir_created(sm):
-    d = sm.session_dir("s_20261128T100215_4f9c1a")
-    assert d.exists()
-    assert d.is_dir()
 
 
 def test_read_register_missing(sm):
@@ -309,7 +303,7 @@ def test_import_invalid_zip_raises(sm):
 
 def test_delete_session(sm, tmp_path):
     sid = seed_session(sm, tmp_path / "d")
-    assert sm.session_dir(sid).exists()
+    assert sm.folder_of(sid).exists()
     sm.delete_session(sid)
     assert not (sm.root / sid).exists()
 

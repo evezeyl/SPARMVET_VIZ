@@ -692,13 +692,6 @@ class SessionManager:
     # The register of a session (S1, `.claude/design/session_register.md`)
     # ------------------------------------------------------------------
 
-    def session_dir(self, session_id: str) -> Path:
-        """Returns (and creates) the session directory."""
-        d = self.root / session_id
-        if self.writable:
-            d.mkdir(parents=True, exist_ok=True)
-        return d
-
     def folder_of(self, session_id: str) -> Path:
         """THE folder of a session (W4a, D-1034): its register, its saves, its copy of its template and its data files. Never created here. Every reader of a session's files asks it
         (`test_recipe_file_authority.py`); raises ValueError for an id that is not a session id."""

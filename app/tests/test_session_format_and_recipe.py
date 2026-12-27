@@ -51,8 +51,15 @@ def _t3(key=KEY, version=SESSION_FORMAT_VERSION):
     return data
 
 
+def _dir(sm, key):
+    """A session folder made by hand; `key` may be a name the app never makes."""
+    d = sm.root / key
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
 def _put(sm, key, name, data):
-    path = sm.session_dir(key) / name
+    path = _dir(sm, key) / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data))
     return path
@@ -291,7 +298,7 @@ NOT_MAPPINGS = [("a list", [1, 2]), ("a number", 7), ("text", "hello")]
 
 @pytest.mark.parametrize("name, value", NOT_MAPPINGS)
 def test_the_direct_read_of_a_non_mapping_file_says_which_file_in_plain_words(sm, name, value):
-    path = sm.session_dir(KEY) / "session.json"
+    path = _dir(sm, KEY) / "session.json"
     path.write_text(json.dumps(value))
     with pytest.raises(ValueError, match=re.escape(f"(session.json) is not a session file: it holds {type(value).__name__}, not the record of a session")) as exc:
         sm.read_register(KEY)
@@ -302,7 +309,7 @@ def test_the_direct_read_of_a_non_mapping_file_says_which_file_in_plain_words(sm
 
 @pytest.mark.parametrize("name, value", NOT_MAPPINGS)
 def test_the_list_names_such_a_record_as_unreadable_not_as_a_crash(sm, name, value):
-    (sm.session_dir(KEY) / "session.json").write_text(json.dumps(value))
+    (_dir(sm, KEY) / "session.json").write_text(json.dumps(value))
     sessions, unreadable = sm.scan_sessions()
     assert sessions == [] and len(unreadable) == 1
     assert unreadable[0]["kind"] == "session" and "is not a session file" in unreadable[0]["reason"]
@@ -333,7 +340,7 @@ def test_the_zip_import_refuses_a_non_mapping_file_and_extracts_nothing(sm, tmp_
 @pytest.mark.parametrize("name, value", NOT_MAPPINGS)
 def test_a_damaged_record_of_the_open_session_is_told_not_written_over(sm, tmp_path, name, value):
     """Before S1 the record was written again and its label was lost (and said so); a register is never rewritten from nothing."""
-    path = sm.session_dir(KEY) / "session.json"
+    path = _dir(sm, KEY) / "session.json"
     path.write_text(json.dumps(value))
     with pytest.raises(ValueError, match="is not a session file"):
         sm.ensure_register("tiny", data_files(tmp_path / "data"), prefer=KEY)
@@ -341,7 +348,7 @@ def test_a_damaged_record_of_the_open_session_is_told_not_written_over(sm, tmp_p
 
 
 def test_a_truncated_record_of_the_open_session_is_told_not_written_over(sm, tmp_path):
-    path = sm.session_dir(KEY) / "session.json"
+    path = _dir(sm, KEY) / "session.json"
     path.write_text("{ truncated")
     with pytest.raises(ValueError):
         sm.ensure_register("tiny", data_files(tmp_path / "data"), prefer=KEY)
