@@ -591,10 +591,17 @@ def define_server(input, output, session, *,
             return {"from": picked}
         return _resolve_active_spec(p_id)
 
+    def _require_open_recipe() -> None:
+        """Raise `NoRecipeChosen` (silent for every reader) while HOME has no recipe it reads from (`active_cfg` is the empty stand-in: a recipe just chosen and not opened yet, or one HOME
+        says it cannot use). There is then no plot and no source table to speak of, so nothing is told as an issue."""
+        if not active_cfg().raw_config:
+            raise NoRecipeChosen("The data analysis recipe is not open yet, so no table can be read.")
+
     def _source_tables_of(p_id: str | None) -> list[str]:
         """The source tables (as the recipe names them) that feed the plot `p_id`, in graph order (`utils.recipe_graph`). Raises the plain error
         of the graph (`KeyError` for a plot the recipe does not have, `RecipeLoadError` or `RecipeGraphError` for a recipe that cannot be
         read or drawn): the caller shows it as the notice of the view, never as a traceback."""
+        _require_open_recipe()
         picked = _picked_table()
         if picked:
             # a table picked in the Tables section (D-1397): the source tables that feed that table, not the open plot's
@@ -809,8 +816,15 @@ def define_server(input, output, session, *,
     _exploration_subtab = reactive.Value("")
 
     def _open_plot_id() -> str | None:
+        """The plot the readers of the open tab read; None while no tab is open. A tab whose plot is not in the open recipe (the server has the new recipe before the page sends its new
+        tab) reads the plot `_resolve_active_spec` falls back to, so that the data choice offered, the source tables and the rows are those of ONE plot."""
         subtab = active_home_subtab.get()
-        return subtab.removeprefix("subtab_") if subtab else None
+        if not subtab:
+            return None
+        p_id = subtab.removeprefix("subtab_")
+        if plot_entry_of(active_cfg().raw_config, p_id):
+            return p_id
+        return _plot_id_of(_resolve_active_spec(p_id))
 
     def _view_source_table() -> str | None:
         """The source table of the view on screen, for the filter handlers: None when the data choice is not Source or no table can be named
@@ -866,6 +880,7 @@ def define_server(input, output, session, *,
         the open view; a reload or an import (new keys) reads again. Errors are the plain `IngestionError` / `KeyError` texts, shown by the caller."""
         if data_refresh_trigger is not None:
             data_refresh_trigger.get()
+        _require_open_recipe()
         plot_id = _plot_id_of(spec)
         picked = _picked_table()
         if plot_id is None and picked is None:
@@ -2999,6 +3014,8 @@ def define_server(input, output, session, *,
         p_id = _open_plot_id()
         try:
             tables = _source_tables_of(p_id)
+        except NoRecipeChosen:
+            return ui.div()
         except Exception as exc:
             _report_plot_exception(exc, "RecipeGraph", f"source tables of plot '{p_id}'")
             return ui.div(ui.tags.small(f"The source tables of this plot cannot be listed: {exc}", class_="text-danger"),
@@ -3430,8 +3447,7 @@ def define_server(input, output, session, *,
             if asked.trial:      # as every table of a trial: the label, the words and the look of the trial
                 return _badge_ui(ViewBadge("PLOT", TRIAL_LABEL, (audit_try.TRIAL_WORDS, rows_note(asked, _all_rows())), "trial"))
             return ui.div(ui.tags.span(rows_note(asked, _all_rows()), class_="spv-view-note"), class_="spv-view-badge-row")
-        subtab = active_home_subtab.get()
-        p_id = subtab.removeprefix("subtab_") if subtab else None
+        p_id = _open_plot_id()
         spec = _resolve_view_spec(p_id)
         if not bootloader.is_enabled("interactivity_enabled"):
             # no view choice and no column chooser here, but the preview still says how many rows the table has (D-0488)
@@ -3444,7 +3460,7 @@ def define_server(input, output, session, *,
             return ui.div(ui.tags.span(note, class_="spv-view-note"), class_="spv-view-badge-row") if note else ui.div()
         shown_item_view = None
         audit_state = None          # Audit mode: True when the table shown is the audited one, False when it is the original (T1 and T2 only)
-        audit_steps = _audited_step_count(subtab)
+        audit_steps = _audited_step_count(f"subtab_{p_id}" if p_id else None)
         equals, place_text = "", ""
         tried_here = False
         if _in_audit():
@@ -3539,8 +3555,7 @@ def define_server(input, output, session, *,
     def home_data_preview():
         """Preview for the table the active plot reads. Applies committed filters + col selector.
         PREVIEW-ALLROWS-1: capped at 100 rows by default; toggle 'preview_all_rows' to uncap."""
-        subtab = active_home_subtab.get()
-        p_id = subtab.removeprefix("subtab_") if subtab else None
+        p_id = _open_plot_id()
         spec = _resolve_view_spec(p_id)
 
         try:
@@ -3558,6 +3573,8 @@ def define_server(input, output, session, *,
 
             # summary off: the grid counts the table it is handed (the first 100 rows), so "of 100" would read as the table's total; the badge says the size (D-0488)
             return render.DataGrid(exact_times_as_text(df), filters=False, height="300px", summary=False)
+        except NoRecipeChosen:
+            return None      # no recipe is open: the theater says so, there is no table and nothing is wrong with one
         except Exception as e:
             if isinstance(e, AUDIT_ERRORS):
                 _report_plot_exception(e, "T3Audit", "audit steps of the data preview")
@@ -3583,8 +3600,7 @@ def define_server(input, output, session, *,
         if shown_rows_now(shown_rows, _rows_key) is not None:
             # "Show these rows": the grid is not this table, so its chooser is not shown (D-1799). The server keeps the input's last value: the choice is back with the chooser.
             return ui.div()
-        subtab = active_home_subtab.get()
-        p_id = subtab.removeprefix("subtab_") if subtab else None
+        p_id = _open_plot_id()
         spec = _resolve_view_spec(p_id)
         try:
             lf = _resolve_active_lf(spec)
