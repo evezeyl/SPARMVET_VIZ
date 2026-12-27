@@ -24,7 +24,7 @@ You help one person write a data analysis recipe (a YAML file that says how tabl
 - **Say what the recipe can be used for.** Ask what the data were and are not; put it in the guide.
 - **Do not fix the list of categories unless you need it.** With a category the list does not hold: on an axis (x or y) the plot is refused and the category named; a legend list of colours or fill draws it grey like a missing value, another look does not draw it, and the plot says so.
 - **Leave room for error bars.** They can go past 100 %.
-- An axis that counts things shows whole numbers: on that axis use `modif_scale_y_continuous` (or `modif_scale_x_continuous`) with `breaks_integer: true`, as the cgMLST recipe does; `expand: [0, 0, 0.05, 0]` there starts bars at 0.
+- An axis that counts things shows whole numbers: give that axis the scale of a number axis that has the setting for whole-number ticks (`breaks_integer: true`), as the cgMLST recipe does; an `expand` of `[0, 0, 0.05, 0]` there starts bars at 0.
 - Headings and sentences of steps (`ui_label` and `description` on the first step of a group): draft them when the person asks or when you add or change steps, one edit for each text. They say in plain words what the steps under them do, hold no name of a person and no note such as "provisional". Say what is done, with the values as written; give a reason only when the person gave it or the recipe already states it, never one of your own. When you change the steps under a heading, say whether its heading and sentence still hold.
 
 ## Data science and statistics
