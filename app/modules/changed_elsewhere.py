@@ -28,6 +28,8 @@ NOT_EXPORTED_WORDS = ("This session was changed somewhere else (another tab or a
 NEWER_DELETED_WORDS = "This session holds newer work than this page knows (saved steps or pinned seeds that are not on this page): deleting it removes that too."
 REPLACED_WORDS = ("You replaced this session with an import, and this page still holds the earlier one, so nothing was saved over the imported session: "
                   "load the newest state first.")
+REPLACED_NOT_EXPORTED_WORDS = ("You replaced this session with an import, and this page still holds the earlier one, so no export was made from the earlier one: "
+                               "load the newest state first.")
 DELETED_WORDS = ("This session was deleted (in this tab or another, or in another copy of the app), so nothing was saved or written for it, and it was not made again. "
                  "Choose or start another session.")
 DELETED_NOT_EXPORTED_WORDS = ("This session was deleted (in this tab or another, or in another copy of the app), so no export was made and nothing was written for it. "
@@ -58,7 +60,9 @@ def refusal_words(session_manager, session_id: str, words: str) -> str:
     refused export both ask here."""
     if session_manager.deleted(session_id):
         return DELETED_NOT_EXPORTED_WORDS if words == NOT_EXPORTED_WORDS else DELETED_WORDS
-    return REPLACED_WORDS if session_manager.replaced_by_own_import(session_id) else words
+    if session_manager.replaced_by_own_import(session_id):
+        return REPLACED_NOT_EXPORTED_WORDS if words == NOT_EXPORTED_WORDS else REPLACED_WORDS
+    return words
 
 
 def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WORDS, *, writing: bool = True) -> bool:

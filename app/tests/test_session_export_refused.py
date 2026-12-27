@@ -20,7 +20,7 @@ from shiny import reactive, render, ui
 
 from app.handlers import session_handlers
 from app.modules import session_register as sr
-from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, REPLACED_WORDS
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, REPLACED_NOT_EXPORTED_WORDS
 from app.modules.session_manager import SessionManager
 from app.tests.test_import_switch import LiveInput
 
@@ -76,7 +76,7 @@ def _refusal_text(data: bytes) -> str:
     (None, "s1", "no session store"),
     (_Manager(), "", "No session was exported"),
     (_Manager(changed=True), "s1", NOT_EXPORTED_WORDS),
-    (_Manager(changed=True, replaced=True), "s1", REPLACED_WORDS),
+    (_Manager(changed=True, replaced=True), "s1", REPLACED_NOT_EXPORTED_WORDS),
     (_Manager(failure=OSError(28, "No space left on device", "/home/somebody/private/s1.tsv")), "s1", "the disk is full"),
 ], ids=["no_store", "no_session", "changed_elsewhere", "replaced_by_own_import", "write_fails"])
 def test_a_session_export_that_is_not_made_hands_over_a_zip_that_says_why(monkeypatch, manager, session_id, words):
@@ -88,7 +88,8 @@ def test_a_session_export_that_is_not_made_hands_over_a_zip_that_says_why(monkey
     assert not any("copy of this session export" in line for line in said)
     if manager is not None:
         assert said, "the page says nothing"
-    if words == REPLACED_WORDS:
+    assert "nothing was saved" not in text, "an export saves nothing: the file says that no export was made"
+    if words == REPLACED_NOT_EXPORTED_WORDS:
         assert NOT_EXPORTED_WORDS not in text and not any(NOT_EXPORTED_WORDS in line for line in said)
 
 
