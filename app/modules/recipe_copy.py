@@ -5,7 +5,8 @@ What the HOME user needs: the recipes HOME lists are templates. Choosing one ope
 the template does not change the session's rows, plots or export (D-0954); the same template chosen on the same data files reopens the same session and its copy (D-0999).
 
 How it works:
-- `import_template` resolves the template once (the loader reads every `!include`) and writes it as one flat file with the ONE writer the export uses (`flat_recipe`, D-0975).
+- `import_template` resolves the template (the loader reads every `!include`) into one flat text with its comments (`utils.recipe_flat_text`; the parsed recipe written by `flat_recipe`, D-0975,
+  where that is not possible). The text is built once for one content of the template's files and then remembered.
 - W4a (D-1034): the session's copy is ONE file in the session's OWN folder, named by the template id, `sessions/<session id>/<template id>.yaml` (`keep`). That file is both the record and
   the file that runs: the app knows a recipe by its file name (ADR-092), and nothing is written beside it to run it. Deleting the session deletes it with the folder.
 - `CopyOpener` is what `DataOrchestrator.recipe_file` asks when a view has no run for a recipe yet: it reads the data files the template names (the per-session mapping of the view
@@ -27,8 +28,8 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/session_impo
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: function:content_matches, function:other_text, class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, function:comments_travel_words
-# consumes: libs/utils/src/utils/recipe_guide.py (Guide, find_guide, read_guide, guide_name: the guide beside a template and beside its copy), app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), libs/utils/src/utils/recipe_flat_text.py (one_text: the copy with the comments, item 667), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
+# provides: function:content_matches, function:other_text, class:GuideShown, function:guide_for, function:newer_guide, function:guide_changed_in_session, class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:forget_made_texts, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of, function:comments_travel_words
+# consumes: libs/utils/src/utils/recipe_guide.py (Guide, find_guide, read_guide, guide_name: the guide beside a template and beside its copy), app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), libs/utils/src/utils/recipe_flat_text.py (one_text: the copy with the comments, item 667), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, files_signature, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/recipe_guide_view.py, app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/session_import.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
 # @end_deps
@@ -36,11 +37,14 @@ If deleted: a session cannot keep its template, and every view runs the template
 from __future__ import annotations
 
 import atexit
+from copy import deepcopy
 import hashlib
 import os
 import shutil
 import uuid
 import tempfile
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -50,7 +54,7 @@ import yaml
 from utils.strict_yaml import load_no_shortcuts
 
 from app.modules import session_data
-from utils.table_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
+from utils.table_keys import dataset_file_hashes, files_signature, fileset_hash_of, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
 from utils.recipe_flat_text import Unplaced, one_text
 from utils.recipe_guide import Guide, find_guide, guide_name, read_guide
@@ -137,50 +141,48 @@ class FlatCopy:
 
     @property
     def raw(self) -> dict:
-        """The recipe dictionary of the copy (plain YAML: a flat copy has no `!include`)."""
-        return load_no_shortcuts(self.text) or {}
+        """The recipe dictionary of the copy (plain YAML: a flat copy has no `!include`). A new one at every call, so that a caller may change it."""
+        parsed = self.__dict__.get("_parsed")      # set by `import_template` for a remembered text: reading a large text takes most of a second
+        return deepcopy(parsed) if parsed is not None else load_no_shortcuts(self.text) or {}
+
+
+# What `import_template` built, kept by the CONTENT of every file the text is made of (their SHA-256, `loaded.signature`): never by name or time alone. It holds only values no caller can change
+# (two strings, and the parsed recipe, of which each call of `raw` is a copy); every caller gets a new `FlatCopy`. The guide is not part of it: it is read at every call. A refusal, an error and a text without its comments are not kept.
+MADE_MAX = 32
+_MADE: OrderedDict = OrderedDict()      # {(template path, ((file, sha256), ...)): (text, content_sha256, the parsed recipe)}, the least recently used first
+_MADE_LOCK = threading.Lock()
+
+
+def forget_made_texts() -> None:
+    with _MADE_LOCK:
+        _MADE.clear()
 
 
 def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
-    """The template at `path` resolved ONCE and written as one flat file (`flat_recipe`, the export's writer). Raises `CopyError` in plain words when it cannot be loaded."""
+    """The template at `path` resolved and written as one flat file. The text is built once for one content of its files (HOME asks for it from many readers, and building it costs more than a
+    second for a large recipe). Raises `CopyError` in plain words when the template cannot be loaded."""
     path = Path(path)
+    recipe_id = recipe_id or path.stem
     try:
         loaded = load_data_analysis_recipe(path)
     except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
         raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
-    return _copy_of(path, recipe_id or path.stem, loaded)
-
-
-_FRESH: dict = {}      # {(template path, recipe id): (((file, mtime_ns, size), ...), FlatCopy)}: see `fresh_template`
-
-
-def _stat_of(path) -> tuple:
-    try:
-        st = os.stat(path)
-        return (str(path), st.st_mtime_ns, st.st_size)
-    except OSError:
-        return (str(path), None, None)
-
-
-def fresh_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
-    """`import_template`, kept while no file the template is made of changed (its own file, its guide and every file it includes, compared by modification time and size). HOME asks whether the
-    template changed every time it decides what to show (`template_notice.pending`), and a flattening costs up to 0.15 s: a repeat of the same files costs a few `stat` calls. A template that
-    cannot be read is never kept (it raises `TemplateUnreadable` every time)."""
-    path = Path(path)
-    key = (str(path), recipe_id or path.stem)
-    hit = _FRESH.get(key)
-    if hit is not None and all(_stat_of(f[0]) == f for f in hit[0]):
-        return hit[1]
-    try:
-        loaded = load_data_analysis_recipe(path)
-    except Exception as exc:      # noqa: BLE001 - the reason is the engine's own, told plainly
-        _FRESH.pop(key, None)
-        raise TemplateUnreadable(f"the template {path.name} cannot be read now ({exc})") from exc
-    beside = path.with_name(guide_name(path.stem))
-    stats = tuple(_stat_of(f) for f in {str(path), str(beside), *map(str, loaded.files)})
-    flat = _copy_of(path, recipe_id or path.stem, loaded)
-    _FRESH[key] = (stats, flat)
-    return flat
+    key = (os.path.abspath(path), loaded.signature)
+    with _MADE_LOCK:      # held while building: two windows that ask at once build it once
+        made = _MADE.get(key)
+        if made is None:
+            built = _copy_of(path, recipe_id, loaded)
+            # a file may have changed between the loader's reading and ours: what was built then is not this content's text
+            if built.comments_problem or files_signature(loaded.files) != loaded.signature:
+                return built
+            parsed = built.raw
+            made = _MADE[key] = (built.text, _sha_of_text(recipe_text(parsed)), parsed)
+            while len(_MADE) > MADE_MAX:
+                _MADE.popitem(last=False)
+        _MADE.move_to_end(key)
+    given = FlatCopy(recipe_id=recipe_id, text=made[0], guide=read_guide(find_guide(path)))
+    given.__dict__.update(content_sha256=made[1], _parsed=made[2])      # what would be computed again from the same text
+    return given
 
 
 def template_file(orchestrator, recipe_id: str) -> Path:
@@ -192,7 +194,7 @@ def template_file(orchestrator, recipe_id: str) -> Path:
 def template_content_sha256(orchestrator, recipe_id: str) -> str:
     """The content hash of the template as it is now (comments ignored), for finding the session of THIS template content (D-1062); "" when the template cannot be read now ("" matches no session: the theater says why the template cannot be used)."""
     try:
-        return fresh_template(template_file(orchestrator, recipe_id), recipe_id).content_sha256
+        return import_template(template_file(orchestrator, recipe_id), recipe_id).content_sha256
     except CopyError:
         return ""
 
