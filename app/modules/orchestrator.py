@@ -199,11 +199,11 @@ class DataOrchestrator:
             from app.modules.recipe_copy import SeveralSessions
             waiting = self.awaiting_choice(data_analysis_recipe_id)
             if waiting is not None:      # nothing is copied or opened while the user has not chosen (D-1058, D-1339)
-                raise SeveralSessions(waiting)
+                raise SeveralSessions(waiting, self._awaiting_choice[data_analysis_recipe_id][1])
             try:
                 run = self.copy_opener(self, data_analysis_recipe_id)
             except SeveralSessions as exc:
-                self._awaiting_choice[data_analysis_recipe_id] = (str(exc), self._template_state(data_analysis_recipe_id))
+                self._awaiting_choice[data_analysis_recipe_id] = (str(exc), exc.identical, self._template_state(data_analysis_recipe_id))
                 raise
             self._recipe_runs[data_analysis_recipe_id] = run
         if run is not None:
@@ -222,7 +222,7 @@ class DataOrchestrator:
         held = self._awaiting_choice.get(data_analysis_recipe_id or "")
         if held is None:
             return None
-        message, template = held
+        message, _identical, template = held
         if self._template_state(data_analysis_recipe_id) != template:
             del self._awaiting_choice[data_analysis_recipe_id]
             return None

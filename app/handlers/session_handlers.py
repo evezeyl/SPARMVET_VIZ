@@ -47,6 +47,7 @@ from app.modules.session_manager import (
     session_metadata_words,
     normalise_audit_steps,
     identical_sessions,
+    SAME_WHAT,
     session_id_collisions,
     session_input_id_parts,
     split_key_drops,
@@ -343,7 +344,7 @@ def define_session_server(input, output, session, *,
                             ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
                             if sk in clashing else ui.div(),
                             # PROVISIONAL words: the id is what tells two sessions of one label and one day apart; the message of HOME and of the export names the same id
-                            ui.tags.small(f"Session id: {sk}. Same as {', '.join(f'session {names_of[o]} (id {o})' for o in identical[sk])}: same recipe, data and audit steps. You can continue either one.",
+                            ui.tags.small(f"Session id: {sk}. Same as {', '.join(f'session {names_of[o]} (id {o})' for o in identical[sk])}: {SAME_WHAT}. You can continue either one.",
                                           class_="text-muted d-block", style="font-size:0.7em;")
                             if sk in identical else ui.div(),
                             ui.tags.small(
@@ -710,6 +711,11 @@ def define_session_server(input, output, session, *,
                     elif _label_typed.get(sk) != new_label:
                         saved = session_manager.set_session_label(sk, new_label)
                         _label_typed[sk] = new_label
+                        with reactive.isolate():      # HOME's "Choose a session" names sessions by their label: it asks again and both are drawn with the new one
+                            if orchestrator is not None and orchestrator.end_choice_wait():
+                                for signal in (data_refresh_trigger, recipe_run_version):
+                                    if signal is not None:
+                                        signal.set(signal.get() + 1)
                         # A plain confirmation (PROVISIONAL words): the name is saved on Enter or when the box is left, and nothing else on the card shows it.
                         if saved is not None and saved != new_label:
                             ui.update_text(label_id, value=saved)

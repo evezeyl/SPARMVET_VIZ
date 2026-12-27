@@ -157,7 +157,8 @@ def row_lines(row: SessionRow) -> list[str]:
     if row.loaded_data:
         lines.append(LOADED_DATA_WORDS)
     if row.same_as:
-        lines.append(f"Same as session {', '.join(row.same_as)}: same recipe, data and audit steps. You can continue either one.")      # D-1339, PROVISIONAL words
+        from app.modules.session_manager import SAME_WHAT
+        lines.append(f"Same as session {', '.join(row.same_as)}: {SAME_WHAT}. You can continue either one.")      # D-1339, PROVISIONAL words
     if row.older_template:
         lines.append(OLDER_WORDS[0].upper() + OLDER_WORDS[1:] + ".")
     if row.older_example:

@@ -163,8 +163,8 @@ def view_data_status(bootloader, orchestrator, recipe_id):
         return DataStatus(other=(f"{tn.CHANGED_WAITING} 'Keep my copy' (the session goes on with its own copy) or 'Start a new session on the new template'.",))
     try:
         path = orchestrator.run_path(recipe_id)
-    except SeveralSessions:
-        return DataStatus(other=(CHOOSE_TEXT,))
+    except SeveralSessions as exc:
+        return DataStatus(other=tuple(line for line in (CHOOSE_TEXT, exc.identical) if line))      # D-1339: the identical ones are said where the user is asked to pick
     except TemplateUnreadable as exc:      # no session copy exists yet and the template cannot be read: the template's fault (ADR-107, section 11a)
         return DataStatus(other=(f"{TEMPLATE_PROBLEM} {exc}",))
     except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater

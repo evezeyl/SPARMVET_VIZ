@@ -78,7 +78,12 @@ class SessionOtherVersion(CopyError):
 
 class SeveralSessions(CopyError):
     """More than one stored session holds this template on this exact set of main data, so the app does not know which copy to run (D-0999, an error state): it is one kind of
-    "this session cannot run", so every caller that handles an unusable copy handles it; the message names the sessions so that the user can tell them apart."""
+    "this session cannot run", so every caller that handles an unusable copy handles it; the message names the sessions so that the user can tell them apart. `identical` is the
+    sentence that names the identical ones among them, "" when none are (`session_manager.identical_words`)."""
+
+    def __init__(self, message: str, identical: str = ""):
+        super().__init__(message)
+        self.identical = identical
 
 
 def content_matches(copy: "FlatCopy", record: Mapping) -> bool:
@@ -452,7 +457,7 @@ class CopyOpener:
                 # read only; D-0999, D-1062: this template content and the exact set of main data files. Item 633: the session the view is on wins; after "Start a new session" no other counts
                 register = sm.find_session(recipe_id, described, fresh.content_sha256, prefer=orchestrator.session_of(recipe_id), only_prefer=orchestrator.wants_new_session(recipe_id))
             except DuplicateSessions as exc:
-                raise SeveralSessions(str(exc)) from exc
+                raise SeveralSessions(str(exc), exc.identical) from exc
         if register is not None:
             refusal = sm.version_refusal_of(register)
             if refusal:

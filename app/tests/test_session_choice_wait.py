@@ -10,6 +10,7 @@ import app.modules.recipe_copy as rc
 from app.handlers import session_handlers
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules import session_choice as sc
+from app.modules.session_manager import identical_words
 from app.tests.test_new_session_same_data import two  # noqa: F401 - a fixture
 from app.tests.test_session_flat_copy import DEMO, _edit_template, _view
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -112,6 +113,42 @@ def test_the_page_says_choose_a_session_and_not_that_something_cannot_be_used(wa
     assert unusable_heading(status.other) == "Choose a session"
     assert sc.CHOOSE_TEXT == ("Several stored sessions hold this data. Continue one in the list, or start a new one. The app does not choose between them.")
     assert waiting.asked == [1]
+
+
+def _rows(*entries):
+    """(id, label, steps) -> entries as `list_all_sessions` gives them."""
+    return [{"session_id": sid, "label": label, "data_analysis_recipe_id": DEMO, "main_data_hash": "h", "steps_hash": steps} for sid, label, steps in entries]
+
+
+def test_the_sentence_names_identical_sessions_group_by_group():
+    words = "Identical (same recipe, data and audit steps): "
+    assert identical_words(_rows(("s1", "One", "x"), ("s2", "Two", "y"))) == ""
+    assert identical_words(_rows(("s1", "One", "x"), ("s2", "Two", "x"), ("s3", "Three", "y"))) == words + "One and Two."
+    assert identical_words(_rows(("s1", "One", "x"), ("s2", "Two", "y"), ("s3", "Three", "x"), ("s4", "", "y"))) == words + "One and Three; Two and s4."
+    assert identical_words(_rows(("s1", "Same", "x"), ("s2", "Same", "x"))) == words + "Same (id s1) and Same (id s2)."
+
+
+def test_the_page_names_the_identical_sessions_and_only_when_there_are(waiting):
+    assert view_data_status(_Booted(), waiting.view, DEMO).other == (sc.CHOOSE_TEXT,)      # one holds a step, the other none
+    saved = waiting.manager.list_t3_ghosts(waiting.a)[0]
+    waiting.manager.write_t3_ghost(waiting.b, saved["audit_pipeline"], {}, recipe_sha256=waiting.manager.read_register(waiting.b)["recipe_copy"]["sha256"])
+    waiting.view.end_choice_wait()
+    status = view_data_status(_Booted(), waiting.view, DEMO)
+    labels = [waiting.manager.get_session_label(s) for s in (waiting.a, waiting.b)]
+    assert status.other[0] == sc.CHOOSE_TEXT and status.other[1].startswith("Identical (same recipe, data and audit steps): ")
+    assert all(label in status.other[1] for label in labels) and len(status.other) == 2
+    assert view_data_status(_Booted(), waiting.view, DEMO).other == status.other, "the same while it waits"
+    assert unusable_heading(status.other) == "Choose a session"
+
+
+def test_a_new_name_of_a_session_asks_again(waiting, tmp_path, monkeypatch):
+    from app.tests.test_session_errors_visible import LABEL, Screen
+    redraw = reactive.Value(0)
+    screen = Screen(tmp_path / "screen", monkeypatch, {LABEL: "a new name"}, open_recipe=DEMO, extra={"orchestrator": waiting.view, "data_refresh_trigger": redraw})
+    screen.run("_handle_session_actions")
+    assert waiting.view.awaiting_choice(DEMO) is None
+    with reactive.isolate():
+        assert redraw.get() == 1
 
 
 def test_a_click_on_a_row_that_is_gone_is_told_and_the_list_is_drawn_again(waiting, tmp_path, monkeypatch):

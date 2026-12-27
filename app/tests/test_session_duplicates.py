@@ -110,14 +110,16 @@ def test_homes_theater_asks_for_a_choice_and_the_line_names_each_session_apart(t
     status = view_data_status(_boot(two_sessions.template), two_sessions.view, DEMO)
 
     assert status.usable is False
-    assert status.other == (CHOOSE_TEXT,)       # the page asks to choose; it does not say that something cannot be used
+    assert status.other[0] == CHOOSE_TEXT       # the page asks to choose; it does not say that something cannot be used
+    pair = [f"Same label (id {two_sessions.first_id})", f"Same label (id {two_sessions.second_id})"]      # one label twice: the id tells them apart
+    assert status.other[1] in {f"Identical (same recipe, data and audit steps): {a} and {b}." for a, b in (pair, pair[::-1])}
     with pytest.raises(rc.SeveralSessions) as told:
         two_sessions.view.recipe_file(DEMO)
     line = str(told.value)                      # the line the session panel shows (the sync tells it), and the list shows the sessions
     assert "Several sessions" in line
     assert two_sessions.first_id in line and two_sessions.second_id in line     # the id tells two sessions of one label and one day apart
     assert "2026-12-03 09:15:42" in line                                         # created, to the second
-    assert line.count("Same label") == 2
+    assert line.count("\"Same label\" (session id") == 2
     assert "Continue the one you want" in line and "Session panel" in line and "Delete" not in line      # D-1339
     assert "Identical (same recipe, data and audit steps)" in line      # the app says they are identical
 

@@ -698,13 +698,10 @@ class SessionManager:
         # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
         def name(r: dict) -> str:
             return f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']}, made {str(r.get('created_at') or 'at an unknown time')[:19].replace('T', ' ')})"
-        by_steps: dict[str, list] = {}
-        for r in found:
-            by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
-        same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
-        identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
-        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
-                                "Continue the one you want from the list of sessions (Session panel; where this app has none, ask the person who runs it).")
+        identical = identical_words([{"session_id": r["session_id"], "label": r.get("label"), "data_analysis_recipe_id": recipe_id,      # every one of `found` is on the same data
+                                      "main_data_hash": "found", "steps_hash": self.steps_hash_of_session(r)} for r in found])
+        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{' ' if identical else ''}{identical} The app does not choose between them. "
+                                "Continue the one you want from the list of sessions (Session panel; where this app has none, ask the person who runs it).", identical)
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None, *, only_prefer: bool = False) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
@@ -1289,7 +1286,12 @@ class SessionImportRefused(ValueError):
 
 
 class DuplicateSessions(RuntimeError):
-    """More than one stored session holds the same recipe and the same main data (an imported copy kept beside the original): the app does not choose between them."""
+    """More than one stored session holds the same recipe and the same main data (an imported copy kept beside the original): the app does not choose between them.
+    `identical` is the sentence that names the ones among them that are identical (`identical_words`), "" when none are."""
+
+    def __init__(self, message: str, identical: str = ""):
+        super().__init__(message)
+        self.identical = identical
 
 
 class SessionIdExists(Exception):
@@ -1445,6 +1447,21 @@ def identical_sessions(sessions) -> dict[str, list[str]]:
             continue
         groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash"), s.get("steps_hash")), []).append(s["session_id"])      # D-1325: the same audit steps too
     return {sid: [o for o in ids if o != sid] for ids in groups.values() if len(ids) > 1 for sid in ids}
+
+
+# What two identical sessions share, in the words of every place that says it: the cards of both lists and `identical_words` (PROVISIONAL words)
+SAME_WHAT = "same recipe, data and audit steps"
+
+
+def identical_words(sessions) -> str:
+    """D-1339: the sentence that names the sessions of `sessions` that are identical (`identical_sessions`), group by group, "" when none are: said where the user is asked to pick
+    (the alert of HOME) and in the line of the session panel. A session is named as the list shows it, by its label (its id when it has none); a label that two of them have gets the id too."""
+    names = {s["session_id"]: (s.get("label") or "").strip() or s["session_id"] for s in sessions}
+    shown = list(names.values())
+    names = {sid: f"{name} (id {sid})" if shown.count(name) > 1 else name for sid, name in names.items()}
+    groups = {frozenset((sid, *others)): [sid, *others] for sid, others in identical_sessions(sessions).items()}
+    said = "; ".join(" and ".join(names[sid] for sid in sorted(group, key=list(names).index)) for group in groups.values())
+    return f"Identical ({SAME_WHAT}): {said}." if said else ""
 
 
 def shown_name(text: str, limit: int = 60) -> str:
