@@ -302,7 +302,7 @@ class DraftSession:
         written; nothing is written where it is read."""
         file = self.guide_origin()
         if file is None:
-            raise SessionRefused("This draft records no place on this computer to read the guide from. Nothing was changed.")
+            raise SessionRefused("This draft records no place on the computer that runs the app to read the guide from. Nothing was changed.")
         guide = read_guide(find_guide(self.recipe_origin()))
         if guide is None:
             return GuideRead("gone", file)
