@@ -183,8 +183,8 @@ def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
 
 
 def added_lines_removed(before: Any, after: Any, markers: Mapping[str, str]) -> Tuple[Tuple[str, int], ...]:
-    """For each table with a completion marker: how many of the rows of `before` that are gone in `after` carry it (the table has no line for them; a line was added to complete
-    the ids). `markers`: {table: its marker column}. (table, number) in the order of `markers`, only numbers above 0. A table whose marker column is not held before and after is not told."""
+    """For each table with a completion marker: how many of the rows of `before` that are gone in `after` carry it (the table has no line for them; a line was added there to
+    complete the ids). `markers`: {table: its marker column}. (table, number) in the order of `markers`, only numbers above 0. A table whose marker column is not held before and after is not told."""
     def held(table: Any) -> set:
         return {name for name, dtype in table.lazy().collect_schema().items() if dtype == pl.Boolean}
 

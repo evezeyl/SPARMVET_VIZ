@@ -196,6 +196,16 @@ def test_the_key_of_the_view_changes_with_the_recipe_the_data_and_a_trial(tmp_pa
     assert before is not None and after is not None and after != before
 
 
+def test_rows_of_a_trial_say_trial_and_the_rows_say_what_the_filters_act_on(monkeypatch):
+    page = Page(monkeypatch)
+    plain = P.ShownRows(page.key, pl.DataFrame({"x": [1]}), 5, "line", "The figure", "T2: Sums", "J: Table, T1")
+    trial = P.ShownRows(page.key, pl.DataFrame({"x": [1]}), 5, "line", "The figure", "T2: Sums", "J: Table, T1", True)
+    assert "TRIAL, not applied" in P.rows_title(trial, True) and "TRIAL" not in P.rows_title(plain, True)
+    page.shown.set(plain)
+    with reactive.isolate():
+        assert "Filters and Try act on J: Table, T1." in str(page.outputs["shown_rows_ui"]())
+
+
 def test_home_shows_the_named_rows_in_the_data_preview_and_drops_them_at_a_change(tmp_path, monkeypatch):
     handed = {}
     monkeypatch.setattr(home_theater, "define_plot_rows_server", lambda *a, **kw: handed.update(kw))
@@ -210,6 +220,11 @@ def test_home_shows_the_named_rows_in_the_data_preview_and_drops_them_at_a_chang
         assert "rows of T1: Measures that the figure \"The figure\" does not draw" in above and above != title
         assert "Rows not drawn: 2 rows" in str(home.outputs["home_data_preview_badge"]())
         assert "preview_col_selector" not in str(home.outputs["home_col_selector_ui"]()), "the chooser of the other table is not shown"
+        figure, table_name, acts_on, trial = handed["describe"]("p_table")
+        assert acts_on and acts_on in title and trial is False, "the rows say on which table the filters act"
+        handed["shown_rows"].set(P.ShownRows(key, pl.DataFrame({"only": [1, 2]}), 9, "line", "The figure", "T1: Measures", acts_on, True))
+        badge = str(home.outputs["home_data_preview_badge"]())
+        assert "TRIAL, not applied" in badge and "spv-view-badge-trial" in badge and "Rows not drawn: 2 rows" in badge
         handed["shown_rows"].set(None)
         assert home.outputs["home_data_preview_title"]() == title, "the table shown before comes back"
         assert "preview_col_selector" in str(home.outputs["home_col_selector_ui"]())

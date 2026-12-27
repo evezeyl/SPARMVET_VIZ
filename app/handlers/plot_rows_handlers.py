@@ -34,19 +34,22 @@ CANNOT = "These rows cannot be shown: the table of the figure does not give the 
 @dataclass(frozen=True)
 class ShownRows:
     """The rows asked for: `key` is what they were made from, `rows` the table of them, `total` the rows of the table of the figure, `line` the sentence under the figure,
-    `figure` the name of the figure and `table_name` the name of the table it reads."""
+    `figure` the name of the figure, `table_name` the name of the table it reads, `acts_on` the name of the table shown and `trial` whether the figure is a trial."""
     key: tuple
     rows: Any
     total: int
     line: str
     figure: str = ""
     table_name: str = ""
+    acts_on: str = ""      # the table shown, on which the Filters panel and Try keep acting while the rows stand in its place
+    trial: bool = False    # the rows are of the figure of the step being tried
 
 
 def rows_title(record: ShownRows, all_rows: bool) -> str:
     """The title above the rows: it names them as the rows a figure does not draw, never as a table."""
+    trial = " (TRIAL, not applied)" if record.trial else ""      # as the title of every table of a trial
     capped = "" if all_rows else f" (max. first {PREVIEW_ROW_LIMIT} rows)"
-    return f"Data Preview: rows of {record.table_name} that the figure \"{record.figure}\" does not draw{capped}"
+    return f"Data Preview: rows of {record.table_name} that the figure \"{record.figure}\" does not draw{trial}{capped}"
 
 
 def rows_note(record: ShownRows, all_rows: bool) -> str:
@@ -77,7 +80,7 @@ def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key
                             notify: Callable, in_audit: Callable[[], bool],
                             all_rows: Callable[[], bool], describe: Callable[[str], tuple]) -> None:
     """`figures`: plot id -> (the calc of the picture, the calc of the figure before it is drawn), filled by HOME for each plot. `all_rows`: the "All rows" switch of the preview.
-    `describe(plot_id)`: (the name of the figure, the name of the table it reads)."""
+    `describe(plot_id)`: (the name of the figure, the name of the table it reads[, the name of the table shown, whether the figure is a trial])."""
 
     @reactive.Effect
     def _close_when_changed():
@@ -131,4 +134,5 @@ def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key
         else:
             said = (f"Only {number} of the {record.total} rows of the table of this figure {'is' if number == 1 else 'are'} shown, with all columns: "
                     f"the rows of this line under the figure: \"{record.line}\"")
-        return ui.div(ui.tags.span(said, class_="me-2"), ui.input_action_button("show_rows_back", BACK, class_="btn-sm"), class_="spv-figure-notes spv-shown-rows", role="status")
+        acts = ui.div(f"Filters and Try act on {record.acts_on}.", class_="spv-shown-rows-acts") if record.acts_on else None      # PROVISIONAL words
+        return ui.div(ui.tags.span(said, class_="me-2"), ui.input_action_button("show_rows_back", BACK, class_="btn-sm"), acts, class_="spv-figure-notes spv-shown-rows", role="status")

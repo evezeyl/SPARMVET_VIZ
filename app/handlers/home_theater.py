@@ -91,7 +91,7 @@ from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
-from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, plot_badge, view_badge
+from app.modules.view_badge import PREVIEW_ROW_LIMIT, TRIAL_LABEL, ViewBadge, row_count_note, plot_badge, view_badge
 from app.shared.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.modules.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
@@ -1671,7 +1671,9 @@ def define_server(input, output, session, *,
         except Exception as exc:      # the name is all that is missing: the rows are still shown
             _reader_fault(exc, "_figure_and_table", "the table of the figure is not named above the rows", TOLD_BY_THE_TABLE)
             table = "the table of the figure"
-        return (plot_tab_label(p_id, entry) if entry else p_id), table
+        shown = _audit_viewed_safe() if _in_audit() else None
+        acts_on = _shown_name(shown) if shown is not None and not shown.nothing_chosen and shown.table else ""
+        return (plot_tab_label(p_id, entry) if entry else p_id), table, acts_on, _in_audit() and _trial_reaches(p_id) and trial_state.get() is not None
 
     define_plot_rows_server(input, output, session, shown_rows=shown_rows, rows_key=_rows_key, figures=figures_of_plots, all_rows=_all_rows, describe=_figure_and_table,
                             click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Showing the rows"), notify=_notify, in_audit=_in_audit)
@@ -1903,7 +1905,7 @@ def define_server(input, output, session, *,
                 return ui.div()
             if audit and _trial_reaches(p_id):
                 # FLOW-1: the figure is drawn from the trial (the step being tried, not applied): the badge says so in words
-                return _badge_ui(ViewBadge("PLOT", "TRIAL, not applied", (audit_try.TRIAL_WORDS,), "trial"))
+                return _badge_ui(ViewBadge("PLOT", TRIAL_LABEL, (audit_try.TRIAL_WORDS,), "trial"))
             return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id), table=False),
                                         preview_filters=len(_applied_for_view()), audited_steps=_audited_step_count(f"subtab_{p_id}"),
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
@@ -3339,6 +3341,8 @@ def define_server(input, output, session, *,
         this badge, not the table. Reads the data choice, the mode and the active plot."""
         asked = shown_rows_now(shown_rows, _rows_key)
         if asked is not None:      # "Show these rows": nothing about another table stands above them
+            if asked.trial:      # as every table of a trial: the label, the words and the look of the trial
+                return _badge_ui(ViewBadge("PLOT", TRIAL_LABEL, (audit_try.TRIAL_WORDS, rows_note(asked, _all_rows())), "trial"))
             return ui.div(ui.tags.span(rows_note(asked, _all_rows()), class_="spv-view-note"), class_="spv-view-badge-row")
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None

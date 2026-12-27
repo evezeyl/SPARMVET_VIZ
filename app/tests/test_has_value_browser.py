@@ -1,7 +1,7 @@
 """The condition "has a value" in the browser (D-1854): chosen in the filter box of HOME, tried, confirmed, read on the card and in the table.
 
 What a person sees on the demo `1_test_data_ST22_dummy`, at tier 1 of ResFinder in Audit mode, on the text column `gene`: no value box and no tick for the rows with no value, one line saying that
-an empty text stays, the trial saying how many rows go and how many of them the app had added to complete the ids, the card with the words of the step, and the table without those rows.
+an empty text stays, the trial saying how many rows go and for how many of them the table has no line (a line was added there to complete the ids), the card with the words of the step, and the table without those rows.
 
 Run (qa app features): PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_has_value_browser.py -q
 """
@@ -21,7 +21,7 @@ REASON = "only the hits that name a gene are counted here"
 
 @pytest.fixture(scope="module")
 def expected(tmp_path_factory):
-    """The tier 1 of ResFinder as the engine builds it: its rows, those with no gene, and how many of these the app added to complete the ids."""
+    """The tier 1 of ResFinder as the engine builds it: its rows, those with no gene, and for how many of these the table has no line (a line was added there to complete the ids)."""
     import polars as pl
 
     from app.modules.orchestrator import DataOrchestrator
