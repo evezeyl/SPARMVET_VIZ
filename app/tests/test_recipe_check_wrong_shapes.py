@@ -227,6 +227,18 @@ def test_a_seeded_fuzz_of_300_shape_corruptions_never_raises(raw, catalogs):
             check_recipe(mutated, profile, catalogs=catalogs, graph=_graph_of(mutated) if graph else None)
 
 
+@pytest.mark.parametrize("value", [["x"], {"a": 1}, 7, True, []], ids=repr)
+def test_a_population_that_is_not_text_is_refused_and_does_not_stop_the_check(raw, catalogs, value):
+    result = check(broken(raw, ("entity", "population"), value), catalogs)
+    assert any(p.code == "E02" and p.path == "entity.population" and "text" in p.text() for p in result.problems), result.problems
+
+
+@pytest.mark.parametrize("value", [7, True], ids=repr)
+def test_joins_that_are_not_a_mapping_do_not_stop_the_check_of_the_population(raw, catalogs, value):
+    mutated = broken(broken(raw, ("entity", "population"), "no_such_table"), ("joins",), value)
+    assert any(p.code == "E02" and p.path == "entity.population" for p in check(mutated, catalogs).problems)
+
+
 @pytest.mark.parametrize("item, example", [(2022, '"2022"'), (True, '"True"'), (None, '"None"'), (1.5, '"1.5"')])
 def test_a_non_text_scalar_in_a_list_of_names_gets_the_quote_hint(catalogs, item, example):
     """A bare 2022, yes or null is not text in YAML: the fix says to write such a column name in quotes, with the item as the example."""
