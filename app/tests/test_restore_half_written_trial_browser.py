@@ -71,15 +71,17 @@ def test_restore_with_a_half_written_trial_asks_and_keep_going_changes_nothing_a
     expect(modal).to_have_count(0, timeout=15_000)
     expect(page.locator(PANEL)).to_be_visible()
     expect(page.locator(ADD)).to_have_count(1)
-    # The panel of notices exists only while a notice is shown: no panel is also no restore.
-    expect(page.locator("#shiny-notification-panel", has_text="Session restored"), "Keep going restores nothing").to_have_count(0)
+    page.wait_for_timeout(3000)      # a restore's line comes after the dialog closed; "no line" must not be judged before it could come
+    wait_shiny(page, 60_000)
+    # A Restore says one line with "restored" in it ("Session restored", or "... nothing was restored" when the session has no save). The panel of notices exists only while one is shown.
+    restore_line = page.locator("#shiny-notification-panel .shiny-notification", has_text="estored")
+    expect(restore_line, "Keep going restores nothing").to_have_count(0)
     _press_restore(page)
     expect(modal).to_contain_text(QUESTION, timeout=15_000)
     page.locator("#leave_pending_yes").click()
     wait_shiny(page, 60_000)
     expect(page.locator(PANEL)).to_have_count(0, timeout=20_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("estored", timeout=30_000)
-    assert page.locator("#shiny-notification-panel").inner_text().count("Session restored") <= 1, "one result line"
+    expect(restore_line, "one result line, and the locator finds it").to_have_count(1, timeout=30_000)
 
 
 @NEEDS_AUDIT
