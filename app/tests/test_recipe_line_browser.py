@@ -157,7 +157,7 @@ def test_the_recipe_page_shows_comments_apart_and_folds_a_long_one(browser: Brow
     def stage(*args, **kwargs):
         deployment = real(*args, **kwargs)
         file = g.WORK / "recipes" / f"{g.STAGE}.yaml"
-        file.write_text("# short note of the author\n" + "".join(f"# long line {n}\n" for n in range(12)) + file.read_text(encoding="utf-8"), encoding="utf-8")
+        file.write_text("# a short comment stays open\n\n# short note of the author\n" + "".join(f"# long line {n}\n" for n in range(12)) + file.read_text(encoding="utf-8"), encoding="utf-8")
         return deployment
     monkeypatch.setattr(g, "stage", stage)
     with g.running_app(tmp_path) as (url, log):
@@ -165,9 +165,11 @@ def test_the_recipe_page_shows_comments_apart_and_folds_a_long_one(browser: Brow
         try:
             page.locator("#btn_recipe_text").click()
             box = page.locator(".spv-guide-card .spv-recipe-text")
-            expect(box.locator(".spv-recipe-fold > summary")).to_be_visible(timeout=60_000)
-            expect(box.get_by_text("# long line 7")).not_to_be_visible()
-            box.locator(".spv-recipe-fold > summary").click()
-            expect(box.get_by_text("# long line 7")).to_be_visible()
+            fold = box.locator(".spv-recipe-fold", has_text="short note of the author")     # the recipe's own long comments have folds too
+            expect(fold.locator("summary")).to_be_visible(timeout=60_000)
+            expect(box.get_by_text("# a short comment stays open")).to_be_visible()
+            expect(fold.get_by_text("# long line 7")).not_to_be_visible()
+            fold.locator("summary").click()
+            expect(fold.get_by_text("# long line 7")).to_be_visible()
         finally:
             page.close()
