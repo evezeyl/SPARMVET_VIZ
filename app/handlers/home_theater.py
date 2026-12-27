@@ -1708,7 +1708,7 @@ def define_server(input, output, session, *,
         try:
             table = _place_name(_open_graph().parents(f"P:{p_id}")[0])
         except Exception as exc:      # the name is all that is missing: the rows are still shown
-            _reader_fault(exc, "_figure_and_table", "the table of the figure is not named above the rows", TOLD_BY_THE_TABLE)
+            _reader_fault(exc, "_figure_and_table", "the table of the figure is not named above the rows")
             table = "the table of the figure"
         shown = _audit_viewed_safe() if _in_audit() else None
         acts_on = _shown_name(shown) if shown is not None and not shown.nothing_chosen and shown.table else ""

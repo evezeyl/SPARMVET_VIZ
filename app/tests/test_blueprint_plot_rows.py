@@ -119,7 +119,7 @@ def test_the_lines_are_homes_lines(tmp_path):
     mine, homes = drawn_of(session).not_drawn, homes_lines(session, tmp_path / "home")
     assert homes, "the messy data lose rows in this plot"
     assert [line.text for line in mine] == [line.text for line in homes]
-    assert "added to complete the ids" in mine[0].text and "empty in the data" in mine[0].text
+    assert "a line was added there to complete the ids" in mine[0].text and "empty in the data" in mine[0].text
 
 
 # another part of the draft is half written; the plot p itself is sound
