@@ -84,6 +84,8 @@ def _notices(page: Page) -> list:
 def on_q(page: Page) -> Page:
     page.set_content(_PAGE)
     page.evaluate(_STUB.replace("x.tagName === 'SELECT'", "x.tagName !== 'A'").replace(
+        # an empty number box has no value, as Shiny's own binding says it
+        "getValue: (el) => el.value", "getValue: (el) => el.id === 'export_plot_width' && el.value === '' ? null : el.value").replace(
         "addCustomMessageHandler: (name, fn) => { window.__handlers[name] = fn; }",
         # as Shiny itself does: a handler that does not take one argument is refused
         "addCustomMessageHandler: (name, fn) => { if (fn.length !== 1) throw new Error('handler must take one argument'); window.__handlers[name] = fn; }"))
