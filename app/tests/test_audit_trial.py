@@ -215,9 +215,9 @@ def test_removed_lines_that_the_app_added_to_complete_the_ids_are_counted_and_to
 
     result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", params=params)], world.plans)
 
-    assert result.effects[0].added_removed == added
+    assert result.effects[0].added_removed == (("ResFinder", added),)
     (line,) = panel_model(result, (), str).effects
-    assert line.endswith(f"{added} of them are lines added to complete the ids (missing in original table).")
+    assert line.endswith(f"{added} of them: table ResFinder has no line for them (added to complete the ids).")
 
 
 def test_no_line_about_added_lines_when_the_step_takes_none(world, tmp_path):
@@ -227,15 +227,63 @@ def test_no_line_about_added_lines_when_the_step_takes_none(world, tmp_path):
 
     result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", column="accession", value=accession)], world.plans)
 
-    assert result.effects[0].rows_removed > 0 and result.effects[0].added_removed == 0
+    assert result.effects[0].rows_removed > 0 and result.effects[0].added_removed == ()
     assert "added to complete" not in panel_model(result, (), str).effects[0]
 
 
-def test_a_table_without_the_marker_column_has_no_added_lines_to_tell():
+M_MARK, T_MARK = "metadata_schema_not_in_original_data", "T_not_in_original_data"
+MARKERS = {"metadata_schema": M_MARK, "T": T_MARK}
+
+
+def joined(**columns) -> pl.LazyFrame:
+    """Table T joined with the metadata: s1 has 2 measured rows and no metadata line, s3 has 1 and none, s2 has a line in both, s4 has no line in T."""
+    frame = {"sample_id": ["s1", "s1", "s3", "s2", "s4"], "score": [1, 2, 3, 4, None], "country": [None, None, None, "no", "se"],
+             M_MARK: [True, True, True, False, False], T_MARK: [False, False, False, False, True], **columns}
+    return pl.LazyFrame({name: values for name, values in frame.items() if values is not None})
+
+
+def said(before, after, markers=MARKERS) -> str:
+    """The words of the panel for the rows removed between `before` and `after`."""
+    rows_before, rows_after = before.collect().height, after.collect().height
+    effect = types.SimpleNamespace(place="T1:J", rows_removed=rows_before - rows_after, rows_before=rows_before, state=TABLE_CHANGED,
+                             added_removed=removal_facts.added_lines_removed(before, after, markers))
+    result = types.SimpleNamespace(kind="filter", effects=[effect], reaches=[], error=None, no_value=(), figures=())
+    (line,) = panel_model(result, (), str).effects
+    return line
+
+
+def test_a_measured_row_of_a_joined_table_is_said_to_lack_a_line_of_the_other_table_not_to_be_added():
+    """The metadata has no line for s1 and s3; T has 3 measured rows for them. "country has a value" removes those 3 rows."""
+    before = joined()
+    line = said(before, before.filter(pl.col("country").is_not_null()))
+    assert line.endswith(" 3 of them: table metadata_schema has no line for them (added to complete the ids).")
+    assert "are rows added" not in line and "are lines added" not in line and "table T " not in line
+
+
+def test_each_table_with_a_marker_has_its_own_sentence_and_a_dropped_marker_says_nothing():
+    before = joined()
+    line = said(before, before.filter(pl.col("sample_id") == "s2"))      # removes the 3 rows of s1, s3 and the one added row of T
+    assert line.endswith(" 3 of them: table metadata_schema has no line for them (added to complete the ids)."
+                         " 1 of them: table T has no line for it (added to complete the ids).")
+    dropped = joined(**{M_MARK: None})
+    line = said(dropped, dropped.filter(pl.col("sample_id") == "s2"))
+    assert line.endswith(" 1 of them: table T has no line for it (added to complete the ids).") and "metadata_schema" not in line
+
+
+def test_two_conditions_one_after_the_other_at_one_place_each_count_their_own_rows():
+    start = joined()
+    first = start.filter(pl.col("sample_id") != "s3")
+    second = first.filter(pl.col("sample_id") != "s1")
+    assert removal_facts.added_lines_removed(start, first, MARKERS) == (("metadata_schema", 1),)
+    assert removal_facts.added_lines_removed(first, second, MARKERS) == (("metadata_schema", 2),)
+    assert removal_facts.added_lines_removed(start, second, MARKERS) == (("metadata_schema", 3),)
+
+
+def test_a_table_alone_and_a_table_without_the_marker_column():
+    alone = pl.LazyFrame({"a": [1, None, None], "t_not_in_original_data": [False, True, None]})
+    assert removal_facts.added_lines_removed(alone, alone.drop_nulls("a"), {"t": "t_not_in_original_data", "u": "u_not_in_original_data"}) == (("t", 1),)
     before = pl.LazyFrame({"a": [1, None]})
-    assert removal_facts.added_lines_removed(before, before.drop_nulls(), ("t_not_in_original_data",)) == 0
-    marked = pl.LazyFrame({"a": [1, None, None], "t_not_in_original_data": [False, True, None]})
-    assert removal_facts.added_lines_removed(marked, marked.drop_nulls("a"), ("t_not_in_original_data", "u_not_in_original_data")) == 1
+    assert removal_facts.added_lines_removed(before, before.drop_nulls(), {"t": "t_not_in_original_data"}) == ()
 
 
 def test_a_step_that_removes_nothing_is_told_as_no_row_changed_and_still_applies(world, tmp_path):

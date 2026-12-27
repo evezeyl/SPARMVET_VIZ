@@ -23,7 +23,7 @@ Pure: no Shiny, no file. The tables are handed in by the caller.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Collection, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Collection, List, Mapping, Optional, Sequence, Tuple
 
 import polars as pl
 
@@ -182,18 +182,21 @@ def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
     return counts
 
 
-def added_lines_removed(before: Any, after: Any, markers: Sequence[str]) -> int:
-    """How many of the rows of `before` that are gone in `after` carry a completion marker: a line the app added to complete the ids. 0 when the table holds no marker column."""
-    def marked(table: Any) -> Optional[int]:
-        lazy = table.lazy()
-        held = [name for name, dtype in lazy.collect_schema().items() if name in markers and dtype == pl.Boolean]
-        return int(lazy.filter(pl.any_horizontal(held).fill_null(False)).select(pl.len()).collect().item()) if held else None
+def added_lines_removed(before: Any, after: Any, markers: Mapping[str, str]) -> Tuple[Tuple[str, int], ...]:
+    """For each table with a completion marker: how many of the rows of `before` that are gone in `after` carry it (the table has no line for them; a line was added to complete
+    the ids). `markers`: {table: its marker column}. (table, number) in the order of `markers`, only numbers above 0. A table whose marker column is not held before and after is not told."""
+    def held(table: Any) -> set:
+        return {name for name, dtype in table.lazy().collect_schema().items() if dtype == pl.Boolean}
 
-    first = marked(before)
-    if not first:
-        return 0
-    last = marked(after)
-    return 0 if last is None else max(0, first - last)
+    def marked(table: Any, columns: List[str]) -> tuple:
+        return table.lazy().select([pl.col(c).fill_null(False).sum().alias(c) for c in columns]).collect().row(0)
+
+    both = held(before) & held(after)
+    told = [(table, column) for table, column in markers.items() if column in both]
+    if not told:
+        return ()
+    columns = [column for _table, column in told]
+    return tuple((table, first - last) for (table, _column), first, last in zip(told, marked(before, columns), marked(after, columns)) if first > last)
 
 
 @dataclass(frozen=True)

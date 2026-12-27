@@ -1,9 +1,9 @@
 """The line under a figure: how many rows of its table are not drawn, and why (PLOT-ROWS-NOT-DRAWN, slice S2).
 
 # @deps
-# provides: function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
+# provides: function:no_line_words, constant:ADDED_TO_COMPLETE, function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
-# consumed_by: app/handlers/export_handlers.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
+# consumed_by: app/handlers/export_handlers.py, app/modules/audit_try.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1965)
 # @end_deps
 
@@ -28,6 +28,13 @@ logger = logging.getLogger(__name__)
 
 NOT_COUNTED = "The app could not count the rows that are not drawn in this plot."
 _NAMES_SHOWN = 5
+ADDED_TO_COMPLETE = "added to complete the ids"
+
+
+def no_line_words(number: int, table: str) -> str:
+    """Of rows already spoken of, how many are there with no line of `table`. It says what the table lacks, never that the row was made by the app: in a joined table the
+    other columns of such a row are measured."""
+    return f"{number} of them: table {table} has no line for {_is(number, 'it', 'them')} ({ADDED_TO_COMPLETE})."
 
 
 @dataclass(frozen=True)
@@ -175,7 +182,7 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
         cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, (), lost.marks > 1)
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
-        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(lost.aesthetics)),)))
+        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(getattr(lost, "columns", ()) or lost.aesthetics)),)))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
         out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
@@ -285,7 +292,7 @@ def _split_detail(losses, plot, origins_of) -> list[str]:
         if true:
             added[origin.table] = added.get(origin.table, 0) + true
         in_data += int((~lacking).sum()) - true
-    parts = [f"{n} {_is(n, 'is a row', 'are rows')} added to complete the ids (table {table} has none for {_is(n, 'it', 'them')})."
+    parts = [f"{n} {_is(n, 'is a row', 'are rows')} {ADDED_TO_COMPLETE} (table {table} has none for {_is(n, 'it', 'them')})."
              for table, n in added.items()]
     if in_data:
         parts.append(f"{in_data} {_is(in_data)} empty in the data.")
