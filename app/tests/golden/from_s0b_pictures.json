@@ -1478,7 +1478,7 @@
       },
       "resfinder_by_sequence_type": {
        "height": 600,
-       "rgba_sha256": "cc82183916175875ea985a65b9ae52f1728eba26c92e504795670af5a3b9256d",
+       "rgba_sha256": "2b71647ea4cf64524fb14798db67da61e1d5c2efdcf8e1d5e3f48c87c61b5c3e",
        "width": 960
       },
       "virulence_bar": {
@@ -1488,7 +1488,7 @@
       },
       "virulence_by_sequence_type": {
        "height": 600,
-       "rgba_sha256": "8d3d3080f36edaa5cd82c63464cbc6ec2c47c2cee1f365efd038f3293e6eb778",
+       "rgba_sha256": "f8388d50e478c4eefc98576eb0116ac0ac675d9545bda9faff581270556ad377",
        "width": 960
       },
       "year_distribution": {
