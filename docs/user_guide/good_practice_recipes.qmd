@@ -245,6 +245,7 @@ Two keys of a plot entry hold texts that stand outside the picture, so that the 
 - Write only sentences that stay true when the data change. Numbers belong on the figure, where they are computed.
 - **Say the minimum or maximum number of observations.** When a figure needs one (for example a line needs a group of two or more), write it in the recipe guide and, where useful, in `figure_remarks`. The app does not choose it for you.
 - A caption or subtitle written in the picture (`plotnine_labs`, `plotnine_ggtitle`) is allowed; BLUEPRINT gives an advice.
+- The app breaks a title, subtitle or caption that does not fit into lines. Your line breaks, the words and the alignment stay. A long text leaves less height for the drawing, so keep these texts short and put explanations in `figure_remarks` or the guide. Texts that would take more than half of the height are refused, and the message names the longest. A formula between `$` signs is not broken; a formula wider than the figure is refused.
 
 ## Write a guide for the reader
 
