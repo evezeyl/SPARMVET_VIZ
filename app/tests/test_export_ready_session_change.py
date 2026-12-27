@@ -155,8 +155,8 @@ def test_a_switch_of_the_recipe_locks_the_fields_until_the_new_session_is_confir
 
 def test_every_input_listed_as_a_change_is_an_input_a_handler_listens_to():
     handlers = "".join(p.read_text() for p in (APP / "handlers").glob("*.py") if p.name != "export_handlers.py")
-    constants = {"session_list_choice": "session_choice.CHOICE_ID", "example_data_answer": 'ANSWER_ID = "example_data_answer"'}
-    missing = [i for i in EXPORT_SESSION_CHANGE_INPUTS if f"input.{i})" not in handlers and f'"{i}"' not in handlers and i not in constants]
+    by_constant = {"session_list_choice", "example_data_answer"}      # read through CHOICE_ID and ANSWER_ID
+    missing = [i for i in EXPORT_SESSION_CHANGE_INPUTS if f"input.{i})" not in handlers and f'"{i}"' not in handlers and i not in by_constant]
     assert not missing, f"no handler listens to {missing}: the list is stale"
 
 
