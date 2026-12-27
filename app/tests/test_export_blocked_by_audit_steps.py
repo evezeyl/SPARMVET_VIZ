@@ -8,8 +8,10 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_blocked_by_
 import io
 import zipfile
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
+from shiny import reactive
 
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step
@@ -83,6 +85,13 @@ def test_the_control_steps_of_the_exported_recipe_are_exported(tmp_path, monkeyp
 
 
 def test_home_tells_the_export_which_recipe_the_steps_are_of(tmp_path, monkeypatch):
-    home = Home(ViewWorld(tmp_path), monkeypatch)
-    assert home.readers["export"]["steps_recipe"]() is None
-
+    """The real sync of HOME runs, and the reader HOME handed to the export gives the recipe it saw. With no reader the guard does nothing; with another id every export with steps is refused."""
+    sessions = mock.MagicMock(created_register=False, metadata_change=None, found_on_disk=[], skipped_registers=[])
+    sessions.ensure_register.return_value = {"session_id": "s1"}
+    sessions.follow_session_data.return_value = False
+    home = Home(ViewWorld(tmp_path), monkeypatch, session_manager=sessions)
+    steps_recipe = home.readers["export"]["steps_recipe"]
+    assert steps_recipe() is None, "no sync has run yet"
+    with reactive.isolate():
+        home.effects["_sync_session_provenance"]()
+    assert steps_recipe() == "tiny"
