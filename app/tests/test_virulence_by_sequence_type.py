@@ -20,7 +20,6 @@ import shutil
 from pathlib import Path
 
 import polars as pl
-from matplotlib.text import Text
 from plotnine import theme
 from app.tests.conftest import own_run_folder
 import pytest
@@ -245,9 +244,8 @@ def test_the_column_name_says_the_length_of_the_gene_list_and_every_text_that_na
     start = name.removesuffix(" reported")     # the axis text breaks the start of the name in three lines; the last word stays on the third line
     assert f"str.replace('{start}', 'None of the {genes.len()}\\npreselected\\ngenes', literal=True)" in recipe_text, "the axis text writes the same name on three lines"
     plot = yaml.safe_load((folder / f"plots/{PLOT}.yaml").read_text(encoding="utf-8"))
-    subtitle = next(layer for layer in plot["layers"] if layer["name"] == "plotnine_labs")["params"]["subtitle"]
     words = f'"{name}" is not a gene: the sample has no reported result for a listed gene.'
-    assert words in " ".join(subtitle.split("\n")) and words in plot["description"]
+    assert words in plot["figure_remarks"] and words in plot["description"]
     guide = (ROOT / "testing/recipes" / f"{RECIPE_ID}_readme.md").read_text(encoding="utf-8")
     assert guide.count(f"`{name}`") == 2 and "(no listed gene)" not in guide
 
@@ -271,21 +269,6 @@ def test_no_gene_of_the_list_or_of_the_data_can_be_taken_for_the_column_name():
     names = found.str.split(",").explode().str.split(":").list.first().str.strip_chars().drop_nulls().unique().to_list()
     assert NO_GENE not in [*listed, *names]
     assert not [g for g in [*listed, *names] if " " in g]
-
-
-@pytest.mark.parametrize("size", [(8, 5), (7.37, 4.8)], ids=["export default", "HOME, a window of about 1100 px"])
-def test_no_line_of_the_title_or_subtitle_is_cut(table, size):
-    """The subtitle starts where the panel starts, right of the sequence types, so it has less room than the figure is wide."""
-    raw = ConfigManager(str(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml")).raw_config
-    recipe = plot_render_recipe(raw, PLOT, plot_entries(raw)[PLOT])
-    figure = (VizFactory().render(table.lazy(), recipe, PLOT) + theme(figure_size=size, dpi=100)).draw()
-    figure.canvas.draw()
-    renderer = figure.canvas.get_renderer()
-    texts = [t for t in figure.findobj(Text) if t.get_text().startswith(("Colour: share", "Virulence genes by"))]
-    assert len({t.get_text() for t in texts}) == 2, "the title and the subtitle are drawn"
-    for text in texts:
-        box = text.get_window_extent(renderer)
-        assert box.x0 >= 0 and box.x1 <= figure.bbox.width, f"cut: {text.get_text()!r} ends at {box.x1:.0f} of {figure.bbox.width:.0f}"
 
 
 def _draw(frame: pl.DataFrame):

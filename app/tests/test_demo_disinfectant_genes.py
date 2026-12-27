@@ -183,6 +183,5 @@ def test_the_number_of_genes_per_sample_counts_no_biocide_gene(engine):
     assert table.height == 42
     assert dict(table.select("sample_id", "n_amr_genes").rows()) == {s: sum(1 for h, _, k in hits if h == s and k == "antimicrobial") for s in _samples()}
     assert (table["n_amr_genes"].sum(), table.filter(pl.col("n_amr_genes") == 0).height) == (58, 18)
-    subtitle = next(layer for layer in yaml.safe_load((RECIPES / DEMO / "plots/qa_amr_genes_per_sample.yaml").read_text())["layers"]
-                    if layer["name"] == "plotnine_labs")["params"]["subtitle"]
-    assert "18 with 0" in subtitle and "58 such genes" in subtitle, "the text of the figure says the numbers of its bars"
+    said = " ".join(yaml.safe_load((RECIPES / DEMO / "plots/qa_amr_genes_per_sample.yaml").read_text())["figure_remarks"])
+    assert "18 with 0" in said and "58 such genes" in said, "the remarks of the figure say the numbers of its bars"
