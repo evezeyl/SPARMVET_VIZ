@@ -634,7 +634,7 @@ def _refuse_crowding_texts(plot, figure, plot_id: str) -> None:
         fits = _measure(renderer, artist, (height if turned else width) - margin)
         if not all(fits(formula) for line in artist.get_text().split("\n") if is_math_text(line) for formula in re.findall(_FORMULA, line)):
             raise plot_failure(plot_id, f"a formula in the {name} is wider than the figure, and a formula is not broken into lines",
-                               "write a shorter formula, or draw the figure wider")
+                               "write a shorter formula, or draw the figure wider; write \\$ for a money sign")
 
 
 class CheckedPlot(GuardedPlot):
@@ -700,7 +700,7 @@ _WORD = re.compile(f"(?:{_FORMULA}|[^ ])+")
 _PIECE = re.compile(r"\\\$|(?s:.)")   # an escaped dollar sign or one character
 _FORMULA_PIECE = re.compile(f"{_FORMULA}|{_PIECE.pattern}")
 _DOLLAR = re.compile(r"(?<!\\)\$")
-_SHORT = 200   # pieces that are measured in one go
+_SHORT = 2000   # pieces that are measured in one go: a text that fits is then measured once, and a longer one is searched from its start
 
 
 def _may_cut(before: str, after: str) -> bool:

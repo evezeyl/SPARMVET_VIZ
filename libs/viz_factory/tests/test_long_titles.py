@@ -239,7 +239,7 @@ def test_a_formula_inside_a_long_word_stays_whole():
 def test_a_formula_wider_than_the_figure_is_refused_and_named(kind):
     with pytest.raises(VisualizationError) as told:
         drawn(made({kind: "What is measured: $" + "x+" * 80 + "x$"}), 4, 5)
-    assert f"formula in the {kind}" in str(told.value) and "wider" in str(told.value)
+    assert f"formula in the {kind}" in str(told.value) and "wider" in str(told.value) and r"write \$ for a money sign" in str(told.value)
 
 
 def test_the_refusal_says_that_a_wider_figure_helps():
@@ -273,3 +273,10 @@ def test_many_formulas_in_a_line_are_broken_and_stay_inside():
     said = assert_placed(figure, texts)["title"].get_text()
     assert "\n" in said and said.split() == texts["title"].split()
     plt.close(figure)
+
+
+def test_a_long_line_that_fits_is_measured_once():
+    lengths: list = []
+    line = "word " * 200
+    assert checked_plot._wrapped(line, lambda text: (lengths.append(len(text)), True)[1]) == line
+    assert lengths == [len(line)]
