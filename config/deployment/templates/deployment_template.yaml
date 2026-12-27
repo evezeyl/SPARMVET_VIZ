@@ -113,6 +113,12 @@ session_import:
 #   grid_cells: 2000000
 #   axis_breaks: 10000
 
+# ─── Recipe guide (optional, key names PROVISIONAL) ───
+# recipe_guide.max_kb: a guide of a recipe (<recipe id>_guide.md) longer than this is not shown; the page says so and names the limit. In kB (1 kB = 1000
+#   bytes), default 200, a number above 0. The page is drawn on the server, so a long guide can make other users wait.
+# recipe_guide:
+#   max_kb: 200
+
 # ─── Limits on the size of a data file and of one step (optional, key names PROVISIONAL) ───
 # size_limits.max_data_file_mb: the largest data file the app reads, in megabytes (default 200): an uploaded table, metadata file, TEST_LAB file or a file
 #   for a new BLUEPRINT recipe; for a workbook also what it unpacks to. A larger file is refused with a sentence that names it, before it is read.

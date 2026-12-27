@@ -15,7 +15,7 @@ The folder of a session (design of BLUEPRINT round 2, 1.3; the root is handed in
       session.yaml               the card: id, name, created, recipe id, where the recipe was imported from, the formats
       recipe/<id>.yaml           the recipe file
       recipe/<included files>    its fragments, at the same paths relative to the recipe as in the original
-      recipe/<id>_readme.md      the guide of the recipe, when it has one (D-1634); a recipe without a guide is as good in BLUEPRINT (D-1656)
+      recipe/<id>_guide.md      the guide of the recipe, when it has one (D-1634); a recipe without a guide is as good in BLUEPRINT (D-1656)
       recipe/<id>.data.yaml      the example-data file of the draft (D-1022), its paths start at the recipe's folder (D-1148)
       recipe/data/               the copies of the data files it lists
       journal/                   the edit journal of `utils.recipe_edit.Journal` (one line per change, the texts before and after)
@@ -744,7 +744,7 @@ class DraftStore:
 
     @staticmethod
     def _copy_guide(source: Path, recipe_id: str, recipe_folder: Path) -> List[str]:
-        """Copy the guide of the original (`utils.recipe_guide`; the guidance page of a Gallery example counts, D-1662) into the draft as `<id>_readme.md`. A recipe without a guide says nothing here
+        """Copy the guide of the original (`utils.recipe_guide`; the guidance page of a Gallery example counts, D-1662) into the draft as `<id>_guide.md`. A recipe without a guide says nothing here
         (D-1656: HOME says it); a guide that cannot be used as a text is told and not copied."""
         guide = read_guide(find_guide(source))
         if guide is None:

@@ -117,7 +117,7 @@ def test_a_fault_of_the_machine_while_the_guide_is_read_is_not_hidden(tmp_path, 
     assert "ran out of memory" in " ".join(m.decode(errors="replace") for m in members.values())
 
 
-# -- the import of an export bundle that holds `<id>_readme.md` (RECIPE-GUIDE-FIXES S6) ----------------------------------------------------------------------------------------------------------
+# -- the import of an export bundle that holds `<id>_guide.md` (RECIPE-GUIDE-FIXES S6) ----------------------------------------------------------------------------------------------------------
 def test_importing_a_bundle_gives_the_session_the_guide_of_its_session_part_and_a_root_file_changed_by_hand_is_refused_by_name(tmp_path, monkeypatch):
     """What HOME shows after an import: the guide the session was made with, from the session part of the bundle (`session/<id>/`), with no note. The copy at the root of the bundle is covered by the
     fingerprints of `effective_run.yaml` like every file of the export: one changed by hand makes the import refuse, naming the file, and nothing is written (the import never reads a guide as a guide

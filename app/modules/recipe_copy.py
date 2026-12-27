@@ -13,7 +13,7 @@ How it works:
   included), finds the session of this template on this exact set of main data (read only; D-0999), and runs the view on THAT session's file (`run_on_session`). With no such session it
   imports the template now: the fresh copy waits in the view's intake folder (`run_on`, `session_data`), and HOME's sync writes the register with it, copying it into the new session's
   folder; the view then runs the session's own file.
-- The guide of the template (`<template id>_readme.md`, `utils.recipe_guide`; D-1634) travels with the copy: it is read when the template is imported and written beside the copy in the session's
+- The guide of the template (`<template id>_guide.md`, `utils.recipe_guide`; D-1634, D-1763) travels with the copy: it is read when the template is imported and written beside the copy in the session's
   folder by `keep`, so every zip of the session holds it. It changes no result: a guide that cannot be kept stops nothing (the register says why). `guide_for` gives the guide HOME and the
   export show: the session's own, or, for a session that holds none, the one the template has now, with a sentence that says so (D-1662).
 - The copy is checked like any recipe (structure and data, ADR-107) before anything is built from it, at every opening (D-1002): `Bootloader.copy_gate` and `data_status` on the run file.
@@ -406,7 +406,7 @@ def run_on_session(session_dir: Path, copy: FlatCopy, record: Mapping, session_i
     path = session_data.path_in(session_dir, record.get("copy_path"))
     run = RecipeRun(recipe_id=copy.recipe_id, sha256=copy.sha256, content_sha256=copy.content_sha256, path=path, text=copy.text,
                     taken_at=str(record.get("taken_at") or ""), label=str(record.get("label") or copy.recipe_id), session_id=session_id, record=dict(record), held=True,
-                    guide=read_guide(session_data.path_in(session_dir, guide_name(copy.recipe_id))))
+                    guide=read_guide(find_guide(session_data.path_in(session_dir, copy_file_name(copy.recipe_id)))))
     run.ensure()
     return run
 
@@ -426,7 +426,7 @@ def newer_guide(run: RecipeRun | None, template_path: Path) -> Guide | None:
     if run is None or not run.held:
         return None
     now = read_guide(find_guide(Path(template_path)))
-    if now is None:
+    if now is None or (run.guide is not None and run.guide.unread):      # a guide the app did not read cannot be compared; the page says why
         return None
     if run.guide is not None:      # the same text with other line ends (another computer wrote the file) is the same guide
         return None if _one_line_end(run.guide.data) == _one_line_end(now.data) else now
@@ -436,7 +436,7 @@ def newer_guide(run: RecipeRun | None, template_path: Path) -> Guide | None:
 def guide_changed_in_session(run: RecipeRun) -> bool:
     """True when the guide in the session's folder is not the one that was copied into it (`CHANGED_GUIDE_NOTE`)."""
     recorded = _guide_record(run)[0]
-    return run.guide is not None and bool(recorded.get("stored")) and recorded.get("sha256") != run.guide.sha256
+    return run.guide is not None and not run.guide.unread and bool(recorded.get("stored")) and recorded.get("sha256") != run.guide.sha256
 
 
 class CopyOpener:
@@ -514,11 +514,11 @@ def guide_for(orchestrator, recipe_id: str, run: RecipeRun | None) -> GuideShown
         return GuideShown(run.guide)      # the template was read for this view: its guide, or none
     recorded, unreadable = _guide_record(run)
     if run is not None and run.guide is not None:
-        changed = CHANGED_GUIDE_NOTE if recorded.get("stored") and recorded.get("sha256") != run.guide.sha256 else ""
+        changed = CHANGED_GUIDE_NOTE if guide_changed_in_session(run) else ""
         return GuideShown(run.guide, " ".join(line for line in (unreadable, changed) if line))
     lost = LOST_GUIDE_NOTE if recorded.get("stored") else ""
     current = read_guide(find_guide(template_file(orchestrator, recipe_id)))
-    if current is None or run is None:
+    if current is None or run is None or current.problem:      # a guide that cannot be shown says why itself; it is not "the guide the recipe has now"
         told = ""
     elif recorded and not recorded["stored"] and recorded.get("reason"):
         told = _not_copied_note(recorded["reason"])

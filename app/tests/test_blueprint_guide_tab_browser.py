@@ -94,7 +94,7 @@ def test_the_sentence_asked_for_is_forgotten_when_another_draft_is_opened(used_p
 
 
 def test_read_the_guide_again_after_it_was_corrected_outside(used_page: Page, tmp_path: Path):
-    for name in (RECIPE.name, RECIPE.stem + "_readme.md"):
+    for name in (RECIPE.name, RECIPE.stem + "_guide.md"):
         shutil.copy(RECIPE.parent / name, tmp_path / name)
     shutil.copytree(RECIPE.parent / RECIPE.stem, tmp_path / RECIPE.stem)
     made = DraftStore(BLUEPRINT_FOLDER).import_recipe(tmp_path / RECIPE.name, name="reread").session
@@ -118,7 +118,7 @@ def test_read_the_guide_again_after_it_was_corrected_outside(used_page: Page, tm
     said = body.locator(".spv-guide-said")
     expect(said).to_contain_text("Nothing changed", timeout=30000)
 
-    guide = tmp_path / (RECIPE.stem + "_readme.md")
+    guide = tmp_path / (RECIPE.stem + "_guide.md")
     corrected = re.sub(r"(?<![\w.])90(?![\w]|[.,]\d)", "95", guide.read_text(encoding="utf-8")) + "\nCorrected by hand.\n"
     guide.write_text(corrected, encoding="utf-8")
     again.click()

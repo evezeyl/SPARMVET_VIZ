@@ -36,7 +36,7 @@ def test_the_user_of_an_older_session_is_told_of_the_newer_guide_and_reads_it(pa
     user, recipes = tmp_path / "user", tmp_path / "recipes"
     user.mkdir()
     copy_recipes(REPO / "testing" / "recipes", recipes)
-    guide = recipes / f"{RECIPE}_readme.md"
+    guide = recipes / f"{RECIPE}_guide.md"
     guide.write_bytes(ONE)
     dep = yaml.safe_load((REPO / "testing/deployments/202612_demo_deployment.yaml").read_text())
     dep["locations"]["user_data"] = str(user)          # never USER_DIRECTORY

@@ -4,7 +4,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_guide_layers.py -q
 
 # @deps
 # provides: test:guide_layers
-# consumes: app/shared/guide_page.py, app/blueprint/guide_tab.py, libs/utils/src/utils/recipe_guide.py, testing/recipes/1_test_data_ST22_dummy_readme.md, testing/recipes/cgmlst_hamming_readme.md
+# consumes: app/shared/guide_page.py, app/blueprint/guide_tab.py, libs/utils/src/utils/recipe_guide.py, testing/recipes/1_test_data_ST22_dummy_guide.md, testing/recipes/cgmlst_hamming_guide.md
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/spaces/BLUEPRINT.md (the tab Guide)
 # @end_deps
 """
@@ -27,7 +27,7 @@ NEW = ("Written for recipe version: 1\n\n## The question this recipe answers\n\n
 
 
 def _page(text, mark=None):
-    return str(guide_page.guide_page_ui(guide_page.GuideView("x", "x_readme.md", text=text), mark=mark))
+    return str(guide_page.guide_page_ui(guide_page.GuideView("x", "x_guide.md", text=text), mark=mark))
 
 
 def _fold(markup):

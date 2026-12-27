@@ -21,7 +21,7 @@ from utils.table_keys import load_data_analysis_recipe
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = ROOT / "testing" / "recipes"
 RECIPE = "cgmlst_hamming"
-GUIDE = RECIPES / f"{RECIPE}_readme.md"
+GUIDE = RECIPES / f"{RECIPE}_guide.md"
 RAW = pl.read_csv(ROOT / "testing/data/cgmlst_hamming/invented_cgmlst_hamming_distance.tsv", separator="\t")
 FIGURES = ["missing_alleles_categories", "pct_typed", "hamming_scatter"]
 ISOLATES = sorted(set(RAW["isolate1"]) | set(RAW["isolate2"]))

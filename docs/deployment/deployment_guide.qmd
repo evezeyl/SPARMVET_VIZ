@@ -284,6 +284,8 @@ When to raise one: only when a plot that you need is refused, and the computer h
 
 For a density every row is held in the memory with every point of the curve: 100 000 rows take more than 2 GB. The message says to use a histogram, a frequency line or a boxplot instead. A curved trend line is fitted again at every row, so its time grows with the square of the rows; the message says to draw a straight line (`method: lm`) or to make one row for many before the plot.
 
+**Recipe guide** (`recipe_guide:`, key names provisional) sets the longest guide of a recipe (`<recipe id>_guide.md`) that the app shows. `recipe_guide.max_kb` is in kB (1 kB = 1000 bytes); without the block or the key it is 200. A longer guide is not shown, and the page says so and names the limit in force; the export says the same instead of holding the guide. The page is drawn on the server, so raise the limit only when the guides come from people you trust and you need it. A value that is not a number above 0, or an unknown key, stops the app at start with a message that names the key.
+
 **Size limits** (`size_limits:`, key names provisional) keep one file or one step from using up the memory, which stops the app for every user:
 
 <!-- example: not a recipe -->

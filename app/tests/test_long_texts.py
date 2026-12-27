@@ -56,7 +56,7 @@ def test_a_guide_is_drawn_once_for_a_text(monkeypatch):
     monkeypatch.setattr(guide_page, "plain_markdown_html", lambda text, **kw: calls.append(text) or real(text, **kw))
     guide_page.guide_text_html.cache_clear()
     newer = guide_page.NewerGuide("note", text="the other text")
-    view = guide_page.GuideView("r", "r_readme.md", text="the text of the guide", newer=newer)
+    view = guide_page.GuideView("r", "r_guide.md", text="the text of the guide", newer=newer)
     for _ in range(3):
         guide_page.guide_page_ui(view)
     assert sorted(calls) == ["the other text", "the text of the guide"]
