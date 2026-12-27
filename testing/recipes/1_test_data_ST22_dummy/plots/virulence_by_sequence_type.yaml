@@ -1,5 +1,9 @@
 ui_label: "Virulence genes by sequence type"
 description: "For each sequence type (ST), the share of its samples with each virulence gene reported: colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. An empty cell = no reported result for the gene in that ST. \"None of the 11 preselected genes reported\" is not a gene: the sample has no reported result for a listed gene."
+figure_caption: "Colour: share of the samples of the ST with the gene reported. Number: how many samples. n = samples of the ST."
+figure_remarks:
+- "Empty cell: no reported result for the gene in that ST."
+- "\"None of the 11 preselected genes reported\" is not a gene: the sample has no reported result for a listed gene."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
 from: gene_share_grid
 mapping:
@@ -24,7 +28,8 @@ layers:
     low: '#4292c6'
     high: '#08306b'
     limits: [0, 100]
-    name: '% of the samples of the ST'
+    # The legend title is on three lines, so that the columns keep room in a narrow window.
+    name: "% of the\nsamples\nof the ST"
     na_value: white
 - name: modif_element_text
   params:
@@ -43,9 +48,6 @@ layers:
     target: panel_grid
 - name: step_theme_custom
   params:
-    plot_subtitle:
-      name: element_text
-      params: {linespacing: 1.7}
     strip_text_x:
       name: element_blank
     strip_background:
@@ -58,6 +60,5 @@ layers:
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type
-    subtitle: "Colour: share of the samples of the ST with the gene reported.\nNumber: how many samples. n = samples of the ST.\nEmpty cell: no reported result for the gene in that ST.\n\"None of the 11 preselected genes reported\" is not a gene:\nthe sample has no reported result for a listed gene."
     x: Virulence gene
     y: Sequence type

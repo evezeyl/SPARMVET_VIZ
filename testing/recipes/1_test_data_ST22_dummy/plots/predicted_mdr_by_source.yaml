@@ -1,5 +1,12 @@
 ui_label: "Predicted MDR by Source"
 description: "Counts SAMPLES, not resistance gene hits. A sample is predicted multidrug-resistant (from genes) when its acquired resistance genes (ResFinder, identity above 90, overlap above 80) predict resistance to at least one drug in 3 or more antimicrobial categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x, whose definition rests on measured non-susceptibility; no susceptibility test was done). The categories are those of the drug table of the recipe, except that sulfonamides and trimethoprim are one category, counted only when the sample has genes against both; streptomycin and spectinomycin count as aminoglycosides. Biocides are not counted, and a predicted phenotype unknown[...] is a non-detection that is never counted. Only acquired genes are searched (no point mutations). All samples of the list of samples are counted (every sample that the metadata or a result file names, taken as tested for resistance; 42 in the demo data), one bar per source: the samples that are not predicted multidrug-resistant (No) and the samples that are (Yes), and a sample with no reported resistance gene counts as No. The text under each bar is k of n (the samples that are predicted multidrug-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group 'no source'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. A gene predicts resistance, it does not prove it."
+figure_caption: "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories (rule adapted from Magiorakos et al. 2012; no susceptibility test was done)."
+figure_remarks:
+- "Sulfonamides + trimethoprim = one category, counted only with genes against both."
+- "Streptomycin and spectinomycin count."
+- "Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it."
+- "n: the samples in the table behind the figure. A sample with no reported gene counts as No."
+- "Groups are not ranked."
 from: predicted_mdr_per_source
 theme: modif_theme_light
 layers:
@@ -9,12 +16,8 @@ layers:
 # linespacing (plotnine's element_text) gives them room.
 - name: step_theme_custom
   params:
-    # The title and the caption start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    # The title starts at the left edge of the figure, not of the panel, so that it is not cut at the export size.
     plot_title_position: plot
-    plot_caption_position: plot
-    plot_caption:
-      name: element_text
-      params: {linespacing: 1.2, ha: left}
     axis_text_x:
       name: element_text
       params: {angle: 0, ha: center, va: top, size: 9, linespacing: 1.7}
@@ -29,7 +32,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Predicted multidrug resistance (from genes) by Source
-    caption: "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\nSulfonamides + trimethoprim = one category, counted only with genes against both.\nStreptomycin and spectinomycin count.\nAcquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\nn: the samples in the table behind the figure. A sample with no reported gene counts as No.\nGroups are not ranked."
     x: Source
     y: Number of samples
     fill: Predicted MDR

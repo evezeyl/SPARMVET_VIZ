@@ -1,5 +1,7 @@
 ui_label: "QA Aggregated No Key"
 description: "Data of this plot is an aggregate with no sample_id column (issue 60). Canary for the audit reach. The data of this plot is an aggregate with no sample_id column, so removing a sample by its ID cannot change it."
+figure_remarks:
+- "Without an audit step, expect 9 segments, 42 samples (Norway 2024: 19); no sample_id here"
 taxonomy: {"family": "Comparison", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Simple"}
 from: country_year_counts
 mapping:
@@ -12,6 +14,5 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: samples per country and year (aggregated, no sample_id)"
-    subtitle: "Without an audit step, expect 9 segments,\n42 samples (Norway 2024: 19); no sample_id here"
     x: Country
     y: Samples

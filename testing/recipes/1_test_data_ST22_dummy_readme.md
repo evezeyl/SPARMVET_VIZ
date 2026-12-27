@@ -1,4 +1,4 @@
-Written for recipe version: 1.23
+Written for recipe version: 1.24
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -182,6 +182,8 @@ Phenotype Genome Length Fragmentation cannot be filtered by country, source or y
 
 ### What each figure shows and does not show
 
+A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. Two pictures also hold one short line: "One block per gene." (Virulence Bar) and "Inflated on purpose (issue 68): ResFinder hits x virulence genes" (QA Fanout Rows Per Sample).
+
 | Figure | Shows | Does not show |
 |---|---|---|
 | QC Reads Horizontal Barplot | the number of reads of each sample; the colour is the proportion of the main taxon | whether a sample is good enough: the recipe sets no limit |
@@ -213,6 +215,6 @@ Also avoid. These are reasoned from the steps of the recipe; no run of them is k
 | Choose rows by the answer (`predicted_mdr`, `categories_per_sample`, `status`) and read the shares | only the rows with that answer are left, so a share is no longer a share of the samples (with `predicted_mdr` = Yes it reads 100 % Yes, with No 0 %) | do not read a share after such a condition |
 | Remove small counts in a table of counts (`n_samples`, `samples_with_gene`) and read the empty places as "no reported result" | the empty places are the counts you removed | read the counts in the figure as they are |
 | Remove a single hit because the sample is bad | the sample then counts as not having the gene | remove the whole sample |
-| Use an audit condition as a new limit for all samples | the limit written in the figure (90 and 80) is then not the one used | change the limit in the recipe |
+| Use an audit condition as a new limit for all samples | the limit written with the figure (90 and 80) is then not the one used | change the limit in the recipe |
 | Read an empty place in a heatmap after a removal at T3 as a gene that is absent | the place is empty because of your step | remove the hit at ResFinder (T1) |
 | Compare the QA figures with their expected numbers after a step | the numbers are for the data without a step | look at them before your first step |

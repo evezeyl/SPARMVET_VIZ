@@ -75,13 +75,11 @@ def test_the_grey_column_of_a_heatmap_has_a_cell_only_for_a_sample_with_no_such_
 
 @pytest.mark.parametrize("plot,column", [("amr_heatmap", "no AMR gene reported"), ("disinfectant_heatmap", "no disinfectant gene reported")])
 def test_the_text_under_a_heatmap_says_what_the_grey_column_holds(plot, column):
-    """A grey cell is a sample with no reported result for any gene of the figure; the empty places of that column say nothing. At most five lines."""
+    """A grey cell is a sample with no reported result for any gene of the figure; the empty places of that column say nothing."""
     raw = ConfigManager(RECIPE).raw_config
     entry = plot_entries(raw)[plot]
-    caption = next(layer for layer in entry["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
-    assert f"Grey column '{column}': no reported result for any gene of this figure." in caption
-    assert "An empty place in the grey column says nothing about the sample." in caption
-    assert len(caption.split("\n")) <= 5
+    assert f"Grey column '{column}': no reported result for any gene of this figure." in entry["figure_remarks"]
+    assert "An empty place in the grey column says nothing about the sample." in entry["figure_remarks"]
 
 
 def test_the_plasmid_axis_reaches_the_highest_bar():
@@ -192,9 +190,9 @@ def test_every_antimicrobial_of_the_drug_table_has_a_colour_of_its_own():
 
 
 def test_a_drug_with_no_colour_of_its_own_is_navy_blue_and_told():
-    """It is never drawn white or grey; the text under the figure says what navy blue is."""
+    """It is never drawn white or grey; the remarks of the figure say what navy blue is."""
     drawn = _tile_colours("amr_heatmap", "predicted_phenotype", NO_GENE, ["colistin", "trimethoprim"])
     assert drawn["colistin"] == "#0000A0" != drawn["trimethoprim"]
     raw = ConfigManager(RECIPE).raw_config
-    caption = next(layer for layer in plot_entries(raw)["amr_heatmap"]["layers"] if layer["name"] == "plotnine_labs")["params"]["caption"]
-    assert "Navy blue: a predicted drug with no colour of its own in this figure" in caption
+    remarks = plot_entries(raw)["amr_heatmap"]["figure_remarks"]
+    assert any(r.startswith("Navy blue: a predicted drug with no colour of its own in this figure") for r in remarks)

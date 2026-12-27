@@ -1,5 +1,11 @@
 ui_label: "AMR Heatmap"
 description: "Which antimicrobial resistance genes ResFinder reports in each sample (identity above 90, overlap above 80), coloured by the predicted drug. Disinfectant and stress-tolerance genes are not here: they have their own heatmap."
+figure_remarks:
+- "White: no reported result for this gene in this sample."
+- "Grey column 'no AMR gene reported': no reported result for any gene of this figure."
+- "Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it."
+- "An empty place in the grey column says nothing about the sample."
+- "Navy blue: a predicted drug with no colour of its own in this figure; two such drugs look the same."
 taxonomy: {"family": "Correlation", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Intermediate"}
 from: hits_no_hit_labelled
 layers:
@@ -36,12 +42,8 @@ layers:
     space: free_x
 - name: step_theme_custom
   params:
-    # The title and the caption start at the left edge of the figure, not of the panel, so that their long lines are not cut at the export size.
+    # The title starts at the left edge of the figure, not of the panel, so that it is not cut at the export size.
     plot_title_position: plot
-    plot_caption_position: plot
-    plot_caption:
-      name: element_text
-      params: {linespacing: 1.7, ha: left}
     # Small legend keys, so that the legend of the drugs does not reach the title at the export size.
     legend_key_size: 11
     legend_text:
@@ -85,7 +87,6 @@ layers:
   params:
     title: Antimicrobial resistance genes in each sample, coloured by predicted drug
     fill: Predicted drug
-    caption: "White: no reported result for this gene in this sample.\nGrey column 'no AMR gene reported': no reported result for any gene of this figure.\nReported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.\nAn empty place in the grey column says nothing about the sample.\nNavy blue: a predicted drug with no colour of its own in this figure; two such drugs look the same."
 mapping:
   x: gene
   y: sample_id

@@ -522,32 +522,22 @@ def reference_place(place: str, files: dict[str, Path], null_values: list[str], 
     return sample_counts_table(plot_id, base)
 
 
-CAPTION = ("Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n"
-           "(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\n"
-           "Sulfonamides + trimethoprim = one category, counted only with genes against both.\n"
-           "Streptomycin and spectinomycin count.\n"
-           "Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\n"
-           "n: the samples in the table behind the figure. A sample with no reported gene counts as No.\n"
-           "Groups are not ranked.")
-
-
 def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
     """The plot written directly in plotnine from `plots/<file>.yaml`.
 
-    recipe: layer geom_col; mapping x, y, fill (and facet_by -> one panel per value); labs title, caption, x, y, fill; theme theme_light. No filter is stated in any plot:
+    recipe: layer geom_col; mapping x, y, fill (and facet_by -> one panel per value); labs title, x, y, fill; theme theme_light. No filter is stated in any plot:
     it draws the whole table the tier 3 made.
     """
     data = table.to_pandas()
     if plot_id in GROUP_COLUMN:
         name = GROUP_COLUMN[plot_id].capitalize()
         return (p9.ggplot(data, p9.aes(x="group_label", y="n_samples", fill="predicted_mdr")) + p9.geom_col()
-                + p9.labs(title=f"Predicted multidrug resistance (from genes) by {name}", caption=CAPTION, x=name, y="Number of samples", fill="Predicted MDR")
+                + p9.labs(title=f"Predicted multidrug resistance (from genes) by {name}", x=name, y="Number of samples", fill="Predicted MDR")
                 + p9.theme_light())
     if plot_id == "plasmid_by_country":
         return (p9.ggplot(data, p9.aes(x="plasmid_name", y="share_of_samples_pct", fill="country_label")) + p9.geom_col(width=0.8, position="dodge")
                 + p9.scale_fill_manual(values=["#0072B2", "#E69F00", "#333333", "#56B4E9", "#CC79A7", "#999999"])
                 + p9.labs(title="Samples with each reported plasmid type, by Country",
-                          caption="Percentage of the samples of the country (n), those with no reported plasmid included. No bar: no reported result.\nA sample can carry several plasmid types, so the bars of a country do not add up to 100 %.",
                           x="Plasmid type", y="Samples of the country (%)", fill="Country")
                 + p9.theme_light())
     raise KeyError(plot_id)

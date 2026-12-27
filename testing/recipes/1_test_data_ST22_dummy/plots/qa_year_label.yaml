@@ -1,5 +1,7 @@
 ui_label: "QA Year Label"
 description: "The year label has no \".0\"; the numeric year stays numeric. Canary for types. The text label of the year has no \".0\"; the numeric year column stays numeric for range filters."
+figure_remarks:
+- "Without an audit step, expect 2022: 9, 2023: 8, 2024: 25 and never 2022.0"
 taxonomy: {"family": "Ranking", "pattern": "1 Categorical", "difficulty": "Simple"}
 from: QA_year_types
 mapping:
@@ -15,6 +17,5 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: samples per year (text label)"
-    subtitle: "Without an audit step, expect 2022: 9, 2023: 8, 2024: 25 and never 2022.0"
     x: Year
     y: Samples

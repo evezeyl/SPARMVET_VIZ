@@ -1,5 +1,7 @@
 ui_label: "QA L50 Integer"
 description: "Integer column for threshold filters (L50 >= 8.5 must keep 9, not 8). Canary for thresholds on an integer column. A filter \"L50 >= 8.5\" must remove the bar at 8 and keep 9; \"L50 < 8.5\" must keep 8."
+figure_remarks:
+- "Without an audit step, expect values 4 to 14, 42 samples; L50 >= 8.5 keeps 9, not 8"
 taxonomy: {"family": "Distribution", "pattern": "1 Numeric", "difficulty": "Simple"}
 from: QA_L50_integer
 mapping:
@@ -17,6 +19,5 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: samples per L50 (integer column)"
-    subtitle: "Without an audit step, expect values 4 to 14, 42 samples; L50 >= 8.5 keeps 9, not 8"
     x: L50 (number of contigs holding half of the assembly)
     y: Samples
