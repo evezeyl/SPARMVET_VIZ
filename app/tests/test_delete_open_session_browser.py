@@ -17,6 +17,7 @@ What the design expects (stated before the run, D-0561; .claude/design/session_r
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_delete_open_session_browser.py -q
 """
 import os
+import zipfile
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -24,7 +25,7 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import RECORD_NOTICES, open_left_panel, set_mode, show_plot
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.example_data_page import QUESTION, answer
+from app.tests.example_data_page import QUESTION, SESSION_CONTINUE, answer
 from app.tests.test_shiny_session_restore import _free, _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _open_app, _wait_shiny
 
@@ -51,13 +52,8 @@ def _open_session_panel(page: Page) -> None:
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
 
 
-def _start_on_a_session_with_a_step(page: Page, url: str, tmp_path):
-    """The demo template open on its session (the question answered "Continue"), one audit step saved in it, and its zip downloaded. Returns (session manager, session id, zip path)."""
-    from app.modules.session_manager import SessionManager, make_audit_step
-    from app.modules.session_register import registers_of_recipe
-    from app.src.bootloader import bootloader
-
-    sm = SessionManager(bootloader.get_location("user_data"))
+def _open_demo(page: Page, url: str) -> None:
+    """Load the page and open the demo template on its session; the question of the example data is answered "Continue" when it is asked."""
     _open_app(page, url)
     _choose_recipe(page, DEMO)
     if page.locator(QUESTION).count() or not page.locator(GROUP).count():
@@ -68,10 +64,32 @@ def _start_on_a_session_with_a_step(page: Page, url: str, tmp_path):
     page.wait_for_selector(GROUP, timeout=OPENING_MS)
     _wait_shiny(page, OPENING_MS)
     page.evaluate(RECORD_NOTICES)
+
+
+def _continue_after_reload(page: Page, url: str) -> None:
+    _open_app(page, url)
+    _choose_recipe(page, DEMO)
+    page.locator(SESSION_CONTINUE).first.click(timeout=OPENING_MS)
+    expect(page.get_by_text("Restored session: 1 audit step is applied", exact=False)).to_be_visible(timeout=OPENING_MS)
+    _wait_shiny(page, OPENING_MS)
+    page.evaluate(RECORD_NOTICES)      # after the notices of this restore: the tests count the notices of what follows
+
+
+def _start_on_a_session_with_a_step(page: Page, url: str, tmp_path):
+    """The demo template open on its session (the question answered "Continue"), one audit step saved in it, and its zip downloaded. Returns (session manager, session id, zip path)."""
+    from app.modules.session_manager import SessionManager, make_audit_step
+    from app.modules.session_register import registers_of_recipe
+    from app.src.bootloader import bootloader
+
+    sm = SessionManager(bootloader.get_location("user_data"))
+    _open_demo(page, url)
     (register,) = registers_of_recipe(sm.root, DEMO)
     sid = register["session_id"]
     step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T2:samples_with_era")
     sm.write_t3_ghost(sid, [step], {}, recipe_sha256=register["data_analysis_recipe_sha256"])
+    # the step was written by another copy of the app (this test): a page that holds the older state exports nothing (item 665), so the page is loaded again and the session is
+    # continued from the list (D-1058), which loads the step
+    _continue_after_reload(page, url)
     set_mode(page, "audit")      # the Pipeline Audit panel of the right is open in Audit mode: what it shows after the delete is part of the test
     expect(page.locator("#audit_nodes_header_ui")).to_contain_text(f"Data analysis recipe: {DEMO}", timeout=30_000)
     _open_session_panel(page)
@@ -79,7 +97,10 @@ def _start_on_a_session_with_a_step(page: Page, url: str, tmp_path):
         page.locator("#session_export_active").click()
     zip_path = tmp_path / f"{sid}.zip"
     info.value.save_as(str(zip_path))
-    assert zip_path.stat().st_size > 0
+    with zipfile.ZipFile(zip_path) as archive:      # a real export, not the zip of a refused one, and it holds the step
+        names = archive.namelist()
+        assert "EXPORT_NOT_CREATED.txt" not in names, archive.read("EXPORT_NOT_CREATED.txt").decode()
+        assert any(REASON.encode() in archive.read(name) for name in names), f"the step is not in the zip: {names}"
     return sm, sid, zip_path
 
 
