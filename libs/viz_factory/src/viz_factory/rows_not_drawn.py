@@ -30,7 +30,8 @@ What a caller gets (`PlotCount`), layer by layer, and what is kept apart because
 "Drawn" means that the row has a mark, or a part in one, inside the panel. A mark that no eye can find is still drawn: one
 under another mark, one the author made invisible (`alpha: 0`, `size: 0`), a bar of height 0 or a rectangle of no width. The
 one exception (D-1886): a mark that has no paint at all because its row has no value in the colour or fill column, and the
-scale gives such a value none (`na_value: none` or a transparent colour), is not drawn.
+scale gives such a value none (`na_value: none` or a transparent colour), is not drawn. A word, a label and a raster tile
+are no such mark: plotnine draws them black, so their rows are on the figure.
 
 Ask for the count BEFORE the plot is drawn, for every plot: a draw uses up random numbers, and some statistics write their
 own settings over the author's while they are drawn, so that the same plot cannot be built a second time.
@@ -199,7 +200,9 @@ _FACET = "facet "   # with the name of its column: what gives a row its panel is
 _STYLE = ("color", "fill", "shape", "size", "linetype", "alpha", "stroke")
 _PAINTS = ("color", "fill")
 # Drawn with the colour alone; what fills them is not painted.
-_OUTLINE_ONLY = _LINES_ONLY - {"geom_crossbar", "geom_pointrange"} | {"geom_segment", "geom_spoke", "geom_text"}
+_OUTLINE_ONLY = _LINES_ONLY - {"geom_crossbar", "geom_pointrange"} | {"geom_segment", "geom_spoke"}
+# plotnine gives these an opacity of its own, which turns "no colour" into black: their mark is always on the page.
+_BLACK_WITHOUT_PAINT = {"geom_text", "geom_label", "geom_raster"}
 _POINTS = {"geom_point", "geom_count", "geom_jitter", "geom_pointdensity", "geom_qq", "geom_sina"}
 _WATCHED = _POSITION | set(_STYLE) | {"label", "width", "height", "angle", "radius", "sample", "weight", "slope", "intercept"}
 # Where a column that plotnine computes comes from, to name the column the author mapped.
@@ -1123,14 +1126,14 @@ def _has_paint(layer: _Layer, final: pd.DataFrame) -> np.ndarray:
     colour = _paints(final["color"]) if "color" in final else nothing
     fill = _paints(final["fill"]) if "fill" in final else nothing
     geom = layer.geom
+    if geom in _BLACK_WITHOUT_PAINT:
+        return ~nothing
     if geom in _POINTS:   # plotnine fills a point of a filled shape with its fill, and with its colour when the layer has no fill at all
         from plotnine.scales.scale_shape import FILLED_SHAPES
         filled = final["shape"].map(lambda one: one in FILLED_SHAPES).to_numpy(dtype=bool)
         if "fill" in final and not all(one is None for one in final["fill"]):
             return colour | (filled & fill)
         return colour
-    if geom == "geom_raster":
-        return fill
     band = geom == "geom_smooth" and layer.lay.stat.params.get("se")
     if geom in _OUTLINE_ONLY or geom == "geom_rug" or (layer.draws in (_PATH, _STEP) and not band):
         return colour

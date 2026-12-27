@@ -7,9 +7,11 @@
 """
 import warnings
 
+import numpy as np
 import polars as pl
 import pytest
 from app.shared.plot_rows_line import plot_lines
+from matplotlib import pyplot as plt
 from viz_factory import rows_not_drawn as rnd
 from viz_factory.viz_factory import VizFactory
 
@@ -27,13 +29,30 @@ def blank(look, na="none", kind="discrete"):
     return layer(f"scale_{look}_{'gradient' if kind == 'continuous' else 'discrete'}", na_value=na)
 
 
+def render(table, mapping, layers):
+    recipe = {"plots": {"p": {"mapping": mapping, "layers": [dict(one, params=dict(one["params"])) for one in layers]}}}
+    return VizFactory().render(pl.DataFrame(table, strict=False).lazy(), recipe, "p")
+
+
 def lines(table, mapping, *layers):
-    def plot():
-        recipe = {"plots": {"p": {"mapping": mapping, "layers": [dict(one, params=dict(one["params"])) for one in layers]}}}
-        return VizFactory().render(pl.DataFrame(table, strict=False).lazy(), recipe, "p")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return plot_lines(plot())
+        return plot_lines(render(table, mapping, layers))
+
+
+def black_at(table, mapping, layers, at):
+    """How many black pixels the drawn figure has around the place `at` of the panel."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        figure = render(table, mapping, [*layers, layer("theme_void")]).draw()
+    try:
+        figure.canvas.draw()
+        image = np.asarray(figure.canvas.buffer_rgba())
+        x, y = figure.axes[0].transData.transform(at)
+        row, column = int(image.shape[0] - y), int(x)
+        return int((image[row - 12:row + 12, column - 12:column + 12, :3].astype(int).sum(axis=2) < 150).sum())
+    finally:
+        plt.close(figure)
 
 
 def said(found):
@@ -126,3 +145,32 @@ def test_the_short_way_does_not_pass_a_transparent_colour():
     recipe = {"plots": {"p": {"mapping": {**XY, "color": "g"}, "layers": [layer("geom_point"), blank("color", "#00000000")]}}}
     plot = VizFactory().render(pl.DataFrame(T).lazy(), recipe, "p")
     assert rnd.nothing_can_be_lost(plot) is False
+
+
+# plotnine draws a word and a raster tile without a colour in black, so the row is on the figure and no line says otherwise.
+NO_PAINT = ["none", "", "#00000000"]
+
+
+@pytest.mark.parametrize("na", NO_PAINT)
+def test_a_word_without_a_colour_is_black_and_not_told(na):
+    mapping = {**XY, "color": "g"}
+    layers = [layer("geom_text", label="HHHH"), blank("color", na)]
+    assert black_at(T, mapping, layers, (3, 3)) > 0
+    assert lines(T, mapping, *layers) == []
+
+
+@pytest.mark.parametrize("na", NO_PAINT)
+def test_a_label_without_a_colour_is_black_and_not_told(na):
+    mapping = {**XY, "color": "g", "fill": "g"}
+    layers = [layer("geom_label", label="HHHH"), blank("color", na), blank("fill", na)]
+    assert black_at(T, mapping, layers, (3, 3)) > 0
+    assert lines(T, mapping, *layers) == []
+
+
+@pytest.mark.parametrize("na", ["none", "#00000000"])     # plotnine refuses an empty text for a raster
+def test_a_raster_tile_without_a_colour_is_black_and_not_told(na):
+    table = {"x": [1.0, 1, 2, 2], "y": [1.0, 2, 1, 2], "n": [1.0, 2, None, 3]}
+    mapping = {**XY, "fill": "n"}
+    layers = [layer("geom_raster"), blank("fill", na, kind="continuous")]
+    assert black_at(table, mapping, layers, (2, 1)) > 0
+    assert lines(table, mapping, *layers) == []
