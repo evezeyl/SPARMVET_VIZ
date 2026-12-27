@@ -166,9 +166,9 @@ def show_plot(page: Page, plot_id: str) -> None:
     expect(page.locator(f"#plot_cell_{plot_id}")).to_be_attached(timeout=30_000)
 
 
-def show_place(page: Page, place: str, keep_chosen: bool = True) -> None:
+def show_place(page: Page, place: str, keep_chosen: bool = True, busy_timeout: int = 10_000) -> None:
     """Audit mode: choose the place in "Path of the data" (a click on its line in the list, unless it is chosen already) and press Show on its line of the chosen places; wait until the
-    lineage marks it as shown (slice 3a, D-0655). The panel must be on the page."""
+    lineage marks it as shown (slice 3a, D-0655). The panel must be on the page. `busy_timeout`: how long the app may stay busy after a click (a test that restores or exports gives more)."""
     line = page.locator(f"#lineage_root .spv-lin-line[data-id='{place}']")
     line.wait_for(state="attached", timeout=30_000)
     own_show = line.locator(".spv-lin-show")          # a figure or a source file is only seen: its own Show on its line, never chosen (D-1456)
@@ -177,15 +177,15 @@ def show_place(page: Page, place: str, keep_chosen: bool = True) -> None:
     else:
         if "chosen" not in (line.get_attribute("class") or ""):
             line.click()
-            wait_shiny(page)
+            wait_shiny(page, busy_timeout)
         page.locator(f"#lineage_root .spv-lin-staged .spv-lin-show[data-place='{place}']").click()
-    wait_shiny(page)
+    wait_shiny(page, busy_timeout)
     expect(page.locator(f"#lineage_root .spv-lin-line[data-id='{place}']")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
     if not keep_chosen:
         # the place stays shown; nothing stays chosen (a chosen place is ticked in the dialog of Send to Audit, so a test that only wants to LOOK clears it)
         for b in page.locator("#lineage_root .spv-lin-clear").all():
             b.click()
-    wait_shiny(page)
+    wait_shiny(page, busy_timeout)
 
 
 def set_source(page: Page, table: str) -> None:
