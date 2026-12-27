@@ -66,10 +66,13 @@ def _open_demo(page: Page, url: str) -> None:
     page.evaluate(RECORD_NOTICES)
 
 
-def _continue_after_reload(page: Page, url: str) -> None:
+def _continue_after_reload(page: Page, url: str, by_the_fixture: bool = False) -> None:
+    """Load the page again and continue the session from the list (D-1058): it loads the audit steps written behind the page. `by_the_fixture`: the module's page presses
+    "Continue this session" itself (`example_data_page.auto_continue`)."""
     _open_app(page, url)
     _choose_recipe(page, DEMO)
-    page.locator(SESSION_CONTINUE).first.click(timeout=OPENING_MS)
+    if not by_the_fixture:
+        page.locator(SESSION_CONTINUE).first.click(timeout=OPENING_MS)
     expect(page.get_by_text("Restored session: 1 audit step is applied", exact=False)).to_be_visible(timeout=OPENING_MS)
     _wait_shiny(page, OPENING_MS)
     page.evaluate(RECORD_NOTICES)      # after the notices of this restore: the tests count the notices of what follows
