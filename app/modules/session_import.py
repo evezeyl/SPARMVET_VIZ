@@ -251,24 +251,28 @@ def _file_words(names: list[str]) -> str:
     return words if len(bases) <= _NAMES_SHOWN else f"{words} and {len(bases) - _NAMES_SHOWN} more"
 
 
-def _shown_findings(layout: ZipLayout, names: list[str], run: dict | None) -> list[str]:
+def _unrecorded(layout: ZipLayout, names: list[str], run: dict | None) -> list[str]:
+    """The files of a bundle that the run record holds no fingerprint of: they are not part of what was exported, so they are not read and not brought in. The register of the session is
+    never left out: without it there is no session to import."""
+    prints = (run or {}).get("fingerprints")
+    if layout.kind != "bundle" or not isinstance(prints, dict):      # no record to judge by: a bundle without one is refused below
+        return []
+    recorded = {f"{layout.top}/{name}" for name in _recorded_files(prints)} | {f"{layout.top}/{RUN_FILE}", layout.prefix + sr.REGISTER_FILE}
+    return [name for name in names if name not in recorded]
+
+
+def _shown_findings(layout: ZipLayout, names: list[str], left_out: list[str], saves: list[dict], register: dict) -> list[str]:
     """What the import found that neither breaks the result nor changes it: one sentence each, shown after the import, never asked about (D-2112). PROVISIONAL words."""
     shown: list[str] = []
     if layout.kind == "session" and f"{layout.prefix}{layout.session_id}.audit_log.jsonl" not in names:
-        shown.append("The zip holds no audit log, so the history of who did what before is not there.")
-    if layout.kind == "bundle" and run is not None:
-        recorded = {f"{layout.top}/{name}" for name in _recorded_files(run.get("fingerprints") or {})} | {f"{layout.top}/{RUN_FILE}"}
-        unrecorded = [name for name in names if name not in recorded]
-        left_out = [name for name in unrecorded if not name.startswith(layout.prefix)]      # only the session part is read (C6)
-        taken = [name for name in unrecorded if name.startswith(layout.prefix)]
-        if left_out:
-            one = len(left_out) == 1
-            shown.append(f"{len(left_out)} {'file' if one else 'files'} in the zip {'was' if one else 'were'} not recorded by the export and "
-                         f"{'was' if one else 'were'} not brought in: {_file_words(left_out)}.")
-        if taken:
-            one = len(taken) == 1
-            shown.append(f"{len(taken)} {'file' if one else 'files'} in the session folder of the zip {'was' if one else 'were'} not recorded by the export; "
-                         f"{'it was' if one else 'they were'} brought in with the session: {_file_words(taken)}.")
+        # said only when there was a history: a save holds audit steps, or the register names a save that the zip does not hold
+        named = [layout.prefix + str(rel) for audit in register.get("audits") or [] for rel in audit.get("saves") or []]
+        if any(save.get("audit_pipeline") for save in saves) or any(name not in names for name in named):
+            shown.append("The zip holds no audit log, so the history of who did what before is not there.")
+    if left_out:
+        one = len(left_out) == 1
+        shown.append(f"{len(left_out)} {'file' if one else 'files'} in the zip {'was' if one else 'were'} not recorded by the export and "
+                     f"{'was' if one else 'were'} not brought in: {_file_words(left_out)}.")
     return shown
 
 
@@ -368,6 +372,9 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         prefix, session_id = layout.prefix, layout.session_id
         if layout.kind == "bundle" and not KEY_CHARS.fullmatch(session_id):
             raise SessionImportRefused(f"{_REFUSED}: the session folder is named '{shown_name(session_id)}'; a session folder name may hold only letters, digits, '_' and ':'.")
+        run, run_bytes = _run_record(zf, layout)
+        left_out = _unrecorded(layout, names, run)
+        names = [n for n in names if n not in left_out]      # nothing below reads them
         in_part = [n for n in names if n.startswith(prefix)]
         register_name = prefix + sr.REGISTER_FILE
         save_names = sorted(n for n in in_part if "/audit_" in n[len(prefix) - 1:] and n.endswith(".json"))
@@ -454,7 +461,6 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             if refused:
                 raise SessionImportRefused(f"{_REFUSED}: its audit steps hold a step that Restore would not apply, so the result would differ from the recorded steps. {' '.join(refused)}")
         # row 9 (C8) and the output fingerprints (question 223): when the zip is an export
-        run, run_bytes = _run_record(zf, layout)
         if layout.kind == "bundle":
             if run is None:
                 raise SessionImportRefused(f"{_REFUSED}: this export holds no {RUN_FILE}, the record of the run its results were made from.")
@@ -479,7 +485,9 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                                        "Put the session folder itself in place of the link and import again.")      # PROVISIONAL words
         if target.exists() and on_exists is None:
             raise SessionIdExists(session_id)
-        return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists, _shown_findings(layout, names, run))
+        if layout.kind == "bundle":      # only the recorded files (and no folder entry of the zip: a file's folders are made with it)
+            infos = [i for i in infos if not i.is_dir() and i.filename not in left_out]
+        return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists, _shown_findings(layout, names, left_out, saves, zipped))
 
 
 def _restore_would_read(register: dict, scratch: Path, copy_path: str, content: bytes) -> None:

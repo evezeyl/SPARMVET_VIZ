@@ -766,6 +766,30 @@ def test_a_session_zip_without_an_audit_log_says_so_in_the_line_of_the_import(tm
     assert "audit log" not in line, line
 
 
+@pytest.mark.parametrize("saves", [0, 1], ids=["never_saved", "saved_with_no_step"])
+def test_a_session_zip_of_a_session_never_audited_says_nothing_about_an_audit_log(tmp_path, monkeypatch, saves):
+    _bundle, session_zip, _sid, _manager, _world = made(tmp_path, monkeypatch, nodes=[], saves=saves)
+    line, _ = line_after(tmp_path, session_zip)
+    assert "audit log" not in line, line
+
+
+def test_a_session_zip_whose_register_names_a_save_it_does_not_hold_says_there_is_no_audit_log(tmp_path, monkeypatch):
+    _bundle, session_zip, _sid, _manager, _world = made(tmp_path, monkeypatch, saves=1)
+    line, _ = line_after(tmp_path, rewrite(session_zip, {save_name(session_zip): None}))
+    assert NO_LOG_SENTENCE in line, line
+
+
+def test_a_copy_path_that_names_a_folder_of_the_template_s_own_name_is_refused_in_plain_words(tmp_path, monkeypatch):
+    _bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch, saves=0)
+    with zipfile.ZipFile(io.BytesIO(session_zip)) as z:
+        copy = z.read(f"{sid}/tiny.yaml")
+
+    def nest(doc):
+        doc["recipe_copy"]["copy_path"] = "tiny.yaml/tiny.yaml"
+    changed = rewrite(edit_json(session_zip, "session.json", nest), {f"{sid}/tiny.yaml": None}, extra=[(f"{sid}/tiny.yaml/tiny.yaml", copy)])
+    assert_refused(empty_app(tmp_path), changed, "its copy of the template is at a place the app cannot read")
+
+
 def _chain_of_one(tmp_path):
     log = AuditLog(tmp_path / "one.audit_log.jsonl")
     log.append(EVENT_IMPORTED, {})
@@ -779,9 +803,17 @@ def test_the_files_of_a_bundle_the_export_did_not_record_are_counted_and_named(t
     assert "not recorded" not in line, line      # effective_run.yaml is the record itself
     extra = [(f"{top}/notes/f.txt", b"1"), (f"{top}/b.txt", b"2"), (f"{top}/c.txt", b"3"), (f"{top}/d.txt", b"4"), (f"{top}/e.txt", b"5"), (f"{top}/session/{sid}/inside.txt", b"6")]
     line, manager = line_after(tmp_path, rewrite(bundle, extra=extra))
-    assert "5 files in the zip were not recorded by the export and were not brought in: b.txt, c.txt, d.txt and 2 more." in line, line
-    assert "1 file in the session folder of the zip was not recorded by the export; it was brought in with the session: inside.txt." in line, line
-    assert not list(manager.root.parent.rglob("b.txt")) and list(manager.root.parent.rglob("inside.txt"))      # the two sentences are true
+    assert "6 files in the zip were not recorded by the export and were not brought in: b.txt, c.txt, d.txt and 3 more." in line, line
+    assert not list(manager.root.parent.rglob("b.txt")) and not list(manager.root.parent.rglob("inside.txt"))      # the sentence is true
+
+
+def test_an_unrecorded_save_or_log_in_the_session_folder_of_a_bundle_is_left_out_and_not_read(tmp_path, monkeypatch):
+    bundle, _zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    top = names_of(bundle)[0].split("/")[0]
+    extra = [(f"{top}/session/{sid}/audits/a1/audit_99999999T000000000000.json", b"{}"), (f"{top}/session/{sid}/data/extra.tsv", b"x")]
+    line, manager = line_after(tmp_path, rewrite(bundle, extra=extra))
+    assert "2 files in the zip were not recorded by the export and were not brought in" in line, line
+    assert not list(manager.root.parent.rglob("audit_99999999*")) and not list(manager.root.parent.rglob("extra.tsv")) and len(manager.list_t3_ghosts(sid)) == 2
 
 
 def test_a_file_name_from_the_zip_is_shown_as_one_line_of_text_cut_and_without_its_folders(tmp_path, monkeypatch):
@@ -865,14 +897,3 @@ def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_table
     assert {n for n in rebuilt if n.endswith(".tsv") and not n.startswith("session/")} == tables
     for name in tables:
         assert rebuilt[name] == first[name], name
-
-
-def test_a_copy_path_that_names_a_folder_of_the_template_s_own_name_is_refused_in_plain_words(tmp_path, monkeypatch):
-    _bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch, saves=0)
-    with zipfile.ZipFile(io.BytesIO(session_zip)) as z:
-        copy = z.read(f"{sid}/tiny.yaml")
-
-    def nest(doc):
-        doc["recipe_copy"]["copy_path"] = "tiny.yaml/tiny.yaml"
-    changed = rewrite(edit_json(session_zip, "session.json", nest), {f"{sid}/tiny.yaml": None}, extra=[(f"{sid}/tiny.yaml/tiny.yaml", copy)])
-    assert_refused(empty_app(tmp_path), changed, "its copy of the template is at a place the app cannot read")
