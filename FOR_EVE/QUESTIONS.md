@@ -1760,3 +1760,5 @@ Moved: this note is kept in the planning repository of the renewal (`VIZAPP_RENE
 **699 (2026-12-26) Large figures (question 125).** Her answer: A, the sign while a figure is drawn is enough for now; a large figure can take minutes and others wait.
 
 **700 (2026-12-26) Where the history of decisions is kept (question 123).** Her answer: A, a git branch of its own, "rules-history", and the branch is protected so that it is not deleted when merged branches are cleaned up. READING, flagged: A includes the line in .claude/settings.json that makes Claude ask before a git command that names the branch; it is added only when the branch is created, with her yes on the line then.
+
+**701 (2026-12-27) Example names in tests (coordinator question 156).** Her answer: use names such as Ola Nordmann or Jane Doe. READING, flagged: example people in tests and documents have obviously invented names like these; the example name the question was about is replaced, also in the commits that are not public yet, before merge 15 is pushed.
