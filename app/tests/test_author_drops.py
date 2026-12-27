@@ -178,10 +178,10 @@ def users_in(roots) -> dict:
 def test_the_rule_is_asked_only_for_audit_steps_by_the_source():
     """No caller of `utils.key_drop` outside the audit paths, by any form of import (F3 of the review of 2026-11-20 saw only `key_drop.<attr>`): in `utils`, `audit_copy` (add_step,
     integrity_errors, integrity_refusal: the run's refusal of a hand-made copy) and the checker's `audit_step_rules` (an audit step of an audit recipe, ST08, was AU04; plus the annotation of `__init__`) only; in `app`, the trial of a column drop (`_try_drop`, inside
-    `trial_handlers.define_trial_server`, FLOW-3: the drop at the places chosen) and the restore of stored audit steps. The author's steps never reach the rule: `_Check.steps` calls `audit_step_rules` only for a step that carries an audit id."""
+    `trial_handlers.define_trial_server`, FLOW-3: the drop at the places chosen) and the restore of stored audit steps (`split_key_drops`), and the import of a session, which asks `certain_key_drop_refusals` about the stored audit steps of the newest save only (D-2112; `test_session_import_one_reader.py` proves that an author's drop is not refused). The author's steps never reach the rule: `_Check.steps` calls `audit_step_rules` only for a step that carries an audit id."""
     users = users_in([ROOT / "libs/utils/src/utils", ROOT / "app"])
     assert users == {"audit_copy.py": {"_key_drop", "integrity_errors", "integrity_refusal"}, "recipe_check.py": {"__init__", "audit_step_rules"},
-                     "session_manager.py": {"split_key_drops"}, "trial_handlers.py": {"_try_drop", "define_trial_server"}}, users
+                     "session_manager.py": {"split_key_drops", "certain_key_drop_refusals"}, "trial_handlers.py": {"_try_drop", "define_trial_server"}}, users
 
 
 @pytest.mark.parametrize("text", [
