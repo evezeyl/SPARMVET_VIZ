@@ -37,6 +37,7 @@ from app.modules.audit_log_use import record_restored
 from utils.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.orchestrator_helpers import accordion_values
+from app.modules.session_register import SessionsFolderAway
 from app.modules.session_manager import (
     zip_too_large_words,
     SessionDeleteError,
@@ -64,7 +65,7 @@ from app.shared.plan_composer import PlanComposerBug
 # PROVISIONAL words: the sentences of a session export that is not made (the changed-elsewhere one is `NOT_EXPORTED_WORDS`)
 NO_SESSION_STORE_WORDS = "The session was not exported: this app has no session store."
 NO_ACTIVE_SESSION_WORDS = "No active session yet — assemble data first. No session was exported."
-SESSION_GONE_WORDS = ("The session was not exported: it is no longer on this computer (it was deleted, perhaps in another tab or another copy of the app). "
+SESSION_GONE_WORDS = ("The session was not exported: it is no longer on the computer that runs the app (it was deleted, perhaps in another tab or another copy of the app). "
                       "Nothing was written, and the session was not made again.")
 EXPORT_FAILED_WORDS = "Session export failed, so no zip of the session was made"      # the reason follows
 
@@ -581,6 +582,10 @@ def define_session_server(input, output, session, *,
             return
         try:
             _zip = session_manager.export_session_zip(sk)
+        except SessionsFolderAway as e:
+            _notify(f"❌ The session was not exported. {e}", type="error", duration=None)
+            yield blocked_export_zip(f"The session was not exported. {e}")
+            return
         except SessionGone:
             _notify("❌ " + SESSION_GONE_WORDS, type="error", duration=None)
             yield blocked_export_zip(SESSION_GONE_WORDS)

@@ -31,6 +31,7 @@ from app.modules import audit_log as L
 from app.modules.audit_add import stamp_added
 from app.modules.audit_log_use import record_added
 from app.modules.session_manager import make_audit_step
+from app.tests.live_session import live_session
 
 
 def _node(place="T1:ResFinder", node_id="d1"):
@@ -227,7 +228,7 @@ def _in_a_thread(fn):
 
 @pytest.mark.skipif(L.fcntl is None, reason="no file lock on this system")
 def test_a_program_that_never_lets_go_of_the_log_does_not_keep_the_app_waiting(tmp_path, monkeypatch):
-    state = {"session_id": "s_20261201T090000_abcdef"}
+    state = {"session_id": live_session(tmp_path, "s_20261201T090000_abcdef")}
 
     def step():
         return record_added(tmp_path, state, "recipe", [_node()], what_words=lambda n: "identity < 90", place_words="Table", initials="AB")

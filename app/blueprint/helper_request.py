@@ -148,9 +148,9 @@ def offer_data(session: Any, request: DataRequest, *, sent: Sequence[DataConsent
 
 # -- no folder of this computer in what is sent ----------------------------------------------------------------------------------------------------------------
 
-OTHER_FOLDER = "(a folder of this computer)"
+OTHER_FOLDER = "(a folder of the computer that runs the app)"
 RECIPE_FOLDER_WORDS = "the recipe folder"
-NOT_SENT_WORDS = "(not sent: it names a folder of this computer; the person sees it on the screen)"
+NOT_SENT_WORDS = "(not sent: it names a folder of the computer that runs the app; the person sees it on the screen)"
 
 # A full path, whatever folder it is in (`/a/b`, `path:/a/b`, `~/a`, `C:\a`, `\\server\share`, `file:/a`), or a relative path that goes up to a named
 # folder (`../../name/x`). One sign before the slash (a letter, a bracket) means a division or a relative path, not a full one. A folder name may have

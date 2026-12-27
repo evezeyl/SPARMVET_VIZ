@@ -23,6 +23,7 @@ from app.tests.test_audit_log_first import SESSION
 from app.tests.test_export_audited_tables import step, world_of
 from app.modules.id_check_run import IdCheckRun
 from app.tests.test_export_download_path import _change_the_data_during_the_first_build, _download_function, _run
+from app.tests.live_session import live_session
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -184,6 +185,7 @@ def test_the_texts_the_app_wrote_in_an_older_record_are_cleaned_in_the_views_and
     audit_log.jsonl is the log as stored (each record is hashed in a chain)."""
     old = f"{Path.home()}/lab/x.tsv"
     log_folder = tmp_path / "old"
+    live_session(log_folder, SESSION)
     record_added(log_folder, {"session_id": SESSION}, "tiny", [step("T1:T")], what_words=lambda n: "a condition", place_words="T", initials="AB")
     record_not_done(log_folder, {"session_id": SESSION}, "tiny", [step("T1:T")], place_words=lambda n: "T", initials="AB", not_done=NOT_ADDED, why=f"cannot open {old}", shown=str)
     stored = AuditLog(next(log_folder.rglob("*.audit_log.jsonl")))

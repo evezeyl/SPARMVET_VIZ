@@ -99,7 +99,7 @@ from app.shared.plan_composer import PlanComposerBug, compose_plan_book, plan_bo
 from app.modules import place_path
 from app.modules import incomplete_removal, place_samples, step_counts
 from app.modules.audit_log import SEED_STEP
-from app.modules.audit_log_use import entity_id_columns, record_added, record_removed, record_not_done
+from app.modules.audit_log_use import entity_id_columns, folder_away_of, record_added, record_removed, record_not_done
 from app.modules.audit_log import NOT_ADDED, NOT_REMOVED
 from app.modules.log_wait import LogWait
 from utils.timestamps import now_iso
@@ -1433,6 +1433,11 @@ def define_server(input, output, session, *,
                 now = None
             if now != drawn_for:
                 _notify("The recipe or the session changed, so the seed of the plot was not changed.", type="warning", duration=8)      # PROVISIONAL words
+                return
+            away = folder_away_of(bootloader.get_location("user_data"), home_state.get()) if bootloader is not None else None
+            if away:      # item 577: the app waits for the folder and asks; the seed is not changed
+                _notify(away, type="warning", duration=10)
+                log_wait.ask(away, lambda: _pin_seed(p_id, subtab, seed, drawn_for))
                 return
             if _refuses_changed():      # item 665: before the line of the log is written
                 return

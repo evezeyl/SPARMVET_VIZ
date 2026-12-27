@@ -29,6 +29,7 @@ from app.modules.data_import_check import Candidate, apply_import, check_candida
 from app.modules.session_data import session_files_of_register
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
+from app.tests.live_session import live_session
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 
 RECIPE = "w"
@@ -335,7 +336,7 @@ def test_m1_then_m2_then_m1_again_is_a_change_back_rebuilt_remeasured_and_record
     result, _ = _reapply(world, tmp_path, first.nodes, version="m1")
     (outcome,) = result.outcomes
     assert outcome.state == mu.APPLIED_STATE and outcome.rows == (4, 2), "re-applied and re-measured on the metadata of m1 again"
-    state = {"session_id": reg["session_id"], "data_analysis_recipe_sha256": "r", "data_batch_hash": "d"}
+    state = {"session_id": live_session(tmp_path, reg["session_id"]), "data_analysis_recipe_sha256": "r", "data_batch_hash": "d"}
     assert audit_log_use.record_metadata_change(tmp_path, state, RECIPE, change) is None
     assert "metadata_changed" in [r["event"] for r in audit_log_use.log_of(tmp_path, state, RECIPE).read()]
 

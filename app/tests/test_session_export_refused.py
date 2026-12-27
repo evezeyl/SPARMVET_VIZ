@@ -20,7 +20,7 @@ from shiny import reactive, render, ui
 
 from app.handlers import session_handlers
 from app.modules import session_register as sr
-from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, REPLACED_WORDS
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, REPLACED_NOT_EXPORTED_WORDS
 from app.modules.session_manager import SessionManager
 from app.tests.test_import_switch import LiveInput
 
@@ -28,6 +28,12 @@ from app.tests.test_import_switch import LiveInput
 class _Manager:
     def __init__(self, changed: bool = False, failure: Exception | None = None, replaced: bool = False):
         self.changed, self.failure, self.replaced = changed, failure, replaced
+
+    def folder_away(self):
+        return None
+
+    def deleted(self, sid):
+        return False
 
     def changed_elsewhere(self, sid):
         return self.changed
@@ -73,7 +79,7 @@ def _refusal_text(data: bytes) -> str:
     (None, "s1", "no session store"),
     (_Manager(), "", "No session was exported"),
     (_Manager(changed=True), "s1", NOT_EXPORTED_WORDS),
-    (_Manager(changed=True, replaced=True), "s1", REPLACED_WORDS),
+    (_Manager(changed=True, replaced=True), "s1", REPLACED_NOT_EXPORTED_WORDS),
     (_Manager(failure=OSError(28, "No space left on device", "/home/somebody/private/s1.tsv")), "s1", "the disk is full"),
 ], ids=["no_store", "no_session", "changed_elsewhere", "replaced_by_own_import", "write_fails"])
 def test_a_session_export_that_is_not_made_hands_over_a_zip_that_says_why(monkeypatch, manager, session_id, words):
@@ -85,7 +91,8 @@ def test_a_session_export_that_is_not_made_hands_over_a_zip_that_says_why(monkey
     assert not any("copy of this session export" in line for line in said)
     if manager is not None:
         assert said, "the page says nothing"
-    if words == REPLACED_WORDS:
+    assert "nothing was saved" not in text, "an export saves nothing: the file says that no export was made"
+    if words == REPLACED_NOT_EXPORTED_WORDS:
         assert NOT_EXPORTED_WORDS not in text and not any(NOT_EXPORTED_WORDS in line for line in said)
 
 
@@ -101,6 +108,19 @@ def test_exporting_a_session_deleted_somewhere_else_does_not_bring_it_back(monke
     assert not (manager.root / sid).exists(), "the deleted session's folder was made again"
     assert any("deleted" in line for line in said)
     assert not any("copy of this session export" in line for line in said)
+
+
+def test_exporting_with_the_sessions_folder_away_does_not_say_the_session_was_deleted(monkeypatch, tmp_path):
+    manager = SessionManager(tmp_path)
+    register = sr.new_register("a_recipe", "0" * 64, {})
+    sid = register["session_id"]
+    manager.loaded(sr.write_register(manager.root / sid, register))
+    manager.root.rename(tmp_path / "drive_taken_away")
+    said: list = []
+    text = _refusal_text(_download(monkeypatch, manager, sid, said, app_folder=tmp_path / "exports"))
+    assert "folder of the sessions cannot be reached" in text and "deleted" not in text
+    assert any("folder of the sessions cannot be reached" in line for line in said) and not any("deleted" in line for line in said)
+    assert not manager.root.exists(), "the sessions folder was made again"
 
 
 def test_a_write_of_a_record_that_is_gone_makes_no_folder(tmp_path):
