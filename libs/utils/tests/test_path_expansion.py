@@ -3,9 +3,9 @@ from utils.path_expansion import expand_deployment_paths, expand_path
 
 
 def test_home_and_variable_are_expanded(monkeypatch):
-    monkeypatch.setenv("HOME", "/home/anna")
+    monkeypatch.setenv("HOME", "/home/jane")
     monkeypatch.setenv("PROJECT", "amr")
-    assert expand_path("~/data/${PROJECT}/in") == ("/home/anna/data/amr/in", [])
+    assert expand_path("~/data/${PROJECT}/in") == ("/home/jane/data/amr/in", [])
     assert expand_path("$PROJECT/x") == ("amr/x", [])
 
 
@@ -20,11 +20,11 @@ def test_plain_path_is_unchanged():
 
 
 def test_deployment_dict_is_expanded_in_place(monkeypatch):
-    monkeypatch.setenv("HOME", "/home/anna")
+    monkeypatch.setenv("HOME", "/home/jane")
     cfg = {"project_root": "~/p", "locations": {"cache": "${HOME}/c", "gallery": "gallery/"},
            "default_app_features": "~keep~"}
     assert expand_deployment_paths(cfg, "dep.yaml") == []
-    assert cfg["project_root"] == "/home/anna/p" and cfg["locations"]["cache"] == "/home/anna/c"
+    assert cfg["project_root"] == "/home/jane/p" and cfg["locations"]["cache"] == "/home/jane/c"
     assert cfg["default_app_features"] == "~keep~"  # not a path key
 
 

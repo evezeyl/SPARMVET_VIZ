@@ -49,10 +49,10 @@ def test_a_relative_path_of_a_variable_is_relative_to_the_folder_the_app_runs_fr
 
 
 def test_home_and_a_variable_in_the_value_are_expanded_and_an_unset_one_is_named(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", "/home/anna")
+    monkeypatch.setenv("HOME", "/home/jane")
     monkeypatch.delenv("NOPE_VAR", raising=False)
     applied = lo.apply_to_locations(FILE_LOCATIONS, SETTINGS, {"SPARMVET_USER_DATA": "~/sparmvet"}, base=tmp_path)
-    assert applied.locations["user_data"] == "/home/anna/sparmvet"
+    assert applied.locations["user_data"] == "/home/jane/sparmvet"
     with pytest.raises(lo.LocationOverrideError, match="NOPE_VAR"):
         lo.apply_to_locations(FILE_LOCATIONS, SETTINGS, {"SPARMVET_USER_DATA": "/data/${NOPE_VAR}/x"}, base=tmp_path)
 
