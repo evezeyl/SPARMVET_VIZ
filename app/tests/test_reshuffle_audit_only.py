@@ -97,6 +97,7 @@ def pinned_after_click(tmp_path, monkeypatch, mode, session):
     manager = mock.MagicMock()
     manager.changed_elsewhere.return_value = False      # nobody else wrote the session (item 665)
     manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     manager.not_loaded.return_value = (0, 0)
     h = home(tmp_path, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table", session=session), session_id=session, session_manager=manager)
     with reactive.isolate():

@@ -54,8 +54,11 @@ def _dialog(words: str, kept: str, title: str, *extra):
 
 
 def refusal_words(session_manager, session_id: str, words: str) -> str:
-    """The sentence about a session that is not what this page holds: its deletion, else the user's own import when that is what changed it, else `words`. The dialog and the file of a
+    """The sentence about a session that is not what this page holds: its folder that cannot be reached, its deletion, else the user's own import when that is what changed it, else `words`. The dialog and the file of a
     refused export both ask here."""
+    away = session_manager.folder_away()
+    if away:
+        return away
     if session_manager.deleted(session_id):
         return DELETED_WORDS
     if session_manager.replaced_by_own_import(session_id):
@@ -64,11 +67,12 @@ def refusal_words(session_manager, session_id: str, words: str) -> str:
 
 
 def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WORDS, *, writing: bool = True) -> bool:
-    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) it was deleted or holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
+    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) its folder cannot be reached, it was deleted or holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
     if session_manager is None or not session_id:
         return False
-    if writing and session_manager.deleted(session_id):      # an export writes nothing of the session: the session zip says it is gone, the bundle builds its own (D-1321)
-        ui.modal_show(dialogs.modal(ui.p(refusal_words(session_manager, session_id, words), class_="spv-changed-elsewhere"), title="Session deleted",
+    away = session_manager.folder_away() if writing else None
+    if away or (writing and session_manager.deleted(session_id)):      # an export writes nothing of the session: the session zip says it is gone, the bundle builds its own (D-1321)
+        ui.modal_show(dialogs.modal(ui.p(refusal_words(session_manager, session_id, words), class_="spv-changed-elsewhere"), title="Folder not reached" if away else "Session deleted",
                                     footer=ui.modal_button("Close"), easy_close=False))
         return True
     if session_manager.changed_elsewhere(session_id):

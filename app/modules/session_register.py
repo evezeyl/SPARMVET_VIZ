@@ -23,6 +23,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import time
 import uuid
 from contextlib import contextmanager
@@ -31,6 +32,8 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
 from app.modules import app_versions as av
+from app.shared.write_failure import reason_words
+from utils.error_notice import notice
 from utils.table_keys import batch_hash_of
 from utils.timestamps import now_iso, sort_key
 from utils.id_completion import METADATA_ID
@@ -604,12 +607,30 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     return data
 
 
+class SessionsFolderAway(Exception):
+    """The sessions folder itself cannot be reached (a drive or network folder away): nothing is written. Its text is the line for the user."""
+
+
+def folder_away_words(sessions_root: Path) -> str | None:
+    """The line for the user when the sessions folder itself cannot be reached, else None. The app makes that folder when it starts, so a folder that is not there is away, and
+    says nothing about the sessions in it (PROVISIONAL words)."""
+    root = Path(sessions_root)
+    try:
+        if stat.S_ISDIR(root.stat().st_mode):
+            return None
+        error: OSError = NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(root))
+    except OSError as exc:
+        error = exc
+    reason, remedy = reason_words(error)
+    return notice(f"The sessions folder cannot be reached ({root}): {reason}. Nothing was saved or written", remedy)
+
+
 def is_deleted(sessions_root: Path, session_id: str) -> bool:
-    """True when the session has no record: it was deleted (another tab, another copy of the app, or by hand), and nothing of it is written again (D-0683, D-0982). False when
+    """True when the sessions folder is there and the session has no record: it was deleted (another tab, another copy of the app, or by hand), and nothing of it is written again (D-0683, D-0982). False when
     the record cannot be looked at (no right to the folder): that is not a deletion, and the write that follows says what is wrong. False too for a name that is not one folder
     name: the writer refuses the name itself."""
     name = str(session_id)
-    if name in ("", ".", "..") or Path(name).name != name:
+    if name in ("", ".", "..") or Path(name).name != name or folder_away_words(sessions_root):
         return False
     try:
         register_path(Path(sessions_root) / str(session_id)).stat()

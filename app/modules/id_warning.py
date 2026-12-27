@@ -22,7 +22,7 @@ from typing import List, Optional
 
 import yaml
 
-from app.modules.session_manager import deleted_in
+from app.modules.session_manager import away_in, deleted_in
 from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
 from app.modules.id_check_run import IdCheckRun, id_log_folder
 from utils import value_variants as vv
@@ -141,6 +141,9 @@ def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, dat
 
 def mark_read(user_data: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, content: str = "") -> LogOutcome:
     """The click "I have read this": one entry of kind `read` in the log. It never blocks anything; when the folder cannot be written, or the session was deleted, the outcome says so."""
+    away = away_in(user_data)
+    if away:
+        return LogOutcome(False, False, None, "", away)
     if deleted_in(user_data, session_id):      # D-0982: the log of the ids goes with its session and is not made again
         return LogOutcome(False, False, None, "", "the session was deleted")
     return record_read(id_log_folder(user_data), session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when, content)

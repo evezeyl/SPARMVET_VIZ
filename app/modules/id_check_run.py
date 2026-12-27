@@ -21,7 +21,7 @@ from typing import Any, Callable, Optional
 
 import yaml
 
-from app.modules.session_manager import deleted_in
+from app.modules.session_manager import away_in, deleted_in
 from app.modules.app_root import app_folder
 from utils.entity_words import EntityWords, entity_words
 from utils.id_completion import IdReport, report_lines
@@ -83,6 +83,9 @@ def write_id_log(run: IdCheckRun, recipe_id: str, recipe_sha256: str, data_batch
     is not one, is returned in the outcome), so the opening cannot be stopped from here. A run with no report (no table takes part, or the checks failed) writes nothing and is returned as it is."""
     if run.report is None:
         return run
+    away = away_in(user_data)
+    if away:
+        return replace(run, outcome=LogOutcome(False, False, None, run.text or "", away))
     if deleted_in(user_data, session_id):      # D-0982: the log of the ids goes with its session and is not made again
         return replace(run, outcome=LogOutcome(False, False, None, run.text or "", "the session was deleted"))
     entry = build_entry(run.report, recipe_id, recipe_sha256, data_batch_hash, when=when, session_id=session_id)

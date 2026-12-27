@@ -29,6 +29,9 @@ class _Manager:
     def __init__(self, changed: bool = False, failure: Exception | None = None, replaced: bool = False):
         self.changed, self.failure, self.replaced = changed, failure, replaced
 
+    def folder_away(self):
+        return None
+
     def deleted(self, sid):
         return False
 
@@ -105,6 +108,19 @@ def test_exporting_a_session_deleted_somewhere_else_does_not_bring_it_back(monke
     assert not (manager.root / sid).exists(), "the deleted session's folder was made again"
     assert any("deleted" in line for line in said)
     assert not any("copy of this session export" in line for line in said)
+
+
+def test_exporting_with_the_sessions_folder_away_does_not_say_the_session_was_deleted(monkeypatch, tmp_path):
+    manager = SessionManager(tmp_path)
+    register = sr.new_register("a_recipe", "0" * 64, {})
+    sid = register["session_id"]
+    manager.loaded(sr.write_register(manager.root / sid, register))
+    manager.root.rename(tmp_path / "drive_taken_away")
+    said: list = []
+    text = _refusal_text(_download(monkeypatch, manager, sid, said, app_folder=tmp_path / "exports"))
+    assert "cannot be reached" in text and "deleted" not in text
+    assert any("cannot be reached" in line for line in said) and not any("deleted" in line for line in said)
+    assert not manager.root.exists(), "the sessions folder was made again"
 
 
 def test_a_write_of_a_record_that_is_gone_makes_no_folder(tmp_path):

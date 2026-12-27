@@ -37,6 +37,7 @@ from app.modules.audit_log_use import record_restored
 from utils.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.orchestrator_helpers import accordion_values
+from app.modules.session_register import SessionsFolderAway
 from app.modules.session_manager import (
     zip_too_large_words,
     SessionDeleteError,
@@ -580,6 +581,10 @@ def define_session_server(input, output, session, *,
             return
         try:
             _zip = session_manager.export_session_zip(sk)
+        except SessionsFolderAway as e:
+            _notify(f"❌ The session was not exported. {e}", type="error", duration=None)
+            yield blocked_export_zip(f"The session was not exported. {bundle_text(bootloader)(str(e))}")      # the file may be handed on: no folder of this computer
+            return
         except SessionGone:
             _notify("❌ " + SESSION_GONE_WORDS, type="error", duration=None)
             yield blocked_export_zip(SESSION_GONE_WORDS)

@@ -21,7 +21,8 @@ from app.shared.machine_text import bundle_text
 from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
-from app.modules.session_manager import deleted_in
+from app.modules.session_manager import away_in, deleted_in
+from app.modules.session_register import SessionsFolderAway
 from app.modules.changed_elsewhere import DELETED_WORDS
 from app.modules.export_fault import reader_reason
 from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
@@ -65,10 +66,13 @@ class SessionDeleted(Exception):
 
 def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "", wait: Optional[float] = None) -> Optional[L.AuditLog]:
     """The log of the session the view is on (`state["session_id"]`), opened with its first record when it is new; None when the view has no session yet. Raises `SessionDeleted`,
-    writing nothing, when the session was deleted: every record of the app comes through here."""
+    writing nothing, when the session was deleted, and `SessionsFolderAway` when the sessions folder cannot be reached: every record of the app comes through here."""
     session_id = str((state or {}).get("session_id") or "")
     if not session_id:
         return None
+    away = away_in(user_data)
+    if away:
+        raise SessionsFolderAway(away)
     if deleted_in(user_data, session_id):
         raise SessionDeleted(DELETED_WORDS)
     log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
@@ -87,7 +91,7 @@ def warning_of(log_or_none: Optional[L.AuditLog]) -> str:
 def _guarded(fn: Callable[[], Optional[str]]) -> Optional[str]:
     try:
         return fn()
-    except SessionDeleted as error:
+    except (SessionDeleted, SessionsFolderAway) as error:
         return str(error)
     except Exception as error:         # AuditLogError, OSError: told, never raised into the caller
         return _plain(error)
@@ -104,6 +108,8 @@ def _write_now(user_data, state: Mapping[str, Any], recipe_id: str, records: Cal
         return LogResult(True, L.size_line(log.size(), length) or None)
     except SessionDeleted as error:
         return LogResult(False, str(error), True)      # trying again cannot work
+    except SessionsFolderAway as error:
+        return LogResult(False, str(error))      # the folder may come back: the caller waits and offers to try again
     except L.AuditLogDamaged as error:
         return LogResult(False, f"{DAMAGED_WORDS} ({error})", True)
     except Exception as error:         # AuditLogError, OSError: the caller waits and tells; nothing was added to the log

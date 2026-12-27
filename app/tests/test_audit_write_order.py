@@ -128,6 +128,7 @@ def _bin(tmp_path, monkeypatch, *, stale=False, answer=None):
     manager.changed_elsewhere.return_value = stale
     manager.not_loaded.return_value = (0, 0)
     manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     bootloader = mock.MagicMock()
     bootloader.get_location.return_value = tmp_path / "user"
     clicks = B.Clicks()
@@ -159,6 +160,7 @@ def _pin(tmp_path, monkeypatch, *, stale=False, answer=None):
     manager.changed_elsewhere.return_value = stale
     manager.not_loaded.return_value = (0, 0)
     manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     lines = []
     monkeypatch.setattr(home_theater, "record_added", lambda *a, **k: lines.append("added") or mock.Mock(written=True, message=None))
     monkeypatch.setattr(home_theater, "record_not_done", lambda *a, **k: lines.append(k["not_done"]) or mock.Mock(written=True, message=None))

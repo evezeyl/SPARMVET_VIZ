@@ -1,7 +1,7 @@
 """A session that was deleted is not written again: its audit log and its log of the ids go with it (D-0683, D-0982).
 
 A page that still shows the session (a second tab, or the same page) can ask for a record after the deletion: no file and no folder of it is made again, and the page says in
-plain words that the session was deleted.
+plain words that the session was deleted. A sessions folder that cannot be reached (a drive away) is not a deletion: nothing is written, and the page says the folder cannot be reached.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_deleted_session_logs.py -q
 
@@ -105,3 +105,41 @@ def test_a_sessions_folder_that_cannot_be_looked_into_is_not_called_deleted(tmp_
 
     monkeypatch.setattr(sr.Path, "stat", no_right)
     assert not sr.is_deleted(manager.root, sid)
+
+
+def _take_the_folder_away(manager, how: str):
+    manager.root.rename(manager.root.parent / "taken_away")
+    if how == "a_file_in_its_place":
+        manager.root.write_text("", encoding="utf-8")
+
+
+@pytest.mark.parametrize("how", ["gone", "a_file_in_its_place"])
+@pytest.mark.parametrize("writer", sorted(WRITERS))
+def test_a_record_with_the_sessions_folder_away_is_not_written_and_not_called_deleted(tmp_path, writer, how):
+    manager, sid = _session(tmp_path)
+    _take_the_folder_away(manager, how)
+    said = WRITERS[writer](tmp_path, sid)
+    assert not [p for p in tmp_path.rglob("*log*") if p.is_file()], "a log was written"
+    assert manager.root.exists() == (how == "a_file_in_its_place"), "the sessions folder was made again"
+    words = said.message if isinstance(said, U.LogResult) else said
+    assert "cannot be reached" in words and "deleted" not in words
+    if isinstance(said, U.LogResult):
+        assert not said.written and not said.damaged, "the folder may come back: trying again can work"
+
+
+def test_the_checks_of_the_ids_and_the_page_say_the_folder_cannot_be_reached(tmp_path, monkeypatch):
+    shown = []
+    monkeypatch.setattr(ui, "modal_show", lambda modal, *a, **k: shown.append(str(modal)))
+    manager, sid = _session(tmp_path)
+    _take_the_folder_away(manager, "gone")
+    assert not sr.is_deleted(manager.root, sid)
+    run = IdCheckRun(IdReport(has_metadata=False, union_count=0, tables=(), completed=True), (), None, text="the text")
+    for outcome in (write_id_log(run, "a_recipe", "0" * 64, "1" * 64, tmp_path, sid).outcome, mark_read(tmp_path, sid, "a_recipe", "0" * 64, "1" * 64)):
+        assert not outcome.written and "cannot be reached" in outcome.problem
+    assert not [p for p in tmp_path.rglob("*log*") if p.is_file()]
+    assert refuse_if_changed(manager, sid)
+    assert "cannot be reached" in shown[-1] and "deleted" not in shown[-1]
+    assert "cannot be reached" in refusal_words(manager, sid, "other")
+    with pytest.raises(sr.SessionsFolderAway):
+        manager.export_session_zip(sid)
+    assert not manager.root.exists()
