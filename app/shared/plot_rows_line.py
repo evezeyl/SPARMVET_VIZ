@@ -1,7 +1,7 @@
 """The line under a figure: how many rows of its table are not drawn, and why (PLOT-ROWS-NOT-DRAWN, slice S2).
 
 # @deps
-# provides: function:no_line_words, constant:ADDED_TO_COMPLETE, function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
+# provides: function:no_line_words, function:show_rows_words, constant:ADDED_TO_COMPLETE, function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
 # consumed_by: app/handlers/export_handlers.py, app/modules/audit_try.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1886, D-1965)
@@ -30,6 +30,11 @@ NOT_COUNTED = "The app could not count the rows that are not drawn in this plot.
 _NAMES_SHOWN = 5
 _NO_COLOUR_GIVEN = "and the recipe gives missing values no colour"
 ADDED_TO_COMPLETE = "a line was added there to complete the ids"
+
+
+def show_rows_words(one: bool) -> str:
+    """The words of the button that shows the rows of a line, in HOME and in BLUEPRINT; `one`: the line names one row. PROVISIONAL words."""
+    return "Show this row" if one else "Show these rows"
 
 
 def no_line_words(number: int, table: str) -> str:

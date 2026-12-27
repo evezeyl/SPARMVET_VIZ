@@ -28,14 +28,15 @@ from app.modules.prepare_removal import removable_columns
 from app.modules.removal_facts import plot_filtered
 from app.modules.t3_audit_engine import staged_filter_row
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, row_count_note
+from app.shared.plot_rows_line import show_rows_words
 from utils.filter_values import HAS_VALUE
 
 logger = logging.getLogger(__name__)
 
 SHOW_ROWS_IN_EXPLORATION = False      # the one switch for the mode: question 150.1 is open; today Audit mode only
 CLICK = "show_rows_click"
-BUTTON = "Show these rows"
-BUTTON_ONE = "Show this row"
+BUTTON = show_rows_words(False)
+BUTTON_ONE = show_rows_words(True)
 BACK = "Show the whole table"
 CANNOT = "These rows cannot be shown: the table of the figure does not give the same number of rows as the figure was drawn from."
 

@@ -13,9 +13,11 @@ import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import polars as pl
 import pytest
 
-from app.blueprint.preview_service import HEAD_ROWS, Drawn, PreviewService
+from app.blueprint import words
+from app.blueprint.preview_service import HEAD_ROWS, Drawn, NotDrawn, PreviewService
 from app.blueprint.screen import plot_note_ui, shown_rows_ui
 from app.modules.app_root import FOLDERS
 from app.modules.orchestrator import DataOrchestrator
@@ -181,3 +183,10 @@ def test_the_note_has_the_line_and_the_button_and_the_rows_have_their_table(tmp_
     assert drawn.not_drawn[0].text.split(":")[0] in note and "Show these rows" in note and "pick(0)" in note
     rows = str(shown_rows_ui(drawn.not_drawn[0]))
     assert "All 4 rows" in rows and "<table" in rows and "s9" in rows
+
+
+def test_a_line_of_one_row_says_this_row_as_home_does():
+    one, two = NotDrawn("1 row is not drawn: x.", 1, pl.DataFrame({"a": [1]})), NotDrawn("2 rows are not drawn: x.", 2, pl.DataFrame({"a": [1, 2]}))
+    note = str(plot_note_ui(Drawn("p", None, not_drawn=(one, two)), show=lambda i: f"pick({i})"))
+    assert note.count("Show this row<") == 1 and note.count("Show these rows<") == 1
+    assert words.close_rows(True) == "Close this row" and words.close_rows(False) == "Close these rows"

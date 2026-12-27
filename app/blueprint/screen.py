@@ -40,6 +40,7 @@ from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.shared import column_note_view
+from app.shared.plot_rows_line import show_rows_words
 from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
@@ -175,7 +176,7 @@ def blueprint_ui(helper=None):
 def plot_note_ui(drawn: Drawn, *after, show=None):
     """What stands under the drawn plot: the sentences about the figure, the rows it does not draw, then what the drawing warns about, then `after`.
     `show(i)`: the click script of "Show these rows" of the i-th of `drawn.not_drawn`."""
-    missing = [ui.div(line.text, ui.tags.button(words.SHOW_ROWS, type="button", class_="spv-bp-btn", onclick=show(i)) if show and line.head is not None else "",
+    missing = [ui.div(line.text, ui.tags.button(show_rows_words(line.total == 1), type="button", class_="spv-bp-btn", onclick=show(i)) if show and line.head is not None else "",
                       class_="spv-bp-note", **{"data-part": "rows not drawn"}) for i, line in enumerate(drawn.not_drawn)]
     return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.lines), *missing, *(ui.div(text, class_="spv-bp-note") for text in drawn.warnings), *after)
 
@@ -1180,7 +1181,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         now, asked, drawn = rev.get(), rows_open.get(), drawn_plot()
         if asked is None or not isinstance(drawn, Drawn) or tuple(asked[:2]) != (now, drawn.plot_id):
             return ui.div()
-        return shown_rows_ui(drawn.not_drawn[asked[2]], ui.input_action_button("rows_close", words.CLOSE_ROWS, class_="spv-bp-btn"))
+        return shown_rows_ui(drawn.not_drawn[asked[2]], ui.input_action_button("rows_close", words.close_rows(drawn.not_drawn[asked[2]].total == 1), class_="spv-bp-btn"))
 
     def _name_note(text: str):
         """An advice of information (mark "i", D-1405) on the names a scale is given; never part of what HOME says."""
