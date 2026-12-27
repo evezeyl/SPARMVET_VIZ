@@ -81,12 +81,12 @@ def test_all_keys_of_a_field_are_saved_and_a_field_is_added(forms_page: Page):
     _wait(page)
     part = _part(page, "field:group")
     expect(part).to_be_visible()
-    _box(part, "ui_label").locator("input").fill("Group shown")
+    _box(part, "description").locator("input, textarea").fill("Group shown")
     _box(part, "strip").locator("select").select_option("true")
     _picture(page, "01_field_keys", "#bp-right_view .spv-bp-form[data-part='field:group']")
     _save(page, "field:group")
     _message(page, "Change field group of table T")
-    expect(_box(_part(page, "field:group"), "ui_label").locator("input")).to_have_value("Group shown")
+    expect(_box(_part(page, "field:group"), "description").locator("input, textarea")).to_have_value("Group shown")
     new = _part(page, "new field")
     new.locator("input[type=text]").fill("extra")
     new.locator("select").select_option("Int64")
@@ -145,17 +145,12 @@ def test_a_plot_takes_a_mapping_and_a_layer_with_its_arguments(forms_page: Page)
     expect(_part(page, "layers").locator("[data-layer]")).to_have_count(count)
 
 
-def test_a_join_shows_its_tables_and_takes_a_display_name(forms_page: Page):
+def test_a_join_shows_its_tables_and_has_no_display_names(forms_page: Page):
     page = forms_page
     _node(page, "join:C")
     expect(_part(page, "from")).to_be_visible()
-    labels = _part(page, "labels")
-    _choose(_box(labels, "Column"), "group")
-    _box(labels, "Text shown").locator("input").fill("Group")
     _picture(page, "07_join", "#bp-right_view .spv-bp-form[data-part='from']")
-    labels.locator("button:has-text('Add')").click()
-    _wait(page)
-    expect(_part(page, "labels")).to_contain_text("Remove group")
+    expect(_part(page, "labels")).to_have_count(0)      # a column has one name (commit a0e40279c): a join takes no `labels`
 
 
 def test_the_entity_and_plot_defaults_can_be_made(forms_page: Page):

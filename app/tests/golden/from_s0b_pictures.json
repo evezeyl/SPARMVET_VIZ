@@ -871,7 +871,7 @@
    "width": 960
   },
   "plotnine_scale_size_datetime": {
-   "error": "VisualizationError: Plot 'p', layer 1 (plotnine_geom_point): plotnine refused it (ValueError: object of too small depth for desired array). Fix: check the parameters of this layer "
+   "error": "VisualizationError: Plot 'p', layer 1 (plotnine_geom_point): plotnine refused it (object of too small depth for desired array). Fix: check the parameters of this layer against the "
   },
   "plotnine_scale_size_discrete": {
    "height": 600,
