@@ -207,11 +207,13 @@ def read_file(file: Union[str, Path], table_id: Optional[str] = None, *, test_la
 def column_note(column: ColumnInfo, rows: int) -> str:
     """What the screen says about a column beside its proposed type (why it is text, whether every row is different, whether the name often holds an id, how many are missing).
     A file with no row says nothing about its values. PROVISIONAL words."""
-    missing = f"{column.missing} missing" if column.missing else ""
-    if column.different_where_present:
-        missing += ", so it cannot identify every row (the other values are all different)"
-    return " ".join(x for x in (column.reason, "every row has its own value" if rows and column.all_different else "", "the name often holds an id" if column.often_an_id else "",
-                                missing) if x)
+    parts = [column.reason, "every row has its own value" if rows and column.all_different else "", "the name often holds an id" if column.often_an_id else ""]
+    if not column.different_where_present:
+        return " ".join(x for x in (*parts, f"{column.missing} missing" if column.missing else "") if x)
+    # this note is read as a reason not to choose the column, so each part is a sentence of its own
+    count = "1 value is" if column.missing == 1 else f"{column.missing} values are"
+    parts.append(f"{count} missing, so this column cannot identify every row")
+    return " ".join(f"{x[0].upper()}{x[1:].rstrip('.')}." for x in parts if x)
 
 
 # -- the draft

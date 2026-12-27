@@ -173,6 +173,7 @@ def test_a_column_with_empty_cells_is_not_offered_as_a_key():
     (["a", "b", ""], (), False),
     (["a", "b", "NA"], ("NA",), False),     # one missing-value word of the table
     (["a", "b", "  "], (), True),           # only spaces, in a table that strips
+    (["a", "b", "  "], (), False),          # only spaces, in a table that does not strip
 ])
 def test_one_row_without_a_value_is_enough_to_not_offer_the_column(cells, null_values, strip):
     df = pl.DataFrame({"id": cells})

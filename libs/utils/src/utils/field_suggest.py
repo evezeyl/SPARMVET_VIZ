@@ -148,10 +148,11 @@ def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip:
         column = df[header]
         picked = suggest_type(column, words, strip)
         voting = _voting(column, words, strip)
-        missing = column.len() - voting.len()
-        different = voting.n_unique() == voting.len()      # after the table's strip and missing-value words, as the recipe will read them
-        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), missing, different and not missing, picked.format,
-                                    different and bool(missing) and voting.len() > 0))
+        filled = voting.filter(voting.str.strip_chars() != "")      # a cell of only spaces holds nothing, also in a table that does not strip (as HOME counts an id)
+        missing = column.len() - filled.len()
+        different = filled.n_unique() == filled.len()      # after the table's strip and missing-value words, as the recipe will read them
+        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, filled.len(), missing, different and not missing, picked.format,
+                                    different and bool(missing) and filled.len() > 0))
     return out
 
 

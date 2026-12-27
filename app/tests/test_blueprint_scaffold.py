@@ -90,9 +90,18 @@ def test_the_note_of_a_column_with_an_empty_cell_says_why_it_cannot_be_the_key(t
     (info,) = read_tables([f])
     notes = {c.header: column_note(c, info.rows) for c in info.columns}
     assert "every row has its own value" not in notes["one_empty"]
-    assert "1 missing, so it cannot identify every row (the other values are all different)" in notes["one_empty"]
+    assert notes["one_empty"] == "1 value is missing, so this column cannot identify every row."
     assert notes["full"] == "every row has its own value"
     assert notes["repeats"] == "1 missing"
+
+
+def test_the_note_of_an_id_column_with_empty_cells_is_two_sentences(tmp_path):
+    f = tmp_path / "samples.tsv"
+    f.write_text("sample_id\taccession\tn\na\ta\t1\n\t \t2\nc\t\t3\n", encoding="utf-8")
+    (info,) = read_tables([f])
+    notes = {c.header: column_note(c, info.rows) for c in info.columns}
+    assert notes["sample_id"] == "The name often holds an id. 1 value is missing, so this column cannot identify every row."
+    assert notes["accession"] == "The name often holds an id. 2 values are missing, so this column cannot identify every row."      # one cell holds only a space
 
 def test_every_file_is_read_as_text_with_all_its_rows_and_described_column_by_column(tmp_path):
     f = tmp_path / "samples.tsv"
