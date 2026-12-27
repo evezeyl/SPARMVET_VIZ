@@ -33,6 +33,8 @@ Words on screen are PROVISIONAL.
 - [ ] **MERGE-15** `[sonnet/medium]`: task/merge-15 (path warning, guard reason, dead browser checks, small faults, helper step ticks, identity remedy, alerts and log paths, step texts, rows of a figure, black marks) is being closed; its whole gate runs next, then dev.
 - [ ] **MERGE-16** `[sonnet/medium]`: task/merge-16 (removal button, na_rm words, demo numbers in the browser tests), the session choice wait and what comes after; after merge 15.
 - [ ] **BROWSER-LIST-AFTER-MERGE-14** `[sonnet/low]` (D-1937, D-1938): the whole browser list on dev is due; a failure stops new merges and pushes until corrected.
+- [ ] **LONG-TEXTS-WRAP-655** `[sonnet/high]` (655, D-2069): caption in merge 15, not in dev; title and subtitle not built.
+- [ ] **FIGURE-REMARKS-SHIPPED-TEXTS** `[sonnet/medium]` (533 S4): move the shipped recipes' figure texts to figure_caption and figure_remarks.
 - [ ] **FIGURE-COLOUR-LEGEND-544** `[sonnet/medium]` (544, D-1959): the colours that a caption explains in words get a legend inside the picture (cgMLST bar colours, `scale_fill_identity` without a legend); she sees the figures afterwards.
 - [ ] **BLUEPRINT-ONE-ROW-WORDS** `[haiku/low]`: BLUEPRINT says "Show these rows" for one row.
 - [ ] **TEMPLATE-COMMENTS-REBUILD** `[sonnet/medium]`: a template whose comments cannot be placed is rebuilt at every call (speed).

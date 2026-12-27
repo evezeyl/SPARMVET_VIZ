@@ -924,8 +924,6 @@ Done tasks checked against code and records on 2026-12-24; item text unchanged, 
   - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 91872663e; BLUEPRINT offers the sentence for the guide and does not write it (D-1663).
 - [x] **PLOT-REFUSALS-AND-LIMITS-666** `[sonnet/medium]` (666, 575, 576): a column tied to a look no part can show is refused; a weight in a density, violin or box figure is refused for now; with the fault of limits on a discrete axis. Brief `tmpAI/briefs/refuse_unshown_666.md`, branch task/refuse-unshown.
   - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): c8e09589c, 6afe943e7, a6666ffa7.
-- [x] **LONG-TEXTS-WRAP-655** `[sonnet/medium]` (655): the app breaks a too long title, subtitle or caption into lines, every recipe. Brief `tmpAI/briefs/wrap_long_texts_655.md`.
-  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): long texts of a figure are wrapped; note: the branch task/long-texts itself held speed and link fixes.
 - [x] **FIGSHARE-CORRECT-656** `[opus/high then sonnet]` (656): the figshare figure counts each test once and stays correct after any removal; the proposal comes to her before building. Brief `tmpAI/briefs/figshare_correct_656.md`.
   - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): e4dfdced9, 438d74055.
 - [x] **FIGSHARE-BUILD-671** `[sonnet/medium]` (671 to 674, 682, 683): shares with the number behind them; replicons out of the resistance figures and no replicon figure (check how they are usually shown); only clinical cut-off results, said on the figure; 'not interpretable' stays visible; a guide with limits. Brief `tmpAI/briefs/figshare_build_671.md`.
