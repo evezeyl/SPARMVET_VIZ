@@ -142,12 +142,12 @@ def test_a_session_path_of_the_register_is_never_used_for_the_guide(world):
     assert guide.text == "" and "outside the folder" in guide.problem
 
 
-def test_the_template_kept_in_memory_follows_its_guide(world):
-    assert rc.fresh_template(world.template).guide.data == OLD
+def test_the_template_remembered_follows_its_guide(world):
+    assert rc.import_template(world.template).guide.data == OLD
     world.guide.write_bytes(NEW)
-    assert rc.fresh_template(world.template).guide.data == NEW
+    assert rc.import_template(world.template).guide.data == NEW
     world.guide.unlink()
-    assert rc.fresh_template(world.template).guide is None
+    assert rc.import_template(world.template).guide is None
 
 
 # -- BLUEPRINT -------------------------------------------------------------------------------------------------------------
