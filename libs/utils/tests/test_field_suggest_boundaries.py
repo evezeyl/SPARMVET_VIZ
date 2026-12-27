@@ -166,3 +166,27 @@ def test_a_column_with_empty_cells_is_not_offered_as_a_key():
     df = pl.DataFrame({"id": ["a", "b", None, None], "word": ["a", "b", "NA", "NA"], "other": ["1", "2", "3", "4"]})
     assert [c.all_different for c in fs.suggest_columns(df, null_values=["NA"])] == [False, False, True]
     assert fs.infer_fields(df, null_values=["NA"])[1] == ["other"]
+
+
+@pytest.mark.parametrize("cells,null_values,strip", [
+    (["a", "b", None], (), False),          # one empty cell
+    (["a", "b", ""], (), False),
+    (["a", "b", "NA"], ("NA",), False),     # one missing-value word of the table
+    (["a", "b", "  "], (), True),           # only spaces, in a table that strips
+])
+def test_one_row_without_a_value_is_enough_to_not_offer_the_column(cells, null_values, strip):
+    df = pl.DataFrame({"id": cells})
+    (column,) = fs.suggest_columns(df, null_values=null_values, strip=strip)
+    assert (column.missing, column.all_different, column.different_where_present) == (1, False, True)
+    assert fs.infer_fields(df, null_values=null_values, strip=strip)[1] == []
+
+
+def test_values_that_the_strip_makes_equal_are_not_different():
+    df = pl.DataFrame({"id": ["a", " a"]})
+    assert fs.suggest_columns(df, strip=True)[0].all_different is False
+    assert fs.suggest_columns(df)[0].all_different is True
+
+
+def test_a_column_that_repeats_a_value_or_holds_none_is_not_called_different_where_present():
+    df = pl.DataFrame({"twice": ["a", "a", None], "nothing": [None, None, None], "full": ["1", "2", "3"]}, schema={"twice": pl.String, "nothing": pl.String, "full": pl.String})
+    assert [(c.all_different, c.different_where_present) for c in fs.suggest_columns(df)] == [(False, False), (False, False), (True, False)]
