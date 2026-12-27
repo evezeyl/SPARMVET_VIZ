@@ -149,7 +149,11 @@ def test_start_a_new_session_from_the_list_over_other_data_keeps_no_note(page: P
         page.locator("#data_import_apply").click()
         page.locator("#data_import_confirm_new_session").click(timeout=90_000)
         rows = page.locator(".spv-session-list-row")
-        expect(rows).to_have_count(3, timeout=180_000)
+        # the list comes when the app has finished what the click started: it draws every figure of the new data first, for minutes on a busy machine. As the user: the upload's
+        # result line, then the end of the work, then the list is there (the long bounds only end a test on a page that never finishes)
+        page.wait_for_function("() => (window.__seenNotices || []).some(t => t.includes('file(s) imported'))", timeout=600_000)
+        _wait_shiny(page, 600_000)
+        expect(rows).to_have_count(3)
         expect(rows.filter(has_text=MARKED)).to_have_count(2)
         expect(rows.filter(has_text="with_step")).not_to_contain_text(MARKED)
         said = " ".join(page.evaluate("() => window.__seenNotices"))

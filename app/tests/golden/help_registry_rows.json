@@ -95,7 +95,7 @@
   "Description": "Long table to wide table (Polars DataFrame.pivot; the table is collected first).",
   "Name": "`polars_pivot`",
   "Type": "action",
-  "YAML Example": "- action: polars_pivot\n  'on': [kind]\n  index: [sample_id]\n  values: [value]\n  aggregate_function: first"
+  "YAML Example": "- action: polars_pivot\n  'on': [kind]\n  index: [sample_id]\n  values: [value]\n  aggregate_function: first\n  # on_columns: [a, b]   # optional: only these values of `on` become columns; rows with another value are left out"
  },
  {
   "Category": "filtering",

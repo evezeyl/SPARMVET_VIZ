@@ -131,8 +131,7 @@ def _show_card(page: Page, label: str, button: str) -> None:
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(button))
     expect(item.first).to_be_visible(timeout=10_000)
     if item.first.locator(".accordion-button").get_attribute("aria-expanded") != "true":
-        item.first.locator(".accordion-button").click()
-        _wait_shiny(page)
+        item.first.locator(".accordion-button").click()      # opened by the page alone: no wait for the app, which may still be at the opening of the recipe
     _wait_session_groups_open(page, label)
     expect(page.locator(button)).to_be_visible(timeout=10_000)
 
@@ -202,6 +201,12 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         _notices(page, "2 restore of the session on other data", "was made on other data", 1)
         _free(page, "2 restore of the session on other data")
         _wait_reasons(page, "2 the steps of the view are unchanged by a restore that is refused", [SAVED_REASON])
+        # The refusal is the one error this test asks for. It is read and closed here, and only it: the helpers of step 3 fail on any error notice that stands on the page.
+        errors = page.locator("#shiny-notification-panel .shiny-notification-error")
+        expect(errors).to_have_count(1)
+        expect(errors).to_contain_text("restore_once_empty was made on other data, so it was not restored")
+        errors.locator(".shiny-notification-close").click()
+        expect(errors).to_have_count(0, timeout=10_000)
 
         # 3. A step added after the restore must still be there seconds later: a repeated restore would put the saved steps back
         from app.tests.browser_view import show_the_plots_table

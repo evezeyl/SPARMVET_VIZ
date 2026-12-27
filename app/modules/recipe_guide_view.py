@@ -11,7 +11,7 @@ Every sentence here is PROVISIONAL. No Shiny.
 
 # @deps
 # provides: class:RecipeShown, function:recipe_shown, function:without_machine_paths, constant:AUDIT_TEXT_NOTE, function:guide_view, function:guide_failed, function:readme_lines, function:report_guide_lines, function:page_view, function:status_line, constant:NO_GUIDE_PANEL, constant:READ_GUIDE_LINK, constant:RECIPE_NOT_OPEN
-# consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name), app/shared/guide_page.py (GuideView, read_page: the page shared with BLUEPRINT; NO_GUIDE, WHY_A_GUIDE)
+# consumes: app/modules/recipe_copy.py (guide_for, import_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name), app/shared/guide_page.py (GuideView, read_page: the page shared with BLUEPRINT; NO_GUIDE, WHY_A_GUIDE)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/handlers/export_handlers.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_export.py, app/tests/test_recipe_text_page.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/export_specification.md
 # @end_deps
@@ -78,7 +78,7 @@ def _copy_in_use(orchestrator, recipe_id: str):
     """(run, copy) of the recipe chosen in HOME. Before a session exists (the question about the example data stands, W4b) it is the template, read and nothing opened (run None), so
     that the user can read about the recipe first; after that it is the copy the view runs."""
     run = None if orchestrator.example_offer(recipe_id) else orchestrator.recipe_run(recipe_id)
-    copy = recipe_copy.FlatCopy(run.recipe_id, run.text) if run is not None else recipe_copy.fresh_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id)
+    copy = recipe_copy.FlatCopy(run.recipe_id, run.text) if run is not None else recipe_copy.import_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id)
     return run, copy
 
 
