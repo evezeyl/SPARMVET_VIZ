@@ -163,7 +163,8 @@ def define_session_server(input, output, session, *,
 
     # The click count of every Restore and Delete button the effect below has already acted on. A click count only ever
     # grows, so "the count is above zero" is true for ever after the first click: the effect acts when the count is HIGHER
-    # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0 and starts over.
+    # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0; its next click continues above the
+    # earlier ones (`app/src/www/button_count.js`), so it is higher than the one handled.
     _handled_clicks: dict[tuple[str, str], int] = {}
 
     def _is_new_click(kind: str, session_id: str, clicks) -> bool:
@@ -879,7 +880,7 @@ def define_session_server(input, output, session, *,
         if session_manager is None or orchestrator is None or safe_input is None:
             return
         clicks = int(safe_input(input, template_notice.NEW_SESSION_BUTTON, 0) or 0)
-        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0 and starts over (`_is_new_click`)
+        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0; `button_count.js` keeps its next click higher (`_is_new_click`)
         if clicks <= previous:
             return
         with reactive.isolate():
