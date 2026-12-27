@@ -27,7 +27,7 @@ from app.tests.test_shiny_export_fields_per_session import (
     BTN, _download, _expect_fields, _set,
 )
 from app.tests.test_shiny_export_race import (
-    P, P_SET, Q, Q_SET, _LOST, _assert_bundle_is_one_sessions, _clear_notices, _ready, _shown,
+    P, P_SET, Q, Q_SET, _LOST, _assert_bundle_is_one_sessions, _ready, _shown,
 )
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
 
@@ -99,8 +99,6 @@ def test_a_switch_the_server_needs_longer_than_the_fallback_keeps_the_button_gre
     """The server needs about 7 s for the switch to Q: the button is grey the whole time, no 'may not have been received'
     notice, a press starts nothing; then it opens by the confirmation and the bundle is Q's, with Q's own values."""
     page, downloads = two_sessions
-    # a notice raised while the two sessions were set up stays 15 s and says nothing about this switch
-    _clear_notices(page)
     # a first look 6.5 s after the switch (after the 5 s of the fallback, before the end of the work): sampled in the page
     seen = page.evaluate(_WATCH, {"recipe": Q, "ms": int(SLOW_SECONDS * 1000) - 800})
     assert seen["greyAlways"], f"the button opened while the server was still working: {seen}"
