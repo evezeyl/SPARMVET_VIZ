@@ -15,7 +15,7 @@ Display rules
     they are fixed by the deployment configuration.
 - testing_mode == True   (developer, qa, pipeline-exploration-advanced,
     standalone):
-    Same listing but framed as the *current default* and accompanied by
+    The same listing, under the title "Files in use:", accompanied by
     the data analysis recipe replacement upload (gated by metadata_ingestion_enabled)
     and the multi-file ingestion slot (gated by data_ingestion_enabled).
 
@@ -223,7 +223,7 @@ def define_data_import_server(input, output, session, *,
 
         return ui.div(
             ui.tags.small(
-                "Current default data paths (override below for testing):",
+                "Files in use:",      # PROVISIONAL words
                 class_="text-muted d-block mb-1 px-2 spv-text-meta",
             ),
             files_block,
