@@ -909,3 +909,54 @@ Done tasks checked against code and records on 2026-12-24; item text unchanged, 
 - [x] **FILE-CLEAN-UP-586** `[sonnet/medium]`: (551, 586, 587, 589, 627, 644; brief `cleanup_586_589.md`) the archive folder and the old check reports are deleted with merge 12 (e7b685d86: 407199bec, 61d41e20d). Left: line 64 of CLAUDE.md after the folder is gone from dev (644); finished studies: OLD-STUDIES-CLEAN.
   - The order of item 627 holds.
   - **Closed 2026-12-26:** done with merge 12 (e7b685d86); line 64 of CLAUDE.md is CLAUDE-MD-ARCHIVE-LINE-644.
+
+## Closed 2026-12-27 (merge 14, with merge 13)
+
+- [x] **GREY-CATEGORIES-NAMED-689** `[sonnet/medium]` (689): grey categories are named in the sentence beside the figure. Built on task/palettes (004800b5a), in review. In HOME the sentence stands in Alerts until the figure remarks (533) put a line under the figure.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 8bd181027, 8302f6899; under the figure since d08c7a201.
+- [x] **KEEP-COLOURS-690** `[sonnet/medium]` (690): the audited figure keeps the colours of the original; the legend shows the categories present. In work on task/palettes. Brief `tmpAI/briefs/keep_colours_690.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 3dbf4fe13, 870f550e0.
+- [x] **COORDINATOR-USAGE-691** `[sonnet/medium]` (691): measure where the coordinator's usage goes; no guard patch before. In work (task/usage-check; report `tmpAI/reports/usage_691.md`).
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): d2e1c0b66; measured in tmpAI/reports/usage_691.md.
+- [x] **GUIDE-LAYERS-692** `[sonnet/high]` (692 to 694): a recipe guide in two layers, 'Do not do' right after the question, what was tried in the details. In work on task/guide-layers. Brief `tmpAI/briefs/guide_two_layers_693.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): b463e0f3e, a879640c7.
+- [x] **EXPORT-NO-DATA-GUIDE-696** `[sonnet/medium]` (696): the export for HOME allows leaving the data out only after a complete run with example data, and the guide of such an export says that the data are left out. With BLUEPRINT-COMPLETE-RUN-668 and BLUEPRINT-SESSIONS.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 91872663e; BLUEPRINT offers the sentence for the guide and does not write it (D-1663).
+- [x] **PLOT-REFUSALS-AND-LIMITS-666** `[sonnet/medium]` (666, 575, 576): a column tied to a look no part can show is refused; a weight in a density, violin or box figure is refused for now; with the fault of limits on a discrete axis. Brief `tmpAI/briefs/refuse_unshown_666.md`, branch task/refuse-unshown.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): c8e09589c, 6afe943e7, a6666ffa7.
+- [x] **LONG-TEXTS-WRAP-655** `[sonnet/medium]` (655): the app breaks a too long title, subtitle or caption into lines, every recipe. Brief `tmpAI/briefs/wrap_long_texts_655.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): long texts of a figure are wrapped; note: the branch task/long-texts itself held speed and link fixes.
+- [x] **FIGSHARE-CORRECT-656** `[opus/high then sonnet]` (656): the figshare figure counts each test once and stays correct after any removal; the proposal comes to her before building. Brief `tmpAI/briefs/figshare_correct_656.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): e4dfdced9, 438d74055.
+- [x] **FIGSHARE-BUILD-671** `[sonnet/medium]` (671 to 674, 682, 683): shares with the number behind them; replicons out of the resistance figures and no replicon figure (check how they are usually shown); only clinical cut-off results, said on the figure; 'not interpretable' stays visible; a guide with limits. Brief `tmpAI/briefs/figshare_build_671.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): e4dfdced9, 438d74055; review in tmpAI/reports/review_figshare_671.md.
+- [x] **DRAWING-SIGN-657** `[sonnet/medium]` (657): while a large figure is drawn: a moving sign, a sentence and the time passed (no percentage), checked to keep moving. Brief `tmpAI/briefs/drawing_sign_build_657.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 28675ee89, dd846e680, 997a217bf.
+- [x] **TWO-TABS-665-679** `[sonnet/high]` (665, 679): a second tab never saves over a newer session state (says so, offers the newest, keeps condition and reason); 'Start a new session' also in the Session panel. Brief `tmpAI/briefs/two_tabs_665.md`, branch task/two-tabs.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): cb5168536, 3f83990f8, 509eca813, ca6293062.
+- [x] **BLUEPRINT-COMPLETE-RUN-668** `[opus/high plan]` (668, 669, 670): previews of figures and tables, a test that HOME can read the recipe, a complete run with HOME's code; no export of a recipe that fails in HOME or lacks example data. Brief `tmpAI/briefs/blueprint_complete_run_668.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 91872663e, 99077c9a2.
+- [x] **PALETTES-676** `[sonnet/medium]` (676, 677): BLUEPRINT offers palettes as a list; a fallback is evaluated against good practice. Brief `tmpAI/briefs/palettes_676.md`; question 127.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 004800b5a; fallback evaluation in tmpAI/reports/palettes_676.md.
+- [x] **GUIDE-RELOAD-678** `[sonnet/low]` (678): button 'Read the guide again' in BLUEPRINT (the way of working is provisional until tried). Brief `tmpAI/briefs/guide_reload_678.md`, branch task/guide-reload.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 15862e886 (the way of working: GUIDE-WORK-TRY-1).
+- [x] **TWO-BLUEPRINT-WINDOWS** `[sonnet/medium]`: two BLUEPRINT windows on one recipe (in work, branch task/guide-reload). Protects: one window does not silently overwrite the other. Source: `tmpAI/reports/review_new_session.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 389461a02, 377e54790.
+- [x] **FIXED-WORD-SAMPLE-20-TEXTS** `[sonnet/low]`: the fixed word 'sample' is left in 20 texts of BLUEPRINT, TEST_LAB and the step help (653). Protects: the app does not call the user's entities by a wrong word. Source: `tmpAI/reports/item653_still_to_do_a3782.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): bb8c378e4; watched by app/tests/test_no_fixed_sample_word.py.
+- [x] **MISSING-CLASS-OUTSIDE-AXIS-LIMITS** `[sonnet/medium]`: a value outside the written limits of an axis (in work, branch task/refuse-unshown), and the class 'missing' of the cgMLST figure drawn on the '31+' bar. Protects: a figure never shows a value in a wrong class without a word. Source: `tmpAI/reports/palettes_676.md`.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 6afe943e7, 7860adf3a.
+- [x] **RECIPE-COMMENTS-667** `[sonnet/medium]` (667; brief `tmpAI/briefs/recipe_comments_667.md`): a session keeps the recipe's comments, the comment lines of the files too, and they are visible; a button to them in HOME, and in BLUEPRINT if it can be tied to what is being built; not in GALLERY or TEST_LAB.
+  - 2026-12-26: built on task/recipe-comments, not merged; goes into a later merge after its review.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 220e6ad6e, f55b13f57, 1643467b8; in HOME "?Recipe" shows them; nothing built in BLUEPRINT (the item asks for it only if it can be tied to the draft).
+- [x] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure. Also: removed names never in the picture (650); too long titles and captions are broken into lines (655, see LONG-TEXTS-WRAP-655). The empty-figure sentence in the exported figure and report (680, 681) is built (f0a0b2663, 17ac6e661). Not built. The line under a HOME figure must also carry the warnings of items 689 and 690 (grey groups named; a category that is not in the original figure), which HOME shows only in the Alerts panel today.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 18e5a29f4, 1e7164528, df0fda3e9, d08c7a201, 1cb61d25d; the colour legend is FIGURE-COLOUR-LEGEND-544.
+- [x] **AUDIT-LOG-FIRST-577** `[sonnet/high]` (577, D-1992; brief `audit_log_first_577.md`): no line in the audit log, no step; try again or cancel.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 72def8493, 6d2dd67c9.
+- [x] **LEGEND-NAMES-610** `[sonnet/medium]` (610; brief `legend_names_610.md`): HOME warns only for a near-miss of a name; the full comparison is in BLUEPRINT. A colour list naming a category not in the data: the figure is drawn, a note names it, nothing is refused (675); a colour is tied to a name only with a defined purpose (677), written for recipe makers.
+  - Carried from LEGEND-PAIRING-CHECK-1 (item 684): a wrong capital or a missing level is reported and the pairing shown (D-0278 point 3; a plain list is now refused).
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 46f0f5d08.
+- [x] **COLUMN-EXPLANATIONS-318** `[sonnet/high]`: (601 to 604, 645 to 647, 649; `tmpAI/reports/column_explanations_318.md`, brief `column_explanations_build_646.md`) an optional explanation of a column, written on the step that makes it (645); where a created column was made; the header of the file; the two name keys are removed after their informative texts move into the explanations (646); no exception for old sessions (647); a changed explanation is not recalculated until the export (649).
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 44f37d529, 9ff5dfc9c, 58c8b641f; not built, outside the brief: explanations in audit cards and step bar (tmpAI/reports/column_explanations_646.md).
+- [x] **MAIN-AND-WORKFLOWS-590** `[sonnet/medium]` (590, 591; brief `main_and_workflows_590_591.md`): workflow blocks named by commit, which `main` holds what. Before the next release.
+  - **Closed 2026-12-27:** in dev with merge 14 (7aa5731d5): 368b30bb7, c07a26b3a, 5772ecf95, 05810c562.
