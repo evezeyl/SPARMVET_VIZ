@@ -75,6 +75,12 @@ The count changes as the registry grows (the goal is the same components as plot
 The `ui_schema` only controls IDE discoverability; every registered component, annotated or not, works
 from YAML data analysis recipes.
 
+### Missing values and `na_rm` {#sec-na-rm}
+
+A plot does not draw a row that has no value in a column it needs, or that lies outside the axis limits. The app counts these rows and says so under the figure and in the export report.
+
+`na_rm: true` on a layer does not change the figure. It switches off that sentence for this layer, for missing values and also for rows outside the axis limits. The Methods section of the report then names the layer. Write it only when you are sure that leaving these rows out is right for this plot, and say why.
+
 ### Why `allow_extra_params: True`?
 
 Components do `p + geom_bar(**spec)` — the spec dict passes through directly to plotnine. The `params` dict lists the most common kwargs for the form renderer, but any valid plotnine kwarg can be added directly in the data analysis recipe YAML. Setting `allow_extra_params: True` tells the form renderer to allow this without validation errors.
