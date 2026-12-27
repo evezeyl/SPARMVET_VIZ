@@ -21,11 +21,14 @@ from types import SimpleNamespace
 from shiny import reactive, render, ui
 
 from app.shared.notices import make_notifier
+from app.modules.session_choice import CHOOSE_HEADING, CHOOSE_TEXT
 from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
 
 
 def unusable_heading(other):
     """The heading HOME shows when the data of the open recipe is not usable; `other` is `DataStatus.other` (the problems that are not a file)."""
+    if CHOOSE_TEXT in other:      # nothing is wrong: several sessions hold the data and the user chooses
+        return CHOOSE_HEADING
     if any(o.startswith(TEMPLATE_PROBLEM) for o in other):
         return "This data analysis recipe is not available: the template cannot be read"
     from app.modules.template_notice import CHANGED_WAITING
@@ -152,7 +155,7 @@ def view_data_status(bootloader, orchestrator, recipe_id):
         # W6 (D-0764, D-0968): the pipeline's handoff was refused as a whole; every reason is named and nothing is read at a path in its place (`pipeline_data_handlers`)
         return DataStatus(other=(refused,))
     from app.modules import template_notice as tn
-    from app.modules.recipe_copy import TemplateUnreadable
+    from app.modules.recipe_copy import SeveralSessions, TemplateUnreadable
     # Eve, 2026-12-06: a template that changed since the session took its copy is neither run nor drawn before the user answers the notice ("Keep my copy" / "Start a new session")
     _sessions = getattr(getattr(orchestrator, "copy_opener", None), "session_manager", None)
     changed = None if orchestrator.is_copy_only(recipe_id) else tn.pending(_sessions, orchestrator, recipe_id, lambda path: bootloader.copy_gate(path))      # the gate is asked only when a session exists; no template, no change (D-1252)
@@ -160,6 +163,8 @@ def view_data_status(bootloader, orchestrator, recipe_id):
         return DataStatus(other=(f"{tn.CHANGED_WAITING} 'Keep my copy' (the session goes on with its own copy) or 'Start a new session on the new template'.",))
     try:
         path = orchestrator.run_path(recipe_id)
+    except SeveralSessions:
+        return DataStatus(other=(CHOOSE_TEXT,))
     except TemplateUnreadable as exc:      # no session copy exists yet and the template cannot be read: the template's fault (ADR-107, section 11a)
         return DataStatus(other=(f"{TEMPLATE_PROBLEM} {exc}",))
     except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater

@@ -165,6 +165,12 @@ def row_lines(row: SessionRow) -> list[str]:
     return lines
 
 
+# Eve has not confirmed these words (PROVISIONAL): what HOME says while it waits for the choice, and when a listed session is gone.
+CHOOSE_HEADING = "Choose a session"
+CHOOSE_TEXT = "Several stored sessions hold this data. Continue one in the list, or start a new one. The app does not choose between them."
+GONE_WORDS = "That session is no longer there (it was deleted, perhaps in another window). The list was read again."
+
+
 def several_hold_the_data(session_manager, orchestrator, recipe_id: str) -> bool:
     """True when the files the view holds are the main data of more than one session of the template as it is now and the view is on none of them: the app opens none by itself (D-1058,
     D-1339), so the list is where the user chooses one, or a new one (item 633). Reads registers only."""

@@ -467,6 +467,8 @@ def define_session_server(input, output, session, *,
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
+        if orchestrator is not None:
+            orchestrator.end_choice_wait()      # the stored sessions changed
         _session_list_version.set(_session_list_version.get() + 1)
         if data_refresh_trigger is not None:
             # the sessions list of the open template (`session_list_handlers`) looks again when this moves
@@ -633,6 +635,16 @@ def define_session_server(input, output, session, *,
         with reactive.isolate():
             if session_manager is None or answer.get("recipe") != _open_recipe_id() or not answer.get("session"):
                 _notify("That list was for another template; nothing was restored.", type="warning", duration=8)
+                return
+            if str(answer["session"]) not in {s["session_id"] for s in session_manager.list_all_sessions()}:
+                # another window is not watched: a row can be gone by the time it is clicked. The stored sessions are read again and the list is drawn again
+                _notify(session_choice.GONE_WORDS, type="warning", duration=10)
+                if orchestrator is not None:
+                    orchestrator.end_choice_wait()
+                _session_list_version.set(_session_list_version.get() + 1)
+                for signal in (data_refresh_trigger, recipe_run_version):
+                    if signal is not None:
+                        signal.set(signal.get() + 1)
                 return
             _restore_asking(str(answer["session"]), lambda exc: _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
                             "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10))

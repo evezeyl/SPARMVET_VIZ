@@ -1,0 +1,126 @@
+"""Several stored sessions hold the data: HOME waits for the user's choice (D-1058, D-1339). While it waits nothing is copied or opened, the page says "Choose a session", and each named end
+ends the wait. MUTATIONS each test was seen to fail with: the state not kept; one end not clearing it; the heading of an unusable copy; the click on a row that is gone not asked about.
+"""
+from __future__ import annotations
+
+import pytest
+from shiny import reactive
+
+import app.modules.recipe_copy as rc
+from app.handlers import session_handlers
+from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
+from app.modules import session_choice as sc
+from app.tests.test_new_session_same_data import two  # noqa: F401 - a fixture
+from app.tests.test_session_flat_copy import DEMO, _edit_template, _view
+from utils.table_keys import clear_data_analysis_recipe_cache
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+@pytest.fixture
+def waiting(two, monkeypatch):  # noqa: F811
+    """A view that reads the data two sessions hold and was asked for its recipe once; `asked` counts every making of a copy from then on."""
+    view = _view(two.recipes, two.manager)
+    view.set_recipe_run(DEMO, None)
+    asked: list = []
+    real = rc.import_template
+    monkeypatch.setattr(rc, "import_template", lambda *a, **k: (asked.append(1), real(*a, **k))[1])
+    with pytest.raises(rc.SeveralSessions):
+        view.recipe_file(DEMO)
+    assert asked == [1] and view.awaiting_choice(DEMO)
+    two.view, two.asked = view, asked
+    return two
+
+
+def test_while_it_waits_nothing_is_copied_or_opened(waiting):
+    for ask in (waiting.view.recipe_file, waiting.view.recipe_run, waiting.view.run_path, waiting.view.recipe_file):
+        with pytest.raises(rc.SeveralSessions, match="Several sessions of the template"):
+            ask(DEMO)
+    assert waiting.asked == [1] and waiting.view.held_run(DEMO) is None
+
+
+def _continue(w):
+    w.view.use_session(DEMO, w.a)
+
+
+def _new_session(w):
+    w.view.choose_new_session(DEMO)
+
+
+def _delete(w):
+    w.manager.delete_session(w.b)
+    assert w.view.forget_runs_of([w.b]) == [DEMO], "the caller is told to draw again"
+
+
+def _a_run_is_set(w):      # the Restore of a session, an imported zip
+    w.view.set_recipe_run(DEMO, None)
+
+
+def _other_data(w):
+    w.view.set_session_files(DEMO, None)
+
+
+def _import(w):
+    w.view.end_choice_wait()
+
+
+def _another_recipe(w):
+    w.view.forget_chosen(keep="another")
+
+
+def _changed_template(w):
+    _edit_template(w.recipes / f"{DEMO}.yaml")
+
+
+@pytest.mark.parametrize("end", [_continue, _new_session, _delete, _a_run_is_set, _other_data, _import, _another_recipe, _changed_template])
+def test_each_named_end_ends_the_wait(waiting, end):
+    end(waiting)
+    assert waiting.view.awaiting_choice(DEMO) is None
+
+
+def test_back_on_the_recipe_the_app_asks_again(waiting):
+    waiting.view.forget_chosen(keep="another")
+    waiting.view.forget_chosen(keep=DEMO)
+    with pytest.raises(rc.SeveralSessions):
+        waiting.view.recipe_file(DEMO)
+    assert waiting.asked == [1, 1] and waiting.view.awaiting_choice(DEMO)
+
+
+def test_the_same_data_again_does_not_end_the_wait(waiting):
+    waiting.view.set_session_files(DEMO, waiting.view.session_files(DEMO))
+    assert waiting.view.awaiting_choice(DEMO)
+
+
+class _Booted:
+    available_data_analysis_recipes = {DEMO: "x.yaml"}
+
+    def is_enabled(self, flag):
+        return True
+
+    def copy_gate(self, path):
+        return []
+
+
+def test_the_page_says_choose_a_session_and_not_that_something_cannot_be_used(waiting):
+    status = view_data_status(_Booted(), waiting.view, DEMO)
+    assert not status.usable and status.other == (sc.CHOOSE_TEXT,)
+    assert unusable_heading(status.other) == "Choose a session"
+    assert sc.CHOOSE_TEXT == ("Several stored sessions hold this data. Continue one in the list, or start a new one. The app does not choose between them.")
+    assert waiting.asked == [1]
+
+
+def test_a_click_on_a_row_that_is_gone_is_told_and_the_list_is_drawn_again(waiting, tmp_path, monkeypatch):
+    from app.tests.test_session_errors_visible import Screen
+    click = {"action": "continue", "session": waiting.b, "recipe": DEMO, "at": 1}      # not a session of this screen's folder: deleted, by "another window"
+    redraw = reactive.Value(0)
+    screen = Screen(tmp_path / "screen", monkeypatch, open_recipe=DEMO, extra={"orchestrator": waiting.view, "data_refresh_trigger": redraw}, answers={"session_list_choice": click})
+    screen.run("_continue_from_list")
+    assert screen.texts("warning") == [sc.GONE_WORDS]
+    assert waiting.view.awaiting_choice(DEMO) is None
+    with reactive.isolate():
+        assert redraw.get() == 1

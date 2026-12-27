@@ -164,6 +164,7 @@ class DataOrchestrator:
         # THE RUN ON THE SESSION'S COPY OF A TEMPLATE (W2, `app/modules/recipe_copy.py`; D-0954, D-0975): {recipe id: RecipeRun}, the flat copy this view runs for a recipe. Set by the
         # opener at the first read, by HOME's sync when the view moves to another session, and by a Restore. One orchestrator per browser session: two tabs do not disturb each other.
         self._recipe_runs: dict = {}
+        self._awaiting_choice: dict[str, tuple] = {}      # {recipe: (the line of the several sessions, the template content)}: see `awaiting_choice`
         # D-1252: the recipes this view runs ONLY on a session's own copy because the deployment has no template of that id (an imported bundle whose template is absent). Per view.
         self._copy_only: set[str] = set()
 
@@ -195,11 +196,46 @@ class DataOrchestrator:
         session's copy cannot be used (D-0960: never replaced by the template). Without an opener (no sessions in this context) the recipe file on disk."""
         run = self._recipe_runs.get(data_analysis_recipe_id or "")
         if run is None and self.copy_opener is not None and data_analysis_recipe_id:
-            run = self.copy_opener(self, data_analysis_recipe_id)
+            from app.modules.recipe_copy import SeveralSessions
+            waiting = self.awaiting_choice(data_analysis_recipe_id)
+            if waiting is not None:      # nothing is copied or opened while the user has not chosen (D-1058, D-1339)
+                raise SeveralSessions(waiting)
+            try:
+                run = self.copy_opener(self, data_analysis_recipe_id)
+            except SeveralSessions as exc:
+                self._awaiting_choice[data_analysis_recipe_id] = (str(exc), self._template_state(data_analysis_recipe_id))
+                raise
             self._recipe_runs[data_analysis_recipe_id] = run
         if run is not None:
             return run.ensure()
         return self.data_analysis_recipes_dir / f"{data_analysis_recipe_id}.yaml"
+
+    def _template_state(self, data_analysis_recipe_id: str):
+        """The content of the template's files now, or None when it cannot be read."""
+        try:
+            return load_data_analysis_recipe(self.recipe_disk_file(data_analysis_recipe_id)).signature
+        except Exception:      # noqa: BLE001 - the opener tells why a template cannot be read
+            return None
+
+    def awaiting_choice(self, data_analysis_recipe_id: str | None) -> str | None:
+        """THE state "waiting for the choice of a session": the line that names the stored sessions when the data this view reads are held by more than one of them and the view is on none
+        (the app opens none by itself, D-1058, D-1339); None otherwise. It ends by what this view is told (`end_choice_wait`, a run set, other data, a session used or asked for, a deletion,
+        another recipe) and by a change of the template's content. Other windows are not watched."""
+        held = self._awaiting_choice.get(data_analysis_recipe_id or "")
+        if held is None:
+            return None
+        message, template = held
+        if self._template_state(data_analysis_recipe_id) != template:
+            del self._awaiting_choice[data_analysis_recipe_id]
+            return None
+        return message
+
+    def end_choice_wait(self, data_analysis_recipe_id: str | None = None) -> list[str]:
+        """End the wait for one recipe, or for every recipe (None); the next read asks the stored sessions again. Returns the recipes that were waiting."""
+        ended = list(self._awaiting_choice) if data_analysis_recipe_id is None else [r for r in (data_analysis_recipe_id,) if r in self._awaiting_choice]
+        for recipe_id in ended:
+            del self._awaiting_choice[recipe_id]
+        return ended
 
     def recipe_disk_file(self, data_analysis_recipe_id: str) -> Path:
         """The TEMPLATE on disk, whatever the view runs: only for its import into a session (`recipe_copy.CopyOpener`)."""
@@ -223,18 +259,20 @@ class DataOrchestrator:
 
     def set_recipe_run(self, data_analysis_recipe_id: str, run) -> None:
         """Run the recipe on the flat copy `run`; None forgets the run (the next read opens the session's copy again)."""
+        self.end_choice_wait(data_analysis_recipe_id)
         if run is None:
             self._recipe_runs.pop(data_analysis_recipe_id, None)
         else:
             self._recipe_runs[data_analysis_recipe_id] = run
 
     def forget_runs_of(self, session_ids: set) -> list[str]:
-        """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten."""
+        """Forget the runs on the copies of these sessions (deleted): the next read of such a recipe imports the template again. Returns the recipes whose run was forgotten, and those that
+        waited for the choice of a session (the deleted ones may have been why)."""
         self._on_session = {rid: sid for rid, sid in self._on_session.items() if sid not in session_ids}
         gone = [rid for rid, run in self._recipe_runs.items() if getattr(run, "session_id", "") in session_ids]
         for rid in gone:
             self._recipe_runs.pop(rid, None)
-        return gone
+        return gone + [r for r in self.end_choice_wait() if r not in gone]
 
     def session_files(self, data_analysis_recipe_id: str | None) -> dict[str, SessionFile]:
         """{table: SessionFile} this view reads from a copy the app holds for a recipe (a copy of the dict: changing it changes nothing)."""
@@ -265,6 +303,7 @@ class DataOrchestrator:
         before = {t: f.sha256 for t, f in self._session_files.get(data_analysis_recipe_id, {}).items()}
         if {t: f.sha256 for t, f in dict(files or {}).items()} != before:
             self._recipe_runs.pop(data_analysis_recipe_id, None)
+            self.end_choice_wait(data_analysis_recipe_id)
         if files:
             self._session_files[data_analysis_recipe_id] = dict(files)
         else:
@@ -328,6 +367,7 @@ class DataOrchestrator:
 
     def want_new_session(self, data_analysis_recipe_id: str) -> None:
         """Item 633: the session of the data this view reads next is a NEW one, whatever sessions already hold these data. The view leaves the session it was on."""
+        self.end_choice_wait(data_analysis_recipe_id)
         self._wants_new.add(data_analysis_recipe_id)
         self._on_session.pop(data_analysis_recipe_id, None)
         self._recipe_runs.pop(data_analysis_recipe_id, None)
@@ -341,6 +381,7 @@ class DataOrchestrator:
 
     def use_session(self, data_analysis_recipe_id: str, session_id: str) -> None:
         """The view is on this session from now on (item 633): where several sessions hold the same data, this one is meant."""
+        self.end_choice_wait(data_analysis_recipe_id)
         self._on_session[data_analysis_recipe_id] = session_id
 
     def session_of(self, data_analysis_recipe_id: str | None) -> str | None:
@@ -353,6 +394,8 @@ class DataOrchestrator:
     def forget_chosen(self, keep: str | None = None) -> None:
         """The choice "start a new session" holds only while its template stays chosen (D-1059): every template but `keep` is asked again. The view is on no session of a template it left
         (item 633): files loaded there later are not quietly taken for the session of before."""
+        for recipe_id in [r for r in self._awaiting_choice if r != keep]:
+            self.end_choice_wait(recipe_id)
         self._new_session_chosen = {r for r in self._new_session_chosen if r == keep}
         self._wants_new = {r for r in self._wants_new if r == keep}
         self._on_session = {r: s for r, s in self._on_session.items() if r == keep}
