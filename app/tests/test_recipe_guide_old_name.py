@@ -83,6 +83,10 @@ def test_home_shows_the_one_line_for_a_template_with_the_old_name_and_a_new_sess
     assert page.notices[0] == rg.old_name_line(DEMO) and NO_GUIDE not in page.notices and not page.text and not page.data
     assert [n for n in page.notices if "readme" in n] == [rg.old_name_line(DEMO)], "one line, not a second about copying"
     assert gv.readme_lines(page) == [f"  (no guide in this bundle: {' '.join(page.notices)})"]
+    again = _view(world.recipes, world.manager)      # read again, as Restore does: the session holds no guide, the template still has the old name
+    again.set_recipe_run(DEMO, world.manager.run_of_session(world.manager.read_register(register["session_id"])))
+    shown = rc.guide_for(again, DEMO, again.recipe_run(DEMO))
+    assert shown.guide.problem == rg.old_name_line(DEMO) and shown.note == "", "one line, and no note that this is the guide the recipe has now"
 
 
 def test_a_session_made_before_holds_the_old_name_and_says_so_with_no_note_that_it_changed(world):
