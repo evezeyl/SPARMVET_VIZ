@@ -64,7 +64,7 @@ class World:
         self.state = reactive.Value({"session_id": "s1", "audit_pipeline": nodes, "data_files": {METADATA_ID: {"sha256": NEW_SHA}}})
         self.report = reactive.Value(None)
         manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=note, location_4=tmp_path,
-                                  changed_elsewhere=lambda sid: stale, not_loaded=lambda sid: (0, 0), replaced_by_own_import=lambda sid: False)
+                                  deleted=lambda sid: False, changed_elsewhere=lambda sid: stale, not_loaded=lambda sid: (0, 0), replaced_by_own_import=lambda sid: False)
         monkeypatch.setattr("app.modules.changed_elsewhere.ui.modal_show", lambda m: None)
         self.retracted = []
         monkeypatch.setattr(handlers, "record_not_done", lambda *a, **k: self.retracted.append(k) or SimpleNamespace(written=True, message=None))

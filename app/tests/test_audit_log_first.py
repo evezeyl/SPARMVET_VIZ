@@ -22,6 +22,7 @@ from app.modules.audit_trial import TrialRefused
 from app.modules.log_wait import LogWait
 from app.tests import test_trial_add_dependencies as T
 from app.tests.test_trial_panel_dependencies import _flush, _peek
+from app.tests.live_session import live_session
 
 SESSION = "s_20261201T090000_abcdef"
 STATE = {"session_id": SESSION}
@@ -32,6 +33,7 @@ def _node(step="dec1", place="T1:ResFinder"):
 
 
 def _write(folder, nodes):
+    live_session(folder, SESSION)
     return record_added(folder, STATE, "r", nodes, what_words=lambda n: "identity < 99", place_words="Table", initials="AB")
 
 
@@ -128,6 +130,7 @@ class Asked(LogWait):
 
 
 def _setup(monkeypatch, tmp_path, wait, **kwargs):
+    live_session(tmp_path, SESSION)
     w = T._setup(monkeypatch, user_data=tmp_path, log_wait=wait, **kwargs)
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": SESSION})
@@ -157,6 +160,7 @@ def test_without_the_line_no_step_is_added_and_try_again_adds_it_once(monkeypatc
     _retry(wait)
     assert T._nodes(w) == [] and len(wait.problems) == 2, "still not writable: asked again"
     folder.unlink()
+    live_session(folder, SESSION)
     _retry(wait)
     assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1
     records = _log(folder).read()
@@ -174,6 +178,7 @@ def test_a_second_click_after_cancel_adds_the_step(monkeypatch, tmp_path):
     T._click(w, 0, 0)
     wait.take()                                             # Cancel
     folder.unlink()
+    live_session(folder, SESSION)
     assert T._nodes(w) == [] and _peek(w.trial_state) is not None and _peek(w.live._value("trial_reason_0")) == "poor quality"
     T._click(w, 0, 0)
     assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"]

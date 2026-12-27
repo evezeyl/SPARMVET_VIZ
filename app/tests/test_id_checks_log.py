@@ -23,6 +23,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysi
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks, write_id_log
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, NOT_IN_ORIGINAL, quiet, world
+from app.tests.live_session import live_session
 from utils.id_log import AUTOMATIC, log_path, read_log, record_read
 
 WHEN = "2026-11-24T10:00:00+01:00"
@@ -38,6 +39,8 @@ def _fresh_cache():
 
 def demo_run(user_data, loud=False, **kw):
     kw.setdefault("session_id", SID)
+    if kw["session_id"]:
+        live_session(user_data, kw["session_id"])
     orchestrator = DataOrchestrator(PIPELINES)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
@@ -109,6 +112,7 @@ def test_a_table_that_cannot_be_read_makes_an_error_text_and_never_raises(tmp_pa
 def test_the_log_of_two_data_batches_has_two_entries_and_the_click_is_kept_between_them(tmp_path):
     orchestrator, recipe = world(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     user = tmp_path / "user"
+    live_session(user, SID)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
     run_id_checks(orchestrator, "w", recipe, keys, user, WHEN, session_id=SID)
     record_read(id_log_folder(user), SID, "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, who="EZ", when=WHEN)

@@ -22,6 +22,7 @@ from app.modules.audit_add import stamp_added
 from app.modules.audit_log_use import record_added, record_not_done, record_removed
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_export_audited_tables import export, step, world_of
+from app.tests.live_session import live_session
 
 
 @pytest.fixture(autouse=True)
@@ -119,7 +120,7 @@ def _session_export(tmp_path, monkeypatch, change_the_data=False, nodes=(), writ
     import zipfile
     world = (make_world or Wide)(tmp_path)
     kwargs = audit_kwargs(world, list(nodes))
-    kwargs["home_state"].get()["session_id"] = SESSION
+    kwargs["home_state"].get()["session_id"] = live_session(world.root / "user", SESSION)
     if write_log:
         write_log(world.root / "user", kwargs["home_state"].get())
     view = world.orch.compute_data_analysis_recipe_keys("tiny")

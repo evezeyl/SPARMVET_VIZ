@@ -596,6 +596,9 @@ class SessionManager:
     def replaced_by_own_import(self, session_id: str) -> bool:
         return session_id in self._replaced
 
+    def deleted(self, session_id: str) -> bool:
+        return sr.is_deleted(self.root, session_id)
+
     def changed_elsewhere(self, session_id: str) -> bool:
         """True when the session on disk holds another newest save or other metadata than this page holds: somebody else wrote it. False for a session this page never loaded,
         and for one that is gone or unreadable (the write then says what is wrong)."""
@@ -1121,7 +1124,7 @@ class SessionManager:
         from app.modules.audit_log import log_path as audit_log_path
         from app.modules.session_part import write_session_part
         folder = self.root / session_id
-        if not (folder / sr.REGISTER_FILE).exists():
+        if self.deleted(session_id):
             raise SessionGone(f"The session {session_id} has no record ({sr.REGISTER_FILE}).")
         return write_session_part(zf, folder, session_id, prefix=prefix,
                                   id_log=id_log_path(app_folder(self.location_4, "id_logs"), session_id),

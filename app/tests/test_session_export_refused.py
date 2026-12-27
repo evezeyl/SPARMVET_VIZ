@@ -29,6 +29,9 @@ class _Manager:
     def __init__(self, changed: bool = False, failure: Exception | None = None, replaced: bool = False):
         self.changed, self.failure, self.replaced = changed, failure, replaced
 
+    def deleted(self, sid):
+        return False
+
     def changed_elsewhere(self, sid):
         return self.changed
 

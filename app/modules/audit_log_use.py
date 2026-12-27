@@ -6,7 +6,7 @@ A step (added, removed, the pinned seed of a Reshuffle) is made only when its li
 
 # @deps
 # provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_not_done, class:LogResult, function:record_restored, function:record_export, function:warning_of
-# consumes: app/modules/audit_log.py, app/modules/app_root.py (app_folder), app/modules/session_choice.py (the words of the button of a new session)
+# consumes: app/modules/session_register.py (is_deleted), app/modules/changed_elsewhere.py (DELETED_WORDS), app/modules/audit_log.py, app/modules/app_root.py (app_folder), app/modules/session_choice.py (the words of the button of a new session)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0679, D-0748, D-0817)
 # @end_deps
@@ -21,6 +21,8 @@ from app.shared.machine_text import bundle_text
 from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
+from app.modules import session_register as sr
+from app.modules.changed_elsewhere import DELETED_WORDS
 from app.modules.export_fault import reader_reason
 from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
 
@@ -57,11 +59,18 @@ def _plain(error: BaseException) -> str:
     return f"The audit log could not be written ({reader_reason(error, 'write')})."
 
 
+class SessionDeleted(Exception):
+    """A record of a session that was deleted: nothing is written (the log goes with its session, D-0683)."""
+
+
 def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "", wait: Optional[float] = None) -> Optional[L.AuditLog]:
-    """The log of the session the view is on (`state["session_id"]`), opened with its first record when it is new; None when the view has no session yet."""
+    """The log of the session the view is on (`state["session_id"]`), opened with its first record when it is new; None when the view has no session yet. Raises `SessionDeleted`,
+    writing nothing, when the session was deleted: every record of the app comes through here."""
     session_id = str((state or {}).get("session_id") or "")
     if not session_id:
         return None
+    if sr.is_deleted(app_folder(user_data, "sessions"), session_id):
+        raise SessionDeleted(DELETED_WORDS)
     log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
     log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""),
                     app_versions.app_version(), wait=wait)
@@ -78,6 +87,8 @@ def warning_of(log_or_none: Optional[L.AuditLog]) -> str:
 def _guarded(fn: Callable[[], Optional[str]]) -> Optional[str]:
     try:
         return fn()
+    except SessionDeleted as error:
+        return str(error)
     except Exception as error:         # AuditLogError, OSError: told, never raised into the caller
         return _plain(error)
 
@@ -91,6 +102,8 @@ def _write_now(user_data, state: Mapping[str, Any], recipe_id: str, records: Cal
         written = log.append_many(records(), wait=L.LOCK_TRY_SECONDS)
         length = max((len(json.dumps(r, ensure_ascii=False)) for r in written), default=0)
         return LogResult(True, L.size_line(log.size(), length) or None)
+    except SessionDeleted as error:
+        return LogResult(False, str(error), True)      # trying again cannot work
     except L.AuditLogDamaged as error:
         return LogResult(False, f"{DAMAGED_WORDS} ({error})", True)
     except Exception as error:         # AuditLogError, OSError: the caller waits and tells; nothing was added to the log

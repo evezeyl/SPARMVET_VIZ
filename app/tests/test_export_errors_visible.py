@@ -341,6 +341,7 @@ def test_an_audit_log_that_cannot_be_read_is_said_in_plain_words_in_the_readme(t
 def test_a_session_register_that_cannot_be_read_leaves_a_plain_note_and_its_error_type(tmp_path, monkeypatch):
     manager = mock.MagicMock()
     manager.changed_elsewhere.return_value = False
+    manager.deleted.return_value = False
     manager.read_register.side_effect = KeyError("/home/somebody/register.json")
     monkeypatch.setattr("app.handlers.export_handlers._audit_log_of", mock.Mock(return_value=None))
     world = World(tmp_path)

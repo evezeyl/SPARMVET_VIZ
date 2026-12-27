@@ -25,6 +25,7 @@ from app.modules.session_manager import (
     make_audit_step,
 )
 from app.tests.register_seed import a_step, data_files, seed_session
+from app.tests.live_session import live_session
 
 
 # ---------------------------------------------------------------------------
@@ -359,7 +360,7 @@ def test_a_restore_writes_the_session_restored_record(tmp_location):
     from app.modules import audit_log_use
     from app.modules.audit_log import EVENT_RESTORED, AuditLog, log_path
     from app.modules.app_root import app_folder
-    state = {"session_id": "s_20261205T100000_abcdef"}
+    state = {"session_id": live_session(tmp_location, "s_20261205T100000_abcdef")}
     assert audit_log_use.record_restored(tmp_location, state, "r", 3) is None
     records = AuditLog(log_path(app_folder(tmp_location, "audit_logs"), state["session_id"])).read()
     restored = [r for r in records if r["event"] == EVENT_RESTORED]

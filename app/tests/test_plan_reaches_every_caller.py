@@ -281,7 +281,7 @@ def after_metadata_update(world, tmp_path, monkeypatch, column: str, plans):
     node = {**drop(column, node_id="m1"), mu.MEASURED_ON: "old-sha", "rows_before": 3, "rows_after": 3}
     state = reactive.Value({"session_id": "s1", "audit_pipeline": [node], "data_files": {METADATA_ID: {"sha256": "new-sha"}}})
     manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=lambda *a: None, location_4=tmp_path,
-                              changed_elsewhere=lambda sid: False, not_loaded=lambda sid: (0, 0))
+                              deleted=lambda sid: False, changed_elsewhere=lambda sid: False, not_loaded=lambda sid: (0, 0))
     handlers.define_metadata_update_server(None, None, None, home_state=state, session_manager=manager, orchestrator=world.orch, tables_dir=world.anchors,
                                            trial_root=tmp_path / "audit_trial", recipe_id=lambda: RECIPE_ID, recipe_plans=lambda: plans, save_session=lambda s: None,
                                            notification_log=None, update_report=reactive.Value(None), place_name=lambda p: p)

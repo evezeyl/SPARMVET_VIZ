@@ -604,6 +604,22 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     return data
 
 
+def is_deleted(sessions_root: Path, session_id: str) -> bool:
+    """True when the session has no record: it was deleted (another tab, another copy of the app, or by hand), and nothing of it is written again (D-0683, D-0982). False when
+    the record cannot be looked at (no right to the folder): that is not a deletion, and the write that follows says what is wrong. False too for a name that is not one folder
+    name: the writer refuses the name itself."""
+    name = str(session_id)
+    if name in ("", ".", "..") or Path(name).name != name:
+        return False
+    try:
+        register_path(Path(sessions_root) / str(session_id)).stat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def write_register(session_dir: Path, register: dict) -> dict:
     """Write the register atomically (a temporary file in the same folder, then a replace) and add 1 to its revision.
 

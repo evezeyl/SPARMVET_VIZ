@@ -23,6 +23,7 @@ from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, h
                                     warning_lines)
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet, world
+from app.tests.live_session import live_session
 from utils.id_completion import added_line_words, starting_meaning
 from utils.id_log import AUTOMATIC, log_path, read_log
 
@@ -41,6 +42,7 @@ def run_of(tmp_path, tables, metadata=None, user=None):
     orchestrator, recipe = world(tmp_path, tables, metadata=metadata)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
     folder = user or tmp_path / "user"
+    live_session(folder, SID)
     return quiet(run_id_checks, orchestrator, "w", recipe, keys, folder, WHEN, session_id=SID), keys, folder
 
 
@@ -48,6 +50,7 @@ def demo_run(tmp_path):
     orchestrator = DataOrchestrator(PIPELINES)
     loaded = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml")
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, DEMO, loaded)
+    live_session(tmp_path, SID)
     return quiet(run_id_checks, orchestrator, DEMO, loaded.raw, keys, tmp_path, WHEN, session_id=SID), keys
 
 
@@ -87,6 +90,7 @@ def test_a_marker_the_app_cannot_use_is_said_with_both_names_and_the_reason_in_t
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s1"]})
     recipe["data_schemas"]["A"]["completion"]["marker"] = "v"
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
+    live_session(tmp_path / "user", SID)
     run = quiet(run_id_checks, orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)
     line = "The marker 'v' is already a field of the table 'A', so the app used the column name 'v_2' for the added lines of A."
     assert warning_lines(run) == [line] and not ids_differ(run)
@@ -132,7 +136,7 @@ def test_a_click_is_written_in_the_log_with_the_date_and_no_person_and_is_read_b
     log_folder = id_log_folder(folder)
     sha, batch = keys.data_analysis_recipe_sha256, keys.data_batch_hash
     assert read_status(log_folder, SID, sha, batch) == ReadStatus(False)
-    outcome = mark_read(log_folder, SID, "w", sha, batch, when=WHEN)
+    outcome = mark_read(folder, SID, "w", sha, batch, when=WHEN)
     assert outcome.written
     status = read_status(log_folder, SID, sha, batch)
     assert status.read and status.when == WHEN and status.who == READ_IN_APP
@@ -144,7 +148,7 @@ def test_a_click_is_written_in_the_log_with_the_date_and_no_person_and_is_read_b
 def test_a_click_for_one_data_batch_or_one_recipe_does_not_count_for_another(tmp_path):
     _, keys, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     log_folder = id_log_folder(folder)
-    mark_read(log_folder, SID, "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
+    mark_read(folder, SID, "w", keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
     assert not read_status(log_folder, SID, keys.data_analysis_recipe_sha256, "another-batch").read, "new data: red again"
     assert not read_status(log_folder, SID, "another-recipe", keys.data_batch_hash).read, "changed recipe: red again"
     assert not read_status(log_folder, "s_other", keys.data_analysis_recipe_sha256, keys.data_batch_hash).read
@@ -153,8 +157,8 @@ def test_a_click_for_one_data_batch_or_one_recipe_does_not_count_for_another(tmp
 def test_the_last_click_is_the_one_shown_and_an_earlier_one_stays_in_the_log(tmp_path):
     _, keys, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     log_folder, sha, batch = id_log_folder(folder), keys.data_analysis_recipe_sha256, keys.data_batch_hash
-    mark_read(log_folder, SID, "w", sha, batch, when="2026-11-24T09:00:00+01:00")
-    mark_read(log_folder, SID, "w", sha, batch, when="2026-11-25T09:00:00+01:00")
+    mark_read(folder, SID, "w", sha, batch, when="2026-11-24T09:00:00+01:00")
+    mark_read(folder, SID, "w", sha, batch, when="2026-11-25T09:00:00+01:00")
     assert read_status(log_folder, SID, sha, batch).when.startswith("2026-11-25")
     assert [e["kind"] for e in read_log(log_path(log_folder, SID))["entries"]] == ["checks", "read", "read"]
 
@@ -162,7 +166,7 @@ def test_the_last_click_is_the_one_shown_and_an_earlier_one_stays_in_the_log(tmp
 def test_a_click_that_cannot_be_written_says_why_and_never_raises(tmp_path):
     blocker = tmp_path / "not_a_folder"
     blocker.write_text("x")
-    outcome = quiet(mark_read, id_log_folder(blocker), SID, "w", "a", "b")
+    outcome = quiet(mark_read, blocker, SID, "w", "a", "b")
     assert not outcome.written and outcome.problem and "could not be written" in outcome.problem
 
 
@@ -186,7 +190,7 @@ def test_the_export_says_the_log_is_automatic_with_no_user_when_nobody_clicked(t
 
 def test_the_export_says_the_warning_was_read_in_the_app_after_a_click(tmp_path):
     run, keys = demo_run(tmp_path)
-    mark_read(id_log_folder(tmp_path), SID, DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
+    mark_read(tmp_path, SID, DEMO, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
     status = read_status(id_log_folder(tmp_path), SID, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
     text = "\n".join(export_sentences(run, status))
     assert "read in the app on 2026-11-24" in text and AUTOMATIC not in text
@@ -283,6 +287,8 @@ def _opened_with_a_session(tmp_path, monkeypatch, home):
     from app.tests.test_opening_handler import Opening
     from app.tests.plot_table_world import Tier3World
     world_ = Tier3World(tmp_path)
+    for sid in (SID, "s_20261201T120000_second", "s_other_recipe"):
+        live_session(world_.root / "user", sid)
     state = reactive.Value(None)
     home_state = reactive.Value(home)
     opening = Opening(world_, monkeypatch, id_run_state=state, home_state=home_state)
