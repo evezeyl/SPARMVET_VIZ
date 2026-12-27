@@ -6,7 +6,7 @@ A step (added, removed, the pinned seed of a Reshuffle) is made only when its li
 
 # @deps
 # provides: function:entity_id_columns, function:log_of, function:record_added, function:record_removed, function:record_not_done, class:LogResult, function:record_restored, function:record_export, function:warning_of
-# consumes: app/modules/session_register.py (is_deleted), app/modules/changed_elsewhere.py (DELETED_WORDS), app/modules/audit_log.py, app/modules/app_root.py (app_folder), app/modules/session_choice.py (the words of the button of a new session)
+# consumes: app/modules/session_manager.py (deleted_in), app/modules/changed_elsewhere.py (DELETED_WORDS), app/modules/audit_log.py, app/modules/app_root.py (app_folder), app/modules/session_choice.py (the words of the button of a new session)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0679, D-0748, D-0817)
 # @end_deps
@@ -21,7 +21,7 @@ from app.shared.machine_text import bundle_text
 from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
-from app.modules import session_register as sr
+from app.modules.session_manager import deleted_in
 from app.modules.changed_elsewhere import DELETED_WORDS
 from app.modules.export_fault import reader_reason
 from app.modules.session_choice import NEW_WORDS_NO_UPLOAD
@@ -69,7 +69,7 @@ def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "", wait: Optio
     session_id = str((state or {}).get("session_id") or "")
     if not session_id:
         return None
-    if sr.is_deleted(app_folder(user_data, "sessions"), session_id):
+    if deleted_in(user_data, session_id):
         raise SessionDeleted(DELETED_WORDS)
     log = L.AuditLog(L.log_path(app_folder(user_data, "audit_logs"), session_id))
     log.open_if_new(session_id, recipe_id or str(state.get("data_analysis_recipe_id") or ""), str(state.get("data_analysis_recipe_sha256") or ""), str(state.get("data_batch_hash") or ""),

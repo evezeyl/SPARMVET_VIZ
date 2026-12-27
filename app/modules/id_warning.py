@@ -11,7 +11,7 @@ kept in the log file itself, so a new session on the same data finds it; that a 
 
 # @deps
 # provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
-# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_register.py (is_deleted)
+# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_manager.py (deleted_in)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/design/export_specification.md
 # @end_deps
@@ -22,7 +22,7 @@ from typing import List, Optional
 
 import yaml
 
-from app.modules import session_register as sr
+from app.modules.session_manager import deleted_in
 from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
 from app.modules.id_check_run import IdCheckRun, id_log_folder
 from utils import value_variants as vv
@@ -141,7 +141,7 @@ def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, dat
 
 def mark_read(user_data: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, content: str = "") -> LogOutcome:
     """The click "I have read this": one entry of kind `read` in the log. It never blocks anything; when the folder cannot be written, or the session was deleted, the outcome says so."""
-    if sr.is_deleted(app_folder(user_data, "sessions"), session_id):      # D-0982: the log of the ids goes with its session and is not made again
+    if deleted_in(user_data, session_id):      # D-0982: the log of the ids goes with its session and is not made again
         return LogOutcome(False, False, None, "", "the session was deleted")
     return record_read(id_log_folder(user_data), session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when, content)
 
