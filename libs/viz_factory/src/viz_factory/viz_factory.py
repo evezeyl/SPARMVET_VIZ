@@ -225,7 +225,8 @@ def _can_be_built(plot) -> bool:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             copy.deepcopy(plot)._build()
-    except Exception:   # noqa: BLE001 - the draw of the figure says why
+    except Exception:   # noqa: BLE001 - a refusal raises whatever plotnine raises, so it is not told apart from a fault: logged
+        logger.warning("a figure cannot be built, so no line compares its colours", exc_info=True)
         return False
     return True
 
@@ -561,15 +562,20 @@ class VizFactory:
         if colours_of is not None and len(df_pandas):
             columns = discrete_columns(df_pandas, mapping_spec, context.steps)
             if columns:
+                read = True
                 try:
                     key = self._key_of_original(colours_of, data_analysis_recipe, plot_id, seed_pin, columns)
                     context.kept_colours, news = kept_palettes(key, df_pandas, columns)
                     kept_counts = {look: entry["count"] for look, entry in key.items()}
                 except Exception:   # noqa: BLE001 - an original that cannot be drawn: today's colours, and that is said
                     logger.warning("the colours of the original figure of %s could not be read", plot_id, exc_info=True)
+                    read = False
                     news = ["The colours of the original figure could not be read, so colours are given anew in this figure: a category can "
                             "have another colour than in the original."]
-                for new in news if news and _can_be_built(p) else []:   # a refused figure has no colours to tell about
+                # a refused figure, this one or the original, is not drawn: there are no two figures to compare
+                if news and not (_can_be_built(p) and (read or self._original_can_be_built(colours_of, data_analysis_recipe, plot_id, seed_pin))):
+                    news = []
+                for new in news:
                     warn(PipelineError(
                         component="VizFactory",
                         problem=new,
@@ -603,12 +609,15 @@ class VizFactory:
         if colours_of is not None and len(df_pandas) and may_colour_by_number(df_pandas, mapping_spec, context.steps):   # no row: no colour to compare
             try:
                 differs = self._colour_range_differs(p, colours_of, data_analysis_recipe, plot_id, seed_pin)
-            except Exception:   # noqa: BLE001 - one of the two figures cannot be built: it is not drawn, and its place says why
-                logger.warning("the colour scales of %s and of its original were not compared", plot_id, exc_info=True)
-                differs = False
-            if differs:
+                said = "The colour scale of this figure differs from the original: the same colour can stand for another number." if differs else None
+            except Exception:   # noqa: BLE001 - said, never guessed; silent only when one of the two figures is refused and so not drawn
+                logger.warning("the colour scales of %s and of its original could not be compared", plot_id, exc_info=True)
+                both = _can_be_built(p) and self._original_can_be_built(colours_of, data_analysis_recipe, plot_id, seed_pin)
+                said = ("The colour scale of the original figure could not be read, so the two cannot be compared: the same colour can stand for "
+                        "another number.") if both else None
+            if said:
                 warn(PipelineError(
-                    component="VizFactory", problem="The colour scale of this figure differs from the original: the same colour can stand for another number.", location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
+                    component="VizFactory", problem=said, location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
                     who="data_analysis_recipe_author", category="visualization", surface="notification", severity="warning", evidence={}))
 
         # 9a1. Written limits of a look that do not name every value: said (on x or y they are refused at the draw).
@@ -690,6 +699,16 @@ class VizFactory:
                 self._colour_keys.popitem(last=False)
         self._colour_keys.move_to_end(mark)
         return ranges_differ(mine, self._colour_keys[mark])
+
+    def _original_can_be_built(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin) -> bool:
+        """Whether the original figure of `colours_of` can be built, so that it is there to be compared with."""
+        try:
+            table = colours_of() if callable(colours_of) else colours_of
+            plot = self.render(table, data_analysis_recipe, plot_id, seed_pin)
+        except Exception:   # noqa: BLE001 - no table or no plot: the original is not drawn
+            logger.warning("the original figure of %s cannot be made", plot_id, exc_info=True)
+            return False
+        return _can_be_built(plot)
 
     def _key_of_original(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> dict:
         """The colours of the categories of the original figure, built once for one original table and one set of settings."""

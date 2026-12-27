@@ -165,12 +165,23 @@ def test_a_list_by_name_is_left_as_it_is():
     assert colours(render(full.slice(1), spec, original=full)[0]) == {"b": "#ff0000", "c": "#0000ff"}
 
 
-@pytest.mark.parametrize("original", [table(["a"]).clear(), pl.DataFrame({"nothing": [1]})])
-def test_an_original_that_cannot_be_drawn_gives_todays_colours_and_no_error(original):
+# an empty original is still drawn (empty axes), a table without the columns is refused: there is no original figure to compare with
+@pytest.mark.parametrize("original, drawn", [(table(["a"]).clear(), True), (pl.DataFrame({"nothing": [1]}), False)], ids=["no row", "refused"])
+def test_an_original_that_cannot_be_read_gives_todays_colours_and_no_error(original, drawn):
     rest = table(["b", "c"])
     figure, said = render(rest, bars(), original=original)
     assert colours(figure) == colours(render(rest, bars())[0])
-    assert any("could not be read" in s for s in said)
+    assert any("could not be read" in s for s in said) is drawn, said
+
+
+def _fails(*args, **kwargs):
+    raise TypeError("a fault of the app")
+
+
+def test_a_fault_in_reading_the_colours_of_a_drawn_original_is_said(monkeypatch):
+    monkeypatch.setattr(viz_factory_module, "kept_palettes", _fails)
+    _, said = render(table(["b", "c"]), bars(), original=table(["a", "b", "c"]))
+    assert any("could not be read, so colours are given anew" in s for s in said), said
 
 
 def test_a_scale_of_numbers_is_not_touched():
@@ -264,12 +275,11 @@ def test_an_original_that_cannot_be_built_gives_no_line_about_comparing():
 
 
 # A density of two variables needs more rows than the audited table has here: plotnine refuses the figure.
-REFUSED = {"mapping": {"x": "n", "y": "m"}, "layers": [{"name": "plotnine_geom_point", "params": {"mapping": {"color": "n"}}},
-                                                       {"name": "plotnine_geom_density_2d"}]}
+REFUSED = {"mapping": {"x": "n", "y": "m", "color": "n"}, "layers": [{"name": "plotnine_geom_density_2d"}, {"name": "plotnine_geom_point"}]}
 
 
 @pytest.mark.parametrize("spec, original", [
-    ({"mapping": {"x": "n", "y": "m", "color": "n"}, "layers": REFUSED["layers"][1:] + [{"name": "plotnine_geom_point"}]},
+    (REFUSED,
      numbers(["a"] * 6, [1.0, 2.0, 3.0, 5.0, 8.0, 13.0]).with_columns(m=pl.Series([2.0, 1.0, 5.0, 3.0, 13.0, 8.0]))),
     ({"mapping": {"x": "n", "y": "m", "fill": "g"}, "layers": [{"name": "plotnine_geom_density_2d"}, {"name": "plotnine_geom_point"}]},
      pl.DataFrame({"g": ["a"] * 6, "n": [1.0, 2.0, 3.0, 5.0, 8.0, 13.0], "m": [2.0, 1.0, 5.0, 3.0, 13.0, 8.0]})),
@@ -280,6 +290,19 @@ def test_a_figure_that_is_refused_gets_no_line_about_the_colours_of_the_original
     with pytest.raises(Exception, match="refused"):
         draw_checked(plot, "p")
     assert not any("original" in warning.problem for warning in plot_warnings(plot)), [w.problem for w in plot_warnings(plot)]
+
+
+@pytest.mark.parametrize("broken", ["ranges_differ", "number_ranges", "original_mark"])
+def test_a_fault_in_comparing_the_ranges_of_two_drawn_figures_is_said(monkeypatch, broken):
+    monkeypatch.setattr(viz_factory_module, broken, _fails)
+    _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=FULL)
+    assert any(line.endswith("could not be read, so the two cannot be compared: the same colour can stand for another number.") for line in said), said
+
+
+def test_a_figure_that_is_refused_is_in_the_log(caplog):
+    plot = VizFactory().render(pl.DataFrame({"g": ["z"], "n": [1.0], "m": [2.0]}), {"plots": {"p": REFUSED}}, "p", colours_of=FULL.with_columns(m=pl.col("n")))
+    assert "a figure cannot be built" in caplog.text and any(record.exc_info for record in caplog.records)
+    assert not any("original" in warning.problem for warning in plot_warnings(plot))
 
 
 def test_an_audited_figure_with_no_row_says_nothing_about_colours():
