@@ -30,13 +30,19 @@ from utils.recipe_check import check_recipe
 from utils.recipe_tiers import OLD_AUDIT_LIST, OLD_AUDIT_REASON, audit_steps_of, author_steps, step_list, without_audit_steps
 
 ACTIONS = {
-    "modif_filter": {
+    "modif_filter": {      # the parameters and rules of the real registration: app/tests/test_audit_copy_stand_in.py compares them
         "params": {
-            "column": {"widget": "column_selector", "required": True},
-            "op": {"widget": "enum", "options": ["eq", "ne", "gt", "ge", "lt", "le"], "required": True},
-            "value": {"widget": "string", "required": True},
+            "column": {"widget": "string", "required": True},
+            "op": {"widget": "enum", "options": ["eq", "ne", "gt", "ge", "lt", "le", "in", "not_in", "between"], "required": True},
+            "value": {"widget": "any", "required": True},
             "na": {"widget": "enum", "options": ["keep", "remove"], "required": True},
+            "closed": {"widget": "enum", "options": ["both", "left", "right", "none"], "required": False},
         },
+        "rules": [
+            {"when": {"op": ["in", "not_in"]}, "shape": {"value": "list"}, "forbid": ["closed"]},
+            {"when": {"op": "between"}, "shape": {"value": "pair"}},
+            {"when": {"op": ["eq", "ne", "gt", "ge", "lt", "le"]}, "shape": {"value": "scalar"}, "forbid": ["closed"]},
+        ],
     },
     "polars_drop": {
         "params": {"columns": {"widget": "column_selector", "multi": True, "required": True}},

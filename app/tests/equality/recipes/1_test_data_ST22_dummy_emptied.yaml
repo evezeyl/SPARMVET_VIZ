@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.21'
+  version: '1.23'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -57,6 +57,8 @@ data_schemas:
     tier1:
       steps:
       - action: polars_with_columns
+        ui_label: Keep the good hits
+        description: A hit counts when identity is above 90 % and overlap above 80 %; a line with no identity or no overlap does not count. A sample with no counting hit keeps one line.
         named_exprs:
           status: pl.when(pl.col('ResFinder_not_in_original_data')).then(pl.lit('sample line')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
@@ -99,6 +101,8 @@ data_schemas:
         - _keep
         - _line_number
       - action: polars_with_columns
+        ui_label: Best hit for each gene in each sample
+        description: The hit with the highest identity is kept, then the highest overlap, then the first accession in text order (an empty one last), then the first line in the file.
         comment: 'An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results.'
         named_exprs:
           accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
@@ -125,6 +129,8 @@ data_schemas:
         keep: first
         maintain_order: true
       - action: polars_with_columns
+        ui_label: Samples with no counting hit
+        description: 'The line kept for such a sample is emptied: no gene, no drug, no values. It is marked ''sample line'', which means it is not a hit.'
         comment: 'The one line kept for a sample whose hits all fail the thresholds is the sample''s line: status text is PROVISIONAL.'
         named_exprs:
           status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('sample line')).otherwise(pl.col('status'))
@@ -156,6 +162,8 @@ data_schemas:
         columns:
         - _no_hit_above_threshold
       - action: polars_with_columns
+        ui_label: One extra line for every sample
+        description: Every sample gets one line that is not a hit. The sample stays in the table when a later step removes its hits.
         named_exprs:
           status: pl.when(pl.col('status') == 'sample line').then(pl.lit('sample line')).when(pl.col('sample_id').is_not_null() & pl.col('sample_id').is_first_distinct()).then(pl.lit('sample line|Detected')).otherwise(pl.lit('Detected')).str.split('|')
       - action: polars_explode
@@ -204,6 +212,8 @@ data_schemas:
     tier1:
       steps:
       - action: polars_with_columns
+        ui_label: Keep the good hits
+        description: A hit counts when identity is above 90 % and overlap above 80 %; a line with no identity or no overlap does not count. A sample with no counting hit keeps one line.
         named_exprs:
           status: pl.when(pl.col('PlasmidFinder_not_in_original_data')).then(pl.lit('sample line')).otherwise(pl.lit('Detected'))
       - action: polars_with_columns
@@ -246,6 +256,8 @@ data_schemas:
         - _keep
         - _line_number
       - action: polars_with_columns
+        ui_label: Best hit for each plasmid type in each sample
+        description: The hit with the highest identity is kept, then the highest overlap, then the first accession in text order (an empty one last), then the first line in the file.
         comment: 'An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results.'
         named_exprs:
           accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
@@ -272,6 +284,8 @@ data_schemas:
         keep: first
         maintain_order: true
       - action: polars_with_columns
+        ui_label: Samples with no counting hit
+        description: 'The line kept for such a sample is emptied: no plasmid and no values. It is marked ''sample line'', which means it is not a hit.'
         comment: 'The one line kept for a sample whose hits all fail the thresholds is the sample''s line: status text is PROVISIONAL.'
         named_exprs:
           status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('sample line')).otherwise(pl.col('status'))
@@ -295,6 +309,8 @@ data_schemas:
         columns:
         - _no_hit_above_threshold
       - action: polars_with_columns
+        ui_label: One extra line for every sample
+        description: Every sample gets one line that is not a hit. The sample stays in the table when a later step removes its hits.
         named_exprs:
           status: pl.when(pl.col('status') == 'sample line').then(pl.lit('sample line')).when(pl.col('sample_id').is_not_null() & pl.col('sample_id').is_first_distinct()).then(pl.lit('sample line|Detected')).otherwise(pl.lit('Detected')).str.split('|')
       - action: polars_explode
@@ -369,6 +385,8 @@ data_schemas:
     tier1:
       steps:
       - action: polars_select
+        ui_label: Sequence type of each sample
+        description: Only the columns the recipe uses are kept. An empty or 'unknown' sequence type is written 'Non Determined'.
         exprs:
         - sample_id
         - scheme
@@ -406,6 +424,8 @@ additional_datasets_schemas:
     tier1:
       steps:
       - action: polars_with_columns
+        ui_label: Drug names made to match
+        description: Spaces around a drug name are removed and it is written in small letters, so that it matches the ResFinder names.
         comment: 'The drug name as a join key: no spaces around it, lower case, so Ampicillin of this table matches ampicillin of ResFinder.'
         named_exprs:
           phenotype_key: pl.col('phenotype_name').str.strip_chars().str.to_lowercase()
@@ -453,6 +473,8 @@ joins:
     tier1:
       steps:
       - action: polars_join
+        ui_label: Add source, year and country
+        description: The source, year and country of each sample are added from the metadata. Every line stays.
         comment: 'The sample''s source, year and country (left join: every ResFinder line stays).'
         right_ingredient: metadata_schema
         'on':
@@ -460,6 +482,8 @@ joins:
         how: left
         maintain_order: left_right
       - action: polars_with_row_index
+        ui_label: Kind of each gene
+        description: The drug table says whether each gene is against an antimicrobial, a biocide or both; 'not in the drug table' when it knows none of its drugs. Where ResFinder writes 'unknown[...]' (no predicted drug), the column 'CGE predicted phenotype' is read instead.
         comment: Numbers the lines, to bring them back to one line per hit after the drugs are looked up.
         name: _hit
       - action: polars_with_columns
@@ -518,6 +542,8 @@ joins:
         from: ResFinder_genes
         steps:
         - action: polars_with_columns
+          ui_label: Antimicrobial resistance genes only
+          description: Genes that act only against biocides are left out; genes not in the drug table stay. A sample with no gene left keeps one line marked 'no reported result'; samples with genes have no extra line any more.
           comment: True for a line that holds an antimicrobial resistance gene.
           named_exprs:
             _shown: (pl.col('gene').is_not_null() & (pl.col('gene_kind') != 'biocide')).fill_null(False)
@@ -568,6 +594,8 @@ joins:
           - _first_line_of_sample
           - _keep
         - action: polars_with_columns
+          ui_label: Count the genes of each sample
+          description: The number of genes of each sample is added; samples with most genes come first. A line without a gene counts as no gene.
           named_exprs:
             total_gene_count: (~pl.col('ResFinder_not_in_original_data') & pl.col('gene').is_not_null()).sum().over(['sample_id'])
         - action: polars_sort
@@ -583,6 +611,8 @@ joins:
         from: ResFinder_genes
         steps:
         - action: polars_with_columns
+          ui_label: Disinfectant and stress-tolerance genes only
+          description: Genes that act against biocides are kept, also those that act against antimicrobials too. A sample with none keeps one line marked 'no reported result'.
           comment: True for a line that holds a disinfectant or stress-tolerance gene.
           named_exprs:
             _shown: (pl.col('gene').is_not_null() & pl.col('gene_kind').is_in(['biocide', 'antimicrobial and biocide'])).fill_null(False)
@@ -638,6 +668,8 @@ joins:
         from: hits_by_gene_count
         steps:
         - action: polars_fill_null
+          ui_label: Words in the empty cells
+          description: A sample with no gene reads 'no AMR gene reported'; a gene with no predicted phenotype in the file reads 'gene reported, no phenotype given'; for a gene whose drugs are not in the drug table, '(not in the drug table)' is added to the phenotype the file gives.
           columns:
           - gene
           value: no AMR gene reported
@@ -655,6 +687,8 @@ joins:
           named_exprs:
             predicted_phenotype: pl.when((pl.col('gene_kind') == 'not in the drug table') & (pl.col('predicted_phenotype') != 'gene reported, no phenotype given')).then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
         - action: step_complete
+          ui_label: One cell for every sample and gene
+          description: A line is added for each sample and gene that had none, with the sample's source, year and country, so that the heatmap has a cell for it. The column of the samples with no gene gets no cell for a sample that has one.
           comment: 'One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays.'
           columns:
           - sample_id
@@ -679,6 +713,8 @@ joins:
           columns:
           - _added
         - action: polars_fill_null
+          ui_label: Cells with no result, and order
+          description: An added cell reads 'no reported result'. The lines are ordered so that the legend and the figure read the same way every time.
           comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
           columns:
           - predicted_phenotype
@@ -713,6 +749,8 @@ joins:
         from: disinfectant_hits
         steps:
         - action: polars_fill_null
+          ui_label: Words in the empty cells
+          description: A sample with no gene reads 'no disinfectant gene reported'; the others read 'gene reported'.
           comment: A sample with none of these genes reported has its tile under the category 'no disinfectant gene reported' (words PROVISIONAL).
           columns:
           - gene
@@ -721,6 +759,8 @@ joins:
           named_exprs:
             gene_finding: pl.when(pl.col('gene') == 'no disinfectant gene reported').then(pl.lit('no disinfectant gene reported')).otherwise(pl.lit('gene reported'))
         - action: step_complete
+          ui_label: One cell for every sample and gene
+          description: A line is added for each sample and gene that had none, with the sample's source, year and country, so that the heatmap has a cell for it. The column of the samples with no gene gets no cell for a sample that has one.
           comment: 'One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays.'
           columns:
           - sample_id
@@ -744,6 +784,8 @@ joins:
           columns:
           - _added
         - action: polars_fill_null
+          ui_label: Cells with no result, and order
+          description: An added cell reads 'no reported result'. The lines are ordered so that the legend and the figure read the same way every time.
           comment: 'A sample without the gene: said in the legend as an empty (white) cell.'
           columns:
           - gene_finding
@@ -784,12 +826,14 @@ joins:
     tier1:
       steps:
       - action: polars_select
-        comment: 'The list of samples: the sample and whether the app added it to the typing table.'
+        ui_label: Start from the list of samples
+        description: Each sample is listed once, taken from the MLST table, which holds every sample of the data. A line with no sample name is left out.
+        comment: 'The list of samples: the sample and whether the app added it to the MLST table.'
         exprs:
         - sample_id
         - MLST_not_in_original_data
       - action: polars_drop_nulls
-        comment: A line of the typing table with no sample name belongs to no sample, so it is not counted.
+        comment: A line of the MLST table with no sample name belongs to no sample, so it is not counted.
         subset:
         - sample_id
       - action: polars_unique
@@ -799,6 +843,8 @@ joins:
         keep: first
         maintain_order: true
       - action: polars_join
+        ui_label: Add the resistance hits
+        description: 'The hits and the source, year and country are added to each sample. Every sample keeps one line that is not a hit, marked ''sample line'', also when it has hits: do not count it as a hit.'
         comment: 'The resistance genes of each sample (left join: every sample stays, also one with no line left).'
         right_ingredient: ResFinder
         'on':
@@ -818,6 +864,8 @@ joins:
         how: left
         maintain_order: left_right
       - action: polars_with_row_index
+        ui_label: Category of each drug
+        description: The category of each drug in ResFinder's column 'predicted phenotype' is taken from the drug table, one drug at a time. The CGE column is not used here; it is used for the gene kind of the heatmaps and in the figure by sequence type.
         comment: A number for each line of the joined table, to put the drugs of a hit together again.
         name: _hit
       - action: polars_with_columns
@@ -850,6 +898,8 @@ joins:
         - _drug_key
         - phenotype_name
       - action: polars_with_columns
+        ui_label: One line for each hit, with notes
+        description: 'A note says why a hit, or one of its drugs, has no category: ''non-detection'' (gene reported, no drug predicted, written ''unknown[...]'') or ''not in the reference table'' (the drug table). Biocide categories are left out of those to count.'
         comment: 'Why a drug of a detected hit has no category (visible, never hidden): a value unknown[...] is a NON-DETECTION (ResFinder found a marker but predicts no antibiotic: never a drug, never counted); another drug that is not in the reference table is told so.'
         named_exprs:
           category_note: pl.when(pl.col('status') != 'Detected').then(pl.lit(None, dtype=pl.String)).when(pl.col('amr_category').is_not_null()).then(pl.lit(None, dtype=pl.String)).when(pl.col('_drug').str.starts_with('unknown[')).then(pl.lit('non-detection')).otherwise(pl.lit('not in the reference table'))
@@ -896,6 +946,8 @@ joins:
         from: ResFinder_with_metadata
         steps:
         - action: polars_with_columns
+          ui_label: Count the categories and predict multidrug resistance
+          description: 'Each antimicrobial category of a sample counts once (biocides not); sulfonamides and trimethoprim count only together, as one. Three or more gives ''Yes'', else ''No'', also without a counting hit or a ResFinder result: ''No'' does not mean susceptible. ''unknown[...]'' is not counted, even where the CGE column names a drug. A drug missing from the drug table is not counted. Predicted from genes, no susceptibility test (rule adapted from Magiorakos et al. 2012).'
           comment: 'The number of detected hits of the sample with a note: no category for the hit, or for one of its drugs (non-detections and drugs that are not in the reference table; shown with the figure, not hidden).'
           named_exprs:
             hits_without_category: pl.col('category_note').is_not_null().sum().over('sample_id')
@@ -933,6 +985,8 @@ joins:
           named_exprs:
             predicted_mdr: pl.when(pl.col('categories_per_sample') >= 3).then(pl.lit('Yes')).otherwise(pl.lit('No'))
         - action: polars_remove
+          ui_label: One line for each sample
+          description: Each sample keeps one line. Gene, drug, category, identity, overlap and the other hit columns show its first hit only; the category counts and the 'Yes' or 'No' are of all its hits.
           comment: The line of the sample is only needed where no reported hit is left.
           predicates:
           - pl.col('gene').is_null()
@@ -954,6 +1008,8 @@ joins:
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
+          ui_label: Count the samples of each country
+          description: Samples are counted for each country and predicted multidrug resistance; a missing one reads 'no country'.
           comment: 'A sample with no country in the metadata is not hidden: it is its own group, told as no country (the metadata file is not changed).'
           columns:
           - country
@@ -967,6 +1023,8 @@ joins:
           named_aggs:
             n_samples: pl.len()
         - action: polars_with_columns
+          ui_label: Share with its 95% interval
+          description: The share of all samples of the country that are predicted 'Yes' (samples with no ResFinder result included, as 'No'), with its 95% interval (Wilson); the bar text is rounded to one decimal. Countries in alphabetical order, not ranked.
           comment: 'n: all samples of the country.'
           named_exprs:
             group_n: pl.col('n_samples').sum().over('country')
@@ -998,6 +1056,8 @@ joins:
         from: one_row_per_sample
         steps:
         - action: polars_fill_null
+          ui_label: Count the samples of each source
+          description: Samples are counted for each source and predicted multidrug resistance; a missing one reads 'no source'.
           comment: 'A sample with no source in the metadata is not hidden: it is its own group, told as no source (the metadata file is not changed).'
           columns:
           - source
@@ -1011,6 +1071,8 @@ joins:
           named_aggs:
             n_samples: pl.len()
         - action: polars_with_columns
+          ui_label: Share with its 95% interval
+          description: The share of all samples of the source that are predicted 'Yes' (samples with no ResFinder result included, as 'No'), with its 95% interval (Wilson); the bar text is rounded to one decimal. Sources in alphabetical order, not ranked.
           comment: 'n: all samples of the source.'
           named_exprs:
             group_n: pl.col('n_samples').sum().over('source')
@@ -1046,12 +1108,14 @@ joins:
     tier1:
       steps:
       - action: polars_select
-        comment: 'The list of samples: the sample and whether the app added it to the typing table.'
+        ui_label: Start from the list of samples
+        description: Each sample is listed once, taken from the MLST table, which holds every sample of the data. A line with no sample name is left out.
+        comment: 'The list of samples: the sample and whether the app added it to the MLST table.'
         exprs:
         - sample_id
         - MLST_not_in_original_data
       - action: polars_drop_nulls
-        comment: A line of the typing table with no sample name belongs to no sample, so it is not counted.
+        comment: A line of the MLST table with no sample name belongs to no sample, so it is not counted.
         subset:
         - sample_id
       - action: polars_unique
@@ -1061,6 +1125,8 @@ joins:
         keep: first
         maintain_order: true
       - action: polars_join
+        ui_label: Add the plasmid hits
+        description: 'The hits and the source, year and country are added to each sample. Every sample keeps one line that is not a hit, marked ''sample line'', also when it has plasmids: do not count it as a hit.'
         comment: 'The plasmid types of each sample (left join: every sample stays, also one with no line left).'
         right_ingredient: PlasmidFinder
         'on':
@@ -1085,6 +1151,8 @@ joins:
         from: PlasmidFinder_with_metadata
         steps:
         - action: polars_remove
+          ui_label: Prepare the count
+          description: The extra line of a sample that has plasmids is removed. A sample with no plasmid reads 'no plasmid reported', a missing country 'no country', and the number of samples of each country is noted.
           comment: The line of the sample is only needed where no reported hit is left.
           predicates:
           - pl.col('plasmid_name').is_null()
@@ -1104,6 +1172,8 @@ joins:
           named_exprs:
             country_n: pl.col('sample_id').n_unique().over('country')
         - action: polars_group_by
+          ui_label: Count the samples with each plasmid type
+          description: Different samples are counted for each country and plasmid type; a type not reported in a country has 0.
           comment: The number of samples of each country in which the plasmid type is reported.
           by:
           - country
@@ -1127,6 +1197,8 @@ joins:
           - n_samples
           value: 0
         - action: polars_with_columns
+          ui_label: Names and order
+          description: Each country is named with its number of samples and the lines are put in order.
           comment: 'The panel title: the country and its number of samples.'
           named_exprs:
             country_label: pl.format('{} ({} samples)', pl.col('country'), pl.col('country_n'))
@@ -1142,6 +1214,8 @@ joins:
         from: plasmid_counts
         steps:
         - action: polars_with_columns
+          ui_label: Share of the samples of each country
+          description: The number of samples with each plasmid type is divided by all samples of the country and given as a percentage.
           comment: 'The legend text: the country and the number of its samples.'
           named_exprs:
             country_label: pl.format('{} (n={})', pl.col('country'), pl.col('country_n'))
