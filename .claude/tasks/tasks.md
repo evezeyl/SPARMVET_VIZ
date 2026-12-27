@@ -26,6 +26,25 @@ Before the release: **ARGS-REFUSE-RC-FNAME-1** (a recipe can pass `fname` and `r
 To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date values), **VIZ-NOT-ADDABLE-15-1** (theme and position layers lost silently). Parts are built in task/merge-1224c (see the two tasks).
 
 
+## Added 2026-12-27, after merge 14
+
+Words on screen are PROVISIONAL.
+
+- [ ] **MERGE-15** `[sonnet/medium]`: task/merge-15 (path warning, guard reason, dead browser checks, small faults, helper step ticks, identity remedy, alerts and log paths, step texts, rows of a figure, black marks) is being closed; its whole gate runs next, then dev.
+- [ ] **MERGE-16** `[sonnet/medium]`: task/merge-16 (removal button, na_rm words, demo numbers in the browser tests), the session choice wait and what comes after; after merge 15.
+- [ ] **BROWSER-LIST-AFTER-MERGE-14** `[sonnet/low]` (D-1937, D-1938): the whole browser list on dev is due; a failure stops new merges and pushes until corrected.
+- [ ] **LONG-TEXTS-WRAP-655** `[sonnet/high]` (655, D-2069): caption in merge 15, not in dev; title and subtitle not built.
+- [ ] **FIGURE-REMARKS-SHIPPED-TEXTS** `[sonnet/medium]` (533 S4): move the shipped recipes' figure texts to figure_caption and figure_remarks.
+- [ ] **FIGURE-COLOUR-LEGEND-544** `[sonnet/medium]` (544, D-1959): the colours that a caption explains in words get a legend inside the picture (cgMLST bar colours, `scale_fill_identity` without a legend); she sees the figures afterwards.
+- [ ] **BLUEPRINT-ONE-ROW-WORDS** `[haiku/low]`: BLUEPRINT says "Show these rows" for one row.
+- [ ] **TEMPLATE-COMMENTS-REBUILD** `[sonnet/medium]`: a template whose comments cannot be placed is rebuilt at every call (speed).
+- [ ] **HELPER-COMPONENT-SUMMARIES** `[opus/high design]` (idea): the helper's list of components could carry short descriptions; a longer text costs more for each question.
+- [ ] **ALERTS-FOLD-AFTER-VISIT** `[sonnet/low]`: the Alerts fold closes after a visit to another user space.
+- [ ] **HELPER-CONTACT-LINE-ENDS** `[haiku/low]`: `app/blueprint/helper_contact.py:145` counts only "\n" line ends.
+- [ ] **EXPORT-NOT-CREATED-WORDS** `[haiku/low]`: the text of `EXPORT_NOT_CREATED.txt` says "a folder of this computer"; look at the wording.
+- [ ] **MIGRATE-KEYWORD-LABELS-NOTE** `[haiku/low]`: `assets/scripts/migrate_from_keyword.py` does not say that the keys `ui_label` of a field and `labels` of a join stay refused.
+- [ ] **README-REASON-LINES** `[haiku/low]`: the README.txt of an export prints a reason of several lines as typed.
+
 ## Added 2026-12-26, after merge 12
 
 - [ ] **ENUM-EMPTY-CATEGORY-LEFT-OUT** `[sonnet/low]` (idea): an empty category of an Enum could be left out of the figure instead of refused.
@@ -38,30 +57,16 @@ To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date val
 Status as of the coordinator's note of 2026-12-26.
 
 - [ ] **PATTERN-STEPS-AND-SAVED-RULE-686** `[opus/high design, then sonnet/high]` (686 to 688): correction of ids in copies of the files, several steps, a remove mode, an optional saved rule. Design ready (`tmpAI/briefs/pattern_steps_design_686.md`), waits for question 130. She sees it before it is built.
-- [ ] **GREY-CATEGORIES-NAMED-689** `[sonnet/medium]` (689): grey categories are named in the sentence beside the figure. Built on task/palettes (004800b5a), in review. In HOME the sentence stands in Alerts until the figure remarks (533) put a line under the figure.
-- [ ] **KEEP-COLOURS-690** `[sonnet/medium]` (690): the audited figure keeps the colours of the original; the legend shows the categories present. In work on task/palettes. Brief `tmpAI/briefs/keep_colours_690.md`.
-- [ ] **COORDINATOR-USAGE-691** `[sonnet/medium]` (691): measure where the coordinator's usage goes; no guard patch before. In work (task/usage-check; report `tmpAI/reports/usage_691.md`).
-- [ ] **GUIDE-LAYERS-692** `[sonnet/high]` (692 to 694): a recipe guide in two layers, 'Do not do' right after the question, what was tried in the details. In work on task/guide-layers. Brief `tmpAI/briefs/guide_two_layers_693.md`.
-- [ ] **EXPORT-NO-DATA-GUIDE-696** `[sonnet/medium]` (696): the export for HOME allows leaving the data out only after a complete run with example data, and the guide of such an export says that the data are left out. With BLUEPRINT-COMPLETE-RUN-668 and BLUEPRINT-SESSIONS.
 - [ ] **IMPORT-REFUSE-OR-SHOW-698** `[sonnet/medium]` (698): check the built import against the sentence of D-2112 (refuse what is broken or would differ from the recipe, show the rest, ask no confirmation); correct what differs, with tests. Not checked yet.
 
 ## Added 2026-12-26 (items 642 to 684, ledger D-2056 to D-2098; and findings)
 
 Words on screen are PROVISIONAL. Briefs are in `tmpAI/briefs/`. Built with merge 12 (19564fa1c): 643, 648, 653 (RIGHT-PANEL-578-584), 660 (FORMULA-WRITTEN-AS-TEXT), 680 and 681 (f0a0b2663, 17ac6e661). Items with their line elsewhere in this list: 644 (the line of the demo branch), 645 to 647 (COLUMN-EXPLANATIONS-318), 649 (STEPS-IN-WORDS-579), 650 to 652 (REMOVAL-WARNINGS-628), 658 (TESTLAB-LARGE-FILES-MEASURE), 659 (RECIPE-MAKER-ADVICE-562), 661 (DECISION-RECORDS-IN-FORCE-DECIDED), 667 (RECIPE-COMMENTS-667), 684 (TASK-REVIEW-SECOND-684).
 
-- [ ] **PLOT-REFUSALS-AND-LIMITS-666** `[sonnet/medium]` (666, 575, 576): a column tied to a look no part can show is refused; a weight in a density, violin or box figure is refused for now; with the fault of limits on a discrete axis. Brief `tmpAI/briefs/refuse_unshown_666.md`, branch task/refuse-unshown.
-- [ ] **LONG-TEXTS-WRAP-655** `[sonnet/medium]` (655): the app breaks a too long title, subtitle or caption into lines, every recipe. Brief `tmpAI/briefs/wrap_long_texts_655.md`.
-- [ ] **FIGSHARE-CORRECT-656** `[opus/high then sonnet]` (656): the figshare figure counts each test once and stays correct after any removal; the proposal comes to her before building. Brief `tmpAI/briefs/figshare_correct_656.md`.
-- [ ] **FIGSHARE-BUILD-671** `[sonnet/medium]` (671 to 674, 682, 683): shares with the number behind them; replicons out of the resistance figures and no replicon figure (check how they are usually shown); only clinical cut-off results, said on the figure; 'not interpretable' stays visible; a guide with limits. Brief `tmpAI/briefs/figshare_build_671.md`.
-- [ ] **DRAWING-SIGN-657** `[sonnet/medium]` (657): while a large figure is drawn: a moving sign, a sentence and the time passed (no percentage), checked to keep moving. Brief `tmpAI/briefs/drawing_sign_build_657.md`.
 - [ ] **DECISION-HISTORY-FILE-662** `[sonnet/medium]` (662, 664): one history file in the repository that agents are refused to read without her yes; tested first; the settings lines come to her. Brief `tmpAI/briefs/history_file_662.md`.
 - [ ] **DECISION-RECORDS-SAMPLE-663** `[sonnet/medium]` (663): one topic of the decisions in the new form, general decisions above, before converting all. Brief `tmpAI/briefs/decision_records_sample_663.md`.
   - 695 (D-2109): the new sentence on when the app refuses replaces that of D-0015; to go into the sample page with the rest of item 124.
-- [ ] **TWO-TABS-665-679** `[sonnet/high]` (665, 679): a second tab never saves over a newer session state (says so, offers the newest, keeps condition and reason); 'Start a new session' also in the Session panel. Brief `tmpAI/briefs/two_tabs_665.md`, branch task/two-tabs.
-- [ ] **BLUEPRINT-COMPLETE-RUN-668** `[opus/high plan]` (668, 669, 670): previews of figures and tables, a test that HOME can read the recipe, a complete run with HOME's code; no export of a recipe that fails in HOME or lacks example data. Brief `tmpAI/briefs/blueprint_complete_run_668.md`.
 - [ ] **GUIDE-STUDY-671** `[sonnet/high]` (670, 671, 675, 677): a guide template and a testing procedure for recipe guides, to her before a rule. Brief `tmpAI/briefs/guide_study_671.md`.
-- [ ] **PALETTES-676** `[sonnet/medium]` (676, 677): BLUEPRINT offers palettes as a list; a fallback is evaluated against good practice. Brief `tmpAI/briefs/palettes_676.md`; question 127.
-- [ ] **GUIDE-RELOAD-678** `[sonnet/low]` (678): button 'Read the guide again' in BLUEPRINT (the way of working is provisional until tried). Brief `tmpAI/briefs/guide_reload_678.md`, branch task/guide-reload.
 
 Put back after the second reading of the task review (open work that would have left the list):
 
@@ -76,12 +81,10 @@ Small findings of merge 12:
 
 - [ ] **DRAWN-TWICE-ON-CHANGE** `[sonnet/medium]`: a change of recipe draws the Try area 2 to 4 times, the filter form 3 to 6 times and the cards twice; a change of mode the filter form 3 times and the cards twice. Protects: a click or a typed value is not lost, and the page does not flicker. Source: `tmpAI/reports/review_drawn_twice.md`.
 - [ ] **RETURN-LIST-GUARD** `[sonnet/low]`: the guard of the return list has a gap, and the text about the return list in `ui_implementation_contract.md` is to follow. Protects: a choice of the user is not undone when she comes back to HOME. Source: `tmpAI/briefs/return_guard_gap.md`.
+  - 2026-12-27: built on task/return-guard-gap, in merge 15, not in dev.
 - [ ] **NEW-SESSION-PANEL-OFF** `[sonnet/low]`: two sessions on the same data can exist when the Session panel is off. Protects: the user knows which session she works in. Source: `tmpAI/reports/review_new_session.md`.
-- [ ] **TWO-BLUEPRINT-WINDOWS** `[sonnet/medium]`: two BLUEPRINT windows on one recipe (in work, branch task/guide-reload). Protects: one window does not silently overwrite the other. Source: `tmpAI/reports/review_new_session.md`.
 - [ ] **WHOLE-STEP-PROBLEM-IN-FORM** `[sonnet/low]`: a problem of a whole step is not shown inside its form in BLUEPRINT. Protects: the maker sees why the step is refused where she corrects it. Source: `tmpAI/reports/review_silent_steps.md`.
 - [ ] **DATETIME-AXIS-UNDER-A-SECOND** `[sonnet/low]`: a date-time axis with a span under one second fails to draw ('microsecond must be in 0..999999'). Protects: a figure of valid data can be drawn, or says why not. Source: `tmpAI/reports/silent_faults_b.md`.
-- [ ] **FIXED-WORD-SAMPLE-20-TEXTS** `[sonnet/low]`: the fixed word 'sample' is left in 20 texts of BLUEPRINT, TEST_LAB and the step help (653). Protects: the app does not call the user's entities by a wrong word. Source: `tmpAI/reports/item653_still_to_do_a3782.md`.
-- [ ] **MISSING-CLASS-OUTSIDE-AXIS-LIMITS** `[sonnet/medium]`: a value outside the written limits of an axis (in work, branch task/refuse-unshown), and the class 'missing' of the cgMLST figure drawn on the '31+' bar. Protects: a figure never shows a value in a wrong class without a word. Source: `tmpAI/reports/palettes_676.md`.
 - [ ] **PALETTE-TOO-FEW-COLOURS** `[sonnet/low]`: a palette with too few colours: the warning names the grey categories; the grey of over the limit equals the grey of a missing value; 'nan' stands in the legend (waits for question 127). Protects: two different things do not look the same. Source: `tmpAI/reports/palettes_676.md`.
   - 2026-12-26: question 127 is answered (689: GREY-CATEGORIES-NAMED-689; 690: KEEP-COLOURS-690). The other two points are not covered by these answers.
 - [ ] **ENTITY-WORD-TITLE-AND-HOVER** `[haiku/low]`: the title function of `entity_words` turns 'mRNA' into 'MRNA'; cut words in the removal notes have no hover text. Protects: the recipe's word is shown as written and can be read in full. Source: `tmpAI/reports/review_right_panel_last.md`.
@@ -103,10 +106,9 @@ Built, on dev:
 
 Waits for a merge, or partly built (merge 11 is in dev with merge 12):
 
-- [ ] **RECIPE-COMMENTS-667** `[sonnet/medium]` (667; brief `tmpAI/briefs/recipe_comments_667.md`): a session keeps the recipe's comments, the comment lines of the files too, and they are visible; a button to them in HOME, and in BLUEPRINT if it can be tied to what is being built; not in GALLERY or TEST_LAB.
-  - 2026-12-26: built on task/recipe-comments, not merged; goes into a later merge after its review.
 - [ ] **GUIDE-WORK-TRY-1** `[sonnet/low]` (678, question 112 A): Eve tries the work with the guide in BLUEPRINT ("Read the guide again"; steps in `tmpAI/reports/guide_try_steps.md`), then we settle the way of working. Until then it is PROVISIONAL (`.claude/design/spaces/BLUEPRINT.md` 8.5). Done when: her three answers are recorded.
 - [ ] **STEPS-IN-WORDS-579** `[sonnet/medium]`: (579, 635, 649; D-1994, D-2063; brief `step_texts_build_579.md`) slice 1 merged (1582817ac). Open: S2 `[sonnet/high]` (headings and sentences of the recipe maker, counts beside each group) and S3 `[sonnet/medium]`. Item 649: a changed heading or sentence shows at once; before an export a rebuild, after which the app says what changed, the user looks and starts the export.
+  - 2026-12-27: S2 (41051b856) and S3 (0748eff36) are in dev with merge 14; the step texts of the demo and cgMLST and the later slices are in merge 15.
 
 Being built:
 
@@ -116,28 +118,27 @@ Being built:
   - Carried from RECIPE-OVERVIEW-2: the display is NOT FINAL (M117): per table the name with its Raw and Result counts, its recipe steps, the audit steps that reach it (applied, not concerned, not applied, broken) and a check line; recipe and audit steps readable in one ordered list; a new colour only with her yes; 2 or 3 solutions with pictures from the viewpoints, Eve decides.
 - [ ] **PLOT-REFUSALS-557-575** `[sonnet/high]` (557 to 560, 563, 565, 567 to 569, 573, 575): refused or said under the figure as each answer says; limits added to the known limits (573). On task/silent-faults-b.
   - 2026-12-26: task/silent-faults-b is merged with merge 12 (defeccaea; its report lists 560 and 575 as not done there, and 566, which is TREND-OVER-A-CHOSEN-RANGE). The weights of 575 are with PLOT-REFUSALS-AND-LIMITS-666. Check 560 before closing.
+  - 2026-12-27: after merge 14 item 560 (D-1975, a line under an error bar of one value) is not found in the code; 575 is built (c8e09589c); 566 is its own task.
 - [ ] **RECIPES-CANNOT-SAY-FALSE-628** `[opus/high for part 1, then sonnet]`: (628, 642, 670, 671; D-2043; brief `removal_safe_recipes_628.md`) on task/demo-data, merged with DEMO-ANSWERS-528-532. Guides say the counts come from the demo data; example data for every table (670); template and test procedure for guides, study first (671).
   - The subject stays: the recipes cannot say something false after a removal (D-2043); the cases become examples for recipe makers.
   - 2026-12-26: the demo part is in dev with merge 12.
 
 To build:
 
-- [ ] **FIGURE-REMARKS-533** `[sonnet/high]` (533, 543 to 550, 611, 612; brief `figure_remarks_build_533.md`): `figure_caption` and `figure_remarks` outside the picture, the text file beside an exported picture, a legend inside the picture for colours, the remarks shown with a refused figure. Also: removed names never in the picture (650); too long titles and captions are broken into lines (655, see LONG-TEXTS-WRAP-655). The empty-figure sentence in the exported figure and report (680, 681) is built (f0a0b2663, 17ac6e661). Not built. The line under a HOME figure must also carry the warnings of items 689 and 690 (grey groups named; a category that is not in the original figure), which HOME shows only in the Alerts panel today.
-- [ ] **AUDIT-LOG-FIRST-577** `[sonnet/high]` (577, D-1992; brief `audit_log_first_577.md`): no line in the audit log, no step; try again or cancel.
 - [ ] **REMOVAL-WARNINGS-628** `[sonnet/high]`: (630 to 632, 650 to 653; brief `removal_warnings_app_628.md`, `removal_notes_build_1226.md`, branch task/removal-notes) names of removed entities in audit steps, report and audit log, not in the figure (650); while trying, how many removed lines had no value and how to keep them (651); one line with the number of entities that stay but lose lines (652); never 'sample', a test watches it (653); the importance of a recipe guide is made stronger.
   - Also what the app says after a removal (630 to 632): under a figure that audit steps changed it, and a warning when a calculated value did not follow. Which of this is built is not checked.
+  - 2026-12-27: slices 0 to 3 are in dev with merge 14 (0be21ada6, 96563b7ec); under-figure audit lines too (d08c7a201). Names in the report (slice 5) not built or not checked.
 - [ ] **LOST-SAMPLES-615** `[sonnet/medium after a one-page design]`: (615, 618, 650, 652, 653; brief `lost_samples_615.md`) a tried step says which entities no longer count and where, also in the audit log and the report; how many stay but lose lines; one way to add a step; the recipe's word.
+  - 2026-12-27: what a tried step takes away is said while trying (0be21ada6, merge 14). The rest of the item is not checked.
 - [ ] **AUDIT-STEP-MEANING-580** `[sonnet/low]` (580): at the moment of adding a step the app says that it acts on the result of the recipe.
-- [ ] **LEGEND-NAMES-610** `[sonnet/medium]` (610; brief `legend_names_610.md`): HOME warns only for a near-miss of a name; the full comparison is in BLUEPRINT. A colour list naming a category not in the data: the figure is drawn, a note names it, nothing is refused (675); a colour is tied to a name only with a defined purpose (677), written for recipe makers.
-  - Carried from LEGEND-PAIRING-CHECK-1 (item 684): a wrong capital or a missing level is reported and the pairing shown (D-0278 point 3; a plain list is now refused).
-- [ ] **COLUMN-EXPLANATIONS-318** `[sonnet/high]`: (601 to 604, 645 to 647, 649; `tmpAI/reports/column_explanations_318.md`, brief `column_explanations_build_646.md`) an optional explanation of a column, written on the step that makes it (645); where a created column was made; the header of the file; the two name keys are removed after their informative texts move into the explanations (646); no exception for old sessions (647); a changed explanation is not recalculated until the export (649).
+  - 2026-12-27: after merge 14 no such sentence found at the add of a step.
 - [ ] **STEP-COMPLETE-599-600** `[sonnet/medium]` (599, 600): empty values are already left out of the combinations (`composite.py`, read); check that no empty column remains; refuse a result above 10 million rows with the setting of 571 (no such limit found in the step).
 - [ ] **RECIPE-MAKER-ADVICE-562** `[sonnet/low]` (529, 531, 562, 564, 567, 574, 596): what recipe makers are told: limits in the guide, good practice for categories and axes, the reversed axis, rounding, what a changed recipe needs. Partly written (02f393e4c, 0d363cdd5). Also: the step line limit as a known limit and how to raise it (659); colours and palettes (675 to 677); guide template and test procedure, study first (670, 671).
 - [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]` (535, 537 to 541, 555; with HELPER-WAY-B-498; brief `helper_build_498.md`): what the answers ask of the helper. Model choice and the preselected model (542, 556): HELPER-MODEL-AND-FAULTS-442.
 - [ ] **HELPER-PATH-WARNING-598** `[sonnet/medium]` (598; brief `helper_path_warning_598.md`): a full path in the text for Claude is named before sending.
+  - 2026-12-27: built (7b347b857), in merge 15, not in dev.
 - [ ] **CHAINS-OF-CONSEQUENCES-536** `[opus/high plan]` (535, 536, 554; `tmpAI/reports/chains_design_536.md`): what of the design is not built yet; the "used in" lists are built.
 - [ ] **REFERENCE-FILES-DECIDE-588** `[sonnet/medium]` (588, D-2003): decide from the two reports (`tmpAI/reports/golden_study_588_a.md`, `_b.md`; they count 25 and 22 files) which stored reference files go; commit before.
-- [ ] **MAIN-AND-WORKFLOWS-590** `[sonnet/medium]` (590, 591; brief `main_and_workflows_590_591.md`): workflow blocks named by commit, which `main` holds what. Before the next release.
 - [ ] **UNUSED-CODE-592** `[sonnet/medium]` (592): remove code that nothing uses, once, after the current fixes and before a release.
 - [ ] **RULES-TRIAL-607** `[sonnet/high]`: (607, 627, 666; brief `rules_trial_607.md`) the trial 'agents load fewer rules' starts only after the rules are cleaned (666, 627), then is measured; nothing is switched on without Eve's yes.
 - [ ] **SHORTENED-DECISIONS-617** `[sonnet/medium]`: (614, 617 to 626, 661 to 663; with TASK-LIST-CLEAN-516) apply the approved shortened texts (`tmpAI/reports/decisions_shortened_final.md`, `decisions_shortened_recheck.md`) inside the new form of the records: three layers (661), history in git and one history file (662), one topic as a sample first (663).
