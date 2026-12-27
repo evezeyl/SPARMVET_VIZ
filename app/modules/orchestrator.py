@@ -212,10 +212,8 @@ class DataOrchestrator:
 
     def _template_state(self, data_analysis_recipe_id: str):
         """The content of the template's files now, or None when it cannot be read."""
-        try:
-            return load_data_analysis_recipe(self.recipe_disk_file(data_analysis_recipe_id)).signature
-        except Exception:      # noqa: BLE001 - the opener tells why a template cannot be read
-            return None
+        from app.modules.recipe_copy import template_state
+        return template_state(self.recipe_disk_file(data_analysis_recipe_id))
 
     def awaiting_choice(self, data_analysis_recipe_id: str | None) -> str | None:
         """THE state "waiting for the choice of a session": the line that names the stored sessions when the data this view reads are held by more than one of them and the view is on none

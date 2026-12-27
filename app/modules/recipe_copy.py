@@ -199,6 +199,14 @@ def template_content_sha256(orchestrator, recipe_id: str) -> str:
         return ""
 
 
+def template_state(path: Path):
+    """The signature of the content of every file the template is made of, or None when it cannot be read."""
+    try:
+        return load_data_analysis_recipe(Path(path)).signature
+    except Exception:      # noqa: BLE001 - the opener tells why a template cannot be read
+        return None
+
+
 def template_files(path: Path) -> tuple[str, ...]:
     """The files a template is made of (itself and every file it includes), as the loader read them: what the notice of a changed template dates (W7). Raises `CopyError` in plain words
     when the template cannot be loaded."""
