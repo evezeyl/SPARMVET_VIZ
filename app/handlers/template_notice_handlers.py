@@ -75,7 +75,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
     @reactive.Effect
     def _keep_my_copy():
         clicks = int(safe_input(input, KEEP_ID, 0) or 0)
-        previous, _handled["keep"] = _handled["keep"], clicks      # a button drawn again sends 0 and starts over (the pattern of `session_handlers._is_new_click`)
+        previous, _handled["keep"] = _handled["keep"], clicks      # a button drawn again sends 0; `button_count.js` keeps its next click higher (`session_handlers._is_new_click`)
         if clicks <= previous:
             return
         with reactive.isolate():

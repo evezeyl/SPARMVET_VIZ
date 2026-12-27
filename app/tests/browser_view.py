@@ -421,7 +421,7 @@ _WATCH_CLICK = """([button, control]) => {
   };
   const clicked = (e) => {
     const b = e.target.closest && e.target.closest('button');
-    if (b && b.id.indexOf(button) === 0) record.clicks.push([at(), b.id, b.getAttribute('onclick') ? 'sends by itself' : b.classList.contains('shiny-bound-input') ? 'bound' : 'NOT bound', b.isConnected ? 'on the page' : 'replaced']);
+    if (b && b.id.indexOf(button) === 0) record.clicks.push([at(), b.id, b.classList.contains('shiny-bound-input') ? 'bound' : 'NOT bound', b.isConnected ? 'on the page' : 'replaced']);
   };
   document.addEventListener('click', clicked, true);
   const sample = () => {

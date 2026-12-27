@@ -16,7 +16,6 @@ from __future__ import annotations
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
-import json
 from pathlib import Path
 
 from shiny import reactive, render, ui
@@ -100,15 +99,6 @@ def view_after_delete(state: dict, deleted_ids) -> dict | None:
     return {**state, "session_id": "", "audit_pipeline": [], "audit_saves_count": 0, "plot_overrides": {}, "t3_ghost_file": None, "t3_ghost_saved_at": None}
 
 
-def _click_button(input_id: str, label: str, class_: str, **attrs):
-    """A button of the session panel and of its delete questions: each click sends ONE event of its own, with a number that only grows in the page. The value is read like a click
-    count (`_is_new_click`, `reactive.event`). Not `ui.input_action_button`: that one sends the number of clicks of this button, a button drawn again starts at 0, and a click made before the 0 had
-    left the page replaced it by 1, the number handled already: nothing happened and nothing was said. A plain button also works as soon as it is on the page."""
-    send = ("window.spvClickNo = Math.max((window.spvClickNo || 0) + 1, Date.now()); "
-            f"Shiny.setInputValue({json.dumps(input_id)}, window.spvClickNo, {{priority: 'event'}});")
-    return ui.tags.button(label, id=input_id, type="button", class_=f"btn btn-default {class_}", onclick=send, **attrs)
-
-
 DELETED_VIEW_TEXT = "The session was deleted; its audit steps are gone from the view."      # PROVISIONAL words
 PARTLY_DELETED_VIEW_TEXT = "The session is only partly deleted, so this view has left it; its audit steps are gone from the view."      # PROVISIONAL words
 
@@ -171,9 +161,10 @@ def define_session_server(input, output, session, *,
         with reactive.isolate():
             _notify(text, type="error", duration=10)
 
-    # The click number of every Restore and Delete button the effect below has already acted on. A click number only ever
-    # grows (`_click_button`), so "the number is above zero" is true for ever after the first click: the effect acts when the number
-    # is HIGHER than the one it handled. A card that is drawn again sends nothing until it is clicked.
+    # The click count of every Restore and Delete button the effect below has already acted on. A click count only ever
+    # grows, so "the count is above zero" is true for ever after the first click: the effect acts when the count is HIGHER
+    # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0; its next click continues above the
+    # earlier ones (`app/src/www/button_count.js`), so it is higher than the one handled.
     _handled_clicks: dict[tuple[str, str], int] = {}
 
     def _is_new_click(kind: str, session_id: str, clicks) -> bool:
@@ -347,7 +338,7 @@ def define_session_server(input, output, session, *,
                     # A refused session can be deleted from the panel (D-0312); it cannot be restored.
                     group_panels.append(ui.div(
                         ui.tags.small(s["legacy_problem"], class_="text-danger d-block"),
-                        _click_button(
+                        ui.input_action_button(
                             f"session_delete_{id_parts[sk]}", "Delete Session",
                             class_="btn-outline-danger btn-sm mt-1",
                             style="font-size:0.72em; padding:1px 6px;"),
@@ -405,13 +396,13 @@ def define_session_server(input, output, session, *,
                             ),
                         ),
                         ui.div(
-                            _click_button(
+                            ui.input_action_button(
                                 f"session_restore_{safe_sk}",
                                 "Restore",
                                 class_="btn-primary btn-sm",
                                 style="font-size:0.72em; padding:1px 6px;",
                             ),
-                            _click_button(
+                            ui.input_action_button(
                                 f"session_delete_{safe_sk}",
                                 "Delete Session",
                                 class_="btn-outline-danger btn-sm",
@@ -441,7 +432,7 @@ def define_session_server(input, output, session, *,
             # it removes every session at once — matches the ui.modal/modal_button pattern
             # already used elsewhere (e.g. the propagation modal in
             # filter_and_audit_handlers.py), not the single-delete's immediate-click.
-            _click_button(
+            ui.input_action_button(
                 "session_delete_all_btn", "🗑 Delete All Sessions",
                 class_="btn-outline-danger btn-sm w-100 mt-2",
                 style="font-size:0.72em;",
@@ -844,7 +835,7 @@ def define_session_server(input, output, session, *,
             easy_close=True,
             footer=ui.TagList(
                 ui.modal_button("Cancel"),
-                _click_button("session_delete_one_confirm", "Delete", class_="btn-sm"),
+                ui.input_action_button("session_delete_one_confirm", "Delete", class_="btn btn-sm"),
             ),
         ))
 
@@ -889,7 +880,7 @@ def define_session_server(input, output, session, *,
         if session_manager is None or orchestrator is None or safe_input is None:
             return
         clicks = int(safe_input(input, template_notice.NEW_SESSION_BUTTON, 0) or 0)
-        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0 and starts over (`_is_new_click`)
+        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0; `button_count.js` keeps its next click higher (`_is_new_click`)
         if clicks <= previous:
             return
         with reactive.isolate():
@@ -970,9 +961,9 @@ def define_session_server(input, output, session, *,
             easy_close=True,
             footer=ui.TagList(
                 ui.modal_button("Cancel"),
-                _click_button(
+                ui.input_action_button(
                     "session_delete_all_confirm", "Delete All",
-                    class_="btn-outline-danger btn-sm",
+                    class_="btn btn-outline-danger btn-sm",
                 ),
             ),
         ))
