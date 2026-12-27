@@ -4,7 +4,7 @@
 # @deps
 # provides: class:CheckedPlot, class:PlotContext, class:Step, class:NameAdvice, function:plot_name_advices, function:plot_environment, function:draw_checked, function:can_be_drawn, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
 # consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
-# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
+# consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py, app/shared/build.py (draw_checked: every drawn figure), libs/viz_factory/tests/test_long_titles.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
 # @end_deps
 
@@ -20,6 +20,8 @@ drawing a factory plot is checked. Nothing about the picture of a good plot chan
 A plot that would fill the memory or never end (a raster of too many cells, a bin width far too small ...) is refused before
 its numbers are made (`plot_size.py`): the system would stop the app, and no message could be given afterwards. A plot that would show something
 the data does not say (a 0 on a log axis, a bar outside the limits) is refused too (`false_plot.py`), because plotnine draws it without a word.
+
+A title, subtitle or caption that does not fit is broken into lines when the figure is laid out (`_TextsInside`, D-2069), so on every way of drawing a factory plot.
 
 `show_draw_errors` is for a screen: the failing plot draws the message in the place of the plot instead of raising, and
 reports the error to a callback (the alerts panel). A file that is exported never uses it.
