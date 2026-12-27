@@ -485,7 +485,7 @@ def define_server(input, output, session, *,
                 return ui.div(*parts, class_="spv-text-sm spv-audit-incomplete", role="status")
 
             return note, ui.div(*[box(b) for b in note.blocks], full, line(note.lookalikes) if note.lookalikes else ui.span(),
-                                class_="spv-audit-incomplete-block")
+                                class_="spv-audit-incomplete-block", title=_entity().full_on_hover())
 
         def _removal():
             """What the steps in force take away from the figures, against the original recipe (items 615, 628): (the sentences, the warning of the closed box or None). A count that could not be
@@ -499,7 +499,7 @@ def define_server(input, output, session, *,
             names = display_names.shown_names(active_cfg().raw_config)
             name = lambda node: display_names.shown_name(names, display_names.PLOT, node[2:])      # noqa: E731
             entity = _entity().short()
-            return removal_rows(trial_lines(facts, (), entity, name, done=True)), heading_warning(facts, entity)
+            return removal_rows(trial_lines(facts, (), entity, name, done=True), _entity().full_on_hover()), heading_warning(facts, entity)
 
         def _samples_box(here: bool):
             """The last box: the counts and the note on removed samples; its title gives the counts and, while folded, what the note warns of (item 584). Nothing when there is neither."""
@@ -510,9 +510,8 @@ def define_server(input, output, session, *,
             if counts is None and note is None and not removal:
                 return ui.span()
             entity = _entity()
-            shown, words = entity.short(), []
-            if shown != entity:
-                words.append(f"{entity.noun} / {entity.plural}")      # a cut word is given whole on hover
+            shown = entity.short()
+            words = [full] if (full := entity.full_on_hover()) else []      # a cut word is given whole on hover
             if counts is not None:
                 words.append(samples_title(counts, entity))
             tooltip = "; ".join(words) or None

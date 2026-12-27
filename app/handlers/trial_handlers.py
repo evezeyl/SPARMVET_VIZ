@@ -901,8 +901,9 @@ def define_trial_server(input, output, session, *,
 
     def _removal_box(record) -> list:
         """What the tried step takes away from the figures (`removal_facts`), read before "Confirm and add": each sentence, with the ids it speaks of behind a fold. Empty when there is nothing to say."""
-        said = trial_lines(record.result.figures, record.result.no_value, entity_words(recipe_raw() if recipe_raw is not None else {}).short(), lambda node: _name(node).removesuffix(": Figure"))
-        return removal_rows(said)
+        entity = entity_words(recipe_raw() if recipe_raw is not None else {})
+        said = trial_lines(record.result.figures, record.result.no_value, entity.short(), lambda node: _name(node).removesuffix(": Figure"))
+        return removal_rows(said, entity.full_on_hover())
 
     # ── The right panel: the counter, the reason, the initials and one button for each pending place (D-0778, D-0782) ───────────────────────────────────
     @output
