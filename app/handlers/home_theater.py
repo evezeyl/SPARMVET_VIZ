@@ -78,7 +78,7 @@ from utils.column_notes import column_notes
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
-from app.handlers.plot_rows_handlers import define_plot_rows_server, offered, rows_note, rows_title, show_rows_button, shown_rows_now
+from app.handlers.plot_rows_handlers import define_plot_rows_server, define_prepare_removal_server, prepare_buttons, offered, rows_note, rows_title, show_rows_button, shown_rows_now
 from app.modules.figure_notes import facts_block, figure_audit_line, figure_notes, notes_block, plot_entry_of
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from app.shared.plot_rows_line import place_origins, plot_lines
@@ -1086,6 +1086,7 @@ def define_server(input, output, session, *,
     # Audit mode is left. Written only by `_track_held_plot` (R1); the plot area reads it.
     shown_rows = reactive.Value(None)      # "Show these rows": the rows the data preview shows instead of its table (`plot_rows_handlers.ShownRows`)
     figures_of_plots: dict = {}
+    _removal_offer: dict = {}      # "of" -> offer(plot id, line index), registered with the button (`plot_rows_handlers.define_prepare_removal_server`)
     held_plot = reactive.Value(None)
     # The number of audit steps of a restored session, told by the band until the user shows something or leaves Audit mode (PROVISIONAL words).
     restored_steps = reactive.Value(0)
@@ -1215,14 +1216,19 @@ def define_server(input, output, session, *,
             return line_text(lineage.node(node_id))
         return node_id
 
+    def _table_at_place(place: str):
+        """The table present at `place` in the AUDITED state (the applied steps, no trial), or None when it cannot be told. Raises what the table raises."""
+        lineage, _ = _lineage_calc()
+        if lineage is None:
+            return None
+        lf, _facts = table_for(viewed_item(AUDIT, "T3", None, None, [place], _open_graph(), lineage), _audit_readers())
+        return lf
+
     def _columns_at_place(place: str):
         """The names and types of the table present at `place` in the AUDITED state (the applied steps, no trial): what a condition must fit for a step to be written there. None when it cannot be
         read (the lineage's plan then decides, `audit_place_view.condition_fits`)."""
         try:
-            lineage, _ = _lineage_calc()
-            if lineage is None:
-                return None
-            lf, _facts = table_for(viewed_item(AUDIT, "T3", None, None, [place], _open_graph(), lineage), _audit_readers())
+            lf = _table_at_place(place)
             if lf is None:
                 return None
             schema = lf.collect_schema()
@@ -1632,7 +1638,13 @@ def define_server(input, output, session, *,
             buttons = {}
             if offered(_in_audit()):
                 drawn_for = _drawn_for()
-                buttons = {before + i: show_rows_button(drawn_for, p_id, i) for i, line in enumerate(picture.not_drawn) if line.rows}
+                for i, line in enumerate(picture.not_drawn):
+                    if not line.rows:
+                        continue
+                    drawn = [show_rows_button(drawn_for, p_id, i)]
+                    if line.can_remove and _in_audit() and trial_state.get() is None:
+                        drawn += prepare_buttons(drawn_for, p_id, i, _removal_offer["of"](p_id, i)[1])
+                    buttons[before + i] = ui.tags.span(*drawn)
             entry = plot_entry_of(active_cfg().raw_config, p_id)
             if not entry:
                 return ui.div()      # as the notes: the recipe open now has no such plot
@@ -1674,6 +1686,18 @@ def define_server(input, output, session, *,
         shown = _audit_viewed_safe() if _in_audit() else None
         acts_on = _shown_name(shown) if shown is not None and not shown.nothing_chosen and shown.table else ""
         return (plot_tab_label(p_id, entry) if entry else p_id), table, acts_on, _in_audit() and _trial_reaches(p_id) and trial_state.get() is not None
+
+    def _prepared_stamp() -> tuple | None:
+        """What a prepared condition is true of: the recipe, the data, the session and the audit steps in force."""
+        try:
+            keys = _data_analysis_recipe_keys()
+            state = home_state.get() if home_state is not None else {}
+            return (_open_recipe_id(), keys.data_analysis_recipe_sha256, keys.data_batch_hash, state.get("session_id") or "", repr(nodes_signature(_committed_place_nodes())))
+        except SilentException:
+            raise
+        except Exception as exc:
+            _reader_fault(exc, "_prepared_stamp", "a prepared condition is taken away", TOLD_BY_THE_TABLE)
+            return None
 
     define_plot_rows_server(input, output, session, shown_rows=shown_rows, rows_key=_rows_key, figures=figures_of_plots, all_rows=_all_rows, describe=_figure_and_table,
                             click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Showing the rows"), notify=_notify, in_audit=_in_audit)
@@ -4274,6 +4298,12 @@ def define_server(input, output, session, *,
     if open_recipe is not None:
         open_recipe["figures_now"] = _figures_now
         open_recipe["removal"] = _removal_now
+
+    # "Prepare a step that removes these rows" (D-1854, slice D): it shows the table of the figure and stages the condition; Try and "Confirm and add" stay the user's
+    _removal_offer["of"] = define_prepare_removal_server(
+        input, output, session, pending_filters=_pending_filters, shown_item=shown_item, trial_state=trial_state, in_audit=_in_audit, figures=figures_of_plots, notify=_notify,
+        click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Preparing the step"), open_graph=_open_graph, lineage_calc=_lineage_calc, table_at=_table_at_place,
+        shown_place=_effective_shown_place, view_key=_current_view_key, stamp=_prepared_stamp, safe_input=safe_input, place_name=_place_name)
 
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the reason, Confirm and add, the discard and the ends of a trial are here) ──
     define_trial_server(

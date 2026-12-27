@@ -3,11 +3,14 @@
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_prepare_removal.py -q
 """
 import io
+from types import SimpleNamespace
 
 import matplotlib
 import polars as pl
 import pytest
+from shiny import reactive
 
+from app.handlers import plot_rows_handlers as P
 from app.modules.prepare_removal import removable_columns
 from app.shared.plot_rows_line import plot_lines
 from utils.filter_values import HAS_VALUE, filter_condition
@@ -78,3 +81,86 @@ def test_a_step_that_would_remove_more_than_the_line_counts_is_not_offered():
     [line] = plot_lines(plot)
     drawn_from = TABLE.filter(pl.col("x") != 2.0)
     assert len(line.rows) == 1 and line.can_remove == ("y",) and removable_columns(line, drawn_from, TABLE.lazy()) == ()
+
+
+class Button:
+    """`define_prepare_removal_server` with the values HOME hands it, on the figure of `TABLE`; the plot "p" reads the place "T1:t"."""
+
+    def __init__(self, monkeypatch, *, shown="P:p", chosen=(), audit=True, trial=None, rows=()):
+        self.effects, self.notes, self.stamp, self.shown = {}, [], ("recipe", "data"), shown
+        monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+        monkeypatch.setattr(reactive, "Effect", lambda fn=None, **k: self.effects.setdefault(fn.__name__, fn) if fn else (lambda f: self.effects.setdefault(f.__name__, f)))
+        monkeypatch.setattr(P, "request_to_show", lambda place, *a: SimpleNamespace(place=place, problem=""))
+        figure = _figure()
+        picture = SimpleNamespace(figure=figure, not_drawn=tuple(plot_lines(figure)))
+        built = SimpleNamespace(table=TABLE.lazy(), spec={})
+        values = {P.PREPARE_CLICK: ["r", "s", "p", 0, "y"], "lineage_chosen": list(chosen)}
+        inputs = type("Inputs", (), {"__getitem__": lambda _s, k: (lambda: values[k])})()
+        self.pending, self.trial = reactive.Value(list(rows)), reactive.Value(trial)
+        item = SimpleNamespace(get=lambda: self.shown, set=self._show)
+        self.offer = P.define_prepare_removal_server(
+            inputs, lambda fn: fn, None, pending_filters=self.pending, shown_item=item, trial_state=self.trial, in_audit=lambda: audit,
+            figures={"p": (lambda: picture, lambda: built)}, click_is_open=lambda *a: True, notify=lambda words, **k: self.notes.append(words),
+            open_graph=lambda: SimpleNamespace(plot_from=lambda p: "T1:t"), lineage_calc=lambda: ("lineage", ""), table_at=lambda place: TABLE.lazy(),
+            shown_place=lambda: self.shown, view_key=lambda: ("view", self.shown), stamp=lambda: self.stamp, safe_input=lambda i, k, d=None: values.get(k, d),
+            place_name=lambda place: "t: T1")
+
+    def _show(self, place):
+        self.shown = place
+
+    def run(self, *names):
+        for name in names:
+            with reactive.isolate():
+                self.effects[name]()
+
+    def rows(self):
+        with reactive.isolate():
+            return self.pending.get()
+
+
+def test_the_button_shows_the_table_of_the_figure_and_stages_the_condition_and_does_nothing_else(monkeypatch):
+    button = Button(monkeypatch)
+    button.run("_prepare")
+    assert button.shown == "T1:t" and button.rows() == [], "staged only when the table is shown, after the old conditions are cleared"
+    button.run("_stage")
+    [row] = button.rows()
+    assert (row["column"], row["op"], row["view"]) == ("y", HAS_VALUE, ("view", "T1:t"))
+    assert "Nothing is removed yet" in button.notes[-1] and "t: T1" in button.notes[-1]
+
+
+@pytest.mark.parametrize("given, words", [({"rows": [{"column": "x"}]}, "already being built"), ({"chosen": ["T1:other"]}, "Other places are chosen"),
+                                          ({"trial": object()}, "being tried")])
+def test_nothing_is_prepared_over_a_condition_other_places_or_a_trial(monkeypatch, given, words):
+    button = Button(monkeypatch, **given)
+    button.run("_prepare", "_stage")
+    assert button.rows() == list(given.get("rows", ())) and words in button.notes[-1] and button.shown == "P:p"
+
+
+def test_nothing_is_prepared_outside_audit_mode_or_when_what_it_was_true_of_changed_on_the_way(monkeypatch):
+    outside = Button(monkeypatch, audit=False)
+    outside.run("_prepare", "_stage")
+    assert outside.rows() == [] and not outside.notes
+    button = Button(monkeypatch)
+    button.run("_prepare")
+    button.stamp = ("recipe", "other data")
+    button.run("_stage")
+    assert button.rows() == [] and "cannot be prepared" in button.notes[-1]
+
+
+def test_a_prepared_condition_is_taken_away_when_it_is_no_longer_true_and_a_users_own_stays(monkeypatch):
+    button = Button(monkeypatch)
+    button.run("_prepare", "_stage")
+    own = {"column": "x", "op": "gt", "value": 1}
+    with reactive.isolate():
+        button.pending.set(button.rows() + [own])
+    button.run("_take_away_when_no_longer_true")
+    assert len(button.rows()) == 2
+    button.stamp = ("recipe", "data", "one more audit step")
+    with reactive.isolate():
+        button.trial.set(object())
+    button.run("_take_away_when_no_longer_true")
+    assert len(button.rows()) == 2, "a trial ends by itself; the effect looks again after it"
+    with reactive.isolate():
+        button.trial.set(None)
+    button.run("_take_away_when_no_longer_true")
+    assert button.rows() == [own] and "taken away" in button.notes[-1]

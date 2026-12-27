@@ -12,7 +12,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
-from app.handlers.plot_rows_handlers import BACK, BUTTON
+from app.handlers.plot_rows_handlers import BACK, BUTTON, PREPARE
 from app.tests.browser_view import add_to_pipeline, set_compare, set_mode, show_place, show_plot, stage_condition, try_staged, wait_preview_rows, wait_shiny
 from app.tests.conftest import own_run_folder
 from app.tests.fresh_user_data import ONE_USER
@@ -72,7 +72,7 @@ def _show_the_rows(page: Page) -> None:
     button = page.locator(".spv-show-rows")
     expect(button).to_have_count(1, timeout=60_000)
     expect(button).to_have_text(BUTTON)
-    line = button.locator("xpath=..").inner_text()
+    line = button.locator("xpath=ancestor::li").inner_text()
     assert str(len(MISSING)) in line, f"the line under the figure does not say {len(MISSING)}: {line!r}"
     button.click()
     view = page.locator(".spv-shown-rows")
@@ -152,3 +152,31 @@ def test_show_these_rows_and_what_ends_the_view(page: Page, rows_app):
     page.evaluate(old_click)
     expect(page.locator(".spv-shown-rows")).to_contain_text("Only 1 of the 20 rows", timeout=30_000)
     expect(page.locator("#home_data_preview tbody tr td:first-child")).to_have_text(["s8"])
+
+
+def test_the_button_prepares_the_step_and_the_user_tries_and_adds_it(page: Page, rows_app):
+    _open_app(page, rows_app)
+    _wait_shiny(page)
+    set_mode(page, "audit", wait_timeout=60_000)
+    show_plot(page, PLOT)      # a figure is shown, not a table: the step must be prepared at the table the figure reads
+    button = page.locator(".spv-prepare-removal")
+    expect(button).to_have_text([PREPARE], timeout=60_000)
+    button.click()
+    expect(page.locator("#step_bar_condition_ui")).to_contain_text("score has a value", timeout=30_000)
+    expect(page.locator("#shown_band_ui")).to_contain_text("T1")
+    _open_filters_panel(page)
+    expect(page.locator("#step_try")).to_be_enabled(timeout=30_000)
+    expect(page.locator(".spv-trial-panel")).to_have_count(0)
+    wait_preview_rows(page, N)      # nothing was tried or removed
+    page.locator(".spv-prepare-removal").click()
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("already being built", timeout=30_000)
+
+    try_staged(page)
+    expect(page.locator(".spv-trial-panel")).to_contain_text(f"{len(MISSING)} rows")
+    expect(page.locator(".spv-prepare-removal")).to_have_count(0)
+    add_to_pipeline(page, "no score")
+    wait_preview_rows(page, N - len(MISSING))
+    show_plot(page, PLOT)
+    expect(page.locator(f"#plot_group_{PLOT} img")).to_be_attached(timeout=60_000)
+    expect(page.locator(".spv-show-rows")).to_have_count(0, timeout=60_000)
+    expect(page.locator(".spv-prepare-removal")).to_have_count(0)

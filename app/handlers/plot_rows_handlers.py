@@ -1,11 +1,14 @@
 """HOME: "Show these rows" under a figure (D-1854, slice C). The rows that a line under the figure names are shown in the data preview of the shown table, with all its columns.
 
-It only looks: nothing is stored, nothing is exported and nothing is a filter (D-0327). The view ends by its button, or as soon as what it was made from changes (`rows_key`: recipe, data,
+"Show these rows" only looks: nothing is stored, nothing is exported and nothing is a filter (D-0327).
+
+Beside it, "Prepare a step that removes these rows" (slice D): it shows the table the figure reads and puts the condition "has a value" in the step being built, as "+ Add" would. It tries, adds and
+removes nothing: Try, the reason and "Confirm and add" stay the user's. A prepared condition is taken away when the recipe, the data, the session or the audit steps change (`prepared_stamp`). The view ends by its button, or as soon as what it was made from changes (`rows_key`: recipe, data,
 session, mode, plot, place shown, data choice, audit steps, trial). The words are PROVISIONAL.
 
 # @deps
-# provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION
-# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line)
+# provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION, function:define_prepare_removal_server, function:prepare_buttons
+# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line), app/modules/prepare_removal.py (removable_columns), app/modules/audit_try.py (request_to_show), app/modules/step_reach.py, app/modules/t3_audit_engine.py (staged_filter_row)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -19,8 +22,13 @@ from typing import Any, Callable, Optional
 
 from shiny import reactive, render, ui
 
+from app.modules import step_reach
+from app.modules.audit_shown import request_to_show
+from app.modules.prepare_removal import removable_columns
 from app.modules.removal_facts import plot_filtered
+from app.modules.t3_audit_engine import staged_filter_row
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, row_count_note
+from utils.filter_values import HAS_VALUE
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +37,20 @@ CLICK = "show_rows_click"
 BUTTON = "Show these rows"
 BACK = "Show the whole table"
 CANNOT = "These rows cannot be shown: the table of the figure does not give the same number of rows as the figure was drawn from."
+
+
+PREPARE_CLICK = "prepare_removal_click"
+PREPARE = "Prepare a step that removes these rows"                                   # PROVISIONAL words, as the next ones
+PREPARE_OF = "Prepare a step that removes the rows with no value in {column}"
+NOT_PREPARED = {
+    "trial": "A step is being tried. Add it or discard it first. Nothing was prepared.",
+    "building": "A condition is already being built in the Filters panel. Try it or remove it first. Nothing was prepared.",
+    "places": "Other places are chosen in \"Path of the data\". Clear that choice first. Nothing was prepared.",
+    "reach": "\"This step reaches\" is set to another plot. Change it first. Nothing was prepared.",
+    "gone": "This step cannot be prepared now: the table of the figure has changed or cannot be read. Nothing was prepared.",
+}
+PREPARED = "Prepared: {column} has a value, at {place}. Nothing is removed yet: press Try to see what it removes."
+UNPREPARED = "The prepared condition was taken away: the recipe, the data, the session or the audit steps changed. Prepare it again from the line under the figure."
 
 
 @dataclass(frozen=True)
@@ -74,6 +96,100 @@ def show_rows_button(recipe_and_session: list, plot_id: str, index: int):
     value = json.dumps([*recipe_and_session, plot_id, index])
     return ui.tags.button(BUTTON, type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-show-rows",
                           onclick=f"Shiny.setInputValue('{CLICK}', {value}, {{priority: 'event'}})")
+
+
+def prepare_buttons(recipe_and_session: list, plot_id: str, index: int, columns: tuple) -> list:
+    """One button for each column of the line that may be offered (`removable_columns`); with one column the words speak of "these rows"."""
+    return [ui.tags.button(PREPARE if len(columns) == 1 else PREPARE_OF.format(column=column), type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-prepare-removal",
+                           onclick=f"Shiny.setInputValue('{PREPARE_CLICK}', {json.dumps([*recipe_and_session, plot_id, index, column])}, {{priority: 'event'}})")
+            for column in columns]
+
+
+def define_prepare_removal_server(input, output, session, *, pending_filters: Any, shown_item: Any, trial_state: Any, in_audit: Callable[[], bool], figures: dict,
+                                  click_is_open: Callable[[list, str], bool], notify: Callable, open_graph: Callable, lineage_calc: Callable, table_at: Callable[[str], Any],
+                                  shown_place: Callable[[], Optional[str]], view_key: Callable[[], Any], stamp: Callable[[], Optional[tuple]], safe_input: Callable,
+                                  place_name: Callable[[str], str]) -> Callable[[str, int], tuple]:
+    """Registers the button. Returns `offer(plot_id, index)`: (the place, the columns that may be offered) for the line `index` of the plot; HOME draws the buttons from it.
+
+    `table_at(place)`: the audited table at the place (None when it cannot be read). `stamp()`: what a prepared condition is true of (recipe, data, session, audit steps)."""
+    wish = reactive.Value(None)      # (place, column, stamp): waits until the table of the place is the one shown
+
+    def offer(plot_id: str, index: int) -> tuple:
+        picture_of, built_of = figures[plot_id]
+        picture, built = picture_of(), built_of()
+        if built is None or built.table is None or not 0 <= index < len(picture.not_drawn) or not picture.not_drawn[index].can_remove:
+            return None, ()
+        try:
+            place = open_graph().plot_from(plot_id)
+            at_place = table_at(place)
+            drawn_from = plot_filtered(built.table, (built.spec or {}).get("filters") or []).collect()
+            if at_place is None or drawn_from.height != len(picture.figure.data):
+                return place, ()
+            return place, removable_columns(picture.not_drawn[index], drawn_from, at_place)
+        except Exception:      # noqa: BLE001 - no button, and the log has the reason: a figure never costs the screen
+            logger.warning("whether rows under a figure can be removed could not be told", exc_info=True)
+            return None, ()
+
+    @reactive.Effect
+    @reactive.event(lambda: input[PREPARE_CLICK]())      # without ignore_init, as "Show these rows"
+    def _prepare():
+        recipe, session_id, plot_id, index, column = input[PREPARE_CLICK]()
+        if not in_audit() or plot_id not in figures or not click_is_open([recipe, session_id], plot_id):
+            return
+
+        def refuse(why: str) -> None:
+            notify(NOT_PREPARED[why], type="warning", duration=10)
+
+        if trial_state.get() is not None:
+            return refuse("trial")
+        if pending_filters.get():
+            return refuse("building")
+        place, columns = offer(plot_id, index)
+        if column not in columns:
+            return refuse("gone")
+        chosen = step_reach.chosen_of(safe_input(input, "lineage_chosen", []))
+        if chosen and set(chosen) != {place}:
+            return refuse("places")
+        graph = open_graph()
+        reach = step_reach.effective_choice(graph, (place,), safe_input(input, "step_reach", step_reach.ALL))
+        if step_reach.plot_of_choice(reach) not in (None, plot_id):
+            return refuse("reach")
+        lineage, _why = lineage_calc()
+        outcome = None if lineage is None else request_to_show(place, [], graph, lineage)
+        if outcome is None or outcome.place != place:
+            return refuse("gone")
+        if shown_item.get() != place:
+            shown_item.set(place)
+        wish.set((place, column, stamp()))
+
+    @reactive.Effect(priority=-10)      # after the clearing of the conditions built on the table shown before (`filter_and_audit_handlers`), whatever order they were registered in
+    def _stage():
+        wanted = wish.get()
+        if wanted is None:
+            return
+        place, column, true_of = wanted
+        with reactive.isolate():
+            wish.set(None)
+            table = table_at(place) if in_audit() and shown_place() == place and stamp() == true_of else None
+            if table is None:
+                return notify(NOT_PREPARED["gone"], type="warning", duration=10)
+            row = staged_filter_row(column, HAS_VALUE, None, str(table.collect_schema()[column]), None, view=view_key())
+            pending_filters.set([{**row, "prepared": true_of}])
+            notify(PREPARED.format(column=column, place=place_name(place)), type="message", duration=10)
+
+    @reactive.Effect
+    def _take_away_when_no_longer_true():
+        now = stamp()
+        if trial_state.get() is not None:      # the trial ends by itself when one of these changes, and this effect runs again then
+            return
+        with reactive.isolate():
+            rows = list(pending_filters.get())
+            kept = [row for row in rows if "prepared" not in row or row["prepared"] == now]
+            if len(kept) != len(rows):
+                pending_filters.set(kept)
+                notify(UNPREPARED, type="warning", duration=10)
+
+    return offer
 
 
 def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key: Callable[[], Optional[tuple]], figures: dict, click_is_open: Callable[[list, str], bool],
