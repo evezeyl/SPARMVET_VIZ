@@ -1012,3 +1012,14 @@ class TestSearchWholeProject:
             assert "Traceback" not in done.stderr + done.stdout and "UnicodeDecodeError" not in done.stderr + done.stdout
             assert "is not saved as UTF-8 text" in done.stdout and ("r.yaml" if where == "recipe" else "t2.yaml") in done.stdout
             assert snapshot(tmp_path / "recipes") == before
+
+
+def test_the_help_names_the_keys_that_stay_refused_after_the_migration():
+    done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, env=ENV)
+    assert done.returncode == 0, done.stderr
+    told = " ".join(done.stdout.split())
+    for words in ("`ui_label` on a column of `input_fields` (FD01", "`labels` on a joined table (J01"):
+        assert words in told, words
+    recipe = {"spec_version": 1, "data_schemas": {"a": {"input_fields": {"s": {"type": "String", "ui_label": "S"}}}}, "joins": {"j": {"from": ["a"], "labels": {"s": "S"}}}}
+    codes = {(p.code, p.path) for p in check_recipe(recipe).problems}
+    assert {("FD01", "data_schemas.a.input_fields.s.ui_label"), ("J01", "joins.j.labels")} <= codes, codes
