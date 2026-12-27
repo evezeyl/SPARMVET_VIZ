@@ -638,7 +638,8 @@ def define_server(input, output, session, *,
     @render.ui
     def home_column_notes_ui():
         """The explanations of the columns of the data preview, for the page script that marks its headers."""
-        return column_note_view.grid_map("home_data_preview", _shown_column_notes())
+        rows = shown_rows_now(shown_rows, _rows_key) is not None      # the named rows are another table: no explanation of this one's columns on them
+        return column_note_view.grid_map("home_data_preview", {} if rows else _shown_column_notes())
 
     def _held_files_ui(recipe_id: str):
         """The files the session already holds, shown as read (read-only) while the recipe waits for the others (Eve, 2026-12-06; `held_files_view`). Never raises: a recipe or a file
@@ -3489,6 +3490,9 @@ def define_server(input, output, session, *,
         if not bootloader.is_enabled("interactivity_enabled"):
             return ui.div()
         _home_visits.get()     # drawn again when HOME returns from another user space: the chooser keeps the columns the user chose (below), instead of the last draw's
+        if shown_rows_now(shown_rows, _rows_key) is not None:
+            # "Show these rows": the grid is not this table, so its chooser is not shown (D-1799). The server keeps the input's last value: the choice is back with the chooser.
+            return ui.div()
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None
         spec = _resolve_view_spec(p_id)
@@ -4328,6 +4332,7 @@ def define_server(input, output, session, *,
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──
     define_step_bar_server(
         input, output, session,
+        rows_shown=lambda: shown_rows_now(shown_rows, _rows_key) is not None,
         in_audit=_in_audit,
         safe_input=safe_input,
         pending_filters=_pending_filters,

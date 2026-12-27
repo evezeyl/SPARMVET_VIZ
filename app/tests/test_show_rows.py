@@ -124,6 +124,9 @@ class Wired:
         layers: [{name: plotnine_geom_point, params: {}}, {name: plotnine_scale_y_continuous, params: {limits: [0, 3]}}]
       p_steps:"""))
         clear_data_analysis_recipe_cache()
+        self.world, self.recipe, self.trial = world, recipe, {}
+        real_trial = home_theater.define_trial_server
+        monkeypatch.setattr(home_theater, "define_trial_server", lambda *a, **kw: (self.trial.update(kw), real_trial(*a, **kw)))
         self.handed = {}
         real = home_theater.define_plot_rows_server
         monkeypatch.setattr(home_theater, "define_plot_rows_server", lambda *a, **kw: (self.handed.update(kw), real(*a, **kw)))
@@ -175,6 +178,24 @@ def test_the_key_of_the_view_changes_with_what_is_on_the_screen(tmp_path, monkey
     changed("a visit to another user space")
 
 
+@pytest.mark.parametrize("what", ["recipe", "data", "trial"])
+def test_the_key_of_the_view_changes_with_the_recipe_the_data_and_a_trial(tmp_path, monkeypatch, what):
+    wired = Wired(tmp_path, monkeypatch)
+    before = wired.key()
+    if what == "recipe":
+        assert wired.recipe.read_text().count("ui_label: Tiny") == 1
+        wired.recipe.write_text(wired.recipe.read_text().replace("ui_label: Tiny", "ui_label: Tiny, edited"))
+        clear_data_analysis_recipe_cache()
+    elif what == "data":
+        wired.world.data_file.write_text(wired.world.data_file.read_text() + "s6\tA\t1\n")
+        clear_data_analysis_recipe_cache()
+    else:
+        with reactive.isolate():
+            wired.trial["trial_state"].set(SimpleNamespace(serial=7))
+    after = wired.key()
+    assert before is not None and after is not None and after != before
+
+
 def test_home_shows_the_named_rows_in_the_data_preview_and_drops_them_at_a_change(tmp_path, monkeypatch):
     handed = {}
     monkeypatch.setattr(home_theater, "define_plot_rows_server", lambda *a, **kw: handed.update(kw))
@@ -188,8 +209,10 @@ def test_home_shows_the_named_rows_in_the_data_preview_and_drops_them_at_a_chang
         above = home.outputs["home_data_preview_title"]()
         assert "rows of T1: Measures that the figure \"The figure\" does not draw" in above and above != title
         assert "Rows not drawn: 2 rows" in str(home.outputs["home_data_preview_badge"]())
+        assert "preview_col_selector" not in str(home.outputs["home_col_selector_ui"]()), "the chooser of the other table is not shown"
         handed["shown_rows"].set(None)
         assert home.outputs["home_data_preview_title"]() == title, "the table shown before comes back"
+        assert "preview_col_selector" in str(home.outputs["home_col_selector_ui"]())
         handed["shown_rows"].set(P.ShownRows(key, pl.DataFrame({"only": [1, 2]}), 9, "line", "The figure", "T1: Measures"))
     home.set(mode="exploration")
     with reactive.isolate():

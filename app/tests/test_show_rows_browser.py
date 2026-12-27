@@ -94,15 +94,30 @@ def test_show_these_rows_and_what_ends_the_view(page: Page, rows_app):
     show_plot(page, PLOT)
     show_place(page, "T1:t", keep_chosen=False)      # a table of the lineage is shown, the figure is kept above it
     title = page.locator("#home_data_preview_title")
+    # a column is deselected, so that there is a choice to come back to
+    page.evaluate("() => document.getElementById('preview_col_selector').selectize.removeItem('year')")
+    wait_shiny(page)
+    columns = page.locator("#home_data_preview thead th")
+    expect(columns.filter(has_text="year")).to_have_count(0)
+    chooser, drop = page.locator("#home_col_selector_ui .selectize-control"), page.locator("#step_try_drop")
+    expect(drop).to_be_enabled(timeout=30_000)
     before = title.inner_text()
     _show_the_rows(page)
     expect(title).to_contain_text(f"that the figure \"points\" does not draw")
     expect(page.locator("#home_data_preview_badge")).to_contain_text(f"Rows not drawn: {len(MISSING)} rows")
+    expect(chooser).to_have_count(0)
+    expect(drop).to_have_count(0)
+    expect(columns.filter(has_text="year")).to_have_count(1)
 
     # the way back: the table shown before comes back with its own title
     page.get_by_role("button", name=BACK).click()
     wait_preview_rows(page, N)
     expect(title).to_have_text(before)
+    expect(chooser).to_have_count(1)
+    expect(drop).to_be_enabled(timeout=30_000)
+    expect(columns.filter(has_text="year")).to_have_count(0)      # the user's choice is back
+    page.evaluate("() => document.getElementById('preview_col_selector').selectize.addItem('year')")
+    wait_shiny(page)
     expect(page.locator(".spv-shown-rows")).to_have_count(0)
 
     # a visit to another user space ends it
