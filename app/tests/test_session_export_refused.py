@@ -1,7 +1,8 @@
 """A session export that makes no export never hands over an empty file: the zip holds `EXPORT_NOT_CREATED.txt` with the sentence, as the export bundle does.
 
 A browser saves what the download yields. An empty `..._session.zip` says nothing to the person who opens it later, and it looks like a saved session.
-The four ways to no export: no session store, no session yet, the session changed somewhere else since the page loaded it (item 665), and a failure while the zip is written.
+The ways to no export: no session store, no session yet, the session deleted somewhere else, changed somewhere else since the page loaded it or replaced by the user's own
+import (item 665), and a failure while the zip is written. The file itself says which: the message on the page goes after some seconds.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_export_refused.py -q
 
@@ -18,19 +19,21 @@ import pytest
 from shiny import reactive, render, ui
 
 from app.handlers import session_handlers
-from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS
+from app.modules import session_register as sr
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, REPLACED_WORDS
+from app.modules.session_manager import SessionManager
 from app.tests.test_import_switch import LiveInput
 
 
 class _Manager:
-    def __init__(self, changed: bool = False, failure: Exception | None = None):
-        self.changed, self.failure = changed, failure
+    def __init__(self, changed: bool = False, failure: Exception | None = None, replaced: bool = False):
+        self.changed, self.failure, self.replaced = changed, failure, replaced
 
     def changed_elsewhere(self, sid):
         return self.changed
 
     def replaced_by_own_import(self, sid):
-        return False
+        return self.replaced
 
     def export_session_zip(self, sid):
         if self.failure:
@@ -38,13 +41,14 @@ class _Manager:
         return b"not reached"
 
 
-def _download(monkeypatch, manager, session_id: str) -> bytes:
+def _download(monkeypatch, manager, session_id: str, said: list | None = None, app_folder=None) -> bytes:
     found = {}
+    said = [] if said is None else said
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
     monkeypatch.setattr(render, "download", lambda *a, **k: (lambda fn: found.setdefault(fn.__name__, fn)))
-    monkeypatch.setattr(ui, "notification_show", lambda *a, **k: None)
+    monkeypatch.setattr(ui, "notification_show", lambda message, *a, **k: said.append(str(message)))
     monkeypatch.setattr(ui, "modal_show", lambda *a, **k: None)
-    monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True))
+    monkeypatch.setattr(session_handlers, "bootloader", SimpleNamespace(is_enabled=lambda flag: True, get_app_folder=lambda name: app_folder))
     live = LiveInput()
     for name in ("session_import_upload", "session_delete_all_btn", "session_delete_all_confirm", "session_delete_one_confirm"):
         live.set(name, None)
@@ -58,17 +62,49 @@ def _download(monkeypatch, manager, session_id: str) -> bytes:
     return asyncio.run(run())
 
 
-@pytest.mark.parametrize("manager, session_id, words", [
-    (None, "s1", "no session store"),
-    (_Manager(), "", "No active session yet"),
-    (_Manager(changed=True), "s1", NOT_EXPORTED_WORDS),
-    (_Manager(failure=OSError(28, "No space left on device", "/home/somebody/private/s1.tsv")), "s1", "Session export failed"),
-], ids=["no_store", "no_session", "changed_elsewhere", "write_fails"])
-def test_a_session_export_that_is_not_made_hands_over_a_zip_that_says_why(monkeypatch, manager, session_id, words):
-    data = _download(monkeypatch, manager, session_id)
+def _refusal_text(data: bytes) -> str:
     assert data, "an empty file was handed to the user"
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"]
-        text = archive.read("EXPORT_NOT_CREATED.txt").decode()
+        return archive.read("EXPORT_NOT_CREATED.txt").decode()
+
+
+@pytest.mark.parametrize("manager, session_id, words", [
+    (None, "s1", "no session store"),
+    (_Manager(), "", "No session was exported"),
+    (_Manager(changed=True), "s1", NOT_EXPORTED_WORDS),
+    (_Manager(changed=True, replaced=True), "s1", REPLACED_WORDS),
+    (_Manager(failure=OSError(28, "No space left on device", "/home/somebody/private/s1.tsv")), "s1", "the disk is full"),
+], ids=["no_store", "no_session", "changed_elsewhere", "replaced_by_own_import", "write_fails"])
+def test_a_session_export_that_is_not_made_hands_over_a_zip_that_says_why(monkeypatch, manager, session_id, words):
+    said: list = []
+    text = _refusal_text(_download(monkeypatch, manager, session_id, said))
     assert words in text
+    assert "message on the page" not in text, "the file is read after the message is gone"
     assert "/home/somebody" not in text, "a file the user may hand on names no folder of this computer"
+    assert not any("copy of this session export" in line for line in said)
+    if manager is not None:
+        assert said, "the page says nothing"
+    if words == REPLACED_WORDS:
+        assert NOT_EXPORTED_WORDS not in text and not any(NOT_EXPORTED_WORDS in line for line in said)
+
+
+def test_exporting_a_session_deleted_somewhere_else_does_not_bring_it_back(monkeypatch, tmp_path):
+    manager = SessionManager(tmp_path)
+    register = sr.new_register("a_recipe", "0" * 64, {})
+    sid = register["session_id"]
+    manager.loaded(sr.write_register(manager.root / sid, register))
+    manager.delete_session(sid)      # another tab of the app
+    said: list = []
+    text = _refusal_text(_download(monkeypatch, manager, sid, said, app_folder=tmp_path / "exports"))
+    assert "deleted" in text
+    assert not (manager.root / sid).exists(), "the deleted session's folder was made again"
+    assert any("deleted" in line for line in said)
+    assert not any("copy of this session export" in line for line in said)
+
+
+def test_a_write_of_a_record_that_is_gone_makes_no_folder(tmp_path):
+    folder = tmp_path / "s_gone"
+    with pytest.raises(sr.StaleRegister):
+        sr.write_register(folder, {"session_id": "s_gone", "revision": 1})
+    assert not folder.exists()

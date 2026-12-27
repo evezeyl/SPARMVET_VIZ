@@ -605,9 +605,10 @@ def write_register(session_dir: Path, register: dict) -> dict:
     one-user-place assumption of the deployment.)
     """
     session_dir = Path(session_dir)
-    session_dir.mkdir(parents=True, exist_ok=True)
     path = register_path(session_dir)
     expected = int(register.get("revision") or 0)
+    if expected == 0:
+        session_dir.mkdir(parents=True, exist_ok=True)      # only for a new register: a session that was deleted is not made again
     if path.exists():
         try:
             on_disk = int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 0)

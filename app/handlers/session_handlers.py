@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/handlers/export_handlers.py (blocked_export_zip: the zip that says why no export was made), app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/session_import.py (imported_line: the one line after an import; the ONE reader runs inside SessionManager.import_session_zip), app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/handlers/export_handlers.py (blocked_export_zip: the zip that says why no export was made), app/modules/changed_elsewhere.py (refusal_words), app/modules/export_fault.py (reader_reason), app/shared/machine_text.py (bundle_text), app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/session_import.py (imported_line: the one line after an import; the ONE reader runs inside SessionManager.import_session_zip), app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -22,7 +22,9 @@ from shiny import reactive, render, ui
 from shiny.types import SilentException
 from app.shared import dialogs
 from app.handlers.export_handlers import blocked_export_zip
-from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refuse_if_changed
+from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refusal_words, refuse_if_changed
+from app.modules.export_fault import reader_reason
+from app.shared.machine_text import bundle_text
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
@@ -39,6 +41,7 @@ from app.modules.session_manager import (
     zip_too_large_words,
     SessionDeleteError,
     SessionDeleteFailed,
+    SessionGone,
     key_drop_notice,
     save_data_refusal,
     steps_hash_refusal,
@@ -60,8 +63,10 @@ from app.shared.plan_composer import PlanComposerBug
 
 # PROVISIONAL words: the sentences of a session export that is not made (the changed-elsewhere one is `NOT_EXPORTED_WORDS`)
 NO_SESSION_STORE_WORDS = "The session was not exported: this app has no session store."
-NO_ACTIVE_SESSION_WORDS = "No active session yet — assemble data first."
-EXPORT_FAILED_WORDS = "Session export failed: the zip could not be made. The reason is in the message on the page of the app."
+NO_ACTIVE_SESSION_WORDS = "No active session yet — assemble data first. No session was exported."
+SESSION_GONE_WORDS = ("The session was not exported: it is no longer on this computer (it was deleted, perhaps in another tab or another copy of the app). "
+                      "Nothing was written, and the session was not made again.")
+EXPORT_FAILED_WORDS = "Session export failed, so no zip of the session was made"      # the reason follows
 
 
 def _size_text(n: int) -> str:
@@ -569,14 +574,19 @@ def define_session_server(input, output, session, *,
             yield blocked_export_zip(NO_ACTIVE_SESSION_WORDS)
             return
         if refuse_if_changed(session_manager, sk, NOT_EXPORTED_WORDS, writing=False):      # item 665: what this page shows is not what the zip would hold
-            _notify("❌ " + NOT_EXPORTED_WORDS, type="error", duration=None)
-            yield blocked_export_zip(NOT_EXPORTED_WORDS)
+            _words = refusal_words(session_manager, sk, NOT_EXPORTED_WORDS)
+            _notify("❌ " + _words, type="error", duration=None)
+            yield blocked_export_zip(_words)
             return
         try:
             _zip = session_manager.export_session_zip(sk)
+        except SessionGone:
+            _notify("❌ " + SESSION_GONE_WORDS, type="error", duration=None)
+            yield blocked_export_zip(SESSION_GONE_WORDS)
+            return
         except Exception as e:
             _notify(f"❌ Session export failed: {e}", type="error", duration=8)
-            yield blocked_export_zip(EXPORT_FAILED_WORDS)      # not the error's own words: they can name folders of this computer, and the file may be handed on
+            yield blocked_export_zip(f"{EXPORT_FAILED_WORDS}: {bundle_text(bootloader)(reader_reason(e, 'read'))}")      # the file may be handed on: no folder of this computer
             return
         _write_server_copy(_active_session_export_filename(), _zip)
         yield _zip
