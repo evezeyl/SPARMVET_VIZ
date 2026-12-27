@@ -31,6 +31,10 @@
 //     The button opens only when the key of the echo is pageKey, the values equal the screen (the recipe selector included) and,
 //     after the user or the server has switched the recipe selector to a recipe, the key is not empty (see onEcho).
 //   - the page sends "export_page_ready" once its handlers exist, so that the server tells it the session it missed at load.
+//   - "The session is changing" (D-0050, D-1799): from a switch of the recipe selector, or from the custom message "export_session_changing" (the server sends it when an
+//     action that can change the session starts: Restore, import, Continue, new data, delete), the Export fields cannot be edited. They open again with the button: by the
+//     echo, which the server sends after the action is done, also when it was refused or failed, or by the fallback below.
+//   - a value the user typed that the new session replaces is told in one notice that names the fields (data-text-replaced, data-field-names).
 (function () {
   "use strict";
 
@@ -48,6 +52,9 @@
   var known = {};           // field id -> the value last reported by this page or put in the panel by the server
   var changeCount = 0;
   var awaitingSession = false;   // the recipe selector was switched to a recipe and the session of that recipe has not been announced yet
+  var changing = false;          // the session is changing: the Export fields cannot be edited
+  var typedIn = null;            // the field the user typed in last
+  var replacedTexts = null;      // the notice of a replaced value, as the panel last gave it: it is also shown when the panel has been left
 
   function panel() { return document.getElementById(PANEL_ID); }
   function button() { return document.getElementById(BUTTON_ID); }
@@ -86,10 +93,34 @@
 
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
+  // The fields of the panel (not the recipe selector, which is how the user goes on) cannot be edited while the session is changing. Only what this script disabled is enabled again.
+  function lockFields() {
+    if (panel()) replacedTexts = [attr("data-text-replaced", ""), attr("data-field-names", "{}")];
+    var recipe = attr("data-recipe-field", "");
+    fields().forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || id === recipe) return;
+      var controls = el.matches("input, select, textarea") ? [el] : Array.prototype.slice.call(el.querySelectorAll("input, select, textarea"));
+      controls.forEach(function (c) {
+        if (changing && !c.disabled) { c.disabled = true; c.setAttribute("data-export-locked", "1"); }
+        else if (!changing && c.getAttribute("data-export-locked")) { c.disabled = false; c.removeAttribute("data-export-locked"); }
+      });
+    });
+  }
+
+  // From here the fields cannot be edited. A field the user is typing in at this moment may hold a value the server has not got: it is held, and told if the new session replaces it.
+  function startChanging() {
+    var active = document.activeElement, id = active ? fieldOf(active) : null;
+    if (id !== null && id === typedIn && id !== attr("data-recipe-field", "")) held[id] = screenValue(id);
+    changing = true;
+    lockFields();
+  }
+
   // grey: a change waits for the server's echo, or the link has no address yet
   function isGrey(b) { return pending || !b.getAttribute("href"); }
 
   function render() {
+    lockFields();
     var b = button();
     if (!b) return;
     if (readyHtml === null && !b.classList.contains("export-not-ready")) readyHtml = b.innerHTML;
@@ -113,6 +144,7 @@
 
   function settle() {
     pending = false;
+    changing = false;
     if (timer) { clearTimeout(timer); timer = null; }
     render();
   }
@@ -128,16 +160,27 @@
     if (!pending) return;
     awaitingSession = false;   // no session came for the recipe (no data yet, the recipe cannot be used): a press must reach the server, which says why
     lastSeen = {};   // the server's values are not known any more
-    held = {};       // the notice below tells the user to check the fields
+    var typed = Object.keys(held);
+    held = {};       // the notice below tells the user which fields to check
     settle();
-    showLost();
+    if (typed.length) showReplaced(typed); else showLost();
   }
 
-  function showLost() {
-    var text = attr("data-text-lost", "");
+  function showWarning(text) {
     if (text && window.Shiny && window.Shiny.notifications) {
       window.Shiny.notifications.show({ html: text, type: "warning", duration: 15000 });
     }
+  }
+
+  function showLost() { showWarning(attr("data-text-lost", "")); }
+
+  // one notice that names every field whose typed value was not kept
+  function showReplaced(ids) {
+    if (!replacedTexts || !replacedTexts[0]) { showLost(); return; }
+    var names = {};
+    try { names = JSON.parse(replacedTexts[1]); } catch (e) { names = {}; }
+    var list = ids.map(function (id) { return names[id] || id; }).join(", ");
+    showWarning(replacedTexts[0].replace("{fields}", list));
   }
 
   // The wait of the fallback counts only time in which the server is NOT busy. While the server works (a long recipe switch) its
@@ -184,19 +227,20 @@
   // The session of the chosen recipe is confirmed. A held choice that is still on the screen is remembered for it; one the session's own value has replaced is told to the user (D-0050).
   function releaseHeld() {
     if (!sessionIsOfTheChosenRecipe()) return;
-    var ids = Object.keys(held), replaced = false;
-    ids.forEach(function (id) { if (same(held[id], screenValue(id))) reportChange(id); else if (document.getElementById(id)) replaced = true; });
+    var ids = Object.keys(held), replaced = [];
+    // a field that is not on the page (another user space is open) is drawn again from the session's own values: what was typed in it is gone
+    ids.forEach(function (id) { if (document.getElementById(id) && same(held[id], screenValue(id))) reportChange(id); else replaced.push(id); });
     held = {};
-    if (replaced) showLost();
+    if (replaced.length) showReplaced(replaced);
   }
 
   // A value the user typed is also reported to the server with the key of the session this page was showing at that moment.
   // An empty number box is not a choice (the user is retyping it).
   function reportChange(id) {
-    if (rememberFields().indexOf(id) < 0 || !window.Shiny || !window.Shiny.setInputValue) return;
+    if (id === attr("data-recipe-field", "") || !window.Shiny || !window.Shiny.setInputValue) return;
     var value = screenValue(id);
     if (value === undefined || value === null || (typeof value === "number" && isNaN(value))) return;
-    if (!sessionIsOfTheChosenRecipe()) {
+    if (changing || !sessionIsOfTheChosenRecipe()) {
       // a number box typed in BEFORE the switch fires "change" when it loses focus, which the cover of the opening causes: an old value, not a choice
       // the user's LAST choice is the one held: a value back at the one the page already knew replaces a choice held before, and is no choice when nothing was held
       if (!same(known[id], value) || Object.prototype.hasOwnProperty.call(held, id)) held[id] = value;
@@ -204,6 +248,7 @@
     }
     delete held[id];
     known[id] = value;
+    if (rememberFields().indexOf(id) < 0) return;      // the label: held and told like the others, never remembered
     changeCount += 1;
     window.Shiny.setInputValue("export_field_change", { key: pageKey, field: id, value: value, n: changeCount }, { priority: "event" });
   }
@@ -213,7 +258,7 @@
     if (Object.prototype.hasOwnProperty.call(lastSeen, id) && lastSeen[id] === value) return;
     lastSeen[id] = value;
     // a switch to a recipe: its session is registered a moment later (when its data is known), until then the server announces no key
-    if (id === attr("data-recipe-field", "") && screenValue(id)) awaitingSession = true;
+    if (id === attr("data-recipe-field", "") && screenValue(id)) { awaitingSession = true; startChanging(); }
     if (byUser) reportChange(id);
     startWaiting();
   }
@@ -221,6 +266,7 @@
   function onChange(event) {
     var id = fieldOf(event.target);
     if (id === null || applying) return;
+    typedIn = id;
     noteValue(id, true);
   }
 
@@ -278,6 +324,15 @@
     lastSeen = {};
     // the key changed: nothing the page showed before is confirmed for this session until the server echoes it
     if (present) startWaiting();
+    else if (pageKey) { changing = false; releaseHeld(); }      // the panel was left before its session arrived: no echo will come for it
+  }
+
+  // The server is about to do something that can change the session. The ping is handled when that work is done, so the echo that answers it opens the fields again,
+  // whether the session changed or not.
+  function onSessionChanging(message) {      // Shiny refuses a handler that does not take one argument, and then none after it is registered
+    if (!panel() || !button()) return;
+    startChanging();
+    startWaiting();
   }
 
   function onEcho(message) {
@@ -347,6 +402,7 @@
       window.Shiny.addCustomMessageHandler("export_ready_echo", onEcho);
       window.Shiny.addCustomMessageHandler("export_texts_notice", onTextsNotice);
       window.Shiny.addCustomMessageHandler("export_session", onSession);
+      window.Shiny.addCustomMessageHandler("export_session_changing", onSessionChanging);
       window.jQuery(document).on("shiny:inputchanged", onShinyInput);
       window.jQuery(document).on("shiny:busy", onBusy);
       window.jQuery(document).on("shiny:idle", onIdle);

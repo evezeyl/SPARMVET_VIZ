@@ -870,7 +870,22 @@ class FingerprintedZip:
 EXPORT_READY_TEXTS = {
     "waiting": "Getting ready ...",
     "lost": "Your last change may not have been received. Check the box and the label, then press Export.",
+    # PROVISIONAL words (D-0050): {fields} is replaced by the names below
+    "replaced": "What you typed was not kept, the session changed: {fields}. Check these fields, then press Export.",
 }
+# The names of the fields in that notice (PROVISIONAL), as the panel names them.
+EXPORT_FIELD_NAMES = {
+    "export_user_name": "Bundle label / name", "export_preset": "Quality", "export_plot_format": "Plot format",
+    "export_report_format": "Report format", "export_plot_width": "Plot width", "export_plot_height": "Plot height",
+}
+# The inputs that start something which can change the session without a change of the recipe selector: Restore (the list, the newest save), the two imports and their
+# answers, the example-data question, new data and a metadata update, a new session, the deletions. The page is told at the start, so that nothing is typed into the
+# session that is left. A recipe switch needs no line: the page sees it itself.
+EXPORT_SESSION_CHANGE_INPUTS = (
+    "session_list_choice", "session_load_newest", "session_import_upload", "import_bundle_upload", "session_import_replace", "session_import_keep",
+    "example_data_answer", "data_import_multi_upload", "data_import_apply", "data_import_new_session_yes", "session_start_for_new_template",
+    "session_delete_one_confirm", "session_delete_all_confirm",
+)
 # The fields of the Export panel the download reads. The page greys the button when one of them changes; the server
 # echoes the values it holds for exactly these ids (app/src/www/export_ready.js).
 EXPORT_PANEL_FIELDS = (
@@ -1126,12 +1141,25 @@ def define_export_server(input, output, session, *,
                     "data-remember-fields": json.dumps(list(REMEMBERED_EXPORT_FIELDS)),
                     "data-text-waiting": EXPORT_READY_TEXTS["waiting"],
                     "data-text-lost": EXPORT_READY_TEXTS["lost"],
+                    "data-text-replaced": EXPORT_READY_TEXTS["replaced"],
+                    "data-field-names": json.dumps(EXPORT_FIELD_NAMES),
                     "data-timeout-ms": str(EXPORT_READY_TIMEOUT_MS),
                 },
             ),
             class_="px-2",
             style="font-size:0.8em;"
         )
+
+    def _announce_change_of(input_id: str) -> None:
+        # before every handler of that input (priority), and sent at once: the handler may work for a long time
+        @reactive.effect(priority=1000)
+        @reactive.event(lambda: safe_input(input, input_id, None), ignore_none=True)
+        async def _say_the_session_is_changing():
+            if bootloader.is_enabled("export_enabled"):
+                await session.send_custom_message("export_session_changing", {})
+
+    for _input_id in EXPORT_SESSION_CHANGE_INPUTS:
+        _announce_change_of(_input_id)
 
     # The session key as a value of its own, so that what follows it runs when the KEY changes and not at every other change of
     # home_state (a filter, a tab): each run tells the page and greys the button.
