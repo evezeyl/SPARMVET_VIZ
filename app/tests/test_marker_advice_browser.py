@@ -13,6 +13,7 @@ from utils.recipe_loader import load_recipe
 
 CLASHING = "Summary_quality"       # the table whose marker is set to the one of `Summary`
 CLASH_MARKER = "Summary_not_in_original_data"
+OPENING_WAIT_MS = 120_000          # the name of the recipe is on the page only when the opening (every table, every plot) is over; 64 s measured at load 7
 
 
 def test_a_marker_that_clashes_is_replaced_and_home_opens_the_recipe_without_an_advice_box(page: Page, tmp_path, monkeypatch):
@@ -33,10 +34,10 @@ def test_a_marker_that_clashes_is_replaced_and_home_opens_the_recipe_without_an_
         assert why and chosen != CLASH_MARKER, "the staged recipe really clashes"
         page.goto(url)
         page.wait_for_selector("#sidebar_nav", timeout=60_000)
-        wait_shiny(page, timeout=120_000)
+        wait_shiny(page, timeout=120_000)     # may return before the app gets busy: the opening is waited for by the line that looks for the name
         # not refused: the recipe is in the list and its content is on the page
         assert g.STAGE in g.selector_options(page)
-        expect(page.locator("body")).to_contain_text(g.LABEL, timeout=30_000)
+        expect(page.locator("#home_mode_title_ui .banner-title")).to_have_text(g.LABEL, timeout=OPENING_WAIT_MS)
         # and no advice box: the advice is for the author
         expect(page.locator("#recipe_gate_notes_ui")).not_to_contain_text("[E06]")
         expect(page.locator("#recipe_gate_notes_ui")).not_to_contain_text("Advice")
