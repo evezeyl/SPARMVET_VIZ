@@ -525,14 +525,15 @@ def reference_place(place: str, files: dict[str, Path], null_values: list[str], 
 def reference_plot(plot_id: str, table: pl.DataFrame) -> p9.ggplot:
     """The plot written directly in plotnine from `plots/<file>.yaml`.
 
-    recipe: layer geom_col; mapping x, y, fill (and facet_by -> one panel per value); labs title, x, y, fill; theme theme_light. No filter is stated in any plot:
+    recipe: layer geom_col; mapping x, y, fill; labs title, x, y, fill, and a subtitle in the two predicted MDR figures; theme theme_light. No filter is stated in any plot:
     it draws the whole table the tier 3 made.
     """
     data = table.to_pandas()
     if plot_id in GROUP_COLUMN:
         name = GROUP_COLUMN[plot_id].capitalize()
         return (p9.ggplot(data, p9.aes(x="group_label", y="n_samples", fill="predicted_mdr")) + p9.geom_col()
-                + p9.labs(title=f"Predicted multidrug resistance (from genes) by {name}", x=name, y="Number of samples", fill="Predicted MDR")
+                + p9.labs(title=f"Predicted multidrug resistance (from genes) by {name}", subtitle="Genes for 3+ antimicrobial categories; no susceptibility test",
+                          x=name, y="Number of samples", fill="Predicted MDR")
                 + p9.theme_light())
     if plot_id == "plasmid_by_country":
         return (p9.ggplot(data, p9.aes(x="plasmid_name", y="share_of_samples_pct", fill="country_label")) + p9.geom_col(width=0.8, position="dodge")

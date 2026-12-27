@@ -49,6 +49,97 @@ IN_THE_PICTURE = {
     ("cgmlst_hamming", "pct_typed"): "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.",
     ("cgmlst_hamming", "hamming_scatter"): "Red: hamming distance of 7 or less.",
 }
+# The sentences that stand beside each figure (figure_caption first, then figure_remarks), typed here so that none is lost or changed unnoticed.
+BESIDE_THE_PICTURE = {
+    ('1_test_data_ST22_dummy', 'predicted_mdr_by_country'): [
+        'Predicted MDR: genes predict resistance in at least 3 antimicrobial categories (rule adapted from Magiorakos et al. 2012; no susceptibility test was done).',
+        'Sulfonamides + trimethoprim = one category, counted only with genes against both.',
+        'Streptomycin and spectinomycin count.',
+        'Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.',
+        'n: the samples in the table behind the figure. A sample with no reported gene counts as No.',
+        'Groups are not ranked.',
+    ],
+    ('1_test_data_ST22_dummy', 'predicted_mdr_by_source'): [
+        'Predicted MDR: genes predict resistance in at least 3 antimicrobial categories (rule adapted from Magiorakos et al. 2012; no susceptibility test was done).',
+        'Sulfonamides + trimethoprim = one category, counted only with genes against both.',
+        'Streptomycin and spectinomycin count.',
+        'Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.',
+        'n: the samples in the table behind the figure. A sample with no reported gene counts as No.',
+        'Groups are not ranked.',
+    ],
+    ('1_test_data_ST22_dummy', 'plasmid_by_country'): [
+        'Percentage of the samples of the country (n), those with no reported plasmid included.',
+        'Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.',
+        'No bar: no reported result.',
+        'A sample can carry several plasmid types, so the bars of a country need not add up to 100 %.',
+    ],
+    ('1_test_data_ST22_dummy', 'amr_heatmap'): [
+        'White: no reported result for this gene in this sample.',
+        "Grey column 'no AMR gene reported': no reported result for any gene of this figure.",
+        'Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.',
+        'An empty place in the grey column says nothing about the sample.',
+        'Navy blue: a predicted drug with no colour of its own in this figure; two such drugs look the same.',
+    ],
+    ('1_test_data_ST22_dummy', 'disinfectant_heatmap'): [
+        'White: no reported result for this gene in this sample.',
+        "Grey column 'no disinfectant gene reported': no reported result for any gene of this figure.",
+        'Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.',
+        'An empty place in the grey column says nothing about the sample.',
+    ],
+    ('1_test_data_ST22_dummy', 'virulence_bar'): [
+        'A sample without any block has no reported result for a listed gene.',
+    ],
+    ('1_test_data_ST22_dummy', 'virulence_by_sequence_type'): [
+        'Only selected virulence genes are drawn. Colour: share of the samples of the ST with the gene reported. Number: how many samples. n = samples of the ST.',
+        'Empty cell: no reported result for the gene in that ST.',
+        '"None of the 11 preselected genes reported" is not a gene: the sample has no reported result for a listed gene.',
+    ],
+    ('1_test_data_ST22_dummy', 'resfinder_by_sequence_type'): [
+        'Colour: share of the samples of the ST with the gene reported. Number: how many samples. n = samples of the ST.',
+        'Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it.',
+        'Empty cell: no reported result in that ST.',
+        'A gene with two categories is shown in both.',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_amr_genes_per_sample'): [
+        'With the example data and without an audit step, expect 42 samples: 18 with 0 antimicrobial resistance genes, 58 such genes in total (best hits only)',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_sequence_type_missing'): [
+        'With the example data and without an audit step, expect 42 samples: 2 without a sequence type (shown as nan)',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_year_label'): [
+        'With the example data and without an audit step, expect 2022: 9, 2023: 8, 2024: 25 and never 2022.0',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_l50_integer'): [
+        'With the example data and without an audit step, expect values 4 to 14, 42 samples; L50 >= 8.5 keeps 9, not 8',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_facet_by_mapping'): [
+        'With the example data and without an audit step, expect 3 panels: France, Germany, Norway',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_aggregated_no_key'): [
+        'With the example data and without an audit step, expect 9 segments, 42 samples (Norway 2024: 19); no sample_id here',
+    ],
+    ('1_test_data_ST22_dummy', 'qa_population_zscore'): [
+        'With the example data and without an audit step, expect z-scores over 42 samples (mean 0, sd 1 over all 42); a removal before the step shifts all of them',
+    ],
+    ('cgmlst_hamming', 'missing_alleles_categories'): [
+        'Counts the isolates that are in at least one pair of the table.',
+        'The categories are not a standard.',
+    ],
+    ('cgmlst_hamming', 'pct_typed'): [
+        'Counts the isolates that are in at least one pair of the table.',
+        'Read the axis range before reading a difference.',
+    ],
+    ('cgmlst_hamming', 'hamming_scatter'): [
+        'Distance counts loci called in both isolates.',
+        'Pairs are not independent; no test is made.',
+    ],
+    ('figshare_integration', 'plot_b_genotype_bar'): [
+        'Empty tile: no sample of this host has a reported gene of this family',
+    ],
+    ('figshare_integration', 'plot_c_resistance_class'): [
+        'Empty tile: no sample of this host has a reported gene of this class',
+    ],
+}
 # Found and accepted: (recipe, plot, size). The x axis title of this figure is longer than a narrow window is wide (an axis title is not broken into lines).
 KNOWN = {("cgmlst_hamming", "missing_alleles_categories", "450x440")}
 
@@ -153,8 +244,18 @@ def test_only_the_listed_short_words_are_written_under_a_title(rid):
             params = layer.get("params") or {}
             for key in ("subtitle", "caption"):
                 if key in params:
-                    said[(rid, plot_id)] = params[key]
-    assert said == {k: v for k, v in IN_THE_PICTURE.items() if k[0] == rid}
+                    said.setdefault((rid, plot_id), []).append(params[key])
+    assert said == {k: [v] for k, v in IN_THE_PICTURE.items() if k[0] == rid}
+
+
+@pytest.mark.parametrize("rid", sorted(RECIPES))
+def test_the_listed_sentences_stand_beside_each_figure(rid):
+    said = {}
+    for plot_id, entry in plot_entries(_raw(rid)).items():
+        caption = [entry["figure_caption"]] if entry.get("figure_caption") else []
+        if caption or entry.get("figure_remarks"):
+            said[(rid, plot_id)] = caption + list(entry.get("figure_remarks") or [])
+    assert said == {k: v for k, v in BESIDE_THE_PICTURE.items() if k[0] == rid}
 
 
 def test_the_limits_written_beside_the_figures_are_those_of_the_steps():
