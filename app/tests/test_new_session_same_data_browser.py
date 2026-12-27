@@ -20,9 +20,9 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
-from app.tests.browser_view import show_place
+from app.tests.browser_view import RECORD_NOTICES, show_place
 from app.tests.test_audit_try_browser import HEATMAP_PLACE, _open_panel, build_condition, press_try
-from app.tests.test_shiny_session_restore import OPEN_RECIPE, _RECORD_NOTICES, _seed
+from app.tests.test_shiny_session_restore import OPEN_RECIPE, _seed
 from app.tests.test_shiny_smoke import _open_filters_panel, _wait_shiny
 
 pytestmark = pytest.mark.usefixtures("no_stored_sessions")
@@ -136,7 +136,7 @@ def test_start_a_new_session_from_the_list_over_other_data_keeps_no_note(page: P
     for label in ("other_one", "other_two"):
         seed_register(sm, OPEN_RECIPE, changed, label=label, kept=changed)
     try:
-        page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
+        page.add_init_script("document.addEventListener('DOMContentLoaded', " + RECORD_NOTICES + ");")
         _open_list(page, shiny_app.url)
         _continue(page, a)
         _audit_mode(page)
@@ -171,7 +171,7 @@ def test_start_a_new_session_on_the_same_data_and_go_back_and_forth(page: Page, 
     a = _seed(sm, "earlier", with_step=True)
     new_ids: list = []
     try:
-        page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
+        page.add_init_script("document.addEventListener('DOMContentLoaded', " + RECORD_NOTICES + ");")
         _open_list(page, shiny_app.url)      # 1
         before = _tree(sm.root / a)
         page.locator("#session_list_new").click()
@@ -220,7 +220,7 @@ def test_start_a_new_session_from_the_session_panel_while_one_is_open(page: Page
     a = _seed(sm, "earlier", with_step=True)
     new_ids: list = []
     try:
-        page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
+        page.add_init_script("document.addEventListener('DOMContentLoaded', " + RECORD_NOTICES + ");")
         _open_list(page, shiny_app.url)
         _continue(page, a)
         _audit_mode(page)

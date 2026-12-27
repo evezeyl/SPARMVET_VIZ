@@ -166,7 +166,7 @@ def test_the_file_with_slug_headers_is_refused_with_the_ingestions_reason_and_no
     assert not out.ok and out.written == []
     error = out.verdicts[0].error
     assert "expected file headers" in error and "'Sample ID'" in error and "'Country'" in error and "'Year'" in error
-    assert "Did you mean" not in error and "rename" not in error.lower().replace("original_name", "")
+    assert "did you mean" not in error.lower() and "rename" not in error.lower().replace("original_name", "")
     assert world.t.read_bytes() == before and world.stored() == []         # a refused file leaves nothing in the store
 
 

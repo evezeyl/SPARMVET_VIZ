@@ -19,7 +19,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import set_mode, set_view
+from app.tests.browser_view import RECORD_NOTICES, set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 from app.tests.test_shiny_smoke import (_INTERACTIVE_APP_FEATURES, _wait_session_groups_open, _open_app, _choose_recipe, _navigate_to_mlst_plot,
@@ -95,28 +95,6 @@ def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_d
     return seed_register(sm, recipe_id, files, label=label, steps=steps, kept=kept)
 
 
-# A notice stays on the screen for a few seconds and then goes, so a read of "how many are on the screen now" depends on when it is
-# made: too early it finds none (the notice has not arrived), too late it finds none (it has gone). The page therefore keeps a
-# record of every notice that was ever added (a MutationObserver installed before the first click), and the test counts that record:
-# it waits until the expected number is there, then waits a short time and checks that no further one came.
-_RECORD_NOTICES = """() => {
-  if (window.__seenNotices) return;
-  window.__seenNotices = [];
-  const note = (node) => {
-    // One entry for each time a notice is SHOWN, in both ways Shiny does it: a whole notification added with its text inside, or a notification already there (a panel's result
-    // line has a fixed id) whose text node is REPLACED. A notification added empty gets its text node a moment later: that one is recorded then, not twice.
-    if (node.nodeType !== 1 || !node.classList) return;
-    if (node.classList.contains('shiny-notification-content-text')) {
-      window.__seenNotices.push(node.textContent);
-    } else if (node.classList.contains('shiny-notification')) {
-      const text = node.querySelector('.shiny-notification-content-text');
-      if (text && text.textContent) window.__seenNotices.push(node.textContent);
-    }
-  };
-  new MutationObserver((records) => records.forEach(r => r.addedNodes.forEach(note)))
-    .observe(document.body, {childList: true, subtree: true});
-}"""
-
 _SETTLE_MS = 2_000   # a pause that cannot be a wait for a state: it is the time in which a repeated click would show itself (the old
                      # defect added a notice every second or less); the check that follows can fail on it
 
@@ -188,7 +166,7 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
     safe = lambda key: key   # noqa: E731
     try:
         _load_data_analysis_recipe(page, shiny_app.url, continue_label="restore_once_saved")
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
         set_view(page, "T3")
@@ -297,7 +275,7 @@ def test_restore_of_a_session_of_another_recipe_goes_on_to_the_other_checks_and_
         if page.url.startswith("http"):
             page.reload()   # the page is shared by the module: a fresh session draws the list with the session just written
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
         set_view(page, "T3")
@@ -336,7 +314,7 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
         if page.url.startswith("http"):
             page.reload()
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
         set_view(page, "T3")
@@ -362,10 +340,10 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
 
 
 def test_the_notice_recorder_sees_a_whole_notification_and_a_replaced_text(page: Page):
-    """Control of `_RECORD_NOTICES`: a recorder that sees nothing would make every "no notice" assertion pass. Both ways Shiny shows a notice are recorded, once each."""
+    """Control of `RECORD_NOTICES`: a recorder that sees nothing would make every "no notice" assertion pass. Both ways Shiny shows a notice are recorded, once each."""
     page.set_content("<body></body>")
     page.evaluate("() => { delete window.__seenNotices; }")      # the page is shared by the tests of the module: an earlier test left a recorder on the document that set_content replaced
-    page.evaluate(_RECORD_NOTICES)
+    page.evaluate(RECORD_NOTICES)
     step = lambda js: (page.evaluate(js), page.wait_for_timeout(150))      # noqa: E731 - Shiny does each of these in a task of its own
     step("""() => { const w = document.createElement('div'); w.id = 'whole'; w.className = 'shiny-notification';
       w.innerHTML = '<div class="shiny-notification-content"><div class="shiny-notification-content-text">whole one</div></div>'; document.body.appendChild(w); }""")

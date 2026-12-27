@@ -21,10 +21,10 @@ import yaml
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_export_panel
+from app.tests.browser_view import RECORD_NOTICES, open_export_panel
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_export_download import _download
-from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _show_card
+from app.tests.test_shiny_session_restore import _free, _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -57,7 +57,7 @@ def test_the_export_after_a_metadata_update_is_refused_with_the_steps_check_line
     ids = len(lines) - 1
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         (register,) = registers_of_recipe(sm.root, DEMO)
         sid = register["session_id"]
         step = make_audit_step("filter_row", {"column": "country", "op": "in", "value": ["Norway"], "dtype": "String", "na": "remove"}, REASON, place="T1:QA_year_types")

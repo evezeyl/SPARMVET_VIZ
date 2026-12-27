@@ -363,3 +363,39 @@ def demo_words():
     from utils.entity_words import entity_words
     recipe = Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
     return entity_words(ConfigManager(str(recipe)).raw_config)
+
+
+# A notice stays on the screen for a few seconds and then goes, so a read of "how many are on the screen now" depends on when it is
+# made: too early it finds none (the notice has not arrived), too late it finds none (it has gone). The page therefore keeps a
+# record of every notice that was ever added (a MutationObserver installed before the first click), and the test counts that record:
+# it waits until the expected number is there, then waits a short time and checks that no further one came.
+RECORD_NOTICES = """() => {
+  if (window.__seenNotices) return;
+  window.__seenNotices = [];
+  const note = (node) => {
+    // One entry for each time a notice is SHOWN, in both ways Shiny does it: a whole notification added with its text inside, or a notification already there (a panel's result
+    // line has a fixed id) whose text node is REPLACED. A notification added empty gets its text node a moment later: that one is recorded then, not twice.
+    if (node.nodeType !== 1 || !node.classList) return;
+    if (node.classList.contains('shiny-notification-content-text')) {
+      window.__seenNotices.push(node.textContent);
+    } else if (node.classList.contains('shiny-notification')) {
+      const text = node.querySelector('.shiny-notification-content-text');
+      if (text && text.textContent) window.__seenNotices.push(node.textContent);
+    }
+  };
+  new MutationObserver((records) => records.forEach(r => r.addedNodes.forEach(note)))
+    .observe(document.body, {childList: true, subtree: true});
+}"""
+
+
+def clear_notices(page: Page) -> None:
+    """Empty the record (installing it first if the page has none): call it just before the action whose silence is tested."""
+    page.evaluate(RECORD_NOTICES)
+    page.evaluate("() => { window.__seenNotices.length = 0; }")
+
+
+def notices_said(page: Page, word: str) -> list:
+    """The recorded notices that hold `word`. A page without a record (a reload) fails: an empty answer from it would pass every "no notice"."""
+    said = page.evaluate("() => window.__seenNotices || null")
+    assert said is not None, "no record of the notices on this page"
+    return [t for t in said if word in t]

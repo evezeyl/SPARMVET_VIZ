@@ -66,7 +66,7 @@ def test_the_recipes_own_file_is_accepted_and_a_file_with_slug_headers_is_refuse
         error = page.locator(".spv-import-error")
         expect(error).to_contain_text("expected file headers", timeout=30_000)
         expect(error).to_contain_text("'Source'")
-        assert "Did you mean" not in error.inner_text()
+        # no suggestion to rename: held by test_data_import_check.py::test_the_file_with_slug_headers_is_refused_with_the_ingestions_reason_and_nothing_is_written
         assert OWN_FILE.read_bytes() == original
 
         # the recipe's own file is what the session reads now: refused as identical metadata (D-1020), nothing written, no notice of an import

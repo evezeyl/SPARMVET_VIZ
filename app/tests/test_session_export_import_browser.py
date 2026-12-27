@@ -18,9 +18,9 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_left_panel
+from app.tests.browser_view import RECORD_NOTICES, open_left_panel
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _show_card
+from app.tests.test_shiny_session_restore import _free, _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _load_data_analysis_recipe, _open_app, _wait_shiny
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -45,7 +45,7 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
     sm = SessionManager(bootloader.get_location("user_data"))
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         (register,) = registers_of_recipe(sm.root, DEMO)
         sid = register["session_id"]
         step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T2:samples_with_era")
@@ -76,7 +76,7 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
         # the card of the session made in this same page is used as it is (BUG-SESSION-CARD-DEAD fixed: no reload). Another recipe is then opened, so that deleting
         # the demo's session does not make the app write a new register for the demo recipe.
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         _choose_recipe(page, OTHER)
         _open_session_panel(page)
         safe = session_input_id_part(sid)
@@ -116,7 +116,7 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
         page.reload()
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         expect(page.locator("#lineage_root")).to_be_visible(timeout=90_000)      # the panel "Path of the data"; its name is also in the hidden guide of the recipe
         _wait_shiny(page)
         assert [r["session_id"] for r in registers_of_recipe(sm.root, DEMO)] == [sid], "the app made a second session of the demo recipe instead of using the imported one"

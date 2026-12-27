@@ -20,6 +20,7 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.shared.notices import result_id
+from app.tests.browser_view import clear_notices, notices_said
 from app.tests.listed_data import copy_recipes
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
@@ -99,11 +100,12 @@ def test_the_same_uploads_again_open_no_session_and_say_what_can_be_done(page: P
         _wait_shiny(page, OPENING_WAIT_MS)
         assert len(sessions()) == 2, "none is made in silence"
 
+        clear_notices(page)
         page.locator("#session_list_new").click()      # 4
         expect(page.locator("#home_session_list .spv-session-list-row")).to_have_count(0, timeout=OPENING_WAIT_MS)
         page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
-        expect(page.locator(".shiny-notification").filter(has_text=SEVERAL)).to_have_count(0, timeout=OPENING_WAIT_MS)
         _wait_shiny(page, OPENING_WAIT_MS)
+        assert notices_said(page, SEVERAL) == []      # read from the record: a passing notice that came is still there
         assert len(sessions()) == 3
 
         _choose(page, OTHER)      # 5
@@ -112,8 +114,9 @@ def test_the_same_uploads_again_open_no_session_and_say_what_can_be_done(page: P
         _upload(page, ups)
         expect(line).to_contain_text(SEVERAL, timeout=OPENING_WAIT_MS)
         _wait_shiny(page, OPENING_WAIT_MS)
+        clear_notices(page)
         page.locator("#home_session_list .spv-session-list-continue").first.click()
         page.wait_for_selector("#home_groups_nav .nav-link", timeout=OPENING_WAIT_MS)
-        expect(page.locator(".shiny-notification").filter(has_text=SEVERAL)).to_have_count(0, timeout=OPENING_WAIT_MS)
         _wait_shiny(page, OPENING_WAIT_MS)
+        assert notices_said(page, SEVERAL) == []      # read from the record: a passing notice that came is still there
         assert len(sessions()) == 3

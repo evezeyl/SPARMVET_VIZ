@@ -21,7 +21,8 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_session_restore import (_RECORD_NOTICES, _free, _load_data_analysis_recipe, _notices, _seed, _show_card)
+from app.tests.browser_view import RECORD_NOTICES
+from app.tests.test_shiny_session_restore import _free, _load_data_analysis_recipe, _notices, _seed, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _wait_shiny
 
 ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of the template and opens none by itself; the helper of test_shiny_session_restore starts a new session by hand
@@ -76,7 +77,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
     copy_key = None
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
@@ -99,7 +100,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
         assert "not a valid id" not in page.locator("#session_groups_accordion").inner_text()
         page.reload()   # it stayed broken after a reload before the fix
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         _show_card(page, "keep_both_panel", f"#session_restore_{session_input_id_part(copy_key)}")
@@ -141,7 +142,7 @@ def test_deleting_one_of_two_folders_that_look_alike_leaves_the_other(page: Page
         if page.url.startswith("http"):
             page.reload()   # the page is shared by the module: a fresh session draws the list with the two folders just written
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         if not page.locator("#session_groups_accordion").count():
             page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
             _wait_shiny(page)
