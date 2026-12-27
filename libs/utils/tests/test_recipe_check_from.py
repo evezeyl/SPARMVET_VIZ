@@ -399,7 +399,7 @@ def test_a_person_may_not_write_the_place_the_audit_makes_for_one_plot():
 
 AUDIT_STEP = {"action": "modif_filter", "column": "v", "op": "ge", "value": 1.0, "na": "remove", "id": "audit_0a1b2c3d_1", "comment": "below the detection limit"}
 AUDIT_CATALOGS = {**CATALOGS, "actions": {**CATALOGS["actions"], "modif_filter": {"params": {
-    "column": {"widget": "column_selector", "required": True}, "op": {"widget": "string", "required": True}, "value": {"widget": "string", "required": True},
+    "column": {"widget": "column_selector", "required": True}, "op": {"widget": "string", "required": True}, "value": {"widget": "any", "required": True},
     "na": {"widget": "enum", "options": ["keep", "remove"], "required": True}}}}}
 
 

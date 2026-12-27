@@ -50,7 +50,8 @@ RECIPE_NAME = {"more_exprs": "exprs", "more_by": "by", "more_columns": "columns"
 # the extra positional arguments of a call are merged into the one list the recipe writes
 MERGED = {"more_exprs", "more_by", "more_columns"}
 # the same Polars name can mean another thing in another call (`by` is a column list in sort, a separator in str.split)
-OVERRIDE = {("polars_sort", "descending"): {"widget": "any", "label": "Descending: true or false for all columns, or a list with one value per column"},
+OVERRIDE = {("polars_join", "coalesce"): {"widget": "string", "true_or_false": True},     # Polars takes true or false, or nothing
+            ("polars_sort", "descending"): {"widget": "any", "label": "Descending: true or false for all columns, or a list with one value per column"},
             ("polars_sort", "nulls_last"): {"widget": "any", "label": "Nulls last: true or false for all columns, or a list with one value per column"},
             ("polars_str_split", "by"): {"widget": "string", "label": "Separator"},
             ("polars_str_splitn", "by"): {"widget": "string", "label": "Separator"},
@@ -149,6 +150,11 @@ def _resolve(path):
     for part in entry["attr_path"]:
         obj = getattr(obj, part)
     return obj
+
+
+# The durations of the window steps are texts; the fix says how one is written.
+for _action, _name in (("polars_group_by_dynamic", "every"), ("polars_group_by_dynamic", "period"), ("polars_group_by_dynamic", "offset"), ("polars_rolling", "period"), ("polars_rolling", "offset")):
+    OVERRIDE[(_action, _name)] = {"widget": "string", "text_fix": 'write a duration as text, such as "1w", "30d" or "2i" (whole numbers use i)'}
 
 
 def _widget_for(name: str, default, action: str) -> dict:
