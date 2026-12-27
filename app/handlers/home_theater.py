@@ -4163,6 +4163,7 @@ def define_server(input, output, session, *,
         update_report=metadata_update_report,
         recipe_run_version=recipe_run_version,
         areas_epoch=result_areas_epoch,
+        home_visits=_home_visits.get,
     )
 
 
