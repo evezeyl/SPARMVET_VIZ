@@ -100,8 +100,17 @@ def _at(raw: Any, path: Sequence[Any]) -> Any:
 _GOES_WHEN_EMPTY = frozenset({"entity", "plot_defaults", "completion", "labels", "mapping", "taxonomy", "params"})
 
 
-def _problem_texts(problems: Sequence[Any]) -> Tuple[str, ...]:
-    return tuple(p.text() for p in problems)
+class Advice(str):
+    """The text of a box problem that is only an advice of the check: the box draws it as a warning, never as an error."""
+
+
+def problem_line(problem: Any, words: str) -> str:
+    """`words` about the checker's `problem`, marked when it is an advice (severity A)."""
+    return Advice(words) if problem.severity == "A" else words
+
+
+def problem_texts(problems: Sequence[Any]) -> Tuple[str, ...]:
+    return tuple(problem_line(p, p.text()) for p in problems)
 
 
 class FormParts:
@@ -200,7 +209,7 @@ class FormParts:
             control = element_control(f.kind, f.value, options)
             rows.append(Row(prefix + f.key, f.key, path + (f.key,), control,
                             lambda got, kind=f.kind, c=control, need=f.key in required: element_value(kind, c, got, required=need),
-                            help=f.help, text="" if control is not None else "kept as written. Change it in the recipe text.", problems=_problem_texts(f.problems)))
+                            help=f.help, text="" if control is not None else "kept as written. Change it in the recipe text.", problems=problem_texts(f.problems)))
         return rows
 
     def _engine_part(self, raw: dict, sel: Any) -> Part:
@@ -305,7 +314,7 @@ class FormParts:
         rows = []
         for f in form.fields:
             control = param_control(f.widget, f.multi, f.value, f.choices or (), columns.names if f.widget == "column_selector" else (), complete=columns.complete)
-            problems = _problem_texts(f.problems)
+            problems = problem_texts(f.problems)
             if f.widget == "number" and isinstance(f.value, (str, bool)):
                 problems += (f"{f.value!r} is not a number: {f.key} of {name} takes a number (written as text it stays text).",)
             rows.append(Row(f"arg.{f.key}", f.label + (" (required)" if f.required else ""), base + ("params", f.key), control,

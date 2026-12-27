@@ -112,11 +112,14 @@ def _copy_of(path: Path, recipe_id: str, loaded) -> "FlatCopy":
     """The flat copy of a loaded template: its files written as one text with their comments (`utils.recipe_flat_text`), or, where that text would not read as the same recipe, the parsed recipe
     written again, with the reason why the comments are not in it."""
     recipe = flat_recipe_of(loaded.raw)
+    may_pass = False
     try:
         text, problem = one_text(path, recipe), ""
     except Unplaced as error:
-        text, problem = recipe_text(recipe), str(error)
-    return FlatCopy(recipe_id=recipe_id, text=text, guide=read_guide(find_guide(path)), comments_problem=problem)
+        text, problem, may_pass = recipe_text(recipe), str(error), error.may_pass
+    copy = FlatCopy(recipe_id=recipe_id, text=text, guide=read_guide(find_guide(path)), comments_problem=problem)
+    copy.__dict__["_may_pass"] = may_pass      # asking again can give the comments: not remembered
+    return copy
 
 
 @dataclass(frozen=True)
@@ -152,9 +155,10 @@ class FlatCopy:
 
 
 # What `import_template` built, kept by the CONTENT of every file the text is made of (their SHA-256, `loaded.signature`): never by name or time alone. It holds only values no caller can change
-# (two strings, and the parsed recipe, of which each call of `raw` is a copy); every caller gets a new `FlatCopy`. The guide is not part of it: it is read at every call. A refusal, an error and a text without its comments are not kept.
+# (three strings, and the parsed recipe, of which each call of `raw` is a copy); every caller gets a new `FlatCopy`. The guide is not part of it: it is read at every call. A text whose comments the
+# content of the files cannot hold is kept with its reason. A refusal, an error and a text without comments because a file could not be read just now are not kept.
 MADE_MAX = 32
-_MADE: OrderedDict = OrderedDict()      # {(template path, ((file, sha256), ...)): (text, content_sha256, the parsed recipe)}, the least recently used first
+_MADE: OrderedDict = OrderedDict()      # {(template path, ((file, sha256), ...)): (text, content_sha256, the parsed recipe, comments_problem)}, the least recently used first
 _MADE_LOCK = threading.Lock()
 
 
@@ -178,14 +182,14 @@ def import_template(path: Path, recipe_id: str | None = None) -> FlatCopy:
         if made is None:
             built = _copy_of(path, recipe_id, loaded)
             # a file may have changed between the loader's reading and ours: what was built then is not this content's text
-            if built.comments_problem or files_signature(loaded.files) != loaded.signature:
+            if built.__dict__["_may_pass"] or files_signature(loaded.files) != loaded.signature:
                 return built
             parsed = built.raw
-            made = _MADE[key] = (built.text, _sha_of_text(recipe_text(parsed)), parsed)
+            made = _MADE[key] = (built.text, _sha_of_text(recipe_text(parsed)), parsed, built.comments_problem)
             while len(_MADE) > MADE_MAX:
                 _MADE.popitem(last=False)
         _MADE.move_to_end(key)
-    given = FlatCopy(recipe_id=recipe_id, text=made[0], guide=read_guide(find_guide(path)))
+    given = FlatCopy(recipe_id=recipe_id, text=made[0], guide=read_guide(find_guide(path)), comments_problem=made[3])
     given.__dict__.update(content_sha256=made[1], _parsed=made[2])      # what would be computed again from the same text
     return given
 

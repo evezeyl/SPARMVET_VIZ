@@ -18,6 +18,7 @@ from typing import Any, Callable, List, Optional
 
 from shiny import reactive, ui
 
+from app.blueprint.form_model import Advice
 from app.blueprint.form_text import LIST_HELP, NOT_SET
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Drawn, Held, is_there, mark
 from app.blueprint.screen_model import Done, Refused
@@ -28,6 +29,13 @@ _MISSING = object()
 
 def _button(label: str, ns_id: str, payload: Any, **extra: Any) -> Any:
     return ui.tags.button(label, type="button", class_="spv-bp-btn", onclick=_click(ns_id, payload), **extra)
+
+
+def problem_box(line: str):
+    """A problem at a box: an error in the red box; an advice with its word "Warning" (the word of the list of problems) in the amber box."""
+    if isinstance(line, Advice):
+        return ui.div(f"Warning: {line}", class_="spv-bp-note spv-bp-advice")
+    return ui.div(line, class_="spv-bp-note spv-bp-bad")
 
 
 class FormPanels:
@@ -125,7 +133,7 @@ class FormPanels:
             if row.help:
                 out.append(ui.div(row.help, class_="spv-bp-nodenote"))
             for problem in row.problems:
-                out.append(ui.div(problem, class_="spv-bp-note spv-bp-bad"))
+                out.append(problem_box(problem))
             if row.remove and row.control is None:
                 out.append(_button(f"Remove {row.label}", self.ns("part_remove"), {"part": part.ident, "row": row.name}))
         if any(row.control is not None for row in part.rows):

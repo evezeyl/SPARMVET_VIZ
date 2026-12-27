@@ -12,13 +12,16 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_screen_m
 from pathlib import Path
 
 import pytest
+from shiny import ui
 
-from app.blueprint.screen_model import Done, Refused, ScreenModel, Shared, build_step, coerce_param
+from app.blueprint.screen import step_fields
+from app.blueprint.screen_model import Done, Refused, ScreenModel, Shared, build_step, coerce_param, dotted
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore
 
 from app.blueprint.form_text import as_browser
+from utils.recipe_check import Problem
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 
 
@@ -411,3 +414,53 @@ def test_the_heading_and_sentence_boxes_of_a_step_write_the_two_keys_and_leave_a
     made = model.step_from_form(sel, "polars_head", index, {"description": ""})
     assert "description" not in made and made["ui_label"] == "Keep the first"
     assert build_step("polars_head", {}, heading="H", sentence=" ", params={}) == {"action": "polars_head", "ui_label": "H"}
+
+
+def _join_tier_1(model):
+    return next(sel for sel in (model.selection(n.key) for n in model.tree() if n.kind == "tier")
+                if any(step.get("action") == "polars_join" for step in model.steps(sel)))
+
+
+def test_a_problem_of_a_whole_step_is_given_to_its_form_in_the_words_of_the_list(model):
+    sel = _join_tier_1(model)
+    assert model.whole_step_problems(sel, "polars_join", 0) == ()                    # a right step has none
+    model.replace_step(sel, 0, dict(model.steps(sel)[0], how="inner"))               # J16 is about the step, no box of it
+    lines = model.whole_step_problems(sel, "polars_join", 0)
+    assert any("[J16]" in line for line in lines)
+    listed = [text for text, _, _ in model.alert_lines()]
+    assert all(any(text.endswith(line) for text in listed) for line in lines)
+
+
+def test_a_problem_shown_at_a_box_is_not_said_twice_and_another_action_has_none(model):
+    sel = _join_tier_1(model)
+    model.replace_step(sel, 0, dict(model.steps(sel)[0], how="sideways"))
+    form, _, controls = model.step_controls(sel, "polars_join", 0)
+    at_boxes = [problem for f in form.fields if f.key in controls for problem in f.problems]
+    assert at_boxes, "the wrong value is reported at its box"
+    lines = model.whole_step_problems(sel, "polars_join", 0)
+    assert not any(problem.message in line for problem in at_boxes for line in lines)
+    assert model.whole_step_problems(sel, "polars_head", 0) == ()                    # the form of another action is a new step: the problems belong to the old one
+    assert model.whole_step_problems(sel, "polars_join", None) == ()
+    assert model.whole_step_problems(sel, "polars_join", 99) == ()
+
+
+def _fields_html(model, sel):
+    return str(ui.div(*step_fields(model, sel, "polars_join", 0, lambda ident, label, control, **_: ui.div(label))))
+
+
+def test_the_form_of_a_step_shows_the_problem_of_the_whole_step(model):
+    sel = _join_tier_1(model)
+    assert "[J16]" not in _fields_html(model, sel)
+    model.replace_step(sel, 0, dict(model.steps(sel)[0], how="inner"))
+    html = _fields_html(model, sel)
+    assert "[J16]" in html.split("</div>")[0] and "spv-bp-bad" in html.split("</div>")[0]
+
+
+def test_an_advice_in_the_form_of_a_step_is_shown_as_a_warning_and_not_as_an_error(model, monkeypatch):
+    sel = _join_tier_1(model)
+    path = dotted((*sel.steps_path, 0))
+    said = [Problem("X01", "A", path, "Whole step."), Problem("X02", "A", path + ".how", "At the box.")]
+    monkeypatch.setattr(model, "report_problems", lambda: said)
+    html = _fields_html(model, sel)
+    assert html.count('class="spv-bp-note spv-bp-advice"') == 2 and "spv-bp-bad" not in html
+    assert "Warning: [X01] Whole step." in html and "[X02] At the box." in html

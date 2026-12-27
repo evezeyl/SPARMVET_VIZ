@@ -768,13 +768,22 @@ def define_server(input, output, session, *,
             _reader_fault(exc, "_plot_reads", "the table a plot reads is not named")
             return ""
 
+    def _plot_and_steps_are_open(p_id: str) -> bool:
+        """True when the plot `p_id` is in the open recipe and the steps in the view are those of that recipe. While the recipe changes, the plots of the recipe left are still on the page and its
+        steps are still in the view until they are set aside (`_move_steps`): neither may be read with the graph of the other recipe."""
+        if home_state is not None:
+            home_state.get()      # first, so that the reader is drawn again when the steps have moved
+        if not plot_entry_of(active_cfg().raw_config, p_id):
+            return False
+        return _steps_recipe["id"] is None or _steps_recipe["id"] == _open_recipe_id()
+
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
         decision once. THE one list every reader of the audited plot asks (HOME's plot and tables, the badge, the dialog); the table itself is the audit copy's (`_audited_t3_lf`)."""
         if home_state is None or not subtab_id:
             return []
         nodes = place_nodes(home_state.get().get("audit_pipeline", []) or [])
-        if not nodes:
+        if not nodes or not _plot_and_steps_are_open(subtab_id.removeprefix("subtab_")):
             return []
         try:
             graph = _open_graph()
@@ -1487,6 +1496,8 @@ def define_server(input, output, session, *,
 
     def _audit_line_of(p_id: str) -> str | None:
         """The line about the audit steps of the figure `p_id` (`figure_notes.figure_audit_line`, the line of the report)."""
+        if not _plot_and_steps_are_open(p_id):
+            return None
         try:
             raw = active_cfg().raw_config
             state = home_state.get() if home_state is not None else {}
@@ -1965,7 +1976,7 @@ def define_server(input, output, session, *,
         def _plot_badge_ui():
             """What the plot shows now (issue #17). Its own output, so that a filter change redraws only
             this small badge and never the plot. In Compare each pane already has its own label."""
-            if not bootloader.is_enabled("interactivity_enabled"):
+            if not bootloader.is_enabled("interactivity_enabled") or not _plot_and_steps_are_open(p_id):
                 return ui.div()
             audit = _in_audit()
             if audit and _audit_compare.get() and bootloader.is_enabled("comparison_mode_enabled"):
@@ -4215,6 +4226,7 @@ def define_server(input, output, session, *,
         view_keys=_data_analysis_recipe_keys,
         home_visits=_home_visits.get,
         session_manager=session_manager,
+        steps_recipe=lambda: _steps_recipe["id"],
     )
 
     # ── 22-D: Session panel Panel ────────────────────────────────────────

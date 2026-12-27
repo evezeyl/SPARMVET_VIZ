@@ -44,7 +44,7 @@ from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.form_text import (Control, coerce_param, element_control, format_yaml, palette_control, param_control, param_value, parse_lines, parse_list,
                                      untouched)
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
-from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value
+from app.blueprint.form_model import KEYS_WITH_A_PART, FormParts, Part, Row, element_value, problem_line, problem_texts
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
@@ -54,6 +54,7 @@ from app.shared.engines import PlotEngines
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import action_names, recipe_branch, recipe_tiers
 from utils.column_notes import column_notes
+from utils.fix_text import with_fix
 from utils.step_texts import COLUMN_TEXTS, HEADING, SENTENCE, STEP_WORD_KEYS
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
@@ -664,6 +665,17 @@ class ScreenModel(FormParts):
         path = "" if index is None else dotted((*sel.steps_path, index))
         return step_form(action, step, catalogs=self.catalogs, path=path, problems=problems)
 
+    def whole_step_problems(self, sel: Selection, action: str, index: Optional[int]) -> Tuple[str, ...]:
+        """What the check says about step `index` that no box of its form shows (a problem of the step as a whole, or of a key that has no box), in the words of the list of problems.
+        Empty for a new step and for the form of another action than the one written."""
+        form, existing, controls = self.step_controls(sel, action, index)
+        if existing is None:
+            return ()
+        path = dotted((*sel.steps_path, index))
+        at_boxes = {problem for f in form.fields if f.key in controls for problem in f.problems}
+        return tuple(problem_line(p, with_fix(f"[{p.code}] {p.message}", p.fix)) for p in self.report_problems()
+                     if (p.path == path or p.path.startswith((path + ".", path + "["))) and p not in at_boxes)
+
     def report_problems(self):
         """The problems of the check as `utils.recipe_check.Problem` objects, for the forms (a finding is the screen's view of the same)."""
         from utils.recipe_check import check_recipe
@@ -899,7 +911,7 @@ class ScreenModel(FormParts):
             rows.append(Row(f.key, f.key, sel.path + (f.key,), control,
                             lambda got, kind=f.kind, c=control, need=required: element_value(kind, c, got, required=need),
                             help=f.help, text="" if control is not None else ("kept as written. Change it in the recipe text." if f.present else "not set."),
-                            problems=tuple(p.text() for p in f.problems)))
+                            problems=problem_texts(f.problems)))
         return Part("keys", sel.label, tuple(rows))
 
     def set_value(self, sel: Selection, key: str, kind: str, text: Any, *, change_shared: bool = False) -> Result:

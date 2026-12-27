@@ -12,7 +12,7 @@ PROJECT, HOME, TMP = "/home/ann/app", "/home/ann", "/tmp"
     ("read /home/ann/lab results/x.tsv", "read lab results/x.tsv"),
     ("cannot open '/home/ann/lab results/x y.tsv' now", "cannot open 'x y.tsv' now"),
     ("file:///tmp/pytest-1/out/report.html:3", "file://report.html:3"),
-    ("the folder /home/ann/app is read-only, /tmp too", "the folder the project folder is read-only, a folder of this computer too"),
+    ("the folder /home/ann/app is read-only, /tmp too", "the folder the project folder is read-only, a folder of the computer that runs the app too"),
     ("/home/anne/x and /tmpfile and http://site/tmp/x", "/home/anne/x and /tmpfile and http://site/tmp/x"),
     ("nothing to change", "nothing to change"),
 ])
@@ -34,3 +34,9 @@ def test_two_files_outside_with_one_name_are_kept_apart_by_their_last_folder_and
 def test_a_windows_path_in_another_letter_case_is_found_and_a_posix_one_is_not():
     assert without_machine_paths(r"open c:\users\ANN\d\x.tsv", outside=[r"C:\Users\ann"]) == "open x.tsv"
     assert without_machine_paths("open /HOME/ANN/x", outside=[HOME]) == "open /HOME/ANN/x"
+
+
+def test_a_folder_outside_the_project_is_named_after_the_computer_that_runs_the_app():
+    """The reader of a text (of an export, of EXPORT_NOT_CREATED.txt) may sit at another computer than the one the app runs on."""
+    said = without_machine_paths("cannot write to /srv/data", outside=["/srv/data"])
+    assert said == "cannot write to a folder of the computer that runs the app" and "this computer" not in said
