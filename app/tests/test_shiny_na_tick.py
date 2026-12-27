@@ -163,9 +163,10 @@ def test_the_tick_belongs_to_one_condition_and_a_visit_to_another_space_keeps_it
     _wait_shiny(page)
     expect(page.locator("#fb_na")).not_to_be_checked(timeout=15_000)
 
-    # "+ Add": the row keeps the tick, the next condition does not
+    # "+ Add": the row holds the tick, and the form, which still shows the same condition, keeps it
     _set_tick(page)
     _pick_value(page, "93")
     page.locator("#filter_add_row").click()
     expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST records are kept", timeout=10_000)
-    expect(page.locator("#fb_na")).not_to_be_checked(timeout=15_000)
+    _wait_shiny(page)
+    expect(page.locator("#fb_na")).to_be_checked()

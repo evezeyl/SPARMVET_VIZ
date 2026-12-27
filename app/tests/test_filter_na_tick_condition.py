@@ -1,6 +1,6 @@
 """The tick "keep the rows with no value" belongs to one condition of the filter form (NA-RULE-63), the REAL `filter_na_ui` of the filter handlers on the real HOME readers.
 
-After "+ Add" or Reset, and for another column, operator, table shown or recipe, the tick starts at the default of the operator; a return from another user space
+After Reset, and for another column, operator, table shown or recipe, the tick starts at the default of the operator; "+ Add" leaves it as it is; a return from another user space
 (HOME-RETURN-STATE) draws it again as the user left it, for the same condition only.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_filter_na_tick_condition.py -q
@@ -132,13 +132,18 @@ def test_reset_starts_the_next_condition_at_the_default(tick, monkeypatch):
     assert tick.shown() is False
 
 
-def test_add_starts_the_next_condition_at_the_default(tick):
+def test_add_keeps_the_tick_while_the_form_shows_the_same_condition(tick):
     _against_the_default(tick)
     tick.home.inputs["fb_value"] = 4
     tick.home.inputs.update(tick.home.box_sent())
     with reactive.isolate():
         tick.effects["_filter_add_row"]()
+    tick.settle()
+    assert tick.shown() is True          # as on the row just added
+    with reactive.isolate():
+        tick.effects["_filter_add_row"]()
         rows = tick.home.filters_pending.get()
     tick.settle()
-    assert [r["na"] for r in rows] == ["keep"]      # the row holds the tick the user set
+    assert [r["na"] for r in rows] == ["keep", "keep"]      # a second "+ Add" stages the same choice, not the opposite one
+    tick.set(fb_col="sample_id")
     assert tick.shown() is False

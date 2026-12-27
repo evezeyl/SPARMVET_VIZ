@@ -364,8 +364,8 @@ def define_filter_audit_server(input, output, session, *,
     _form_reset = reactive.Value(0)
     _form_seen: dict = {}
     _value_visit_seen: dict = {}   # the count of returns of HOME at the last draw of the value box (D-0993)
-    # NA-RULE-63: what the tick for the rows with no value is set for (the view, the column, the operator; written only when it changes, R3) and the count of conditions
-    # started anew by "+ Add" and Reset. A tick set for one condition never decides about the rows of the next one.
+    # NA-RULE-63: what the tick for the rows with no value is set for (the view, the column, the operator; written only when it changes, R3) and the count of Resets.
+    # A tick set for one condition never decides about the rows of another one; "+ Add" leaves the form on the same condition, so the tick stays.
     _na_condition = reactive.Value(None)
     _na_new = reactive.Value(0)
     _na_drawn: dict = {}
@@ -792,8 +792,8 @@ def define_filter_audit_server(input, output, session, *,
     def filter_na_ui():
         """The tick "keep the rows with no value", preselected by operator (NA-RULE-63).
 
-        A new condition (after "+ Add" or Reset, another column, operator, table shown or recipe) starts at the default of its operator; a visit to another user space keeps
-        what the user set. Reads the signals of the condition, never its own value while it is on the page (ui_implementation_contract.md section 14, R4): a click on the tick
+        A new condition (after Reset, another column, operator, table shown or recipe) starts at the default of its operator. "+ Add" leaves the tick with the condition the
+        form still shows (PROVISIONAL), and a visit to another user space keeps what the user set. Reads the signals of the condition, never its own value while it is on the page (ui_implementation_contract.md section 14, R4): a click on the tick
         redraws nothing here. The counts under it are in filter_na_text_ui. PROVISIONAL: two places that show the same table are one condition, as for the staged rows.
         """
         condition = (_na_condition.get(), _na_new.get(), _form_reset.get())
@@ -975,8 +975,6 @@ def define_filter_audit_server(input, output, session, *,
         current = list(_pending_filters.get())
         current.append(new_row)
         _pending_filters.set(current)
-        with reactive.isolate():
-            _na_new.set(_na_new.get() + 1)   # the next condition starts at the default tick
 
     @reactive.Effect
     @reactive.event(input.filter_apply)
