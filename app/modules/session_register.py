@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import errno
 import json
+import logging
 import os
 import re
 import secrets
@@ -613,7 +614,7 @@ class SessionsFolderAway(Exception):
 
 def folder_away_words(sessions_root: Path) -> str | None:
     """The line for the user when the sessions folder itself cannot be reached, else None. The app makes that folder when it starts, so a folder that is not there is away, and
-    says nothing about the sessions in it (PROVISIONAL words)."""
+    says nothing about the sessions in it (PROVISIONAL words). The line names the folder by its role: its path says nothing to the user of a server, and it goes to the app's own log."""
     root = Path(sessions_root)
     try:
         if stat.S_ISDIR(root.stat().st_mode):
@@ -621,8 +622,9 @@ def folder_away_words(sessions_root: Path) -> str | None:
         error: OSError = NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(root))
     except OSError as exc:
         error = exc
+    logging.getLogger(__name__).warning("The folder of the sessions cannot be reached: %s (%s)", root, error)
     reason, remedy = reason_words(error)
-    return notice(f"The sessions folder cannot be reached ({root}): {reason}. Nothing was saved or written", remedy)
+    return notice(f"The folder of the sessions cannot be reached: {reason}. Nothing was saved or written", remedy)
 
 
 def is_deleted(sessions_root: Path, session_id: str) -> bool:

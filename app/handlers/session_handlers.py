@@ -583,7 +583,7 @@ def define_session_server(input, output, session, *,
             _zip = session_manager.export_session_zip(sk)
         except SessionsFolderAway as e:
             _notify(f"❌ The session was not exported. {e}", type="error", duration=None)
-            yield blocked_export_zip(f"The session was not exported. {bundle_text(bootloader)(str(e))}")      # the file may be handed on: no folder of this computer
+            yield blocked_export_zip(f"The session was not exported. {e}")
             return
         except SessionGone:
             _notify("❌ " + SESSION_GONE_WORDS, type="error", duration=None)

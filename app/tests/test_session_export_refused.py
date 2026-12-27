@@ -118,8 +118,8 @@ def test_exporting_with_the_sessions_folder_away_does_not_say_the_session_was_de
     manager.root.rename(tmp_path / "drive_taken_away")
     said: list = []
     text = _refusal_text(_download(monkeypatch, manager, sid, said, app_folder=tmp_path / "exports"))
-    assert "cannot be reached" in text and "deleted" not in text
-    assert any("cannot be reached" in line for line in said) and not any("deleted" in line for line in said)
+    assert "folder of the sessions cannot be reached" in text and "deleted" not in text
+    assert any("folder of the sessions cannot be reached" in line for line in said) and not any("deleted" in line for line in said)
     assert not manager.root.exists(), "the sessions folder was made again"
 
 

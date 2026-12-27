@@ -122,7 +122,8 @@ def test_a_record_with_the_sessions_folder_away_is_not_written_and_not_called_de
     assert not [p for p in tmp_path.rglob("*log*") if p.is_file()], "a log was written"
     assert manager.root.exists() == (how == "a_file_in_its_place"), "the sessions folder was made again"
     words = said.message if isinstance(said, U.LogResult) else said
-    assert "cannot be reached" in words and "deleted" not in words
+    assert "folder of the sessions cannot be reached" in words and "deleted" not in words
+    assert str(tmp_path) not in words, "a path of the computer that runs the app is not shown"
     if isinstance(said, U.LogResult):
         assert not said.written and not said.damaged, "the folder may come back: trying again can work"
 
@@ -135,11 +136,11 @@ def test_the_checks_of_the_ids_and_the_page_say_the_folder_cannot_be_reached(tmp
     assert not sr.is_deleted(manager.root, sid)
     run = IdCheckRun(IdReport(has_metadata=False, union_count=0, tables=(), completed=True), (), None, text="the text")
     for outcome in (write_id_log(run, "a_recipe", "0" * 64, "1" * 64, tmp_path, sid).outcome, mark_read(tmp_path, sid, "a_recipe", "0" * 64, "1" * 64)):
-        assert not outcome.written and "cannot be reached" in outcome.problem
+        assert not outcome.written and "folder of the sessions cannot be reached" in outcome.problem
     assert not [p for p in tmp_path.rglob("*log*") if p.is_file()]
     assert refuse_if_changed(manager, sid)
-    assert "cannot be reached" in shown[-1] and "deleted" not in shown[-1]
-    assert "cannot be reached" in refusal_words(manager, sid, "other")
+    assert "folder of the sessions cannot be reached" in shown[-1] and "deleted" not in shown[-1]
+    assert "folder of the sessions cannot be reached" in refusal_words(manager, sid, "other")
     with pytest.raises(sr.SessionsFolderAway):
         manager.export_session_zip(sid)
     assert not manager.root.exists()

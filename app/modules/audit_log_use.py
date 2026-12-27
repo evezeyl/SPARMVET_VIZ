@@ -64,6 +64,12 @@ class SessionDeleted(Exception):
     """A record of a session that was deleted: nothing is written (the log goes with its session, D-0683)."""
 
 
+def folder_away_of(user_data, state: Mapping[str, Any]) -> Optional[str]:
+    """The line for the user when the view has a session and the sessions folder cannot be reached, else None. A change that writes a line first (add, remove, pin) asks this before
+    it asks whether the session was changed elsewhere, so that the app waits for the folder and offers "Try again" (item 577)."""
+    return away_in(user_data) if str((state or {}).get("session_id") or "") else None
+
+
 def log_of(user_data, state: Mapping[str, Any], recipe_id: str = "", wait: Optional[float] = None) -> Optional[L.AuditLog]:
     """The log of the session the view is on (`state["session_id"]`), opened with its first record when it is new; None when the view has no session yet. Raises `SessionDeleted`,
     writing nothing, when the session was deleted, and `SessionsFolderAway` when the sessions folder cannot be reached: every record of the app comes through here."""

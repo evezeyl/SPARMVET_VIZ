@@ -192,6 +192,21 @@ def test_a_second_click_after_cancel_adds_the_step(monkeypatch, tmp_path):
     assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"]
 
 
+def test_with_the_sessions_folder_away_the_app_waits_and_try_again_adds_the_step(monkeypatch, tmp_path):
+    wait, asked_elsewhere = Asked(), []
+    folder = tmp_path / "user"
+    w = _setup(monkeypatch, folder, wait, refuses_changed=lambda: bool(asked_elsewhere.append(1)))
+    sessions = app_folder(folder, "sessions")
+    sessions.rename(tmp_path / "taken_away")
+    T._click(w, 0, 0)
+    assert T._nodes(w) == [] and w.saved == [] and not list(folder.rglob("*.jsonl"))
+    assert len(wait.problems) == 1 and "folder of the sessions cannot be reached" in wait.problems[0]
+    assert asked_elsewhere == [], "the dialog without Try again did not come first"
+    (tmp_path / "taken_away").rename(sessions)
+    _retry(wait)
+    assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1
+
+
 def test_a_step_that_fails_after_its_line_is_taken_back_in_the_log(monkeypatch, tmp_path):
     w = _setup(monkeypatch, tmp_path, Asked(), raises=TrialRefused("The disk of the tables is full."))
     T._click(w, 0, 0)
