@@ -78,7 +78,7 @@ from utils.column_notes import column_notes
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
-from app.handlers.plot_rows_handlers import define_plot_rows_server, offered, show_rows_button, shown_rows_now
+from app.handlers.plot_rows_handlers import define_plot_rows_server, offered, rows_note, rows_title, show_rows_button, shown_rows_now
 from app.modules.figure_notes import facts_block, figure_audit_line, figure_notes, notes_block, plot_entry_of
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from app.shared.plot_rows_line import place_origins, plot_lines
@@ -1653,14 +1653,26 @@ def define_server(input, output, session, *,
             record = trial_state.get()
             return (_open_recipe_id(), keys.data_analysis_recipe_sha256, keys.data_batch_hash, state.get("session_id") or "", _in_audit(), active_home_subtab.get(),
                     data_view.get(), None if shown is None else (shown.place, shown.shown_plot, shown.table), nodes_signature(_committed_place_nodes()),
-                    None if record is None else record.serial)
+                    None if record is None else record.serial, _home_visits.get())      # a visit to another user space ends the view
         except SilentException:
             raise
         except Exception as exc:      # what is open cannot be read: there is nothing the rows could belong to
             _reader_fault(exc, "_rows_key", "the rows under the figure are no longer shown", TOLD_BY_THE_TABLE)
             return None
 
-    define_plot_rows_server(input, output, session, shown_rows=shown_rows, rows_key=_rows_key, figures=figures_of_plots,
+    def _all_rows() -> bool:
+        return bool(safe_input(input, "preview_all_rows", False))
+
+    def _figure_and_table(p_id: str) -> tuple:
+        entry = plot_entry_of(active_cfg().raw_config, p_id)
+        try:
+            table = _place_name(_open_graph().parents(f"P:{p_id}")[0])
+        except Exception as exc:      # the name is all that is missing: the rows are still shown
+            _reader_fault(exc, "_figure_and_table", "the table of the figure is not named above the rows", TOLD_BY_THE_TABLE)
+            table = "the table of the figure"
+        return (plot_tab_label(p_id, entry) if entry else p_id), table
+
+    define_plot_rows_server(input, output, session, shown_rows=shown_rows, rows_key=_rows_key, figures=figures_of_plots, all_rows=_all_rows, describe=_figure_and_table,
                             click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Showing the rows"), notify=_notify, in_audit=_in_audit)
 
     # Phase 21-E / slice B: the original plot (the Result) for Compare, in Audit mode.
@@ -3324,6 +3336,9 @@ def define_server(input, output, session, *,
     def home_data_preview_badge():
         """What the data preview shows now (issue #17). Its own output: a filter change redraws only
         this badge, not the table. Reads the data choice, the mode and the active plot."""
+        asked = shown_rows_now(shown_rows, _rows_key)
+        if asked is not None:      # "Show these rows": nothing about another table stands above them
+            return ui.div(ui.tags.span(rows_note(asked, _all_rows()), class_="spv-view-note"), class_="spv-view-badge-row")
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None
         spec = _resolve_view_spec(p_id)
@@ -3382,7 +3397,7 @@ def define_server(input, output, session, *,
             # he did not hide (D-0050). Only a chooser built for the table now shown is read.
             built_for = safe_input(input, "preview_col_selector_key", None)
             now_key = _chooser_key(p_id)
-            if shown_rows_now(shown_rows, _rows_key) is None and chosen and isinstance(chosen, (list, tuple)) and now_key is not None and built_for == now_key:
+            if chosen and isinstance(chosen, (list, tuple)) and now_key is not None and built_for == now_key:
                 names = lf.collect_schema().names()
                 kept = [c for c in names if c in chosen]
                 # an empty choice shows every column, as the grid does
@@ -3403,6 +3418,9 @@ def define_server(input, output, session, *,
     def home_data_preview_title():
         """Accordion title; states the 100-row cap unless 'All rows' is on. Reads only preview_all_rows (ADR-045 R4)."""
         caps = "" if safe_input(input, "preview_all_rows", False) else f" (max. first {PREVIEW_ROW_LIMIT} rows)"
+        asked = shown_rows_now(shown_rows, _rows_key)
+        if asked is not None:
+            return rows_title(asked, _all_rows())
         if _in_audit():
             # Audit mode: the title names the item shown (slice 3a), in the words of the lineage panel
             shown = _audit_viewed_safe()

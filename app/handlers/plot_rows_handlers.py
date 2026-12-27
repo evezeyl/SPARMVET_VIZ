@@ -4,8 +4,8 @@ It only looks: nothing is stored, nothing is exported and nothing is a filter (D
 session, mode, plot, place shown, data choice, audit steps, trial). The words are PROVISIONAL.
 
 # @deps
-# provides: function:define_plot_rows_server, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION
-# consumes: app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line)
+# provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION
+# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -20,6 +20,7 @@ from typing import Any, Callable, Optional
 from shiny import reactive, render, ui
 
 from app.modules.removal_facts import plot_filtered
+from app.modules.view_badge import PREVIEW_ROW_LIMIT, row_count_note
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +33,25 @@ CANNOT = "These rows cannot be shown: the table of the figure does not give the 
 
 @dataclass(frozen=True)
 class ShownRows:
-    """The rows asked for: `key` is what they were made from, `rows` the table of them, `total` the rows of the table of the figure, `line` the sentence under the figure."""
+    """The rows asked for: `key` is what they were made from, `rows` the table of them, `total` the rows of the table of the figure, `line` the sentence under the figure,
+    `figure` the name of the figure and `table_name` the name of the table it reads."""
     key: tuple
     rows: Any
     total: int
     line: str
+    figure: str = ""
+    table_name: str = ""
+
+
+def rows_title(record: ShownRows, all_rows: bool) -> str:
+    """The title above the rows: it names them as the rows a figure does not draw, never as a table."""
+    capped = "" if all_rows else f" (max. first {PREVIEW_ROW_LIMIT} rows)"
+    return f"Data Preview: rows of {record.table_name} that the figure \"{record.figure}\" does not draw{capped}"
+
+
+def rows_note(record: ShownRows, all_rows: bool) -> str:
+    """The badge above the rows: their own count, as the grid holds it."""
+    return f"Rows not drawn: {row_count_note(record.rows.height, all_rows)}"
 
 
 def offered(in_audit: bool) -> bool:
@@ -59,8 +74,10 @@ def show_rows_button(recipe_and_session: list, plot_id: str, index: int):
 
 
 def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key: Callable[[], Optional[tuple]], figures: dict, click_is_open: Callable[[list, str], bool],
-                            notify: Callable, in_audit: Callable[[], bool]) -> None:
-    """`figures`: plot id -> (the calc of the picture, the calc of the figure before it is drawn), filled by HOME for each plot."""
+                            notify: Callable, in_audit: Callable[[], bool],
+                            all_rows: Callable[[], bool], describe: Callable[[str], tuple]) -> None:
+    """`figures`: plot id -> (the calc of the picture, the calc of the figure before it is drawn), filled by HOME for each plot. `all_rows`: the "All rows" switch of the preview.
+    `describe(plot_id)`: (the name of the figure, the name of the table it reads)."""
 
     @reactive.Effect
     def _close_when_changed():
@@ -93,7 +110,7 @@ def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key
             logger.warning("the rows under a figure could not be shown", exc_info=True)
             notify("These rows cannot be shown: the table could not be read.", type="warning", duration=12)
             return
-        shown_rows.set(ShownRows(key, rows, table.height, line.text))
+        shown_rows.set(ShownRows(key, rows, table.height, line.text, *describe(plot_id)))
 
     @reactive.Effect
     @reactive.event(input.show_rows_back)
@@ -108,6 +125,10 @@ def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key
         if record is None:
             return ui.div()
         number = record.rows.height
-        said = (f"Only {number} of the {record.total} rows of the table of this figure {'is' if number == 1 else 'are'} shown, with all columns: "
-                f"the rows of this line under the figure: \"{record.line}\"")
+        if number > PREVIEW_ROW_LIMIT and not all_rows():
+            said = (f"Of the {record.total} rows of the table of this figure, the first {PREVIEW_ROW_LIMIT} of the {number} rows of this line under the figure are shown, "
+                    f"with all columns (\"All rows\" shows the others): \"{record.line}\"")
+        else:
+            said = (f"Only {number} of the {record.total} rows of the table of this figure {'is' if number == 1 else 'are'} shown, with all columns: "
+                    f"the rows of this line under the figure: \"{record.line}\"")
         return ui.div(ui.tags.span(said, class_="me-2"), ui.input_action_button("show_rows_back", BACK, class_="btn-sm"), class_="spv-figure-notes spv-shown-rows", role="status")
