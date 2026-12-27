@@ -460,6 +460,8 @@ Only what is on screen is computed (the place shown and its plot). Errors: only 
 
 **From a problem to its form (PROPOSAL):** the checker's path (`joins.j.from[2]`, `data_schemas.Summary.tier1.steps[3].column`) is split into keys and 1-based indexes; the form node is the deepest element of the spec on that path (here the join `j`, field `from`, item 2; the step 3 of tier 1 of `Summary`, field `column`). A path that names no existing node (a missing key) opens its parent element with the field marked.
 
+**A problem of a whole step (built):** the form of a step shows a problem of one field at its box, and above the boxes every other problem of that step (the step as a whole, or a key that has no box), in the words of the list of problems (`ScreenModel.whole_step_problems`).
+
 **Tests:** a problem path of every check code produced on the shipped and retest recipes (and on drafts made broken on purpose) opens an existing form node by this rule; the "HOME would say" verdict equals HOME's gate result on the same files for every shipped and retest recipe; a draft with errors can still be edited and its session exported.
 
 ---

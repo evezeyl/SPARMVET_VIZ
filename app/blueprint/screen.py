@@ -1539,7 +1539,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if existing is not None and existing.get("action") != action:
             existing = None
         form, _, controls = m.step_controls(sel, action, index)
-        out: List[Any] = []
+        out: List[Any] = [ui.div(line, class_="spv-bp-note spv-bp-bad") for line in m.whole_step_problems(sel, action, index)]
         for f in form.fields:
             control = controls.get(f.key)
             if control is None:
