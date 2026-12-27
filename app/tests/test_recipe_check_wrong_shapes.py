@@ -253,7 +253,7 @@ def test_a_suffix_that_is_not_text_is_refused_at_the_join_step(raw, catalogs, va
 def _text_parameters(catalogs):
     return [(action, name, definition) for action, schema in sorted(catalogs["actions"].items())
             for name, definition in schema.get("params", {}).items()
-            if definition.get("widget") == "string" and not definition.get("true_or_false")
+            if definition.get("widget") == "string" and not definition.get("any_scalar")
             or definition.get("widget") == "column_selector" and not definition.get("multi")]
 
 
@@ -276,6 +276,22 @@ def test_coalesce_of_a_join_takes_true_or_false_and_nothing_else(catalogs):
         assert not [p for p in step_problems("polars_join", {"action": "polars_join", "coalesce": good}, schema) if p.param == "coalesce"]
     for bad in (7, "true"):
         assert any(p.code == "ST10" and p.param == "coalesce" for p in step_problems("polars_join", {"action": "polars_join", "coalesce": bad}, schema)), bad
+
+
+@pytest.mark.parametrize("action, name", [("polars_str_replace_all", "value"), ("step_top_n_other", "other_label")])
+@pytest.mark.parametrize("value", [5, True, 1.5, "x"], ids=repr)
+def test_a_replacement_value_stays_free_in_type(catalogs, action, name, value):
+    from utils.ui_schema import step_problems
+    problems = step_problems(action, {"action": action, name: value}, catalogs["actions"][action])
+    assert not [p for p in problems if p.param == name], problems
+
+
+def test_the_form_of_coalesce_offers_true_false_or_nothing_and_writes_a_boolean(catalogs):
+    from app.blueprint.form_text import param_control, param_value
+    assert catalogs["actions"]["polars_join"]["params"]["coalesce"]["widget"] == "bool"
+    control = param_control("bool", False, None)
+    assert control.read == "choice" and {"true", "false"} <= set(control.choices)
+    assert param_value(control, "bool", False, "true") is True and param_value(control, "bool", False, "false") is False and param_value(control, "bool", False, "") is None
 
 
 @pytest.mark.parametrize("item, example", [(2022, '"2022"'), (True, '"True"'), (None, '"None"'), (1.5, '"1.5"')])
