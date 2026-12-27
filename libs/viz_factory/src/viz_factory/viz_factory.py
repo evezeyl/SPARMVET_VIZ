@@ -12,7 +12,7 @@ from viz_factory.arguments import list_only_arguments
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
-from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.component_names import canonical_mapping, plotnine_name_of, scale_aesthetic
 from utils.axis_zoom import zoom_refusals
 from utils.list_params import text_for_list
 from utils.scale_labels import label_list_refusal
@@ -407,7 +407,7 @@ class VizFactory:
             warn(pe, plot_scoped=False)
 
         # 5. Validate aesthetics — all mapped columns must exist in the dataset.
-        mapping_spec = resolved["mapping"]
+        mapping_spec = canonical_mapping(resolved["mapping"])
         all_cols = list(df_pandas.columns)
         for aesthetic, col_name in mapping_spec.items():
             if col_name not in all_cols:
@@ -717,7 +717,7 @@ class VizFactory:
           for the plots it fits, so it is left off that column and that is said.
         """
         uses_fill = "fill" in mapping_spec and not has_fill_scale
-        uses_color = ("color" in mapping_spec or "colour" in mapping_spec) and not has_color_scale
+        uses_color = "color" in mapping_spec and not has_color_scale
 
         if not uses_fill and not uses_color:
             return p
@@ -726,8 +726,7 @@ class VizFactory:
         viridis = not deployment_colors and palette_name in VIRIDIS_NAMES
         kind = None if deployment_colors or viridis else brewer_type(palette_name)
         if deployment_colors or viridis or kind:
-            colour_key = "color" if "color" in mapping_spec else "colour"
-            for key, used in (("fill", uses_fill), (colour_key, uses_color)):
+            for key, used in (("fill", uses_fill), ("color", uses_color)):
                 found = _palette_misfit(palette_name, df, mapping_spec[key], numbers_too=not viridis) if used else None
                 if found is None:
                     continue
@@ -771,7 +770,7 @@ class VizFactory:
                         scale = scale_fill_cmap if _is_continuous(df, mapping_spec.get("fill")) else scale_fill_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     if uses_color:
-                        scale = scale_color_cmap if _is_continuous(df, mapping_spec.get(colour_key)) else scale_color_cmap_d
+                        scale = scale_color_cmap if _is_continuous(df, mapping_spec.get("color")) else scale_color_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     print(f"[VizFactory] Applied viridis palette '{palette_name}'")
                 except Exception as exc:
