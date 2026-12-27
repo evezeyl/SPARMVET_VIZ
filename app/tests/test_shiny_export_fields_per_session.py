@@ -21,6 +21,7 @@ from utils.table_keys import load_data_analysis_recipe
 from app.tests.browser_view import open_export_panel
 from app.src.bootloader import bootloader
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.tests.example_data_page import auto_continue
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
 
 A = "1_test_data_ST22_dummy"
@@ -42,6 +43,11 @@ def _fields(page: Page) -> dict:
 
 
 def _set(page: Page, *, label="", preset="web", plot_format="svg", report_format="html", width="8", height="5"):
+    """Types the values into the panel of the session of the chosen recipe, and checks that the panel holds them.
+
+    After a switch of the recipe the button is grey until the page holds the new session. A value typed before that belongs to no session: the session's values
+    replace it and the page says so (EXPORT-CHOICE-LEFT-SESSION-1), so a setup that types at once loses its values when the server is slower than the test."""
+    expect(page.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=90_000)
     page.locator("#export_user_name").fill(label)
     page.locator(f"input[name=export_preset][value={preset}]").check(force=True)
     page.locator(f"input[name=export_plot_format][value={plot_format}]").check(force=True)
@@ -50,6 +56,38 @@ def _set(page: Page, *, label="", preset="web", plot_format="svg", report_format
     page.locator("#export_plot_height").fill(height)
     _wait_shiny(page)
     expect(page.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=15_000)
+    typed = {"label": label, "preset": preset, "plot_format": plot_format, "report_format": report_format, "width": width, "height": height}
+    assert _fields(page) == typed, "the panel does not hold the values just typed"
+
+
+# Delivers the announcement of the session of one recipe late, so that "the recipe is chosen, its session is not yet on the page" lasts for seconds on every machine.
+_LATE_SESSION = """({recipe, ms}) => {
+    window.__late = 'waiting';
+    window.jQuery(document).on('shiny:message.late', (e) => {
+        const session = e.message && e.message.custom && e.message.custom.export_session;
+        if (!session || !session.key || session.recipe !== recipe || window.__late !== 'waiting') return;
+        window.__late = 'held';
+        const message = JSON.stringify(e.message);
+        e.preventDefault();
+        setTimeout(() => { window.__late = 'delivered'; window.Shiny.shinyapp.dispatchMessage(message); }, ms);
+    });
+}"""
+
+
+def test_values_typed_while_the_new_session_is_not_yet_on_the_page_wait_for_it_and_stay(browser, shiny_app: ShinyAppProc):
+    page = browser.new_page()
+    try:
+        auto_continue(page)      # W4b: a recipe has a session only after the example-data question is answered
+        _open_app(page, shiny_app.url)
+        page.evaluate(_LATE_SESSION, {"recipe": B, "ms": 3000})
+        _choose_recipe(page, B)
+        open_export_panel(page)
+        chosen = {"label": "", "preset": "web", "plot_format": "svg", "report_format": "html", "width": "11", "height": "7"}
+        _set(page, **chosen)
+        page.wait_for_function("() => window.__late === 'delivered'", timeout=30_000)
+        _expect_fields(page, chosen, "the session's values replaced the typed ones")
+    finally:
+        page.close()
 
 
 def _expect_fields(page: Page, expected: dict, why: str) -> None:
