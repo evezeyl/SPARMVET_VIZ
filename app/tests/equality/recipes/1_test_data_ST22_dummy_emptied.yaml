@@ -11,7 +11,7 @@ info:
   subtitle: E. coli ST22 — AMR & Virulence Research (demo)
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and annotated assembly steps.
-  version: '1.24'
+  version: '1.25'
 plot_defaults:
   theme: modif_theme_minimal
 data_schemas:
@@ -1331,11 +1331,11 @@ analysis_groups:
     plots:
       plasmid_by_country:
         ui_label: Plasmid Prevalence by Country
-        description: For each country, the percentage of ALL its samples (also those with no reported plasmid; n in the legend) in which each plasmid type is reported (the best hit per sample and plasmid; identity above 90 and overlap above 80). The samples are those of the list of samples (every sample that the metadata or a result file names, taken as tested for plasmids). A sample without a reported plasmid (none within the limits, none in the file, or none left after your steps) counts in the category 'no plasmid reported'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.
+        description: For each country, the percentage of ALL its samples (also those with no reported plasmid; n in the legend) in which each plasmid type is reported (the best hit per sample and plasmid; identity above 90 and overlap above 80). The samples are those of the list of samples (every sample that the metadata or a result file names, taken as tested for plasmids). A sample without a reported plasmid (none within the limits, none in the file, or none left after your steps) counts in the category 'no plasmid reported'; a sample with no country in the metadata is the group 'no country'. A sample can carry several plasmid types, so the bars of a country need not add up to 100 %. With few samples one sample is a large step (with 4 samples, 25 %). The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.
         figure_caption: Percentage of the samples of the country (n), those with no reported plasmid included.
         figure_remarks:
         - 'No bar: no reported result.'
-        - A sample can carry several plasmid types, so the bars of a country do not add up to 100 %.
+        - A sample can carry several plasmid types, so the bars of a country need not add up to 100 %.
         from: plasmid_share_by_country
         theme: modif_theme_light
         layers:
