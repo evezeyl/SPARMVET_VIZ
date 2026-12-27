@@ -1321,12 +1321,12 @@
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "0f27fa5b12b98a7a0341bcb6d1ad128e84e6cf8e3f33c5127dc38f002c597751",
+       "rgba_sha256": "efdda373b51624c15920ed8aa75cfcbe51efcc2d27a34e0fbfce44cf9173a6ee",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "b54eb8c6a2b386789f3404f047db8225e6e3dc86cbee8ed4b86ecbd201d51afd",
+       "rgba_sha256": "fd1583fe5eee51e6202ae707f62cdadb4d25a8bc08bd203c5f9a690b4ac1bc1e",
        "width": 960
       }
      }
@@ -1340,12 +1340,12 @@
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "0f27fa5b12b98a7a0341bcb6d1ad128e84e6cf8e3f33c5127dc38f002c597751",
+       "rgba_sha256": "efdda373b51624c15920ed8aa75cfcbe51efcc2d27a34e0fbfce44cf9173a6ee",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "ee8f2285ea53e38830637f7cc805785c60e5aeec473bd8251b7bbefd35088cbb",
+       "rgba_sha256": "646896e139fe33d80435aedf2e5c95c919d4a50ff79b1429363b87948a99673c",
        "width": 960
       }
      }
@@ -1359,12 +1359,12 @@
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "b746e634b22ded142b04674d18e1de21c94046b944880c05307a78ab7b3a339d",
+       "rgba_sha256": "4a13a69ab6482492500addffa603be59fa896654b0cde63404f2b47dae8130aa",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "1fc2a509eeab954994d37d8b68f3c26bb9fdb3578816db3539da145fd416beb3",
+       "rgba_sha256": "7d0957c83744fa6626a77b066061a9ab568f08726c8689bcd88867c2bb1bf916",
        "width": 960
       }
      }
@@ -1423,12 +1423,12 @@
       },
       "predicted_mdr_by_country": {
        "height": 600,
-       "rgba_sha256": "b746e634b22ded142b04674d18e1de21c94046b944880c05307a78ab7b3a339d",
+       "rgba_sha256": "4a13a69ab6482492500addffa603be59fa896654b0cde63404f2b47dae8130aa",
        "width": 960
       },
       "predicted_mdr_by_source": {
        "height": 600,
-       "rgba_sha256": "1fc2a509eeab954994d37d8b68f3c26bb9fdb3578816db3539da145fd416beb3",
+       "rgba_sha256": "7d0957c83744fa6626a77b066061a9ab568f08726c8689bcd88867c2bb1bf916",
        "width": 960
       },
       "qa_aggregated_no_key": {
@@ -1478,7 +1478,7 @@
       },
       "resfinder_by_sequence_type": {
        "height": 600,
-       "rgba_sha256": "61e75e01762c97f603129689a8dbbb09186370f8ca3a123c4053075a41706d92",
+       "rgba_sha256": "cc82183916175875ea985a65b9ae52f1728eba26c92e504795670af5a3b9256d",
        "width": 960
       },
       "virulence_bar": {
@@ -1488,7 +1488,7 @@
       },
       "virulence_by_sequence_type": {
        "height": 600,
-       "rgba_sha256": "2fd128d795104211fe47c5675dbd86f125cce5cca6403fd2366b92749fbca485",
+       "rgba_sha256": "8d3d3080f36edaa5cd82c63464cbc6ec2c47c2cee1f365efd038f3293e6eb778",
        "width": 960
       },
       "year_distribution": {
