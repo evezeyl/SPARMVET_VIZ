@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:define_server (the red warning of the ids at the top of HOME, its button "I have read this", the one line of the Export panel), output:id_warning_ui, output:export_id_warning_ui
-consumes: app/modules/id_warning.py (warning_lines, read_status, mark_read, quiet_line, log_place_text), app/modules/id_check_run.py (IdCheckRun, through the state the opening writes); id_run_state (a reactive.Value of home_theater.py, written by opening_handlers.py) and safe_input are handed in
+consumes: app/modules/id_warning.py (warning_lines, read_status, mark_read, quiet_line, log_place_text), app/shared/machine_text.py (bundle_text), app/modules/id_check_run.py (IdCheckRun, through the state the opening writes); id_run_state (a reactive.Value of home_theater.py, written by opening_handlers.py) and safe_input are handed in
 consumed_by: app/handlers/home_theater.py
 doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/rules/ui_implementation_contract.md#14, .claude/rules/rules_css_style_spec.md
 @end_deps
@@ -20,6 +20,7 @@ from __future__ import annotations
 from shiny import reactive, render, ui
 
 from app.modules.recipe_start import recipe_choice
+from app.shared.machine_text import bundle_text
 from app.modules.id_warning import content_fingerprint, ids_differ, log_place_text, mark_read, quiet_line, read_status, warning_lines
 
 WARNING_ID = "id_warning_ui"
@@ -42,6 +43,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
     read_version = reactive.Value(0)        # moves when a click was written, so the outputs read the log again
     reopened_for = reactive.Value(None)     # the signature whose warning the user opened again from the quiet line
     click_problem = reactive.Value(None)    # (signature, text) of a click that could not be written
+    shown = bundle_text(bootloader)         # no folder of this computer on the screen; the log is named by `log_place_text`, and only a write that failed is printed in full to the console
 
     def _open_recipe_state():
         """The state of the recipe HOME shows now, or None (nothing opened yet, or the state belongs to another recipe)."""
@@ -86,8 +88,8 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
                   ui.tags.button(READ_BUTTON, type="button", id="id_warning_read", class_="btn btn-primary spv-id-button", onclick=_click("id_warning_read")))
         return ui.div(
             ui.div(TITLE if (ids_differ(run) or run.error) else LOG_TITLE if run.log_warning else NAME_TITLE, class_="spv-id-title"),
-            ui.tags.ul(*[ui.tags.li(line) for line in lines], class_="spv-id-lines"),
-            ui.div(log_place_text(run), class_="spv-id-place"),
+            ui.tags.ul(*[ui.tags.li(shown(line)) for line in lines], class_="spv-id-lines"),
+            ui.div(shown(log_place_text(run)), class_="spv-id-place"),
             ui.tags.details(ui.tags.summary("Show the log of the ids"), ui.tags.pre(run.log_text or "", class_="spv-id-log"), class_="spv-id-detail",
                             open=opened or None),
             ui.div(problem_text, class_="spv-id-problem") if problem_text else ui.div(),
@@ -127,7 +129,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
             click_problem.set(None)
             read_version.set(read_version.get() + 1)
         else:
-            click_problem.set((state["signature"], f"Your click could not be kept: {outcome.problem}"))
+            click_problem.set((state["signature"], shown(f"Your click could not be kept: {outcome.problem}")))
 
     @reactive.Effect
     @reactive.event(input.id_warning_show)

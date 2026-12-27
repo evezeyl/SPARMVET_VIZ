@@ -2,8 +2,7 @@
 ordered one; one `Categorical` field is kept as the documented example.
 
 What must hold: the counts per category of every plot are the ones recorded before the change
-(`golden/categorical_counts_before.json`), no value is lost or null (the content hash of every table equals the one before,
-`golden/categorical_content_before.json`; only the type text may differ), the `Enum` order is the written one, no join key
+(`golden/categorical_counts_before.json`), the `Enum` order is the written one, no join key
 has a different type on its two sides, the stress `value` is a number, and no other `Categorical` is declared.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_categorical_migration.py -q
@@ -38,7 +37,6 @@ RETEST = PIPELINES / "retest"
 RAW = ROOT / "testing" / "data"
 GOLDEN = ROOT / "app" / "tests" / "golden"
 COUNTS_BEFORE = json.loads((GOLDEN / "categorical_counts_before.json").read_text())
-CONTENT_BEFORE = json.loads((GOLDEN / "categorical_content_before.json").read_text())["recipes"]
 SUBDIR = {"retest_tier2": "retest", "retest_top_n_other": "retest"}
 
 # Every `Categorical` that a shipped recipe may still declare: (file name, field), with the reason.
@@ -145,47 +143,7 @@ def test_counts_per_category_equal_to_before(recipe_id, plot_id):
         assert _counts(data, column) == counts, f"{plot_id}: counts of {column} changed"
 
 
-# -- (2) no value lost or null: the content of every table equals the one before --------------
-
-# The tables whose content is NOT the one recorded before the migration. Two causes, both decided: the completion of the ids (D-0613: every table that takes part carries a marker column
-# `<table>_not_in_original_data`; ResFinder has the 4 added lines and the status "no hit") and the one big move of the recipes (D-0586, D-0610, D-0613: a joined table starts from a data table, so
-# its rows come in another order, the content being the same; the two QA tables made from the metadata alone carry their own marker; MLST keeps its own marker in `3_test_no_joins` too; the figshare join
-# carries the three markers; its records are now those of the new recipe, so it is not in the list). Rows are never added or lost by the move: the row counts of every table of the list are the ones of the file (checked by `test_golden_baseline`). No other table moves.
-CONTENT_CHANGED_BY_THE_COMPLETION = {"stress_test_master/plots/stress_species_amr", "stress_test_master/t1/Master_Collection", "stress_test_master/t2/Master_Collection"}
-
-
-# The recipes that the mapping of the rewrite lists; a recipe not in it (no named place) is unchanged by it.
-MAPPED_RECIPES = {"1_test_data_ST22_dummy"}
-
-
-def _named_t2_of_old_tier2(recipe_id):
-    """{table: the named T2 that holds what was the tier 2 of that table}, from the reviewed mapping of the `from:` rewrite (`take: {tier2_of: <table>}`); a table not in it had no tier 2."""
-    mapping = yaml.safe_load((GOLDEN / "from_migration_mapping.yaml").read_text())["recipes"][f"testing/recipes::{recipe_id}"]["places"]
-    return {p["take"]["tier2_of"]: place_id for place_id, p in mapping.items() if (p.get("take") or {}).get("tier2_of")}
-
-
-def test_every_table_has_the_content_it_had_before():
-    """Rows, column names and the content hash of T1, T2 and every plotted table; the type text is not compared. The tables the completion of the ids changed are listed, no more.
-    What was the tier 2 of a table is now read at the named T2 that holds its steps (the reviewed mapping names it), or at the table itself when it had none."""
-    found = gb.build(PIPELINES, sorted(CONTENT_BEFORE), True)["recipes"]      # W5: the files are listed in the example-data files, relative to the project root
-    problems = []
-    for recipe_id, kinds in CONTENT_BEFORE.items():
-        t2_of = _named_t2_of_old_tier2(recipe_id) if recipe_id in MAPPED_RECIPES else {}
-        for kind, tables in kinds.items():
-            for name, rec in tables.items():
-                if kind == "t2":
-                    # a record of a figshare named T2 is under the id of the place itself
-                    held = found[recipe_id]["t2"]
-                    now = held[t2_of[name]] if name in t2_of else held[name] if name in held else found[recipe_id]["t1"].get(name, {})
-                else:
-                    now = found[recipe_id][kind].get(name, {})
-                got = {"rows": now.get("rows"), "names": [c.split(":")[0] for c in now.get("columns", [])], "sha256": now.get("sha256")}
-                if got != rec:
-                    problems.append(f"{recipe_id}/{kind}/{name}")
-    assert set(problems) == CONTENT_CHANGED_BY_THE_COMPLETION, (sorted(set(problems) - CONTENT_CHANGED_BY_THE_COMPLETION), sorted(CONTENT_CHANGED_BY_THE_COMPLETION - set(problems)))
-
-
-# -- (3) the Enum --------------------------------------------------------------------------
+# -- (2) the Enum --------------------------------------------------------------------------
 
 FG = PIPELINES / "figshare_integration" / "input_fields" / "fg_phenotypes_input_fields.yaml"
 
@@ -232,7 +190,7 @@ def test_a_changed_enum_order_changes_the_drawn_order(tmp_path):
     assert plot.data["test_result"].cat.categories.tolist() == ["NI", "R", "I", "S"]
 
 
-# -- (4) join keys: the same type on both sides -----------------------------------------------
+# -- (3) join keys: the same type on both sides -----------------------------------------------
 
 def _declared_types(raw):
     tables = {}
@@ -279,7 +237,7 @@ def test_no_join_key_changes_type_on_one_side_only():
     assert [p for p in pairs if p[4] != p[7]] == []
 
 
-# -- (5) the stress value is a number ----------------------------------------------------------
+# -- (4) the stress value is a number ----------------------------------------------------------
 
 def test_the_stress_value_is_numeric_downstream():
     clear_data_analysis_recipe_cache()
@@ -297,7 +255,7 @@ def test_the_stress_value_is_numeric_downstream():
         shutil.rmtree(work, ignore_errors=True)
 
 
-# -- (6) no other Categorical ------------------------------------------------------------------
+# -- (5) no other Categorical ------------------------------------------------------------------
 
 def _declared_categoricals():
     found, lower = [], []

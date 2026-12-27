@@ -121,7 +121,8 @@ def test_a_log_that_could_not_be_written_is_a_line_of_the_warning_and_the_place_
 def test_the_place_text_names_the_log_file_and_says_every_export_holds_it(tmp_path):
     run, _, folder = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"])
     text = log_place_text(run)
-    assert str(log_path(id_log_folder(folder), SID)) in text and "Every export holds it (id_log.yaml)" in text
+    assert log_path(id_log_folder(folder), SID).is_file()
+    assert f"log of the ids: SPARMVET-VIZ_APP/logs/id_logs/{SID}.id_log.yaml." in text and str(tmp_path) not in text and "Every export holds it (id_log.yaml)" in text
 
 
 # -- the read state ------------------------------------------------------------------------
@@ -334,3 +335,32 @@ def test_a_new_session_on_the_same_data_gets_its_own_log_and_the_old_one_is_left
 def test_a_click_before_the_session_is_known_is_refused_in_words_and_nothing_is_written(tmp_path):
     from app.modules.id_warning import read_status as rs
     assert rs(id_log_folder(tmp_path), None, "a", "b") == ReadStatus(False) and rs(id_log_folder(tmp_path), "", "a", "b") == ReadStatus(False)
+
+
+@pytest.mark.parametrize("place", ["home/ann/user", "project/USER_DIRECTORY", "srv/data/sparmvet"])
+@pytest.mark.parametrize("writable", [True, False], ids=["log_written", "log_not_written"])
+def test_the_warning_on_the_screen_names_the_log_from_the_apps_own_folder_on(tmp_path, monkeypatch, writable, place):
+    """The user must be able to find the log: its path from the app's own folder on, and nothing that stands before it, wherever the user folder is."""
+    from types import SimpleNamespace
+    from shiny import reactive, render
+    from app.handlers import id_warning_handlers as handlers
+
+    folder = tmp_path / place
+    folder.parent.mkdir(parents=True)
+    if not writable:
+        folder.write_text("x")
+    run, keys, _ = run_of(tmp_path, {"A": ["s1"]}, metadata=["s1", "s2"], user=folder)
+    drawn = {}
+    monkeypatch.setattr(render, "ui", lambda fn: drawn.setdefault(fn.__name__, fn))
+    monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    state = reactive.Value({"signature": "s", "recipe_id": "w", "recipe_sha256": keys.data_analysis_recipe_sha256, "data_batch_hash": keys.data_batch_hash,
+                            "folder": id_log_folder(folder), "session_id": SID, "run": run})
+    bootloader = SimpleNamespace(project_root=str(tmp_path / "project"), allowed_data_folders=(), get_location=lambda key: str(folder), is_enabled=lambda flag: False,
+                                 get_default_data_analysis_recipe=lambda: "w")
+    handlers.define_server(SimpleNamespace(id_warning_read=None, id_warning_show=None, id_warning_hide=None), lambda fn: fn, None, bootloader=bootloader,
+                           safe_input=lambda _input, key, default: default, id_run_state=state)
+    with reactive.isolate():
+        html = str(drawn["id_warning_ui"]())
+    assert str(tmp_path) not in html, html
+    assert (f"log of the ids: SPARMVET-VIZ_APP/logs/id_logs/{SID}.id_log.yaml." if writable else "could not be written") in html, html

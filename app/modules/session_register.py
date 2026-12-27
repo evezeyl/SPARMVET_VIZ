@@ -227,6 +227,12 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
+def by_words(who) -> str:
+    """Who did it, as every place that shows a change says it (the session list, the session panel, the audit log view; PROVISIONAL words): " by AB", or " (who: not recorded)"."""
+    who = str(who or "").strip()
+    return f" by {who}" if who and who != WHO_NOT_RECORDED else f" (who: {WHO_NOT_RECORDED})"
+
+
 def last_change(register: dict, latest_save_at: str = "") -> tuple[str, str]:
     """`(when, who)` of the last change of a session (D-1325; words PROVISIONAL): the newer of the last write of its register (`last_used`) and its newest audit save, and the `who` of the newest
     event of the register. `who` is `WHO_NOT_RECORDED` while the app has no identity of a user (initials are not typed anywhere yet): the list says so and invents nothing.
@@ -481,6 +487,13 @@ def current_audit(register: dict) -> dict | None:
     return next((a for a in register.get("audits") or [] if a.get("id") == want), None)
 
 
+def save_order(audit: Mapping):
+    """The sort key of the save files of an audit, oldest first: the newest save is the last one the register names, whatever the clock said; a save the register does not name sorts before
+    every named one, by its name. Restore and the import both read the newest save through this."""
+    order = {Path(rel).name: n for n, rel in enumerate(audit.get("saves") or [])}
+    return lambda name: (order.get(name, -1), name)
+
+
 def audit_by_id(register: dict, audit_id: str) -> dict | None:
     return next((a for a in register.get("audits") or [] if a.get("id") == audit_id), None)
 
@@ -599,9 +612,10 @@ def write_register(session_dir: Path, register: dict) -> dict:
     one-user-place assumption of the deployment.)
     """
     session_dir = Path(session_dir)
-    session_dir.mkdir(parents=True, exist_ok=True)
     path = register_path(session_dir)
     expected = int(register.get("revision") or 0)
+    if expected == 0:
+        session_dir.mkdir(parents=True, exist_ok=True)      # only for a new register: a session that was deleted is not made again
     if path.exists():
         try:
             on_disk = int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 0)

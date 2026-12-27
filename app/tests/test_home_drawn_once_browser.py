@@ -5,7 +5,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=developer ./.venv/bin/python -m pytest a
 What the user loses with a second draw: the browser first gives an output that is mounted again its LAST VALUE, and the app's own draw replaces it a moment later. What was typed, chosen or pressed
 in between is wiped, and what is shown first can be older than what the user did since. The list of outputs is not typed here: it is every output the page puts a control into, read from the page.
 
-MUTATION (seen failing, then restored): taking "trial_entry_ui" off `home_return.RETURN_OUTPUTS`.
+MUTATION (seen failing, then restored): taking "trial_entry_ui" off `home_return.RETURN_OUTPUTS`; writing an empty list of filter rows over an empty one (the last test).
 
 # @deps
 # consumes: app/modules/home_return.py, app/src/www/return_state.js, app/tests/test_audit_save_restore_browser.py (dev_app, _open), app/tests/test_audit_add_browser.py, app/tests/test_audit_try_browser.py
@@ -57,7 +57,7 @@ NOT_SENT = """() => [...document.querySelectorAll('[id]')].filter(el => !el.__be
 # Outputs that may be put back from the browser's copy, each with the reason why that copy cannot be older than what the user did. An id that ends with an underscore is a prefix.
 SAFE_TO_PUT_BACK: dict[str, str] = {
     # The app keeps the last value it sent to an output also while HOME is away, so the copy is old only when the draw reads a choice isolated or a control holds what the user set after it.
-    "notification_log_panel_ui": "the Alerts, drawn from the lines at every new one (also while hidden); nothing in it is set by the user that the app's draw would keep",
+    "notification_log_panel_ui": "the Alerts, drawn from the lines at every new one (also while hidden); the fold the user set is kept by the page (return_state.js), not by the draw",
     "recipe_line_ui": "buttons only, drawn when the line appears or goes",
     "recipe_guide_link_ui": "one link, drawn when what it says changes",
     "filter_rows_ui": "the added rows and their bins, drawn at every change of the rows",
@@ -184,3 +184,20 @@ def test_after_a_change_of_mode_no_picture_of_the_other_mode_is_shown_first(page
         pictures = page.evaluate("() => window.__pictures")
         assert pictures, f"no plot was drawn after the change to {mode}"
         assert [p for p in pictures if p[1] == 0] == [], f"after the change to {mode}: a picture was shown before the app sent one"
+
+
+def test_a_change_of_the_table_shown_with_no_filter_row_does_not_draw_the_filter_buttons_again(page: Page, dev_app, tables):  # noqa: F811
+    """A change of view empties the lists of filter rows. Emptying lists that are empty already is no change: nothing that reads them is drawn again (the buttons of the Filters panel, and the
+    button Try mounted among them, were drawn again, so a press in that moment was lost)."""
+    page.set_default_timeout(120_000)
+    page.add_init_script(COUNT_DRAWS)
+    _open(page, dev_app)
+    enter_audit(page)
+    show_place(page, "T1:ResFinder", keep_chosen=False)
+    _settle(page)
+    page.evaluate("() => { window.__draws = {}; window.__moved = Date.now(); }")
+    show_place(page, "T1:Quality_metrics", keep_chosen=False)
+    _settle(page)
+    draws = page.evaluate("() => window.__draws")
+    assert draws, "the count saw no draw at a change of the table shown"
+    assert draws.get("filter_controls_ui", 0) == 0, draws

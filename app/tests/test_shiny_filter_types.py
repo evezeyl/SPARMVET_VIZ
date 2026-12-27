@@ -128,7 +128,7 @@ def test_the_dialog_shows_the_type_lists_the_late_value_and_compares_on_a_discre
 
     # the year is a discrete axis: the list operators come first, the comparisons are offered too
     ops = page.locator("#fb_op option").evaluate_all("els => els.map(e => e.value)")
-    assert ops == ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between"]
+    assert ops == ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]
 
     # 1900 appears only in the last row, after row 500: it is offered and picks that one row
     page.locator("#fb_value-selectized").fill("1900")

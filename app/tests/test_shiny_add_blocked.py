@@ -13,9 +13,9 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import add_to_pipeline, set_mode, set_view, stage_condition, try_staged, show_the_plots_table
+from app.tests.browser_view import RECORD_NOTICES, add_to_pipeline, set_mode, set_view, show_the_plots_table, stage_condition, try_staged
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _reasons, _seen
+from app.tests.test_shiny_session_restore import _free, _notices, _reasons, _seen
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -24,7 +24,7 @@ _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="needs the audit")
 def test_a_forced_add_without_a_reason_keeps_the_page_alive_and_adds_nothing(page: Page, shiny_app: ShinyAppProc):
     _load_data_analysis_recipe(page, shiny_app.url)
-    page.evaluate(_RECORD_NOTICES)
+    page.evaluate(RECORD_NOTICES)
     _open_filters_panel(page)
     _navigate_to_mlst_plot(page)
     set_mode(page, "audit")                  # an audit step is made in Audit mode, on the table the plot reads shown

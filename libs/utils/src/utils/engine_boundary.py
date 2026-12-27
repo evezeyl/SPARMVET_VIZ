@@ -169,6 +169,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("app/modules/audit_run.py", _P, TABLE_LIBRARY, "reads the stored Polars tables of an audit copy with Parquet scans, counts their rows and compares two tables; hands out the lazy table a plot reads"),
     ("app/modules/place_samples.py", _P, TABLE_LIBRARY, "counts the different values of an id column of two Polars lazy tables"),
     ("app/modules/incomplete_removal.py", _P, TABLE_LIBRARY, "counts the rows a condition would still remove at another place, and lists the ids that remain beside a removed one, on Polars lazy tables"),
+    ("app/modules/prepare_removal.py", _P, TABLE_LIBRARY, "counts the rows a prepared has-a-value step would remove from the Polars table of a place"),
     ("app/modules/removal_facts.py", _P, TABLE_LIBRARY, "counts, per id, the lines of a counting table before and after a removal, on Polars lazy tables"),
     ("app/modules/help_registry.py", _G, TABLE_LIBRARY, "builds a pandas table for the help grid of the interface; no plot is drawn and plotnine is not used here, so pandas has no plot engine to belong to in this file; not decided"),
     ("assets/scripts/SF_create_data_analysis_recipe.py", _P, TABLE_LIBRARY, "a script that reads one data file with Polars to write a recipe"),

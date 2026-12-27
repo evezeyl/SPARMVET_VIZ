@@ -1,7 +1,7 @@
 """The line under a figure: how many rows of its table are not drawn, and why (PLOT-ROWS-NOT-DRAWN, slice S2).
 
 # @deps
-# provides: function:no_line_words, constant:ADDED_TO_COMPLETE, function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
+# provides: function:no_line_words, function:show_rows_words, constant:ADDED_TO_COMPLETE, function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
 # consumed_by: app/handlers/export_handlers.py, app/modules/audit_try.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
 # doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1886, D-1965)
@@ -32,6 +32,11 @@ _NO_COLOUR_GIVEN = "and the recipe gives missing values no colour"
 ADDED_TO_COMPLETE = "a line was added there to complete the ids"
 
 
+def show_rows_words(one: bool) -> str:
+    """The words of the button that shows the rows of a line, in HOME and in BLUEPRINT; `one`: the line names one row. PROVISIONAL words."""
+    return "Show this row" if one else "Show these rows"
+
+
 def no_line_words(number: int, table: str) -> str:
     """Of rows already spoken of, how many are there with no line of `table`: the one sentence for HOME's trial box and for the line under a figure. It says what the table
     lacks, never that the row was made by the app: in a joined table the other columns of such a row are measured."""
@@ -49,6 +54,21 @@ class Origin:
 
 _UNKNOWN = Origin("unknown")
 
+# For a line of rows lost for one cause: why no step "has a value" is offered ("" = it can be). Every cause of `rows_not_drawn` is here (tested), so that a new one gets its own true line.
+NO_REMOVAL_OF_CAUSE = {
+    rnd.NO_VALUE: "",
+    rnd.NO_COLOUR: "colour",
+    rnd.INFINITE: "value",
+    rnd.AXIS: "value",
+    rnd.LIMITS: "value",
+    rnd.NOT_IN_SCALE: "value",
+    rnd.OUTSIDE_BINS: "value",
+    rnd.ONE_VALUE: "value",
+    rnd.EMPTY_PANEL: "panel",
+    rnd.ALONE: "value",
+    rnd.OTHER: "other",
+}
+
 
 @dataclass(frozen=True)
 class Cause:
@@ -65,6 +85,10 @@ class Line:
     rows: tuple[int, ...] = ()
     causes: tuple[Cause, ...] = ()
     why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
+    can_remove: tuple = ()      # the columns whose empty values are the only cause of the line, where no layer draws the rows and no line is broken at them (D-1854). The figure is calculated again
+                                # without the rows: its axes, categories, panels, colours, sizes and jittered points can still change
+    no_removal: str = ""        # where `can_remove` is empty, why: a value of `NO_REMOVAL_OF_CAUSE`, or "reasons" (several causes), "broken", "layer", "partly" (each row has one of its two
+                                # marks) or "shape" (the line is about a shape calculated from several rows: whether any of it is drawn is not said)
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -141,11 +165,26 @@ def sentences(count, plot, origins_of=None) -> list[Line]:
     lines = [(layer, found) for layer, found in said if found]
     if not lines:
         return []
+    lines = [(layer, [_without_removal_where_drawn(line, count) for line in found]) for layer, found in lines]
     if len(said) == len(count.layers) and len(lines) == len(said) and len({tuple(found) for _, found in lines}) == 1:
         return lines[0][1]   # every layer says the same about the same rows: once
     if len(count.layers) == 1:
         return lines[0][1]
     return [replace(line, text=f"{_layer_name(layer, count)}: {line.text}") for layer, found in lines for line in found]
+
+
+def _without_removal_where_drawn(line: Line, count) -> Line:
+    """No removal is offered when a layer still draws one of the rows, or when a layer breaks a line or a path at one (removing the row would join it). Question 150 is open on both."""
+    if not line.can_remove:
+        return line
+    rows = set(line.rows)
+    for layer in count.layers:
+        lost = {row for loss in layer.losses for row in loss.rows}
+        if layer.kind == rnd.GAP and rows & lost:
+            return replace(line, can_remove=(), no_removal="broken")
+        if not rows <= lost:
+            return replace(line, can_remove=(), no_removal="layer")
+    return line
 
 
 def _layer_name(layer, count) -> str:
@@ -187,21 +226,21 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
             cause = cause.removeprefix("it has ").removeprefix("they have ")
             if lost.rows:
                 what += f" ({len(lost.rows)} of {total} rows)"
-        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(lost.columns or lost.aesthetics)),)))
+        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(lost.columns or lost.aesthetics)),), no_removal="shape"))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
         out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
-                        "Check the limits in the recipe.", layer.hidden_by_zoom, (Cause("zoom"),)))
+                        "Check the limits in the recipe.", layer.hidden_by_zoom, (Cause("zoom"),), no_removal="value"))
     for loss in layer.partly:
         n = len(loss.rows)
         out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in {_the_columns(loss.columns)}.",
-                        loss.rows, (Cause(rnd.NO_VALUE, tuple(loss.columns)),)))
+                        loss.rows, (Cause(rnd.NO_VALUE, tuple(loss.columns)),), no_removal="partly"))
     for rows in layer.without_band:
         names, panels = _group_names(layer, plot, rows)
         of_group = f"the group {names[0]}" if len(names) == 1 else "one group"
         if not names and len(panels) == 1:
             of_group += f" in the panel {panels[0]}"
-        out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows, (Cause("too_few"),)))
+        out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows, (Cause("too_few"),), no_removal="value"))
     return out
 
 
@@ -218,7 +257,7 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
                 "the area is drawn straight across them" if layer.kind == rnd.ACROSS else
                 f"the curve is calculated without {_is(n, 'it', 'them')}")
         head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_the_columns(losses[0].columns)}: {then}."
-        return Line(" ".join([head, *detail]), rows, causes)
+        return Line(" ".join([head, *detail]), rows, causes, **_removal_of(layer, losses))
     used = "used" if layer.kind == rnd.NOT_USED else "drawn"
     head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{_rows_of(n, total)} not {used}"
     if len(losses) == 1:
@@ -231,7 +270,21 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     text = f"{head}: {tail}."
     if any(loss.cause in (rnd.LIMITS, rnd.OUTSIDE_BINS) for loss in losses):
         text += " Check the limits in the recipe."
-    return Line(" ".join([text, *detail]), rows, causes)
+    return Line(" ".join([text, *detail]), rows, causes, **_removal_of(layer, losses))
+
+
+def _removal_of(layer, losses) -> dict:
+    """`can_remove` and `no_removal` of a line of losses. A column can be removed when all its rows are lost for an empty value; not for a line or a path (it is broken at such a row;
+    without the row it would be joined, which is another figure)."""
+    causes = {loss.cause for loss in losses}
+    if len(causes) > 1:
+        return {"no_removal": "reasons"}
+    why = NO_REMOVAL_OF_CAUSE.get(causes.pop(), "other")
+    if why:
+        return {"no_removal": why}
+    if layer.kind == rnd.GAP:
+        return {"no_removal": "broken"}
+    return {"can_remove": tuple(dict.fromkeys(column for loss in losses for column in loss.columns))}
 
 
 def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows, many: bool) -> str:

@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+import yaml
+
 from app.blueprint import helper_contact
 from app.blueprint.helper_tab import unread_sentence
 from app.shared import guide_page, safe_markdown
@@ -82,3 +85,13 @@ def test_a_very_long_contact_is_not_searched_and_not_sent_and_the_person_is_told
     recipe.write_text("info:\n  contact: Short Person\n", encoding="utf-8")
     assert not helper_contact.redact(recipe).too_long
     assert unread_sentence(SimpleNamespace(recipe_folder=tmp_path, recipe_file=recipe)) == ""
+
+
+@pytest.mark.parametrize("line_end", ["\n", "\x85", "\u2028", "\u2029"], ids=["newline", "next_line", "line_separator", "paragraph_separator"])
+def test_the_lines_of_a_contact_taken_out_stay_whatever_character_ends_them(tmp_path, line_end):
+    """YAML counts each of these as the end of a line, so the line number of a problem after the contact must stay."""
+    recipe = tmp_path / "r.yaml"
+    recipe.write_text(f'info:\n  contact: "Kari Nordmann{line_end}{line_end}second line"\nx_after: 1\n', encoding="utf-8")
+    sent = helper_contact.redact(recipe).texts[recipe]
+    assert "Kari" not in sent and "second line" not in sent
+    assert yaml.compose(sent).value[-1][0].start_mark.line == yaml.compose(recipe.read_text(encoding="utf-8")).value[-1][0].start_mark.line

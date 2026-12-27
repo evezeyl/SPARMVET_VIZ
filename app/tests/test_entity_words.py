@@ -11,7 +11,9 @@ import pytest
 from shiny import reactive
 
 from utils.entity_words import SHOWN_MAX, EntityWords, entity_words
+from app.handlers import audit_stack
 from app.modules import incomplete_removal as removal
+from app.modules.removal_facts import Line
 from app.modules.place_samples import SampleCounts
 from app.tests.test_audit_bin_check import OTHER, setup, world  # noqa: F401
 from app.tests.test_audit_sections import _condition
@@ -61,3 +63,35 @@ def test_the_box_of_the_counts_in_the_panel(world, monkeypatch, recipe, title, l
     text = re.sub(r"<[^>]*>", " ", html)
     assert line in text and title in text and not WORD.search(text), text
     assert "different values of sample_id" in html
+
+
+def test_a_word_with_a_capital_of_its_own_stays_as_written_at_the_start_of_a_title():
+    for plural, title in (("mRNA", "mRNA"), ("mRNA clones", "mRNA clones"), ("pH values", "pH values"), ("farms", "Farms"), ("isolates of E. coli", "Isolates of E. coli"), ("økter", "Økter")):
+        assert EntityWords("x", plural).title() == title, plural
+
+
+def test_the_full_words_are_given_for_the_hover_only_when_one_is_cut():
+    assert EntityWords("farm", "farms").full_on_hover() is None
+    long = EntityWords("farm", "y" * 200)
+    assert long.full_on_hover() == "farm / " + "y" * 200
+
+
+@pytest.mark.parametrize("plural", ["farms", "y" * 200])
+def test_a_cut_word_in_a_removal_note_has_the_full_word_on_hover(world, monkeypatch, plural):  # noqa: F811
+    monkeypatch.setattr(audit_stack, "trial_lines", lambda *a, **k: [Line("a sentence of the removal", (), "")])
+    monkeypatch.setattr(audit_stack, "heading_warning", lambda facts, entity: None)
+    home, _, _ = setup(world, monkeypatch, [OTHER])
+    home.cfg.raw_config["entity"] = {"noun": "farm", "plural": plural, "population": "T"}
+    home.open_recipe["samples"] = lambda node: SampleCounts("sample_id", 3, 2)
+    condition = _condition(holds=("P1",))
+    home.open_recipe["removal"] = lambda: (["a fact"], None)
+    home.open_recipe["incomplete"] = lambda node, here: removal.note_of([condition], None, str, str, here, entity=entity_words(home.cfg.raw_config).short())
+    with reactive.isolate():
+        home.home_state.set({**home.home_state.get(), "audit_shown_place": "T1:T"})
+        html = str(home.outputs["audit_nodes_tier3"]())
+    block = re.search(r'<div class="spv-audit-incomplete-block"[^>]*>', html)
+    assert block, html
+    assert (f'title="farm / {plural}"' in block.group(0)) == (len(plural) > SHOWN_MAX), block.group(0)
+    assert ("title=" in block.group(0)) == (len(plural) > SHOWN_MAX)
+    removed = re.search(r'<div class="spv-trial-removal"[^>]*>', html)
+    assert removed and (f'title="farm / {plural}"' in removed.group(0)) == (len(plural) > SHOWN_MAX), html

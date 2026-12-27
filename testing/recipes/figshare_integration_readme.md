@@ -1,4 +1,4 @@
-Written for recipe version: 1.2
+Written for recipe version: 1.3
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -83,6 +83,8 @@ The example data are those of Chung et al. 2023 (doi 10.6084/m9.figshare.2173728
 - The gene figures count tested samples (any test, "iq" included). A sample whose tests are all removed at "fg phenotypes (T1)" leaves these figures too.
 
 ### What each figure shows and does not show
+
+A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. The antibiotic picture also holds "NI = not interpretable".
 
 | Figure | Read with care |
 |---|---|

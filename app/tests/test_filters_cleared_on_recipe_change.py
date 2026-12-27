@@ -13,6 +13,7 @@ import socket
 import subprocess
 import time
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 import polars as pl
@@ -176,6 +177,32 @@ def _count_settled_below(page: Page, unfiltered: int) -> int:
     return count
 
 
+def _audit_step_on_a_then_b_and_back(page: Page) -> None:
+    """On the opened recipe A: an audit step is added, then recipe B is chosen, then A again."""
+    _open_filters_panel(page)
+    _open_plot(page, A)
+    set_mode(page, "audit")                  # an audit step is made in Audit mode, on T3
+    set_view(page, "T3")
+    show_the_plots_table(page)               # the figure of the open plot is shown: the table it reads is the place for the step (D-1456)
+    _choose_column_firmly(page, "year")
+    _choose_operator(page, "lt")
+    page.locator("#fb_value").fill("2050")
+    expect(page.locator("#fb_value")).to_have_value("2050")
+    page.locator("#filter_add_row").click()
+    _wait_shiny(page)
+    from app.tests.browser_view import add_to_pipeline, try_staged
+    try_staged(page)
+    add_to_pipeline(page, "test reason", expected_places=1)
+    expect(page.locator("#audit_sidebar")).to_contain_text("year < 2050", timeout=20_000)      # the step in the right panel; the whole page also holds the hidden guide, which names the column
+    _choose_recipe(page, B)
+    # The audited step is not a staged filter: no notice for it, nothing cleared.
+    expect(_notices(page)).to_have_count(0)
+    _choose_recipe(page, A)
+    # Audit mode has no plot tabs (slice 3b): the plot area draws the plot of the tab Exploration had for A (the default plot), and the right panel lists the step written at it
+    expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown", timeout=30_000)
+    expect(page.locator("body")).to_contain_text("year < 2050", timeout=20_000)
+
+
 class TestRecipeSwitchClearsFilters:
     def test_table_of_the_other_recipe_is_not_filtered(self, page: Page, shiny_app: ShinyAppProc):
         """Real row counts: a filter applied on A must not shrink B's table, and A is unfiltered again on return."""
@@ -245,28 +272,7 @@ class TestRecipeSwitchClearsFilters:
 
     def test_audited_step_of_recipe_a_is_back_after_returning(self, page: Page, shiny_app: ShinyAppProc):
         _fresh(page, shiny_app.url)
-        _open_filters_panel(page)
-        _open_plot(page, A)
-        set_mode(page, "audit")                  # an audit step is made in Audit mode, on T3
-        set_view(page, "T3")
-        show_the_plots_table(page)               # the figure of the open plot is shown: the table it reads is the place for the step (D-1456)
-        _choose_column_firmly(page, "year")
-        _choose_operator(page, "lt")
-        page.locator("#fb_value").fill("2050")
-        expect(page.locator("#fb_value")).to_have_value("2050")
-        page.locator("#filter_add_row").click()
-        _wait_shiny(page)
-        from app.tests.browser_view import add_to_pipeline, try_staged
-        try_staged(page)
-        add_to_pipeline(page, "test reason", expected_places=1)
-        expect(page.locator("#audit_sidebar")).to_contain_text("year < 2050", timeout=20_000)      # the step in the right panel; the whole page also holds the hidden guide, which names the column
-        _choose_recipe(page, B)
-        # The audited step is not a staged filter: no notice for it, nothing cleared.
-        expect(_notices(page)).to_have_count(0)
-        _choose_recipe(page, A)
-        # Audit mode has no plot tabs (slice 3b): the plot area draws the plot of the tab Exploration had for A (the default plot), and the right panel lists the step written at it
-        expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown", timeout=30_000)
-        expect(page.locator("body")).to_contain_text("year < 2050", timeout=20_000)
+        _audit_step_on_a_then_b_and_back(page)
 
 
 class TestColumnIsInFrame:
@@ -284,14 +290,14 @@ REPO = Path(__file__).resolve().parents[2]
 LOG = own_run_folder("browser_switch_filters") / "server.log"
 
 
-def test_recipe_switch_with_a_column_chosen_logs_no_counts_error(page: Page):
-    """Finding 5 of the switch check: after A -> B with `year` chosen in the filter form, the server log has no
-    "counts ... could not be computed" and the form's text names B's own column."""
-    LOG.parent.mkdir(parents=True, exist_ok=True)
+@contextmanager
+def _own_app(log: Path):
+    """An app process of this test whose output is written to `log`; yields its address."""
+    log.parent.mkdir(parents=True, exist_ok=True)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    with open(LOG, "w") as out:
+    with open(log, "w") as out:
         proc = subprocess.Popen(app_command(port), cwd=REPO, env=app_env(SPARMVET_APP_FEATURES="qa"), stdout=out, stderr=subprocess.STDOUT)
         try:
             url = f"http://127.0.0.1:{port}/"
@@ -301,17 +307,36 @@ def test_recipe_switch_with_a_column_chosen_logs_no_counts_error(page: Page):
                     break
                 except Exception:
                     time.sleep(1)
-            _fresh(page, url)
-            _open_filters_panel(page)
-            _wait_for_fb_col_option(page, "year")
-            page.locator("#fb_col").select_option("year")
-            _wait_shiny(page)
-            _choose_recipe(page, B)
-            # B (stress_test_master) has no `year` column: the form moves to B's own first column and names it, never the stale `year` of A
-            expect(page.locator("#filter_na_text_ui")).to_contain_text("sample_id", timeout=20_000)
-            expect(page.locator("#filter_na_text_ui")).not_to_contain_text("year")
-            expect(page.locator("#filter_na_text_ui")).not_to_contain_text("could not be computed")
+            yield url
         finally:
             proc.terminate()
             proc.wait(timeout=20)
+
+
+def test_recipe_switch_with_a_column_chosen_logs_no_counts_error(page: Page):
+    """Finding 5 of the switch check: after A -> B with `year` chosen in the filter form, the server log has no
+    "counts ... could not be computed" and the form's text names B's own column."""
+    with _own_app(LOG) as url:
+        _fresh(page, url)
+        _open_filters_panel(page)
+        _wait_for_fb_col_option(page, "year")
+        page.locator("#fb_col").select_option("year")
+        _wait_shiny(page)
+        _choose_recipe(page, B)
+        # B (stress_test_master) has no `year` column: the form moves to B's own first column and names it, never the stale `year` of A
+        expect(page.locator("#filter_na_text_ui")).to_contain_text("sample_id", timeout=20_000)
+        expect(page.locator("#filter_na_text_ui")).not_to_contain_text("year")
+        expect(page.locator("#filter_na_text_ui")).not_to_contain_text("could not be computed")
     assert "could not be computed" not in LOG.read_text()
+
+
+def test_recipe_switch_after_an_audit_step_draws_no_badge_of_the_recipe_before(page: Page):
+    """The plots of the recipe left are still on the page for a moment. Their badge was worked out with the graph of the recipe now open (`KeyError: no node 'P:...' in the recipe graph`).
+
+    MUTATION (seen failing, then restored): taking the check of the plot's recipe out of `_plot_badge_ui` and `_audit_nodes_for` (`app/handlers/home_theater.py`)."""
+    log = LOG.with_name("server_badge.log")
+    with _own_app(log) as url:
+        _fresh(page, url)
+        _audit_step_on_a_then_b_and_back(page)
+        _wait_shiny(page, 30_000)
+    assert "in the recipe graph" not in log.read_text()

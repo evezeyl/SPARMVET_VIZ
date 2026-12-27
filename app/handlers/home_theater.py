@@ -79,20 +79,20 @@ from utils.column_notes import column_notes
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import data_change_notice_for
-from app.handlers.plot_rows_handlers import define_plot_rows_server, offered, rows_note, rows_title, show_rows_button, shown_rows_now
+from app.handlers.plot_rows_handlers import define_plot_rows_server, define_prepare_removal_server, prepare_buttons, offered, rows_note, rows_title, show_rows_button, shown_rows_now
 from app.modules.figure_notes import facts_block, figure_audit_line, figure_notes, notes_block, plot_entry_of
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from app.shared.plot_rows_line import place_origins, plot_lines
 from viz_factory.checked_plot import plot_warnings
 from app.shared.build import inputs_changed_during_build_notice, rows_of
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
-from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
+from app.modules.session_choice import CHOOSE_TEXT, NO_LIST_TEXT, new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
-from app.modules.view_badge import PREVIEW_ROW_LIMIT, ViewBadge, row_count_note, plot_badge, view_badge
+from app.modules.view_badge import PREVIEW_ROW_LIMIT, TRIAL_LABEL, ViewBadge, row_count_note, plot_badge, view_badge
 from app.shared.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.shared.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
@@ -768,13 +768,25 @@ def define_server(input, output, session, *,
             _reader_fault(exc, "_plot_reads", "the table a plot reads is not named")
             return ""
 
+    def _steps_are_open() -> bool:
+        """True when the steps in the view are those of the open recipe. While the recipe changes, the steps of the recipe left are still in the view until they are set aside (`_move_steps`):
+        they are never read with the other recipe (a step is written at a table or a plot by name). THE one rule of every reader of the committed steps."""
+        if home_state is not None:
+            home_state.get()      # first, so that the reader is drawn again when the steps have moved
+        return _steps_recipe["id"] is None or _steps_recipe["id"] == recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+
+    def _plot_and_steps_are_open(p_id: str) -> bool:
+        """True when the plot `p_id` is in the open recipe and the steps in the view are those of that recipe (`_steps_are_open`): while the recipe changes, the plots of the recipe left are still
+        on the page."""
+        return _steps_are_open() and bool(plot_entry_of(active_cfg().raw_config, p_id))
+
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
         decision once. THE one list every reader of the audited plot asks (HOME's plot and tables, the badge, the dialog); the table itself is the audit copy's (`_audited_t3_lf`)."""
         if home_state is None or not subtab_id:
             return []
         nodes = place_nodes(home_state.get().get("audit_pipeline", []) or [])
-        if not nodes:
+        if not nodes or not _plot_and_steps_are_open(subtab_id.removeprefix("subtab_")):
             return []
         try:
             graph = _open_graph()
@@ -883,7 +895,10 @@ def define_server(input, output, session, *,
         return _place_audit[0]
 
     def _committed_place_nodes() -> list[dict]:
-        return place_nodes((home_state.get().get("audit_pipeline", []) or []) if home_state is not None else [])
+        """The audit steps of the view that are steps of the open recipe (`_steps_are_open`); none while those of the recipe left are still in the view."""
+        if home_state is None or not _steps_are_open():
+            return []
+        return place_nodes(home_state.get().get("audit_pipeline", []) or [])
 
     def _audited_t3_lf(plot_id: str, told=None):
         """The table `plot_id` reads in the audit copy made from the audit steps written at a place upstream (`audit_view.PlaceAudit`), lazy; None when no such step
@@ -1098,6 +1113,7 @@ def define_server(input, output, session, *,
     # Audit mode is left. Written only by `_track_held_plot` (R1); the plot area reads it.
     shown_rows = reactive.Value(None)      # "Show these rows": the rows the data preview shows instead of its table (`plot_rows_handlers.ShownRows`)
     figures_of_plots: dict = {}
+    _removal_offer: dict = {}      # "of" -> offer(plot id, line index), registered with the button (`plot_rows_handlers.define_prepare_removal_server`)
     held_plot = reactive.Value(None)
     # The number of audit steps of a restored session, told by the band until the user shows something or leaves Audit mode (PROVISIONAL words).
     restored_steps = reactive.Value(0)
@@ -1227,14 +1243,19 @@ def define_server(input, output, session, *,
             return line_text(lineage.node(node_id))
         return node_id
 
+    def _table_at_place(place: str):
+        """The table present at `place` in the AUDITED state (the applied steps, no trial), or None when it cannot be told. Raises what the table raises."""
+        lineage, _ = _lineage_calc()
+        if lineage is None:
+            return None
+        lf, _facts = table_for(viewed_item(AUDIT, "T3", None, None, [place], _open_graph(), lineage), _audit_readers())
+        return lf
+
     def _columns_at_place(place: str):
         """The names and types of the table present at `place` in the AUDITED state (the applied steps, no trial): what a condition must fit for a step to be written there. None when it cannot be
         read (the lineage's plan then decides, `audit_place_view.condition_fits`)."""
         try:
-            lineage, _ = _lineage_calc()
-            if lineage is None:
-                return None
-            lf, _facts = table_for(viewed_item(AUDIT, "T3", None, None, [place], _open_graph(), lineage), _audit_readers())
+            lf = _table_at_place(place)
             if lf is None:
                 return None
             schema = lf.collect_schema()
@@ -1481,6 +1502,8 @@ def define_server(input, output, session, *,
 
     def _audit_line_of(p_id: str) -> str | None:
         """The line about the audit steps of the figure `p_id` (`figure_notes.figure_audit_line`, the line of the report)."""
+        if not _plot_and_steps_are_open(p_id):
+            return None
         try:
             raw = active_cfg().raw_config
             state = home_state.get() if home_state is not None else {}
@@ -1648,19 +1671,31 @@ def define_server(input, output, session, *,
             picture = _picture()
             lines = list(picture.lines)
             before = 0
+            hover = {}
             if _in_audit() and not _trial_reaches(p_id):
                 said = _audit_line_of(p_id)
                 if said:
                     lines.insert(0, said)
                     before = 1
+                    hover[0] = entity_words(active_cfg().raw_config).full_on_hover()
             buttons = {}
             if offered(_in_audit()):
                 drawn_for = _drawn_for()
-                buttons = {before + i: show_rows_button(drawn_for, p_id, i) for i, line in enumerate(picture.not_drawn) if line.rows}
+                for i, line in enumerate(picture.not_drawn):
+                    if not line.rows:
+                        continue
+                    one = len(line.rows) == 1
+                    drawn = [show_rows_button(drawn_for, p_id, i, one=one)]
+                    if _in_audit():
+                        columns, why = (), "trial"
+                        if trial_state.get() is None:
+                            _place, columns, why = _removal_offer["of"](p_id, i)
+                        drawn += prepare_buttons(drawn_for, p_id, i, columns, why, of_several=len(line.can_remove) > 1, one=one)
+                    buttons[before + i] = ui.tags.span(*drawn)
             entry = plot_entry_of(active_cfg().raw_config, p_id)
             if not entry:
                 return ui.div()      # as the notes: the recipe open now has no such plot
-            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}", buttons=buttons)
+            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}", buttons=buttons, hover=hover)
 
         figures_of_plots[p_id] = (_picture, _built_plot)
         return _group_plot_handler
@@ -1695,7 +1730,21 @@ def define_server(input, output, session, *,
         except Exception as exc:      # the name is all that is missing: the rows are still shown
             _reader_fault(exc, "_figure_and_table", "the table of the figure is not named above the rows")
             table = "the table of the figure"
-        return (plot_tab_label(p_id, entry) if entry else p_id), table
+        shown = _audit_viewed_safe() if _in_audit() else None
+        acts_on = _shown_name(shown) if shown is not None and not shown.nothing_chosen and shown.table else ""
+        return (plot_tab_label(p_id, entry) if entry else p_id), table, acts_on, _in_audit() and _trial_reaches(p_id) and trial_state.get() is not None
+
+    def _prepared_stamp() -> tuple | None:
+        """What a prepared condition is true of: the recipe, the data, the session and the audit steps in force."""
+        try:
+            keys = _data_analysis_recipe_keys()
+            state = home_state.get() if home_state is not None else {}
+            return (_open_recipe_id(), keys.data_analysis_recipe_sha256, keys.data_batch_hash, state.get("session_id") or "", repr(nodes_signature(_committed_place_nodes())))
+        except SilentException:
+            raise
+        except Exception as exc:
+            _reader_fault(exc, "_prepared_stamp", "a prepared condition is taken away", TOLD_BY_THE_TABLE)
+            return None
 
     define_plot_rows_server(input, output, session, shown_rows=shown_rows, rows_key=_rows_key, figures=figures_of_plots, all_rows=_all_rows, describe=_figure_and_table,
                             click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Showing the rows"), notify=_notify, in_audit=_in_audit)
@@ -1933,14 +1982,14 @@ def define_server(input, output, session, *,
         def _plot_badge_ui():
             """What the plot shows now (issue #17). Its own output, so that a filter change redraws only
             this small badge and never the plot. In Compare each pane already has its own label."""
-            if not bootloader.is_enabled("interactivity_enabled"):
+            if not bootloader.is_enabled("interactivity_enabled") or not _plot_and_steps_are_open(p_id):
                 return ui.div()
             audit = _in_audit()
             if audit and _audit_compare.get() and bootloader.is_enabled("comparison_mode_enabled"):
                 return ui.div()
             if audit and _trial_reaches(p_id):
                 # FLOW-1: the figure is drawn from the trial (the step being tried, not applied): the badge says so in words
-                return _badge_ui(ViewBadge("PLOT", "TRIAL, not applied", (audit_try.TRIAL_WORDS,), "trial"))
+                return _badge_ui(ViewBadge("PLOT", TRIAL_LABEL, (audit_try.TRIAL_WORDS,), "trial"))
             return _badge_ui(plot_badge("audit" if audit else "exploration", reads=_place_words_of(_plot_reads(p_id), table=False),
                                         preview_filters=len(_applied_for_view()), audited_steps=_audited_step_count(f"subtab_{p_id}"),
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
@@ -2144,6 +2193,8 @@ def define_server(input, output, session, *,
         # D-0760, D-0763, D-0764: the recipe is fine; its data is not usable (a file is missing, or a file is refused): say which file and what is wrong, build and
         # read nothing. The data is checked now, when the recipe is chosen (D-0768); the user can go back to the empty choice and choose another recipe (D-0765).
         _data = view_data_status(bootloader, orchestrator, _open_recipe)      # W2: the session's copy of the template and the data this view reads (D-1002)
+        if _data.other[:1] in ((CHOOSE_TEXT,), (NO_LIST_TEXT,)):      # the list above the theater is where the user chooses (none without session management); nothing is opened until then
+            return ui.div(ui.tags.h5(unusable_heading(_data.other), class_="mb-2"), ui.div(*[ui.tags.p(line, class_="mb-0") for line in _data.other], id="home_choose_session"), class_="alert alert-info m-3")
         if not _data.usable:
             return ui.div(
                 ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),
@@ -3376,6 +3427,8 @@ def define_server(input, output, session, *,
         this badge, not the table. Reads the data choice, the mode and the active plot."""
         asked = shown_rows_now(shown_rows, _rows_key)
         if asked is not None:      # "Show these rows": nothing about another table stands above them
+            if asked.trial:      # as every table of a trial: the label, the words and the look of the trial
+                return _badge_ui(ViewBadge("PLOT", TRIAL_LABEL, (audit_try.TRIAL_WORDS, rows_note(asked, _all_rows())), "trial"))
             return ui.div(ui.tags.span(rows_note(asked, _all_rows()), class_="spv-view-note"), class_="spv-view-badge-row")
         subtab = active_home_subtab.get()
         p_id = subtab.removeprefix("subtab_") if subtab else None
@@ -4179,6 +4232,7 @@ def define_server(input, output, session, *,
         view_keys=_data_analysis_recipe_keys,
         home_visits=_home_visits.get,
         session_manager=session_manager,
+        steps_recipe=lambda: _steps_recipe["id"],
     )
 
     # ── 22-D: Session panel Panel ────────────────────────────────────────
@@ -4302,7 +4356,7 @@ def define_server(input, output, session, *,
             facts, why = _removal_between(applied, tried)
         if facts is None:
             return {"not_computed": why}
-        return figure_records(facts, lambda node: _place_name(node).removesuffix(": Figure"), entity_words(_recipe_raw()).short())
+        return figure_records(facts, lambda node: _place_name(node).removesuffix(": Figure"), entity_words(_recipe_raw()))
 
     def _figures_now(steps: list[dict]):
         """The figures with the steps in force (`steps` as stored), against the original recipe. A set-aside step does not run, so it takes nothing away."""
@@ -4311,6 +4365,12 @@ def define_server(input, output, session, *,
     if open_recipe is not None:
         open_recipe["figures_now"] = _figures_now
         open_recipe["removal"] = _removal_now
+
+    # "Prepare a step that removes these rows" (D-1854, slice D): it shows the table of the figure and stages the condition; Try and "Confirm and add" stay the user's
+    _removal_offer["of"] = define_prepare_removal_server(
+        input, output, session, pending_filters=_pending_filters, shown_item=shown_item, trial_state=trial_state, in_audit=_in_audit, figures=figures_of_plots, notify=_notify,
+        click_is_open=lambda clicked, p_id: _click_is_for_what_is_open(clicked, p_id, "Preparing the step"), open_graph=_open_graph, lineage_calc=_lineage_calc, table_at=_table_at_place,
+        shown_place=_effective_shown_place, view_key=_current_view_key, stamp=_prepared_stamp, safe_input=safe_input, place_name=_place_name)
 
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the reason, Confirm and add, the discard and the ends of a trial are here) ──
     define_trial_server(

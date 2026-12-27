@@ -34,6 +34,7 @@ import yaml
 NOT_SENT = "(contact not sent)"          # words nobody writes by accident, so a proposal that holds them can be told
 MAX_SEARCHED = 500                        # characters of one part of a contact; a name, an address of mail and of a page are far shorter
 _EMPTY = ("", "~", "null", "Null", "NULL")
+_LINE_END = re.compile(r"\r\n|[\r\n\x85\u2028\u2029]")     # what YAML counts as the end of a line
 _ADDRESS = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+|(?:https?://|www\.)[^\s<>()\[\],;\"']*[^\s<>()\[\],;\"'.:]")
 
 
@@ -142,5 +143,5 @@ def _replaced(text: str, spans: Set[Tuple[int, int]]) -> str:
         elif end > start:
             merged.append([start, end])
     for start, end in reversed(merged):
-        text = text[:start] + NOT_SENT + "\n" * text[start:end].count("\n") + text[end:]
+        text = text[:start] + NOT_SENT + "".join(_LINE_END.findall(text[start:end])) + text[end:]
     return text

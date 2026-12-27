@@ -372,15 +372,19 @@ def test_the_plasmid_figure_counts_samples_not_hits_and_keeps_the_sample_with_no
     assert raw_hits > shown["n_samples"].sum()
 
 
-# The text under the two figures and the names, as decided (Eve, 2026-12-24, item 518): word for word. The lines are broken so that none is cut at the export
-# size; the last sentence is the one of item 628 (the n of a figure is the samples in its table).
-CAPTION = ("Predicted MDR: genes predict resistance in at least 3 antimicrobial categories\n"
-           "(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).\n"
-           "Sulfonamides + trimethoprim = one category, counted only with genes against both.\n"
-           "Streptomycin and spectinomycin count.\n"
-           "Acquired genes only (no point mutations). A gene predicts resistance, it does not prove it.\n"
-           "n: the samples in the table behind the figure. A sample with no reported gene counts as No.\n"
-           "Groups are not ranked.")
+# The text of the two figures and the names, as decided (Eve, 2026-12-24, item 518): word for word, in figure_caption or figure_remarks (beside the picture,
+# item 533); the sentence about n is the one of item 628 (the n of a figure is the samples in its table).
+DECIDED_SENTENCES = (
+    "Predicted MDR: genes predict resistance in at least 3 antimicrobial categories",
+    "(rule adapted from Magiorakos et al. 2012; no susceptibility test was done).",
+    "Sulfonamides + trimethoprim = one category, counted only with genes against both.",
+    "Streptomycin and spectinomycin count.",
+    "Acquired genes only (no point mutations).",
+    "A gene predicts resistance, it does not prove it.",
+    "n: the samples in the table behind the figure.",
+    "A sample with no reported gene counts as No.",
+    "Groups are not ranked.",
+)
 
 
 def test_the_plots_say_what_they_count():
@@ -390,7 +394,10 @@ def test_the_plots_say_what_they_count():
         assert "Counts SAMPLES, not resistance gene hits" in text and "3 or more antimicrobial categories" in text
         assert "no susceptibility test was done" in text and "Biocides are not counted" in text
         assert "own tier 3" in text and "does not prove" in text and "not ranked" in text and "95% Wilson" in text
-        labs = next(layer for layer in yaml.safe_load(text)["layers"] if layer["name"] == "plotnine_labs")["params"]
-        assert labs["caption"] == CAPTION
+        entry = yaml.safe_load(text)
+        labs = next(layer for layer in entry["layers"] if layer["name"] == "plotnine_labs")["params"]
+        beside = " ".join([entry["figure_caption"], *entry["figure_remarks"]])
+        for sentence in DECIDED_SENTENCES:
+            assert sentence in beside, f"{name}: {sentence}"
         assert labs["title"] == f"Predicted multidrug resistance (from genes) by {group}" and labs["fill"] == "Predicted MDR"
     assert "percentage of ALL its samples" in (plots / "plasmid_counts_by_country.yaml").read_text()

@@ -9,7 +9,7 @@ plotnine component with other defaults in place of a shortcut, moves a picture a
 The test draws everything again (about 2.5 minutes, one drawing each) and fails when one picture moves. The baseline was drawn twice per picture and no picture
 differed between the two drawings (seeds, ADR-090). When a picture is meant to move (a decision of Eve), regenerate and say why in the commit:
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --pictures --out app/tests/golden/from_s0b_pictures.json
-The components are keyed by their NEW name; the frozen S0b record (`app/tests/golden/s0_old_form/`, old names) is compared with this file by `test_golden_vs_s0.py`.
+The components are keyed by their NEW name.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_golden_s0b_pictures.py -q
 """

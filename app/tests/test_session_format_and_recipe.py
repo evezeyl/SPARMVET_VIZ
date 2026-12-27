@@ -170,7 +170,9 @@ def test_the_zip_import_refuses_an_old_save_in_a_current_zip(sm, tmp_path, name,
 
 
 def test_the_zip_of_a_current_session_is_imported(sm, tmp_path):
-    assert sm.import_session_zip(_zip([(f"{KEY}/session.json", _assembly(tmp_path))])) == KEY
+    source = SessionManager(tmp_path / "source")
+    write_register(source, KEY, data_files(tmp_path / "data"))
+    assert sm.import_session_zip(source.export_session_zip(KEY)) == KEY
 
 
 @pytest.mark.parametrize("name, version, text", VARIANTS)

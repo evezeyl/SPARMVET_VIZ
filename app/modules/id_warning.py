@@ -22,6 +22,7 @@ from typing import List, Optional
 
 import yaml
 
+from app.modules.app_root import APP_ROOT_NAME, FOLDERS
 from app.modules.id_check_run import IdCheckRun
 from utils import value_variants as vv
 from utils.id_completion import added_line_words, lookalike_lines, marker_line
@@ -105,8 +106,8 @@ def has_warning(run: Optional[IdCheckRun]) -> bool:
 
 
 def log_place_text(run: Optional[IdCheckRun]) -> str:
-    """Where the full list is: the file of the log (when it was written) and that it travels with every export."""
-    where = str(run.outcome.path) if run is not None and run.outcome is not None and run.outcome.written and run.outcome.path else None
+    """Where the full list is: the file of the log (when it was written), named from the app's own folder on (nothing of this computer before it), and that it travels with every export."""
+    where = "/".join((APP_ROOT_NAME, FOLDERS["id_logs"], Path(run.outcome.path).name)) if run is not None and run.outcome is not None and run.outcome.written and run.outcome.path else None
     if run is not None and run.outcome is None:
         place = "The log of the ids is written into the log of this session as soon as the session of this recipe and data is open; its text is shown here and is in the export."
     else:

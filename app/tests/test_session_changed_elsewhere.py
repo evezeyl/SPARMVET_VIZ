@@ -15,6 +15,7 @@ from app.modules import changed_elsewhere, session_manager as smod, session_regi
 from app.modules.audit_session_save import save_audit_session
 from app.modules.changed_elsewhere import CHANGED_WORDS, NO_LOCK_WORDS, not_loaded_words
 from app.modules.session_manager import SessionManager, make_audit_step
+from app.tests.register_seed import tiny_copy
 from utils.id_completion import METADATA_ID
 
 RECIPE = "r1"
@@ -38,7 +39,7 @@ def _step(value):
 def _tab(tmp_path, files):
     """A page that opens the session on these data."""
     tab = SessionManager(tmp_path / "user")
-    register = tab.ensure_register(RECIPE, files)
+    register = tab.ensure_register(RECIPE, files, copy=tiny_copy(RECIPE))      # a session holds a copy of its template
     return tab, register["session_id"]
 
 

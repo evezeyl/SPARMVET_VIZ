@@ -1,5 +1,7 @@
 ui_label: "QA Population Zscore"
 description: "A z-score across all samples, the case where the place of a removal changes the numbers of the other samples. Canary for the audit placement rule. The z-score of each sample is computed across all 42 samples, so removing a sample before this step changes every other value."
+figure_remarks:
+- "With the example data and without an audit step, expect z-scores over 42 samples (mean 0, sd 1 over all 42); a removal before the step shifts all of them"
 taxonomy: {"family": "Distribution", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Simple"}
 from: n50_with_zscore
 mapping:
@@ -11,6 +13,5 @@ layers:
 - name: plotnine_labs
   params:
     title: "QA: N50 z-score per sample (depends on all samples)"
-    subtitle: "Without an audit step, expect z-scores over 42 samples\n(mean 0, sd 1 over all 42);\na removal before the step shifts all of them"
     x: Country
     y: N50 z-score

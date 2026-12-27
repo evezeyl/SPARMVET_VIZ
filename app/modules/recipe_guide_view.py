@@ -70,8 +70,8 @@ FLAT_TEXT_NOTE = "The files the recipe includes are written in their places, wit
 NO_COMMENTS_NOTE = "The files the recipe includes are written in their places. The comment lines of the files are not in this text: {why}."
 OLD_COPY_NOTE = "The files the recipe includes are written in their places. This session's copy holds no comment lines: it was made before the app kept them."
 AUDIT_TEXT_NOTE = "The steps you add in Audit mode are not in this text. They are listed in the Pipeline Audit panel, and an export writes them in the file audit_steps.yaml."
-HIDDEN_FOLDER = "(a folder of this computer)"
-HIDDEN_NOTE = f"A folder of this computer that was written in the text is shown as {HIDDEN_FOLDER}. The recipe file itself, and an export of it, holds the text as it was written."
+HIDDEN_FOLDER = "(a folder of the computer that runs the app)"
+HIDDEN_NOTE = f"Where the text names a folder of the computer that runs the app, it is shown as {HIDDEN_FOLDER}. The recipe file itself, and an export of it, holds the text as it was written."
 
 
 def _copy_in_use(orchestrator, recipe_id: str):

@@ -228,8 +228,8 @@ def test_every_canary_plot_states_what_to_expect(raw_config):
     for plot_id, entry in plots.items():
         assert plot_id.startswith("qa_"), plot_id
         labs = [layer for layer in entry["layers"] if layer["name"] == "plotnine_labs"]      # the prefixed name of the plotnine labs component (D-0091)
-        subtitle = (labs[0]["params"].get("subtitle", "") if labs else "")
-        assert subtitle.startswith(("Without an audit step, expect", "Inflated")), f"{plot_id}: the expected numbers must be in the plot subtitle"
+        said = entry.get("figure_remarks") or [labs[0]["params"].get("subtitle", "") if labs else ""]      # the deliberately inflated figure says so inside the picture
+        assert said[0].startswith(("With the example data and without an audit step, expect", "Inflated")), f"{plot_id}: the expected numbers must be said beside or in the figure"
 
 
 def test_plot_ids_are_unique_across_all_recipes():

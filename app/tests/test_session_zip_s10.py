@@ -35,7 +35,7 @@ from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules.session_data import put, session_intake
 from app.modules.session_manager import LegacySessionError, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
-from app.tests.register_seed import a_step, data_files, tiny_recipe_text
+from app.tests.register_seed import a_step, data_files, tiny_recipe_text, write_register
 from app.tests.test_session_data import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
 
@@ -115,7 +115,7 @@ def test_keep_both_import_also_writes_the_event_under_the_new_id(tmp_path):
     other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
     # another recipe on other data, same key: the user chooses to keep both
     sm2 = SessionManager(tmp_path / "src2" / "user")
-    sr.write_register(sm2.root / KEY, sr.new_register("tiny", "a" * 64, data_files(tmp_path / "src2" / "data", main="a\tb\n1\t2\n"), session_id=KEY))
+    write_register(sm2, KEY, data_files(tmp_path / "src2" / "data", main="a\tb\n1\t2\n"))
     new_key = other.import_session_zip(sm2.export_session_zip(KEY), limits=BIG, on_exists="keep_both")
     register = other.read_register(new_key)
     assert register["session_id"] == new_key and [e["kind"] for e in register["events"]][-1] == sr.EVENT_IMPORTED

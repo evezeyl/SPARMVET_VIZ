@@ -1,4 +1,4 @@
-"""AUDIT-STEPS-HASH-REFUSAL (D-1296, replaces D-1272 where it let an altered file through): audit steps that do not match their hash are refused.
+"""AUDIT-STEPS-HASH-REFUSAL (D-1296): audit steps that do not match their hash are refused.
 
 At Restore and at the import of a session zip, a save whose audit steps do not match the hash it recorded is refused with a plain line, nothing is applied or written, as the data and the
 recipe already are. A save with NO hash is refused like one that does not match: an older file gets no exception. A correct save still restores and imports.

@@ -172,7 +172,10 @@ def test_shift_enter_on_a_focused_dot_shows_it_and_enter_still_chooses(ready: Pa
     page.keyboard.press("Enter")
     wait_shiny(page)
     assert _chosen(page) == ["T1:ResFinder"], "Enter chooses"
-    expect(page.locator("#shown_band_ui")).not_to_contain_text("Shown: ResFinder")
+    band = page.locator("#shown_band_ui")
+    expect(band).to_contain_text(re.compile("other place|Shown: ResFinder"), timeout=30_000)      # the server has drawn the band for this choice: judge only now
+    wait_shiny(page)
+    expect(band).not_to_contain_text("Shown: ResFinder")
     dot = _dot(page, "T1:MLST")
     dot.focus()
     page.keyboard.press("Shift+Enter")

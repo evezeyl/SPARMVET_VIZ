@@ -1,4 +1,4 @@
-Written for recipe version: 0.7
+Written for recipe version: 0.8
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -61,6 +61,8 @@ The test data of this recipe is invented and is not real samples.
 - **T3:** the numbers of pairs per hamming distance, of isolates per category of missing alleles, and the percent of the scheme typed per isolate.
 
 ### What each figure shows and does not show
+
+A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. The words that say what the colours mean (percent typed, distance) are inside those two pictures, which have no legend for the colours.
 
 - **Isolates with missing alleles** and **Percent of alleles typed per isolate** count the isolates that are in at least one pair of the table.
 - In **Isolates with missing alleles**, the last place, "missing" (grey), holds the isolates with no count of missing alleles: it is not known how many are missing, which is not the same as none.

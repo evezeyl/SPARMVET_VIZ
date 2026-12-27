@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from app.modules.session_register import by_words
 from app.modules.trial_guard import refuse_trial_steps
 from utils import timestamps
 
@@ -443,7 +444,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         if r["event"] == EVENT_OPENED:
             lines += [f"{stamp}  LOG OPENED  session {r.get('session_id')}  recipe {r.get('recipe_id')}", f"      recipe sha256 {r.get('recipe_sha256')}  data batch {r.get('data_batch_hash')}  app {r.get('app_version') or 'unknown'}"]
         elif r["event"] == EVENT_ADDED:
-            lines += [f"{stamp}  STEP ADDED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
+            lines += [f"{stamp}  STEP ADDED  {str(r.get('step_id'))[:8]} {by_words(r.get('who'))}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
                       f"      What:   {r.get('what')}", f"      Why:    {r.get('reason')}",
                       *([f"      Note:   {r.get('place_note')}  (for this place only)"] if r.get("place_note") else []),
                       f"      Place:  {r.get('place_words')}  (place {r.get('place_number', ['?', '?'])[0]} of {r.get('place_number', ['?', '?'])[1]} of this decision)",
@@ -465,7 +466,7 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
         elif r["event"] == EVENT_REMOVED and r.get("not_done"):
             lines.append(f"{stamp}  STEP {str(r.get('not_done')).upper()}  {str(r.get('step_id'))[:8]}  at {r.get('place_words')}: the line before says it was, but the app could not do it, and nothing changed. {r.get('why') or ''}".rstrip())
         elif r["event"] == EVENT_REMOVED:
-            lines += [f"{stamp}  STEP REMOVED  {str(r.get('step_id'))[:8]}  by {r.get('who')}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
+            lines += [f"{stamp}  STEP REMOVED  {str(r.get('step_id'))[:8]} {by_words(r.get('who'))}" + (f" ({r.get('who_note')})" if r.get("who_note") else ""),
                       f"      Place:  {r.get('place_words')}", f"      Still written at: {', '.join(named.get(x) or str(x) for x in r.get('still_written_at') or []) or 'no other place'}"]
             lines += _figure_lines(r.get("figures_now"), r["seq"], now=True)
         elif r["event"] == EVENT_RESTORED:

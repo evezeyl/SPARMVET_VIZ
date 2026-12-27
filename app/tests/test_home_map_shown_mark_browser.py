@@ -13,11 +13,13 @@ boxes drawn on the screen are compared:
 - the word "shown" is inside its green fill, centred under its own dot and below its frame;
 - the fill overlaps no other dot and no other "*"; the "*" of the node is under it too and beside the fill, still visible;
 - in the first column it is not cut by the left edge of the map at the start view;
-- zoomed out to the smallest and in to the largest the same holds;
+- the room below the mark (3 times the distance to its own table) is measured at 100 %, the size the map opens with, also on a map of many rows; zoomed out to the smallest and in to the largest the rest holds;
 - a node that is shown, chosen, marked and under the pointer keeps the frame around the dark ring, so that each can be told.
 
-Mutation index (each seen failing): MUTATION M4 the start view of HOME's map with no room at the left; MUTATION M1 HOME's rows as close as before (`HOME_DY = 17`); MUTATION M2 the mark beside the dot as before; MUTATION M3 the frame no larger than the dot.
+Mutation index (each seen failing): MUTATION M4 the start view of HOME's map with no room at the left; MUTATION M1 HOME's rows as close as before (`HOME_DY = 17`); MUTATION M2 the mark beside the dot as before; MUTATION M3 the frame no larger than the dot; MUTATION M5 `HOME_DY = 30` (seen failing on the map of many rows).
 """
+import json
+
 import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
@@ -27,6 +29,8 @@ from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_home_map_double_click_browser import NEEDS_AUDIT, _enter_audit, back_to_exploration, ready  # noqa: F401
 from app.tests.test_lineage_view_browser import _dot, _open_panel
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
+from utils.lineage_data import lineage_of
+from utils.lineage_layout import HOME_DY, view_data
 
 # for every node as the shown one: what is wrong with the boxes on the screen
 _CHECK = """async (args) => {
@@ -55,6 +59,8 @@ _CHECK = """async (args) => {
     if (bg.top < own.bottom) wrong.push([id, 'not under its table']);
     // the mark is part of its own table: it touches the green frame, and it is nearer to its own square than to any other; a chosen table below does not touch it
     const k = own.width / 11;
+    // the room below the mark is promised at the size the map opens with, so it is measured there
+    if (rest && Math.abs(k - 1) > 0.02) { wrong.push([id, 'not at 100 %', k]); continue; }
     const under = bg.top - frame.bottom;
     if (under > k * 1 + 0.5 || under < -k * 1 - 0.5) wrong.push([id, 'mark not joined to its frame', under]);
     const mine = dist(bg, own);
@@ -93,6 +99,12 @@ _CHECK = """async (args) => {
 }"""
 
 
+def _enter_audit_at_full_size(page: Page) -> None:
+    """`_enter_audit` zooms the map out, for the tests that click dots below the box: back to 100 %, the size the map opens with."""
+    _enter_audit(page)
+    page.locator("#lineage_root .spv-lin-zoom").filter(has_text="Reset view").click()
+
+
 def _ids(page: Page) -> list:
     return page.locator("#lineage_root .spv-lin-dot").evaluate_all("els => els.filter(e => e.style.display !== 'none').map(e => e.dataset.id)")
 
@@ -100,7 +112,7 @@ def _ids(page: Page) -> list:
 @NEEDS_AUDIT
 def test_the_mark_of_every_shown_node_is_under_it_and_over_no_other(ready: Page):
     page = ready
-    _enter_audit(page)
+    _enter_audit_at_full_size(page)
     ids = _ids(page)
     assert len(ids) > 50
     got = page.evaluate(_CHECK, [ids, None, True])
@@ -152,7 +164,7 @@ _STACKED = """() => { const g = {}; JSON.parse(document.querySelector('#lineage_
 @NEEDS_AUDIT
 def test_the_mark_stays_with_its_table_when_two_stacked_tables_are_chosen_together(ready: Page):
     page = ready
-    _enter_audit(page)
+    _enter_audit_at_full_size(page)
     pair = page.evaluate(_STACKED)
     assert len(pair) == 2, pair
     for place in pair:
@@ -166,6 +178,33 @@ def test_the_mark_stays_with_its_table_when_two_stacked_tables_are_chosen_togeth
     for place in pair:
         page.locator(f'#lineage_root .spv-lin-line[data-id="{place}"]').click()
         wait_shiny(page)
+
+
+def _many_rows(tables: int) -> dict:
+    """The map data of a recipe with `tables` tables and one plot each: as many rows as tables, whatever the shipped recipes hold."""
+    raw = {"id": "many", "data_schemas": {f"table_{i:03d}": {"input_fields": {"id": {"type": "String"}}, "tier1": {"steps": []}} for i in range(tables)},
+           "analysis_groups": {"g": {"ui_label": "g", "plots": {f"plot_{i:03d}": {"ui_label": f"plot {i}", "from": f"table_{i:03d}", "layers": [{"name": "plotnine_geom_point"}]}
+                                                                 for i in range(tables)}}}}
+    return view_data(lineage_of(raw), dy=HOME_DY)
+
+
+@NEEDS_AUDIT
+def test_the_mark_keeps_its_room_on_a_map_of_many_rows(ready: Page):
+    """A map of 120 rows opens at 100 % like any other (it is never fitted to its box) and the rule holds there; zoomed out twice by the user the mark is still the nearest to its own table and touches no other.
+    The panel's data is replaced in the page by a made-up recipe; the script builds the map from it as it does from the server's."""
+    page = ready
+    _enter_audit(page)
+    data = _many_rows(120)
+    page.evaluate("""json => { const n = document.createElement('div'); n.id = 'lineage_root'; n.className = 'spv-lineage';
+        const s = document.createElement('script'); s.type = 'application/json'; s.textContent = json; n.appendChild(s); document.getElementById('lineage_root').replaceWith(n); }""", json.dumps(data))
+    expect(page.locator("#lineage_root .spv-lin-dot")).to_have_count(len(data["nodes"]))
+    wait_shiny(page)
+    ids = _ids(page)
+    few = [ids[0], ids[1], "T1:table_060", "P:plot_060", ids[-1]]
+    assert page.evaluate(_CHECK, [ids, few, True])[:12] == []      # as it opens, before any zoom button
+    for _ in range(2):
+        page.locator("#lineage_root .spv-lin-zoom").filter(has_text="-").click()
+    assert page.evaluate(_CHECK, [ids, few, False])[:12] == []
 
 
 # last in the file: it opens other recipes in the shared page

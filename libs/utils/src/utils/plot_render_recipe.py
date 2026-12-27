@@ -2,7 +2,7 @@
 @deps
 provides: function:plot_render_recipe
 consumes: libs/utils/src/utils/engines.py (plot_engine_slot)
-consumed_by: app/shared/build.py (draw_plot, draw_plot_proof: the one draw, BP-S8c), app/handlers/home_theater.py (the plot and the comparison pane), app/tests/test_plot_engine_reaches_the_factory.py, app/tests/test_plot_own_engine_over_recipe.py, app/tests/test_plot_render_recipe_move.py
+consumed_by: app/shared/build.py (draw_plot, draw_plot_proof: the one draw, BP-S8c), app/handlers/home_theater.py (the plot and the comparison pane), app/tests/test_plot_engine_reaches_the_factory.py, app/tests/test_plot_own_engine_over_recipe.py, libs/utils/tests/test_plot_render_recipe.py
 doc: .claude/knowledge/decision_ledger.md (D-0237, D-0239, D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (BP-S4)
 @end_deps
 

@@ -169,9 +169,10 @@ def notes_block(notes: FigureNotes, *, label: str, trial: bool = False):
 
 
 
-def facts_block(lines: Sequence[str], *, label: str, ident: str, buttons: Optional[dict] = None):
-    """The sentences of the app under one figure (audit steps, rows not drawn, warnings of the drawing). Text nodes only. An empty box when there is nothing to say."""
+def facts_block(lines: Sequence[str], *, label: str, ident: str, buttons: Optional[dict] = None, hover: Optional[dict] = None):
+    """The sentences of the app under one figure (audit steps, rows not drawn, warnings of the drawing). Text nodes only. An empty box when there is nothing to say.
+    `hover`: {line number: the words in full}, for a line that holds cut ones."""
     if not lines:
         return ui.div()
-    return ui.div(ui.tags.ul(*[ui.tags.li(_clean(line), (buttons or {}).get(index)) for index, line in enumerate(lines)], class_="spv-figure-remarks"), class_="spv-figure-notes spv-figure-facts", id=ident, role="note",
+    return ui.div(ui.tags.ul(*[ui.tags.li(_clean(line), (buttons or {}).get(index), title=(hover or {}).get(index)) for index, line in enumerate(lines)], class_="spv-figure-remarks"), class_="spv-figure-notes spv-figure-facts", id=ident, role="note",
                   aria_label=f"What the app says about the figure {label}")

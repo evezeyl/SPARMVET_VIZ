@@ -1,7 +1,8 @@
 """The template is made into one text once per CONTENT of its files, not once per reader (`recipe_copy.import_template`).
 
 With several sessions on the same data every output of HOME asks for the template again; each making of the one text costs more than a second on the demo.
-MUTATIONS each test was seen to fail with: no memory at all; a key without the file contents; a memory that keeps the fallback after an error; no check of the files after the making.
+MUTATIONS each test was seen to fail with: no memory at all; a key without the file contents; a memory that keeps the fallback after an error; no check of the files after the making; the fallback
+of a content that cannot hold its comments built again at every call.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 
 import app.modules.recipe_copy as rc
+import utils.recipe_flat_text as flat_text
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
 from utils.recipe_flat_text import Unplaced, one_text
 from utils.table_keys import load_data_analysis_recipe
@@ -163,19 +165,45 @@ def test_a_template_that_cannot_be_read_is_asked_again(template, made):
     assert "# first comment" in rc.import_template(template).text
 
 
-def test_the_fallback_without_the_comments_is_not_remembered(template, monkeypatch):
+def test_the_fallback_after_a_file_that_could_not_be_read_is_not_remembered(template, monkeypatch):
     real, calls = rc.one_text, []
 
     def fails_once(path, recipe=None):
         calls.append(path)
         if len(calls) == 1:
-            raise Unplaced("a file cannot be read (made up)")
+            raise Unplaced("a file cannot be read (made up)", may_pass=True)
         return real(path, recipe)
 
     monkeypatch.setattr(rc, "one_text", fails_once)
     assert rc.import_template(template).comments_problem.startswith("a file cannot be read")
     again = rc.import_template(template)
     assert again.comments_problem == "" and "# first comment" in again.text
+
+
+def test_a_template_whose_comments_cannot_be_placed_is_built_once_per_content(template, made):
+    part = template.parent / "part.yaml"
+    part.write_text(FRAGMENT + "    on: [a]\n", encoding="utf-8")      # the loader reads the key as 'on', the one text would hold the key True
+    first, second = rc.import_template(template), rc.import_template(template)
+    assert made == ["small.yaml"]
+    assert first.comments_problem and second.comments_problem == first.comments_problem and "#" not in second.text
+    assert second.text == first.text and second.content_sha256 == first.content_sha256 and second is not first
+    part.write_text(FRAGMENT, encoding="utf-8")      # corrected: the comments are there at once
+    corrected = rc.import_template(template)
+    assert made == ["small.yaml"] * 2 and corrected.comments_problem == "" and "# first comment" in corrected.text
+
+
+def test_a_file_that_cannot_be_read_while_the_text_is_built_is_asked_again(template, monkeypatch):
+    real = flat_text._read
+
+    def refuses(path):
+        if path.endswith("part.yaml"):
+            raise PermissionError(13, "Permission denied", path)
+        return real(path)
+
+    monkeypatch.setattr(flat_text, "_read", refuses)
+    assert rc.import_template(template).comments_problem.startswith("a file cannot be read")
+    monkeypatch.setattr(flat_text, "_read", real)
+    assert rc.import_template(template).comments_problem == ""
 
 
 def test_a_file_that_changes_while_the_text_is_built_is_not_remembered(template, monkeypatch):

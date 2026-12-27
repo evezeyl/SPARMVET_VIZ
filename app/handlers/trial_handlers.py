@@ -95,6 +95,10 @@ from utils import key_drop
 from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 
+# PROVISIONAL words: by "Confirm and add" for a condition prepared from the rows a figure does not draw, so that nobody expects the other marks to stay as they are
+RECALCULATED = "The figure is calculated again without these rows: axes, categories, panels, colours, sizes and jittered points can change. Compare with the original."
+
+
 def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
                         figure_field: Callable[..., object],
@@ -872,8 +876,8 @@ def define_trial_server(input, output, session, *,
         except Exception as exc:
             _reader_fault(exc, "trial.trial_panel_ui", "the lines of who reads a place are missing in the trial panel")
             graph_now = None                      # the recipe cannot be drawn: the lines of who reads a place are left out (the engine's own error shows)
-        model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes,
-                            entity=entity_words(recipe_raw() if recipe_raw is not None else {}).short())
+        entity = entity_words(recipe_raw() if recipe_raw is not None else {})
+        model = panel_model(record.result, record.condition, _name, record.kind, nodes=record.nodes, applied=already, graph=graph_now, notes=record.notes, entity=entity.short())
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note"), ui.div(PLACE_WARNING, class_="spv-trial-note")]
         if record.reach_line:
             body.append(ui.div(record.reach_line, class_="spv-trial-reach-line", role="note"))
@@ -886,7 +890,7 @@ def define_trial_server(input, output, session, *,
         else:
             body.append(ui.tags.ul(*[ui.tags.li(line, _show_button(node)) for line, node in zip(model.effects, _shown_nodes(record, model.effect_nodes))], class_="spv-trial-effects"))
             if model.readers:
-                body.append(ui.div(ui.tags.b("Before you add the step: who reads this place"), ui.tags.ul(*[ui.tags.li(line) for line in model.readers]), class_="spv-trial-readers", role="note"))
+                body.append(ui.div(ui.tags.b("Before you add the step: who reads this place"), ui.tags.ul(*[ui.tags.li(line) for line in model.readers]), class_="spv-trial-readers", role="note", title=entity.full_on_hover()))
             body.append(ui.div(f"Reason and \"{ADD_LABEL}\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
             body.append(ui.div(model.reach_summary, class_="spv-trial-reach"))
             if model.reach_items:
@@ -897,8 +901,9 @@ def define_trial_server(input, output, session, *,
 
     def _removal_box(record) -> list:
         """What the tried step takes away from the figures (`removal_facts`), read before "Confirm and add": each sentence, with the ids it speaks of behind a fold. Empty when there is nothing to say."""
-        said = trial_lines(record.result.figures, record.result.no_value, entity_words(recipe_raw() if recipe_raw is not None else {}).short(), lambda node: _name(node).removesuffix(": Figure"))
-        return removal_rows(said)
+        entity = entity_words(recipe_raw() if recipe_raw is not None else {})
+        said = trial_lines(record.result.figures, record.result.no_value, entity.short(), lambda node: _name(node).removesuffix(": Figure"))
+        return removal_rows(said, entity.full_on_hover())
 
     # ── The right panel: the counter, the reason, the initials and one button for each pending place (D-0778, D-0782) ───────────────────────────────────
     @output
@@ -923,6 +928,10 @@ def define_trial_server(input, output, session, *,
         title = "; ".join(record.condition) if record.condition else "audit step"
         body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
         body.extend(_removal_box(record))
+        with reactive.isolate():
+            prepared = any("prepared" in row for row in pending_filters.get())      # the tried condition was prepared from a line under a figure
+        if prepared and record.kind == KIND_FILTER:      # not the drop of a column tried while the prepared condition waits
+            body.append(ui.div(RECALCULATED, class_="spv-trial-note spv-trial-recalculated"))
         if locked:
             body.append(ui.div(ui.tags.b("Reason (written at the first place, the same at every place): "), locked, class_="spv-trial-reason-locked"))
         else:

@@ -18,6 +18,9 @@ file that two recipes include and that would get two different new texts refuses
 beside itself as a temporary file first, then moved into place (the included files first, the recipe last); an interrupted run is finished by the next run; the
 originals are copied beside the files (`<name>.before-from`) unless --no-backup.
 
+Two keys stay as written and the recipe check still refuses them afterwards; change them by hand: `ui_label` on a column of `input_fields` (FD01: rename the column
+key, the file's header goes in `original_name`, or write `description`) and `labels` on a joined table (J01: give the column its short name in the step that makes it).
+
 A recipe that is kept out of git (`app_surveillance*`) is skipped by name and never opened in a normal run. To migrate ONE such file the person names it:
   --only FILE --include-private [--mapping HER_MAPPING.yaml]       (first without --apply: the old and the new text are shown side by side)
 

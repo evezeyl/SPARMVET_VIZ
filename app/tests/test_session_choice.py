@@ -74,7 +74,7 @@ def test_rows_carry_every_fact_and_mark_an_older_template():
 
 def test_the_row_says_who_last_changed_it_and_when():
     rows, _ = sc.rows_for([_s("s1", last_changed_at="2026-12-07T08:15:00+01:00", last_changed_by="not recorded"), _s("s2", last_changed_by="AB")], {}, RID, "")
-    assert "Last changed: 2026-12-07 08:15, by not recorded" in sc.row_lines(rows[0])
+    assert "Last changed: 2026-12-07 08:15 (who: not recorded)" in sc.row_lines(rows[0])
     assert "by AB" in " ".join(sc.row_lines(rows[1]))
 
 
@@ -118,7 +118,7 @@ def test_pending_is_empty_in_every_other_state(monkeypatch):
 def test_orchestrator_remembers_the_choice_only_while_the_template_stays_chosen():
     from app.modules.orchestrator import DataOrchestrator
     o = DataOrchestrator.__new__(DataOrchestrator)
-    o._new_session_chosen, o._wants_new, o._on_session, o._recipe_runs = set(), set(), {"a": "s_old"}, {"a": object()}
+    o._new_session_chosen, o._wants_new, o._on_session, o._recipe_runs, o._awaiting_choice = set(), set(), {"a": "s_old"}, {"a": object()}, {}
     o.choose_new_session("a")
     assert o.new_session_chosen("a") and not o.new_session_chosen("b") and not o.new_session_chosen(None)
     assert o.wants_new_session("a") and o.session_of("a") is None and o.held_run("a") is None, "the view left the session it was on (item 633)"

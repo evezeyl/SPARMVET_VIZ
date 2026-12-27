@@ -66,8 +66,11 @@ def preview_line(shown: int, total: int) -> str:
 
 
 # The rows a plot does not draw (D-1854). The lines themselves are those of `app.shared.plot_rows_line`, as in HOME. PROVISIONAL.
-SHOW_ROWS = "Show these rows"
-CLOSE_ROWS = "Close these rows"
+
+
+def close_rows(one: bool) -> str:
+    """The button that closes the rows of a line; the button that opens them is `app.shared.plot_rows_line.show_rows_words`."""
+    return "Close this row" if one else "Close these rows"
 
 
 def rows_shown(shown: int, total: int) -> str:

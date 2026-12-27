@@ -16,7 +16,8 @@ from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.example_data_page import answer
 from app.tests.register_seed import data_files, write_register
 from app.tests.test_session_card_metadata_version_browser import _clean, _open_session_panel
-from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _notices, _show_card
+from app.tests.browser_view import RECORD_NOTICES
+from app.tests.test_shiny_session_restore import _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _open_app, _wait_shiny
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True
@@ -45,7 +46,7 @@ def test_enter_saves_the_name_tells_so_and_it_is_in_the_register(page: Page, shi
             pass
         page.wait_for_selector(GROUP, timeout=OPENING_MS)
         _wait_shiny(page, OPENING_MS)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         (register,) = registers_of_recipe(sm.root, DEMO)
         part = session_input_id_part(register["session_id"])
         _open_session_panel(page)

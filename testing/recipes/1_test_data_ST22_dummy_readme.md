@@ -1,4 +1,4 @@
-Written for recipe version: 1.23
+Written for recipe version: 1.27
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -182,12 +182,14 @@ Phenotype Genome Length Fragmentation cannot be filtered by country, source or y
 
 ### What each figure shows and does not show
 
+A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. Some pictures also hold one short line: "One block per gene." (Virulence Bar), "Genes for 3+ antimicrobial categories; no susceptibility test" (Predicted MDR, both), "Selected genes only. Number in a tile: samples" (Virulence genes by sequence type), "Number in a tile: samples" (ResFinder genes by sequence type) and "Inflated on purpose (issue 68): ResFinder hits x virulence genes" (QA Fanout Rows Per Sample).
+
 | Figure | Shows | Does not show |
 |---|---|---|
 | QC Reads Horizontal Barplot | the number of reads of each sample; the colour is the proportion of the main taxon | whether a sample is good enough: the recipe sets no limit |
 | Assembly Quality Dotplot (drawn as boxplots), Miaou (drawn as violins) | how the three measures of the assembly spread over the samples (all samples, or by source) | which sample is the outlier |
 | Predicted MDR by Country, by Source | the number of **samples** with and without predicted multidrug resistance (from genes), of all samples of the list of samples (see "Which samples are counted"), and the share with its interval | resistance measured in the laboratory. Genes predict resistance, they do not prove it. With few samples the interval is wide: do not rank the groups |
-| Plasmid Prevalence by Country | for each country, the percentage of all its samples with each plasmid type (also the samples with no reported plasmid, shown as their own category); the legend holds n. No bar: no reported result | a total: a sample can have several types, so the bars of a country do not add up to 100 %. With few samples one sample is a large step: with 4 samples, one sample is 25 % (France in the demo data) |
+| Plasmid Prevalence by Country | for each country, the percentage of all its samples with each plasmid type (also the samples with no reported plasmid, shown as their own category); the legend holds n. No bar: no reported result | a total: a sample can have several types, so the bars of a country need not add up to 100 %. With few samples one sample is a large step: with 4 samples, one sample is 25 % (France in the demo data) |
 | AMR Heatmap | which antimicrobial resistance gene is reported in which sample: one tile for each sample and gene, coloured by the predicted drug of the hit (each of the 14 antimicrobials of the drug table shipped with the recipe has its own colour when it is written in small letters, as the ResFinder file writes it; any other value, such as another drug, one you add to that table or several drugs in one cell, is navy blue, and two such values look the same); a white cell is `no reported result`; a reported gene with no predicted phenotype in the file says `gene reported, no phenotype given`; a sample with no reported antimicrobial resistance gene has a grey tile under `no AMR gene reported`; a sample that has such a gene has an empty place in that column, without a frame: an empty place there says nothing about the sample | the disinfectant genes (own figure), the weak hits that were removed, point mutations |
 | Disinfectant genes heatmap | which disinfectant or stress-tolerance gene (DisinFinder) is reported in which sample; a white cell is `no reported result`; a sample with none reported has a grey tile under `no disinfectant gene reported`; a sample that has such a gene has an empty place in that column, without a frame | that the sample tolerates a disinfectant: a gene reported does not prove it |
 | Virulence Bar | the genes of the list of 11 in each sample, one coloured block per gene | the other virulence genes. A sample with no reported gene of the 11 has a place on the axis and no block, also a sample without a VirulenceFinder result. not every reader can tell 11 colours apart |
@@ -213,6 +215,6 @@ Also avoid. These are reasoned from the steps of the recipe; no run of them is k
 | Choose rows by the answer (`predicted_mdr`, `categories_per_sample`, `status`) and read the shares | only the rows with that answer are left, so a share is no longer a share of the samples (with `predicted_mdr` = Yes it reads 100 % Yes, with No 0 %) | do not read a share after such a condition |
 | Remove small counts in a table of counts (`n_samples`, `samples_with_gene`) and read the empty places as "no reported result" | the empty places are the counts you removed | read the counts in the figure as they are |
 | Remove a single hit because the sample is bad | the sample then counts as not having the gene | remove the whole sample |
-| Use an audit condition as a new limit for all samples | the limit written in the figure (90 and 80) is then not the one used | change the limit in the recipe |
+| Use an audit condition as a new limit for all samples | the limit written with the figure (90 and 80) is then not the one used | change the limit in the recipe |
 | Read an empty place in a heatmap after a removal at T3 as a gene that is absent | the place is empty because of your step | remove the hit at ResFinder (T1) |
-| Compare the QA figures with their expected numbers after a step | the numbers are for the data without a step | look at them before your first step |
+| Compare the QA figures with their expected numbers after a step | the numbers are for the example data without a step | look at them before your first step |

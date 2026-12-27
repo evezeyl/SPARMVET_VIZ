@@ -199,3 +199,17 @@ class TestWrapsField:
                 path = w.get("attr_path", [])
                 assert plotnine_name_of(comp_name) in path, \
                     f"'{comp_name}' wraps attr_path should contain '{comp_name}'"
+
+
+# ── The words of `na_rm` (D-1509, D-1513): every component says the same, true thing ──
+
+NA_RM_HELP = ("Ignore rows with missing values without any message. This also hides rows cut off by axis limits. "
+              "Use it only when you are sure that removing them is right for this plot, and say why.")
+
+
+def test_every_na_rm_setting_says_what_na_rm_does():
+    found = {name: schema["params"]["na_rm"] for name, schema in COMPONENT_SCHEMAS.items() if "na_rm" in schema.get("params", {})}
+    assert len(found) > 60 and {"plotnine_geom_point", "modif_geom_jitter", "plotnine_stat_summary"} <= set(found)
+    wrong = {name: entry for name, entry in found.items() if (entry.get("label"), entry.get("help")) != ("Ignore missing values", NA_RM_HELP)}
+    assert wrong == {}
+    assert all(entry["widget"] == "bool" and entry.get("default") is False for entry in found.values())

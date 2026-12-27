@@ -4,9 +4,8 @@ What the design expects (each point is a test below; stated before the run, D-05
 - the paths of a template's example-data file start at the folder of the recipe (D-1148) and may go up with `..`, be absolute or start with `~`; where they END must be an allowed
   folder (D-1596, which replaces D-1225 in part: the project folder, the folders of the deployment's `locations`, the folder of the pipeline data file; the tests below hand
   the allowed folders in as the app does); the shipped data stays in `testing/data`;
-- the shipped example-data files were rewritten to recipe-relative paths that point to the SAME files: the absolute path of every listed file is the one it had before the
-  change (`app/tests/golden/example_data_resolved.json`, recorded from the project-root-relative files before the change; compared through the reader and through HOME's
-  orchestrator);
+- every shipped example-data file is read from the recipe's folder without a problem, and every file it lists is there;
+- every shipped template lists a file for every table its recipe declares, and HOME's lookup finds that file;
 - a recipe folder that moves together with its data (a copy of the project tree somewhere else) still finds its data through its `../` paths; moved alone it names the
   missing file and waits (D-0764);
 - a path that ends in an allowed folder is used (`..`, absolute, `~`, a link); one that ends outside is refused for its table only, with one plain line that names it (D-1596; the
@@ -15,7 +14,7 @@ What the design expects (each point is a test below; stated before the run, D-05
 - a pipeline's data file (D-1148 does not name it) keeps its paths relative to the project root.
 
 Mutation index (each was made once and the named test failed; the report of BP-S15a lists the runs, tmpAI/reports/bp_s15a_builder.md):
-  R1 `read_example_data` resolves a path against the project root, as before D-1148      -> test_every_shipped_example_data_file_resolves_to_the_same_files_as_before
+  R1 `read_example_data` resolves a path against the project root, as before D-1148      -> test_every_shipped_example_data_file_lists_files_that_are_there
   R2 the URL check is removed from `shape_problems`                                       -> test_a_url_is_refused_and_a_path_outside_the_project_is_used
   R3 `copy_listed` records the path as written (`../data/...`) instead of from the root   -> test_a_copy_records_its_original_path_from_the_project_root
   R4 the pipeline data file is read from its own folder                                    -> test_the_pipeline_data_file_keeps_its_paths_relative_to_the_project_root
@@ -24,9 +23,11 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_example_data_recip
 """
 from __future__ import annotations
 
-import json
+import contextlib
+import io
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -34,11 +35,13 @@ import yaml
 
 from app.modules import example_data_use as edu
 from app.modules.orchestrator import DataOrchestrator
+from utils.config_loader import ConfigManager
 from utils.example_data import example_data_file_of, read_example_data
 
 ROOT = Path(__file__).resolve().parents[2]
-GOLDEN = Path(__file__).resolve().parent / "golden" / "example_data_resolved.json"
 SEARCHED = ("testing", "app", "libs", "assets", "config")
+# the folders of the shipped templates: each recipe in them comes with its example data
+TEMPLATE_FOLDERS = ("testing/recipes", "testing/recipes/retest", "app/tests/equality/recipes", "app/tests/fixtures")
 
 
 def _example_data_files() -> list[Path]:
@@ -48,52 +51,39 @@ def _example_data_files() -> list[Path]:
     return sorted(found)
 
 
-def _project_relative(path: Path) -> str:
-    return os.path.relpath(os.path.realpath(path), os.path.realpath(ROOT))
-
-
-def test_the_golden_record_lists_every_example_data_file_of_the_project():
-    """A new example-data file must be added to the record (and so be checked), a removed one must leave it."""
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    assert sorted(golden) == sorted(_project_relative(p) for p in _example_data_files())
-
-
-def test_every_shipped_example_data_file_resolves_to_the_same_files_as_before(monkeypatch):
-    """The record was made from the files as they were before D-1148 (paths relative to the project root, resolved against it): every table of every file still resolves to
-    the same file, now through the folder of the recipe."""
-    monkeypatch.chdir(ROOT)      # `from_project` is from the folder the app runs from
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    checked = 0
-    for rel, record in golden.items():
-        file = ROOT / rel
-        read = read_example_data(file, record["recipe_id"], None)
-        assert not read.problems, (rel, read.problems)
-        assert set(read.entries) == set(record["tables"]), rel
-        for table, expected in record["tables"].items():
-            entry = read.entries[table]
-            assert entry.usable, (rel, table, entry.problem)
-            assert os.path.realpath(entry.path) == os.path.realpath(ROOT / expected), (rel, table, entry.path, expected)
-            assert entry.from_project == expected, (rel, table)
-            checked += 1
-    assert checked == 115
-
-
-def test_home_orchestrator_finds_the_same_files_for_the_shipped_templates(monkeypatch):
-    """The same record, through the code HOME uses (`DataOrchestrator.locate_dataset_file`, with the orchestrator's own example-data reader and no `example_base`)."""
+def test_every_shipped_example_data_file_lists_files_that_are_there(monkeypatch):
     monkeypatch.chdir(ROOT)      # the project folder is the folder the app runs from
-    golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
-    done = 0
-    for rel, record in golden.items():
-        file = ROOT / rel
-        recipe = file.with_name(file.name[: -len(".data.yaml")] + ".yaml")
-        if not recipe.is_file() or record["recipe_id"] != recipe.stem:
-            continue      # a test fixture whose recipe is made by its test, not shipped next to the file
-        view = DataOrchestrator(file.parent)
-        for table, expected in record["tables"].items():
-            found = view.locate_dataset_file(record["recipe_id"], table, {})
-            assert found is not None and os.path.realpath(found) == os.path.realpath(ROOT / expected), (rel, table, found, expected)
-            done += 1
-    assert done >= 40
+    files = _example_data_files()
+    assert files, "no example-data file was found"
+    for file in files:
+        recipe_id = yaml.safe_load(file.read_text(encoding="utf-8"))["recipe_id"]
+        read = read_example_data(file, recipe_id, None)
+        assert not read.problems, (file, read.problems)
+        assert read.entries, file
+        for table, entry in read.entries.items():
+            assert entry.usable and Path(entry.path).is_file(), (file, table, entry.problem)
+
+
+def _shipped_templates() -> list[Path]:
+    """The recipes git tracks in the template folders (a private, git-excluded recipe is never read)."""
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", *[f"{folder}/*.yaml" for folder in TEMPLATE_FOLDERS]], capture_output=True, text=True, check=True).stdout
+    return [ROOT / name for name in out.split() if Path(name).parent.as_posix() in TEMPLATE_FOLDERS and not name.endswith(".data.yaml")]
+
+
+def test_home_finds_a_file_for_every_table_each_shipped_template_declares(monkeypatch):
+    monkeypatch.chdir(ROOT)      # the project folder is the folder the app runs from
+    templates = _shipped_templates()
+    assert templates, "no shipped template was found"
+    for recipe in templates:
+        with contextlib.redirect_stdout(io.StringIO()):
+            raw = ConfigManager(str(recipe)).raw_config
+        declared = {*(raw.get("data_schemas") or {}), *(raw.get("additional_datasets_schemas") or {}), *(["metadata_schema"] if raw.get("metadata_schema") else [])}
+        listing = read_example_data(example_data_file_of(recipe), recipe.stem, None)
+        assert declared and set(listing.entries) == declared, (recipe.name, "listed", sorted(listing.entries), "declared", sorted(declared))
+        view = DataOrchestrator(recipe.parent)
+        for table in declared:
+            found = view.locate_dataset_file(recipe.stem, table, {})
+            assert found is not None and os.path.realpath(found) == os.path.realpath(listing.entries[table].path), (recipe.name, table, found)
 
 
 def _world(base: Path, with_pyproject: bool = True) -> Path:

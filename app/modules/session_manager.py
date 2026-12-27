@@ -21,7 +21,7 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281), method:SessionManager.loaded, method:SessionManager.changed_elsewhere (item 665)
+# provides: exception:SessionGone (an export of a session that was deleted), method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281), method:SessionManager.loaded, method:SessionManager.changed_elsewhere (item 665)
 # consumes: app/modules/session_part.py (write_session_part), app/modules/audit_log.py (log_path: the audit log is carried in the session part, D-1318), app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/zip_check.py (size_problem), libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/session_import.py (LegacySessionError)
@@ -191,6 +191,26 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
         if item["for_plot"] and not any(n.get("for_plot") == item["for_plot"] for n in kept):      # another kept step for the same plot still makes the place: its steps work      # another kept step for the same plot still makes the place: its steps work
             item["dependents"] = _written_at_the_place_of(item["for_plot"], kept)
     return kept, refused
+
+
+def certain_key_drop_refusals(steps: list, recipe_raw: dict) -> list[str]:
+    """One plain sentence per stored column drop that removes the key of a later join, judged on the names the recipe declares, with no data and no engine plan.
+
+    Restore judges every drop with the engine's plan (`split_key_drops`) and takes the refused steps away. An import has no plan of a session that is not stored yet, so it asks
+    only for what the names alone PROVE (`facts.refused`): a drop that only the plan could judge is left to Restore, which says it. A step "only for this plot" is written after every join.
+    """
+    drops = [n for n in steps or [] if isinstance(n, dict) and n.get("node_type") == "drop_column" and n.get("place") and not n.get("for_plot")
+             and isinstance((n.get("params") or {}).get("column"), str)]
+    if not drops:
+        return []
+    gate = key_drop.DropGate(recipe_raw)
+    found = []
+    for node in drops:
+        place, column = node["place"], node["params"]["column"]
+        facts = gate.facts(place, column)
+        if facts is not None and facts.refused:
+            found.append(gate.plain_refusal(place, [column]))
+    return list(dict.fromkeys(found))
 
 
 def _written_at_the_place_of(plot: str, kept: list[dict]) -> list[dict]:
@@ -375,7 +395,7 @@ def steps_hash_of_save(save: dict | None) -> str:
 
 
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
-    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296; it replaces D-1272 where that let an altered file through).
+    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296).
 
     The hash is recomputed with the one function `utils.table_keys.audit_steps_hash` from the steps and the Reshuffle seed pins as the file stores them (D-1330) and compared with
     the `audit_steps_sha256` the save wrote. A save with NO hash is refused like one that does not match: no older file gets an exception. `action` is "restored" or "imported".
@@ -519,6 +539,10 @@ def words_metadata_version(register: dict) -> str:
     if not current:
         return "no metadata"
     return f"metadata {current.get('id')}: {current.get('original_name') or 'file'} ({current.get('date') or 'no date'})"
+
+
+class SessionGone(Exception):
+    """The session is no longer on disk (deleted in another tab, another copy of the app or by hand): there is nothing to export."""
 
 
 class SessionManager:
@@ -698,13 +722,10 @@ class SessionManager:
         # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
         def name(r: dict) -> str:
             return f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']}, made {str(r.get('created_at') or 'at an unknown time')[:19].replace('T', ' ')})"
-        by_steps: dict[str, list] = {}
-        for r in found:
-            by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
-        same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
-        identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
-        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
-                                "Continue the one you want from the list of sessions (Session panel; where this app has none, ask the person who runs it).")
+        identical = identical_words([{"session_id": r["session_id"], "label": r.get("label"), "data_analysis_recipe_id": recipe_id,      # every one of `found` is on the same data
+                                      "main_data_hash": "found", "steps_hash": self.steps_hash_of_session(r)} for r in found])
+        raise DuplicateSessions(f"Several sessions of the template {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{' ' if identical else ''}{identical} The app does not choose between them. "
+                                "Continue the one you want from the list of sessions (Session panel; where this app has none, ask the person who runs it).", identical)
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None, *, only_prefer: bool = False) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
@@ -981,8 +1002,8 @@ class SessionManager:
         d = folder / sr.AUDITS_DIR / audit["id"]
         ghosts = []
         skipped = []
-        order = {Path(rel).name: n for n, rel in enumerate(audit.get("saves") or [])}      # the newest save is the last one the register names, whatever the clock said
-        for f in sorted(d.glob("audit_*.json"), key=lambda f: (order.get(f.name, -1), f.name), reverse=True):
+        order = sr.save_order(audit)
+        for f in sorted(d.glob("audit_*.json"), key=lambda f: order(f.name), reverse=True):
             try:
                 data = self._read_current_json(f, f"Session {session_id}")
             except LegacySessionError:
@@ -1094,10 +1115,15 @@ class SessionManager:
 
     def write_session_part(self, zf: "zipfile.ZipFile", session_id: str, prefix: str = "") -> dict[str, str]:
         """THE writer of the session part of a zip, for the session zip (no prefix) and for the export bundle (`<bundle>/session/`): the session folder byte for byte, then the id log
-        and the audit log of the session beside its files (D-0983, D-1318). Returns `{member name: sha256}` (`session_part.write_session_part`)."""
+        and the audit log of the session beside its files (D-0983, D-1318). Returns `{member name: sha256}` (`session_part.write_session_part`).
+
+        Raises `SessionGone`, writing nothing, when the session has no record: it was deleted, and an export never makes its folder again."""
         from app.modules.audit_log import log_path as audit_log_path
         from app.modules.session_part import write_session_part
-        return write_session_part(zf, self.session_dir(session_id), session_id, prefix=prefix,
+        folder = self.root / session_id
+        if not (folder / sr.REGISTER_FILE).exists():
+            raise SessionGone(f"The session {session_id} has no record ({sr.REGISTER_FILE}).")
+        return write_session_part(zf, folder, session_id, prefix=prefix,
                                   id_log=id_log_path(app_folder(self.location_4, "id_logs"), session_id),
                                   audit_log=audit_log_path(app_folder(self.location_4, "audit_logs"), session_id))
 
@@ -1289,7 +1315,12 @@ class SessionImportRefused(ValueError):
 
 
 class DuplicateSessions(RuntimeError):
-    """More than one stored session holds the same recipe and the same main data (an imported copy kept beside the original): the app does not choose between them."""
+    """More than one stored session holds the same recipe and the same main data (an imported copy kept beside the original): the app does not choose between them.
+    `identical` is the sentence that names the ones among them that are identical (`identical_words`), "" when none are."""
+
+    def __init__(self, message: str, identical: str = ""):
+        super().__init__(message)
+        self.identical = identical
 
 
 class SessionIdExists(Exception):
@@ -1445,6 +1476,21 @@ def identical_sessions(sessions) -> dict[str, list[str]]:
             continue
         groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash"), s.get("steps_hash")), []).append(s["session_id"])      # D-1325: the same audit steps too
     return {sid: [o for o in ids if o != sid] for ids in groups.values() if len(ids) > 1 for sid in ids}
+
+
+# What two identical sessions share, in the words of every place that says it: the cards of both lists and `identical_words` (PROVISIONAL words)
+SAME_WHAT = "same recipe, data and audit steps"
+
+
+def identical_words(sessions) -> str:
+    """D-1339: the sentence that names the sessions of `sessions` that are identical (`identical_sessions`), group by group, "" when none are: said where the user is asked to pick
+    (the alert of HOME) and in the line of the session panel. A session is named as the list shows it, by its label (its id when it has none); a label that two of them have gets the id too."""
+    names = {s["session_id"]: (s.get("label") or "").strip() or s["session_id"] for s in sessions}
+    shown = list(names.values())
+    names = {sid: f"{name} (id {sid})" if shown.count(name) > 1 else name for sid, name in names.items()}
+    groups = {frozenset((sid, *others)): [sid, *others] for sid, others in identical_sessions(sessions).items()}
+    said = "; ".join(" and ".join(names[sid] for sid in sorted(group, key=list(names).index)) for group in groups.values())
+    return f"Identical ({SAME_WHAT}): {said}." if said else ""
 
 
 def shown_name(text: str, limit: int = 60) -> str:

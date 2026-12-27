@@ -480,7 +480,7 @@ class TestNumberColumnOnADiscreteAxis:
         _choose(page, "year")
         page.evaluate(_COUNT_RENDERS)
         ops = page.locator("#fb_op option").evaluate_all("els => els.map(e => e.value)")
-        assert ops == ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between"], "the discrete year offers the list and the comparisons"
+        assert ops == ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"], "the discrete year offers the list and the comparisons"
         page.locator("#fb_op").select_option("in")
         _wait_shiny(page)
         value = _pick_first_value(page)

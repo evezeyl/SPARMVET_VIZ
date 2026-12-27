@@ -40,10 +40,12 @@ from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
 from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.shared import column_note_view
+from app.shared.plot_rows_line import show_rows_words
 from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
-from app.blueprint.form_panels import FormPanels
+from app.blueprint.form_panels import FormPanels, problem_box
+from app.blueprint.form_model import problem_texts
 from app.blueprint.form_text import LIST_HELP, Control, param_control
 from app.shared.recipe_text_view import recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
@@ -63,6 +65,25 @@ MISSING = object()                       # a box that is not drawn: the value it
 # the boxes of the words of a step (heading and sentence: item 579; PROVISIONAL words)
 NOTE_LABELS = {"comment": "Comment", "ui_label": "Heading of this group of steps", "description": "Sentence under the heading",
                "column_descriptions": "What columns mean, as {column: sentence}"}
+
+
+def step_fields(m: ScreenModel, sel: Selection, action: str, index: Optional[int], box: Any) -> List[Any]:
+    """What the form of a step shows above its buttons: the problems of the step as a whole, then each parameter with its box (`box`), its help and its problems."""
+    form, _, controls = m.step_controls(sel, action, index)
+    out: List[Any] = [problem_box(line) for line in m.whole_step_problems(sel, action, index)]
+    for f in form.fields:
+        control = controls.get(f.key)
+        if control is None:
+            continue
+        note = f.key in NOTE_KEYS
+        label = NOTE_LABELS[f.key] if note else f.label + (" (required)" if f.required else "")
+        out.append(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"))      # the notes stay while the action is chosen again
+        if f.help:
+            out.append(ui.div(f.help, class_="spv-bp-nodenote"))
+        if control.read == "list":
+            out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
+        out.extend(problem_box(line) for line in problem_texts(f.problems))
+    return out
 
 
 def control_input_of(ns_id: str, label: str, control: Control, *, rows: int):
@@ -175,7 +196,7 @@ def blueprint_ui(helper=None):
 def plot_note_ui(drawn: Drawn, *after, show=None):
     """What stands under the drawn plot: the sentences about the figure, the rows it does not draw, then what the drawing warns about, then `after`.
     `show(i)`: the click script of "Show these rows" of the i-th of `drawn.not_drawn`."""
-    missing = [ui.div(line.text, ui.tags.button(words.SHOW_ROWS, type="button", class_="spv-bp-btn", onclick=show(i)) if show and line.head is not None else "",
+    missing = [ui.div(line.text, ui.tags.button(show_rows_words(line.total == 1), type="button", class_="spv-bp-btn", onclick=show(i)) if show and line.head is not None else "",
                       class_="spv-bp-note", **{"data-part": "rows not drawn"}) for i, line in enumerate(drawn.not_drawn)]
     return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.lines), *missing, *(ui.div(text, class_="spv-bp-note") for text in drawn.warnings), *after)
 
@@ -1180,7 +1201,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         now, asked, drawn = rev.get(), rows_open.get(), drawn_plot()
         if asked is None or not isinstance(drawn, Drawn) or tuple(asked[:2]) != (now, drawn.plot_id):
             return ui.div()
-        return shown_rows_ui(drawn.not_drawn[asked[2]], ui.input_action_button("rows_close", words.CLOSE_ROWS, class_="spv-bp-btn"))
+        return shown_rows_ui(drawn.not_drawn[asked[2]], ui.input_action_button("rows_close", words.close_rows(drawn.not_drawn[asked[2]].total == 1), class_="spv-bp-btn"))
 
     def _name_note(text: str):
         """An advice of information (mark "i", D-1405) on the names a scale is given; never part of what HOME says."""
@@ -1537,21 +1558,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         existing = steps[index] if index is not None and index < len(steps) else None
         if existing is not None and existing.get("action") != action:
             existing = None
-        form, _, controls = m.step_controls(sel, action, index)
-        out: List[Any] = []
-        for f in form.fields:
-            control = controls.get(f.key)
-            if control is None:
-                continue
-            note = f.key in NOTE_KEYS
-            label = NOTE_LABELS[f.key] if note else f.label + (" (required)" if f.required else "")
-            out.append(box(f"sp_{f.key}", label, control, rows=2, group="comment" if note else "step"))      # the notes stay while the action is chosen again
-            if f.help:
-                out.append(ui.div(f.help, class_="spv-bp-nodenote"))
-            if control.read == "list":
-                out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
-            for problem in f.problems:
-                out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
+        out = step_fields(m, sel, action, index, box)
         out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("step_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
         return ui.div(*out)
@@ -1960,7 +1967,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if row.control is not None and row.control.read == "list":
                 out.append(ui.div(LIST_HELP, class_="spv-bp-nodenote"))
             for problem in row.problems:
-                out.append(ui.div(problem, class_="spv-bp-note spv-bp-bad"))
+                out.append(problem_box(problem))
         if any(row.control is not None for row in part.rows):
             out.append(ui.input_action_button("elem_save", "Save", class_="spv-bp-btn spv-bp-primary"))
         out.extend(panels.element_views(m, sel))

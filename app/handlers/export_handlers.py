@@ -32,7 +32,7 @@ import zipfile
 from pathlib import Path
 
 from utils.filter_values import HAS_VALUE
-from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refusal_words, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
@@ -78,7 +78,7 @@ from app.modules.recipe_copy import recipe_run_words
 from app.modules.trial_guard import trial_steps_refusal
 from app.modules.step_text_check import (NOT_KEPT, add_state, can_keep, changed_lines, read_record, rebuild_tables, record_path, stop_text, texts_hash, texts_of,
                                          unknown_text)
-from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
+from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, run_record_of_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
 from utils.id_completion import added_line_words
@@ -310,6 +310,11 @@ def build_export_provenance(
         sw_versions["shiny"] = _shiny.__version__
     except Exception as exc:
         _missing("the version of Shiny", exc)
+    try:
+        import PIL as _pillow       # it writes the pictures of the bundle
+        sw_versions["pillow"] = _pillow.__version__
+    except Exception as exc:
+        _missing("the version of Pillow", exc)
 
     # Data analysis recipe info (EXPORT-AUDIT-COMPLETE-1)
     data_analysis_recipe_path_str = NOT_RECORDED
@@ -899,7 +904,8 @@ def define_export_server(input, output, session, *,
                          session_processing_issues=None,
                          view_keys=None,
                          session_manager=None,
-                         home_visits=None):
+                         home_visits=None,
+                         steps_recipe=None):
     """Register export-bundle + system-tools handlers.
 
     Reactive deps (kwargs):
@@ -912,6 +918,7 @@ def define_export_server(input, output, session, *,
       home_state         : reactive.Value[dict] | None
       safe_input         : helper (input, key, default) → value
       view_keys          : reactive.Calc[DataAnalysisRecipeKeys]  the keys the open view was built on
+      steps_recipe       : () -> str | None, the recipe the audit steps of the view belong to (None: none seen yet)
       home_visits        : () -> int, the returns of HOME from another user space: the panel is drawn again at each (`home_return.py`)
     The export makes the audit copy of the recipe itself from the committed audit steps (`audit_places.audit_copy_for`) and reads the tables of its places and plots through
     `export_places.PlaceReader` (the orchestrator): the same reader as HOME's plot, so a table file equals the table its plot is drawn from. The audit steps are applied to the
@@ -1226,8 +1233,9 @@ def define_export_server(input, output, session, *,
         with reactive.isolate():
             _session = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
             if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS, writing=False):      # item 665: the bundle would hold the older steps of this page
-                _notify("\u274c " + NOT_EXPORTED_WORDS, type="error", duration=None)
-                yield blocked_export_zip(NOT_EXPORTED_WORDS)
+                _words = refusal_words(session_manager, _session, NOT_EXPORTED_WORDS)
+                _notify("\u274c " + _words, type="error", duration=None)
+                yield blocked_export_zip(_words)
                 return
         try:
             # the bar of the export, which draws every figure; the page puts the time passed beside the bar (item 657)
@@ -1348,6 +1356,15 @@ def define_export_server(input, output, session, *,
         # Reshuffle is not gated by it, so the export holds what the user saw.
         with reactive.isolate():
             _home_state_now = home_state.get() if home_state is not None else None
+        # Just after the recipe is changed the view still holds the audit steps and Reshuffle pins of the recipe before: they are never read as this recipe's (the page greys the button too).
+        _of = steps_recipe() if steps_recipe is not None else None
+        if _of not in (None, data_analysis_recipe_id) and any((_home_state_now or {}).get(f) for f in ("audit_pipeline", "plot_overrides")):
+            _text = notice(f"The audit steps in this view belong to the recipe '{_of}', not to the recipe '{data_analysis_recipe_id}' that is exported, so nothing was exported",
+                           "wait until the page shows the recipe you chose, then export again")
+            with reactive.isolate():
+                _notify("\u274c " + _text, type="error", duration=None)
+            yield blocked_export_zip(_text)
+            return
         _plot_seeds = export_seed_plan(
             dict(all_plots), _home_state_now, default=viz_factory.default_random_state,
             recipe_default=(cfg.raw_config.get("plot_defaults") or {}).get("random_state"),
@@ -1783,7 +1800,7 @@ def define_export_server(input, output, session, *,
 
                 def _app_remarks(p_id: str) -> list[str]:
                     reaching = [_r for _r, _f in zip(_place_records, _step_facts) if p_id in _f["plots"]]
-                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config).short())
+                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config))
                     return ([said] if said else []) + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
 
                 # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)
@@ -2426,6 +2443,9 @@ def define_export_server(input, output, session, *,
                         _temp_manager, _temp_id = build_temporary_session(
                             Path(_scratch), orchestrator, data_analysis_recipe_id, _view_steps, _view_overrides, recipe_sha256=prov["data_analysis_recipe_sha256"])
                         _temp_manager.write_session_part(zf, _temp_id, prefix=_session_prefix)
+                        # an import compares these two with the session part (row 9). They stand here and not under `session`: they are of the session built into the bundle, and `session`
+                        # says only what was read of the open one
+                        _session_part_record.update(run_record_of_session(_temp_manager.read_register(_temp_id)))
                     _session_part_record["folder"] = f"{SESSION_PART_DIR}/{_temp_id}"
             except WriteFailure:
                 raise      # D-1553: the plain line of the scratch folder is shown by export_bundle_download
@@ -2549,7 +2569,8 @@ def define_export_server(input, output, session, *,
                 "Open the tables in Excel:",
                 *EXCEL_UTF8_LINES,
             ]
-            zf.writestr(f"{bundle_dir}/README.txt", "\n".join(readme_lines))
+            # one entry is one line of the file: a reason typed on several lines cannot look like another line of it (`audit_steps.yaml` keeps it as typed)
+            zf.writestr(f"{bundle_dir}/README.txt", "\n".join(" ".join(line.splitlines()) for line in readme_lines))
 
             # ── effective_run.yaml, last: it holds the fingerprint (sha256) of the audit steps file and of every output file of the bundle, and of every file of the session part (D-1324) ──
             _bundle_prefix = f"{bundle_dir}/"
@@ -2634,8 +2655,8 @@ def define_export_server(input, output, session, *,
         audit = sr.current_audit(register) or {}
         metadata = sr.current_metadata(register) or {}
         return {"session_id": register.get("session_id"), "session_label": register.get("label"), "register_revision": register.get("revision"),
-                "recipe_id": register.get("data_analysis_recipe_id"), "recipe_sha256": register.get("data_analysis_recipe_sha256"),
-                "main_data_hash": (register.get("main_data") or {}).get("data_hash"), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
+                "recipe_id": register.get("data_analysis_recipe_id"),
+                **run_record_of_session(register), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
                 "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or []),
                 # W1: the software the session was made with (the running app's is in `software_versions` and `git_commit` of this file); None for a session made before the versions were recorded
                 "versions": register.get("versions")}

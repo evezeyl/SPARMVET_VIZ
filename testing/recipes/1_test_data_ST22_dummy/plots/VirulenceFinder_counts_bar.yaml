@@ -1,5 +1,7 @@
 ui_label: "Virulence Bar"
 description: "One bar per sample, one block per DIFFERENT virulence gene detected in the sample (VirulenceFinder) that is on the APEC/STEC list of the recipe. It counts genes, not table rows: a gene with two hits in a sample has two rows in the table behind the figure (ST22_Anchor), and it is counted once. The plot's own tier 3 makes one row per sample and gene (a sample with none has one row with no gene and no height, so it has a place on the axis and no block), with the number of genes of the sample (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with no reported result for any of them stays on the axis with no block."
+figure_remarks:
+- "A sample without any block has no reported result for a listed gene."
 taxonomy: {"family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Intermediate"}
 from: virulence_genes_per_sample
 layers:
@@ -25,15 +27,10 @@ layers:
   params:
     breaks_integer: true
     expand: [0, 0, 0.05, 0]
-- name: step_theme_custom
-  params:
-    plot_subtitle:
-      name: element_text
-      params: {linespacing: 1.7}
 - name: plotnine_labs
   params:
     title: Virulence genes per sample (APEC/STEC list)
-    subtitle: "One block per gene. A sample without any block has no reported result\nfor a listed gene."
+    subtitle: "One block per gene."
     x: Sample Id
     y: Number of different virulence genes
 - name: modif_element_text
