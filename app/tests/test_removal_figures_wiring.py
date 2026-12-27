@@ -8,6 +8,9 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_removal_figures_wi
 # @end_deps
 """
 import asyncio
+from pathlib import Path
+
+import pytest
 from types import SimpleNamespace
 
 from shiny import reactive
@@ -78,3 +81,23 @@ def test_home_hands_the_handlers_the_figures_of_the_steps_in_force(tmp_path, mon
         assert now([{**step, SET_ASIDE: {"why": "x"}}]) == [], "a step set aside does not run, so it takes nothing away"
         assert handed["metadata"]([step]) == records
         assert handed["figure_field"]([], [step]) == records
+
+
+@pytest.mark.parametrize("how", ["raises", "answers"])
+def test_why_the_figures_could_not_be_computed_names_no_folder_of_this_computer(tmp_path, monkeypatch, how):
+    """The words go into the line of the audit log, which goes into a bundle."""
+    handed = {}
+    monkeypatch.setattr(home_theater, "define_trial_server", lambda *a, **k: handed.update(figure_field=k["figure_field"]))
+    words = f"cannot open {Path.home()}/lab/x.tsv"
+
+    def fails(*a, **k):
+        if how == "raises":
+            raise OSError(words)
+        return None, None, words
+
+    step = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "s1", "na": "remove"}, reason="why", place="T1:T", node_id="d1")
+    Home(ViewWorld(tmp_path), monkeypatch, mode="audit")
+    monkeypatch.setattr(home_theater, "figures_and_every", fails)
+    with reactive.isolate():
+        said = handed["figure_field"]([], [step])["not_computed"]
+    assert said.endswith("cannot open x.tsv") and str(Path.home()) not in said, said

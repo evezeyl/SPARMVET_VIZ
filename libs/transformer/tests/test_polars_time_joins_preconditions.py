@@ -495,7 +495,7 @@ def test_dynamic_the_types_and_the_durations_must_fit_and_say_so_plainly():
         dynamic(index_column="d", every="3i")
     with pytest.raises(TransformationError, match="offset '1w'"):
         dynamic(offset="1w")
-    with pytest.raises(TransformationError, match="every 3 is not a duration text"):
+    with pytest.raises(TransformationError, match="every has the wrong form. Fix: write a duration as text"):
         dynamic(every=3)
 
 
@@ -654,7 +654,7 @@ def test_rolling_the_types_and_the_durations_must_fit_and_say_so_plainly():
         rolling(period="3d")
     with pytest.raises(TransformationError, match="'3i' counts whole numbers but the index column 'd' is Date"):
         rolling(index_column="d")
-    with pytest.raises(TransformationError, match="period 3 is not a duration text"):
+    with pytest.raises(TransformationError, match="period has the wrong form. Fix: write a duration as text"):
         rolling(period=3)
 
 

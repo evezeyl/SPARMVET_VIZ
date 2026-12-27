@@ -207,13 +207,14 @@ class TestRecipeSwitchClearsFilters:
         _stage_sample_filter(page)
         page.locator("#filter_apply").click()
         _wait_shiny(page)
+        expect(page.locator("#filter_controls_ui")).to_contain_text("1 active")      # said while a filter is applied, so that its absence below means something
         _choose_recipe(page, B)
         _wait_shiny(page)
         expect(_notices(page)).to_have_count(1, timeout=8_000)
         _open_filters_panel(page)
         expect(page.locator("#filter_remove_0")).to_have_count(0)
         expect(page.locator("#filter_apply")).not_to_contain_text("(1)")
-        expect(page.locator("body")).not_to_contain_text("Active Filters")
+        expect(page.locator("#filter_controls_ui")).not_to_contain_text("1 active")
 
     def test_staged_filter_is_removed_and_noticed(self, page: Page, shiny_app: ShinyAppProc):
         _fresh(page, shiny_app.url)

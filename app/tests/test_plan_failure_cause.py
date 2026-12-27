@@ -8,7 +8,7 @@ import errno
 import polars as pl
 import pytest
 
-from app.modules.plan_composer import _failure
+from app.shared.plan_composer import _failure
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, PlanFailure

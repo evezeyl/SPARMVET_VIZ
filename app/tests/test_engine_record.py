@@ -131,7 +131,9 @@ def test_a_plot_engine_the_app_has_no_library_for_is_recorded_as_written_and_not
 
 def test_the_record_adds_one_key_and_changes_none_of_the_others(tmp_path, monkeypatch):
     run = effective_run(tmp_path, monkeypatch)
-    assert OLD_KEYS <= set(run) and set(run) - OLD_KEYS == {"engines"}
+    # this harness renders no report, and a part that is not written is listed
+    assert [item["part"] for item in run["not_written"]] == ["the rendered report (report.html)"]
+    assert OLD_KEYS <= set(run) and set(run) - OLD_KEYS == {"engines", "not_written"}
 
 
 def test_the_record_is_the_same_when_the_same_export_is_made_twice(tmp_path, monkeypatch):

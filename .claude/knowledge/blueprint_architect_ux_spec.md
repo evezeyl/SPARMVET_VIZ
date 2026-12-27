@@ -175,7 +175,7 @@ plot.target_dataset  →  the input_fields file of the schema
 
 **Critical:** `target_dataset` is a key of the plot entry itself (`plot_spec["target_dataset"]`); there is no `spec:` wrapper since 2026-11-17.
 
-**Implementation:** `resolve_fields_for_schema(target_dataset_id, ctx_map, inc_map)` in `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` handles this recursion.
+**Implementation:** `resolve_fields_for_schema(target_dataset_id, ctx_map, inc_map)` in `data_analysis_recipe_navigator.py` (removed) handles this recursion.
 
 **Materialization for plot preview:** `orchestrator.materialize_tier1(collection_id=target_dataset_id)` — NOT `plot_id`. The parquet is stored as `anchors/{target_dataset_id}.parquet`.
 
@@ -223,9 +223,9 @@ existing join node (edit pre-fill). Replaces the former fabricated join modal.
   emits a canonical step via `build_join_step` (symmetric `on`; asymmetric `left_on`+`right_on`;
   scalar vs list) into `logic_stack` (append, or replace when editing).
 
-Pure logic lives in `libs/blueprint_arch/src/blueprint_arch/join_designer.py`
+Pure logic lives in `join_designer.py` (removed)
 (`compute_key_match`, `build_join_step`, `parse_join_step`); reactive wiring in
-`app/handlers/blueprint_handlers.py`; UI shell in `app/modules/wrangle_studio.py`.
+`blueprint_handlers.py` (removed); UI shell in `wrangle_studio.py` (removed).
 
 ---
 

@@ -120,3 +120,11 @@ def test_nothing_is_written_before_the_flush(parts):
     assert read(issues) == [] and read(alerts) == []
     session.flush()
     assert len(read(issues)) == 1 and len(read(alerts)) == 1
+
+
+def test_the_same_words_of_another_session_or_data_are_a_second_entry_and_of_the_same_one_are_not(parts):
+    session, issues, alerts, report = parts
+    for scope in (("s1", "d1", "r"), ("s1", "d1", "r"), ("s2", "d1", "r"), ("s2", "d2", "r")):
+        report(entry(), "Plot 'p': no row.", "message", scope)
+        session.flush()
+    assert len(read(issues)) == 3 and len(read(alerts)) == 3

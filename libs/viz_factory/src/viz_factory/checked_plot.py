@@ -36,11 +36,12 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 from plotnine import aes, element_text, ggplot, labs, theme
-from utils.component_names import is_family
+from plotnine._mpl.layout_manager import PlotnineLayoutEngine
+from utils.component_names import is_family, scale_aesthetic
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
-from viz_factory.false_plot import EMPTY_LOOKS, FalsePlot, empty_look_words
+from viz_factory.false_plot import COLOUR_LOOKS, EMPTY_LOOKS, FalsePlot, empty_look_words
 from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words, used_looks
 from viz_factory.plot_size import GuardedPlot, TooBig
 
@@ -292,7 +293,8 @@ class PlotContext:
     def _empty_look(self) -> Optional[tuple]:
         """(look, layer or None) when the empty cells of a look's column are what makes the draw fail: the plot draws without those rows (when every
         cell is empty: without the look). None when it is not proven."""
-        for look in EMPTY_LOOKS:
+        identity = self._identity_looks()
+        for look in (*EMPTY_LOOKS, *(colour for colour in COLOUR_LOOKS if colour in identity)):
             column = self.mapping.get(look)
             if not (isinstance(column, str) and column in self.df.columns):
                 continue
@@ -312,6 +314,11 @@ class PlotContext:
                 continue
             return look, self.steps[found[0]].where if found else None
         return None
+
+    def _identity_looks(self) -> set:
+        """The looks whose scale in force (the last one written) is an identity scale."""
+        acting = {scale_aesthetic(step.name): step.name for step in self.steps if scale_aesthetic(step.name)}
+        return {aesthetic for aesthetic, name in acting.items() if name.endswith("_identity")}
 
     def locate(self) -> Optional[tuple]:
         """(step index, (parameter, value) or None) of the step whose layer first makes drawing fail, or None."""
@@ -431,7 +438,7 @@ class PlotContext:
         cause = self._empty_look()
         if cause is not None:
             look, layer = cause
-            return plot_failure(self.plot_id, *empty_look_words(self.df, self.mapping, look), layer=layer,
+            return plot_failure(self.plot_id, *empty_look_words(self.df, self.mapping, look, look in self._identity_looks()), layer=layer,
                                 evidence={"aesthetic": look, "error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         violin = next((step for step in self.steps if "violin" in step.name), None)
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
@@ -468,6 +475,34 @@ def text_error_figure(heading: str, text: str, size=(6.4, 4.8), color: str = "#d
     return figure
 
 
+class _CaptionInside(PlotnineLayoutEngine):
+    """plotnine's layout, and then: a caption that runs out of the picture is broken into lines the way `with_sentence_below` does it (the words and the recipe's own
+    line breaks stay), started at the left edge of the picture, and the figure is laid out once more to make room. A caption that is inside is not touched, so such a
+    figure is the same to the pixel. PROVISIONAL place."""
+
+    def __init__(self, plot):
+        super().__init__(plot)
+        self._broken = False
+
+    def execute(self, fig):
+        super().execute(fig)
+        caption = self.plot.labels.caption
+        text = next((made for made in fig.texts if made is self.plot.theme.targets.plot_caption), None)
+        if text is None:                     # the theme hides it
+            return
+        if not self._broken:
+            box = text.get_window_extent(fig._get_renderer())
+            if box.x0 >= -0.5 and box.x1 <= fig.bbox.width + 0.5:
+                return
+            # a tenth of the width is left free: the margin of the picture, and a font of the theme that is wider than the one measured
+            text.set_text(_wrapped(caption, float(fig.get_size_inches()[0]) * 72 * 0.9, text.get_fontproperties()))
+            self._broken = True
+            super().execute(fig)
+        text.set_horizontalalignment("left")
+        text.set_multialignment("left")
+        text.set_x(self.plot.theme.getp("plot_margin_left", 0.01))
+
+
 class CheckedPlot(GuardedPlot):
     """A `ggplot` that names the layer and the fix when drawing fails. The factory returns this; it draws like any ggplot."""
 
@@ -481,6 +516,9 @@ class CheckedPlot(GuardedPlot):
             figure = super().draw(show=show)
             if context is not None and _has_dashes_without_width(figure):
                 raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned
+            engine = figure.get_layout_engine()
+            if self.labels.caption and isinstance(engine, PlotnineLayoutEngine):
+                figure.set_layout_engine(_CaptionInside(engine.plot))
             return figure
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")
@@ -513,12 +551,12 @@ class CheckedPlot(GuardedPlot):
 _CAPTION_SIZE = 9   # points
 
 
-def _wrapped(text: str, points: float) -> str:
-    """`text` broken into lines that are no wider than `points` at the size of the caption, measured as matplotlib writes it. A word wider than a line is cut."""
+def _wrapped(text: str, points: float, font=None) -> str:
+    """`text` broken into lines that are no wider than `points` in `font` (without it: at the size of the caption the app writes), measured as matplotlib writes it. A word wider than a line is cut."""
     from matplotlib.font_manager import FontProperties
     from matplotlib.textpath import TextToPath
 
-    measure, font = TextToPath(), FontProperties(size=_CAPTION_SIZE)
+    measure, font = TextToPath(), font or FontProperties(size=_CAPTION_SIZE)
 
     def fits(line: str) -> bool:
         return measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points

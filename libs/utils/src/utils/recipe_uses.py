@@ -12,7 +12,7 @@ Pure: the resolved recipe (a dictionary) in, plain records out. No file, no engi
 # @deps
 # provides: method:RecipeUses.step_facts, method:RecipeUses.columns_before, method:RecipeUses.columns_of, constant:RIGHT_TABLE_PARAMS, class:RecipeUses, method:RecipeUses.origin, method:RecipeUses.changed_by, class:Origin, class:Event, class:ColumnUses, class:Use, class:PlaceReader, function:formula_refs, function:whole_table_actions, constant:MADE, constant:NAME, constant:FORMULA, constant:PATTERN, constant:ALL, constant:KEY, constant:FIGURE, constant:LABEL, constant:WRITTEN
 # consumes: libs/utils/src/utils/action_names.py (JOIN_ASOF), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/step_effects.py (flow_of, names_read, written_names, ALL_COLUMNS_WHEN_ABSENT, FORMULA_PARAMS, NAMED_READS, VALUE_OR_FORMULA_PARAMS), libs/utils/src/utils/join_keys.py (key_columns, suffix_of), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/plot_text_check.py (facet_variables), libs/utils/src/utils/step_words.py (Known)
-# consumed_by: app/blueprint/used_lists.py, app/blueprint/screen_model.py, libs/utils/tests/test_column_offers.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
+# consumed_by: app/blueprint/used_lists.py, app/blueprint/screen_model.py, app/tests/test_blueprint_column_offers.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/utils/tests/test_recipe_uses.py
 # doc: .claude/design/spaces/BLUEPRINT.md
 # @end_deps
 """
@@ -216,7 +216,7 @@ def _keys_dropped(step: Mapping, how: Any, left_keys: Sequence[str], right_keys:
     merge = step.get("coalesce")
     if step.get("action") == action_names.JOIN_ASOF:
         by = step.get("by", step.get("by_right"))                                        # the `by` columns of the joined table are always dropped
-        n_by = 0 if by is None else 1 if isinstance(by, str) else len(by)
+        n_by = 1 if isinstance(by, str) else len(_as_list(by))
         on = len(right_keys) - n_by
         same = set() if merge is False else {b for a, b in zip(left_keys[:on], right_keys[:on]) if a == b}
         return set(), same | set(right_keys[on:])
@@ -231,6 +231,11 @@ def _plain_names(value) -> Tuple[str, ...]:
     """The names a step lists, when each is a name as written; () for a pattern or another form."""
     names = [value] if isinstance(value, str) else value if isinstance(value, list) else []
     return tuple(names) if all(isinstance(n, str) and n != "*" and not is_pattern(n) for n in names) else ()
+
+
+def _as_list(value: Any) -> list:
+    """`value` when the recipe writes a list there; else an empty one (the recipe check says what is wrong with it)."""
+    return value if isinstance(value, list) else []
 
 
 # Parameters of a step that name columns of the table it joins in (`right_ingredient`), not of its own table. A new join action with a column parameter must say which table it reads
@@ -505,7 +510,7 @@ class RecipeUses:
         action, index = step.get("action"), step.get("index")
         if index is None and action == action_names.PIVOT:
             return                                                             # every column that is neither `on` nor `values` stays
-        texts = [] if index is None else [index] if isinstance(index, str) else [t for t in index if isinstance(t, str)]
+        texts = [index] if isinstance(index, str) else [t for t in _as_list(index) if isinstance(t, str)]
         stays = [n for t in texts for n in (_taken(t, table.names) if is_pattern(t) else (t,))]
         made = [str(step.get("variable_name") or "variable"), str(step.get("value_name") or "value")] if action == action_names.UNPIVOT else []
         kept = {n: self._get(table, scope, n) for n in stays}
@@ -594,6 +599,8 @@ class RecipeUses:
         if how in ("semi", "anti"):
             return after
         suffix = join_keys.suffix_of(step)
+        if not isinstance(suffix, str):
+            suffix = join_keys.suffix_of({})
         gone_left, gone_right = _keys_dropped(step, how, left_keys, right_keys)
         if how == "full" and step.get("coalesce") is True:                     # one column holds the values of both keys
             for name, left_id, right_id in zip(left_keys, left_ids, right_ids):
@@ -650,10 +657,10 @@ class RecipeUses:
         facet = entry.get("facet_by")
         for value in facet if isinstance(facet, list) else [facet]:
             add(value)
-        for item in entry.get("filters") or []:
+        for item in _as_list(entry.get("filters")):
             if isinstance(item, Mapping):
                 add(item.get("column"))
-        for layer in entry.get("layers") or []:
+        for layer in _as_list(entry.get("layers")):
             if not isinstance(layer, Mapping):
                 continue
             params = layer.get("params") if isinstance(layer.get("params"), Mapping) else {}

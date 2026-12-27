@@ -2,6 +2,7 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_prepare_removal.py -q
 """
+import dataclasses
 import io
 from types import SimpleNamespace
 
@@ -11,11 +12,13 @@ import pytest
 from shiny import reactive
 
 from app.handlers import plot_rows_handlers as P
+from app.modules.audit_try import KIND_DROP, KIND_FILTER
 from app.modules.prepare_removal import removable_columns
 from app.handlers.trial_handlers import RECALCULATED as P_RECALCULATED
-from app.shared.plot_rows_line import plot_lines
+from app.shared.plot_rows_line import NO_REMOVAL_OF_CAUSE, _removal_of, plot_lines
 from app.tests.test_trial_panel_dependencies import _record, _set, _world
 from utils.filter_values import HAS_VALUE, filter_condition
+from viz_factory import rows_not_drawn as rnd
 from viz_factory.viz_factory import VizFactory
 
 matplotlib.use("Agg")
@@ -226,3 +229,54 @@ def test_where_no_step_can_be_prepared_one_line_says_why(why, words):
 def test_a_button_names_its_column_when_the_line_has_more_than_one_empty_column():
     assert P.PREPARE in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "")[0])
     assert "no value in y" in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "", of_several=True)[0])
+
+
+@pytest.mark.parametrize("cause", rnd._ORDER)
+def test_every_cause_of_rows_not_drawn_has_its_own_answer_about_the_step(cause):
+    assert cause in NO_REMOVAL_OF_CAUSE, "a new cause needs its line: add it to NO_REMOVAL_OF_CAUSE and, when it has a code of its own, to WHY_NO_STEP"
+    layer = SimpleNamespace(kind=rnd.ROWS)
+    found = _removal_of(layer, [SimpleNamespace(cause=cause, columns=("y",))])
+    if cause == rnd.NO_VALUE:
+        assert found == {"can_remove": ("y",)}
+        return
+    why = found["no_removal"]
+    assert "can_remove" not in found and why in P.WHY_NO_STEP
+    if cause not in (rnd.NO_COLOUR, rnd.EMPTY_PANEL, rnd.OTHER):
+        assert why == "value"
+    assert ("not missing a value" in P.WHY_NO_STEP[why]) == (why == "value"), "rows without a value are never told to have one"
+
+
+def test_rows_with_no_value_for_the_colour_are_told_so():
+    table = pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [1.0, 2.0, 3.0], "g": ["a", None, "b"]})
+    entry = {"mapping": {"x": "x", "y": "y", "color": "g"}, "layers": [POINT, {"name": "plotnine_scale_color_discrete", "params": {"na_value": "none"}}]}
+    [line] = plot_lines(VizFactory().render(table.lazy(), {"plots": {"p": entry}}, "p"))
+    assert line.causes[0].kind == rnd.NO_COLOUR and line.can_remove == () and line.no_removal == "colour", line.text
+    assert "no value for the colour" in P.WHY_NO_STEP[line.no_removal]
+
+
+@pytest.mark.parametrize("scale", [{"name": "plotnine_scale_y_continuous", "params": {"limits": [0, 2]}}, {"name": "plotnine_scale_y_log10", "params": {}}], ids=["above a limit", "a log axis"])
+def test_a_calculated_shape_is_not_said_to_be_partly_drawn(scale):
+    table = pl.DataFrame({"g": ["a", "a", "a", "b"], "w": [1.0, 1.0, 1.0, 0.0]})
+    entry = {"mapping": {"x": "g", "weight": "w"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}, scale]}
+    lines = plot_lines(VizFactory().render(table.lazy(), {"plots": {"p": entry}}, "p"))
+    assert lines, "a bar is not drawn"
+    for line in lines:
+        assert line.no_removal != "partly" and "part of these rows" not in P.WHY_NO_STEP[line.no_removal], (line.text, line.no_removal)
+
+
+def test_a_step_that_would_empty_rows_the_line_does_not_count_is_said_to_remove_more():
+    table = pl.DataFrame({"y": [1.0, None, None]})
+    line = SimpleNamespace(can_remove=("y",), rows=(1,), no_removal="")
+    assert removable_columns(line, table, table.lazy()) == ((), "more")
+    drawn = pl.DataFrame({"y": [1.0, 2.0]})      # every empty value is outside the filter of the plot
+    assert removable_columns(line, drawn, table.lazy()) == ((), "more")
+
+
+@pytest.mark.parametrize("kind, told", [(KIND_FILTER, True), (KIND_DROP, False)])
+def test_only_the_trial_of_the_condition_says_that_the_figure_is_calculated_again(monkeypatch, kind, told):
+    world = _world(monkeypatch)
+    with reactive.isolate():
+        world.pending.set([{**ROW, "prepared": ("recipe",)}])
+    _set(world, dataclasses.replace(_record(world), kind=kind))
+    with reactive.isolate():
+        assert (P_RECALCULATED in str(world.found["trial_entry_ui"]())) is told

@@ -341,7 +341,8 @@ def brewer_type(name) -> Optional[str]:
 # A cell that is empty in the column of a look that plotnine cannot draw without a value (D-1972 reading, PROVISIONAL words): the look, the scale
 # component that takes `na_value`, and a value that draws it rightly.
 _NA_VALUES = {"size": "0.5", "shape": "x", "linetype": "dotted", "alpha": "0.3"}
-_LOOK_WORDS = {"size": "size", "shape": "shape", "linetype": "line type", "alpha": "transparency"}
+_LOOK_WORDS = {"size": "size", "shape": "shape", "linetype": "line type", "alpha": "transparency", "color": "colour", "fill": "fill colour"}
+COLOUR_LOOKS = ("color", "fill")   # an empty cell makes the draw fail only with an identity scale: the other scales have a colour for it
 EMPTY_LOOKS = tuple(_NA_VALUES)
 LINE_SHAPES = ("geom_boxplot", "geom_violin", "geom_crossbar")   # without a width they keep their fill and lose their lines, the median included
 
@@ -355,16 +356,22 @@ def _groups_of(df: pd.DataFrame, mapping: dict, empty: pd.Series) -> str:
     return ""
 
 
-def empty_look_words(df: pd.DataFrame, mapping: dict, look: str) -> tuple:
-    """(what, fix) for a layer that cannot be drawn rightly because the column of `look` has no value in some rows."""
+def empty_look_words(df: pd.DataFrame, mapping: dict, look: str, identity: bool = False) -> tuple:
+    """(what, fix) for a layer that cannot be drawn rightly because the column of `look` has no value in some rows. `identity`: the scale of the look takes
+    the values as they are, and plotnine's identity scales do not use `na_value`, so it is not named. A recipe cannot give a layer a table of its own
+    (`data`, see `parameters.LAYER_NOT_EXPOSED`), so the plot's table is the only one that can hold the empty cells."""
     column = mapping[look]
     empty = df[column].isna()
     kind = "continuous" if pd.api.types.is_numeric_dtype(df[column]) and look in ("size", "alpha") else "discrete"
     what = (f"the column '{column}' is the {_LOOK_WORDS[look]} of the figure, and it has no value in {_rows(int(empty.sum()), len(df))}"
             f"{_groups_of(df, mapping, empty)}: these shapes cannot be drawn correctly")
-    fix = (f"write na_value in the scale of {_LOOK_WORDS[look]} (add the layer plotnine_scale_{look}_{kind} with na_value: {_NA_VALUES[look]}, "
-           f"or write na_value in the scale the recipe already has), or fill the empty cells of '{column}' in a step of the recipe, "
-           f"or fill them in your data file if they are empty there, or take {look} out of the mapping of the plot")
+    if identity:
+        way = f"the scale of {_LOOK_WORDS[look]} takes the values as they are (identity), so na_value does not fill them: fill"
+    else:
+        way = (f"write na_value in the scale of {_LOOK_WORDS[look]} (add the layer plotnine_scale_{look}_{kind} with na_value: {_NA_VALUES[look]}, "
+               "or write na_value in the scale the recipe already has), or fill")
+    fix = (f"{way} the empty cells of '{column}' in a step of the recipe, or fill them in your data file if they are empty there, "
+           f"or take {look} out of the mapping of the plot")
     return what, fix
 
 
@@ -849,7 +856,7 @@ class Watch:
             if lost and not shown:
                 raise FalsePlot(*lost[1], layer_index=lost[0])
 
-    def widths(self, layers, table: pd.DataFrame) -> None:
+    def widths(self, layers, table: pd.DataFrame, scales=()) -> None:
         """A box, violin or crossbar with no value of the size has no lines: a dark block without its median reads as a result."""
         for index, lay in enumerate(layers):
             column = lay.mapping.get("size")
@@ -861,7 +868,8 @@ class Watch:
             if not lay.data.loc[drawn, "size"].isna().any():
                 continue
             if table[column].isna().any():
-                raise FalsePlot(*empty_look_words(table, dict(lay.mapping), "size"), layer_index=index, empty_look="size")
+                identity = any("identity" in type(scale).__name__ and "size" in scale.aesthetics for scale in scales)
+                raise FalsePlot(*empty_look_words(table, dict(lay.mapping), "size", identity), layer_index=index, empty_look="size")
             raise FalsePlot(f"the scale of size gives no size to some values of '{column}': these shapes cannot be drawn correctly",
                             "name every value in the scale of size, or take size out of the mapping of the plot", layer_index=index)
 

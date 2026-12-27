@@ -49,7 +49,7 @@ from app.shared.recipe_text_view import recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.typed_values import RefusedCells, TextDrafts, TypedValues, resend_after_redraw
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
-from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
+from app.blueprint.preview_service import Drawn, NotDrawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils.entity_words import entity_words
 from utils.polars_types import FORMAT_EXAMPLES, exact_times_as_text
@@ -97,7 +97,7 @@ def _work_layout(helper=None):
                       class_="spv-bp-panelhead"), ui.output_ui("tree_view"), class_="spv-bp-left"),
         ui.div(map_ui(), ui.navset_tab(
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
-            ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
+            ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note"), ui.output_ui("plot_rows")),
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
             ui.nav_panel(words.GUIDE_TAB, ui.output_ui("guide_body")),
             *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
@@ -172,9 +172,18 @@ def blueprint_ui(helper=None):
     )
 
 
-def plot_note_ui(drawn: Drawn, *after):
-    """What stands under the drawn plot: the sentences about the figure, then what the drawing warns about, then `after`."""
-    return ui.div(*(ui.div(text, class_="spv-bp-note") for text in (*drawn.lines, *drawn.warnings)), *after)
+def plot_note_ui(drawn: Drawn, *after, show=None):
+    """What stands under the drawn plot: the sentences about the figure, the rows it does not draw, then what the drawing warns about, then `after`.
+    `show(i)`: the click script of "Show these rows" of the i-th of `drawn.not_drawn`."""
+    missing = [ui.div(line.text, ui.tags.button(words.SHOW_ROWS, type="button", class_="spv-bp-btn", onclick=show(i)) if show and line.head is not None else "",
+                      class_="spv-bp-note", **{"data-part": "rows not drawn"}) for i, line in enumerate(drawn.not_drawn)]
+    return ui.div(*(ui.div(text, class_="spv-bp-note") for text in drawn.lines), *missing, *(ui.div(text, class_="spv-bp-note") for text in drawn.warnings), *after)
+
+
+def shown_rows_ui(line: NotDrawn, *after):
+    """The rows of one line, as the table view of the preview shows a table: the first rows, and how many of how many."""
+    return ui.div(ui.div(words.rows_shown(line.head.height, line.total), class_="spv-bp-note"), ui.HTML(_table_html(line.head)), *after,
+                  **{"data-part": "rows shown"})
 
 
 @module.server
@@ -1149,7 +1158,29 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if m.gives_names(_plot_id(shown_sel())):
                 lines.append(_name_note(words.NAMES_NOT_COMPARED))
             return ui.div(*lines)
-        return plot_note_ui(drawn, *(_name_note(f"{a.layer}: {a.text}") for a in drawn.name_advices))
+        key = (rev.get(), drawn.plot_id)
+        return plot_note_ui(drawn, *(_name_note(f"{a.layer}: {a.text}") for a in drawn.name_advices),
+                            show=lambda i: _click(ns("rows_show"), [*key, i]))
+
+    rows_open: reactive.Value[Optional[tuple]] = reactive.Value(None)     # (the drawing's `rev`, the plot, the line) whose rows are shown
+
+    @reactive.effect
+    @reactive.event(input.rows_show)
+    def _rows_show():
+        rows_open.set(tuple(input.rows_show()))
+
+    @reactive.effect
+    @reactive.event(input.rows_close)
+    def _rows_close():
+        rows_open.set(None)
+
+    @render.ui
+    def plot_rows():
+        """The rows of the line asked for. A change of the draft or of the choice (`rev`) closes them: rows of an earlier drawing are never shown."""
+        now, asked, drawn = rev.get(), rows_open.get(), drawn_plot()
+        if asked is None or not isinstance(drawn, Drawn) or tuple(asked[:2]) != (now, drawn.plot_id):
+            return ui.div()
+        return shown_rows_ui(drawn.not_drawn[asked[2]], ui.input_action_button("rows_close", words.CLOSE_ROWS, class_="spv-bp-btn"))
 
     def _name_note(text: str):
         """An advice of information (mark "i", D-1405) on the names a scale is given; never part of what HOME says."""

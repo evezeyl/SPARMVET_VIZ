@@ -3,6 +3,8 @@ from: ResFinder_genes
 steps:
   # The biocide genes of the drug table (a gene that is both is here too). A sample with none keeps one line with no gene.
   - action: polars_with_columns
+    ui_label: "Disinfectant and stress-tolerance genes only"
+    description: "Genes that act against biocides are kept, also those that act against antimicrobials too. A sample with none keeps one line marked 'no reported result'."
     comment: "True for a line that holds a disinfectant or stress-tolerance gene."
     named_exprs:
       _shown: (pl.col('gene').is_not_null() & pl.col('gene_kind').is_in(['biocide', 'antimicrobial and biocide'])).fill_null(False)

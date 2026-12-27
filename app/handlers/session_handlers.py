@@ -54,7 +54,7 @@ from app.modules.session_manager import (
 from app.src.bootloader import bootloader
 from app.modules.session_register import label_tooltip
 from app.modules.import_switch import WHERE_NO_SESSION_PANEL, Uploads, import_allowed, import_refusal
-from app.modules.plan_composer import PlanComposerBug
+from app.shared.plan_composer import PlanComposerBug
 
 
 def _size_text(n: int) -> str:
@@ -119,7 +119,7 @@ def define_session_server(input, output, session, *,
         recipe_raw() -> the resolved dictionary of the open recipe; `split_key_drops` asks the rule of a key drop (`utils.key_drop`, by place, D-0358) about the stored
         drops of a restored session. None: nothing is judged.
     recipe_plans : callable | None
-        recipe_plans() -> the engine's plan book of the open recipe (`app/modules/plan_composer.py`), or None; handed to the same rule so that it follows the column by the
+        recipe_plans() -> the engine's plan book of the open recipe (`app/shared/plan_composer.py`), or None; handed to the same rule so that it follows the column by the
         engine's plan and not by the names the recipe declares.
     orchestrator : DataOrchestrator | None
         S5: the orchestrator of this view; a Restore makes it read the session's own data (its per-session mapping, the copies the app kept), and a deletion makes it

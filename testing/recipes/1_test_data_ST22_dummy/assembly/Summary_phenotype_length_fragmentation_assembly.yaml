@@ -2,6 +2,8 @@ steps:
   # Assembly steps: Correlations & Specialization (Optimized Stage-Wise)
   # 1. Start with 'Summary' and filter to Phenotypes ONLY
   - action: modif_filter
+    ui_label: "Count the resistance phenotypes"
+    description: "Each different predicted drug in the pipeline summary counts 1 for a sample. No identity or overlap limit is used, so it can count drugs the ResFinder tables leave out. 'Susceptible' and names starting with 'unknown' add nothing, so a sample with only these has 0; one with nothing written has no count."
     column: category
     op: eq
     value: phenotype
@@ -23,6 +25,8 @@ steps:
 
   # 4. Join with Quality Metrics from the mirror table
   - action: polars_join
+    ui_label: "Add the assembly measures"
+    description: "Genome length, N50 and the number of contigs above 300 bp are added, one line for each."
     right_ingredient: Summary_quality
     'on': [sample_id]
     how: left

@@ -31,7 +31,7 @@ from app.tests.test_export_unread_tables import Wide, _source
 from app.shared.build import tier1_path_for
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils.lineage_data import lineage_of
 from utils.recipe_graph import build_graph
 

@@ -29,7 +29,7 @@ def test_the_entry_of_a_session_to_choose_goes_when_one_is_chosen_and_the_other_
 def test_a_plot_that_cannot_be_read_for_several_sessions_is_marked_in_the_report_home_makes(tmp_path, monkeypatch):
     """The wiring: the entry HOME writes for a plot is the marked one."""
     told = []
-    monkeypatch.setattr(plot_issue_reporter, "make_issue_reporter", lambda *a: lambda entry, message, kind="error": told.append(entry))
+    monkeypatch.setattr(plot_issue_reporter, "make_issue_reporter", lambda *a: lambda entry, message, kind="error", scope=None: told.append(entry))
     world = ViewWorld(tmp_path)
     home = Home(world, monkeypatch)
 

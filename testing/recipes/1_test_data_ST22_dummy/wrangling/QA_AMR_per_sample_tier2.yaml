@@ -4,6 +4,8 @@ from: QA_AMR_per_sample
 steps:
   # count() counts non-empty values, so a sample without a gene gets 0, not 1. Disinfectant and stress-tolerance genes (kind biocide) are not counted.
   - action: polars_group_by
+    ui_label: "Count resistance genes per sample"
+    description: "The genes of each sample are counted, leaving out genes that act only against biocides; a gene that is not in the drug table is counted. A sample with none has 0."
     by: [sample_id, country]
     maintain_order: true
     named_aggs:

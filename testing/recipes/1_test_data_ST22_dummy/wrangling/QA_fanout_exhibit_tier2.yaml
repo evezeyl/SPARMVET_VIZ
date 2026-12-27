@@ -3,6 +3,8 @@ ui_label: "Rows per sample after the join (shows the fan-out)"
 from: QA_fanout_exhibit
 steps:
   - action: polars_group_by
+    ui_label: "Lines per sample"
+    description: "The lines of each sample are counted, to show how much they are repeated."
     by: [sample_id]
     maintain_order: true
     named_aggs:

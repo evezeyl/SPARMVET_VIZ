@@ -542,7 +542,10 @@ class _Check:
         self.required_keys("entity", entity, "entity", "E01")
         population = entity.get("population")
         schemas = self.all_schemas(raw)
-        if population is not None and population not in schemas and population not in (raw.get("joins") or {}):
+        joins = raw.get("joins")
+        if population is not None and not isinstance(population, str):
+            self.add("E02", "entity.population", "population is not text", "write the id of one schema or join")
+        elif population is not None and population not in schemas and not (isinstance(joins, dict) and population in joins):
             self.add("E02", "entity.population", f"population {population!r} is not a table of this recipe", "name a schema or a join")
         elif population in schemas and isinstance(schemas[population], dict):
             fields_ = schemas[population].get("input_fields")

@@ -12,7 +12,7 @@ from viz_factory.arguments import list_only_arguments
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
-from utils.component_names import plotnine_name_of, scale_aesthetic
+from utils.component_names import canonical_mapping, plotnine_name_of, scale_aesthetic
 from utils.axis_zoom import zoom_refusals
 from utils.list_params import text_for_list
 from utils.scale_labels import label_list_refusal
@@ -35,9 +35,11 @@ from utils.filter_values import filter_condition
 from utils.missing_values import keep_missing
 from utils.na_choice import na_of
 from utils.pipeline_error import PipelineError
+import copy
 import dataclasses
 import logging
 import difflib
+import warnings
 
 # @deps
 # provides: class:VizFactory, function:VizFactory.render, constant:DEFAULT_RANDOM_STATE, function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)
@@ -215,6 +217,18 @@ def _palette_misfit(palette_name: str, df, column: str, *, numbers_too: bool) ->
                 "write palette: viridis, or a layer plotnine_scale_fill_distiller (for the colour of lines and points: "
                 "plotnine_scale_color_distiller) with palette: Blues")
     return None
+
+
+def _can_be_built(plot) -> bool:
+    """Whether plotnine can build `plot`; a figure it refuses is not drawn, so no line is said about its colours."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            copy.deepcopy(plot)._build()
+    except Exception:   # noqa: BLE001 - a refusal raises whatever plotnine raises, so it is not told apart from a fault: logged
+        logger.warning("a figure cannot be built, so no line compares its colours", exc_info=True)
+        return False
+    return True
 
 
 class VizFactory:
@@ -407,7 +421,7 @@ class VizFactory:
             warn(pe, plot_scoped=False)
 
         # 5. Validate aesthetics — all mapped columns must exist in the dataset.
-        mapping_spec = resolved["mapping"]
+        mapping_spec = canonical_mapping(resolved["mapping"])
         all_cols = list(df_pandas.columns)
         for aesthetic, col_name in mapping_spec.items():
             if col_name not in all_cols:
@@ -548,14 +562,19 @@ class VizFactory:
         if colours_of is not None and len(df_pandas):
             columns = discrete_columns(df_pandas, mapping_spec, context.steps)
             if columns:
+                read = True
                 try:
                     key = self._key_of_original(colours_of, data_analysis_recipe, plot_id, seed_pin, columns)
                     context.kept_colours, news = kept_palettes(key, df_pandas, columns)
                     kept_counts = {look: entry["count"] for look, entry in key.items()}
                 except Exception:   # noqa: BLE001 - an original that cannot be drawn: today's colours, and that is said
                     logger.warning("the colours of the original figure of %s could not be read", plot_id, exc_info=True)
+                    read = False
                     news = ["The colours of the original figure could not be read, so colours are given anew in this figure: a category can "
                             "have another colour than in the original."]
+                # a refused figure, this one or the original, is not drawn: there are no two figures to compare
+                if news and not (_can_be_built(p) and (read or self._original_can_be_built(colours_of, data_analysis_recipe, plot_id, seed_pin))):
+                    news = []
                 for new in news:
                     warn(PipelineError(
                         component="VizFactory",
@@ -591,10 +610,11 @@ class VizFactory:
             try:
                 differs = self._colour_range_differs(p, colours_of, data_analysis_recipe, plot_id, seed_pin)
                 said = "The colour scale of this figure differs from the original: the same colour can stand for another number." if differs else None
-            except Exception:   # noqa: BLE001 - an original that cannot be built: said, never guessed
-                logger.warning("the colour scale of the original figure of %s could not be read", plot_id, exc_info=True)
+            except Exception:   # noqa: BLE001 - said, never guessed; silent only when one of the two figures is refused and so not drawn
+                logger.warning("the colour scales of %s and of its original could not be compared", plot_id, exc_info=True)
+                both = _can_be_built(p) and self._original_can_be_built(colours_of, data_analysis_recipe, plot_id, seed_pin)
                 said = ("The colour scale of the original figure could not be read, so the two cannot be compared: the same colour can stand for "
-                        "another number.")
+                        "another number.") if both else None
             if said:
                 warn(PipelineError(
                     component="VizFactory", problem=said, location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
@@ -680,6 +700,16 @@ class VizFactory:
         self._colour_keys.move_to_end(mark)
         return ranges_differ(mine, self._colour_keys[mark])
 
+    def _original_can_be_built(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin) -> bool:
+        """Whether the original figure of `colours_of` can be built, so that it is there to be compared with."""
+        try:
+            table = colours_of() if callable(colours_of) else colours_of
+            plot = self.render(table, data_analysis_recipe, plot_id, seed_pin)
+        except Exception:   # noqa: BLE001 - no table or no plot: the original is not drawn
+            logger.warning("the original figure of %s cannot be made", plot_id, exc_info=True)
+            return False
+        return _can_be_built(plot)
+
     def _key_of_original(self, colours_of, data_analysis_recipe: dict, plot_id: str, seed_pin, columns: dict) -> dict:
         """The colours of the categories of the original figure, built once for one original table and one set of settings."""
         table = colours_of() if callable(colours_of) else colours_of
@@ -717,7 +747,7 @@ class VizFactory:
           for the plots it fits, so it is left off that column and that is said.
         """
         uses_fill = "fill" in mapping_spec and not has_fill_scale
-        uses_color = ("color" in mapping_spec or "colour" in mapping_spec) and not has_color_scale
+        uses_color = "color" in mapping_spec and not has_color_scale
 
         if not uses_fill and not uses_color:
             return p
@@ -726,8 +756,7 @@ class VizFactory:
         viridis = not deployment_colors and palette_name in VIRIDIS_NAMES
         kind = None if deployment_colors or viridis else brewer_type(palette_name)
         if deployment_colors or viridis or kind:
-            colour_key = "color" if "color" in mapping_spec else "colour"
-            for key, used in (("fill", uses_fill), (colour_key, uses_color)):
+            for key, used in (("fill", uses_fill), ("color", uses_color)):
                 found = _palette_misfit(palette_name, df, mapping_spec[key], numbers_too=not viridis) if used else None
                 if found is None:
                     continue
@@ -771,7 +800,7 @@ class VizFactory:
                         scale = scale_fill_cmap if _is_continuous(df, mapping_spec.get("fill")) else scale_fill_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     if uses_color:
-                        scale = scale_color_cmap if _is_continuous(df, mapping_spec.get(colour_key)) else scale_color_cmap_d
+                        scale = scale_color_cmap if _is_continuous(df, mapping_spec.get("color")) else scale_color_cmap_d
                         p = p + scale(cmap_name=palette_name)
                     print(f"[VizFactory] Applied viridis palette '{palette_name}'")
                 except Exception as exc:

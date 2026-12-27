@@ -6,6 +6,8 @@ steps:
   # 1. The number of DIFFERENT virulence genes of the sample, for sorting (Eve, 2026-12-01: count genes, not rows; a gene that has two hits in a
   # sample has two rows)
   - action: polars_with_columns
+    ui_label: "Most genes first"
+    description: "The number of different listed genes of each sample is added; samples with most come first."
     named_exprs:
       virulence_count: pl.col('Selected_Virulence_Genes').drop_nulls().n_unique().over(['sample_id'])
 

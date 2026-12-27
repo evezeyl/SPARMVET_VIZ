@@ -64,6 +64,11 @@ def is_family(name: str, *families: str) -> bool:
     return component_family(name) in families
 
 
+def canonical_mapping(mapping: dict) -> dict:
+    """A plot's mapping with `colour` written `color`, the name plotnine keeps: whoever reads it then looks up one name only."""
+    return {("color" if aesthetic == "colour" else aesthetic): column for aesthetic, column in mapping.items()}
+
+
 def scale_aesthetic(name: str) -> str:
     """The aesthetic a scale component acts on (`fill`, `color`, `x`, `y`, `alpha`, ...); `colour` and `color` are one."""
     parts = plotnine_name_of(name).split("_")

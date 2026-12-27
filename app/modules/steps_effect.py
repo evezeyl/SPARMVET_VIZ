@@ -29,7 +29,7 @@ and `clean_trials` does it for the callers of "leaving Audit mode", "restore", "
 
 # @deps
 # provides: class:StepsEffect, class:TrialResult, class:PlaceEffect, class:ReachItem, function:clean_trials, function:new_token, function:figures_and_every, function:figures_between, constant:TRIAL_FOLDER, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (nodes_signature), app/modules/audit_log_use.py (entity_id_columns), app/modules/removal_facts.py (added_lines_removed, figure_facts, no_value_count), libs/utils/src/utils/id_completion.py (resolve_markers), app/modules/incomplete_removal.py (ROW_STEP_TYPES), app/shared/build.py (tier2_parts, tier3_parts), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), libs/utils/src/utils/place_names.py (place_namer), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (nodes_signature), app/modules/trial_guard.py (COPY_REASON), app/modules/audit_log_use.py (entity_id_columns), app/modules/removal_facts.py (added_lines_removed, figure_facts, no_value_count), libs/utils/src/utils/id_completion.py (resolve_markers), app/modules/incomplete_removal.py (ROW_STEP_TYPES), app/shared/build.py (tier2_parts, tier3_parts), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), libs/utils/src/utils/place_names.py (place_namer), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/modules/audit_trial.py, app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/metadata_update_handlers.py, app/src/bootloader.py, app/tests/test_steps_effect_in_force.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/data_engine.md
 # @end_deps
@@ -57,6 +57,7 @@ from utils.table_keys import load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import tier2_parts, tier3_parts
 from app.modules.app_root import FOLDERS
+from app.modules.trial_guard import COPY_REASON
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from utils.plan_book import PlanBook
 from utils.t3_translator import translate_t3_node
@@ -188,7 +189,7 @@ class StepsEffect:
     `audit_trial` under the user's data; this object's folder is `trial_root/<token>`."""
 
     # the reason the steps run on top carry inside the throwaway copy (`add_step` refuses an empty one); never stored and never shown
-    COPY_REASON = "counted, never stored"
+    COPY_REASON = COPY_REASON      # the word `trial_guard` refuses at every writer
 
     def __init__(self, orchestrator: DataOrchestrator, audited: PlaceAudit, trial_root: Path, token: Optional[str] = None) -> None:
         self.orch = orchestrator

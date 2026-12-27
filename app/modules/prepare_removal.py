@@ -1,3 +1,4 @@
+# engine: python-polars (counts the rows a prepared "has a value" step would remove from the table of a place)
 """Which column of a line about rows not drawn may be offered as a prepared step "has a value" (D-1854, slice D). No Shiny.
 
 A column is offered only when the step removes, from the table of the place, no row that the line does not count. The rows are found with the condition of the step itself (`filter_condition`).
@@ -31,10 +32,9 @@ def removable_columns(line, drawn_from: pl.DataFrame, place_table: pl.LazyFrame)
             continue
         removed = ~filter_condition(column, HAS_VALUE, None, schema[column])
         positions = drawn_from.select(removed.arg_true()).to_series().to_list()
-        if not positions or not set(positions) <= set(line.rows):
-            continue
-        if place_table.filter(removed).select(pl.len()).collect().item() == len(positions):
-            offered.append(column)
-        else:
+        at_place = place_table.filter(removed).select(pl.len()).collect().item()
+        if not set(positions) <= set(line.rows) or at_place > len(positions):      # rows the line does not count, in the figure's table or outside a filter of the plot
             why = "more"
+        elif positions and at_place == len(positions):
+            offered.append(column)
     return tuple(offered), "" if offered else why

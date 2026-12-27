@@ -4,7 +4,7 @@
 # provides: function:no_line_words, constant:ADDED_TO_COMPLETE, function:has_no_row, function:no_row_line, function:plot_lines, function:sentences, function:column_origins, function:place_origins, class:Line, class:Cause, class:Origin
 # consumes: libs/viz_factory/src/viz_factory/rows_not_drawn.py, libs/utils/src/utils/lineage_walk.py, libs/utils/src/utils/id_completion.py
 # consumed_by: app/handlers/export_handlers.py, app/modules/audit_try.py, app/tests/test_export_rows_line.py, app/tests/test_plot_rows_line.py
-# doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1965)
+# doc: .claude/design/current_limits.md, .claude/knowledge/decision_ledger.md (D-1508 to D-1513, D-1886, D-1965)
 # @end_deps
 
 One function for HOME, the export, the Gallery and BLUEPRINT. The count is `rows_not_drawn`'s; this module only says it.
@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 NOT_COUNTED = "The app could not count the rows that are not drawn in this plot."
 _NAMES_SHOWN = 5
+_NO_COLOUR_GIVEN = "and the recipe gives missing values no colour"
 ADDED_TO_COMPLETE = "a line was added there to complete the ids"
 
 
@@ -48,6 +49,21 @@ class Origin:
 
 _UNKNOWN = Origin("unknown")
 
+# For a line of rows lost for one cause: why no step "has a value" is offered ("" = it can be). Every cause of `rows_not_drawn` is here (tested), so that a new one gets its own true line.
+NO_REMOVAL_OF_CAUSE = {
+    rnd.NO_VALUE: "",
+    rnd.NO_COLOUR: "colour",
+    rnd.INFINITE: "value",
+    rnd.AXIS: "value",
+    rnd.LIMITS: "value",
+    rnd.NOT_IN_SCALE: "value",
+    rnd.OUTSIDE_BINS: "value",
+    rnd.ONE_VALUE: "value",
+    rnd.EMPTY_PANEL: "panel",
+    rnd.ALONE: "value",
+    rnd.OTHER: "other",
+}
+
 
 @dataclass(frozen=True)
 class Cause:
@@ -66,7 +82,8 @@ class Line:
     why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
     can_remove: tuple = ()      # the columns whose empty values are the only cause of the line, where no layer draws the rows and no line is broken at them (D-1854). The figure is calculated again
                                 # without the rows: its axes, categories, panels, colours, sizes and jittered points can still change
-    no_removal: str = ""        # where `can_remove` is empty, why: "value" (no empty value is the cause), "reasons", "broken", "layer"; "partly" (the rows are partly drawn)
+    no_removal: str = ""        # where `can_remove` is empty, why: a value of `NO_REMOVAL_OF_CAUSE`, or "reasons" (several causes), "broken", "layer", "partly" (each row has one of its two
+                                # marks) or "shape" (the line is about a shape calculated from several rows: whether any of it is drawn is not said)
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -197,10 +214,14 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
     if losses:
         out.append(_of_losses(layer, total, plot, origins_of))
     for lost in layer.marks_lost:
-        cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, (), lost.marks > 1)
+        cause = _cause_alone(lost.cause, lost.aesthetics, lost.columns or lost.aesthetics, layer, plot, (), lost.marks > 1)
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
-        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(getattr(lost, "columns", ()) or lost.aesthetics)),), no_removal="partly"))
+        if lost.cause == rnd.NO_COLOUR:   # a shape stands for several rows: the reader counts rows
+            cause = cause.removeprefix("it has ").removeprefix("they have ")
+            if lost.rows:
+                what += f" ({len(lost.rows)} of {total} rows)"
+        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(lost.columns or lost.aesthetics)),), no_removal="shape"))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
         out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
@@ -250,9 +271,12 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
 def _removal_of(layer, losses) -> dict:
     """`can_remove` and `no_removal` of a line of losses. A column can be removed when all its rows are lost for an empty value; not for a line or a path (it is broken at such a row;
     without the row it would be joined, which is another figure)."""
-    empty = [loss.cause == rnd.NO_VALUE for loss in losses]
-    if not all(empty):
-        return {"no_removal": "reasons" if any(empty) else "value"}
+    causes = {loss.cause for loss in losses}
+    if len(causes) > 1:
+        return {"no_removal": "reasons"}
+    why = NO_REMOVAL_OF_CAUSE.get(causes.pop(), "other")
+    if why:
+        return {"no_removal": why}
     if layer.kind == rnd.GAP:
         return {"no_removal": "broken"}
     return {"can_remove": tuple(dict.fromkeys(column for loss in losses for column in loss.columns))}
@@ -264,6 +288,8 @@ def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows, many: bool)
     it_is, it_has = ("they are", "they have") if many else ("it is", "it has")
     if cause == rnd.NO_VALUE:
         return f"{it_has} no value in {column}"
+    if cause == rnd.NO_COLOUR:
+        return f"{it_has} no value in {column}, {_NO_COLOUR_GIVEN}"
     if cause == rnd.LIMITS:
         return f"{it_is} outside the axis limits you set"
     if cause == rnd.ONE_VALUE:
@@ -291,6 +317,8 @@ def _cause_counted(loss, layer, plot) -> str:
     n = len(loss.rows)
     if loss.cause == rnd.NO_VALUE:
         return f"{n} {_is(n, 'has', 'have')} no value in {_the_columns(loss.columns or loss.aesthetics)}"
+    if loss.cause == rnd.NO_COLOUR:
+        return f"{n} {_is(n, 'has', 'have')} no value in {_the_columns(loss.columns)}, {_NO_COLOUR_GIVEN}"
     if loss.cause == rnd.LIMITS:
         return f"{n} {_is(n)} outside the axis limits you set"
     if loss.cause == rnd.ALONE:

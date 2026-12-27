@@ -32,9 +32,10 @@ from app.modules.audit_session_save import save_audit_session
 from app.modules.audit_trial import PlaceTrial
 from app.modules.steps_effect import TRIAL_FOLDER
 from app.modules.audit_view import PlaceAudit
+from app.modules.steps_effect import StepsEffect
 from app.modules.session_manager import normalise_audit_steps
 from app.modules.session_part import steps_check
-from app.modules.trial_guard import TRIAL_REASON, TrialStepRefused, is_trial_reason, refuse_trial_steps, trial_steps_refusal
+from app.modules.trial_guard import COPY_REASON, TRIAL_REASON, TrialStepRefused, is_trial_reason, refuse_trial_steps, trial_steps_refusal
 from app.tests import test_session_part_writer as spw
 from app.tests.test_export_unread_tables import Wide
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -58,11 +59,25 @@ def node(reason="keep group A", step_id="fixed1", value="A"):
 # ---------------------------------------------------------------------------------------------------------------------
 
 
-def test_the_placeholder_reason_is_refused_with_one_plain_line():
-    text = trial_steps_refusal([node(reason=TRIAL_REASON, step_id="abc")])
+PLACEHOLDERS = pytest.mark.parametrize("word", [TRIAL_REASON, COPY_REASON], ids=["tried", "counted"])
+
+
+@PLACEHOLDERS
+def test_the_placeholder_reason_is_refused_with_one_plain_line(word):
+    text = trial_steps_refusal([node(reason=word, step_id="abc")])
     assert "abc" in text and "never saved, exported or logged" in text
-    with pytest.raises(TrialStepRefused, match="only being tried"):
-        refuse_trial_steps([node(), node(reason=TRIAL_REASON)])
+    with pytest.raises(TrialStepRefused, match="words the app keeps"):
+        refuse_trial_steps([node(), node(reason=word)])
+
+
+@pytest.mark.parametrize("engine", [StepsEffect, PlaceTrial])
+def test_the_word_each_engine_writes_into_its_copy_is_one_the_writers_refuse(engine):
+    assert is_trial_reason(engine.COPY_REASON)
+
+
+def test_an_ordinary_reason_that_holds_the_word_of_a_count_passes():
+    for reason in (f"{COPY_REASON} in the old notebook", f"was {COPY_REASON}", "counted, never stored."):
+        assert trial_steps_refusal([node(reason=reason)]) == "", reason
 
 
 @pytest.mark.parametrize("steps", [None, [], [node()], [node(reason="a trial of the lab notebook"), node(reason="Trial run, sample failed QC")], [{"id": "old", "node_type": "filter_row"}]])
@@ -70,7 +85,7 @@ def test_no_step_an_ordinary_reason_with_the_word_trial_and_an_old_step_pass(ste
     assert trial_steps_refusal(steps) == "" and refuse_trial_steps(steps) is None
 
 
-@pytest.mark.parametrize("variant", [TRIAL_REASON.upper(), "  " + TRIAL_REASON + "  ", TRIAL_REASON.replace(" ", "   "), TRIAL_REASON.lower()])
+@pytest.mark.parametrize("variant", [made for word in (TRIAL_REASON, COPY_REASON) for made in (word.upper(), "  " + word + "  ", word.replace(" ", "   "), word.lower())])
 def test_spaces_and_letter_case_of_the_placeholder_do_not_hide_it(variant):
     assert is_trial_reason(variant) and trial_steps_refusal([node(reason=variant)])
 
@@ -86,6 +101,7 @@ def test_the_text_is_read_from_one_constant():
     assert audit_trial.TRIAL_REASON is TRIAL_REASON
     for path in ("app/modules/audit_trial.py",):
         assert 'TRIAL_REASON = "' not in (REPO / path).read_text(), "the text is defined once, in trial_guard.py"
+    assert 'COPY_REASON = "' not in (REPO / "app/modules/steps_effect.py").read_text(), "the text is defined once, in trial_guard.py"
     assert "TRIAL_REASON" not in (REPO / "app/modules/steps_effect.py").read_text(), "the run of steps the export uses holds no placeholder of a trial"
 
 
@@ -94,27 +110,29 @@ def test_the_text_is_read_from_one_constant():
 # ---------------------------------------------------------------------------------------------------------------------
 
 
-def test_a_save_of_the_session_refuses_a_tried_step_and_writes_nothing(tmp_path):
+@PLACEHOLDERS
+def test_a_save_of_the_session_refuses_a_tried_step_and_writes_nothing(tmp_path, word):
     world = Wide(tmp_path)
     manager, sid = spw.make_session(world, [node()])
     before = spw.session_files_on_disk(manager, sid)
     with pytest.raises(TrialStepRefused):
-        manager.write_t3_ghost(sid, [node(), node(reason=TRIAL_REASON, step_id="t1")])
+        manager.write_t3_ghost(sid, [node(), node(reason=word, step_id="t1")])
     assert spw.session_files_on_disk(manager, sid) == before, "a refused save leaves the session as it was"
-    warning = save_audit_session({"session_id": sid, "audit_pipeline": [node(reason=TRIAL_REASON)], "t3_plot_overrides": {}}, manager)
-    assert warning and "only being tried" in warning, "the one function that saves tells the user, it never raises"
+    warning = save_audit_session({"session_id": sid, "audit_pipeline": [node(reason=word)], "t3_plot_overrides": {}}, manager)
+    assert warning and "words the app keeps" in warning, "the one function that saves tells the user, it never raises"
     assert "writable" not in warning and "directory" not in warning, "a refused trial step is not a problem of the folder"
     assert spw.session_files_on_disk(manager, sid) == before
 
 
-def test_the_export_refuses_a_tried_step_with_and_without_a_session(tmp_path, monkeypatch):
+@PLACEHOLDERS
+def test_the_export_refuses_a_tried_step_with_and_without_a_session(tmp_path, monkeypatch, word):
     world = Wide(tmp_path)
     manager, sid = spw.make_session(world, [node()])
-    tried = [node(), node(reason=TRIAL_REASON, step_id="t1")]
+    tried = [node(), node(reason=word, step_id="t1")]
     for kind, (mgr, session_id) in {"saved session": (manager, sid), "no session": (None, "")}.items():
         members, yielded = spw.export(world, monkeypatch, tried, mgr, session_id)
         assert list(members) == ["EXPORT_NOT_CREATED.txt"], kind
-        assert "only being tried" in members["EXPORT_NOT_CREATED.txt"].decode(), kind
+        assert "words the app keeps" in members["EXPORT_NOT_CREATED.txt"].decode(), kind
     members, _ = spw.export(world, monkeypatch, [node(reason="a trial of the lab notebook")], None, "")
     assert "EXPORT_NOT_CREATED.txt" not in members, "an ordinary reason with the word trial exports"
 
@@ -137,9 +155,10 @@ def test_after_a_refused_export_the_same_export_works_again(tmp_path, monkeypatc
     assert "EXPORT_NOT_CREATED.txt" not in again.namelist() and any(n.endswith("audit_steps.yaml") for n in again.namelist())
 
 
-def test_the_audit_log_refuses_a_record_of_a_tried_step():
+@PLACEHOLDERS
+def test_the_audit_log_refuses_a_record_of_a_tried_step(word):
     with pytest.raises(TrialStepRefused):
-        audit_log.step_added_record(node(reason=TRIAL_REASON), what_words="w", place_words="p", initials="x")
+        audit_log.step_added_record(node(reason=word), what_words="w", place_words="p", initials="x")
     record = audit_log.step_added_record(node(), what_words="w", place_words="p", initials="x")
     assert record["reason"] == "keep group A"
     assert audit_log.step_removed_record(node(reason=TRIAL_REASON), place_words="p", initials="x")["step_id"] == "fixed1", "a removal record has no reason to guard"

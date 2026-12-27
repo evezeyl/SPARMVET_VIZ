@@ -5,6 +5,8 @@ steps:
   # line of the data stays (the recipe does not start from the metadata).
 
   - action: polars_join
+    ui_label: "Add metadata and sequence type"
+    description: "The metadata and the sequence type of each sample are added."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left
@@ -19,6 +21,8 @@ steps:
   # One number for each line of the table so far (a sample). The join with VirulenceFinder repeats such a line once
   # for each virulence gene; the number says which lines came from the same one.
   - action: polars_with_row_index
+    ui_label: "Keep the listed virulence genes"
+    description: "The virulence genes are added and only those on the APEC/STEC list are kept. A sample with none keeps one line without a gene name."
     name: line_before_virulence
 
   - action: polars_join

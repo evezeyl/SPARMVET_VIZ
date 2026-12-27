@@ -21,10 +21,10 @@ ADR assumed would exist, and (2) the few things ADR-076 did not resolve, with op
 
 | Question | Already decided? | Evidence |
 |---|---|---|
-| One protocol, swappable backends | **Yes** | `AgentAdapter` Protocol in `libs/blueprint_arch/src/blueprint_arch/agent_adapter.py` — `start_session` / `send_message` / `end_session`. `make_adapter(backend, project_root, instructions_file)` is the single factory call site. |
+| One protocol, swappable backends | **Yes** | `AgentAdapter` Protocol in `agent_adapter.py` (removed) — `start_session` / `send_message` / `end_session`. `make_adapter(backend, project_root, instructions_file)` is the single factory call site. |
 | CLI backend | **Built** | `ClaudeCliAdapter` — subprocess `claude -p` in an isolated `agent_sessions/{uuid}/` dir, POSIX flock single-flight, auth probe at init, falls back to `DisabledAdapter` on failure. |
 | API backend | **Scoped, not built** | `make_adapter()` line 399-403: `claude_api` and `local` both return `DisabledAdapter("not implemented in Phase 1")`. ADR-076 §1 names it `ClaudeApiAdapter` (Phase 2) and even already names the config keys (`model`, `api_key_env`) — they're sitting unused in `developer.yaml` / `qa.yaml` today. |
-| Where instructions live | **Built** | `config/ui/agents/blueprint_default.md`, loaded via `blueprint_agent.instructions_file` in the app features file, assembled by `agent_context.build_system_prompt()` into: (1) your instructions file, (2) a live-generated summary of registered actions/components, (3) the active data analysis recipe's current structure, (4) the tool-call protocol. This already is "a place to put the instructions" — nothing new to build here, only content to add. |
+| Where instructions live | **Built** | `blueprint_default.md` (removed), loaded via `blueprint_agent.instructions_file` in the app features file, assembled by `agent_context.build_system_prompt()` into: (1) your instructions file, (2) a live-generated summary of registered actions/components, (3) the active data analysis recipe's current structure, (4) the tool-call protocol. This already is "a place to put the instructions" — nothing new to build here, only content to add. |
 | "Agent cannot touch app code, only proposes data analysis recipe content" | **Decided in principle, not enforced in code yet** | ADR-076 calls this a "non-negotiable" invariant, routed through one tool: `propose_data_analysis_recipe_diff`. **That tool does not exist.** `agent_tools.py` only has the three read-only tools (`get_available_actions`, `get_available_components`, `get_field_contract`). Today the agent cannot write anything at all — it can only talk and read the registry/contracts. `adr076_mvp.md` confirms this was deliberate: MVP-1 is read-only by design, MVP-2 is where the diff/apply tool was always meant to land. |
 
 **Bottom line:** this is Phase/MVP-2 of a plan that already exists. The three things Eve is
@@ -226,7 +226,7 @@ as the guarantee, given the known version-specific enforcement bugs.
 The *mechanism* is done (`instructions_file` → `build_system_prompt()`, §1 table). What's
 missing is content, and a decision about how much of it to hand-write versus reuse.
 
-`config/ui/agents/blueprint_default.md` today covers: the tool-call protocol, data analysis
+`blueprint_default.md` (removed) today covered: the tool-call protocol, data analysis
 recipe syntax rules (canonical `action:` keys, join key quoting, two-step casts), and some AMR
 domain knowledge. It does **not** yet cover general data-cleaning judgment (when to filter vs.
 drop-null vs. recode) or plot-choice judgment (which geom fits which data pattern — the same
