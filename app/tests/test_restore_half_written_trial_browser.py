@@ -75,7 +75,7 @@ def test_restore_with_a_half_written_trial_asks_and_keep_going_changes_nothing_a
     wait_shiny(page, 60_000)
     # A Restore says one line with "restored" in it ("Session restored", or "... nothing was restored" when the session has no save). The panel of notices exists only while one is shown.
     restore_line = page.locator("#shiny-notification-panel .shiny-notification", has_text="estored")
-    expect(restore_line, "Keep going restores nothing").to_have_count(0)
+    assert restore_line.count() == 0, "Keep going restores nothing"      # not `expect`: it would wait until a passing notice has gone and then pass
     _press_restore(page)
     expect(modal).to_contain_text(QUESTION, timeout=15_000)
     page.locator("#leave_pending_yes").click()
