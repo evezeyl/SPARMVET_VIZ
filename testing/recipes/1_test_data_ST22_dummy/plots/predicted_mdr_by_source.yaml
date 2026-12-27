@@ -32,6 +32,7 @@ layers:
 - name: plotnine_labs
   params:
     title: Predicted multidrug resistance (from genes) by Source
+    subtitle: "Genes for 3+ antimicrobial categories; no susceptibility test"
     x: Source
     y: Number of samples
     fill: Predicted MDR

@@ -2,6 +2,7 @@ ui_label: "ResFinder genes by sequence type"
 description: "For each sequence type (ST), the share of its samples in which ResFinder reports each antimicrobial resistance gene (identity above 90, overlap above 80): colour = share of ALL the samples of the ST, number in the tile = how many samples, n in the row name = the samples of the ST. One panel per antimicrobial category, taken from the recipe's category table by the predicted drug; for a gene predicted unknown[...] by the drugs of the second phenotype column (this figure only; the count of predicted multidrug resistance does not use it). A gene whose drugs belong to two categories is shown in both. Disinfectant and stress-tolerance genes (biocides) are not in this figure: they have their own heatmap. An empty cell = no reported result for the gene in that ST. 'No AMR gene reported' is not a gene: the sample has no reported result for an antimicrobial resistance gene. A gene predicts resistance, it does not prove it."
 figure_caption: "Colour: share of the samples of the ST with the gene reported. Number: how many samples. n = samples of the ST."
 figure_remarks:
+- "Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it."
 - "Empty cell: no reported result in that ST."
 - "A gene with two categories is shown in both."
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Intermediate"}
@@ -57,5 +58,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Antimicrobial resistance genes reported by ResFinder, by sequence type
+    subtitle: "Number: samples with the gene"
     x: Gene
     y: Sequence type

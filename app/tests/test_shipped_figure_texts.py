@@ -13,6 +13,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_shipped_figure_tex
 import contextlib
 import io
 import itertools
+import re
 import subprocess
 from functools import cache
 from pathlib import Path
@@ -39,6 +40,10 @@ BROKEN = {"retest_bad_select_column", "retest_broken_header"}
 # colours that have no legend yet (item 544). Anything longer belongs in figure_caption or figure_remarks.
 IN_THE_PICTURE = {
     ("1_test_data_ST22_dummy", "virulence_bar"): "One block per gene.",
+    ("1_test_data_ST22_dummy", "predicted_mdr_by_country"): "Genes for 3+ antimicrobial categories; no susceptibility test",
+    ("1_test_data_ST22_dummy", "predicted_mdr_by_source"): "Genes for 3+ antimicrobial categories; no susceptibility test",
+    ("1_test_data_ST22_dummy", "virulence_by_sequence_type"): "Selected genes only. Number: samples with the gene",
+    ("1_test_data_ST22_dummy", "resfinder_by_sequence_type"): "Number: samples with the gene",
     ("1_test_data_ST22_dummy", "qa_fanout_rows_per_sample"): "Inflated on purpose (issue 68): ResFinder hits x virulence genes",
     ("figshare_integration", "plot_a_phenotype_bar"): "NI = not interpretable",
     ("cgmlst_hamming", "pct_typed"): "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.",
@@ -150,3 +155,20 @@ def test_only_the_listed_short_words_are_written_under_a_title(rid):
                 if key in params:
                     said[(rid, plot_id)] = params[key]
     assert said == {k: v for k, v in IN_THE_PICTURE.items() if k[0] == rid}
+
+
+def test_the_limits_written_beside_the_figures_are_those_of_the_steps():
+    """The figure texts are typed: the numbers in them are read from the steps that apply them, so that one cannot change without the other."""
+    folder = ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy"
+    raw = _raw("1_test_data_ST22_dummy")
+    entries = plot_entries(raw)
+    for tool, plots in (("ResFinder", ("amr_heatmap", "disinfectant_heatmap", "resfinder_by_sequence_type")),
+                        ("PlasmidFinder", ("plasmid_by_country",))):
+        steps = (folder / "wrangling" / f"{tool}_wrangling_tier1.yaml").read_text()
+        identity, overlap = re.search(r"pl\.col\('identity'\) > (\d+)\) & \(pl\.col\('overlap'\) > (\d+)\)", steps).groups()
+        sentence = f"Reported: the hit passes the limits (identity above {identity}, overlap above {overlap}) and no step removed it."
+        for plot_id in plots:
+            assert sentence in entries[plot_id]["figure_remarks"], f"{plot_id}: {sentence}"
+    categories = re.search(r"pl\.col\('categories_per_sample'\) >= (\d+)", (folder / "wrangling" / "one_row_per_sample.yaml").read_text()).group(1)
+    for plot_id in ("predicted_mdr_by_country", "predicted_mdr_by_source"):
+        assert f"{categories}+ antimicrobial categories" in IN_THE_PICTURE[("1_test_data_ST22_dummy", plot_id)]
