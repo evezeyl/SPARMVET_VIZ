@@ -64,7 +64,7 @@ from app.shared.plot_rows_line import place_origins, plot_lines
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
 from utils.links import is_any_link
-from utils.recipe_graph import build_graph
+from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.recipe_tiers import join_from, named_place_index, plot_entries
 from utils.table_keys import DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 
@@ -505,7 +505,10 @@ class PreviewService:
         """Where the columns of the table of a plot come from: HOME's reading (`app.shared.plot_rows_line.place_origins`) of the engine's own plan of every
         place (`app.shared.plan_composer`), made only when it is asked. What cannot be read is not split."""
         def origins(columns):
-            graph = build_graph(loaded.raw)
+            try:
+                graph = build_graph(loaded.raw)
+            except RecipeGraphError:     # another part of the draft is half written: the lines keep their numbers, without the split by cause
+                return {}
             plans = lambda: compose_plan_book(self.reader, self.session.recipe_id, loaded, graph)
             return place_origins(loaded.raw, graph, plans, graph.plot_from(plot_id))(columns)
         return origins

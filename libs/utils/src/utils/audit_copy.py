@@ -36,7 +36,7 @@ gives the number of a removed last step again.
 WHAT AN AUDIT STEP MAY NOT BE (D-0322, D-0297): its action is one of `AUDIT_ACTIONS` (a filter, a column drop; a removal by key is the filter on the key column), and a
 `polars_drop` never names a column that a join step later reads as a key, BY PLACE (D-0358, D-0297): ONE rule, `utils.key_drop`, asked by `add_step` and by `integrity_errors`. `integrity_errors`
 also names an audit step written where no tier reads it (a step in a plot entry, in a tier of a table in the form before named places). The engine asks `integrity_errors` of every audit copy before
-it builds from it (`orchestrator.refuse_an_unsound_audit_form`).
+it builds from it (`app.shared.build.refuse_an_unsound_audit_form`).
 
 Consumed by: libs/utils/src/utils/table_keys.py (the audit parts of the keys), app/modules/audit_run.py (the run of a copy), libs/utils/tests/test_audit_copy.py.
 If deleted: no audit copy can be made, checked or keyed.

@@ -122,6 +122,31 @@ def test_the_lines_are_homes_lines(tmp_path):
     assert "added to complete the ids" in mine[0].text and "empty in the data" in mine[0].text
 
 
+# another part of the draft is half written; the plot p itself is sound
+SECOND_PLOT = "      q:\n        ui_label: Q\n{source}        mapping: {{x: group}}\n        layers: []\n"
+HALF_WRITTEN = {
+    "a second plot with a bad from": [("            params: {}\n", "            params: {}\n" + SECOND_PLOT.format(source="        from: no_such_table\n"))],
+    "a second plot without from": [("            params: {}\n", "            params: {}\n" + SECOND_PLOT.format(source=""))],
+    "an unused join that names a missing table": [("analysis_groups:\n", "  D:\n    ui_label: D\n    from: [T, no_such_table]\n    tier1: {steps: []}\nanalysis_groups:\n")],
+}
+
+
+@pytest.mark.parametrize("change", HALF_WRITTEN.values(), ids=HALF_WRITTEN)
+def test_a_half_written_part_elsewhere_costs_only_the_split_by_cause(tmp_path, monkeypatch, change):
+    mine = drawn_of(session_of(tmp_path / "half", changes=POINTS + change)).not_drawn
+    monkeypatch.setattr(PreviewService, "origins_of_plot", lambda self, loaded, plot_id: lambda columns: {})
+    plain = drawn_of(session_of(tmp_path / "sound")).not_drawn   # the sound recipe, with no origin told
+    assert [(line.text, line.total) for line in mine] == [(line.text, line.total) for line in plain]
+    assert mine[0].total == 4 and mine[0].head is not None
+
+
+def test_a_fault_of_the_app_in_the_graph_is_still_told(tmp_path, monkeypatch):
+    def broken(raw):
+        raise TypeError("a fault of the app")
+    monkeypatch.setattr("app.blueprint.preview_service.build_graph", broken)
+    assert "the count failed inside the app" in drawn_of(session_of(tmp_path)).not_drawn[0].text
+
+
 def test_the_shown_rows_are_the_rows_of_the_line(tmp_path):
     line = drawn_of(session_of(tmp_path)).not_drawn[0]
     assert line.head is not None and line.total == line.head.height
