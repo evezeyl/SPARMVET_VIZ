@@ -264,7 +264,7 @@ joins:
         # Only this plot's table changes: the tables it is read from (and their status) stay as they are.
         - action: polars_fill_null
           ui_label: "Words in the empty cells"
-          description: "A sample with no gene reads 'no AMR gene reported'; a gene without a predicted drug reads 'gene reported, no phenotype given'; for a gene whose predicted drugs are not in the drug table, '(not in the drug table)' is added."
+          description: "A sample with no gene reads 'no AMR gene reported'; a gene with no predicted phenotype in the file reads 'gene reported, no phenotype given'; for a gene whose drugs are not in the drug table, '(not in the drug table)' is added to the phenotype the file gives."
           columns: [gene]
           value: no AMR gene reported
         - action: polars_with_columns
