@@ -212,3 +212,15 @@ def test_a_remeasured_step_gives_both_counts_of_the_new_data_and_never_the_old_s
     assert plain["samples_removed"] == 3 and "before the metadata update" not in samples_removed_words(plain)
     [drop] = step_facts([{**_record(action="drop_column", params={"column": "w"}, rows=(40, 40)), "remeasured": {"rows_before": 50, "rows_after": 50}}], [], SAMPLE)
     assert drop["samples_removed"] == 0 and "a column drop removes no row" in samples_removed_words(drop)
+
+
+def test_a_reason_of_several_lines_stays_on_its_own_line_of_the_readme(tmp_path, monkeypatch):
+    """Nothing a person typed may look like another line of README.txt: the words stay, the line ends go. `audit_steps.yaml` keeps the reason as typed."""
+    typed = "keep group A\n  9. forged step -- why: none\r\nforged\u2028heading"
+    kept = _written("T1:T", typed)
+    members, _ = _export(tmp_path, monkeypatch, [kept], logged=[(kept, {"column": "sample_id", "ids": [], "distinct": 0, "why": ""})])
+    lines = members["README.txt"].decode().splitlines()
+    step_line, = [line for line in lines if line.startswith("  1. ")]
+    assert "why: keep group A   9. forged step -- why: none forged heading -- rows removed: 28" in step_line, step_line
+    assert not [line for line in lines if line.lstrip().startswith(("9.", "forged", "heading"))], lines
+    assert yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"][0]["reason"] == typed

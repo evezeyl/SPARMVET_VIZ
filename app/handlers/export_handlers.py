@@ -2549,7 +2549,8 @@ def define_export_server(input, output, session, *,
                 "Open the tables in Excel:",
                 *EXCEL_UTF8_LINES,
             ]
-            zf.writestr(f"{bundle_dir}/README.txt", "\n".join(readme_lines))
+            # one entry is one line of the file: a reason typed on several lines cannot look like another line of it (`audit_steps.yaml` keeps it as typed)
+            zf.writestr(f"{bundle_dir}/README.txt", "\n".join(" ".join(line.splitlines()) for line in readme_lines))
 
             # ── effective_run.yaml, last: it holds the fingerprint (sha256) of the audit steps file and of every output file of the bundle, and of every file of the session part (D-1324) ──
             _bundle_prefix = f"{bundle_dir}/"
