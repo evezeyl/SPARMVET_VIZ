@@ -28,6 +28,7 @@ import yaml
 
 from app.modules import recipe_copy, session_register as sr
 from app.modules.app_root import app_folder
+from app.modules.audit_log import EVENT_IMPORTED, AuditLog
 from app.modules.session_import import imported_line, session_zip_layout
 from app.modules.session_manager import LegacySessionError, SessionIdExists, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
 from app.tests.audit_export_harness import audit_kwargs
@@ -743,3 +744,48 @@ def test_a_register_that_restore_would_always_refuse_is_refused_at_import(tmp_pa
     """D-2112: an import refuses what is broken; it does not store a session that can never be restored. (A session with no save: nothing else would notice.)"""
     _b, session_zip, *_ = made(tmp_path, monkeypatch, saves=0)
     assert_refused(empty_app(tmp_path), edit_json(session_zip, "session.json", change), fragment)
+
+
+# ---- what an import only shows (D-2112) -----------------------------------------------------------------------------------------------------------------------------------------------
+
+NO_LOG_SENTENCE = "The zip holds no audit log, so the history of who did what before is not there."
+
+
+def line_after(tmp_path, data, label="importing"):
+    manager = empty_app(tmp_path, label)
+    return imported_line(manager, manager.import_session_zip(data, limits=BIG), sessions_offered=True), manager
+
+
+def test_a_session_zip_without_an_audit_log_says_so_in_the_line_of_the_import(tmp_path, monkeypatch):
+    _bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    line, _ = line_after(tmp_path, session_zip)
+    assert line.endswith("press Restore. " + NO_LOG_SENTENCE), line
+    log = (sid + "/" + sid + ".audit_log.jsonl", _chain_of_one(tmp_path))
+    line, _ = line_after(tmp_path, rewrite(session_zip, extra=[log]), "with_log")
+    assert "audit log" not in line, line
+
+
+def _chain_of_one(tmp_path):
+    log = AuditLog(tmp_path / "one.audit_log.jsonl")
+    log.append(EVENT_IMPORTED, {})
+    return log.path.read_bytes()
+
+
+def test_the_files_of_a_bundle_the_export_did_not_record_are_counted_and_named(tmp_path, monkeypatch):
+    bundle, _zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    top = names_of(bundle)[0].split("/")[0]
+    line, _ = line_after(tmp_path, bundle, "clean")
+    assert "not recorded" not in line, line      # effective_run.yaml is the record itself
+    extra = [(f"{top}/notes/f.txt", b"1"), (f"{top}/b.txt", b"2"), (f"{top}/c.txt", b"3"), (f"{top}/d.txt", b"4"), (f"{top}/e.txt", b"5"), (f"{top}/session/{sid}/inside.txt", b"6")]
+    line, manager = line_after(tmp_path, rewrite(bundle, extra=extra))
+    assert "5 files in the zip were not recorded by the export and were not brought in: b.txt, c.txt, d.txt and 2 more." in line, line
+    assert "1 file in the session folder of the zip was not recorded by the export; it was brought in with the session: inside.txt." in line, line
+    assert not list(manager.root.parent.rglob("b.txt")) and list(manager.root.parent.rglob("inside.txt"))      # the two sentences are true
+
+
+def test_a_file_name_from_the_zip_is_shown_as_one_line_of_text_cut_and_without_its_folders(tmp_path, monkeypatch):
+    bundle, _zip, _sid, _manager, _world = made(tmp_path, monkeypatch)
+    top = names_of(bundle)[0].split("/")[0]
+    line, _ = line_after(tmp_path, rewrite(bundle, extra=[(f"{top}/secretfolder/bad\nname\u202e" + "n" * 90, b"1")]))
+    assert "bad?name?nnn" in line and "... (shortened)" in line, line
+    assert "secretfolder" not in line and "\n" not in line and "\u202e" not in line and "n" * 80 not in line, line

@@ -217,13 +217,7 @@ def _fingerprint_refusal(zf: zipfile.ZipFile, layout: ZipLayout, run: dict) -> s
     prints = run.get("fingerprints")
     if not isinstance(prints, dict):
         return f"{_REFUSED}: {RUN_FILE} of this export records no fingerprints of its files, so the files cannot be checked. Files of an export must not be edited by hand."
-    recorded: dict[str, str] = {}
-    if prints.get("audit_steps_yaml"):
-        recorded[AUDIT_STEPS_FILE] = str(prints["audit_steps_yaml"])
-    for block in ("output_files", "session_files"):
-        entries = prints.get(block)
-        if isinstance(entries, dict):
-            recorded.update({str(n): str(d) for n, d in entries.items()})
+    recorded = _recorded_files(prints)
     members = set(zf.namelist())
     for name in sorted(recorded):
         member = f"{layout.top}/{name}"
@@ -232,6 +226,49 @@ def _fingerprint_refusal(zf: zipfile.ZipFile, layout: ZipLayout, run: dict) -> s
         if hashlib.sha256(zf.read(member)).hexdigest() != recorded[name]:
             return f"{_REFUSED}: the file {shown_name(name)} of this export does not match its fingerprint in {RUN_FILE} (it was changed after the export was made). Files of an export must not be edited by hand."
     return None
+
+
+def _recorded_files(prints: dict) -> dict[str, str]:
+    """{file of the export, by its path below the export's folder: the fingerprint the run record holds}."""
+    recorded: dict[str, str] = {}
+    if prints.get("audit_steps_yaml"):
+        recorded[AUDIT_STEPS_FILE] = str(prints["audit_steps_yaml"])
+    for block in ("output_files", "session_files"):
+        entries = prints.get(block)
+        if isinstance(entries, dict):
+            recorded.update({str(n): str(d) for n, d in entries.items()})
+    return recorded
+
+
+_NAMES_SHOWN = 3
+
+
+def _file_words(names: list[str]) -> str:
+    """At most three of the file names, as one line of text: a name in a zip comes from somebody else, so it is shown without its folders, with "?" for a character that is not printable, and cut."""
+    bases = sorted("".join(c if c.isprintable() else "?" for c in name.rsplit("/", 1)[-1]) for name in names)
+    words = ", ".join(shown_name(base) for base in bases[:_NAMES_SHOWN])
+    return words if len(bases) <= _NAMES_SHOWN else f"{words} and {len(bases) - _NAMES_SHOWN} more"
+
+
+def _shown_findings(layout: ZipLayout, names: list[str], run: dict | None) -> list[str]:
+    """What the import found that neither breaks the result nor changes it: one sentence each, shown after the import, never asked about (D-2112). PROVISIONAL words."""
+    shown: list[str] = []
+    if layout.kind == "session" and f"{layout.prefix}{layout.session_id}.audit_log.jsonl" not in names:
+        shown.append("The zip holds no audit log, so the history of who did what before is not there.")
+    if layout.kind == "bundle" and run is not None:
+        recorded = {f"{layout.top}/{name}" for name in _recorded_files(run.get("fingerprints") or {})} | {f"{layout.top}/{RUN_FILE}"}
+        unrecorded = [name for name in names if name not in recorded]
+        left_out = [name for name in unrecorded if not name.startswith(layout.prefix)]      # only the session part is read (C6)
+        taken = [name for name in unrecorded if name.startswith(layout.prefix)]
+        if left_out:
+            one = len(left_out) == 1
+            shown.append(f"{len(left_out)} {'file' if one else 'files'} in the zip {'was' if one else 'were'} not recorded by the export and "
+                         f"{'was' if one else 'were'} not brought in: {_file_words(left_out)}.")
+        if taken:
+            one = len(taken) == 1
+            shown.append(f"{len(taken)} {'file' if one else 'files'} in the session folder of the zip {'was' if one else 'were'} not recorded by the export; "
+                         f"{'it was' if one else 'they were'} brought in with the session: {_file_words(taken)}.")
+    return shown
 
 
 def _original_refusal(copy_file: Path) -> str | None:
@@ -270,7 +307,9 @@ def imported_line(manager: SessionManager, session_id: str, *, sessions_offered:
     label = register.get("label") or session_id
     recipe = register.get("recipe_name") or register.get("data_analysis_recipe_id") or "the recipe"
     way = "Find it in the Session panel and press Restore." if sessions_offered else f"It cannot be restored here. {NO_SESSION_PANEL}"
-    return f"Imported as a session of '{recipe}' ({label}). {way}"
+    events = [e for e in register.get("events") or [] if e.get("kind") == sr.EVENT_IMPORTED]
+    shown = (events[-1].get("shown") if events else None) or []      # what this import found and only shows (D-2112)
+    return " ".join([f"Imported as a session of '{recipe}' ({label}). {way}", *shown])
 
 
 KIND_REFUSALS = {
@@ -432,7 +471,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                                        "Put the session folder itself in place of the link and import again.")      # PROVISIONAL words
         if target.exists() and on_exists is None:
             raise SessionIdExists(session_id)
-        return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists)
+        return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists, _shown_findings(layout, names, run))
 
 
 def _restore_would_read(register: dict, scratch: Path, copy_path: str, content: bytes) -> None:
@@ -453,7 +492,7 @@ def _audit_profile_refusal(copy_file: Path) -> str | None:
     return f"{_REFUSED}. {refusal}" if refusal else None
 
 
-def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo], layout: ZipLayout, zipped: dict, run: dict | None, run_bytes: bytes, on_exists: str | None) -> str:
+def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.ZipInfo], layout: ZipLayout, zipped: dict, run: dict | None, run_bytes: bytes, on_exists: str | None, shown: list[str]) -> str:
     """All or nothing: unpack the session part to scratch, add the event, restore the id log copy, move the folder in. Anything it made is removed when a step fails."""
     session_id, prefix = layout.session_id, layout.prefix
     root = manager.root
@@ -488,7 +527,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
             stored_key = f"{session_id}_imported_{stamp}"
             mark_as_imported_copy(staged, stored_key, session_id)
         _make_label_unique(staged, root, None if keep_both else (session_id if target.exists() else None))
-        _note_import(staged, session_id, layout, run, run_bytes)
+        _note_import(staged, session_id, layout, run, run_bytes, shown)
         if keep_both:
             staged.rename(root / stored_key)
             made.append(root / stored_key)
@@ -555,7 +594,7 @@ def _make_label_unique(staged: Path, root: Path, replaced: str | None) -> None:
         sr.write_register(staged, register)
 
 
-def _note_import(staged: Path, zip_session_id: str, layout: ZipLayout, run: dict | None, run_bytes: bytes) -> None:
+def _note_import(staged: Path, zip_session_id: str, layout: ZipLayout, run: dict | None, run_bytes: bytes, shown: list[str]) -> None:
     """Add the event `imported` to the register of the unpacked session (before it is moved into place): from which session id, and for an export from which export name with the hashes of its
     run record (PROVISIONAL field names). The register is otherwise as it was in the zip (events are append only)."""
     register = json.loads((staged / sr.REGISTER_FILE).read_text(encoding="utf-8"))
@@ -567,5 +606,7 @@ def _note_import(staged: Path, zip_session_id: str, layout: ZipLayout, run: dict
         detail = f"imported from the export {layout.top}, which holds the session part: the register, the copy of the template, the data files and every save of the audit steps"
     else:
         detail = "imported from a session zip, which holds the whole session folder: the register, the saves, the copy of the template and the data files"
+    if shown:
+        fields["shown"] = shown
     sr.add_event(register, sr.EVENT_IMPORTED, detail=detail, **fields)
     sr.write_register(staged, register)
