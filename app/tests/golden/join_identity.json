@@ -2730,7 +2730,7 @@
        "s2-a208b8ab36db5772db7f9c520929f549"
       ],
       "s3": [
-       "s3-b0f9c7d75394181dad4e5a51e4f5d383"
+       "s3-6b599c95ccda0b14e8ce1b5f0f988fdf"
       ]
      },
      "percent_typed": {
@@ -2766,7 +2766,7 @@
        "s2-a208b8ab36db5772db7f9c520929f549"
       ],
       "s3": [
-       "s3-b0f9c7d75394181dad4e5a51e4f5d383"
+       "s3-6b599c95ccda0b14e8ce1b5f0f988fdf"
       ]
      },
      "missing_alleles_categories": {
@@ -2813,8 +2813,8 @@
      "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-460ca7b22d305c50e7c38558022ec75b.s3-d4124c51c75cde614c3bd2afe859b55d",
      "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-460ca7b22d305c50e7c38558022ec75b.s3-d4124c51c75cde614c3bd2afe859b55d",
      "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-a208b8ab36db5772db7f9c520929f549",
-     "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-a208b8ab36db5772db7f9c520929f549.s3-b0f9c7d75394181dad4e5a51e4f5d383",
-     "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-a208b8ab36db5772db7f9c520929f549.s3-b0f9c7d75394181dad4e5a51e4f5d383",
+     "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-a208b8ab36db5772db7f9c520929f549.s3-6b599c95ccda0b14e8ce1b5f0f988fdf",
+     "E-8581555744b0bdd14632a05d315651ab.rC-983b38b20ed9d024ab7daaa41f2cc996.dC-8309832f003daa4f4e9e0f5cfdc4eba0.s2-a208b8ab36db5772db7f9c520929f549.s3-6b599c95ccda0b14e8ce1b5f0f988fdf",
      "E-c76ac8f7ebea872fe6d221da0ea6045b.rC-d32fced67a29f922d22c1a6b2dbea295.dC-5ae260092eac57cae5a449318db9ccb5"
     ],
     "tier1": {
@@ -2863,7 +2863,7 @@
        "distance_group:String"
       ],
       "rows": 1111,
-      "sha256": "762a8a28c9c82d5b1aca5fcb1633fac14cf45f94094cbde356e4ad359bf644c0"
+      "sha256": "112b8f547c809e41cefe5a1ac702d9aa9f19f2974c91c6ac4be4b076ac5f86bb"
      },
      "missing_alleles_categories": {
       "columns": [

@@ -1135,7 +1135,7 @@
       "distance_group:String"
      ],
      "rows": 1111,
-     "sha256": "762a8a28c9c82d5b1aca5fcb1633fac14cf45f94094cbde356e4ad359bf644c0"
+     "sha256": "112b8f547c809e41cefe5a1ac702d9aa9f19f2974c91c6ac4be4b076ac5f86bb"
     },
     "missing_alleles_categories": {
      "columns": [
@@ -1171,7 +1171,7 @@
      ],
      "place": "T3 own",
      "rows": 1111,
-     "sha256": "762a8a28c9c82d5b1aca5fcb1633fac14cf45f94094cbde356e4ad359bf644c0",
+     "sha256": "112b8f547c809e41cefe5a1ac702d9aa9f19f2974c91c6ac4be4b076ac5f86bb",
      "table": "pairs_per_hamming_missing"
     },
     "missing_alleles_categories": {

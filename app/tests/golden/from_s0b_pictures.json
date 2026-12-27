@@ -1511,7 +1511,7 @@
      "pictures": {
       "hamming_scatter": {
        "height": 600,
-       "rgba_sha256": "18b655b96b4d68ddceb0c3d1c07661bae7f6bae476a64ffb8641ac83bca87117",
+       "rgba_sha256": "777f7bc1041c5fc74f08f2de9ea0375d236f40fdd26dbf7a1a0aab4975cd64cd",
        "width": 960
       },
       "missing_alleles_categories": {
