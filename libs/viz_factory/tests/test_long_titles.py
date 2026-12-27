@@ -254,3 +254,22 @@ def test_a_word_is_not_cut_inside_a_sign_of_several_characters(sign):
         lines = checked_plot._wrapped(word, lambda line, longest=longest: len(line) <= longest).split("\n")
         assert "".join(lines) == word and len(lines) > 1
         assert all(len(line) % len(sign) == 0 for line in lines), lines
+
+
+def test_a_line_of_many_formulas_is_not_read_anew_for_every_line_tried(monkeypatch):
+    from matplotlib.backends.backend_agg import RendererAgg
+
+    read: list = []
+    real = RendererAgg.get_text_width_height_descent
+    monkeypatch.setattr(RendererAgg, "get_text_width_height_descent", lambda self, text, prop, ismath: (read.append(text.count("$") if ismath is True else 0), real(self, text, prop, ismath))[1])
+    with pytest.raises(VisualizationError, match="half"):
+        drawn(made({"title": " ".join(f"$x_{{{i}}}$" for i in range(1500))}), 6, 4)
+    assert sum(read) < 8000, sum(read)
+
+
+def test_many_formulas_in_a_line_are_broken_and_stay_inside():
+    texts = {"title": " and ".join(f"$x_{{{i}}}$" for i in range(30))}
+    figure = drawn(made(texts), 4, 6)
+    said = assert_placed(figure, texts)["title"].get_text()
+    assert "\n" in said and said.split() == texts["title"].split()
+    plt.close(figure)

@@ -581,12 +581,24 @@ def _room(plot, kind: str, box, width: float) -> float:
 
 
 def _measure(renderer, artist, room: float):
-    """Whether a line is no wider than `room` pixels, as this renderer writes it in the font of the artist."""
+    """Whether a line is no wider than `room` pixels, as this renderer writes it in the font of the artist. A line with more than a few formulas is measured as the sum of its
+    formulas and of the text between them, each measured once: matplotlib reads a new line of formulas anew, which is slow."""
     font = artist.get_fontproperties()
+    widths: dict = {}
+
+    def width(text: str) -> float:
+        clean, ismath = artist._preprocess_math(text)
+        return renderer.get_text_width_height_descent(clean, font, ismath)[0]
+
+    def part(text: str) -> float:
+        if text not in widths:
+            widths[text] = width(text)
+        return widths[text]
 
     def fits(line: str) -> bool:
-        clean, ismath = artist._preprocess_math(line)
-        return renderer.get_text_width_height_descent(clean, font, ismath)[0] <= room
+        if is_math_text(line) and len(parts := re.split(f"({_FORMULA})", line)) > 7:   # more than three formulas
+            return sum(part(p) for p in parts if p) <= room
+        return width(line) <= room
 
     return fits
 
@@ -610,8 +622,8 @@ def _refuse_crowding_texts(plot, figure, plot_id: str) -> None:
     for name, artist, turned in texts:
         if not turned:
             line_height = artist.get_fontsize() * figure.dpi / 72
-            # four times the lines that half the height holds: enough to say which text is the longest
-            lines = _wrapped(artist.get_text(), _measure(renderer, artist, width), int(height / 2 / line_height * 4) + 1).count("\n") + 1
+            # twice the lines that half the height holds: enough to say which text is the longest
+            lines = _wrapped(artist.get_text(), _measure(renderer, artist, width), int(height / 2 / line_height * 2) + 1).count("\n") + 1
             taken.append((name, lines * line_height))
     if sum(high for _, high in taken) > height / 2:
         longest = max(taken, key=lambda pair: pair[1])[0]
