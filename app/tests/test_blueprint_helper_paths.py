@@ -27,7 +27,7 @@ FOREIGN = "/srv/Kari Nordmann/runs/a.tsv"
     ("'/home/O'Doe/a' then", ["/home/O'Doe/a"]),
     ('see "/mnt/lab share/Nordmann & Doe" and more', ["/mnt/lab share/Nordmann & Doe"]),
     (r"it is C:\Users\Jane Doe.", [r"C:\Users\Jane Doe"]),
-    ('"~/a b" or `../../kari/c d`', ["~/a b", "../../kari/c d"]),
+    ('"~/a b" or `../../jdoe/c d`', ["~/a b", "../../jdoe/c d"]),
     ("(a folder of this computer)/Documents/Kari Nordmann/a.tsv", ["(a folder of this computer)/Documents/Kari Nordmann/a.tsv"]),
 ])
 def test_each_path_is_named_with_all_that_may_belong_to_it(text, expected):

@@ -26,8 +26,8 @@ def metadata_tsv(tmp_path):
     tsv.write_text(
         "sample_id\tname\taddress\tspecies\n"
         "S001\tJane Doe\tOslo\tE. coli\n"
-        "S002\tJohn Smith\tBergen\tS. aureus\n"
-        "S003\tAnna Hansen\tTromso\tE. coli\n"
+        "S002\tOla Nordmann\tBergen\tS. aureus\n"
+        "S003\tKari Nordmann\tTromso\tE. coli\n"
     )
     return tsv
 
@@ -576,34 +576,34 @@ class TestMergedPersonalColumns:
         return p
 
     def test_personal_column_only_in_second_file_is_kept(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\tx\nS1\tAnn\t1\nS2\tBo\t2\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\tx\nS1\tJane Doe\t1\nS2\tOla Nordmann\t2\n")
         b = self._w(tmp_path, "b.tsv", "sample_id\tcity\ty\nS1\tOslo\t5\nS2\tBergen\t6\n")
         c = self._w(tmp_path, "c.tsv", "sample_id\tz\nS1\t9\n")
         r = Anonymiser().anonymise_batch([a, b, c], id_column="sample_id", personal_columns=["name", "city"])
         m = r["mapping"]
-        assert m["name"].to_list() == ["Ann", "Bo"]
+        assert m["name"].to_list() == ["Jane Doe", "Ola Nordmann"]
         assert m["city"].to_list() == ["Oslo", "Bergen"]
         assert "city" not in r["b.tsv"].columns and "name" not in r["a.tsv"].columns
         assert "y" in r["b.tsv"].columns
 
     def test_id_in_one_file_only_has_empty_cells(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tAnn\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tJane Doe\n")
         b = self._w(tmp_path, "b.tsv", "sample_id\tcity\nS2\tOslo\n")
         m = Anonymiser().anonymise_batch([a, b], id_column="sample_id", personal_columns=["name", "city"])["mapping"]
-        assert dict(zip(m["original_sample_id"], m["name"])) == {"S1": "Ann", "S2": None}
+        assert dict(zip(m["original_sample_id"], m["name"])) == {"S1": "Jane Doe", "S2": None}
         assert dict(zip(m["original_sample_id"], m["city"])) == {"S1": None, "S2": "Oslo"}
 
     def test_same_column_same_value_is_one_column(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tAnn\n")
-        b = self._w(tmp_path, "b.tsv", "sample_id\tname\tk\nS1\tAnn\t1\nS2\tBo\t2\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tJane Doe\n")
+        b = self._w(tmp_path, "b.tsv", "sample_id\tname\tk\nS1\tJane Doe\t1\nS2\tOla Nordmann\t2\n")
         m = Anonymiser().anonymise_batch([a, b], id_column="sample_id", personal_columns=["name"])["mapping"]
         assert m.columns.count("name") == 1
-        assert dict(zip(m["original_sample_id"], m["name"])) == {"S1": "Ann", "S2": "Bo"}
+        assert dict(zip(m["original_sample_id"], m["name"])) == {"S1": "Jane Doe", "S2": "Ola Nordmann"}
 
     def test_conflicting_values_refused_before_writing(self, tmp_path):
         from test_lab.anonymiser import PersonalValueConflict
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tAnn\n")
-        b = self._w(tmp_path, "b.tsv", "sample_id\tname\nS1\tAnna\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tJane Doe\n")
+        b = self._w(tmp_path, "b.tsv", "sample_id\tname\nS1\tJane Doee\n")
         out = tmp_path / "out"
         with pytest.raises(PersonalValueConflict) as e:
             Anonymiser().anonymise_batch([a, b], id_column="sample_id", personal_columns=["name"], out_dir=out)
@@ -613,34 +613,34 @@ class TestMergedPersonalColumns:
 
     def test_empty_cell_is_no_value_not_a_conflict(self, tmp_path):
         a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\t\n")
-        b = self._w(tmp_path, "b.tsv", "sample_id\tname\nS1\tAnn\n")
+        b = self._w(tmp_path, "b.tsv", "sample_id\tname\nS1\tJane Doe\n")
         m = Anonymiser().anonymise_batch([a, b], id_column="sample_id", personal_columns=["name"])["mapping"]
-        assert m["name"].to_list() == ["Ann"]
+        assert m["name"].to_list() == ["Jane Doe"]
 
     def test_dict_chooses_columns_per_file(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\tcity\nS1\tAnn\tOslo\n")
-        b = self._w(tmp_path, "b.tsv", "sample_id\tname\tcity\nS1\tAnn\tOslo\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\tcity\nS1\tJane Doe\tOslo\n")
+        b = self._w(tmp_path, "b.tsv", "sample_id\tname\tcity\nS1\tJane Doe\tOslo\n")
         r = Anonymiser().anonymise_batch([a, b], id_column="sample_id", personal_columns={"a.tsv": ["name"], "b.tsv": ["city"]})
         assert "name" not in r["a.tsv"].columns and "city" in r["a.tsv"].columns
         assert "city" not in r["b.tsv"].columns and "name" in r["b.tsv"].columns
         assert set(r["mapping"].columns) == {"original_sample_id", "anon_sample_id", "name", "city"}
 
     def test_dict_unknown_file_or_missing_column_refused(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tAnn\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tJane Doe\n")
         with pytest.raises(ValueError, match="not given"):
             Anonymiser().anonymise_batch([a], id_column="sample_id", personal_columns={"zz.tsv": ["name"]})
         with pytest.raises(ValueError, match="no column 'city'"):
             Anonymiser().anonymise_batch([a], id_column="sample_id", personal_columns={"a.tsv": ["city"]})
 
     def test_file_without_personal_column_and_header_only_file(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tAnn\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tJane Doe\n")
         b = self._w(tmp_path, "b.tsv", "sample_id\tgene\n")
         r = Anonymiser().anonymise_batch([a, b], id_column="sample_id", personal_columns=["name"])
         assert r["b.tsv"].height == 0
-        assert r["mapping"]["name"].to_list() == ["Ann"]
+        assert r["mapping"]["name"].to_list() == ["Jane Doe"]
 
     def test_originals_unchanged_and_outputs_separate(self, tmp_path):
-        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tAnn\n")
+        a = self._w(tmp_path, "a.tsv", "sample_id\tname\nS1\tJane Doe\n")
         before = a.read_bytes()
         out = tmp_path / "out"
         Anonymiser().anonymise_batch([a], id_column="sample_id", personal_columns=["name"], out_dir=out)

@@ -337,7 +337,7 @@ def test_a_click_before_the_session_is_known_is_refused_in_words_and_nothing_is_
     assert rs(id_log_folder(tmp_path), None, "a", "b") == ReadStatus(False) and rs(id_log_folder(tmp_path), "", "a", "b") == ReadStatus(False)
 
 
-@pytest.mark.parametrize("place", ["home/ann/user", "project/USER_DIRECTORY", "srv/data/sparmvet"])
+@pytest.mark.parametrize("place", ["home/jdoe/user", "project/USER_DIRECTORY", "srv/data/sparmvet"])
 @pytest.mark.parametrize("writable", [True, False], ids=["log_written", "log_not_written"])
 def test_the_warning_on_the_screen_names_the_log_from_the_apps_own_folder_on(tmp_path, monkeypatch, writable, place):
     """The user must be able to find the log: its path from the app's own folder on, and nothing that stands before it, wherever the user folder is."""
