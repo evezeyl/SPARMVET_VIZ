@@ -43,7 +43,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
     read_version = reactive.Value(0)        # moves when a click was written, so the outputs read the log again
     reopened_for = reactive.Value(None)     # the signature whose warning the user opened again from the quiet line
     click_problem = reactive.Value(None)    # (signature, text) of a click that could not be written
-    shown = bundle_text(bootloader)         # on the screen a file is named without the folders of this computer; the console keeps the full path
+    shown = bundle_text(bootloader)         # no folder of this computer on the screen; the log is named by `log_place_text`, and only a write that failed is printed in full to the console
 
     def _open_recipe_state():
         """The state of the recipe HOME shows now, or None (nothing opened yet, or the state belongs to another recipe)."""

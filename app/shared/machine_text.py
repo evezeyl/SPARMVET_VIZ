@@ -5,7 +5,7 @@
 # @end_deps
 """How a text that may name a folder of this computer is written where it is given to others: the export bundle, and the records of the audit that go into it byte for byte.
 
-The warning of the ids in HOME names its log file the same way. A path of the project is written from the project, any other folder of this computer by its last name (`utils.machine_paths`). The full path stays in the log of the app.
+The other lines of the warning of the ids in HOME are cleaned the same way (the place of its log is named from the app's own folder on, `id_warning.log_place_text`). A path of the project is written from the project, any other folder of this computer by its last name (`utils.machine_paths`). The full path of a fault stays in the log of the app.
 No Shiny.
 """
 from __future__ import annotations
