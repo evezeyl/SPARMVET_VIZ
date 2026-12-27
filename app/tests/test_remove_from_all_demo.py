@@ -24,7 +24,7 @@ import pytest
 from app.modules.audit_run import run_audit
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.tests.demo_data_files import demo_sample
 from utils import audit_copy, recipe_tiers, remove_from_all as rfa
 from utils.audit_copy import start_audit

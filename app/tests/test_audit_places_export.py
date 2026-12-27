@@ -25,7 +25,7 @@ from app.modules.audit_places import audit_copy_for, place_namer, place_step_rec
 from utils.declared_plans import declared_plan_book
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step
 from utils.recipe_graph import build_graph
 

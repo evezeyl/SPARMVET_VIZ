@@ -27,7 +27,7 @@ from app.modules import audit_run
 from app.modules.audit_places import audit_copy_for
 from app.modules.audit_run import BUILT, FROM_AUDIT_STORE, FROM_ORIGINAL, AuditRunError, run_audit
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step
 from app.tests.from_s5_world import DATA_M, DATA_T, FromWorld
 from utils.audit_copy import start_audit

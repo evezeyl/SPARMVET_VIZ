@@ -73,18 +73,20 @@ def make_issue_reporter(session, session_processing_issues, notification_log):
             for entry, message, kind in batch:
                 if session_processing_issues is not None:
                     current = session_processing_issues.get()
-                    key = (entry.get("component"), entry.get("problem"), entry.get("location"))
-                    known = any((e.get("component"), e.get("problem"), e.get("location")) == key for e in current)
+                    key = (entry.get("component"), entry.get("problem"), entry.get("location"), entry.get("scope"))
+                    known = any((e.get("component"), e.get("problem"), e.get("location"), e.get("scope")) == key for e in current)
                     if not known and len(current) < ISSUE_CAP:
                         session_processing_issues.set(current + [entry])
                 if notification_log is not None:
                     current = notification_log.get()
-                    if not any(e.get("msg") == message and e.get("type") == kind and space_of(e) == HOME_SPACE for e in current):
+                    scope = entry.get("scope")
+                    if not any(e.get("msg") == message and e.get("type") == kind and e.get("scope") == scope and space_of(e) == HOME_SPACE for e in current):
                         alert = {"ts": datetime.now().strftime("%H:%M:%S"), "msg": message, "type": kind, "src": HOME_SPACE}      # plot problems are HOME's (D-1412)
-                        notification_log.set(append_line(current, alert, ALERT_CAP))
+                        notification_log.set(append_line(current, {**alert, "scope": scope} if scope else alert, ALERT_CAP))
 
-    def report(entry: dict, message: str, kind: str = "error") -> None:
-        queue.append((entry, message, kind))
+    def report(entry: dict, message: str, kind: str = "error", scope: tuple | None = None) -> None:
+        """`scope` tells apart two entries of the same words: where it was found (session, data, recipe)."""
+        queue.append(({**entry, "scope": scope} if scope else entry, message, kind))
         session.on_flushed(drain, once=True)
 
     return report

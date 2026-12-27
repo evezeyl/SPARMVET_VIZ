@@ -23,7 +23,7 @@ from utils.example_data import example_data_text
 from app.modules.audit_run import AuditRunError, run_audit
 from utils.table_keys import ResolvedRecipe, clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils import key_drop
 from utils.audit_copy import AuditStep, add_step, start_audit, with_audit_steps
 from utils.recipe_tiers import collection_bodies, named_place_index

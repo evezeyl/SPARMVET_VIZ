@@ -17,7 +17,7 @@
 | **Adapters** | `AgentAdapter` protocol; `ClaudeCliAdapter` with §11 subprocess isolation + auth probe; `DisabledAdapter` fallback. **No** `ClaudeApiAdapter`, **no** `LocalModelAdapter`. |
 | **Tools** | Three read-only tools: `get_available_actions`, `get_available_components`, `get_field_contract`. **No** `get_data_schema_summary`, `get_current_data_analysis_recipe_section`, `validate_data_analysis_recipe_fragment`, `propose_data_analysis_recipe_diff`. |
 | **Tool-call mechanism** | JSON-in-fenced-block protocol (ADR-076 §10.1) + `agent_tool_parser.py`. |
-| **System prompt** | `config/ui/agents/blueprint_default.md` — registry-derived action summary, data analysis recipe structure rules, tool-call format instructions. Built once at session start; not regenerated mid-session. |
+| **System prompt** | `blueprint_default.md` (removed) — registry-derived action summary, data analysis recipe structure rules, tool-call format instructions. Built once at session start; not regenerated mid-session. |
 | **Per-turn context** | `active_workspace`, `current_data_analysis_recipe_section`. **Omits** `last_validation_error`, `row_counts` (no validator tool, no data tool). |
 | **App features flag** | `blueprint_agent_enabled` (Group D, fatal cascade per ADR-077) wired through bootloader and AppFeaturesValidator. `developer` + `qa` only. |
 | **App features config block** | `blueprint_agent: { backend, instructions_file }` only. **No** `model`, `api_key_env`, `endpoint`, `gallery_awareness` keys (those gate the deferred backends/features). |
@@ -25,7 +25,7 @@
 | **Sidebar registration** | `blueprint_agent_chat` panel type in `app/modules/sidebar_registry.py`; mounted in BLUEPRINT right sidebar of `developer` + `qa` templates. |
 | **CSS** | Minimal `.bp-agent-*` block in `config/ui/theme.css` (conversation bubbles, input, status banner). |
 | **Subprocess isolation** | `agent_sessions/{uuid}/.cwd-marker` per session, POSIX `flock` single-flight. |
-| **Two-Category Law** | Adapters + tools + parser + context builder live in `libs/blueprint_arch/`. Shiny wiring in `app/handlers/blueprint_handlers.py`. |
+| **Two-Category Law** | Adapters + tools + parser + context builder live in `libs/blueprint_arch/`. Shiny wiring in `blueprint_handlers.py` (removed). |
 
 ---
 

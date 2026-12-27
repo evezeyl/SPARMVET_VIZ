@@ -16,7 +16,7 @@ from unittest import mock
 import pytest
 
 import app.handlers.home_theater as home_theater
-from app.modules.plan_composer import PlanComposerBug
+from app.shared.plan_composer import PlanComposerBug
 from app.tests.home_harness import Home, ViewWorld
 from utils.plan_book import PlanBook
 from utils.table_keys import clear_data_analysis_recipe_cache

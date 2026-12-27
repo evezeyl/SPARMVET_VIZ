@@ -4,6 +4,8 @@ ui_label: "Samples of 2023 to 2025 with their era (Early / Recent)"
 from: MLST_with_metadata
 steps:
 - action: polars_with_columns
+  ui_label: "Keep 2023 to 2025 and name the era"
+  description: "Years before 2024 are 'Early', 2024 and later 'Recent'; only samples of 2023 to 2025 are kept, so a sample with no year is left out."
   named_exprs:
     era: pl.when(pl.col('year') < 2024).then(pl.lit('Early')).otherwise(pl.lit('Recent'))
 - action: modif_filter

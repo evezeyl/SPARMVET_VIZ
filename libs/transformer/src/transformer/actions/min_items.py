@@ -23,7 +23,7 @@ MUST_NOT_BE_EMPTY = {
     "polars_explode": ("columns",),
     "polars_group_by_dynamic": ("named_aggs",),
     "polars_rolling": ("named_aggs",),
-    "polars_pivot": ("on", "index", "values"),
+    "polars_pivot": ("on", "index", "values", "on_columns"),
     "polars_rank": ("columns",),
     "polars_remove": ("predicates",),
     "modif_join_where": ("predicates",),
@@ -56,6 +56,7 @@ EMPTY_HAS_A_MEANING = {
 
 # why an empty value is refused when it is not "the step would do nothing" (it is a writing error in the recipe)
 WHYS = {
+    ("polars_pivot", "on_columns"): "so no value would become a column and only the `index` columns would be left; this is a writing error in the recipe",
     ("polars_select", "exprs"): "so the step would keep no column and leave a table with no columns; this is a writing error in the recipe",
     ("polars_unpivot", "on"): "so no column would be turned into rows and the result would have no row; this is a writing error in the recipe",
     ("polars_top_k", "by"): "so there is nothing to rank by and the rows would stay in table order, not the largest values; this is a writing error in the recipe",
@@ -64,6 +65,7 @@ WHYS = {
 
 # what the author can write instead of an empty value (the plain advice the actions gave before the checker said it)
 HINTS = {
+    ("polars_pivot", "on_columns"): "leave `on_columns` out to make a column of every value",
     ("polars_join_asof", "by"): "leave it out to match on the key alone",
     ("polars_join_asof", "by_left"): "leave it out to match on the key alone",
     ("polars_join_asof", "by_right"): "leave it out to match on the key alone",

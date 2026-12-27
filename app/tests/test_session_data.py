@@ -241,7 +241,7 @@ def test_the_trial_reads_the_kept_copy(demo_upload):
     from app.modules.audit_trial import PlaceTrial
     from app.modules.steps_effect import TRIAL_FOLDER
     from app.modules.audit_view import PlaceAudit
-    from app.modules.plan_composer import compose_plan_book
+    from app.shared.plan_composer import compose_plan_book
     from app.modules.session_manager import make_audit_step
     d = demo_upload
     orch, root = d["orch"], d["root"]

@@ -20,7 +20,7 @@ import transformer.actions  # noqa: F401
 import yaml
 from app.modules.audit_view import PlaceAudit
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step
 from utils.recipe_graph import build_graph
 from utils.table_keys import load_data_analysis_recipe

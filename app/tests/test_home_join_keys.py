@@ -108,7 +108,7 @@ def test_a_filter_on_another_column_carries_no_warning_and_a_mixed_try_marks_onl
 
 def test_nothing_is_tried_when_the_composer_has_a_bug(monkeypatch):
     """A bug of the plan composer is not "cannot tell": the trial writes no step and tries nothing (the notice is shown by `recipe_plans`)."""
-    from app.modules.plan_composer import PlanComposerBug
+    from app.shared.plan_composer import PlanComposerBug
 
     def broken():
         raise PlanComposerBug("bug")

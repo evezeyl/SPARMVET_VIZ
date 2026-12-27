@@ -462,3 +462,60 @@ def test_add_key_before_a_key_after_a_blank_line_and_a_trailing_comment_leaves_b
 def test_add_key_into_a_flow_mapping_keeps_the_comment_after_it():
     edit = re_.add_key("a: {x: 1}\n# c\nb: 1\n", ("a",), "n", 5)
     assert edit.text.endswith("# c\nb: 1\n") and read(edit.text)["a"] == {"x": 1, "n": 5}
+
+
+# -- what ends a line: YAML (and so the edit) ends a line at more characters than "\n"
+
+LINE_ENDS = pytest.mark.parametrize("end", ["\n", "\r\n", "\r", "\x85", "\u2028", "\u2029"], ids=["LF", "CRLF", "CR", "NEL", "LS", "PS"])
+
+
+@LINE_ENDS
+def test_a_comment_after_any_line_end_stays_and_so_does_every_other_character(end):
+    nl = "\r\n" if end == "\r\n" else "\n"                                    # the line ends of lines the edit writes itself
+    text = f"a: 1{end}# note{end}b: 2{end}"
+    for made, expected in [
+            (re_.remove_key(text, ("a",)), f"# note{end}b: 2{end}"),
+            (re_.remove_key(text, ("b",)), f"a: 1{end}# note{end}"),
+            (re_.set_value(text, ("a",), 5), f"a: 5{end}# note{end}b: 2{end}"),
+            (re_.set_value(text, ("a",), {"k": 1}), f"a:{nl}  k: 1{end}# note{end}b: 2{end}"),
+            (re_.add_key(text, (), "c", 3), f"a: 1{end}# note{end}b: 2{end}c: 3{nl}"),
+            (re_.add_key(text, (), "c", 3, before="b"), f"a: 1{end}c: 3{nl}# note{end}b: 2{end}")]:
+        assert made.text == expected and made.removed_comments == ()
+
+
+@pytest.mark.parametrize("end", ["\x85", "\u2028", "\u2029", "\r"], ids=["NEL", "LS", "PS", "CR"])
+def test_a_comment_in_a_file_that_mixes_line_ends_is_not_dropped(end):
+    text = f"a: 1{end}# note\nb: 2\n"
+    made = re_.remove_key(text, ("a",))
+    assert made.text == "# note\nb: 2\n" and made.removed_comments == ()
+
+
+@LINE_ENDS
+def test_a_comment_removed_with_its_value_is_named_after_any_line_end(end):
+    text = f"a:{end}  # inside{end}  k: 1{end}b: 2{end}"
+    made = re_.remove_key(text, ("a",))
+    assert made.text == f"b: 2{end}" and made.removed_comments == ("# inside",)
+
+
+@LINE_ENDS
+def test_list_edits_keep_the_comments_after_any_line_end(end):
+    nl = "\r\n" if end == "\r\n" else "\n"
+    text = f"- 1{end}# two{end}- 2{end}# three{end}- 3{end}"
+    assert re_.remove_item(text, (), 0).text == f"# two{end}- 2{end}# three{end}- 3{end}"
+    assert re_.remove_item(text, (), 2).text == f"- 1{end}# two{end}- 2{end}# three{end}"
+    assert re_.insert_item(text, (), 1, 9).text == f"- 1{end}- 9{nl}# two{end}- 2{end}# three{end}- 3{end}"
+    assert re_.insert_item(text, (), 3, 9).text == f"- 1{end}# two{end}- 2{end}# three{end}- 3{end}- 9{nl}"
+    assert re_.move_item(text, (), 2, 0).text == f"# three{end}- 3{end}- 1{end}# two{end}- 2{end}"
+
+
+@LINE_ENDS
+def test_moving_items_of_a_file_without_a_last_line_end_keeps_its_characters(end):
+    text = f"- 1{end}- 2"
+    assert re_.move_item(text, (), 0, 1).text == f"- 2{end}- 1"
+
+
+@pytest.mark.parametrize("char", ["\x0b", "\x0c"], ids=["VT", "FF"])
+def test_a_vertical_tab_or_form_feed_is_refused_with_a_reason(char):
+    text = f"a: 1{char}# note\nb: 2\n"
+    with pytest.raises(re_.EditRefused, match="does not read as YAML"):
+        re_.remove_key(text, ("a",))

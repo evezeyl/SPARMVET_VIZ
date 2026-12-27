@@ -11,7 +11,7 @@ by name, or as one of a set of columns (all of them, a pattern), because the run
 is the user's. What the app knows and that is no reason to refuse is said as a note (`DropGate.notes`, D-0477).
 
 ONE rule: `audit_copy.add_step`, `audit_copy.integrity_errors`, the checker (ST08, an audit step of an audit recipe; was AU04) and HOME's audit code ask this module; the walk of a drop asks the same `drop_facts`. The
-rule needs the lineage of the columns: a caller that has the engine passes the engine's plan book of THE ORIGINAL recipe as `plans` (`app/modules/plan_composer.py`,
+rule needs the lineage of the columns: a caller that has the engine passes the engine's plan book of THE ORIGINAL recipe as `plans` (`app/shared/plan_composer.py`,
 LBFB step 0b: what the audit run, the engine's own check of a copy, the session restore and HOME's column box do). The plan is the plan of the recipe WITHOUT its audit steps (an audit
 step never changes which join reads which column; a plan composed with audit steps differs below them). A caller without the engine gets the lineage from the recipe alone
 (`declared_plans.declared_plan_book`: names only): then a place behind a step the walk does not read (an unpivot, a fill of missing values, an explode: five places of the shipped

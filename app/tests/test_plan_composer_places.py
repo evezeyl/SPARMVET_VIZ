@@ -1,4 +1,4 @@
-"""The plan of every place of a recipe in the `from:` form: it equals the real table, a failure stays where it is, each source is read once, and a join with no step or a table with an empty tier 1 has the right plan (`app/modules/plan_composer.py`, D-0325, D-0176, D-0342).
+"""The plan of every place of a recipe in the `from:` form: it equals the real table, a failure stays where it is, each source is read once, and a join with no step or a table with an empty tier 1 has the right plan (`app/shared/plan_composer.py`, D-0325, D-0176, D-0342).
 
 These are the promises of the old `test_plan_composer.py` that nothing held after the recipe format changed (review of slice S5), written again for the new form:
 - 1. on EVERY shipped recipe (`testing/recipes/*.yaml` and `testing/recipes/retest/`) the columns and types of the plan equal the table really built, at every place (a source,
@@ -24,10 +24,10 @@ from unittest import mock
 import pytest
 import yaml
 
-from app.modules import plan_composer
+from app.shared import plan_composer
 from app.shared.opening_build import plan_places
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose, compose_plan_book, composition_order
+from app.shared.plan_composer import compose, compose_plan_book, composition_order
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier1_path_for, tier2_parts, tier3_parts
 from app.tests.from_s5_world import DATA_M, DATA_T, FromWorld
 from utils.errors import SPARMVET_Error, TransformationError

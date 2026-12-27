@@ -215,7 +215,7 @@ def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool, with_reads
                     plot = PlotEngines().render(plot_table, raw, plot_id)
                     plotted = pl.from_pandas(plot.data)
                     if with_pictures:
-                        record["pictures"][plot_id] = draw_twice(lambda: PlotEngines().render(plot_table, raw, plot_id), work, plot_id, drawings)
+                        record["pictures"][plot_id] = draw_twice(lambda table=plot_table, pid=plot_id: PlotEngines().render(table, raw, pid), work, plot_id, drawings)
                 record["plots"][plot_id] = table_record(plotted)
             except BaseException as exc:  # noqa: BLE001
                 record["plots"][plot_id] = error_record(exc)

@@ -542,7 +542,10 @@ class _Check:
         self.required_keys("entity", entity, "entity", "E01")
         population = entity.get("population")
         schemas = self.all_schemas(raw)
-        if population is not None and population not in schemas and population not in (raw.get("joins") or {}):
+        joins = raw.get("joins")
+        if population is not None and not isinstance(population, str):
+            self.add("E02", "entity.population", "population is not text", "write the id of one schema or join")
+        elif population is not None and population not in schemas and not (isinstance(joins, dict) and population in joins):
             self.add("E02", "entity.population", f"population {population!r} is not a table of this recipe", "name a schema or a join")
         elif population in schemas and isinstance(schemas[population], dict):
             fields_ = schemas[population].get("input_fields")
@@ -1275,6 +1278,8 @@ class _Check:
         drop; a removal by key is the filter on the key column), a reason in `comment` (a text that is not empty), and a drop of no key column that a later join reads, as the audit copy refuses it
         (`utils.key_drop`, ONE rule; D-0358 "by place" is not built: the rule is the one `add_step` applies today). Judged only in the profile `audit`; elsewhere the id is refused above (AU05)."""
         action = step.get("action")
+        if recipe_tiers.audit_subset_problem(step):
+            self.add("ST08", f"{where}.subset", recipe_tiers.audit_subset_problem(step), "name the one column in subset")
         if isinstance(action, str) and action not in AUDIT_ACTIONS:
             self.add("ST08", f"{where}.action", f"the audit step is '{action}'; an audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)} "
                      "(a removal by key is the filter on the key column)", f"use one of {', '.join(AUDIT_ACTIONS)}")

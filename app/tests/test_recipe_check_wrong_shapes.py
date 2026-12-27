@@ -227,6 +227,73 @@ def test_a_seeded_fuzz_of_300_shape_corruptions_never_raises(raw, catalogs):
             check_recipe(mutated, profile, catalogs=catalogs, graph=_graph_of(mutated) if graph else None)
 
 
+@pytest.mark.parametrize("value", [["x"], {"a": 1}, 7, True, []], ids=repr)
+def test_a_population_that_is_not_text_is_refused_and_does_not_stop_the_check(raw, catalogs, value):
+    result = check(broken(raw, ("entity", "population"), value), catalogs)
+    assert any(p.code == "E02" and p.path == "entity.population" and "text" in p.text() for p in result.problems), result.problems
+
+
+@pytest.mark.parametrize("value", [7, True], ids=repr)
+def test_joins_that_are_not_a_mapping_do_not_stop_the_check_of_the_population(raw, catalogs, value):
+    mutated = broken(broken(raw, ("entity", "population"), "no_such_table"), ("joins",), value)
+    assert any(p.code == "E02" and p.path == "entity.population" for p in check(mutated, catalogs).problems)
+
+
+JOIN_ACTIONS_WITH_SUFFIX = ("polars_join", "polars_join_asof", "modif_join_where")
+
+
+@pytest.mark.parametrize("value", [7, True, 1.5], ids=repr)
+def test_a_suffix_that_is_not_text_is_refused_at_the_join_step(raw, catalogs, value):
+    at = next(i for i, step in enumerate(raw["joins"]["ResFinder_with_metadata"]["tier1"]["steps"]) if step["action"] == "polars_join")
+    mutated = broken(raw, JOIN + ("tier1", "steps", at, "suffix"), value)
+    found = [p for p in check(mutated, catalogs, graph=True).problems if p.code == "ST10" and "suffix" in p.text()]
+    assert found and "steps" in found[0].path and "write text" in found[0].text(), found
+
+
+def _text_parameters(catalogs):
+    return [(action, name, definition) for action, schema in sorted(catalogs["actions"].items())
+            for name, definition in schema.get("params", {}).items()
+            if definition.get("widget") == "string" and not definition.get("any_scalar")
+            or definition.get("widget") == "column_selector" and not definition.get("multi")]
+
+
+def test_every_text_parameter_of_every_action_refuses_a_number_and_true_or_false(catalogs):
+    from utils.ui_schema import step_problems
+    found = _text_parameters(catalogs)
+    assert {(a, "suffix") for a in JOIN_ACTIONS_WITH_SUFFIX} <= {(a, n) for a, n, _ in found}
+    for action, name, _ in found:
+        schema = catalogs["actions"][action]
+        for bad in (7, True, 1.5):
+            problems = step_problems(action, {"action": action, name: bad}, schema)
+            assert any(p.code == "ST10" and p.param == name and "text" in p.text() for p in problems), (action, name, bad)
+        assert not [p for p in step_problems(action, {"action": action, name: "a"}, schema) if p.param == name], (action, name)
+
+
+def test_coalesce_of_a_join_takes_true_or_false_and_nothing_else(catalogs):
+    from utils.ui_schema import step_problems
+    schema = catalogs["actions"]["polars_join"]
+    for good in (True, False):
+        assert not [p for p in step_problems("polars_join", {"action": "polars_join", "coalesce": good}, schema) if p.param == "coalesce"]
+    for bad in (7, "true"):
+        assert any(p.code == "ST10" and p.param == "coalesce" for p in step_problems("polars_join", {"action": "polars_join", "coalesce": bad}, schema)), bad
+
+
+@pytest.mark.parametrize("action, name", [("polars_str_replace_all", "value"), ("step_top_n_other", "other_label")])
+@pytest.mark.parametrize("value", [5, True, 1.5, "x"], ids=repr)
+def test_a_replacement_value_stays_free_in_type(catalogs, action, name, value):
+    from utils.ui_schema import step_problems
+    problems = step_problems(action, {"action": action, name: value}, catalogs["actions"][action])
+    assert not [p for p in problems if p.param == name], problems
+
+
+def test_the_form_of_coalesce_offers_true_false_or_nothing_and_writes_a_boolean(catalogs):
+    from app.blueprint.form_text import param_control, param_value
+    assert catalogs["actions"]["polars_join"]["params"]["coalesce"]["widget"] == "bool"
+    control = param_control("bool", False, None)
+    assert control.read == "choice" and {"true", "false"} <= set(control.choices)
+    assert param_value(control, "bool", False, "true") is True and param_value(control, "bool", False, "false") is False and param_value(control, "bool", False, "") is None
+
+
 @pytest.mark.parametrize("item, example", [(2022, '"2022"'), (True, '"True"'), (None, '"None"'), (1.5, '"1.5"')])
 def test_a_non_text_scalar_in_a_list_of_names_gets_the_quote_hint(catalogs, item, example):
     """A bare 2022, yes or null is not text in YAML: the fix says to write such a column name in quotes, with the item as the example."""

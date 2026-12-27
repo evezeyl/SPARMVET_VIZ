@@ -25,7 +25,7 @@ from playwright.sync_api import Page, expect
 
 from app.modules.t3_audit_engine import ops_for_column, value_box_kind, value_widget_for
 from app.tests.browser_view import set_mode, set_view
-from app.tests.test_shiny_plot_errors import BAD, THRESHOLD, _open_home, _show_plot, staged_app  # noqa: F401  (staged_app is a fixture)
+from app.tests.test_shiny_plot_errors import BAD, NO_ROW, _open_home, _show_plot, staged_app  # noqa: F401  (staged_app is a fixture)
 from app.tests.test_shiny_smoke import _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.test_shiny_step_order import _press
 
@@ -63,6 +63,7 @@ def test_on_a_discrete_number_column_the_comparisons_share_one_box_and_the_list_
 def test_the_kind_of_box_is_decided_by_the_operator_family_only(dtype, discrete, kinds):
     """The table of kinds: every operator offered is in exactly one family, and a family has one kind."""
     offered = ops_for_column(dtype, discrete)
+    kinds = {**kinds, "none": ["has_value"]}      # every type with a filter offers it, and it has no value box
     assert sorted(op for ops in kinds.values() for op in ops) == sorted(offered)
     for kind, ops in kinds.items():
         assert {value_box_kind(dtype, discrete, op) for op in ops} == {kind}, "the kind the form draws the box for is by the family only"
@@ -100,13 +101,13 @@ def test_a_value_typed_right_after_choosing_the_operator_is_the_value_of_the_row
     """Choose the number column, choose the operator, type 100 AT ONCE (no wait for the server), Tab, add: the row reads value >= 100."""
     _open_the_filter_form(page, staged_app)
     page.locator("#fb_op").select_option("ge")
-    page.locator("#fb_value").fill(str(THRESHOLD))
+    page.locator("#fb_value").fill(str(NO_ROW))
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)
-    expect(page.locator("#fb_value")).to_have_value(str(THRESHOLD))
+    expect(page.locator("#fb_value")).to_have_value(str(NO_ROW))
     _press(page, "#filter_add_row")
     _wait_shiny(page)
-    expect(page.locator("#filter_rows_ui")).to_contain_text(f"value ≥ {THRESHOLD}", timeout=10_000)
+    expect(page.locator("#filter_rows_ui")).to_contain_text(f"value ≥ {NO_ROW}", timeout=10_000)
 
 
 @pytest.mark.parametrize("i", range(REPEAT))
@@ -114,7 +115,7 @@ def test_a_change_of_operator_after_typing_keeps_the_typed_value(page: Page, sta
     """Type 100, then change the operator among the one-value comparisons: the same box still holds 100 and the row has it."""
     _open_the_filter_form(page, staged_app)
     page.locator("#fb_op").select_option("ge")
-    page.locator("#fb_value").fill(str(THRESHOLD))
+    page.locator("#fb_value").fill(str(NO_ROW))
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)
     box = page.locator("#fb_value").element_handle()
@@ -122,19 +123,19 @@ def test_a_change_of_operator_after_typing_keeps_the_typed_value(page: Page, sta
         page.locator("#fb_op").select_option(op)
         _wait_shiny(page)
         assert box.evaluate("e => e.isConnected"), f"the box was drawn again at the operator {op}"
-        expect(page.locator("#fb_value")).to_have_value(str(THRESHOLD))
+        expect(page.locator("#fb_value")).to_have_value(str(NO_ROW))
     page.locator("#fb_op").select_option("gt")
     _wait_shiny(page)
     _press(page, "#filter_add_row")
     _wait_shiny(page)
-    expect(page.locator("#filter_rows_ui")).to_contain_text(f"value > {THRESHOLD}", timeout=10_000)
+    expect(page.locator("#filter_rows_ui")).to_contain_text(f"value > {NO_ROW}", timeout=10_000)
 
 
 def test_a_change_of_kind_shows_the_new_boxes_and_adds_nothing(page: Page, staged_app):
     """From one value (>= 100 typed) to between: two EMPTY boxes (the typed value is not carried, D-0503; no default is a value, D-0504), no row until the user adds one."""
     _open_the_filter_form(page, staged_app)
     page.locator("#fb_op").select_option("ge")
-    page.locator("#fb_value").fill(str(THRESHOLD))
+    page.locator("#fb_value").fill(str(NO_ROW))
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)
     page.locator("#fb_op").select_option("between")

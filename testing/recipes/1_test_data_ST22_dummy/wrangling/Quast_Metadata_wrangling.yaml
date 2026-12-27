@@ -1,10 +1,14 @@
 steps:
   - action: polars_join
+    ui_label: "Add source, year and country"
+    description: "The source, year and country of each sample are added from the metadata. Every line stays."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left
     maintain_order: left_right
   - action: polars_unpivot
+    ui_label: "Three assembly measures under each other"
+    description: "N50, total length and largest contig become one line each. Only the sample, source and country are kept beside them."
     'on': [n50, total_length, largest_contig]
     variable_name: metric
     value_name: value

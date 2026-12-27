@@ -123,6 +123,7 @@ def test_the_hint_is_said_only_for_lines_that_ticking_the_box_of_that_condition_
     assert R.no_value_count(HITS, [cond("plasmid", "eq", "X", na="keep"), cond("identity", "ge", 90.0)]) == {"identity": 1}    # the empty line goes by identity, not by plasmid
     assert R.no_value_count(HITS, [cond("plasmid", "eq", "X"), cond("identity", "ge", 90.0)]) == {"plasmid": 0, "identity": 0}, "each alone keeps nothing: ticking one box would not bring the line back"
     assert R.no_value_count(HITS, [cond("absent", "eq", "X")]) == {}
+    assert R.no_value_count(HITS, [cond("plasmid", "has_value", None)]) == {}, "`has a value` has no box: no advice to tick one"
     said = lines(None, no_value=[("plasmid", 1)])
     assert said == ['1 removed line has no value in plasmid. To keep it, tick "Keep the rows with no value in this column" and try again.']
     assert lines(None, no_value=[("plasmid", 0)]) == []

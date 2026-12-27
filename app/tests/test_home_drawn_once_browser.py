@@ -13,10 +13,10 @@ MUTATION (seen failing, then restored): taking "trial_entry_ui" off `home_return
 """
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import set_mode, show_place, wait_shiny
+from app.tests.browser_view import set_compare, set_mode, show_place, wait_shiny
 from app.tests.test_audit_add_browser import ADD, CARDS, REASON, reason_box
 from app.tests.test_audit_save_restore_browser import _open, dev_app  # noqa: F401
-from app.tests.test_audit_try_browser import PANEL, build_condition, enter_audit, press_try, tables, world  # noqa: F401
+from app.tests.test_audit_try_browser import PANEL, build_condition, build_list_condition, enter_audit, press_try, tables, world  # noqa: F401
 
 ANSWERS_THE_SESSION_LIST = True      # `_open` starts a new session by hand
 
@@ -44,13 +44,39 @@ def _go(page: Page, label: str) -> None:
     wait_shiny(page, 120_000)
 
 
+# The values the app SENDS (the browser's copy of the last draw, given back to an output that is mounted again, raises no such event), and a mark on the outputs that are on the page before HOME is left.
+MARK = """() => { window.__sent = {}; if (!window.__listening) { window.__listening = true; jQuery(document).on('shiny:value', (e) => { window.__sent[e.name] = (window.__sent[e.name] || 0) + 1; }); }
+    document.querySelectorAll('[id]').forEach(el => { el.__before = true; }); }"""
+
+# The outputs HOME has put back after a return (a new element) that hold a control of their own and were not sent by the app since HOME was left: what they show is the browser's old copy.
+NOT_SENT = """() => [...document.querySelectorAll('[id]')].filter(el => !el.__before && [...el.classList].some(c => c.startsWith('shiny-') && c.endsWith('-output'))
+    && [...el.querySelectorAll('input:not([type=hidden]), select, textarea, button, a.action-button, a.shiny-download-link, .nav-link[data-value]')]
+        .some(c => c.parentElement.closest('[class*=shiny-][class*=-output]') === el)
+    && !window.__sent[el.id]).map(el => el.id)"""
+
+# Outputs that may be put back from the browser's copy, each with the reason why that copy cannot be older than what the user did. An id that ends with an underscore is a prefix.
+SAFE_TO_PUT_BACK: dict[str, str] = {
+    # The app keeps the last value it sent to an output also while HOME is away, so the copy is old only when the draw reads a choice isolated or a control holds what the user set after it.
+    "notification_log_panel_ui": "the Alerts, drawn from the lines at every new one (also while hidden); nothing in it is set by the user that the app's draw would keep",
+    "recipe_line_ui": "buttons only, drawn when the line appears or goes",
+    "recipe_guide_link_ui": "one link, drawn when what it says changes",
+    "filter_rows_ui": "the added rows and their bins, drawn at every change of the rows",
+    "filter_controls_ui": "buttons and a count, drawn at every change of the rows or of the mode",
+    "data_import_ui": "a file box and empty places for other outputs, drawn when the recipe changes",
+    "step_reach_line_ui": "a sentence and one button, drawn when the choice, the place or the steps change",
+}
+
+
 def _draws_of_a_return(page: Page, away: str = "Gallery") -> dict:
-    """Leave HOME, come back, and count the draws of every output that holds a control."""
+    """Leave HOME, come back, and count the draws of every output that holds a control; an output with a control that the app did not draw again fails here (unless named in SAFE_TO_PUT_BACK)."""
+    page.evaluate(MARK)
     _go(page, away)
     _settle(page)
     page.evaluate("() => { window.__draws = {}; window.__moved = Date.now(); }")
     _go(page, "Home")
     _settle(page)
+    old = [name for name in page.evaluate(NOT_SENT) if not any(name == s or (s.endswith("_") and name.startswith(s)) for s in SAFE_TO_PUT_BACK)]
+    assert old == [], f"after {away}: put back from the browser's old copy, with a control: {old} (app/modules/home_return.py)"
     return page.evaluate("() => window.__draws")
 
 
@@ -73,9 +99,18 @@ def test_after_a_return_no_output_with_a_control_is_drawn_twice(page: Page, dev_
     _open_every_left_panel(page)
 
     set_mode(page, "exploration")
+    build_list_condition(page, "sample_id", "eq", "10001321")      # an Exploration filter left open (a row added, not applied)
+    expect(page.locator("#filter_remove_0")).to_be_visible(timeout=30_000)
+    page.locator("#fb_na").click()      # and the tick of the next row, set against its default
+    wait_shiny(page)
+    expect(page.locator("#fb_na")).to_be_checked()
     draws = _draws_of_a_return(page)
     assert {"system_tools_ui", "data_strip_ui", "session_management_ui"} <= set(draws), f"the count saw nothing of what it should see: {draws}"
     assert _twice(draws) == {}, "Exploration"
+    expect(page.locator("#fb_na")).to_be_checked()
+    expect(page.locator("#filter_remove_0")).to_be_visible(timeout=30_000)
+    page.locator("#filter_reset").click()
+    expect(page.locator("#filter_remove_0")).to_have_count(0, timeout=30_000)
 
     enter_audit(page)
     show_place(page, "T1:ResFinder", keep_chosen=False)
@@ -105,6 +140,18 @@ def test_after_a_return_no_output_with_a_control_is_drawn_twice(page: Page, dev_
     assert "audit_nodes_tier3" in draws, f"the card of the step is not on the page after the return: {draws}"
     assert _twice(draws) == {}, "Audit mode with a step added"
     expect(page.locator(CARDS)).to_contain_text("Written at T1: ResFinder")
+
+    # the right panel with a step and a folded tier, and Compare on
+    tier = page.locator("#audit_sidebar details[data-fold='audit_tier_T1_ResFinder']")
+    tier.locator("> summary").click()
+    expect(tier).not_to_have_attribute("open", "")
+    show_place(page, "P:amr_heatmap", keep_chosen=False)      # Compare is offered where a plot is shown
+    set_compare(page, True)
+    expect(page.locator("[id$='_cmp_base'].shiny-plot-output").first).to_be_visible(timeout=60_000)
+    draws = _draws_of_a_return(page, "Test Lab")
+    assert _twice(draws) == {}, "Audit mode with Compare on and a folded tier"
+    expect(tier).not_to_have_attribute("open", "")
+    expect(page.locator("#audit_compare")).to_be_checked()
 
 
 # Each picture of a plot that is put into the page, with what the server had sent for that output since `__mark` (0: the picture is the browser's copy of the last draw, made in the other mode).

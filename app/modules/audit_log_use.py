@@ -17,6 +17,7 @@ import json
 import logging
 from typing import Any, Callable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
+from app.shared.machine_text import bundle_text
 from app.modules import app_versions
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
@@ -114,8 +115,12 @@ def record_removed(user_data, state: Mapping[str, Any], recipe_id: str, nodes: S
 
 
 def record_not_done(user_data, state: Mapping[str, Any], recipe_id: str, nodes: Sequence[Mapping[str, Any]], *, place_words: Callable[[Mapping[str, Any]], str], initials: str, not_done: str,
-                    why: str) -> LogResult:
-    """Take back lines that were written before a change that then failed: a second line per node (the file is only added to)."""
+                    why: str, shown: Optional[Callable[[object], str]] = None) -> LogResult:
+    """Take back lines that were written before a change that then failed: a second line per node (the file is only added to). `why` is often the text of an error: it is written without the folders of this computer
+    (`shown`, the log goes into a bundle), and the app's own log keeps it in full."""
+    said, why = why, (shown or bundle_text())(why)
+    if said != why:
+        logging.getLogger(__name__).warning("A step was not %s: %s", not_done, said)
     return _write_now(user_data, state, recipe_id, lambda: [
         (L.EVENT_REMOVED, L.not_done_record(node, place_words=place_words(node), initials=initials, not_done=not_done, why=why)) for node in nodes])
 

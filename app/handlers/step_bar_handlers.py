@@ -49,11 +49,12 @@ SHOW_TABLE_LABEL = "Show the table this plot reads"                             
 TRY_DROP_BUTTON = f"{TRY_BUTTON} the column drop"                                                                   # PROVISIONAL (D-1490: the drop keeps its own Try beside the table)
 
 
-def define_step_bar_server(input, output, session, *, in_audit: Callable[[], bool], safe_input, pending_filters, shown_place: Callable[[], Optional[str]],
+def define_step_bar_server(input, output, session, *, rows_shown: Callable[[], bool] = lambda: False, in_audit: Callable[[], bool], safe_input, pending_filters, shown_place: Callable[[], Optional[str]],
                            columns_at, home_visits=None, open_graph=None, recipe_raw=None, committed_nodes=None, place_name=None, open_plot=None, notification_log=None):
     """Register the outputs of the step bar.
 
     Parameters (kwargs):
+      rows_shown()     True while the data panel holds the rows of a figure ("Show these rows"): no column drop is offered then
       in_audit()       True in Audit mode (the one function of HOME)
       safe_input       the HOME helper that reads an input with a default
       pending_filters  reactive.Value[list]: the staged rows (the condition); read by the button's state only
@@ -149,7 +150,7 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
     def step_bar_drop_ui():
         """The step being built when it is a column drop: the columns the column chooser does not select, named (the chooser is mounted by `home_col_selector_ui`, read here only). Empty while
         nothing is deselected, so that the line says nothing about a drop nobody is building; why the drop cannot be tried is told by the line of its button."""
-        if not in_audit():
+        if not in_audit() or rows_shown():      # as the chooser: no drop is built while the grid holds the rows of a figure
             return ui.div()
         place = shown_place()
         enabled, _why, columns = try_state(KIND_DROP, 0, place, _columns_of_shown(place), safe_input(input, "preview_col_selector", None))
@@ -195,7 +196,7 @@ def define_step_bar_server(input, output, session, *, in_audit: Callable[[], boo
         """The column drop's own button Try, beside the table (D-1490), and, when it is off, the one line that says why."""
         if home_visits is not None:
             home_visits()      # see step_try_ui
-        if not in_audit():
+        if not in_audit() or rows_shown():      # it would drop from the table shown before, not from the rows the reader sees (D-1799)
             return ui.div()
         enabled, why = _try_state(KIND_DROP)
         return ui.div(

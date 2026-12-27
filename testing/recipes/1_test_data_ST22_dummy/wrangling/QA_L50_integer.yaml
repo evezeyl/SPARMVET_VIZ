@@ -3,6 +3,8 @@
 # canary still tests integer thresholds (#62).
 steps:
   - action: polars_select
+    ui_label: "L50 as a whole number"
+    description: "Only the sample and L50 are kept; L50 is a whole number. This is a test table of the app, not a result."
     exprs: [sample_id, L50]
   - action: polars_cast
     columns: [L50]

@@ -146,8 +146,8 @@ SUMMARIES: Dict[str, str] = {
     "plotnine_scale_color_identity": "Uses the colour names found in a column as they are.",
     "plotnine_scale_fill_identity": "Uses the colour names found in a column as fill colours as they are.",
     # axis scales
-    "modif_scale_x_continuous": "Sets the ticks, labels and limits of a number x axis.",
-    "modif_scale_y_continuous": "Sets the ticks, labels and limits of a number y axis.",
+    "modif_scale_x_continuous": "Sets the ticks (whole numbers only with `breaks_integer`), labels and limits of a number x axis.",
+    "modif_scale_y_continuous": "Sets the ticks (whole numbers only with `breaks_integer`), labels and limits of a number y axis.",
     "plotnine_scale_x_discrete": "Sets the order and labels of a category x axis.",
     "plotnine_scale_y_discrete": "Sets the order and labels of a category y axis.",
     "plotnine_scale_x_log10": "Puts the x axis on a log scale (each step is ten times larger).",

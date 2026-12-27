@@ -180,7 +180,7 @@ def _alerts(page: Page) -> list:
 
 
 def _mentions_the_bad_plot(alerts: list) -> list:
-    return [a for a in alerts if "Plot 'plot_bad'" in a]
+    return [a for a in alerts if "Plot 'plot_bad'" in a and "cannot be compared" not in a]      # the colour warning of Compare is another entry
 
 
 def _download_bundle(page: Page) -> zipfile.ZipFile:
@@ -277,7 +277,7 @@ def test_a_figure_of_a_table_with_no_row_is_named_once_and_is_not_called_a_failu
         _show_plot(page, GOOD_A)
         _show_plot(page, BAD)
     found = _mentions_the_bad_plot(_alerts(page))
-    assert len(found) == 1 and "This table has no row" in found[0], found
+    assert len(found) == 1 and "This table has no row" in found[0] and "After the audit step" in found[0] and "trying" not in found[0], found   # tried and added: one entry
     open_export_panel(page)
     z = _download_bundle(page)
     text = z.read(next(n for n in z.namelist() if n.endswith(f"plots/{BAD}_ERROR.txt"))).decode()

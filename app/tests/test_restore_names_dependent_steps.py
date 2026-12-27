@@ -9,7 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_restore_names_depe
 """
 import pytest
 
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.modules.session_manager import key_drop_notice, make_audit_step, split_key_drops
 from app.tests.test_session_import_one_reader import TwoPlots
 from app.tests.test_session_part_writer import step

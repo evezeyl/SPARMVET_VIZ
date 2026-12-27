@@ -4,6 +4,8 @@ from: QA_aggregated_no_key
 steps:
   # count() counts the non-empty sample_id values of each group.
   - action: polars_group_by
+    ui_label: "Count samples per country and year"
+    description: "Samples are counted for each country and year; no sample name is kept."
     by: [country, year_label]
     maintain_order: true
     named_aggs:

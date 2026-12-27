@@ -3,6 +3,8 @@ steps:
   # added by the app to a sample that has no line in the PlasmidFinder file (see the `completion` block of PlasmidFinder in the recipe): the recipe reads this as: the tool
   # ran and reported no plasmid. Every line of the file itself is a plasmid that the tool reported.
   - action: polars_with_columns
+    ui_label: "Keep the good hits"
+    description: "A hit counts when identity is above 90 % and overlap above 80 %; a line with no identity or no overlap does not count. A sample with no counting hit keeps one line."
     named_exprs:
       status: pl.when(pl.col('PlasmidFinder_not_in_original_data')).then(pl.lit('sample line')).otherwise(pl.lit('Detected'))
 
@@ -52,6 +54,8 @@ steps:
   - action: polars_drop
     columns: [_passes_thresholds, _first_line_of_sample, _keep, _line_number]
   - action: polars_with_columns
+    ui_label: "Best hit for each plasmid type in each sample"
+    description: "The hit with the highest identity is kept, then the highest overlap, then the first accession in text order (an empty one last), then the first line in the file."
     comment: "An accession of only spaces, or a dash, is no accession: it is made empty, so it loses a tie. Not expected in real results."
     named_exprs:
       accession: pl.when(pl.col('accession').str.strip_chars().is_in(['', '-'])).then(pl.lit(None, dtype=pl.String)).otherwise(pl.col('accession'))
@@ -67,6 +71,8 @@ steps:
     keep: first
     maintain_order: true
   - action: polars_with_columns
+    ui_label: "Samples with no counting hit"
+    description: "The line kept for such a sample is emptied: no plasmid and no values. It is marked 'sample line', which means it is not a hit."
     comment: "The one line kept for a sample whose hits all fail the thresholds is the sample's line: status text is PROVISIONAL."
     named_exprs:
       status: pl.when(pl.col('_no_hit_above_threshold')).then(pl.lit('sample line')).otherwise(pl.col('status'))
@@ -90,6 +96,8 @@ steps:
     columns: [_no_hit_above_threshold]
   # B1: every sample gets one line of its own that is not a hit, also a sample that has hits. When a later step removes a hit, this line keeps the sample in the table, so it stays counted.
   - action: polars_with_columns
+    ui_label: "One extra line for every sample"
+    description: "Every sample gets one line that is not a hit. The sample stays in the table when a later step removes its hits."
     named_exprs:
       status: "pl.when(pl.col('status') == 'sample line').then(pl.lit('sample line')).when(pl.col('sample_id').is_not_null() & pl.col('sample_id').is_first_distinct()).then(pl.lit('sample line|Detected')).otherwise(pl.lit('Detected')).str.split('|')"
   - action: polars_explode

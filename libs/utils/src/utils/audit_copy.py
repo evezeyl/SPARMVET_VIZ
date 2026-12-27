@@ -36,7 +36,7 @@ gives the number of a removed last step again.
 WHAT AN AUDIT STEP MAY NOT BE (D-0322, D-0297): its action is one of `AUDIT_ACTIONS` (a filter, a column drop; a removal by key is the filter on the key column), and a
 `polars_drop` never names a column that a join step later reads as a key, BY PLACE (D-0358, D-0297): ONE rule, `utils.key_drop`, asked by `add_step` and by `integrity_errors`. `integrity_errors`
 also names an audit step written where no tier reads it (a step in a plot entry, in a tier of a table in the form before named places). The engine asks `integrity_errors` of every audit copy before
-it builds from it (`orchestrator.refuse_an_unsound_audit_form`).
+it builds from it (`app.shared.build.refuse_an_unsound_audit_form`).
 
 Consumed by: libs/utils/src/utils/table_keys.py (the audit parts of the keys), app/modules/audit_run.py (the run of a copy), libs/utils/tests/test_audit_copy.py.
 If deleted: no audit copy can be made, checked or keyed.
@@ -216,7 +216,10 @@ def _refuse_if_not_allowed(step: Any, recipe: dict, place: str, plans: Optional[
     if not isinstance(step, dict) or not isinstance(step.get("action"), str):
         raise AuditCopyError("A step is a mapping with an action (for example {action: modif_filter, column: ..., op: ..., value: ..., na: ...}).")
     if step["action"] not in AUDIT_ACTIONS:
-        raise AuditCopyError(f"An audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
+        raise AuditCopyError(f"An audit step is a filter, a column drop, a removal of rows with no value or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
+    problem = recipe_tiers.audit_subset_problem(step)
+    if problem:
+        raise AuditCopyError(f"The audit step is refused: {problem}.")
     problem = _key_drop(step, recipe, place, plans=plans)
     if problem:
         raise AuditCopyError(problem, recipe_fault_place=getattr(problem, "fault_place", None))
@@ -248,7 +251,7 @@ def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Opti
     `step` is the operation: `action` (one of `AUDIT_ACTIONS`) and its arguments, without `id` or `comment` (the copy writes the id and takes the reason
     from `comment`, the argument, and writes it as the step's `comment`). `comment` is the reason, a text that is not empty. The id is `audit_<audit_id>_<created + 1>`: see the module text for what the number counts.
 
-    `plans`: the engine's plan book of the ORIGINAL recipe (`app/modules/plan_composer.py`), for the rule of a key drop (`utils.key_drop`); without it the rule reads only the
+    `plans`: the engine's plan book of the ORIGINAL recipe (`app/shared/plan_composer.py`), for the rule of a key drop (`utils.key_drop`); without it the rule reads only the
     names the recipe declares: a column behind a step it cannot read is then refused as not followed, and a key behind such a step is named as a key only by the run of the copy, which composes the engine's plan.
     A drop of a column that a later step or a plot reads is refused at every place and by every door (D-0782 b: `DropGate.later_use_problem`)."""
     container, key = _target(audit.recipe, place)
@@ -520,6 +523,8 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 errors.append(f"The audit {where} has no reason: comment is a text that is not empty.")
             if step.get("action") not in AUDIT_ACTIONS:
                 errors.append(f"The audit {where} is '{step.get('action')}'; an audit step is one of {', '.join(AUDIT_ACTIONS)}.")
+            if recipe_tiers.audit_subset_problem(step):
+                errors.append(f"The audit {where} is refused: {recipe_tiers.audit_subset_problem(step)}.")
             if step.get("action") == action_names.DROP:
                 gate = gate or key_drop.DropGate(audit_recipe, plans)
             problem = _key_drop(step, audit_recipe, place, gate)      # the same rule at every place and for every door (D-0782 b)

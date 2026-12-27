@@ -3,6 +3,8 @@ why: "Counts DIFFERENT samples (never rows), against ALL the samples of the sequ
 from: ResFinder_by_ST
 steps:
   - action: polars_remove
+    ui_label: "Samples of each sequence type"
+    description: "The extra line of a sample that has genes is removed and the samples of each type are counted. A sample with no antimicrobial resistance gene, also one with no ResFinder result, reads 'No AMR gene reported' and stays in n."
     comment: "The line of the sample is only needed where no reported hit is left."
     predicates:
     - "pl.col('gene').is_null()"
@@ -22,6 +24,8 @@ steps:
     columns: [amr_category]
     value: "No AMR gene reported"
   - action: polars_group_by
+    ui_label: "Share for each sequence type, category and gene"
+    description: "Different samples are counted and given as a percentage of all samples of the sequence type."
     by: [sequence_type, samples_in_sequence_type, after_the_genes, amr_category, gene]
     maintain_order: true
     named_aggs:

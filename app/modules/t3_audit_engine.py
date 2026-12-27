@@ -29,7 +29,7 @@ import polars as pl
 
 from utils import action_names
 from app.shared.build import TIER1_KEY_META
-from utils.filter_values import (
+from utils.filter_values import (HAS_VALUE, 
     UNIT_NS, FilterValueError, duration_ns, filter_condition, is_decimal, kind_of, read_filter_value, type_words, unit_and_zone,
 )
 from utils.missing_values import keep_missing
@@ -138,7 +138,7 @@ def _op_label(op: str) -> str:
     export_handlers can share one definition. ADR-045 compliant — pure, no Shiny.
     """
     return {"eq": "=", "ne": "≠", "gt": ">", "ge": "≥",
-            "lt": "<", "le": "≤", "in": "∈", "not_in": "∉"}.get(op, op)
+            "lt": "<", "le": "≤", "in": "∈", "not_in": "∉", HAS_VALUE: "has a value"}.get(op, op)
 
 
 # One vocabulary for every place an operator is shown: the operator dropdown, the staged filter
@@ -149,6 +149,7 @@ OP_WORDS = {
     "lt": ("<", "less than"), "le": ("≤", "less or equal"),
     "in": ("∈", "any of"), "not_in": ("∉", "none of"),
     "between": ("↔", "between"),
+    HAS_VALUE: ("✓", "has a value"),
 }
 
 
@@ -175,6 +176,8 @@ def describe_filter(column: str, op: str, value, na: str | None = None, closed: 
 
 
 def _describe_condition(column: str, op: str, value) -> str:
+    if op == HAS_VALUE:
+        return f"{column} has a value"
     vals = value if isinstance(value, (list, tuple)) else None
     if vals is not None and len(vals) == 1:
         op, vals = {"in": "eq", "not_in": "ne"}.get(op, op), None
@@ -435,17 +438,17 @@ def ops_for_column(dtype, discrete_axis: bool) -> list:
     if dtype is not None and kind == "other":
         return []
     if kind in ("int", "float"):
-        return ["in", "not_in"] + numbers if discrete_axis else numbers
+        return (["in", "not_in"] + numbers if discrete_axis else numbers) + [HAS_VALUE]
     if kind == "bool":
         # PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 1: true/false offers equal and not equal only.
-        return ["eq", "ne"]
+        return ["eq", "ne", HAS_VALUE]
     if kind in ("date", "datetime"):
         # PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 2: the operators of a date: the list, every comparison and between.
-        return ["in", "not_in"] + numbers
+        return ["in", "not_in"] + numbers + [HAS_VALUE]
     if kind in ("time", "duration"):
         # PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 2: a time of day and a duration offer the comparisons and between, no list.
-        return numbers
-    return ["in", "not_in", "eq", "ne"]
+        return numbers + [HAS_VALUE]
+    return ["in", "not_in", "eq", "ne", HAS_VALUE]
 
 
 def not_offered_line(column: str, dtype) -> str:
@@ -457,8 +460,10 @@ def value_widget_for(dtype, discrete_axis: bool, op: str) -> str:
     """The widget of the value, by type and operator.
 
     "list" (pick values), "number" and "range" (number boxes, `between`), "decimal" and "decimal_range" (text boxes of a Decimal column), "bool" (two choices), and per type "date",
-    "datetime", "time", "duration" (one control) with the suffix "_range" for `between` (two controls).
+    "datetime", "time", "duration" (one control) with the suffix "_range" for `between` (two controls), "none" for `has a value`.
     """
+    if op == HAS_VALUE:
+        return "none"
     kind = kind_of(dtype)
     if kind in ("int", "float"):
         # A Decimal column is typed in a text box ("decimal", "decimal_range"): a number box delivers a float and loses the digits after about 15.
@@ -490,6 +495,8 @@ def value_box_kind(dtype, discrete_axis: bool, op) -> str | None:
         return None
     if op not in ops:
         op = ops[0]
+    if op == HAS_VALUE:
+        return "none"
     return value_widget_for(dtype, discrete_axis, op) if dtype is not None else "text"
 
 
@@ -702,6 +709,8 @@ def dialog_value(lf, column: str, dtype, discrete_axis: bool, op: str, *, picked
     widget = value_widget_for(dtype, discrete_axis, op) if dtype is not None else "text"
     kind = kind_of(dtype)
     ends = closed if closed in CLOSED_CHOICES else "both"
+    if op == HAS_VALUE:
+        return op, None, "both"
     if widget in ("range", "decimal_range") or widget.endswith("_range"):
         if kind == "date":
             between_ends(lambda: compose_date(low), lambda: compose_date(high))   # validates only; the values stay as given
@@ -778,7 +787,8 @@ def staged_filter_row(column: str, op: str, value, dtype: str, na_tick: bool | N
     the operator. `closed` is written for `between` only. `view` is the view key the row was built on (`view_key`): the data preview applies
     the row only while the view is that one (`rows_built_on`); a row without it is never applied.
     """
-    keep = default_na(op) == "keep" if na_tick is None else bool(na_tick)
+    # `has a value` has no tick: the box that stays in the page from another operator is not read
+    keep = False if op == HAS_VALUE else (default_na(op) == "keep" if na_tick is None else bool(na_tick))
     row = {"column": column, "op": op, "value": value, "dtype": dtype, "na": "keep" if keep else "remove"}
     if op == "between":
         row["closed"] = closed

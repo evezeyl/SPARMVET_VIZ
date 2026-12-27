@@ -37,7 +37,7 @@ from app.modules.t3_audit_engine import (
 )
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.recipe_copy import CopyError
-from utils.filter_values import UNIT_NS, FilterValueError, kind_of
+from utils.filter_values import HAS_VALUE, UNIT_NS, FilterValueError, kind_of
 from utils.missing_values import dialog_lines, na_choice_texts
 from utils.na_choice import default_na, na_of
 
@@ -364,6 +364,20 @@ def define_filter_audit_server(input, output, session, *,
     _form_reset = reactive.Value(0)
     _form_seen: dict = {}
     _value_visit_seen: dict = {}   # the count of returns of HOME at the last draw of the value box (D-0993)
+    # NA-RULE-63: what the tick for the rows with no value is set for (the view, the column, the operator; written only when it changes, R3) and the count of Resets.
+    # A tick set for one condition never decides about the rows of another one; "+ Add" leaves the form on the same condition, so the tick stays.
+    _na_condition = reactive.Value(None)
+    _na_new = reactive.Value(0)
+    _na_drawn: dict = {}
+
+    @reactive.Effect(priority=10)
+    def _signal_na_condition():
+        if not bootloader.is_enabled("interactivity_enabled"):
+            return
+        now = (current_view_key(), safe_input(input, "fb_col", None), safe_input(input, "fb_op", "eq"))
+        with reactive.isolate():
+            if _na_condition.get() != now:
+                _na_condition.set(now)
 
     def _form_is_fresh(output_name: str) -> bool:
         gen = _form_reset.get()
@@ -537,6 +551,8 @@ def define_filter_audit_server(input, output, session, *,
             widget = value_box_kind(dtype, col in disc, safe_input(input, "fb_op", None))
         if widget is None:
             return ui.div()  # the operator slot says why (filter_op_ui)
+        if widget == "none":
+            return ui.div()  # `has a value` takes no value; what it removes is said under the tick's place (filter_na_text_ui)
         def _kept_value(id_: str):
             """What the user left in the box `id_`, read isolated, only after a return from another user space (D-1251); None otherwise."""
             if not returned:
@@ -676,7 +692,8 @@ def define_filter_audit_server(input, output, session, *,
         _form_reset.get()
         _lf, types, _disc = _dialog_table_now()
         dtype = types.get(_selected_column(types))
-        if kind_of(dtype) != "int":
+        # `has a value` has no box: what was typed for another operator stays in the page's state and is not read
+        if kind_of(dtype) != "int" or safe_input(input, "fb_op", None) == HAS_VALUE:
             return ui.div(id="fb_whole_number_line")
         for box in ("fb_value", "fb_value_lo", "fb_value_hi"):
             raw = safe_input(input, box, None)
@@ -778,14 +795,24 @@ def define_filter_audit_server(input, output, session, *,
     def filter_na_ui():
         """The tick "keep the rows with no value", preselected by operator (NA-RULE-63).
 
-        Reads the column and the operator, never its own value (ui_implementation_contract.md section 14, R4): a new
-        column or operator re-mounts the tick on the default of that operator, a click on it re-renders nothing here.
-        The counts under it are in filter_na_text_ui.
+        A new condition (after Reset, another column, operator, table shown or recipe) starts at the default of its operator. "+ Add" leaves the tick with the condition the
+        form still shows (PROVISIONAL), and a visit to another user space keeps what the user set. Reads the signals of the condition, never its own value while it is on the page (ui_implementation_contract.md section 14, R4): a click on the tick
+        redraws nothing here. The counts under it are in filter_na_text_ui. PROVISIONAL: two places that show the same table are one condition, as for the staged rows.
         """
-        op = safe_input(input, "fb_op", "eq")
+        condition = (_na_condition.get(), _na_new.get(), _form_reset.get())
+        visits = home_visits() if home_visits is not None else 0
+        op = safe_input(input, "fb_op", "eq") if condition[0] is None else condition[0][2]
+        if op == HAS_VALUE:
+            return ui.div()      # nothing to choose: the rows with no value are what the operator removes
         label, help_ = na_choice_texts(OP_WORDS.get(op, (op, op))[1])
+        ticked = default_na(op) == "keep"
+        # HOME-RETURN-STATE: on a return from another user space the tick is drawn again as the user left it, for the same condition only
+        if _na_drawn.get("visits") not in (None, visits) and _na_drawn.get("condition") == condition:
+            with reactive.isolate():
+                ticked = bool(safe_input(input, "fb_na", ticked))
+        _na_drawn.update(visits=visits, condition=condition)
         return ui.div(
-            ui.input_checkbox("fb_na", label, value=default_na(op) == "keep"),
+            ui.input_checkbox("fb_na", label, value=ticked),
             ui.tags.small(help_, class_="text-muted d-block spv-text-meta"),
             class_="mt-1 px-1",
         )
@@ -796,7 +823,7 @@ def define_filter_audit_server(input, output, session, *,
         """How many rows have no value in the chosen column, and what the tick does to them (counts from the table it acts on)."""
         col = safe_input(input, "fb_col", None)
         op = safe_input(input, "fb_op", "eq")
-        na = "keep" if safe_input(input, "fb_na", default_na(op) == "keep") else "remove"
+        na = "keep" if op != HAS_VALUE and safe_input(input, "fb_na", default_na(op) == "keep") else "remove"
         if not col:
             return ui.div()
         frame = _active_frame()
@@ -898,7 +925,7 @@ def define_filter_audit_server(input, output, session, *,
         box_kind = value_box_kind(dtype, discrete_axis, op)
         # A change of column or operator followed at once by "+ Add": the values the server holds are those of the box before. An absent end of `between` is told by its own line.
         ends = ("fb_value_lo", "fb_value_hi", "fb_h_lo", "fb_h_hi")
-        if box_kind is not None and safe_input(input, "fb_box_for", None) != _box_token(col, box_kind) and (
+        if box_kind not in (None, "none") and safe_input(input, "fb_box_for", None) != _box_token(col, box_kind) and (
                 op != "between" or any(safe_input(input, k, None) not in (None, "") for k in ends)):
             _notify(BOX_NOT_DRAWN, type="warning", duration=8)
             return
@@ -918,7 +945,7 @@ def define_filter_audit_server(input, output, session, *,
             return value   # true/false
 
         try:
-            if widget != "list" and kind in ("bool", "date", "datetime", "time", "duration"):
+            if widget not in ("list", "none") and kind in ("bool", "date", "datetime", "time", "duration"):
                 ranged = widget.endswith("_range")
                 low = high = None
                 if ranged:
@@ -975,6 +1002,8 @@ def define_filter_audit_server(input, output, session, *,
     def _filter_reset():
         """Clear all pending and applied filters, and reset the value widget."""
         _clear_exploration_filters()
+        with reactive.isolate():
+            _na_new.set(_na_new.get() + 1)
         ui.update_selectize("fb_value", selected=[])
         ui.update_text("fb_value", value="")
 

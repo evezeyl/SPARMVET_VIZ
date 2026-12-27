@@ -5,6 +5,8 @@
 # The table starts from the Quast table (data first) and the metadata is left-joined to it.
 steps:
   - action: polars_join
+    ui_label: "Country and N50"
+    description: "Only the sample, its country and N50 are kept. This is a test table of the app, not a result."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left

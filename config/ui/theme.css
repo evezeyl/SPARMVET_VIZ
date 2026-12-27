@@ -1522,6 +1522,8 @@ select.spv-bp-typesel { padding-right: 22px; background-position: right 6px cent
 .spv-bp-helper-note { background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; }
 .spv-bp-helper-turn { margin: 4px 0; }
 .spv-bp-helper textarea { font-size: 0.8rem; }
+/* The line under the tick of a text of a proposal (D-1970): pulled up to its own box, away from the next one. PROVISIONAL. */
+.spv-bp-tickline { color: #856404; font-weight: 600; font-size: 0.8rem; margin: -12px 0 12px 24px; }
 .spv-bp-diff span { display: inline; }
 .spv-bp-diff-add { background: #e6f7f5; color: #0b6358; }
 .spv-bp-diff-del { background: #ffe0e0; color: #d62828; }

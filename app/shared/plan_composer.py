@@ -24,15 +24,15 @@ TWO CHOICES OF THE BUILDER (PROVISIONAL, not decided):
 2. a join with no step and more than one ingredient has no plan (the build says "No step list and no ingredients"): its entry is that failure.
 
 Pure: no Shiny, no write. It reads the data files the way the build does (`app.shared.build.ingredient_parts`, with the file of each table this view reads:
-`DataOrchestrator.locator`).
+`locator` of the caller: `DataOrchestrator`, or BLUEPRINT's `DraftTableReader`).
 
-Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py.
+Consumed by: app/blueprint/preview_service.py (the split of the empty values under a plot), app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py.
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/shared/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error, text_without_counts), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
-# consumed_by: app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, refuse_an_unsound_audit_form: the parts of the build, BP-S8b, BP-S8c), app/shared/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error, text_without_counts), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/place_names.py
+# consumed_by: app/blueprint/preview_service.py, app/tests/test_plan_composer_places.py, app/tests/test_plan_composer_audit.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
 """
@@ -41,13 +41,12 @@ from __future__ import annotations
 import copy
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Protocol, Tuple, Union
 
 from utils.place_names import place_name
 from utils.build_failure import step_failure_error, text_without_counts
 from app.shared.opening_build import PLOT, TIER1, plan_places
-from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
-from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
+from app.shared.build import ingredient_parts, join_parts, refuse_an_unsound_audit_form, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import recipe_tiers
 from app.shared.failure_kind import RECIPE, failure_kind
 from utils.plan_book import CAUSE_LIMIT, CAUSE_OTHER, CAUSE_RECIPE, Plan, PlanBook, PlanFailure
@@ -55,6 +54,13 @@ from utils.errors import RecipeLoadError
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 
 PlanOrFailure = Union[Plan, PlanFailure]
+
+
+class TableSource(Protocol):
+    """What the composer asks of the caller to read a table: HOME gives its `DataOrchestrator`, BLUEPRINT the reader of its draft."""
+    read_memo: Any
+
+    def locator(self, recipe_id: Optional[str]) -> Any: ...
 _NO_TIP = ""   # the sentence is data: the engine's words, no advice of ours
 
 
@@ -107,14 +113,14 @@ class Composition:
 class _Composer:
     """The state of one composition: the orchestrator, the recipe, the graph, the frames at the end of every node already composed, the book."""
 
-    def __init__(self, orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: RecipeGraph) -> None:
-        self.orch = orchestrator
+    def __init__(self, source: TableSource, recipe_id: str, loaded: Any, graph: RecipeGraph) -> None:
+        self.source = source
         self.recipe_id = recipe_id
         self.loaded = loaded
         self.raw = loaded.raw
         self.graph = graph
         self.schemas = schemas_of(self.raw)
-        self.locate = orchestrator.locator(recipe_id)   # the file of each table in this view (HOME's half of the read)
+        self.locate = source.locator(recipe_id)   # the file of each table in this view (the caller's half of the read)
         self.entries: Dict[Tuple[str, int], PlanOrFailure] = {}
         self.frames: Dict[str, Any] = {}               # node id -> the lazy table at the end of the node (only when its plan is a Plan)
         self.sources: Dict[str, Any] = {}              # schema id -> (lazy source table, engine, tier-1 steps) or the error of reading it
@@ -163,7 +169,7 @@ class _Composer:
     def _read(self, schema_id: str) -> Any:
         if schema_id not in self.sources:
             try:
-                self.sources[schema_id] = ingredient_parts(schema_id, self.schemas[schema_id], self.raw, self.locate, self.orch.read_memo)
+                self.sources[schema_id] = ingredient_parts(schema_id, self.schemas[schema_id], self.raw, self.locate, self.source.read_memo)
             except Exception as error:
                 self.sources[schema_id] = error
         found = self.sources[schema_id]
@@ -297,14 +303,14 @@ class _Composer:
         self._finish(nid, before, self.frames.get(read))
 
 
-def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> Composition:
+def compose(source: TableSource, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> Composition:
     """The plan of every place of `loaded` (the original recipe, or an audit copy in the form `table_keys.loaded_from_resolved` gives).
 
     `graph` is the graph of the same recipe when the caller has it (the walk needs it too); else it is built from `loaded.raw` (and `RecipeGraphError` goes up when
     the recipe cannot be drawn). Nothing is built, stored or keyed. A place that cannot be planned is a `PlanFailure` entry, with the places below it; nothing is raised
     for a fault of the recipe or its data."""
     graph = graph or build_graph(loaded.raw)
-    composer = _Composer(orchestrator, recipe_id, loaded, graph)
+    composer = _Composer(source, recipe_id, loaded, graph)
     try:
         refuse_an_unsound_audit_form(loaded, recipe_id)
     except Exception as error:   # the engine refuses every build of this recipe: every place is the same failure
@@ -315,9 +321,9 @@ def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: 
     return Composition(PlanBook(composer.entries), graph)
 
 
-def compose_plan_book(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> PlanBook:
+def compose_plan_book(source: TableSource, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None) -> PlanBook:
     """The plan book of `loaded` (see `compose`): what the walk and the gate of a key drop read."""
-    return compose(orchestrator, recipe_id, loaded, graph).book
+    return compose(source, recipe_id, loaded, graph).book
 
 
 def composition_order(raw: dict, graph: RecipeGraph) -> List[str]:

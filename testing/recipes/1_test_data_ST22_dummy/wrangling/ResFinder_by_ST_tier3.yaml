@@ -2,6 +2,8 @@ ui_label: "Every sequence type with every gene of each panel, an empty cell wher
 from: resistance_share_by_st
 steps:
   - action: polars_with_columns
+    ui_label: "A cell for every type and gene"
+    description: "Missing combinations are added so that the heatmap has a cell for them; an added cell has no count. In the figure, 'Non Determined' is at the bottom and the sequence types with the most samples are at the top."
     comment: "One name for a gene of a panel, so that the panel is kept when the empty cells are made."
     named_exprs:
       _panel_gene: pl.col('category_heading') + pl.lit('|') + pl.col('gene')

@@ -4,5 +4,7 @@
 # in T2: this is the fixture for the reach tests of the audit design.
 steps:
   - action: polars_with_columns
+    ui_label: "Year as a label"
+    description: "The year is written as a label without decimals. This is a test table of the app, not a result."
     named_exprs:
       year_label: pl.col('year').cast(pl.Int64).cast(pl.String)

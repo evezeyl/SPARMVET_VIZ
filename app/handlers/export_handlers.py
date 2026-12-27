@@ -31,6 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from utils.filter_values import HAS_VALUE
 from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
@@ -47,6 +48,7 @@ from app.shared.failure_kind import MACHINE, UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.no_row_reason import why_no_row
+from app.shared.machine_text import app_texts_cleaned, bundle_text
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_notes_member, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
@@ -58,7 +60,6 @@ from typing import Callable
 from utils import recipe_tiers
 from utils.error_notice import notice, what_failed
 from utils.strict_yaml import dump_plain
-from utils.machine_paths import without_machine_paths
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
@@ -88,7 +89,7 @@ from utils.na_choice import na_of
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, failure_of
 from app.modules.audit_run import AuditRunError, explain_failure
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils.audit_copy import integrity_errors, integrity_refusal
 from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions
@@ -496,18 +497,6 @@ def blocked_export_notice(changes: list[str], view_keys, current_keys, during_bu
     return "\n".join(lines)
 
 
-def bundle_text(bootloader) -> Callable[[object], str]:
-    """How a text that names a fault is written in a bundle, which is given to others: a path of the project is written from the project, any other folder of this computer by its last name
-    (`utils.machine_paths`). The full path stays in the log of the app."""
-    app_folder = Path(__file__).resolve().parents[2]
-    project = [p for p in (app_folder, getattr(bootloader, "project_root", None)) if p]
-    others = [Path.home(), tempfile.gettempdir(), Path.cwd(), *getattr(bootloader, "allowed_data_folders", ())]
-    if hasattr(bootloader, "get_location"):
-        others.append(bootloader.get_location("user_data"))
-    others = [o for o in others if o and os.path.realpath(os.fspath(o)) not in {os.path.realpath(os.fspath(p)) for p in project}]
-    return lambda text: without_machine_paths(str(text), inside=project, outside=others)
-
-
 def clean_refusal(data: bytes, shown: Callable[[object], str]) -> bytes:
     """A zip that holds only `EXPORT_NOT_CREATED.txt` (a refused export) with its text written as `shown`; any other bytes as they are."""
     if not data.startswith(b"PK"):
@@ -770,7 +759,9 @@ def _build_methods_section(
                 ", ".join(f'"{_qp(value_text(v))}"' for v in val) if isinstance(val, list)
                 else f'"{_qp(value_text(val))}"'
             )
-            if params.get("op") == "between" and isinstance(val, list) and len(val) == 2:
+            if params.get("op") == HAS_VALUE:
+                detail = f"where **{col}** has a value" + (" (a NaN, not a number, counts as no value)" if str(params.get("dtype", "")).startswith("Float") else "")
+            elif params.get("op") == "between" and isinstance(val, list) and len(val) == 2:
                 # ADR-104 point 8: the report says which ends of the range were included (an old step: both)
                 detail = f"where **{col}** is " + _qp(between_prose(val, params.get("closed", "both")))
             else:
@@ -815,6 +806,8 @@ def _build_methods_section(
 # The members of a bundle that travel byte for byte: the data, the pictures, the records of what was done (audit steps and log, lineage of the recipe) and the rendered report,
 # made from the already cleaned report.qmd. The session part and the guide of the recipe are named where they are written. Every other text file is written by the app and is cleaned.
 _BYTE_FOR_BYTE_ENDINGS = (".tsv", ".png", ".svg", ".pdf", ".docx", ".html", ".jsonl", ".json", "audit_log.md", "audit_steps.yaml")
+# The text files the app writes, which are cleaned. Every member has one of these endings or one above (a test holds it): a new kind of file gets its rule first.
+_CLEANED_ENDINGS = (".txt", ".yaml", ".qmd", ".lua", ".scss")
 
 
 def _strings_in(value) -> list[str]:
@@ -1379,7 +1372,7 @@ def define_export_server(input, output, session, *,
                 _graph = build_graph(_named_raw)
                 _place_name = place_namer(_named_raw)
                 _place_records = place_step_records(_graph, _place_nodes_all, _named_raw)
-                _set_aside_records = place_step_records(_graph, _set_aside_nodes, _named_raw)
+                _set_aside_records = place_step_records(_graph, app_texts_cleaned(_set_aside_nodes, bundle_text(bootloader)), _named_raw)
                 _place_plot_ids = {p for rec in _place_records for p in rec["plots"]}
         _set_aside_pairs = [(str(r["id"]), str(r["place"])) for r in _set_aside_records]
 
@@ -1761,7 +1754,9 @@ def define_export_server(input, output, session, *,
                     _audit_export_args = (_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
                     _alog = _audit_log_of(_audit_user_data, _audit_state or {}, data_analysis_recipe_id)
                     if _alog is not None:
-                        _audit_records = _alog.read()
+                        # a record of an older version of the app may still name a folder of this computer in a text the app wrote: the views made from the records get a cleaned
+                        # copy; audit_log.jsonl stays the file as stored, because each record is hashed in a chain
+                        _audit_records = app_texts_cleaned(_alog.read(), bundle_text(bootloader))
                         _audit_jsonl = _alog.path.read_text(encoding="utf-8")
                 except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
                     _audit_log_error = f"{type(_ale).__name__}: {_shown(_ale)}"      # effective_run.yaml keeps the technical name

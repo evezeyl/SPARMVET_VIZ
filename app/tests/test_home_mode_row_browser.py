@@ -101,8 +101,7 @@ def test_compare_is_one_switch_above_the_plots_in_audit_mode_only(page: Page, sh
     try:
         expect(page.locator("#audit_compare")).to_be_attached(timeout=10_000)
         assert page.locator("input#audit_compare").count() == 1, "one switch for the whole plot area, not one per plot"
-        expect(page.locator(".spv-compare-line")).to_contain_text("Compare with the original")
-        assert page.locator("body").inner_text().count("Audit steps apply to the plot's table") == 0
+        expect(page.locator(".spv-compare-line")).to_have_text("Compare with the original")      # the switch and nothing else: no sentence about where steps apply
         # slice 3b: Audit mode has no group tabs; the switch is above the one plot area
         line, area = page.locator(".spv-compare-line").bounding_box(), page.locator(".spv-audit-plot-area").bounding_box()
         assert line["x"] < area["x"] + 120, "left-aligned: it stays under the pointer when the right panel opens"

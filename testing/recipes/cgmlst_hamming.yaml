@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.5'
+  version: '0.7'
 
 data_schemas:
   hamming:
@@ -60,9 +60,11 @@ data_schemas:
         type: Int64
     tier1:
       steps:
-        # Her "if empty row: delete". Only a line with NO isolate id is removed (subset), never a line with one
+        # Her "if empty row: delete". A line that lacks EITHER isolate name is removed (subset), never a line with a
         # missing value elsewhere. Neither real file has such a line, so nothing is removed on the demo data.
         - action: polars_drop_nulls
+          ui_label: "Pairs with a missing name are left out"
+          description: "A pair is left out when the name of either of its two isolates is empty."
           subset: [isolate1, isolate2]
         # A constant key, because the additional table has no isolate id and a cross join is refused.
         - action: polars_with_columns
@@ -92,6 +94,8 @@ additional_datasets_schemas:
     tier1:
       steps:
         - action: polars_with_columns
+          ui_label: "Column for the join"
+          description: "A helper column is added so that the species and scheme can be attached to every pair. No value changes."
           named_exprs:
             k: pl.lit('x')
 
@@ -105,6 +109,8 @@ joins:
       steps:
         # m:1: a second line in the additional file fails loudly instead of doubling every row.
         - action: polars_join
+          ui_label: "Species and scheme on every pair"
+          description: "The species, scheme and its origin are attached to every pair; the additional file must hold one line. Only the listed columns are kept."
           right_ingredient: additional_information
           'on': [k]
           how: left
@@ -123,6 +129,8 @@ joins:
         from: pairs_with_information
         steps:
           - action: polars_with_columns
+            ui_label: "One line for each pair"
+            description: "A pair written twice (A with B and B with A) is kept once, the first time it appears."
             named_exprs:
               pair_id: pl.concat_list(pl.col('isolate1'), pl.col('isolate2')).list.sort().list.join('|')
           - action: polars_unique
@@ -143,6 +151,8 @@ joins:
         steps:
           # Stack isolate1/isolate2 and their counts under one column each (two registered steps).
           - action: polars_with_columns
+            ui_label: "One line for each isolate"
+            description: "Each isolate is listed once, from both sides of the pairs, with the values of its first line. Scheme size is typed plus missing alleles. An isolate in no pair is not here."
             named_exprs:
               isolate: pl.concat_list(pl.col('isolate1'), pl.col('isolate2'))
               typed_alleles_isolate: pl.concat_list(pl.col('typed_alleles_isolate1'), pl.col('typed_alleles_isolate2'))
@@ -164,6 +174,8 @@ joins:
         from: pairs
         steps:
           - action: polars_group_by
+            ui_label: "Count pairs by distance and missing alleles"
+            description: "Pairs are counted for each distance and number of missing alleles of the pair: red for a distance of 7 or less, blue for more, grey when there is no distance."
             by: [missing_alleles_pair, hamming]
             maintain_order: true
             named_aggs:
@@ -181,6 +193,8 @@ joins:
         from: isolates
         steps:
           - action: polars_with_columns
+            ui_label: "Count isolates by missing alleles"
+            description: "Isolates are counted in the groups 0-10, 11-20, 21-30, 31 or more, and missing."
             named_exprs:
               category: >-
                 pl.when(pl.col('missing_alleles_isolate').is_null()).then(pl.lit('missing'))
@@ -209,6 +223,8 @@ joins:
         from: isolates
         steps:
           - action: polars_with_columns
+            ui_label: "Share of the scheme that was typed"
+            description: "Typed alleles divided by the scheme size, in percent: green from 95, orange from 90 to under 95, red under 90, grey when it cannot be calculated."
             named_exprs:
               pct_typed: pl.col('typed_alleles_isolate') / pl.col('scheme_size') * 100
           # Green from 95 % typed, orange from 90 % up to 95 %, red below 90 % (the limits are the recipe maker's choice),

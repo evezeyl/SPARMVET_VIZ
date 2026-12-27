@@ -77,6 +77,9 @@ from utils.recipe_factory import Include, inline_text, recipe_text
 PathPart = Any
 RecipePath = Tuple[PathPart, ...]
 _BLANK = " \t\ufeff"
+# What ends a line is what YAML (PyYAML, the app's reader) says, not only "\n": a helper that knew only "\n" took a comment after U+2028 for part of the line before it.
+_BREAKS = "\r\n\x85\u2028\u2029"
+_BREAK = re.compile("\r\n|[\r\n\x85\u2028\u2029]")
 
 
 class EditRefused(Exception):
@@ -174,8 +177,9 @@ class _Doc:
     def __init__(self, text: str) -> None:
         self.text = text
         self.nl = "\r\n" if "\r\n" in text else "\n"
-        loader = _PositionLoader(text)
+        loader = None
         try:
+            loader = _PositionLoader(text)          # it refuses a character YAML does not allow (vertical tab, form feed) at once
             try:
                 self.root = loader.get_single_node()
             except yaml.composer.ComposerError as error:
@@ -186,7 +190,8 @@ class _Doc:
         except yaml.YAMLError as error:
             raise EditRefused(f"the file does not read as YAML ({_one_line(error)})")
         finally:
-            loader.dispose()
+            if loader is not None:
+                loader.dispose()
         self._scalar_spans: Optional[List[Tuple[int, int]]] = None
         self.has_alias = self.root is not None and _repeats_a_node(self.root)
 
@@ -203,7 +208,7 @@ class _Doc:
         comments after a block collection are not part of it)."""
         if isinstance(node, yaml.ScalarNode):
             start, end = node.start_mark.index, node.end_mark.index
-            while end > start and self.text[end - 1] in " \t\r\n":
+            while end > start and self.text[end - 1] in " \t" + _BREAKS:
                 end -= 1
             return end
         if node.flow_style:
@@ -237,7 +242,7 @@ class _Doc:
         i = self.text.find("#", start)
         while 0 <= i < end:
             inside = any(a <= i < b for a, b in self._scalar_spans)
-            if not inside and (i == 0 or self.text[i - 1] in " \t\n\r\ufeff"):
+            if not inside and (i == 0 or self.text[i - 1] in _BLANK + _BREAKS):
                 stop = _eol(self.text, i)
                 found.append(self.text[i:stop])
                 i = self.text.find("#", stop)
@@ -293,21 +298,35 @@ def _path_words(path: Sequence[PathPart]) -> str:
 # -- positions
 
 def _line_start(text: str, index: int) -> int:
-    return text.rfind("\n", 0, index) + 1
+    if 0 < index < len(text) and text[index] == "\n" and text[index - 1] == "\r":
+        index -= 1                                                              # inside a "\r\n": the same line
+    while index > 0 and text[index - 1] not in _BREAKS:
+        index -= 1
+    return index
 
 
 def _line_end(text: str, index: int) -> int:
     """The index just after the line break that ends the line holding the character at `index - 1`."""
-    j = text.find("\n", max(index - 1, 0))
-    return len(text) if j < 0 else j + 1
+    found = _BREAK.search(text, max(index - 1, 0))
+    return len(text) if found is None else found.end()
 
 
 def _eol(text: str, index: int) -> int:
-    """The index of the line break (`\\n`, or the `\\r` of `\\r\\n`) of the line holding `index`, or the end of the text."""
-    j = text.find("\n", index)
-    if j < 0:
+    """The index of the line break (the `\r` of `\r\n`) of the line holding `index`, or the end of the text."""
+    found = _BREAK.search(text, index)
+    if found is None:
         return len(text)
-    return j - 1 if j > index and text[j - 1] == "\r" else j
+    j = found.start()
+    return j - 1 if j > index and text[j] == "\n" and text[j - 1] == "\r" else j
+
+
+def _ends_line(text: str) -> bool:
+    return bool(text) and text[-1] in _BREAKS
+
+
+def _last_break(text: str) -> str:
+    """The line break `text` ends with, as written ("" when it ends with none)."""
+    return "\r\n" if text.endswith("\r\n") else text[-1] if _ends_line(text) else ""
 
 
 def _is_blank(s: str) -> bool:
@@ -401,7 +420,7 @@ def _replace(doc: _Doc, step: _Step, value: Any) -> Tuple[int, int, str]:
     if step.parent is None:                                     # the whole file
         if node is None:
             at = len(text)
-            lead = nl if text and not text.endswith("\n") else ""
+            lead = nl if text and not _ends_line(text) else ""
             return at, at, lead + (inline_text(value) + nl if inline else _block(value, 0, nl))
         start, end = node.start_mark.index, doc.content_end(node)
         return start, end, inline_text(value) if inline else _block(value, doc.col(start), nl).lstrip(" ").rstrip("\r\n")
@@ -547,7 +566,7 @@ def add_key(text: str, path: Sequence[PathPart], key: PathPart, value: Any, befo
     last_key, last_value = node.value[-1]
     at = _line_end(doc.text, doc.content_end(last_value))
     piece = _block({key: value}, doc.col(last_key.start_mark.index), doc.nl)
-    if at == len(doc.text) and not doc.text.endswith("\n"):
+    if at == len(doc.text) and not _ends_line(doc.text):
         piece = doc.nl + piece.rstrip("\r\n")
     return _finish(doc, at, at, piece, intended, "add")
 
@@ -577,7 +596,7 @@ def remove_key(text: str, path: Sequence[PathPart]) -> TextEdit:
         # the first key of a list item, on the line of its dash (`- action: x`): the next key moves up to the dash
         nxt = mapping.value[1][0]
         # a comment beside the removed key goes with it; a comment LINE before the next key is kept (below)
-        if _is_blank(text[_line_end(text, value_end):nxt.start_mark.index].replace("\r", "").replace("\n", "")):
+        if _is_blank(_BREAK.sub("", text[_line_end(text, value_end):nxt.start_mark.index])):
             return _finish(doc, key.start_mark.index, nxt.start_mark.index, "", intended, "remove")
         start = key.start_mark.index
         while start > line_start and text[start - 1] == " ":
@@ -658,7 +677,7 @@ def insert_item(text: str, path: Sequence[PathPart], index: int, value: Any) -> 
         return _rewrite_value(doc, steps, len(steps) - 1, path, intended)
     at = _slot(doc, node.value, index)
     piece = _block([value], doc.col(doc.dash_of(node.value[0])), doc.nl)
-    if at == len(doc.text) and not doc.text.endswith("\n"):
+    if at == len(doc.text) and not _ends_line(doc.text):
         piece = doc.nl + piece.rstrip("\r\n")
     return _finish(doc, at, at, piece, intended, "insert")
 
@@ -717,20 +736,21 @@ def move_item(text: str, path: Sequence[PathPart], source: int, target: int) -> 
             start = above
     end = _line_end(text, doc.content_end(item))
     moved = text[start:end]
-    if not moved.endswith("\n"):
+    if not _ends_line(moved):
         moved += nl
     rest = [n for i, n in enumerate(node.value) if i != source]
     at = _slot(doc, rest, target)
-    if at == len(text) and not text.endswith("\n"):
-        moved = nl + moved[:-len(nl)]
+    if at == len(text) and not _ends_line(text):
+        brk = _last_break(moved)                     # the moved lines' own break goes before them, so the text still has no last break
+        moved = brk + moved[:-len(brk)]
     if at <= start:
         new_text = text[:at] + moved + text[at:start] + text[end:]
         region = (at, end)
     else:
         new_text = text[:start] + text[end:at] + moved + text[at:]
         region = (start, at)
-    if not text.endswith("\n") and new_text.endswith("\n") and region[1] == len(text):
-        new_text = new_text.rstrip("\r\n")
+    if not _ends_line(text) and _ends_line(new_text) and region[1] == len(text):
+        new_text = new_text[:-len(_last_break(new_text))]
     if not same_recipe(_reread(new_text), intended):
         raise EditRefused("the edit could not be placed: the text would read as another recipe than the one intended")
     return TextEdit(new_text, region, "move")

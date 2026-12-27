@@ -13,7 +13,7 @@ What this tests, and what the design expects (the three points the brief of this
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_completion_robust.py -q
 
 # @deps
-# consumes: app/modules/orchestrator.py, app/shared/build.py (the memo of the ids, IDS_MEMO_LIMIT), app/modules/id_check_run.py, app/modules/plan_composer.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/id_completion.py
+# consumes: app/modules/orchestrator.py, app/shared/build.py (the memo of the ids, IDS_MEMO_LIMIT), app/modules/id_check_run.py, app/shared/plan_composer.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/id_completion.py
 # doc: .claude/knowledge/decision_ledger.md (D-0613, D-0581)
 # @end_deps
 """
@@ -26,7 +26,7 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.id_check_run import run_id_checks
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet, world
 from utils.errors import DataAnalysisRecipeError
 from utils.recipe_check import check_recipe
