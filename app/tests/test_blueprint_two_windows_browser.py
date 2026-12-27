@@ -120,13 +120,13 @@ def test_a_change_of_another_part_is_no_reason_to_refuse(page: Page, window_b):
 def test_the_keys_of_a_field_are_not_written_over(page: Page, window_b):
     _to(page, "fields:T")
     _field_keys(page, "group")
-    _field_input(page, "field:group", "ui_label").fill("from A")
+    _field_input(page, "field:group", "description").fill("from A")
     other = window_b("fields:T")
     _field_keys(other, "group")
-    _save_part(other, "field:group", "ui_label", "from B")
+    _save_part(other, "field:group", "description", "from B")
     _save(page, "field:group")
     _refused(page)
-    assert _recipe()["data_schemas"]["T"]["input_fields"]["group"]["ui_label"] == "from B"
+    assert _recipe()["data_schemas"]["T"]["input_fields"]["group"]["description"] == "from B"
 
 
 def test_the_type_of_a_field_is_not_written_over(page: Page, window_b):
@@ -145,10 +145,10 @@ def test_a_field_changed_in_the_other_window_is_not_deleted(page: Page, window_b
     _to(page, "fields:T")
     other = window_b("fields:T")
     _field_keys(other, "group")
-    _save_part(other, "field:group", "ui_label", "from B")
+    _save_part(other, "field:group", "description", "from B")
     _click(page, page.locator("#bp-fields_table tr:has-text('group') button:text-is('Delete')"))
     _refused(page)
-    assert _recipe()["data_schemas"]["T"]["input_fields"]["group"]["ui_label"] == "from B"
+    assert _recipe()["data_schemas"]["T"]["input_fields"]["group"]["description"] == "from B"
 
 
 def _plot() -> dict:
