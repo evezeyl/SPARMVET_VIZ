@@ -34,6 +34,8 @@
 //   - "The session is changing" (D-0050, D-1799): from a switch of the recipe selector, or from the custom message "export_session_changing" (the server sends it when an
 //     action that can change the session starts: Restore, import, Continue, new data, delete), the Export fields cannot be edited. They open again with the button: by the
 //     echo, which the server sends after the action is done, also when it was refused or failed, or by the fallback below.
+//     A screen reader is told when the fields wait and when they are open again (data-text-fields-wait, data-text-fields-open; a role="status" line).
+//     A field that had the focus gets it back when the lock opens, unless the user has gone to something else.
 //   - a value the user typed that the new session replaces is told in one notice that names the fields (data-text-replaced, data-field-names).
 (function () {
   "use strict";
@@ -55,6 +57,10 @@
   var changing = false;          // the session is changing: the Export fields cannot be edited
   var typedIn = null;            // the field the user typed in last
   var replacedTexts = null;      // the notice of a replaced value, as the panel last gave it: it is also shown when the panel has been left
+  var focusBack = null;          // the locked control that had the focus, with its cursor, until the lock opens or the user goes to something else
+  var lockSaid = false;          // the screen reader has been told that the fields wait
+  var openText = "";             // what it is told when they open again, as the panel gave it (the panel may have been left by then)
+  var STATUS_ID = "export_lock_status";
 
   function panel() { return document.getElementById(PANEL_ID); }
   function button() { return document.getElementById(BUTTON_ID); }
@@ -93,6 +99,49 @@
 
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
+  // The line a screen reader reads out (a live region, as drawing_sign.js has). It is in the page before its first words, or they would not be read.
+  function statusBox() {
+    var el = document.getElementById(STATUS_ID);
+    if (!el && document.body) {
+      el = document.createElement("div");
+      el.id = STATUS_ID;
+      el.className = "visually-hidden";
+      el.setAttribute("role", "status");
+      el.setAttribute("aria-live", "polite");
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function sayLock() {
+    var el = statusBox();
+    if (!el) return;
+    if (changing && !lockSaid && panel()) {
+      lockSaid = true;
+      openText = attr("data-text-fields-open", "");
+      el.textContent = attr("data-text-fields-wait", "");
+    } else if (!changing && lockSaid) {
+      lockSaid = false;
+      el.textContent = openText;
+    }
+  }
+
+  // Disabling a control takes the focus from it. It gets the focus and its cursor back when the lock opens, if the user has not gone to something else.
+  function giveFocusBack() {
+    var f = focusBack;
+    focusBack = null;
+    if (!f) return;
+    var control = f.control.isConnected ? f.control : (f.control.id ? document.getElementById(f.control.id) : null);
+    var active = document.activeElement;
+    if (!control || control.disabled || (active && active !== document.body)) return;
+    control.focus();
+    // a number box or a radio button has no cursor position: it gives none and refuses one
+    if (typeof f.start === "number") control.setSelectionRange(f.start, f.end);
+  }
+
+  // a press of the pointer or the focus on another element: the user has gone on
+  function forgetFocus() { focusBack = null; }
+
   // The fields of the panel (not the recipe selector, which is how the user goes on) cannot be edited while the session is changing. Only what this script disabled is enabled again.
   function lockFields() {
     if (panel()) replacedTexts = [attr("data-text-replaced", ""), attr("data-field-names", "{}")];
@@ -102,16 +151,28 @@
       if (!el || id === recipe) return;
       var controls = el.matches("input, select, textarea") ? [el] : Array.prototype.slice.call(el.querySelectorAll("input, select, textarea"));
       controls.forEach(function (c) {
-        if (changing && !c.disabled) { c.disabled = true; c.setAttribute("data-export-locked", "1"); }
+        if (changing && !c.disabled) {
+          if (c === document.activeElement) focusBack = { control: c, start: c.selectionStart, end: c.selectionEnd };
+          c.disabled = true;
+          c.setAttribute("data-export-locked", "1");
+        }
         else if (!changing && c.getAttribute("data-export-locked")) { c.disabled = false; c.removeAttribute("data-export-locked"); }
       });
     });
+    if (!changing) giveFocusBack();
+    sayLock();
   }
 
   // From here the fields cannot be edited. A field the user is typing in at this moment may hold a value the server has not got: it is held, and told if the new session replaces it.
+  // A value already stored for the session being left is not one of these (that session shows it again), nor is an empty number box. The label is never stored.
   function startChanging() {
     var active = document.activeElement, id = active ? fieldOf(active) : null;
-    if (id !== null && id === typedIn && id !== attr("data-recipe-field", "")) held[id] = screenValue(id);
+    if (id !== null && id === typedIn && id !== attr("data-recipe-field", "")) {
+      var value = screenValue(id);
+      var empty = value === undefined || value === null || (typeof value === "number" && isNaN(value));
+      var stored = rememberFields().indexOf(id) >= 0 && same(known[id], value);
+      if (!empty && !stored) held[id] = value;
+    }
     changing = true;
     lockFields();
   }
@@ -416,6 +477,8 @@
   document.addEventListener("change", onChange, true);
   document.addEventListener("click", blockIfGrey, true);
   document.addEventListener("click", blockRepeatedClick, true);
+  document.addEventListener("pointerdown", forgetFocus, true);
+  document.addEventListener("focusin", forgetFocus, true);
   // a middle click does not fire "click" but "auxclick", and it also starts the download of a link
   document.addEventListener("auxclick", blockIfGrey, true);
   document.addEventListener("keydown", onKey, true);
@@ -431,6 +494,7 @@
     if (button()) render();
   });
   function observe() {
+    statusBox();
     if (document.body) observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "aria-disabled", "class"] });
     else document.addEventListener("DOMContentLoaded", observe);
   }

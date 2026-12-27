@@ -6,7 +6,7 @@ delete), which the server announces at its start with the message "export_sessio
 The first part runs the real `export_ready.js` against a stub of Shiny and jQuery, so that the test fixes the order of the messages. The second part runs the app.
 
 # @deps
-# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_SESSION_CHANGE_INPUTS, EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS)
+# consumes: app/src/www/export_ready.js, app/handlers/export_handlers.py (EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS); the list of the inputs: test_export_session_change_list.py
 # @end_deps
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_export_ready_session_change.py -v
@@ -19,7 +19,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.handlers.export_handlers import EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS, EXPORT_SESSION_CHANGE_INPUTS
+from app.handlers.export_handlers import EXPORT_FIELD_NAMES, EXPORT_READY_TEXTS
 from app.tests.browser_view import open_export_panel, open_left_panel
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.example_data_page import auto_continue
@@ -34,7 +34,8 @@ FIELDS = ["export_user_name", "export_preset", "export_plot_width"]
 _PAGE = f"""
 <div id="export_ready_panel" data-ready-fields='{json.dumps(FIELDS + ["data_analysis_recipe_id"])}' data-recipe-field="data_analysis_recipe_id"
      data-remember-fields='["export_preset","export_plot_width"]' data-text-waiting="Getting ready" data-text-lost="lost"
-     data-text-replaced="{EXPORT_READY_TEXTS["replaced"]}" data-field-names='{json.dumps(EXPORT_FIELD_NAMES)}' data-timeout-ms="700">
+     data-text-replaced="{EXPORT_READY_TEXTS["replaced"]}" data-field-names='{json.dumps(EXPORT_FIELD_NAMES)}' data-timeout-ms="700"
+     data-text-fields-wait="{EXPORT_READY_TEXTS["fields_wait"]}" data-text-fields-open="{EXPORT_READY_TEXTS["fields_open"]}">
   <a id="export_bundle_download" href="#">Export</a>
 </div>
 <input id="export_user_name" type="text"><select id="export_preset"><option value="web">web</option><option value="publication">publication</option></select>
@@ -153,11 +154,71 @@ def test_a_switch_of_the_recipe_locks_the_fields_until_the_new_session_is_confir
     assert _locked(on_q) == []
 
 
-def test_every_input_listed_as_a_change_is_an_input_a_handler_listens_to():
-    handlers = "".join(p.read_text() for p in (APP / "handlers").glob("*.py") if p.name != "export_handlers.py")
-    by_constant = {"session_list_choice", "example_data_answer"}      # read through CHOICE_ID and ANSWER_ID
-    missing = [i for i in EXPORT_SESSION_CHANGE_INPUTS if f"input.{i})" not in handlers and f'"{i}"' not in handlers and i not in by_constant]
-    assert not missing, f"no handler listens to {missing}: the list is stale"
+def test_a_field_with_the_focus_whose_value_is_stored_is_not_named_as_lost(on_q: Page):
+    on_q.locator("#export_plot_width").fill("11")
+    _echo(on_q, "kQ")
+    assert _reports(on_q) == [["kQ", "export_plot_width"]]
+    _changing(on_q)
+    _session(on_q, "kN", export_user_name="", export_preset="web", export_plot_width="8")
+    _echo(on_q, "kN")
+    assert _notices(on_q) == [], "the value is stored for the session left: it was not lost"
+
+
+def test_a_label_with_the_focus_that_the_new_session_replaces_is_named(on_q: Page):
+    on_q.locator("#export_user_name").fill("mylabel")      # never stored (D-0296)
+    _echo(on_q, "kQ")
+    _changing(on_q)
+    _session(on_q, "kN", export_user_name="", export_preset="web", export_plot_width="8")
+    _echo(on_q, "kN")
+    assert _notices(on_q) == [EXPORT_READY_TEXTS["replaced"].format(fields="Bundle label / name")]
+
+
+def test_an_emptied_number_box_is_not_named(on_q: Page):
+    on_q.locator("#export_plot_width").fill("")
+    _echo(on_q, "kQ")
+    _changing(on_q)
+    _session(on_q, "kN", export_user_name="", export_preset="web", export_plot_width="8")
+    _echo(on_q, "kN")
+    assert _notices(on_q) == []
+
+
+def _focused(page: Page) -> list:
+    return page.evaluate("() => { const a = document.activeElement; return a === document.body ? [] : [a.id, a.selectionStart, a.selectionEnd]; }")
+
+
+def _lock_the_focused_label(page: Page) -> None:
+    page.locator("#export_user_name").fill("abcdef")
+    page.evaluate("() => document.getElementById('export_user_name').setSelectionRange(2, 4)")
+    _echo(page, "kQ")
+    _changing(page)
+    page.wait_for_function("() => document.activeElement === document.body")
+
+
+def test_a_locked_field_gets_its_focus_and_cursor_back(on_q: Page):
+    _lock_the_focused_label(on_q)
+    _echo(on_q, "kQ")
+    assert _focused(on_q) == ["export_user_name", 2, 4]
+
+
+@pytest.mark.parametrize("goes_on", ["press", "focus"])
+def test_the_focus_is_not_taken_from_a_user_who_has_gone_on(on_q: Page, goes_on):
+    _lock_the_focused_label(on_q)
+    if goes_on == "press":
+        on_q.mouse.click(600, 600)      # on nothing: the focus stays on the page itself
+    else:
+        on_q.evaluate("() => { const s = document.getElementById('data_analysis_recipe_id'); s.focus(); s.blur(); }")
+    _echo(on_q, "kQ")
+    assert _focused(on_q) == []
+
+
+def test_a_screen_reader_is_told_when_the_fields_wait_and_when_they_are_open(on_q: Page):
+    status = on_q.locator("#export_lock_status")
+    expect(status).to_have_attribute("role", "status")
+    expect(status).to_have_text("")
+    _changing(on_q)
+    expect(status).to_have_text(EXPORT_READY_TEXTS["fields_wait"])
+    _echo(on_q, "kQ")
+    expect(status).to_have_text(EXPORT_READY_TEXTS["fields_open"])
 
 
 # ── the app ──────────────────────────────────────────────────────────────────

@@ -872,19 +872,24 @@ EXPORT_READY_TEXTS = {
     "lost": "Your last change may not have been received. Check the box and the label, then press Export.",
     # PROVISIONAL words (D-0050): {fields} is replaced by the names below
     "replaced": "What you typed was not kept, the session changed: {fields}. Check these fields, then press Export.",
+    # PROVISIONAL words: read out by a screen reader only, when the fields are locked and when they open again
+    "fields_wait": "The export fields wait while the session changes.",
+    "fields_open": "The export fields are open again.",
 }
 # The names of the fields in that notice (PROVISIONAL), as the panel names them.
 EXPORT_FIELD_NAMES = {
     "export_user_name": "Bundle label / name", "export_preset": "Quality", "export_plot_format": "Plot format",
     "export_report_format": "Report format", "export_plot_width": "Plot width", "export_plot_height": "Plot height",
 }
-# The inputs that start something which can change the session without a change of the recipe selector: Restore (the list, the newest save), the two imports and their
+# The inputs that start something which can change the session without a change of the recipe selector: Restore (the list, a session card, the newest save, the yes to the
+# question before it), the two imports and their
 # answers, the example-data question, new data and a metadata update, a new session, the deletions. The page is told at the start, so that nothing is typed into the
-# session that is left. A recipe switch needs no line: the page sees it itself.
+# session that is left. A recipe switch needs no line: the page sees it itself. `test_export_ready_session_change.py` reads the handlers and fails when one that can change
+# the session is missing here.
 EXPORT_SESSION_CHANGE_INPUTS = (
     "session_list_choice", "session_load_newest", "session_import_upload", "import_bundle_upload", "session_import_replace", "session_import_keep",
     "example_data_answer", "data_import_multi_upload", "data_import_apply", "data_import_new_session_yes", "session_start_for_new_template",
-    "session_delete_one_confirm", "session_delete_all_confirm",
+    "session_delete_one_confirm", "session_delete_all_confirm", "session_card_restore", "leave_pending_yes",
 )
 # The fields of the Export panel the download reads. The page greys the button when one of them changes; the server
 # echoes the values it holds for exactly these ids (app/src/www/export_ready.js).
@@ -1143,6 +1148,8 @@ def define_export_server(input, output, session, *,
                     "data-text-lost": EXPORT_READY_TEXTS["lost"],
                     "data-text-replaced": EXPORT_READY_TEXTS["replaced"],
                     "data-field-names": json.dumps(EXPORT_FIELD_NAMES),
+                    "data-text-fields-wait": EXPORT_READY_TEXTS["fields_wait"],
+                    "data-text-fields-open": EXPORT_READY_TEXTS["fields_open"],
                     "data-timeout-ms": str(EXPORT_READY_TIMEOUT_MS),
                 },
             ),
