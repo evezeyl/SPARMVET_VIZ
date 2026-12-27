@@ -35,13 +35,13 @@ the content of the file and the declarations that shape the read, so the same by
 
 Rule (`app/tests/test_import_boundary.py`, rule 2): nothing here imports `app.modules`, `app.handlers` or `app.src`.
 
-Consumed by: `app/modules/orchestrator.py` (every read of a source table and every build of HOME), `app/modules/plan_composer.py` (the plan of every place).
+Consumed by: `app/modules/orchestrator.py` (every read of a source table and every build of HOME), `app/shared/plan_composer.py` (the plan of every place).
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
+# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
 # consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
-# consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
+# consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
 """
@@ -68,8 +68,9 @@ from utils.id_completion import (IdReport, Participant, TableIds, build_report, 
                                  participant_of, participants, plan_material, read_ids, union_of)
 from utils import portable_names
 from utils.plot_render_recipe import plot_render_recipe
+from utils import recipe_tiers
 from utils.recipe_tiers import PLOT_STEPS, join_from, named_place_index, place_kind, plot_entries
-from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, canonical_hash
 
 # How many sets of ids a `ReadMemo` keeps (the oldest goes first). PROVISIONAL.
 IDS_MEMO_LIMIT = 512
@@ -332,13 +333,35 @@ def _in_recipe(raw: Any, ident: str, tier: int = 1) -> str:
     return name if plain.partition(": ")[2] == ident else f"{name} (its id there is '{ident}')"
 
 
+def refuse_an_unsound_audit_form(loaded: LoadedDataAnalysisRecipe, recipe_id: str) -> None:
+    """The engine's own refusal, asked before any table or plot is built from `loaded` (D-0332 as changed by D-1280).
+
+    1. A recipe, an audit copy or not, that holds the key of the removed two-list form (`audit_steps` in a tier) is refused with the new form named (D-1280), whatever way it came:
+       nothing is read from it, never silently ignored.
+    2. An audit copy is run only when it is the original plus sound audit steps: `utils.audit_copy.integrity_errors` against the recipe it was made from
+       (`ResolvedRecipe.original_raw`, set by `loaded_from_resolved`), so a caller that builds a copy by hand and goes to `materialize_*` directly meets the same
+       refusals as `run_audit` (an action that is not allowed, a missing reason, a dropped key column). A copy built without its original is refused.
+    A recipe that is not an audit copy is run as it is written: an audit step in a recipe read from a file is judged by the recipe check (ST08) when the file is loaded."""
+    old_form = recipe_tiers.old_form_places(loaded.raw)
+    if old_form:
+        raise DataAnalysisRecipeError(f"The recipe '{recipe_id}' holds {recipe_tiers.OLD_AUDIT_LIST} at {', '.join(old_form)}. {recipe_tiers.TWO_LIST_REMOVED}",
+                                      tip="Rewrite the steps in the new form, or run the recipe the app wrote with its audit.")
+    if not loaded.is_audit_copy:
+        return
+    problems = loaded.config.integrity_problems()
+    if problems:
+        raise DataAnalysisRecipeError(
+            f"The audit copy of '{recipe_id}' is not the original plus sound audit steps, so it is not run: " + " ".join(problems),
+            tip="Add the audit steps only through the audit (add_step), never by hand.")
+
+
 def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> tuple[pl.LazyFrame, Any, list]:
     """(the source table as read, the data engine of its tier 1, the steps of its tier 1): the tier 1 of a source table, before it runs.
 
     The one place that reads a source table and chooses what runs on it: the table is read by `read_table` from the file `locate(table_id, schema)` gives (the
     completion of the ids included when `recipe` is handed in), the engine is the tier's own `data_engine`, else the recipe's (D-0219), and the steps are the
     engine's validated reading of the tier (its `steps` as written, an audit step of an audit copy included, D-1280). The build runs the steps on the table; the plan of
-    every place (`app/modules/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
+    every place (`app/shared/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
     they read or run. Nothing is run here."""
     lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo)
     engine = data_entry(recipe, schema, "tier1", where=_place_shown(recipe, table_id))
@@ -363,7 +386,7 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
     """The engine, the steps and the assembler of the tier 1 of one join, from the tier-1 tables of its ingredients (`ingredients`: dataset id -> table).
 
     The one place that chooses what assembles a join and checks that it can: an ingredient that is not a data schema of the recipe, or a join with no
-    ingredient, raises the recipe error. The build assembles with it; the plan of every place (`app/modules/plan_composer.py`) reads the columns after each
+    ingredient, raises the recipe error. The build assembles with it; the plan of every place (`app/shared/plan_composer.py`) reads the columns after each
     prefix of the same steps. Nothing is assembled here."""
     engine = data_entry(recipe, collection_spec, "tier1", where=_place_shown(recipe, collection_id))
     steps = engine.wrangler.tier_steps(collection_spec, "tier1")
@@ -406,7 +429,7 @@ def tier2_parts(raw: dict, place_id: str) -> tuple[Any, list]:
     """(the data engine of a named T2, its steps, an audit step included).
 
     The one place that chooses what runs a named T2. The engine of the place is chosen also when it has no steps: a place that names an engine this app has no
-    library for is refused, never skipped (D-0050). The build and the plan of every place (`app/modules/plan_composer.py`) read it here. The steps are the engine's
+    library for is refused, never skipped (D-0050). The build and the plan of every place (`app/shared/plan_composer.py`) read it here. The steps are the engine's
     validated reading of the place (`tier_steps`), so a place is refused the way a tier was."""
     _, place = _place_body(raw, place_id, "tier2", "T2")
     held = _engine_input(place, "tier2")
@@ -418,7 +441,7 @@ def tier3_parts(recipe_id: str, raw: dict, place_id: str) -> tuple[dict, str, An
     """(the place of tier 3, the id of the place it reads, its data engine, its steps), or the recipe error when the recipe has no such place or it reads no place it may read: a named T3 reads a
     named T2, the place "steps for this plot" that the audit made reads a named T3 (D-1612, `recipe_tiers.place_kind`).
 
-    The one place that chooses what runs a place of tier 3 (the build `materialize_tier3` and `app/modules/plan_composer.py` read it here)."""
+    The one place that chooses what runs a place of tier 3 (the build `materialize_tier3` and `app/shared/plan_composer.py` read it here)."""
     _, place = _place_body(raw, place_id, "tier3", "T3")
     source = place.get("from")
     held = named_place_index(raw).get(source) if isinstance(source, str) else None
@@ -437,7 +460,7 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
 
     A copy of each step is run (the dicts belong to the recipe kept in memory). The schema is read after each step so that a missing column or a wrong type
     shows here and not at the first read of the table; a step that cannot be applied raises the plain error that names the place and the step. The build
-    takes the last table; the plan of every place reads the schema of each (`app/modules/plan_composer.py`): one code, so they cannot differ."""
+    takes the last table; the plan of every place reads the schema of each (`app/shared/plan_composer.py`): one code, so they cannot differ."""
     for number, step in enumerate(steps, start=1):
         action = step.get("action") if isinstance(step, dict) else None
         try:

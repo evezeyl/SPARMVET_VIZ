@@ -35,7 +35,7 @@ from utils.lineage_layout import HOME_DY, view_data
 from app.modules.reader_fault import reader_fault_for
 from app.shared.notices import make_notifier
 from app.modules.orchestrator_helpers import accordion_open
-from app.modules.plan_composer import PlanComposerBug
+from app.shared.plan_composer import PlanComposerBug
 from utils.lineage_data import Lineage, lineage_of
 from utils.recipe_graph import RecipeGraphError
 

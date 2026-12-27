@@ -19,7 +19,7 @@ The design expects all of them to hold; none depends on the structure being repl
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_shared_build_parts.py -q
 
 # @deps
-# consumes: app/shared/build.py, app/modules/orchestrator.py, app/modules/plan_composer.py, libs/transformer/src/transformer/anchor.py
+# consumes: app/shared/build.py, app/modules/orchestrator.py, app/shared/plan_composer.py, libs/transformer/src/transformer/anchor.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0771, D-0176, D-0326, D-0219)
 # @end_deps
 """
@@ -33,7 +33,7 @@ import polars as pl
 import pytest
 
 import app.modules.orchestrator as orchestrator_module
-import app.modules.plan_composer as plan_composer_module
+import app.shared.plan_composer as plan_composer_module
 import app.shared.opening_build as opening_build_module
 import app.handlers.opening_handlers as opening_handlers_module
 import app.shared.build as build

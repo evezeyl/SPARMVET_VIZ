@@ -314,7 +314,7 @@ How tier 1 of a collection is built (`materialize_tier1`, `app/modules/orchestra
 | A joined table | The tables of its `from:` are read in the written order; the FIRST is the base frame of the assembly (D-1454) (the ordering law of `DataAssembler`); the steps are those of its `tier1` |
 | An id that is neither a join nor a schema | An error naming the known ids; no other collection is built in its place (the old fall-back to the first join is removed) |
 
-The plan of every place (what each place is made of, its columns, what is built from it) is made once per recipe and data by `app/modules/plan_composer.py` and the plan book `libs/utils/src/utils/plan_book.py` (D-0325); the graph of the recipe is `libs/utils/src/utils/recipe_graph.py`. HOME's lineage reads them (`spaces/HOME.md`).
+The plan of every place (what each place is made of, its columns, what is built from it) is made once per recipe and data by `app/shared/plan_composer.py` and the plan book `libs/utils/src/utils/plan_book.py` (D-0325); the graph of the recipe is `libs/utils/src/utils/recipe_graph.py`. HOME's lineage reads them (`spaces/HOME.md`).
 
 Also shared, in `app/shared/`: `engines.py` (the choice of the engine), `failure_kind.py` (whose fault a failure is), `catalogues.py` (the registries as plain data), `gate.py` (the verdict on a recipe, its data check), `file_check.py` (the check of one file as the data of a table: format by name, the ingestion's full read, the repeated id of the metadata; shared by HOME's Data Import and TEST_LAB, D-1137, D-1162), `notices.py`.
 
@@ -419,7 +419,7 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 | Actions and engine | `libs/transformer/src/transformer/` (`actions/`, `registry.py`, `engine_python_polars.py`, `anchor.py`); `libs/utils/src/utils/action_names.py`, `engines.py`, `step_effects.py` |
 | Execution of the steps | `data_wrangler.py` (a tier's steps on one table, atomic), `data_assembler.py` (the relational assembly of a join: `polars_join` and its keys, `maintain_order`), `join_diagnosis.py` (the plain diagnosis of a failed join) in `libs/transformer/src/transformer/` |
 | Shared build | `app/shared/build.py`, `engines.py`, `failure_kind.py`, `gate.py`, `file_check.py` |
-| HOME's build | `app/modules/orchestrator.py`, `app/shared/opening_build.py`, `app/modules/plan_composer.py` |
+| HOME's build | `app/modules/orchestrator.py`, `app/shared/opening_build.py`, `app/shared/plan_composer.py` |
 | Audit | `libs/utils/src/utils/audit_copy.py`, `key_drop.py`; `app/modules/audit_run.py`, `steps_effect.py`, `audit_trial.py`, `audit_places.py`, `audit_view.py` |
 | Folders | `app/modules/app_root.py` (`FOLDERS`); start sweeps `app/src/bootloader.py:264-301` |
 

@@ -24,7 +24,7 @@ import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils.lineage_records import Start
 from utils.lineage_walk import LineageIndex
 from utils.plan_book import Plan

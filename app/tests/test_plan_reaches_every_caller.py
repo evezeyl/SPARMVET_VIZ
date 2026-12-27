@@ -31,7 +31,7 @@ from app.modules.audit_places import audit_copy_for
 from app.modules.audit_run import AuditRunError, run_audit
 from app.modules.audit_view import PlaceAudit
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step
 from app.tests.test_audit_join_key_drops import Screen, _nodes_of, _trial_of_drop, bucket, steps_of
 from utils.audit_copy import AuditCopyError, start_audit

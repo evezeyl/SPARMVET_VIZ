@@ -134532,7 +134532,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/modules/plan_composer.py:compose_plan_book"
+											"value": "app/shared/plan_composer.py:compose_plan_book"
 										}
 									],
 									"description": "Asks the engine for the plan (column names and types) of every place of the recipe: the plan book"

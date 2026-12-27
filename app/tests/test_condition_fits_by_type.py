@@ -21,7 +21,7 @@ import polars as pl
 import pytest
 
 from app.modules.audit_place_view import condition_fits
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.tests.from_s5_world import FromWorld
 from utils.lineage_data import lineage_of
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe

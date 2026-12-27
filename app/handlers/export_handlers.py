@@ -88,7 +88,7 @@ from utils.na_choice import na_of
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, failure_of
 from app.modules.audit_run import AuditRunError, explain_failure
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from utils.audit_copy import integrity_errors, integrity_refusal
 from app.modules import audit_log as _audit_log_mod
 from app.modules.audit_add import coverage_sentences, decision_ids, decisions

@@ -24,7 +24,7 @@ from app.modules import audit_run
 from app.shared import opening_build
 from app.modules.audit_trial import PlaceTrial
 from app.shared.opening_build import build_plan, orphan_tier3_files, plan_places, run_opening
-from app.modules.plan_composer import compose_plan_book, composition_order
+from app.shared.plan_composer import compose_plan_book, composition_order
 from app.shared.build import named_place_path_for
 from app.tests.test_steps_for_one_plot_build import OWN, RECIPE_ID, SHARED, World, audit_filter
 from utils import table_keys

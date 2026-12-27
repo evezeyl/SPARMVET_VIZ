@@ -10,7 +10,7 @@ import pytest
 
 from app.modules.gallery_examples import _build
 from app.modules.orchestrator import DataOrchestrator
-from app.modules.plan_composer import compose_plan_book
+from app.shared.plan_composer import compose_plan_book
 from app.shared.engines import PlotEngines
 from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, has_no_row, plot_lines, sentences
 from assets.scripts import recipe_pictures
