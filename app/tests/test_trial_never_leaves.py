@@ -29,7 +29,8 @@ from PIL import Image
 from app.modules import audit_log
 from app.modules.app_root import app_folder
 from app.modules.audit_session_save import save_audit_session
-from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import TRIAL_FOLDER
 from app.modules.audit_view import PlaceAudit
 from app.modules.session_manager import normalise_audit_steps
 from app.modules.session_part import steps_check
@@ -85,6 +86,7 @@ def test_the_text_is_read_from_one_constant():
     assert audit_trial.TRIAL_REASON is TRIAL_REASON
     for path in ("app/modules/audit_trial.py",):
         assert 'TRIAL_REASON = "' not in (REPO / path).read_text(), "the text is defined once, in trial_guard.py"
+    assert "TRIAL_REASON" not in (REPO / "app/modules/steps_effect.py").read_text(), "the run of steps the export uses holds no placeholder of a trial"
 
 
 # ---------------------------------------------------------------------------------------------------------------------

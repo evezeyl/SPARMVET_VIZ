@@ -307,7 +307,8 @@ def test_a_session_part_that_cannot_be_built_refuses_the_export(tmp_path, monkey
     members, yielded = export(world, monkeypatch, [step("T1:T")])
     assert list(members) == ["EXPORT_NOT_CREATED.txt"] and len(yielded) == 1
     text = members["EXPORT_NOT_CREATED.txt"].decode()
-    assert "session part" in text and "cannot build" in text and "nothing was exported" in text and "Suggestion" in text
+    assert "session part" in text and "a fault inside the app" in text and "nothing was exported" in text and "Suggestion" in text
+    assert "ValueError" not in text and "cannot build" not in text, "no error name and no foreign words for the reader; the log has them"
     monkeypatch.undo()
     ok, _ = export(Wide(tmp_path / "ok"), monkeypatch, [step("T1:T")])
     assert "EXPORT_NOT_CREATED.txt" not in ok, "the control"
@@ -329,14 +330,14 @@ def test_after_a_reshuffle_saved_as_the_handler_saves_it_the_export_is_made_and_
 
 
 def test_the_reshuffle_and_the_unpin_handlers_save_the_session():
-    """The wiring: both handlers call `_save_pins_of_session` after they set the pins (the browser walk of the Reshuffle runs with saving off, so this is checked here)."""
+    """The wiring: both handlers call `_pin_seed`, which writes the line of the log (item 577) and calls `_save_pins_of_session` (the browser walk of the Reshuffle runs with saving off, so this is checked here)."""
     import ast
     src = (Path(__file__).resolve().parents[1] / "handlers" / "home_theater.py").read_text()
     tree = ast.parse(src)
-    for name in ("_handle_reshuffle", "_handle_unpin"):
+    for name, called in (("_handle_reshuffle", "_pin_seed"), ("_handle_unpin", "_pin_seed"), ("_pin_seed", "_save_pins_of_session")):
         funcs = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name]
         assert funcs, name
-        assert any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_save_pins_of_session" for c in ast.walk(funcs[0])), name
+        assert any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == called for c in ast.walk(funcs[0])), (name, called)
 
 
 def _saves_on_disk(manager, sid):

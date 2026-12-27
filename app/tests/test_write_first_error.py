@@ -79,8 +79,9 @@ def test_the_export_says_the_scratch_folder_failed_and_not_quarto(tmp_path, ro, 
     names = zipfile.ZipFile(io.BytesIO(yielded[0])).namelist()
     assert names == ["EXPORT_NOT_CREATED.txt"]
     text = zipfile.ZipFile(io.BytesIO(yielded[0])).read("EXPORT_NOT_CREATED.txt").decode()
-    assert str(ro) in text and "no right to write" in text and "Quarto" not in text
-    assert any(kind == "error" and str(ro) in message for kind, message in notes)
+    # the file of the zip names no folder of this computer (92f25c411); the screen, where the user acts, gives the place (D-1553)
+    assert str(ro) not in text and "scratch folder" in text and "no right to write" in text and "Quarto" not in text
+    assert any(kind == "error" and str(ro) in message and "no right to write" in message for kind, message in notes), notes
 
 
 def test_an_unreadable_store_at_start_says_one_line_and_the_app_starts(tmp_path, monkeypatch, capsys):

@@ -13,7 +13,7 @@ Two-Category Law (ADR-045): Shiny wiring only; the rule is `app/modules/metadata
 
 # @deps
 # provides: function:define_metadata_update_server
-# consumes: app/modules/metadata_update.py (needs_reapply, reapply, trial_try_step, result_lines, event_steps), app/modules/audit_trial.py (PlaceTrial, new_token, clean_trials), app/modules/audit_view.py (PlaceAudit), app/modules/session_manager.py (note_steps_reapplied, read_register), libs/utils/src/utils/id_completion.py (METADATA_ID)
+# consumes: app/modules/metadata_update.py (needs_reapply, reapply, trial_try_step, result_lines, event_steps), app/modules/audit_trial.py (PlaceTrial), app/modules/steps_effect.py (new_token, clean_trials), app/modules/audit_view.py (PlaceAudit), app/modules/session_manager.py (note_steps_reapplied, read_register), libs/utils/src/utils/id_completion.py (METADATA_ID)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/session_register.md (S7), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 # @end_deps
@@ -26,20 +26,25 @@ import shutil
 
 from shiny import reactive
 
+from app.modules.audit_log import NOT_REAPPLIED
+from app.modules.audit_session_save import SaveRefused
+from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules import metadata_update as mu
-from app.modules.audit_log_use import entity_id_columns
-from app.modules.audit_trial import PlaceTrial, new_token
+from app.modules.audit_log_use import entity_id_columns, record_not_done, record_steps_reapplied
+from app.modules.audit_trial import PlaceTrial
+from app.modules.steps_effect import new_token
 from app.modules.audit_view import PlaceAudit
 from utils.timestamps import now_iso
 from utils.id_completion import METADATA_ID
 
 
 def define_metadata_update_server(input, output, session, *, home_state, session_manager, orchestrator, tables_dir, trial_root, recipe_id, recipe_plans,
-                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None):
+                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None, figures_now=None):
     """Register the effect that applies the audit steps again after the metadata of the session changed (see the module text).
 
     `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
-    `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words."""
+    `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words;
+    `figures_now(steps)` what the steps in force take away from the figures, kept in the audit log (item 577)."""
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log, "data_import", "steps")
     _told = {"key": None}      # a run that could not be made is told once for the same session, metadata and steps
@@ -88,17 +93,29 @@ def define_metadata_update_server(input, output, session, *, home_state, session
             current = home_state.get()
             if (current.get("session_id") or "") != session_id or list(current.get("audit_pipeline") or []) != steps:
                 return      # the view moved while the steps were measured: the effect runs again on the new state
+            if refuse_if_changed(session_manager, session_id):      # item 665: nothing is written about steps that are not the newest
+                return
             new_state = {**current, "audit_pipeline": result.nodes}
-            home_state.set(new_state)
+            logged = False
+            if session_manager is not None:
+                # D-1019: the audit log records the steps applied again, set aside or back
+                log_warning = record_steps_reapplied(session_manager.location_4, new_state, recipe_id(), result,
+                                                     figures_now=figures_now(result.nodes) if figures_now is not None else None)
+                logged = not log_warning
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
             warning = save_session(new_state) if save_session is not None else None
             if warning:
                 _notify(warning, type="warning", duration=10)
-            if session_manager is not None:
-                # D-1019: the audit log records the steps applied again, set aside or back
-                from app.modules.audit_log_use import record_steps_reapplied
-                log_warning = record_steps_reapplied(session_manager.location_4, new_state, recipe_id(), result)
-                if log_warning:
-                    _notify(log_warning, type="warning", duration=10)
+            if isinstance(warning, SaveRefused):      # written somewhere else between the check above and this save
+                if logged:
+                    said = record_not_done(session_manager.location_4, new_state, recipe_id(), result.nodes, place_words=lambda n: place_name(n.get("place") or ""), initials="",
+                                           not_done=NOT_REAPPLIED, why=str(warning))
+                    if not said.written:
+                        _notify(f"{said.message} The log says the steps were applied again, which was NOT saved.", type="error", duration=None)
+                refuse_if_changed(session_manager, session_id)
+                return
+            home_state.set(new_state)
             try:
                 if session_manager is not None:
                     session_manager.note_steps_reapplied(session_id, version, mu.event_steps(result))

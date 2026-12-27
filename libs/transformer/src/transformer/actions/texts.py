@@ -183,7 +183,7 @@ PARAMETER_HELP: Dict[str, Dict[str, str]] = {
     },
     "polars_unpivot": {
         "on": "The columns to turn into rows. Left out, every column that is not an id column is turned.",
-        "index": "The columns that stay as columns and are repeated for each new row, usually the sample id.",
+        "index": "The columns that stay as columns and are repeated for each new row, usually the id column.",
         "variable_name": "The name of the new column that holds the old column names.",
         "value_name": "The name of the new column that holds the values.",
         "streamable": "No effect: Polars has deprecated this setting and ignores it. Leave it out.",

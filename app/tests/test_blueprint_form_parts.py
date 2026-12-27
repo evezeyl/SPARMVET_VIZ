@@ -1,5 +1,4 @@
-"""BLUEPRINT's parts of a form (BLUEPRINT.md section 2.2): every key of a field, the source of a table, what an added line means, a join's columns and display
-names, the mapping, the layers and the Gallery axes of a plot, and the sections a recipe does not have yet.
+"""BLUEPRINT's parts of a form (BLUEPRINT.md section 2.2): every key of a field, the source of a table, what an added line means, a join's tables, the mapping, the layers and the Gallery axes of a plot, and the sections a recipe does not have yet.
 
 Each test reads the recipe back after the change. MUTATIONS each must fail: a Save writes a box that was not touched; a part is written as several changes (one
 undo does not take all of it back); a section that is absent is not made; an emptied yes/no is written as false.
@@ -71,15 +70,16 @@ def test_a_field_takes_every_key_as_one_change_and_an_untouched_box_writes_nothi
     name = model.fields_of(sel)[1]["name"]
     part = model.field_part(sel, name)
     keys = {row.path[-1] for row in part.rows}
-    assert {"type", "ui_label", "original_name", "null_values", "strip", "is_entity_id"} <= keys
+    assert {"type", "description", "original_name", "null_values", "strip", "is_entity_id"} <= keys
+    assert "ui_label" not in keys, "a field has no display name (item 646)"
     assert "categories" not in keys and "time_zone" not in keys, "a key of another type is not offered"
     before = _text(model)
     assert model.save_part(part, _got(part)) == Done("Nothing changed.") and _text(model) == before
 
-    result = model.save_part(part, _got(part, **{"field.ui_label": "Group", "field.null_values": "NA, -", "field.strip": "true"}))
+    result = model.save_part(part, _got(part, **{"field.description": "Group", "field.null_values": "NA, -", "field.strip": "true"}))
     assert isinstance(result, Done)
     held = _walk(model.raw(), sel.path + ("input_fields", name))
-    assert held["ui_label"] == "Group" and held["null_values"] == ["NA", "-"] and held["strip"] is True
+    assert held["description"] == "Group" and held["null_values"] == ["NA", "-"] and held["strip"] is True
     model.undo()
     assert _text(model) == before, "one Save is one change"
 
@@ -88,7 +88,7 @@ def test_a_value_the_box_shows_in_another_form_is_left_as_written(model):
     """A number written where text is expected shows as text in its box; a Save that does not touch the box must not turn it into text."""
     sel = _sel(model, "fields", "T")
     name = model.fields_of(sel)[1]["name"]
-    model.write_values([(sel.path + ("input_fields", name, "ui_label"), 2024)], "Add")
+    model.write_values([(sel.path + ("input_fields", name, "description"), 2024)], "Add")
     before = _text(model)
     part = model.field_part(sel, name)
     assert model.save_part(part, _got(part)) == Done("Nothing changed.") and _text(model) == before
@@ -213,7 +213,7 @@ def test_the_two_keys_of_a_gallery_example_have_a_box_on_the_info_card(model):
 
 
 # -- a join ------------------------------------------------------------------------------------------------------------------------------------------------------
-def test_the_from_of_a_join_keeps_the_order_chosen_and_labels_are_added_and_removed(model):
+def test_the_from_of_a_join_keeps_the_order_chosen_and_offers_no_display_names(model):
     sel = _sel(model, "join")
     part = _part(model, sel, "from")
     held = list(part.rows[0].control.shown)
@@ -223,16 +223,7 @@ def test_the_from_of_a_join_keeps_the_order_chosen_and_labels_are_added_and_remo
     assert _walk(model.raw(), sel.path + ("from",)) == list(reversed(held))
     model.undo()
 
-    labels = _part(model, sel, "labels")
-    column = labels.add_choices["column"][0]
-    assert isinstance(model.add_entry(sel, "labels", column, ""), Refused)
-    assert isinstance(model.add_entry(sel, "labels", column, "Shown name"), Done)
-    assert _walk(model.raw(), sel.path + ("labels",)) == {column: "Shown name"}
-    assert isinstance(model.add_entry(sel, "labels", column, "Other"), Refused)
-    row = _part(model, sel, "labels").rows[0]
-    assert row.remove
-    model.remove_key_at(row.path, "Remove")
-    assert "labels" not in _walk(model.raw(), sel.path), "the emptied section goes with its last key"
+    assert "labels" not in {p.ident for p in model.parts(sel)}, "a joined table has no display names (item 646)"
 
 
 def test_the_place_a_plot_reads_stays_among_its_single_keys_and_a_join_shows_it_once(model):
@@ -311,3 +302,26 @@ def test_a_value_of_each_kind():
     assert element_value("whole_number", number, " 4 ") == 4
     with pytest.raises(BadValue):
         element_value("whole_number", number, "four")
+
+
+# -- the texts beside a figure (D-1961, D-1963) --------------------------------------------------------------------------------------------------------------
+def test_remarks_are_one_box_line_each_and_keep_their_commas(model):
+    sel = _the_plot(model)
+    remarks = ["Each dot is one isolate, coloured by country.", '<img src=x onerror=alert(1)> "quoted", [a](javascript:x)']
+    controls = {f.key: (f, control) for f, control in model.element_controls(sel)}
+    assert controls["figure_remarks"][0].kind == "line_list"
+    assert controls["figure_caption"][0].kind == "long_text"
+    for key, kind, value in model.changed_values(sel, {"figure_remarks": "\n".join(remarks) + "\n\n"}):
+        model.set_value(sel, key, kind, value)
+    assert _walk(model.raw(), sel.path + ("figure_remarks",)) == remarks
+
+    box = {f.key: control for f, control in model.element_controls(_the_plot(model))}["figure_remarks"]
+    assert box.shown == "\n".join(remarks)
+    assert model.changed_values(_the_plot(model), {"figure_remarks": as_browser(box)}) == [], "an untouched box writes nothing"
+
+    model.set_value(sel, "figure_remarks", "line_list", "")
+    assert "figure_remarks" not in _walk(model.raw(), sel.path)
+
+
+def test_a_remark_that_holds_a_line_break_is_not_edited_in_a_box():
+    assert element_control("line_list", ["one\ntwo"]) is None

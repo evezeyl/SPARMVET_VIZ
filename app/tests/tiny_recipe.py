@@ -21,7 +21,7 @@ TINY_DATA = "./testing/data/tiny/A.tsv"
 
 
 def tiny_recipe(recipe_id: str = "m") -> dict:
-    schema = minimal_schema({"a": {"type": "String", "ui_label": "A"}}, label="A")
+    schema = minimal_schema({"a": {"type": "String"}}, label="A")
     schema["description"] = "One row per a."
     plot = minimal_plot("A", {"x": "a"}, [{"name": "plotnine_geom_bar", "params": {}}], label="P")
     plot["description"] = "Count of rows per a."

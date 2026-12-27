@@ -12,7 +12,7 @@ from app.modules.gallery_examples import _build
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from app.shared.engines import PlotEngines
-from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, plot_lines, sentences
+from app.shared.plot_rows_line import NOT_COUNTED, Origin, column_origins, has_no_row, plot_lines, sentences
 from assets.scripts import recipe_pictures
 from utils.id_completion import resolve_markers
 from utils.recipe_graph import build_graph
@@ -44,7 +44,7 @@ def test_a_figure_that_draws_every_row_has_no_line():
 
 def test_the_line_gives_the_rows_it_is_about():
     [line] = plot_lines(_plot(FIVE, XY, [_layer("point")]))
-    assert line.text == "3 of 5 rows not drawn: no value in column y." and line.rows == (1, 2, 3)
+    assert line.text == "3 of 5 rows are not drawn: they have no value in the column y." and line.rows == (1, 2, 3)
 
 
 def test_the_empty_values_are_split_and_the_parts_add_up():
@@ -56,7 +56,7 @@ def test_the_empty_values_are_split_and_the_parts_add_up():
         return {"y": Origin("table", "B", "B_added")}
 
     assert _texts(_plot(data, XY, [_layer("point")]), origins_of) == [
-        "3 of 5 rows not drawn: no value in column y. 1 is a row added to complete the ids (table B has none for it). "
+        "3 of 5 rows are not drawn: they have no value in the column y. 1 is a row added to complete the ids (table B has none for it). "
         "1 is empty in the data. 1 has no value because a step of the recipe gives none."]
     assert asked == [("y",)]
 
@@ -68,20 +68,20 @@ def test_the_empty_values_are_split_and_the_parts_add_up():
 ])
 def test_no_split_is_guessed(origin, detail):
     assert _texts(_plot(FIVE, XY, [_layer("point")]), lambda columns: {"y": origin}) == [
-        "3 of 5 rows not drawn: no value in column y." + detail]
+        "3 of 5 rows are not drawn: they have no value in the column y." + detail]
 
 
 def test_origins_are_not_asked_when_no_value_is_empty():
     plot = _plot({"x": [1.0, 2.0, 30.0], "y": [1.0, 2.0, 3.0]}, XY,
                  [_layer("point"), {"name": "plotnine_lims", "params": {"x": [0, 10]}}])
     assert _texts(plot, lambda columns: pytest.fail("asked")) == [
-        "1 of 3 rows not drawn: outside the axis limits you set. Check the limits in the recipe."]
+        "1 of 3 rows is not drawn: it is outside the axis limits you set. Check the limits in the recipe."]
 
 
 @pytest.mark.parametrize("geom, text", [
-    ("line", "1 row has no value in y: the line is broken there."),
-    ("area", "1 row has no value in y: the area is drawn straight across them."),
-    ("smooth", "1 row has no value in y: the curve is calculated without it."),
+    ("line", "1 row has no value in the column y: the line is broken there."),
+    ("area", "1 row has no value in the column y: the area is drawn straight across them."),
+    ("smooth", "1 row has no value in the column y: the curve is calculated without it."),
 ])
 def test_an_empty_value_in_a_line_an_area_or_a_curve_has_its_own_words(geom, text):
     data = {"x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], "y": [1.0, 2.0, None, 4.0, 3.0, 5.0]}
@@ -90,23 +90,23 @@ def test_an_empty_value_in_a_line_an_area_or_a_curve_has_its_own_words(geom, tex
 
 
 def test_a_statistic_says_not_used():
-    assert _texts(_plot(FIVE, XY, [_layer("boxplot")])) == ["3 of 5 rows not used: no value in column y."]
+    assert _texts(_plot(FIVE, XY, [_layer("boxplot")])) == ["3 of 5 rows are not used: they have no value in the column y."]
 
 
 def test_a_group_left_out_is_named_and_more_than_five_are_counted():
     groups = ["A"] * 5 + list("BCDEFGH")
     data = {"c": groups, "y": [1.0, 2.0, 3.0, 4.0, 5.0] + [1.0] * 7}
     assert _texts(_plot(data, {"x": "c", "y": "y"}, [_layer("violin")])) == [
-        "7 of 12 rows not used: the groups B, C, D, E, F and 2 others have only one value each, too few for this shape."]
+        "7 of 12 rows are not used: the groups B, C, D, E, F and 2 others have only one value each, too few for this shape."]
 
 
 def test_each_layer_is_named_when_the_layers_lose_different_rows_and_said_once_when_the_same():
     data = {"x": [1.0, 2.0, 3.0], "y": [1.0, None, 3.0], "t": ["a", "b", None]}
     different = _texts(_plot(data, {**XY, "label": "t"}, [_layer("point"), _layer("text")]))
-    assert different == ["Point (layer 1): 1 of 3 rows not drawn: no value in column y.",
-                         "Text (layer 2): 2 of 3 rows not drawn: 1 has no value in column t; 1 has no value in column y."]
+    assert different == ["Point (layer 1): 1 of 3 rows is not drawn: it has no value in the column y.",
+                         "Text (layer 2): 2 of 3 rows are not drawn: 1 has no value in the column t; 1 has no value in the column y."]
     same = _texts(_plot(data, XY, [_layer("point"), _layer("point")]))
-    assert same == ["1 of 3 rows not drawn: no value in column y."]
+    assert same == ["1 of 3 rows is not drawn: it has no value in the column y."]
     named = _texts(_plot(data, XY, [_layer("point"), _layer("line")]))
     assert [t.split(":")[0] for t in named] == ["Point (layer 1)", "Line (layer 2)"]
 
@@ -114,7 +114,7 @@ def test_each_layer_is_named_when_the_layers_lose_different_rows_and_said_once_w
 def test_na_rm_silences_its_own_layer_only():
     assert plot_lines(_plot(FIVE, XY, [_layer("point", na_rm=True)])) == []
     assert _texts(_plot(FIVE, XY, [_layer("point", na_rm=True), _layer("point")])) == [
-        "Point (layer 2): 3 of 5 rows not drawn: no value in column y."]
+        "Point (layer 2): 3 of 5 rows are not drawn: they have no value in the column y."]
 
 
 @pytest.mark.parametrize("se, lines", [
@@ -182,7 +182,7 @@ LM = {"name": "plotnine_geom_smooth", "params": {"method": "lm"}}
 
 
 def _alone(of: str) -> str:
-    return f"1 of 4 rows not used: {of} only one value, too few for this shape."
+    return f"1 of 4 rows is not used: {of} only one value, too few for this shape."
 
 
 @pytest.mark.parametrize("x", [[2020, 2021, 2022, 2020], [*DAY, DAY[0]]], ids=["whole_number", "date"])
@@ -221,19 +221,19 @@ def _broken(*args, **kwargs):
 
 @pytest.mark.parametrize("function", ["rnd.nothing_can_be_lost", "rnd.rows_not_drawn", "sentences", "_of_layer",
                                       "_of_losses", "_cause_alone", "_split_detail"])
-def test_a_failure_of_the_count_or_of_the_words_gives_a_line_and_never_an_error(monkeypatch, function):
+def test_a_failure_of_the_count_or_of_the_words_gives_a_line_and_never_an_error(monkeypatch, caplog, function):
     plot = _plot(FIVE, XY, [_layer("point")])
     monkeypatch.setattr(f"app.shared.plot_rows_line.{function}", _broken)
     [line] = plot_lines(plot)
     assert line.text == f"{NOT_COUNTED} Reason: the count failed inside the app."
-    assert line.why_not_counted == "RuntimeError: injected"
+    assert line.why_not_counted == "RuntimeError" and "injected" in caplog.text      # the record has the kind, the log the text
 
 
 def test_a_failure_of_the_group_names_gives_a_line_too(monkeypatch):
     data = {"x": [1.0, 2.0, 3.0, 4.0], "y": [1.0, 2.0, 3.0, 4.0], "g": ["a", "a", "a", "b"]}
     plot = _plot(data, {**XY, "color": "g"}, [LM])
     monkeypatch.setattr("app.shared.plot_rows_line._group_names", _broken)
-    assert [line.why_not_counted for line in plot_lines(plot)] == ["RuntimeError: injected"]
+    assert [line.why_not_counted for line in plot_lines(plot)] == ["RuntimeError"]
 
 
 def test_a_count_that_cannot_be_trusted_records_its_reason():
@@ -254,3 +254,19 @@ def test_a_group_with_an_empty_value_is_named_empty():
 ], ids=["fill_is_x", "colour_is_fill", "two_columns_with_the_same_words"])
 def test_a_column_that_two_looks_hold_is_named_once(data, mapping, layer, name):
     assert _texts(_plot(data, mapping, [_layer(layer)])) == [_alone(f"the group {name} has")]
+
+
+@pytest.mark.parametrize("facet", [None, "g"])
+@pytest.mark.parametrize("layers", [["geom_point"], ["geom_point", "geom_line", "geom_boxplot"]])
+def test_a_table_with_no_row_has_no_line_about_rows(facet, layers):
+    """Gate of merge 12, N1: the count of an empty table said "could not count ... IndexError". The figure has the sentence of an empty table alone."""
+    import pandas as pd
+    from plotnine import aes, facet_wrap, geom_boxplot, geom_line, geom_point, ggplot
+
+    geoms = {"geom_point": geom_point, "geom_line": geom_line, "geom_boxplot": geom_boxplot}
+    plot = ggplot(pd.DataFrame({"g": pd.Series([], dtype=str), "v": pd.Series([], dtype=float)}), aes("g", "v"))
+    for name in layers:
+        plot = plot + geoms[name]()
+    if facet:
+        plot = plot + facet_wrap(facet)
+    assert has_no_row(plot) and plot_lines(plot) == []

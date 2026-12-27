@@ -4,12 +4,12 @@
 # consumes: app/handlers/home_theater.py, app/modules/plot_issue_reporter.py, app/handlers/export_handlers.py, app/tests/test_shiny_step_order.py (_press, _confirm_and_apply: the audit step), app/tests/browser_view.py
 # @end_deps
 
-A staged recipe of one table and three plots in one group; the middle one has a `scale_y_log10`. It draws from the table the opening
+A staged recipe of one table and three plots in one group; the middle one has a `geom_density_2d` and a `scale_y_log10` (no log scale of no value: the empty case). It draws from the table the opening
 draws it from (the proof of drawing at the opening, D-0335, passes: the recipe opens), and it cannot be drawn once an audit step of the
-user leaves the table with no row, because plotnine refuses to put a log scale on no value. That is the case that is still
-reachable after the opening: a plot that fails to draw is only possible when the user sends a step to audit (a recipe whose plot cannot be
-drawn from its own table is refused at the opening, D-0327; `test_opening_browser.py` holds that test). What must hold, in the qa app
-features, once the user has audited the filter `value >= 100` on that plot (no row stays):
+user leaves one row, because a density of two variables needs more rows than that. A plot that fails to draw is only possible when
+the user sends a step to audit (a recipe whose plot cannot be drawn from its own table is refused at the opening, D-0327;
+`test_opening_browser.py` holds that test). A step that leaves no row is told as an empty table, which is no failure: its own case.
+What must hold, in the qa app features, once the user has audited the filter `value >= 5` on that plot (one row stays):
 
 - the message is drawn in the failing plot's place (a red-text picture, not a Shiny error box) and the other two plots draw; in Exploration the
   same plot still draws (the Result plot is the table of the opening);
@@ -51,8 +51,9 @@ REPO = Path(__file__).resolve().parents[2]
 WORK = own_run_folder("browser_plot_errors")
 GOOD_A, BAD, GOOD_B = "plot_good_a", "plot_bad", "plot_good_b"
 LABELS = {GOOD_A: "Good A", BAD: "Bad plot", GOOD_B: "Good B"}
-ROWS = [("s1", "a", 1), ("s2", "a", 2), ("s3", "b", 3), ("s4", "b", 4), ("s5", "c", 5)]
-THRESHOLD = 100     # value >= 100 keeps no row of the table
+ROWS = [("s1", "a", 1, 3), ("s2", "a", 2, 1), ("s3", "b", 3, 4), ("s4", "b", 4, 2), ("s5", "c", 5, 5)]
+ONE_ROW = 5         # value >= 5 keeps one row: the density of two variables cannot be computed
+NO_ROW = 100        # value >= 100 keeps no row of the table
 
 
 def _free_port() -> int:
@@ -65,13 +66,14 @@ def _free_port() -> int:
 def staged_app():
     """The app on a deployment of its own, with a recipe whose second plot fails when it is drawn."""
     WORK.mkdir(parents=True, exist_ok=True)
-    (WORK / "table.tsv").write_text("sample_id\tgroup\tvalue\n" + "".join(f"{a}\t{b}\t{c}\n" for a, b, c in ROWS), encoding="utf-8")
-    schema = minimal_schema({"sample_id": "String", "group": "String", "value": "Int64"},
+    (WORK / "table.tsv").write_text("sample_id\tgroup\tvalue\tother\n" + "".join(f"{a}\t{b}\t{c}\t{d}\n" for a, b, c, d in ROWS), encoding="utf-8")
+    schema = minimal_schema({"sample_id": "String", "group": "String", "value": "Int64", "other": "Int64"},
                             entity_key="sample_id", label='table')
     schema["description"] = "One row per sample."
     plots = {
         GOOD_A: minimal_plot("table", {"x": "group"}, [{"name": "plotnine_geom_bar", "params": {}}], label=LABELS[GOOD_A]),
-        BAD: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "plotnine_geom_col", "params": {}}, {"name": "plotnine_scale_y_log10", "params": {}}], label=LABELS[BAD]),
+        BAD: minimal_plot("table", {"x": "value", "y": "other"}, [{"name": "plotnine_geom_point", "params": {}}, {"name": "plotnine_geom_density_2d", "params": {}},
+                                                      {"name": "plotnine_scale_y_log10", "params": {}}], label=LABELS[BAD]),
         GOOD_B: minimal_plot("table", {"x": "group", "y": "value"}, [{"name": "plotnine_geom_col", "params": {}}], label=LABELS[GOOD_B]),
     }
     for plot in plots.values():
@@ -147,8 +149,8 @@ def _open_home(page: Page, url: str) -> None:
     _wait_shiny(page, 30_000)
 
 
-def _break_the_bad_plot(page: Page) -> None:
-    """Audit mode, the table of the bad plot, the filter `value >= THRESHOLD` tried and added to the audit pipeline with a reason: no row stays, the audited plot cannot be faceted."""
+def _break_the_bad_plot(page: Page, threshold: int = ONE_ROW) -> None:
+    """Audit mode, the table of the bad plot, the filter `value >= threshold` tried and added to the audit pipeline with a reason."""
     _show_plot(page, BAD)
     _open_filters_panel(page)
     set_mode(page, "audit")
@@ -160,13 +162,13 @@ def _break_the_bad_plot(page: Page) -> None:
     page.locator("#fb_op").select_option("ge")
     _wait_shiny(page)
     page.wait_for_function("() => document.querySelector('#fb_value') !== null", timeout=15_000)   # the box is mounted again with the smallest value
-    page.locator("#fb_value").fill(str(THRESHOLD))
+    page.locator("#fb_value").fill(str(threshold))
     page.locator("#fb_value").press("Tab")
     _wait_shiny(page)
     _press(page, "#filter_add_row")
     _wait_shiny(page)
-    expect(page.locator("#filter_rows_ui")).to_contain_text(f"value \u2265 {THRESHOLD}", timeout=10_000)
-    _confirm_and_apply(page, "no row stays: a plot that cannot be drawn", 1)
+    expect(page.locator("#filter_rows_ui")).to_contain_text(f"value \u2265 {threshold}", timeout=10_000)
+    _confirm_and_apply(page, "few rows stay: a plot that cannot be drawn", 1)
 
 
 def _alerts(page: Page) -> list:
@@ -179,6 +181,23 @@ def _alerts(page: Page) -> list:
 
 def _mentions_the_bad_plot(alerts: list) -> list:
     return [a for a in alerts if "Plot 'plot_bad'" in a]
+
+
+def _download_bundle(page: Page) -> zipfile.ZipFile:
+    """Press Export in the open Export panel and read the zip."""
+    expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
+    page.locator("#export_user_name").fill("autotest")
+    page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button
+    # the click must land on the settled link: no accordion still opening, no redraw of the panel under it
+    page.wait_for_function("() => !document.querySelector('#nav_accordion .accordion-collapse.collapsing')", timeout=10_000)
+    _wait_shiny(page, 30_000)
+    # the Export button is grey (class export-not-ready, a press on it is swallowed by design, D-0270) from each change of a field of the panel until the
+    # server has echoed the values it holds: click only on the settled button, a real condition of the page, not a time
+    page.wait_for_function("() => { const b = document.getElementById('export_bundle_download'); return !!b && !b.classList.contains('export-not-ready') && !b.hasAttribute('aria-disabled'); }", timeout=30_000)
+    with page.expect_download(timeout=120_000) as info:
+        page.locator("#export_bundle_download").click()
+    z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
+    return z
 
 
 def test_a_plot_that_cannot_be_drawn_after_the_opening_does_not_blank_the_other_plots(page: Page, staged_app):
@@ -213,7 +232,7 @@ def test_the_alerts_panel_holds_one_entry_however_often_the_plot_is_drawn(page: 
         _show_plot(page, BAD)
     found = _mentions_the_bad_plot(_alerts(page))
     assert len(found) == 1, found
-    assert "layer 2 (plotnine_scale_y_log10)" in found[0] and "Fix:" in found[0], found
+    assert "layer 2 (plotnine_geom_density_2d)" in found[0] and "Fix:" in found[0], found
     assert "No current reactive context" not in _server_log()
 
 
@@ -233,27 +252,33 @@ def test_the_export_panel_opens_and_the_bundle_says_the_plot_was_not_drawn(page:
     _open_home(page, staged_app)
     _break_the_bad_plot(page)
     open_export_panel(page)
-    expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
-    page.locator("#export_user_name").fill("autotest")
-    page.locator("#export_user_name").press("Tab")   # the change event of the field is sent now, not at the press on the button
-    # the click must land on the settled link: no accordion still opening, no redraw of the panel under it
-    page.wait_for_function("() => !document.querySelector('#nav_accordion .accordion-collapse.collapsing')", timeout=10_000)
-    _wait_shiny(page, 30_000)
-    # the Export button is grey (class export-not-ready, a press on it is swallowed by design, D-0270) from each change of a field of the panel until the
-    # server has echoed the values it holds: click only on the settled button, a real condition of the page, not a time
-    page.wait_for_function("() => { const b = document.getElementById('export_bundle_download'); return !!b && !b.classList.contains('export-not-ready') && !b.hasAttribute('aria-disabled'); }", timeout=30_000)
-    with page.expect_download(timeout=120_000) as info:
-        page.locator("#export_bundle_download").click()
-    z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
+    z = _download_bundle(page)
     names = z.namelist()
     assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), "the export was refused"
     stub = next(n for n in names if n.endswith(f"plots/{BAD}_ERROR.txt"))
     text = z.read(stub).decode()
-    assert text.count("Fix:") == 1 and "scale_y_log10" in text, text
-    drawn = [n for n in names if "/plots/" in n and not n.endswith("_ERROR.txt")]
+    assert text.startswith("Plot render failed:") and text.count("Fix:") == 1 and "geom_density_2d" in text, text
+    note = z.read(next(n for n in names if n.endswith(f"plots/{BAD}_notes.txt"))).decode()   # the notes file is written for a refused figure too (D-2027)
+    assert "Not drawn:" in note, note
+    drawn = [n for n in names if "/plots/" in n and not n.endswith(("_ERROR.txt", "_notes.txt"))]
     assert any(GOOD_A in n for n in drawn) and any(GOOD_B in n for n in drawn), names
-    assert not any(BAD in n for n in drawn), "no picture of the plot that failed"
+    assert not any(BAD in n for n in drawn), [n for n in drawn if BAD in n]
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()
     assert "This plot was not drawn." in report
     assert f"_render/{BAD}." not in report, "the report links no picture that is not in the bundle"
     assert f"_render/{GOOD_A}." in report
+
+
+def test_a_figure_of_a_table_with_no_row_is_named_once_and_is_not_called_a_failure(page: Page, staged_app):
+    """An empty table is valid: one Alerts entry that names the figure however often it is drawn, and a bundle note that does not say the drawing failed."""
+    _open_home(page, staged_app)
+    _break_the_bad_plot(page, NO_ROW)
+    for _ in range(3):
+        _show_plot(page, GOOD_A)
+        _show_plot(page, BAD)
+    found = _mentions_the_bad_plot(_alerts(page))
+    assert len(found) == 1 and "This table has no row" in found[0], found
+    open_export_panel(page)
+    z = _download_bundle(page)
+    text = z.read(next(n for n in z.namelist() if n.endswith(f"plots/{BAD}_ERROR.txt"))).decode()
+    assert text.startswith("No figure was drawn for this plot:") and "This table has no row" in text and "Fix" not in text, text

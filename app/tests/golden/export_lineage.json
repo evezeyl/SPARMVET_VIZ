@@ -3574,204 +3574,193 @@
    "P:plot_c_resistance_class",
    "T1:fg_genotypes",
    "T1:fg_phenotypes",
-   "T1:figshare_triple_join",
+   "T1:genes_by_sample",
    "T1:metadata_schema",
-   "T2:gene_family_named"
+   "T1:tests_by_sample",
+   "T2:class_by_host",
+   "T2:family_by_host",
+   "T2:results_per_antibiotic"
   ],
   "plots": {
    "plot_a_phenotype_bar": [
     {
-     "label": "fg_phenotypes",
-     "rel": "",
-     "schema_id": "fg_phenotypes",
      "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "fg_phenotypes / wrangling",
-     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "fg_phenotypes",
+     "label": "fg_phenotypes",
+     "rel": ""
+    },
+    {
      "step": 2,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "fg_phenotypes",
+     "label": "fg_phenotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml"
     },
     {
-     "label": "fg_genotypes",
-     "rel": "",
-     "schema_id": "fg_genotypes",
      "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "fg_genotypes / wrangling",
-     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
-     "schema_id": "fg_genotypes",
-     "step": 4,
-     "type": "wrangling"
-    },
-    {
+     "type": "data_source",
+     "schema_id": "metadata_schema",
      "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
-     "step": 5,
-     "type": "data_source"
+     "rel": ""
     },
     {
+     "step": 4,
+     "type": "wrangling",
+     "schema_id": "metadata_schema",
      "label": "metadata_schema / wrangling",
-     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
-     "schema_id": "metadata_schema",
+     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml"
+    },
+    {
+     "step": 5,
+     "type": "join",
+     "schema_id": "tests_by_sample",
+     "label": "tests_by_sample",
+     "rel": "figshare_integration/wrangling/tests_by_sample_steps.yaml"
+    },
+    {
      "step": 6,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "results_per_antibiotic",
+     "label": "results_per_antibiotic / T2: number of tests per antibiotic and result, clinical cut-off only",
+     "rel": "figshare_integration/wrangling/results_per_antibiotic_tier2.yaml"
     },
     {
-     "label": "figshare_triple_join",
-     "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
-     "schema_id": "figshare_triple_join",
      "step": 7,
-     "type": "join"
-    },
-    {
-     "label": "gene_family_named / T2: Joined table with the missing gene family named",
-     "rel": "figshare_integration/wrangling/figshare_triple_join_tier2.yaml",
-     "schema_id": "gene_family_named",
-     "step": 8,
-     "type": "wrangling"
-    },
-    {
-     "label": "Plot A Phenotype Bar",
-     "rel": "",
+     "type": "plot_spec",
      "schema_id": "plot_a_phenotype_bar",
-     "step": 9,
-     "type": "plot_spec"
+     "label": "Test results per antibiotic (clinical cut-off)",
+     "rel": ""
     }
    ],
    "plot_b_genotype_bar": [
     {
-     "label": "fg_phenotypes",
-     "rel": "",
-     "schema_id": "fg_phenotypes",
      "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "fg_phenotypes / wrangling",
-     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "fg_phenotypes",
+     "label": "fg_phenotypes",
+     "rel": ""
+    },
+    {
      "step": 2,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "fg_phenotypes",
+     "label": "fg_phenotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml"
     },
     {
-     "label": "fg_genotypes",
-     "rel": "",
-     "schema_id": "fg_genotypes",
      "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "fg_genotypes / wrangling",
-     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "fg_genotypes",
+     "label": "fg_genotypes",
+     "rel": ""
+    },
+    {
      "step": 4,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "fg_genotypes",
+     "label": "fg_genotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml"
     },
     {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
      "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "metadata_schema",
+     "label": "metadata_schema",
+     "rel": ""
+    },
+    {
      "step": 6,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "metadata_schema",
+     "label": "metadata_schema / wrangling",
+     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml"
     },
     {
-     "label": "figshare_triple_join",
-     "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
-     "schema_id": "figshare_triple_join",
      "step": 7,
-     "type": "join"
+     "type": "join",
+     "schema_id": "genes_by_sample",
+     "label": "genes_by_sample",
+     "rel": "figshare_integration/wrangling/genes_by_sample_steps.yaml"
     },
     {
-     "label": "gene_family_named / T2: Joined table with the missing gene family named",
-     "rel": "figshare_integration/wrangling/figshare_triple_join_tier2.yaml",
-     "schema_id": "gene_family_named",
      "step": 8,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "family_by_host",
+     "label": "family_by_host / T2: gene family: samples with at least one gene, by host",
+     "rel": "figshare_integration/wrangling/family_by_host_tier2.yaml"
     },
     {
-     "label": "Plot B Genotype Bar",
-     "rel": "",
-     "schema_id": "plot_b_genotype_bar",
      "step": 9,
-     "type": "plot_spec"
+     "type": "plot_spec",
+     "schema_id": "plot_b_genotype_bar",
+     "label": "Samples with each gene family, by host",
+     "rel": ""
     }
    ],
    "plot_c_resistance_class": [
     {
-     "label": "fg_phenotypes",
-     "rel": "",
-     "schema_id": "fg_phenotypes",
      "step": 1,
-     "type": "data_source"
-    },
-    {
-     "label": "fg_phenotypes / wrangling",
-     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "fg_phenotypes",
+     "label": "fg_phenotypes",
+     "rel": ""
+    },
+    {
      "step": 2,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "fg_phenotypes",
+     "label": "fg_phenotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml"
     },
     {
-     "label": "fg_genotypes",
-     "rel": "",
-     "schema_id": "fg_genotypes",
      "step": 3,
-     "type": "data_source"
-    },
-    {
-     "label": "fg_genotypes / wrangling",
-     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "fg_genotypes",
+     "label": "fg_genotypes",
+     "rel": ""
+    },
+    {
      "step": 4,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "fg_genotypes",
+     "label": "fg_genotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml"
     },
     {
-     "label": "metadata_schema",
-     "rel": "",
-     "schema_id": "metadata_schema",
      "step": 5,
-     "type": "data_source"
-    },
-    {
-     "label": "metadata_schema / wrangling",
-     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+     "type": "data_source",
      "schema_id": "metadata_schema",
+     "label": "metadata_schema",
+     "rel": ""
+    },
+    {
      "step": 6,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "metadata_schema",
+     "label": "metadata_schema / wrangling",
+     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml"
     },
     {
-     "label": "figshare_triple_join",
-     "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
-     "schema_id": "figshare_triple_join",
      "step": 7,
-     "type": "join"
+     "type": "join",
+     "schema_id": "genes_by_sample",
+     "label": "genes_by_sample",
+     "rel": "figshare_integration/wrangling/genes_by_sample_steps.yaml"
     },
     {
-     "label": "gene_family_named / T2: Joined table with the missing gene family named",
-     "rel": "figshare_integration/wrangling/figshare_triple_join_tier2.yaml",
-     "schema_id": "gene_family_named",
      "step": 8,
-     "type": "wrangling"
+     "type": "wrangling",
+     "schema_id": "class_by_host",
+     "label": "class_by_host / T2: resistance class: samples with at least one gene, by host",
+     "rel": "figshare_integration/wrangling/class_by_host_tier2.yaml"
     },
     {
-     "label": "Plot C Resistance Class",
-     "rel": "",
-     "schema_id": "plot_c_resistance_class",
      "step": 9,
-     "type": "plot_spec"
+     "type": "plot_spec",
+     "schema_id": "plot_c_resistance_class",
+     "label": "Samples with a gene of each class, by host",
+     "rel": ""
     }
    ]
   }

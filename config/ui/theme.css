@@ -50,6 +50,7 @@
  *  50. TEST_LAB's right panel where HOME has none: no button to open it elsewhere (D-1888)
  *  51. HOME and BLUEPRINT: the line "?Recipe", "?Recipe guide" and the text of a recipe (items 638, 639)
  *  52. HOME Audit mode: the foldable boxes of the right panel (items 495, 578, 581 to 584, 637)
+ *  53. Explanations of columns: the marked name and the box of its text (items 645, 649)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -319,6 +320,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .header-controls .form-check-input { margin-top: 0 !important; }
 .header-controls label              { margin-bottom: 0 !important; }
 .ultra-small { font-size: 0.65rem; color: #6c757d; }
+.spv-coming-line { font-size: 0.65rem; color: #1a1a1a; }     /* "This panel comes when the app is free.": dark, to be read on the grey side panel */
 .table-container { border-top: 1px solid #dee2e6; padding-top: 4px; margin-top: 4px; }
 
 /* ── 9. Wrangle Studio ──────────────────────────────────────────────────── */
@@ -1126,10 +1128,14 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 /* The whole right panel and the bodies of the left panels that belong to the open recipe are hidden, not only a header line: no text of the previous recipe and
    no control of it (Apply, filters, export) can be seen or clicked (visibility hidden takes the children and the clicks). The recipe selector and its notes stay. */
 body:has(#home_opening_cover) #right_sidebar_content_ui,
+body:has(#home_opening_cover) #recipe_guide_panel_ui,      /* the guide or the recipe read beside: its warnings are those of the recipe before */
 body:has(#home_opening_cover) #data_analysis_recipe_info_ui,
 body:has(#home_opening_cover) #sidebar_filters,
 body:has(#home_opening_cover) #data_import_ui,
 body:has(#home_opening_cover) #system_tools_ui,
+body:has(#home_opening_cover) #recipe_guide_window,      /* the same window, "Open larger": hidden with the card, it shows the new recipe after */
+body:has(#home_opening_cover) #recipe_guide_status_ui,      /* the line under "?Recipe" about the guide of the recipe before */
+body:has(#home_opening_cover) #recipe_guide_status_folded_ui,
 body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 
 /* ── 26. Side panel drag handle (D-0375, D-0381) ────────────────────────── */
@@ -1364,6 +1370,9 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-trial-reach, .spv-trial-note, .spv-trial-readers { font-size: 0.75rem; color: #6c757d; margin-bottom: 4px; }
 .spv-trial-error { font-size: 0.8rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; }
 /* FLOW-2 (2026-11-27; PROVISIONAL): the mark "User verified" under each place line, the summary line, the reason and the button Add. Existing tokens and sizes only; the button is Type 1 (primary blue, section 4). */
+.spv-trial-removal { font-size: 0.8rem; color: #1a1a1a; margin-bottom: 4px; }
+.spv-trial-removal-line { margin-bottom: 6px; }
+.spv-trial-removal-ids { font-size: 0.75rem; color: #6c757d; overflow-wrap: anywhere; }
 .spv-trial-panel .shiny-input-container { margin-bottom: 4px; width: 100%; }
 .spv-trial-panel label { font-size: 0.75rem; font-weight: 600; }
 .spv-trial-add { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
@@ -1569,8 +1578,8 @@ select.spv-bp-typesel { padding-right: 22px; background-position: right 6px cent
 .spv-guide-text th, .spv-guide-text td { border: 1px solid #cbd5e1; padding: 3px 6px; text-align: left; vertical-align: top; }
 .spv-guide-text th { background: #f1f5f9; }
 .spv-guide-text pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; overflow: auto; }
-.spv-guide-outline > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; margin-top: 8px; }
-.spv-guide-outline > summary:focus-visible { outline: 2px solid #1a1a1a; }
+.spv-guide-details > summary, .spv-guide-outline > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; margin-top: 8px; }
+.spv-guide-details > summary:focus-visible, .spv-guide-outline > summary:focus-visible { outline: 2px solid #1a1a1a; }
 .spv-guide-places, .spv-guide-places ol { padding-left: 1.2rem; }
 .spv-guide-places > li { margin-bottom: 6px; }
 .spv-guide-place { font-weight: 600; }
@@ -1673,6 +1682,10 @@ body:has(.spv-lab-only-right):not(:has(#sidebar_nav .active[data-value="Test Lab
 .spv-recipe-line-folded .spv-guide-entry { max-width: 340px; margin-left: 40px; }      /* clear of the button that opens the left panel again */
 .spv-recipe-text { font-size: 0.75rem; color: #1a1a1a; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .spv-recipe-text:focus-visible { outline: 2px solid #345beb; }
+.spv-recipe-text { font-family: var(--bs-font-monospace, monospace); }
+.spv-recipe-comment { color: #6c757d; font-style: italic; }
+.spv-recipe-fold > summary { cursor: pointer; color: #345beb; font-style: italic; }
+.spv-recipe-fold > summary:focus-visible { outline: 2px solid #1a1a1a; }
 /* BLUEPRINT's tabs lie below the map: the browser side of Shiny notices that an output is shown from a change of its own size, which an output without a box (display: contents) has not. Without
    a box, a tab opened below the fold keeps the old content until it is scrolled to */
 .spv-bp-centre .tab-content .shiny-html-output { display: block; }
@@ -1709,6 +1722,11 @@ details[open] > summary.spv-sec-head .spv-sec-sub { display: none; }      /* the
 .spv-sec > .spv-sec-body:has(> .spv-sec-part) { padding: 0; }      /* the parts of a tier reach the edges of their box */
 .spv-sec-recipe { margin: 0; padding-left: 1.4rem; font-size: 0.8rem; }
 .spv-sec-recipe li.audit-node-tier2 { display: list-item; overflow-wrap: anywhere; }
+.spv-step-group { margin-top: 6px; overflow-wrap: anywhere; }      /* a group of recipe steps under its heading (item 579) */
+.spv-step-heading { font-size: 0.8rem; font-weight: 700; }
+.spv-step-count { font-size: 0.75rem; color: #6c757d; }
+.spv-step-sentence { font-size: 0.75rem; }
+.spv-step-formula { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; margin: 2px 0 4px 0; padding: 2px 4px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; }
 .spv-sec .spv-trial-entry { margin: 4px 6px 6px 6px; padding: 0; border: none; box-shadow: none; }
 .spv-reach { border: none; margin: 0; }
 summary.spv-sec-head.spv-reach-head { background: transparent; font-size: 0.75rem; font-weight: 600; padding: 1px 0 1px 12px; }
@@ -1717,3 +1735,23 @@ summary.spv-sec-head.spv-reach-head::before { left: 0; top: 1px; }
 .spv-guide-link { display: inline-block; background: none; border: none; padding: 2px 0; font-size: 0.75rem; font-weight: 600; color: #345beb; text-decoration: underline; }
 .spv-guide-link:focus-visible { outline: 2px solid #345beb; }
 .spv-guide-link-line { margin-bottom: 4px; }
+
+/* ── 53. The sign while a figure is drawn or a click waits, and the clock beside a progress bar (item 657; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1e, 3a) ──── */
+/* At the bottom in the middle, never at the top, where the warnings about the data are; narrow enough to stay beside the notifications (bottom right, about 400px wide) from a 1100px window up and under them where they meet; clicks pass through it. */
+.spv-drawing-sign { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 99998; width: max-content; max-width: max(220px, min(520px, calc(100vw - 890px)));
+    pointer-events: none; font-size: 0.8rem; }
+.spv-drawing-sign.spv-drawing-shown { padding: 8px 12px; background-color: #fff3cd; color: #856404; border: 1px solid #ffc107; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.spv-bar-clock { font-size: 0.75rem; color: #856404; background-color: #fff3cd; border-radius: 4px; padding: 2px 4px; }
+
+/* ── 54. HOME: the caption and the remarks of a figure, under it (D-1948; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1d, 2) ──── */
+.spv-figure-notes { font-size: 0.8rem; color: #1a1a1a; text-align: left; margin: 6px 0 0; overflow-wrap: anywhere; }
+.spv-figure-notes p, .spv-figure-notes ul { margin: 0 0 4px; }
+.spv-figure-caption { white-space: pre-wrap; font-weight: 600; }
+.spv-figure-remarks { padding-left: 18px; }
+.spv-figure-remarks li { white-space: pre-wrap; }
+
+/* ── 55. Explanations of columns: the marked column name and the one box of its text (items 645, 649; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1a to 1e, 2, 3) ──── */
+.spv-colnote { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.spv-colnote:focus-visible { outline: 2px solid #345beb; }
+.spv-colnote-tip { position: fixed; z-index: 2000; max-width: 360px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; overflow-wrap: anywhere; background: #ffffff; color: #1a1a1a;
+  border: 1px solid #dee2e6; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 6px 8px; font-size: 0.75rem; font-weight: 400; text-align: left; }

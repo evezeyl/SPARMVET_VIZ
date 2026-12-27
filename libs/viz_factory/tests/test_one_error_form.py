@@ -53,7 +53,7 @@ def test_a_wrong_argument_name_gets_the_close_name():
 
 
 def test_a_mapping_key_that_the_geom_needs_names_the_layer_that_needs_it():
-    error = failure([{"name": "plotnine_geom_point"}], mapping={"x": "x", "yy": "y"})
+    error = failure([{"name": "plotnine_geom_point"}], mapping={"x": "x"})
     assert "layer 1 (plotnine_geom_point)" in str(error)
     assert "'y'" in str(error) and "mapping" in str(error).split("Fix:")[1]
 

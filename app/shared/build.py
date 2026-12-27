@@ -39,9 +39,9 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
+# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
 # consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
-# consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
+# consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
 """
@@ -58,6 +58,7 @@ import polars as pl
 
 from ingestion.ingestor import file_kind, ingest, validate_read
 from transformer.anchor import write_anchor
+from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
 from utils.place_names import place_name
 from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error, whole_column_failure, without_counts
@@ -349,12 +350,13 @@ def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate
 class JoinParts:
     """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (as written, an audit step included), the ingredient ids in the order
     written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
-    what it checked; a reader that assembles several prefixes asks for one each time)."""
+    what it checked; a reader that assembles several prefixes asks for one each time). `new_assembler(so_far)` starts from `so_far`, the table an earlier
+    stretch of the steps gave, in the place of the base; the right tables stay the ingredients."""
     engine: Any
     steps: list
     ingredient_ids: list
     assembler: Any
-    new_assembler: Callable[[], Any]
+    new_assembler: Callable[..., Any]
 
 
 def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict) -> JoinParts:
@@ -377,7 +379,12 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
 
     # A step that names an ingredient the join does not hold fails in the assembler; no step is skipped.
     assembler = engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id)
-    return JoinParts(engine, steps, ingredient_ids, assembler, lambda: engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id))
+
+    def new_assembler(so_far=None):
+        tables = assembly_ingredients if so_far is None else {"the steps before": so_far, **assembly_ingredients}
+        return engine.assembler(tables, recipe_id=recipe_id, join_id=collection_id)
+
+    return JoinParts(engine, steps, ingredient_ids, assembler, new_assembler)
 
 
 def _place_body(raw: dict, place_id: str, tier: str, what: str) -> tuple[str, dict]:
@@ -616,18 +623,27 @@ def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "rel
 # The draw of a plot (BP-S8c)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame, *, warnings_to: Optional[list] = None):
+def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame, *, warnings_to: Optional[list] = None, lines_to: Optional[list] = None,
+              name_advices_to: Optional[list] = None, before_draw: Optional[Callable] = None):
     """Draw the plot `plot_id` of the recipe `raw` from its table `lf` and return the figure; the plot engine's own error when it cannot be drawn.
 
     The one path of a draw: the recipe the plot engine draws from is `utils.plot_render_recipe` (the plot entry with the `plot_defaults` of the recipe), the
     plot is made by `viz_factory.render` (the plot engine the recipe names, `app.shared.engines.PlotEngines`), and the checked draw (`draw_checked`) turns every
     failure of a plot into the one error form that names the plot and the layer. The caller owns the figure and closes it. `warnings_to`: a list that gets
-    the warnings of this draw (`plot_warnings`), for a screen that shows them."""
-    from viz_factory.checked_plot import draw_checked, plot_warnings
+    the warnings of this draw (`plot_warnings`), for a screen that shows them. `lines_to`: a list that gets the sentences to write under the figure.
+    `name_advices_to`: the same for the comparison of the names of labels and colours with the data (`plot_name_advices`), which only the recipe maker's screen asks.
+    `before_draw(plot)`: called once between building the plot and drawing it, for a screen that says what is about to be drawn."""
+    from viz_factory.checked_plot import draw_checked, plot_name_advices, plot_warnings
     plot = viz_factory.render(lf, plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]), plot_id)
+    if before_draw is not None:
+        before_draw(plot)
     figure = draw_checked(plot, plot_id)
+    if lines_to is not None and has_no_row(plot):
+        lines_to.append(no_row_line().text)
     if warnings_to is not None:
         warnings_to.extend(plot_warnings(plot))
+    if name_advices_to is not None:
+        name_advices_to.extend(plot_name_advices(plot))
     return figure
 
 
@@ -642,3 +658,9 @@ def draw_plot_proof(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame)
     finally:
         del figure
         gc.collect()
+
+
+def rows_of(figure):
+    """The number of rows of the table a plot was built from, or None for a figure that has no table (an error figure)."""
+    data = getattr(figure, "data", None)
+    return len(data) if hasattr(data, "columns") else None

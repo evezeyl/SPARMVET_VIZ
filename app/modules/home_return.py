@@ -52,6 +52,7 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
 MODE_OUTPUTS: Tuple[str, ...] = (
     "plot_cell_",
     "plot_group_",
+    "plot_facts_",         # the lines under a plot: that of the other mode must not stand under the figure of this one
 )
 
 

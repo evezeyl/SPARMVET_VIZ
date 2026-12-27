@@ -220,7 +220,7 @@ class WrittenFile:
 
 def write_table_files(graph: RecipeGraph, reader: PlaceReader, folder_of: Callable[[str], str], put: Callable[[str, bytes], None], *,
                       audit_graph: Optional[RecipeGraph] = None, on_error: Optional[Callable[[str, BaseException], None]] = None,
-                      name_of: Callable[[str], str] = str) -> List[WrittenFile]:
+                      name_of: Callable[[str], str] = str, say: Callable[[object], str] = str) -> List[WrittenFile]:
     """Write every table file of the export through `put(path below the bundle folder, bytes)`; return what was written, in the order written.
 
     Original files: every place of `places_with_files(graph)`. Audited files (only when `audit_graph`, the audit copy, is given and `reader` holds the audit side): every place of
@@ -243,8 +243,8 @@ def write_table_files(graph: RecipeGraph, reader: PlaceReader, folder_of: Callab
             if on_error is not None:
                 on_error(f"the {'audited ' if audited else ''}table of {name_of(place.node)}", exc)
             error_member = place_file_member(folder, place, audited=audited, error=True)
-            put(error_member, f"{place.kind} data export failed:\n{exc}".encode("utf-8"))
-            done.append(WrittenFile(place, audited, error_member, error=str(exc)))
+            put(error_member, f"{place.kind} data export failed:\n{say(exc)}".encode("utf-8"))
+            done.append(WrittenFile(place, audited, error_member, error=say(exc)))
 
     for place in places_with_files(graph):
         one(graph, place.node, False)

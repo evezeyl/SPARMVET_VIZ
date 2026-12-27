@@ -5,7 +5,7 @@ that is used is written). Three places show it, and each must say the problem AN
 
 - the plot factory raises one `VisualizationError` built by `plot_failure()`: "Plot 'p', layer 1 (plotnine_geom_point): ... Fix: ...";
 - HOME draws "Render error" + that message (the one error picture) in the plot's place, and the Blueprint preview shows "Render error: " + the same
-  message (both handlers interpolate the exception text; a test below reads them so a change of that line is seen);
+  message (a test below runs HOME's render handler with a refused draw and reads the figure and the alerts panel);
 - a recipe that writes it does not pass the load gate: HOME lists it among the rejected recipes with the checker's problem
   and its tip (`rejected_recipe_text`), and Blueprint's Validate shows the same problems.
 
@@ -17,6 +17,7 @@ from pathlib import Path
 import matplotlib
 import polars as pl
 import pytest
+from shiny import reactive
 
 matplotlib.use("Agg")
 
@@ -73,26 +74,33 @@ def test_a_refused_recipe_default_names_plot_defaults():
     assert text.startswith("Plot 'p', plot_defaults: random_state is None, but a seed is a number from 0 to 4294967295. Fix: write a number")
 
 
-def screen_text(source: Path, marker: str) -> str:
-    """The lines of a screen handler around the text it draws for a render error."""
-    lines = source.read_text().splitlines()
-    i = next(n for n, line in enumerate(lines) if marker in line)
-    return "\n".join(lines[max(0, i - 6): i + 3])
+def test_home_shows_the_whole_message_of_a_render_error(tmp_path, monkeypatch):
+    """The real render handler of HOME (`home_harness.Home`), with a plot library that refuses the draw: the figure in the plot's place and the line of the alerts panel both hold
+    the problem and the fix."""
+    from app.modules import plot_issue_reporter
+    from app.tests.home_harness import Home, ViewWorld
 
+    made = {}
+    real = plot_issue_reporter.make_issue_reporter
 
-def test_home_shows_the_whole_message_of_a_render_error():
-    """HOME draws the exception text itself (`plot_error_line(..., e)`, which is `plot_read_error_text` made readable and starts with `str(e)`),
-    so the problem and the fix reach the user."""
-    home = screen_text(ROOT / "app/handlers/home_theater.py", 'error_figure("Render error", plot_error_line(')
-    assert "plot_error_line(cfg.raw_config, p_id, e)" in home
-    message = str(refusal([{"name": "modif_geom_jitter", "params": {"random_state": None}}]))
-    from app.modules.orchestrator import plot_read_error_text
-    home_text = plot_read_error_text({}, "p", refusal([{"name": "modif_geom_jitter", "params": {"random_state": None}}]))
-    assert home_text == message, "a plot without tier-3 steps: HOME shows the whole message as it is"
-    from app.modules.plot_error_figure import error_figure, readable_error
-    home_picture = " ".join(t.get_text() for t in error_figure("Render error", readable_error(home_text)).texts).replace("\n", " ")      # what HOME draws (the one error picture, the plan of the engine cut)
-    for shown in (home_picture, f"Render error: {message}"):          # what each screen draws
-        assert "Plot 'p', layer 1 (modif_geom_jitter)" in shown and "Fix: write a number: random_state: 0" in shown
+    def keep(session, issues, log):
+        made.update(session=session, log=log)
+        return real(session, issues, log)
+
+    monkeypatch.setattr(plot_issue_reporter, "make_issue_reporter", keep)
+    home = Home(ViewWorld(tmp_path), monkeypatch, subtab="subtab_p_table")
+    error = refusal([{"name": "modif_geom_jitter", "params": {"random_state": None}}])
+    message = str(error)
+    home.factory.render.side_effect = error
+    with reactive.isolate():
+        figure = home.outputs["plot_group_p_table"]()
+    for call in made["session"].on_flushed.call_args_list:      # the alerts are written after the drawing
+        call.args[0]()
+    drawn = " ".join(t.get_text() for t in figure.texts).replace("\n", " ")
+    assert "Plot 'p', layer 1 (modif_geom_jitter)" in drawn and "Fix: write a number: random_state: 0" in drawn, drawn
+    with reactive.isolate():
+        alerts = [e["msg"] for e in made["log"].get() if e["type"] == "error"]
+    assert message in alerts, alerts
 
 
 def test_home_shows_the_refusal_of_an_exact_layer_without_a_seed_as_it_is():

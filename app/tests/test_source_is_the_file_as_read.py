@@ -28,7 +28,7 @@ FILES = {
 
 
 def field(name, kind="String", **extra):
-    return f"      {name}: {json.dumps({'original_name': name, 'type': kind, 'ui_label': name, **extra})}\n"
+    return f"      {name}: {json.dumps({'original_name': name, 'type': kind, **extra})}\n"
 
 
 class SourceWorld(ViewWorld):

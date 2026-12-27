@@ -4,7 +4,7 @@ Run (one process; the first test starts its own app on a staged copy of the demo
     PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_id_warning_browser.py -q
 
 What a person sees, and is proved here:
-- at the opening, above the tabs, a red warning: "ResFinder: 4 entities missing in original table. The recipe says: ..." with the place of the log and the button
+- at the opening, above the tabs, a red warning: "ResFinder: 4 samples missing in original table. The recipe says: ..." with the place of the log and the button
   "I have read this"; the plots and the tables work before any click (nothing is blocked);
 - one click: the warning becomes the quiet line "Id warnings read on <date>.", the click is written in the log of the ids, the plots still work; "Show again"
   opens it, "Hide" closes it; a new page on the same data shows the quiet line at once;
@@ -31,7 +31,7 @@ QUIET = "#id_warning_ui .spv-id-quiet"
 
 
 def tables_missing_entities() -> dict:
-    """{table: how many metadata entities it lacks}, read from the recipe and the raw files with polars, never from the app: the lines the warning must hold ("N entities missing in
+    """{table: how many metadata entities it lacks}, read from the recipe and the raw files with polars, never from the app: the lines the warning must hold ("N samples missing in
     original table") for the shipped demo recipe. A table of `data_schemas` takes part when one of its input fields is the entity id."""
     import polars as pl
     repo = Path(__file__).resolve().parents[2]
@@ -54,6 +54,12 @@ def tables_missing_entities() -> dict:
         if missing:
             found[name] = len(missing)
     return found
+
+
+def meanings(tables) -> dict:
+    """{table: the sentence the recipe maker wrote for its added lines}, read from the recipe, so that a new wording does not break the test."""
+    raw = g.shipped_recipe_raw()
+    return {t: raw["data_schemas"][t]["completion"]["meaning"] for t in tables}
 
 
 def log_entries() -> list:
@@ -95,8 +101,10 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         missing = tables_missing_entities()
         assert {"ResFinder", "PlasmidFinder"} <= set(missing), missing       # the demo has lines added to both tables
         for table, n in missing.items():
-            assert f"{table}: {n} {'entity' if n == 1 else 'entities'} missing in original table. The recipe says: " in text, (table, n, text)
-        assert "no hit, counted as 0" in text, text
+            assert f"{table}: {n} {'sample' if n == 1 else 'samples'} missing in original table. The recipe says: " in text, (table, n, text)
+        said = meanings(missing)
+        for table, meaning in said.items():
+            assert f"{table}: {missing[table]} {'sample' if missing[table] == 1 else 'samples'} missing in original table. The recipe says: {meaning}" in text, (table, text)
         assert len(warning.locator("li").all()) == len(missing), text
         assert "Check the ids before you use these results." in text and session_log_name() in text and "Every export holds it" in text
         expect(page.locator("#id_warning_read")).to_have_text("I have read this")
@@ -121,7 +129,8 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         readme = next(z.read(n).decode() for n in names if n.endswith("README.txt"))
         qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
         for body in (readme, qmd):
-            assert "missing in original table" in body and "no hit, counted as 0" in body and "automatic, no user" in body, body[:300]
+            assert "missing in original table" in body and "automatic, no user" in body, body[:300]
+            assert all(meaning in body for meaning in said.values()), body[:3000]
         assert "## The ids of the tables" in qmd and any(n.endswith("id_log.yaml") for n in names)
 
         # the click
@@ -154,7 +163,7 @@ def test_a_static_app_features_file_shows_the_same_warning_and_the_same_button(p
     with g.running_app(tmp_path, features="pipeline-static") as (url, log):
         open_home(page, url)
         expect(page.locator(WARNING)).to_be_visible(timeout=60_000)
-        assert "ResFinder: 4 entities missing in original table" in page.locator(WARNING).inner_text()
+        assert "ResFinder: 4 samples missing in original table" in page.locator(WARNING).inner_text()
         assert page.locator("#sidebar_filters").count() == 0, "this app features file has no filters: the warning does not depend on it"
         page.locator("#id_warning_read").click()
         expect(page.locator(QUIET)).to_contain_text("Id warnings read on ", timeout=30_000)

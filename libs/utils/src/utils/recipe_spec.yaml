@@ -80,10 +80,10 @@ elements:
       type: {kind: choice, choices_from: source.types, help: "How the file is read"}
   field:
     required: [type]
-    optional: [ui_label, categories, precision, scale, format, time_unit, time_zone, original_name, is_entity_id, null_values, strip]
+    optional: [description, categories, precision, scale, format, time_unit, time_zone, original_name, is_entity_id, null_values, strip]
     keys:
       type: {kind: choice, choices_from: polars_text_types, help: "The Polars type the column is read as"}
-      ui_label: {kind: text, help: "The name of the column shown in the app"}
+      description: {kind: long_text, help: "What the column of the file means, for the reader; it changes no result"}
       categories: {kind: text_list, help: "The levels of an Enum, in their order"}
       precision: {kind: whole_number, help: "The number of digits of a Decimal"}
       scale: {kind: whole_number, help: "The number of digits after the point of a Decimal; required for a Decimal (FD08)"}
@@ -96,7 +96,7 @@ elements:
       strip: {kind: bool, help: "Remove the spaces around each value of this column; it replaces the choice of the table"}
   join:
     required: [ui_label, from, tier1]
-    optional: [why, description, comment, labels, tier2, tier3]
+    optional: [why, description, comment, tier2, tier3]
     keys:
       ui_label: {kind: text, help: "The name of the joined table shown in the app"}
       from: {kind: table_list, choices_from: recipe.tables, help: "The tables this one reads, by id; the first is the base the joins start from"}
@@ -104,7 +104,6 @@ elements:
       why: {kind: text, help: "One line: why this joined table exists; the lineage shows it"}
       description: {kind: long_text, help: "The grain of the joined table (what one row is) and the kind of each join"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
-      labels: {kind: mapping, help: "Display names of columns: column name to the text shown"}
       tier2: {kind: elements, element: named_t2, help: "The named places of tier 2, by id: each reads the tier 1 of this joined table"}
       tier3: {kind: elements, element: named_t3, help: "The named places of tier 3, by id: each reads a named place of tier 2 of this joined table"}
   # A named place of tier 2 (D-1452, D-1515): written inside its table, under `tier2:`; its `from:` names the table it sits in (it reads the tier 1 of that table).
@@ -143,16 +142,18 @@ elements:
   # `from` is required (F01, D-1425); a plot holds no steps (F06, D-1426). `mapping` and `layers` are required too (PS03).
   plot:
     required: [ui_label, from]
-    optional: [plot_engine, description, why, comment, taxonomy, mapping, layers,
+    optional: [plot_engine, description, figure_caption, figure_remarks, why, comment, taxonomy, mapping, layers,
                theme, facet_by, palette, labels, guides, filters]
     # The keys of the entry that belong to the app, not to the plot content: the plot library takes the other keys of the
     # entry as the content of the plot and ignores these (it still refuses a key that is on neither list).
-    entry_keys: [plot_engine, ui_label, description, why, comment, taxonomy, from]
+    entry_keys: [plot_engine, ui_label, description, figure_caption, figure_remarks, why, comment, taxonomy, from]
     keys:
       ui_label: {kind: text, help: "The name of the plot (its tab, the lists and the report)"}
       from: {kind: choice, choices_from: recipe.places, help: "What the plot draws from: a table, a named place of tier 2 or a named place of tier 3"}
       plot_engine: {kind: choice, choices_from: engines.plot_engine, help: "The engine that draws this plot, when it is not the one of the recipe"}
       description: {kind: long_text, help: "What is drawn and what is counted"}
+      figure_caption: {kind: long_text, help: "The caption for a publication. It stands outside the picture, with the figure and in its exports"}
+      figure_remarks: {kind: line_list, help: "Short sentences on how to read the figure, one per line. They stand outside the picture. Only sentences that stay true; numbers are computed on the figure"}
       why: {kind: text, help: "One line: why this plot exists; the lineage shows it"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
       taxonomy: {kind: taxonomy, choices_from: gallery.terms, help: "The Gallery axes of the plot, one term per axis"}
@@ -203,6 +204,9 @@ named_places:
 step_keys:
   action: {kind: choice, choices_from: place.actions, help: "The action of the step; only the actions the check accepts at this place are offered"}
   comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+  ui_label: {kind: text, help: "A heading for this step and the steps below it, up to the next heading; the reader sees it; it changes no result"}
+  description: {kind: long_text, help: "One or two sentences under the heading, for the reader (needs a heading); it changes no result"}
+  column_descriptions: {kind: mapping, help: "For columns this step makes or changes: {column: what it means}, for the reader; it changes no result"}
 
 # The kinds of a key in the `keys:` blocks: what a form shows for it. The value of a key is judged by the checker, not by the kind.
 key_kinds:
@@ -212,6 +216,7 @@ key_kinds:
   whole_number: "a whole number"
   choice: "one value of the named source `choices_from`"
   text_list: "a list of texts (may be empty)"
+  line_list: "a list of sentences, one per line (may be empty)"
   mapping: "a mapping of a name to a value"
   element: "a nested element of this file (`element`)"
   elements: "a mapping of ids, each an element of this file (`element`)"
@@ -269,7 +274,7 @@ renamed:
     wrangling: "put wrangling inside a schema of data_schemas"
     input_fields: "put input_fields inside a schema of data_schemas"
     output_fields: "removed: end the step list of a schema or join with a polars_select step"
-    final_contract: "removed: end the step list of the join with a polars_select step and write display names in labels"
+    final_contract: "removed: end the step list of the join with a polars_select step"
     name: "info.ui_label"
     pipeline_id: "id"
     description: "info.description"
@@ -291,15 +296,17 @@ renamed:
     sub_category: "removed"
     comments: "comment"
   field:
-    label: "ui_label"
+    label: "removed; a field has no display name: rename the field key (the file header goes in `original_name`), or write `description`"
+    ui_label: "removed; a field has no display name: rename the field key (the file header goes in `original_name`), or write `description`"
     is_primary_key: "is_entity_id"
     is_entity_key: "is_entity_id"
     source_name: "original_name"
   join:
     label: "ui_label"
     info: "description"
-    output_fields: "end steps.tier1 with a polars_select step; display names go in labels"
-    final_contract: "end steps.tier1 with a polars_select step; display names go in labels"
+    labels: "removed; give the column its short name in the step that makes it"
+    output_fields: "end steps.tier1 with a polars_select step"
+    final_contract: "end steps.tier1 with a polars_select step"
     recipe: "steps"
   group:
     label: "renamed ui_label (the short name of the tab, of the lists and of the report)"

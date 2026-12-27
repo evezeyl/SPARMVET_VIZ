@@ -9,7 +9,7 @@ info:
   category: AMR Research
   description: Hyper-modular data analysis recipe structure with dedicated subdirectories and
     annotated assembly steps.
-  version: '1.20'
+  version: '1.21'
 
 # What is counted, in the words of the app, and the table that lists each one once.
 entity: {noun: sample, plural: samples, population: metadata_schema}
@@ -272,9 +272,9 @@ joins:
           columns: [predicted_phenotype]
           value: gene reported, no phenotype given
         - action: polars_with_columns
-          comment: "A gene whose drugs are not in the drug table is said so (words PROVISIONAL)."
+          comment: "A gene whose drugs are not in the drug table is said so (words PROVISIONAL). A gene with no predicted drug gets nothing added."
           named_exprs:
-            predicted_phenotype: pl.when(pl.col('gene_kind') == 'not in the drug table').then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
+            predicted_phenotype: pl.when((pl.col('gene_kind') == 'not in the drug table') & (pl.col('predicted_phenotype') != 'gene reported, no phenotype given')).then(pl.col('predicted_phenotype') + pl.lit(' (not in the drug table)')).otherwise(pl.col('predicted_phenotype'))
         - action: step_complete
           comment: "One line for every sample and every gene: a sample without the gene gets a new line, so that its cell is drawn. Every column stays."
           columns: [sample_id, gene]
@@ -365,14 +365,12 @@ joins:
           comment: "Keeps the order of the rows as the order of the colours."
           columns: [gene_finding]
           dtype: Categorical
-    labels: {"gene_kind": "Gene kind (antimicrobial or biocide)"}
 
   ResFinder_with_metadata:
     ui_label: "ResFinder with metadata"
     description: "One row per resistance gene hit in a sample (the best hit per sample and gene), with the sample's source, year and country. It starts from the list of samples (the MLST table, one line per sample), and the hits are added by a left join: every sample stays, and a sample with no reported result (none within the limits, none in the file, or none left after your steps) keeps one line with the status 'sample line'. Each hit has the antimicrobial category of its drug (left join with the reference table AMR_phenotype_reference), and the table one row per sample (T2) has for each sample the number of its distinct antimicrobial categories (categories_per_sample) and the flag predicted_mdr (predicted multidrug resistance, from genes): Yes when the sample has at least 3 categories (rule adapted from Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; no susceptibility test was done). A biocide is never counted. A value unknown[...] is a non-detection and is never counted; the hits with no category are told in category_note and counted in hits_without_category. A gene predicts resistance, it does not prove it."
     from: [MLST, ResFinder, metadata_schema, AMR_phenotype_reference]
     tier1: !include '1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml'
-    labels: {"countable": "Categories of the hit that can be counted (biocides left out)"}
     tier2:
       one_row_per_sample: !include '1_test_data_ST22_dummy/wrangling/one_row_per_sample.yaml'
     tier3:
@@ -576,7 +574,6 @@ joins:
           maintain_order: true
         - action: polars_select
           exprs: ["sample_id", "Selected_Virulence_Genes", "genes_in_block", "virulence_gene_count"]
-    labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "VF_protein": "Protein (VirulenceFinder)"}
 
   Virulence_by_ST:
     ui_label: "Samples, their sequence type and virulence genes"
@@ -606,10 +603,10 @@ joins:
           named_exprs:
             tile_count_label: pl.col('tile_count_label').fill_null('')
         - action: polars_with_columns
+          column_descriptions: {gene_axis_text: "Gene (as written on the axis)"}
           comment: "The text of the gene axis: the name of the column with no listed gene is written on three lines, so that it leaves room for the rows. The gene column keeps the name on one line. The name holds the length of the gene list: change it together with the step that writes it."
           named_exprs:
             gene_axis_text: pl.col('Selected_Virulence_Genes').str.replace('None of the 11 preselected genes', 'None of the 11\npreselected\ngenes', literal=True)
-    labels: {"gene_axis_text": "Gene (as written on the axis)", "sequence_type": "MLST Sequence Type", "Selected_Virulence_Genes": "Gene (VirulenceFinder)", "sequence_type_label": "Sequence type (n = samples)", "samples_in_sequence_type": "Samples of the sequence type", "samples_with_gene": "Samples with the gene", "share_of_samples_pct": "% of the samples of the ST", "tile_count_label": "Samples with the gene", "after_the_genes": "Column right of the genes (1 = no preselected gene reported)"}
 
   ResFinder_by_ST:
     ui_label: "Samples, their sequence type and ResFinder genes"
@@ -626,7 +623,6 @@ joins:
     description: "Production-grade Sample-to-Gene Mapping (Abromics Pilot). Only the genes of the APEC/STEC list; a sample with none of them stays, with an empty gene name."
     from: [MLST, metadata_schema, VirulenceFinder, APEC_STEC_virulence_genes]
     tier1: !include '1_test_data_ST22_dummy/wrangling/AR1_MLST_Serotype_Virulence.yaml'
-    labels: {"sample_id": "Sample ID", "source": "Biological Source", "year": "Collection Year", "country": "Origin Country", "sequence_type": "MLST Sequence Type", "serotype": "Serotype", "selected_virulence_genes": "Gene (VirulenceFinder)", "vf_protein": "Protein (VirulenceFinder)"}
 
   # QA canaries: one collection per failure mode, expected numbers are in `wrangling/QA_*.yaml` and `plots/qa_*.yaml`
   QA_AMR_per_sample:

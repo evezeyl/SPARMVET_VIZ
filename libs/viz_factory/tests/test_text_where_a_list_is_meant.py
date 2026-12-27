@@ -106,7 +106,7 @@ def test_the_same_check_stops_a_text_in_a_batched_or_scale_of_another_kind():
 
 @pytest.mark.parametrize("layers, mapping", [
     (with_layer("plotnine_scale_x_discrete", limits=["c", "b", "a"]), None),
-    ([{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_x_discrete", "params": {"limits": ["a"]}}], {"x": "g", "y": "v"}),    # a list with one item
+    ([{"name": "plotnine_geom_point"}, {"name": "plotnine_scale_x_discrete", "params": {"breaks": ["a"]}}], {"x": "g", "y": "v"}),    # a list with one item
     (with_layer("plotnine_scale_x_discrete", limits=None), None),                       # null
     (with_layer("plotnine_scale_x_discrete", breaks=True), None),                       # yes or no
     (with_layer("plotnine_scale_x_discrete", labels={"a": "A"}), None),                 # a mapping

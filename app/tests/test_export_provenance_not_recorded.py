@@ -136,7 +136,7 @@ def test_the_bundle_and_the_screen_say_what_is_missing(tmp_path, monkeypatch):
     member = {n.rsplit("/", 1)[-1]: bundle.read(n).decode() for n in bundle.namelist() if n.rsplit("/", 1)[-1] in ("README.txt", "report.qmd", "effective_run.yaml")}
     assert len(member) == 3, bundle.namelist()
     for name in ("README.txt", "report.qmd"):
-        assert NOT_RECORDED_HEADING in member[name] and "the release version (git describe): FileNotFoundError" in member[name], name
+        assert NOT_RECORDED_HEADING in member[name] and "the release version (git describe): it could not be read" in member[name] and "FileNotFoundError" not in member[name], name
     record = yaml.safe_load(member["effective_run.yaml"])
     assert record["not_recorded"] == [{"detail": "the release version (git describe)", "why": "FileNotFoundError"}]
     assert any("the release version (git describe)" in m for m in _texts(notes, "warning")), notes
@@ -223,7 +223,7 @@ def test_an_app_folder_that_is_not_a_git_checkout_takes_no_name_from_a_repositor
     monkeypatch.setattr(app_versions, "_ROOT", outer / "app")
     monkeypatch.chdir(outer)
     prov = _prov()
-    assert prov["release_version"] == NOT_RECORDED and "the release version (git describe)" in _details(prov)
+    assert prov["release_version"] == app_versions.NO_GIT_HISTORY == prov["git_commit"]
 
 
 def test_a_copy_of_the_app_inside_another_repository_never_takes_its_commit(tmp_path, monkeypatch):
@@ -237,5 +237,5 @@ def test_a_copy_of_the_app_inside_another_repository_never_takes_its_commit(tmp_
         prov = _prov()
     finally:
         app_versions.git_commit.cache_clear()
-    assert prov["git_commit"] == app_versions.UNKNOWN
-    assert "the git commit of the app" in _details(prov)
+    assert prov["git_commit"] == prov["release_version"] == app_versions.NO_GIT_HISTORY
+    assert not [d for d in _details(prov) if "commit" in d or "release" in d]

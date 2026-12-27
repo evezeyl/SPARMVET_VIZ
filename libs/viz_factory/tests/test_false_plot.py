@@ -201,7 +201,7 @@ SPREAD = {"v": [1.0, 1, 1, 2, 2, 3, 8, 9]}
     (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_x_continuous", limits=[1, 9]), "the limits written for x (1 to 9) leave out 2 of 5 bars (from 0.5 to 9.5)"),
     (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_x_continuous", limits=[0, 5]), "the limits written for x (0 to 5) leave out 2 of 8 rows (from 8 to 9)"),
     (SPREAD, {"x": "v"}, layer("geom_histogram", binwidth=1), layer("scale_y_continuous", limits=[0, 2]), "leave out 1 of 5 bars (at 3)"),
-    (values(2, 5, 12), BY_G, BARS, layer("scale_x_discrete", limits=["s0", "s1"]), "the limits written for x ('s0', 's1') leave out 1 of 3 rows ('s2')"),
+    (values(2, 5, 12), BY_G, BARS, layer("scale_x_discrete", limits=["s0", "s1"]), "the limits written for x ('s0', 's1') leave out 1 of 3 rows of 'g' ('s2')"),
     (values(20, 50, 120), BY_G, BARS, layer("scale_y_continuous", trans="log10", limits=[1, 100]), "the limits written for y (1 to 100) leave out 1 of 3 rows (at 120)"),
 ])
 def test_a_bar_that_the_limits_leave_out_is_refused_and_the_scale_is_named(table, mapping, bars, limits, words):
@@ -272,7 +272,7 @@ def test_the_limits_are_found_wherever_they_are_written(limits, where):
 
 def test_a_category_that_the_limits_leave_out_is_told_as_a_category():
     text = refusal(make(SAMPLES, G_V, layer("geom_boxplot"), layer("scale_x_discrete", limits=["b"])))
-    assert "the limits written for x ('b') leave out 8 of 16 rows of 'g' ('a'), and the boxplot would be calculated without them. Fix: name every category" in text
+    assert "the limits written for x ('b') leave out 8 of 16 rows of 'g' ('a'): plotnine would draw them at the place of another value" in text and "Fix: name every category" in text
     assert "zoom" not in text
     draw(make(SAMPLES, G_V, layer("geom_boxplot"), layer("scale_x_discrete", limits=["b", "a"])))
 
@@ -323,7 +323,7 @@ def y_to(top, low=0):
     (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3.5])], "the limits written for x (1 to 3.5) cut 1 of 3 tiles (at 0.5)"),
     (X_Y, [layer("geom_tile"), layer("lims", x=[1, 3])], "the limits written for x (1 to 3) cut 2 of 3 tiles (from 0.5 to 3.5)"),        # both ends of the axis count
     (ENDS, [layer("geom_errorbar"), y_to(12, 2)], "leave out 2 of 3 rows ('lo' at 1, 'hi' at 13)"),
-    ({"y": "g", "xmin": "lo", "xmax": "hi"}, [layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a", "b"])], "('a', 'b') leave out 1 of 3 rows ('g' without 'c')"),
+    ({"y": "g", "xmin": "lo", "xmax": "hi"}, [layer("geom_errorbarh"), layer("scale_y_discrete", limits=["a", "b"])], "('a', 'b') leave out 1 of 3 rows of 'g' ('c')"),
     (X_Y, [layer("geom_point"), layer("annotate", geom="rect", xmin=1, xmax=2, ymin=0, ymax=50), y_to(20)], "leave out 1 of 1 row ('ymax' at 50)"),
     ({"x": "x", "y": "y", "fill": "k"}, [layer("geom_area", position="stack"), layer("geom_area", position="stack"), y_to(12)], None),       # the pieces lie beside one another
 ])

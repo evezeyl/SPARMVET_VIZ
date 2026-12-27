@@ -796,9 +796,9 @@ def test_add_for_each_taken_by_follows_the_status_rule_and_counts(tmp_path):
 def test_add_uses_todays_date_when_none_is_given(tmp_path):
     p = _copy_of_real_ledger(tmp_path)
     args = [a for a in ADD_ARGS if a not in ("--date", "2026-12-19")]
+    before = today_now()
     assert dl.main(["--ledger", str(p)] + args) == 0
-    import datetime
-    assert list(dl.read_ledger(p).values())[-1]["date"] == datetime.date.today().isoformat()
+    assert list(dl.read_ledger(p).values())[-1]["date"] in (before, today_now())      # both: the line may be written on either side of midnight
 
 
 @pytest.mark.parametrize("extra", [
@@ -1166,13 +1166,15 @@ def test_the_walk_accepts_a_line_that_moves_to_the_retired_list_and_refuses_one_
 
 # --- the stricter `remove` and the check of the whole retired list (the review of 2026-12-20) ---------------------
 
-TODAY = dl.datetime.date.today().isoformat()
+def today_now() -> str:
+    """The date now. Read when it is used, never once at import: a run that passes midnight would else judge a record written after it as dated in the future."""
+    return dl.datetime.date.today().isoformat()
 
 
 def check_retired_chains(path):
     """Every retired replacer ends, through its chain, at a ledger line DECIDED by EVE; no date is unreal or in the future;
     a `done` record that a ledger line cites names that line in its note."""
-    problems = dl.retired_problems(dl.read_ledger(path), _retired_of(path), TODAY)
+    problems = dl.retired_problems(dl.read_ledger(path), _retired_of(path), today_now())
     assert not problems, "; ".join(problems)
 
 
@@ -1216,8 +1218,8 @@ def test_remove_refuses_a_cycle(tmp_path, capsys):
                                     "D-0002", "--replaced-by", "D-0001", capsys=capsys)
     assert code == 2 and "D-0002" in err and _nothing_written(p, before)
     entries, retired = dl.read_ledger(p), _retired_of(p)
-    retired["D-0004"] = {"number": "D-0004", "replaced_by": "D-0005", "replacers": ["D-0005"], "date": TODAY, "note": ""}
-    retired["D-0005"] = {"number": "D-0005", "replaced_by": "D-0004", "replacers": ["D-0004"], "date": TODAY, "note": ""}
+    retired["D-0004"] = {"number": "D-0004", "replaced_by": "D-0005", "replacers": ["D-0005"], "date": today_now(), "note": ""}
+    retired["D-0005"] = {"number": "D-0005", "replaced_by": "D-0004", "replacers": ["D-0004"], "date": today_now(), "note": ""}
     assert any("a cycle" in x for x in dl.retired_problems(entries, retired))
 
 
@@ -1288,7 +1290,7 @@ def test_remove_refuses_a_date_that_is_not_real_or_lies_in_the_future(tmp_path, 
 def test_a_real_date_in_the_past_and_today_are_accepted(tmp_path):
     p = _small(tmp_path, [line("D-0001"), line("D-0002"), line("D-0003")], [])
     assert dl.main(["--ledger", str(p), "remove", "D-0001", "--replaced-by", "D-0003", "--date", "2026-02-28"]) == 0
-    assert dl.main(["--ledger", str(p), "remove", "D-0002", "--replaced-by", "D-0003", "--date", TODAY]) == 0
+    assert dl.main(["--ledger", str(p), "remove", "D-0002", "--replaced-by", "D-0003", "--date", today_now()]) == 0
 
 
 def test_the_state_check_names_a_future_date_in_the_retired_list(tmp_path):

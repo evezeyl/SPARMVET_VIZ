@@ -81,7 +81,7 @@ def test_the_plan_is_made_again_when_a_file_of_the_recipe_changes_and_shows_the_
     home = Home(world, monkeypatch)
     first = plans_of(home)()
     assert first.get("T1:T", 0).names == ("sample_id", "group", "score", "T_not_in_original_data")
-    edit_recipe(world, "      group: {original_name: group, type: String, ui_label: Group}\n", "      group: {original_name: group, type: String, ui_label: Group}\n      site: {original_name: group, type: String, ui_label: Site}\n")
+    edit_recipe(world, "      group: {original_name: group, type: String}\n", "      group: {original_name: group, type: String}\n      site: {original_name: group, type: String}\n")
     second = plans_of(home)()
     assert second is not first and calls == ["tiny", "tiny"], "another recipe, another composition"
     assert "site" in second.get("T1:T", 0).names and "site" not in first.get("T1:T", 0).names, "the new plan is the plan of the recipe as it is now, not the old one"

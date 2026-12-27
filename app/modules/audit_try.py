@@ -23,7 +23,7 @@ Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/t
 
 # @deps
 # provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:no_row_removed_warnings, constant:NO_ROW_REMOVED, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL, constant:PLACE_WARNING
-# consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/audit_trial.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
+# consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/steps_effect.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/modules/step_bar.py, app/tests/test_audit_try.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
 # @end_deps
@@ -199,7 +199,7 @@ def world_of(mode: str, recipe: str, keys: Sequence[str], rows: Iterable[dict], 
 
 @dataclass(frozen=True)
 class TrialRecord:
-    """A trial that exists: the world it was made for, the places the step was tried at, the nodes tried, the engine's answer (`audit_trial.TrialResult`) and the condition in words. HOME keeps one
+    """A trial that exists: the world it was made for, the places the step was tried at, the nodes tried, the engine's answer (`steps_effect.TrialResult`) and the condition in words. HOME keeps one
     (or none) in a reactive value; nothing of it is stored in the session, the export or the audit folder."""
     world: TrialWorld
     places: Tuple[str, ...]
@@ -224,6 +224,10 @@ def condition_lines(rows: Iterable[dict]) -> Tuple[str, ...]:
 
 
 _END = "The trial ended: it was not applied, not saved and not exported."
+# "Start a new session" while a step is being tried (item 679): the view moves to another session, so the step is tried again there. PROVISIONAL words.
+NEW_SESSION_STARTED = "A new session is being started. The step being tried was not added."
+NOT_TRIED_AGAIN = "The step you were trying cannot be tried here, and it was not added."
+TRIED_IN_NEW_SESSION = "A new session was started. The step being tried was not added: it is tried again here, with what you typed."
 
 
 def end_cause(then: TrialWorld, now: TrialWorld) -> Optional[str]:

@@ -71,7 +71,7 @@ def _fresh_cache():
 
 
 def field(label="Group"):
-    return {"original_name": "group", "type": "Categorical", "ui_label": label}
+    return {"original_name": "group", "type": "Categorical"}
 
 
 def place(table, steps=()):
@@ -83,7 +83,7 @@ def schema(table, *, steps=(), places=None):
     """A table of the shared recipe: it declares no entity id, so it takes part in no completion of the ids (that coupling of the keys is tested in test_id_completion_in_the_app.py).
     `places` is {named T2 id: its steps}."""
     body = {"ui_label": table, "source": {"type": "local_tsv"}, "null_values": [], "strip": False,
-            "input_fields": {"sample_id": {"original_name": "sample_id", "type": "Categorical", "ui_label": "Sample"},
+            "input_fields": {"sample_id": {"original_name": "sample_id", "type": "Categorical"},
                              "group": field()},
             "tier1": {"steps": list(steps)}}
     if places:
@@ -359,13 +359,13 @@ def test_the_definition_of_a_table_leaves_out_its_named_places_and_the_engine_wr
     assert body["tier2"]["a2"]["steps"] == [FILTER_B] and body["tier1"]["data_engine"] == "python-polars", "the recipe itself is not changed"
 
 
-def test_labels_of_a_table_are_in_the_key_today_the_owners_open_point():
-    """Kept on purpose (the owner has not decided): a change of a label rebuilds the table. To take labels out, change
-    `table_definition_for_key` and this test together."""
+def test_the_explanation_of_a_column_moves_no_key_and_the_description_of_a_join_is_still_in_the_key():
+    """A column explanation calculates nothing (items 646, 649). The description of a join stays IN: the owner's open point; to take it
+    out, change `table_definition_for_key` and this test together."""
     before = recipe()
     after = copy.deepcopy(before)
-    after["data_schemas"]["A"]["input_fields"]["group"]["ui_label"] = "Another label"
-    assert moved(t1_keys(before), t1_keys(after)) == {"A", "J"}
+    after["data_schemas"]["A"]["input_fields"]["group"]["description"] = "Another explanation"
+    assert moved(t1_keys(before), t1_keys(after)) == set()
     joined = copy.deepcopy(before)
     joined["joins"]["J"]["description"] = "a new description of the join"
     assert moved(t1_keys(before), t1_keys(joined)) == {"J"}
@@ -472,7 +472,8 @@ def check_place_keys_move_with(raw: dict, mutated: dict, files: dict, leaf: tupl
     owner, own_key = leaf[1], leaf[2]
     changed = moved(all_place_keys(raw, files), all_place_keys(mutated, files))
     readers = readers_of_place(raw, owner)
-    if own_key in ("ui_label", "why", "description", "comment"):
+    step_words = own_key == "steps" and len(leaf) > 4 and leaf[4] in STEP_WORD_KEYS
+    if own_key in ("ui_label", "why", "description", "comment") or step_words:
         assert changed == set(), f"{owner}: the words {leaf} of a place moved {sorted(changed)}"
     elif own_key in ("steps", "data_engine"):
         assert changed == readers, f"{owner}: changing {leaf} moved {sorted(changed)}, expected {sorted(readers)}"
@@ -489,6 +490,16 @@ def upstream_names(raw: dict) -> dict:
 # What the completion of the ids reads of a table that takes part (`utils.id_completion.plan_material`): a change there moves the key of every table that reads ANY table
 # that takes part, not only of the tables built from this one (the union of the ids is made from all of them).
 COMPLETION_KEYS = ("null_values", "strip", "source", "completion")
+
+
+STEP_WORD_KEYS = ("ui_label", "description", "column_descriptions")
+
+
+def is_words(leaf: tuple) -> bool:
+    """True for a value a reader reads and no step calculates with: the explanation of a field, the heading, sentence and column explanations of a tier-1 step."""
+    if len(leaf) == 3 and leaf[0] == "input_fields":
+        return leaf[2] == "description"
+    return len(leaf) > 3 and leaf[:2] == ("tier1", "steps") and leaf[3] in STEP_WORD_KEYS
 
 
 def decides_the_ids(raw: dict, table: str, leaf: tuple) -> bool:
@@ -531,7 +542,9 @@ def test_a_changed_input_changes_the_key_of_every_table_that_depends_on_it_and_n
             full = (section, table) + leaf if section else ("metadata_schema",) + leaf
             mutated = with_leaf_changed(raw, full)
             after = t1_keys(mutated, files)
-            if leaf and leaf[0] in NAMED_TIERS and graph_draws(mutated):
+            if is_words(leaf):
+                assert moved(base, after) == set(), f"{table}: {leaf} is words for the reader and moves no key (item 649)"
+            elif leaf and leaf[0] in NAMED_TIERS and graph_draws(mutated):
                 assert moved(base, after) == set(), f"{table}: a value {leaf} of a named place moved a tier-1 key"
                 if len(leaf) > 2:
                     check_place_keys_move_with(raw, mutated, files, leaf)
@@ -623,8 +636,8 @@ class Staged:
         # the tables share `sample_id` (the key) and `group` (declared once per side): a shared non-key column is refused (J08),
         # so the second ingredient publishes only its key and one new column.
         raw["data_schemas"]["B"]["input_fields"] = {
-            "sample_id": {"original_name": "sample_id", "type": "Categorical", "ui_label": "Sample"},
-            "group": {"original_name": "group", "type": "Categorical", "ui_label": "Group B"}}
+            "sample_id": {"original_name": "sample_id", "type": "Categorical"},
+            "group": {"original_name": "group", "type": "Categorical"}}
         raw["data_schemas"]["B"]["tier1"]["steps"] = [{"action": "polars_rename", "mapping": {"group": "group_b"}}]
         raw["joins"]["J"]["tier1"]["steps"] = [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left",
                                                  "maintain_order": "left_right"}]

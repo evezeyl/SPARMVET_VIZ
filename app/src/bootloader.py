@@ -302,7 +302,7 @@ class Bootloader:
         # 5b. Tried audit steps (the review of a step before it is applied): the trial folders are scratch, never read after a restart; a process killed in the middle leaves them here.
         # Scratch only: whatever goes wrong here (an unreadable folder, a link, an import) must never stop the start.
         try:
-            from app.modules.audit_trial import TRIAL_FOLDER, clean_trials
+            from app.modules.steps_effect import TRIAL_FOLDER, clean_trials
             for removed in clean_trials(self.get_app_folder("audit_trial")):
                 print(f"[Bootloader] Removed the leftover trial folder of an audit step that was tried: {TRIAL_FOLDER}/{removed}")
         except Exception as error:

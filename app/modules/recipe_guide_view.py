@@ -11,7 +11,7 @@ Every sentence here is PROVISIONAL. No Shiny.
 
 # @deps
 # provides: class:RecipeShown, function:recipe_shown, function:without_machine_paths, constant:AUDIT_TEXT_NOTE, function:guide_view, function:guide_failed, function:readme_lines, function:report_guide_lines, function:page_view, function:status_line, constant:NO_GUIDE_PANEL, constant:READ_GUIDE_LINK, constant:RECIPE_NOT_OPEN
-# consumes: app/modules/recipe_copy.py (guide_for, fresh_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name), app/shared/guide_page.py (GuideView, read_page: the page shared with BLUEPRINT; NO_GUIDE, WHY_A_GUIDE)
+# consumes: app/modules/recipe_copy.py (guide_for, import_template, template_file), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), libs/utils/src/utils/recipe_guide.py (guide_name), app/shared/guide_page.py (GuideView, read_page: the page shared with BLUEPRINT; NO_GUIDE, WHY_A_GUIDE)
 # consumed_by: app/handlers/recipe_guide_handlers.py, app/handlers/export_handlers.py, app/tests/test_recipe_guide_view.py, app/tests/test_recipe_guide_export.py, app/tests/test_recipe_text_page.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/design/export_specification.md
 # @end_deps
@@ -36,9 +36,9 @@ def guide_view(orchestrator, recipe_id: str, run, raw: Any) -> GuideView:
 
 
 def guide_failed(recipe_id: str, error: BaseException) -> GuideView:
-    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence with the kind of error. The export writes no guide and says this (PROVISIONAL words)."""
+    """The page for a guide whose reading failed with an error nobody foresaw (not the machine's): no text, one plain sentence; the log has the error. The export writes no guide and says this (PROVISIONAL words)."""
     return GuideView(recipe_id, recipe_guide.guide_name(recipe_id),
-                     notices=(f"The guide of the recipe could not be read for this export ({type(error).__name__}), so the bundle holds no guide. The rest of the export is complete.",))
+                     notices=(f"The guide of the recipe could not be read for this export (a fault inside the app), so the bundle holds no guide. The rest of the export is complete.",))
 
 
 def readme_lines(view: GuideView) -> list[str]:
@@ -66,17 +66,19 @@ NO_GUIDE_PANEL = "This recipe has no guide. Ask whoever wrote it before you rely
 READ_GUIDE_LINK = "Read the recipe guide"
 HELD_TEXT_NOTE = "Read only. This is the recipe this session runs: its own copy, taken on {day}. An edit of the recipe file after that day is not in it."
 READ_TEXT_NOTE = "Read only. This is the recipe as the app read it for this view."
-FLAT_TEXT_NOTE = "The files the recipe includes are written in their places, and the comment lines of the files are not kept."
+FLAT_TEXT_NOTE = "The files the recipe includes are written in their places, with their comment lines, shown in another colour and in italics."
+NO_COMMENTS_NOTE = "The files the recipe includes are written in their places. The comment lines of the files are not in this text: {why}."
+OLD_COPY_NOTE = "The files the recipe includes are written in their places. This session's copy holds no comment lines: it was made before the app kept them."
 AUDIT_TEXT_NOTE = "The steps you add in Audit mode are not in this text. They are listed in the Pipeline Audit panel, and an export writes them in the file audit_steps.yaml."
 HIDDEN_FOLDER = "(a folder of this computer)"
-HIDDEN_NOTE = f"A folder of this computer that was written in the text is shown as {HIDDEN_FOLDER}."
+HIDDEN_NOTE = f"A folder of this computer that was written in the text is shown as {HIDDEN_FOLDER}. The recipe file itself, and an export of it, holds the text as it was written."
 
 
 def _copy_in_use(orchestrator, recipe_id: str):
     """(run, copy) of the recipe chosen in HOME. Before a session exists (the question about the example data stands, W4b) it is the template, read and nothing opened (run None), so
     that the user can read about the recipe first; after that it is the copy the view runs."""
     run = None if orchestrator.example_offer(recipe_id) else orchestrator.recipe_run(recipe_id)
-    copy = recipe_copy.FlatCopy(run.recipe_id, run.text) if run is not None else recipe_copy.fresh_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id)
+    copy = recipe_copy.FlatCopy(run.recipe_id, run.text) if run is not None else recipe_copy.import_template(recipe_copy.template_file(orchestrator, recipe_id), recipe_id)
     return run, copy
 
 
@@ -148,7 +150,11 @@ def recipe_shown(orchestrator, recipe_id: str) -> RecipeShown:
         told = [HELD_TEXT_NOTE.format(day=run.taken_at[:10] or "an unknown day")]
     else:
         told = [READ_TEXT_NOTE]
-    told.append(FLAT_TEXT_NOTE)
+    if run is not None and "comments" not in run.record:      # a session made before item 667
+        told.append(OLD_COPY_NOTE)
+    else:
+        problem = run.comments_problem if run is not None else copy.comments_problem
+        told.append(NO_COMMENTS_NOTE.format(why=problem) if problem else FLAT_TEXT_NOTE)
     text = without_machine_paths(copy.text)
     if text != copy.text:
         told.append(HIDDEN_NOTE)

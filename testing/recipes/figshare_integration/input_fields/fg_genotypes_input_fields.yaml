@@ -1,32 +1,25 @@
 host_animal_common:
   original_name: host_animal_common
   type: String
-  ui_label: Host Animal Common
 sample_id:
   original_name: sample_id
   type: String
-  ui_label: Sample Id
   is_entity_id: true
 gene:
   original_name: gene
   type: String
-  ui_label: Gene
 gene_type:
   original_name: gene_type
   type: String
-  ui_label: Gene Type
 gene_identifier:
   original_name: gene_identifier
   type: String
   null_values: ["NA"]
-  ui_label: Gene Identifier
 gene_name_family:
   original_name: gene_name_family
   type: String
   null_values: ["NA"]
-  ui_label: Gene Name Family
 resistance_class:
   original_name: resistance_class
   type: String
   null_values: ["NA"]
-  ui_label: Resistance Class

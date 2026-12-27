@@ -47,6 +47,7 @@ from utils.plot_settings import setting_advices
 from utils.scale_labels import label_list_refusal
 from utils.axis_zoom import zoom_refusals
 from utils.component_names import is_family, old_name_sentence, plotnine_name_of, scale_aesthetic
+from utils.plot_looks import unshown_looks
 from utils.list_params import text_for_list
 from utils.random_layers import SEED_WORDS, is_random_layer, is_seed_value, position_of, unseeded_exact
 from utils.weight_use import ignored_weights, statistic_of
@@ -60,6 +61,8 @@ from utils import audit_place_id, id_completion, join_keys, key_drop, portable_n
 from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
 from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
+from utils.recipe_uses import RecipeUses
+from utils.step_texts import COLUMN_TEXTS, FIELD_TEXT, STEP_WORD_KEYS, TEXT_KEYS
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
@@ -418,6 +421,7 @@ class _Check:
         self.groups(raw)
         self.id_names(raw)
         self.plot_defaults(raw)
+        self.column_text_advice(raw)
         # the advice about a zoom says nothing next to its refusal
         self.result.problems = [p for p in self.result.problems if not (p.code == "PS07" and p.path in self.refused_zooms)]
         if self.profile == "gallery":
@@ -521,10 +525,10 @@ class _Check:
         elif value in (self.raw.get("id"), self.file_stem):
             self.add("I04", "info.audit_of", "a recipe cannot be the audit recipe of itself: info.audit_of is this recipe's own id", "remove it, or write the id of the original recipe")
 
-    def cut_description(self, path: str, text: Any) -> None:
+    def cut_description(self, path: str, text: Any, noun: str = "description") -> None:
         """Advice D01: a description with an open bracket is probably cut where an unquoted ' #' started a YAML comment."""
         if isinstance(text, str) and text.count("(") > text.count(")"):
-            self.add("D01", path, "The description seems cut. An unquoted ' #' starts a comment in YAML, so the text after it is lost.",
+            self.add("D01", path, f"The {noun} seems cut. An unquoted ' #' starts a comment in YAML, so the text after it is lost.",
                      "Suggestion: put the text in quotes.", "A")
 
     def entity(self, raw: dict) -> None:
@@ -739,7 +743,7 @@ class _Check:
                 continue
             code = "FD03" if key in ("is_primary_key", "is_entity_key") else "FD04" if key == "source_name" else "FD01"
             if key in renamed:
-                self.add(code, f"{path}.{key}", f"{key} was renamed", renamed[key])
+                self.add(code, f"{path}.{key}", f"{key} was {'removed' if renamed[key].startswith('removed') else 'renamed'}", renamed[key])
             else:
                 close = difflib.get_close_matches(str(key), list(known), n=1, cutoff=0.6)
                 self.add(code, f"{path}.{key}", f"{key} is not a field property", f"write {close[0]}" if close else "remove it")
@@ -765,6 +769,10 @@ class _Check:
                 self.add("FD05", f"{path}.categories", "an Enum needs its levels, in order", "write categories: [low, high]")
         if "is_entity_id" in definition and not isinstance(definition["is_entity_id"], bool):
             self.add("FD05", f"{path}.is_entity_id", "is_entity_id is true or false", "write true or false")
+        if FIELD_TEXT in definition and (not isinstance(definition[FIELD_TEXT], str) or not definition[FIELD_TEXT].strip()):
+            self.add("FD09", f"{path}.{FIELD_TEXT}", f"{FIELD_TEXT} is a text that is not empty", f"write what the column means, or remove {FIELD_TEXT}")
+        else:
+            self.cut_description(f"{path}.{FIELD_TEXT}", definition.get(FIELD_TEXT))
         self.missing_values(definition, path, required=False)
 
     def date_format(self, definition: dict, type_name: str, path: str) -> None:
@@ -1283,6 +1291,25 @@ class _Check:
             if problem:
                 self.add("ST08", f"{where}.columns", problem, "use a row filter or a removal by key instead")
 
+    def step_text_rules(self, step: dict, where: str) -> None:
+        """The heading (`ui_label`) and sentence (`description`) of a group of steps (item 579) and the explanations of columns (`column_descriptions`): words for the reader, on the
+        recipe's own steps only."""
+        given = [key for key in STEP_WORD_KEYS if key in step]
+        if not given:
+            return
+        if recipe_tiers.is_audit_step(step):
+            self.add("ST08", f"{where}.{given[0]}", "an audit step holds no heading, sentence or explanation of a column; its reason is written in comment", f"remove {', '.join(given)}")
+            return
+        texts = step.get(COLUMN_TEXTS)
+        if COLUMN_TEXTS in step and not (isinstance(texts, dict) and texts and all(isinstance(t, str) and t.strip() for t in texts.values())):
+            self.add("ST26", f"{where}.{COLUMN_TEXTS}", f"{COLUMN_TEXTS} maps a column to a text that is not empty", f"write {COLUMN_TEXTS}: {{<column>: <what it means>}}, or remove it")
+        for key in (k for k in TEXT_KEYS if k in step):
+            if not isinstance(step[key], str) or not step[key].strip():
+                self.add("ST24", f"{where}.{key}", f"{key} is a text that is not empty", f"write the text, or remove {key}")
+        if "description" in step and "ui_label" not in step:
+            self.add("ST25", f"{where}.description", "a sentence stands under a heading; this step has a description and no ui_label",
+                     "add ui_label: <heading> to this step, or move the sentence to the step that has the heading")
+
     def steps(self, steps: list, path: str, tier: str, engine: Any = None) -> None:
         """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, the one
         of a session; D-1280, D-1290); an audit id in any other profile is refused (AU05), and any other `id` is refused (the app writes ids, an author never does)."""
@@ -1313,6 +1340,7 @@ class _Check:
                 last_audit = (index, step.get("id"))
             if "comment" in step and not isinstance(step["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
+            self.step_text_rules(step, where)
             for code, message, fix in step_place_problems(step.get("action"), tier, engine, self.catalogs):   # ST05, EN03, EN02: one rule with `actions_at`
                 self.add(code, where, message, fix)
             name = step["action"]
@@ -1460,9 +1488,6 @@ class _Check:
             first = self.declared_fields(ingredient_ids[0]) if ingredient_ids else None
             if first is not None:
                 self.filter_value_problems(tiers, [(ingredient_ids[0], first)], joins=True)
-            labels = join.get("labels")
-            if labels is not None and not (isinstance(labels, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items())):
-                self.add("J06", f"{path}.labels", "labels maps a column to a display text", "write labels: {column: text}")
             self.join_columns(join, path, ingredient_ids)
 
     def tier2_unseen_by_joins(self, raw: dict) -> None:
@@ -1880,6 +1905,7 @@ class _Check:
         if "ui_label" not in plot and "label" not in plot:  # an old `label` is told as renamed (above), not also as missing
             self.add("P01", path, "ui_label is required", "add ui_label")
         self.why(plot, path, "P01")
+        self.figure_texts(plot, path)
         if "from" in plot:
             self.from_names_a_place(plot["from"], f"{path}.from", f"plot {pid}")
         elif not any(key in plot for key in ("target_dataset", "reads")):   # an old key is told as F02, not also as missing
@@ -1895,6 +1921,22 @@ class _Check:
             self.add("P01", f"{path}.taxonomy", "taxonomy is a mapping of axis to term", "write taxonomy: {family: ..., ...}")
         if "spec" not in plot:  # an old `spec` holds the content: told once as an old shape, the content is judged after the rewrite
             self.plot_content(plot, path)
+
+    def figure_texts(self, plot: dict, path: str) -> None:
+        """`figure_caption` (one text) and `figure_remarks` (a list of sentences), the texts beside the picture (D-1961 to D-1963). Shown as text only."""
+        if "figure_caption" in plot:
+            caption = plot["figure_caption"]
+            if not isinstance(caption, str) or not caption.strip():
+                self.add("P01", f"{path}.figure_caption", "figure_caption is one text, the caption for a publication", "write figure_caption: <text>, or remove it")
+            self.cut_description(f"{path}.figure_caption", caption, "figure_caption")
+        if "figure_remarks" in plot:
+            remarks = plot["figure_remarks"]
+            if not isinstance(remarks, list) or not all(isinstance(item, str) and item.strip() for item in remarks):
+                self.add("P01", f"{path}.figure_remarks", "figure_remarks is a list of sentences, each a text",
+                         "write figure_remarks: with one '- <sentence>' per line, or remove it")
+                return
+            for index, item in enumerate(remarks):
+                self.cut_description(f"{path}.figure_remarks[{index}]", item, "remark")
 
     def plot_words(self, plot: dict, pid: str) -> Dict[str, str]:
         """The words of F06 for one plot: its id, the table it reads (from `from:`, else an old `target_dataset`) and where its steps belong: a named T3 when
@@ -1924,6 +1966,9 @@ class _Check:
         if isinstance(mapping, dict) and mapping.get("weight") is not None:
             self.smooth_weight(mapping["weight"], layers, path)
             self.weight_use(mapping["weight"], layers, path)
+        if isinstance(mapping, dict):
+            self.unshown(mapping, layers, path)
+            self.numbers_on_categories(mapping, layers, plot.get("from"), path)
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
             self.add("PS06", f"{path}.mapping.facet_by", f"the facet variable {shown} is not a plain column name",
@@ -1959,6 +2004,61 @@ class _Check:
         if self.catalogs is not None:
             for code, where, what, fix in setting_advices(plot, self.raw.get("plot_defaults"), self.catalogs, path):
                 self.add(code, where, what, fix, "A")
+
+    def unshown(self, mapping: dict, layers: Any, path: str) -> None:
+        """PS15: a column tied to a look that no layer of the plot can show (`utils.plot_looks`). Silent when a layer is not
+        known here: the draw judges every figure."""
+        catalog = (self.catalogs or {}).get("looks")
+        if catalog is None:
+            return
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        taken, shapes = set(), []
+        for layer in [*(everywhere if isinstance(everywhere, list) else []), *(layers if isinstance(layers, list) else [])]:
+            name = layer.get("name") if isinstance(layer, dict) else None
+            if not isinstance(name, str) or not (is_family(name, "geom") or is_family(name, "stat")):
+                continue
+            params = layer["params"] if isinstance(layer.get("params"), dict) else {}
+            drawn = plotnine_name_of(name)
+            entry = catalog["objects"].get(drawn)
+            if entry is None:
+                return
+            if params.get("inherit_aes", entry["inherits"]) is False:
+                continue
+            family, other = ("geom", "stat") if is_family(drawn, "geom") else ("stat", "geom")
+            written = params.get(other) if isinstance(params.get(other), str) else entry[other]
+            with_it = catalog["objects"].get(f"{other}_{str(written).split(f'{other}_')[-1]}")
+            if with_it is None:
+                return
+            stat = drawn if family == "stat" else f"stat_{str(written).split('stat_')[-1]}"
+            replaced = catalog["replaced"].get(stat, set()) if not (stat == "stat_bindot" and params.get("binaxis") == "y") else set()
+            taken |= (entry["takes"] | with_it["takes"]) - replaced
+            shapes.append(drawn if family == "geom" else f"geom_{str(written).split('geom_')[-1]}")
+        if not shapes:
+            return
+        for look, what, fix in unshown_looks(mapping, taken, catalog["known"], ", ".join(dict.fromkeys(shapes))):
+            self.add("PS15", f"{path}.mapping.{look}", what, fix)
+
+    def numbers_on_categories(self, mapping: dict, layers: Any, source: Any, path: str) -> None:
+        """PS16: a list of categories written as the limits of x or y, for a column of numbers. Judged when the plot reads a source table, whose
+        types are declared; the draw judges every figure."""
+        types = self._types_after_tier1(source)
+        if types is None:
+            return
+        defaults = self.raw.get("plot_defaults")
+        everywhere = defaults.get("layers") if isinstance(defaults, dict) else None
+        for layer in [*(everywhere if isinstance(everywhere, list) else []), *(layers if isinstance(layers, list) else [])]:
+            name = layer.get("name") if isinstance(layer, dict) else None
+            axis = scale_aesthetic(name) if isinstance(name, str) else None
+            if axis not in ("x", "y") or not plotnine_name_of(name).endswith("discrete"):
+                continue
+            params = layer.get("params")
+            column = mapping.get(axis)
+            dtype = types[0].get(column) if isinstance(column, str) else None
+            if isinstance(params, dict) and isinstance(params.get("limits"), list) and dtype is not None and dtype.is_numeric():
+                self.add("PS16", f"{path}.mapping.{axis}", f"the limits written for {axis} name categories, and the column '{column}' holds numbers: "
+                         "each number would stand at the place with that number, under the name of another value",
+                         f"make the column text, or ordered categories, in a step of the recipe, or take the layer {name} out")
 
     def weight_use(self, column: Any, layers: Any, path: str) -> None:
         """PS12: a weight that a layer of the plot would leave out (`utils.weight_use`); the layers of `plot_defaults` are drawn in every plot."""
@@ -2024,6 +2124,13 @@ class _Check:
                     if kind == "limits" and None in value and plotnine_name_of(name).endswith("_reverse"):   # FOR_EVE item 574
                         message += " On this reversed axis the app draws from the written number to the end of the data; plotnine alone reads the free end the other way."
                     self.add("PS07", f"{where}.params.{key}", message, suggestion, "A")
+            if isinstance(name, str) and isinstance(layer.get("params"), dict) and plotnine_name_of(name) in ("labs", "ggtitle"):
+                # PS17: allowed, and said (D-1962; PROVISIONAL words): a text inside the picture, where a caption or remarks can stand beside it
+                written = [key for key in ("caption", "subtitle") if str(layer["params"].get(key) or "").strip()]
+                if written:
+                    self.add("PS17", f"{where}.params.{written[0]}", f"{name} writes a {' and a '.join(written)} inside the picture.",
+                             "Suggestion: write a caption for the figure in figure_caption, and sentences on how to read it in figure_remarks: both stand "
+                             "outside the picture. Or keep it and say why in the guide of the recipe.", "A")
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):
@@ -2099,6 +2206,24 @@ class _Check:
         text = text_for_list(name, key, value, list_only.get(name, ()))
         if text:
             self.add("PS04", f"{where}.params.{key}", *text)
+
+    def column_text_advice(self, raw: dict) -> None:
+        """ST27 (advice, never refuses): an explanation of a column (`column_descriptions`) that its step neither makes nor changes. Silent when the app cannot tell the columns of the step,
+        and when the recipe cannot be read as connected places (the other checks say why)."""
+        uses = RecipeUses(raw, ())
+        if uses.graph is None:
+            return
+        for node_id in uses.graph.nodes():
+            node = uses.graph.node(node_id)
+            for index, step in enumerate(node.steps):
+                texts = step.get(COLUMN_TEXTS) if isinstance(step, dict) else None
+                changed = uses.changed_by(node_id, index) if isinstance(texts, dict) else None
+                if changed is None:
+                    continue
+                for name in texts:
+                    if str(name) not in changed:
+                        self.add("ST27", f"{node.steps_path}[{index + 1}].{COLUMN_TEXTS}.{name}", f"this step neither makes nor changes a column {name}",
+                                 "Suggestion: write the explanation on the step that makes or changes the column, or on the column of the file.", "A")
 
     def plot_defaults(self, raw: dict) -> None:
         defaults = raw.get("plot_defaults")

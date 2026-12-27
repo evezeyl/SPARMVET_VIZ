@@ -33,7 +33,7 @@ def test_the_sentence_of_the_plan_quotes_no_count_of_values():
 
 
 def test_the_apps_own_reading_limit_is_its_own_cause():
-    raw = {"id": "r", "data_schemas": {"T": {"source": {"type": "local_tsv"}, "input_fields": {"a": {"original_name": "a", "type": "String", "ui_label": "A"}},
+    raw = {"id": "r", "data_schemas": {"T": {"source": {"type": "local_tsv"}, "input_fields": {"a": {"original_name": "a", "type": "String"}},
                                              "tier1": {"steps": [{"action": "polars_fill_null", "value": 0}]}}}, "joins": {}}
     book = declared_plan_book(build_graph(raw))
     failures = [book.get("T1:T", k) for k in (0, 1)]

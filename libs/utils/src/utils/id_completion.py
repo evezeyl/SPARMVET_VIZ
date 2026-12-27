@@ -47,6 +47,7 @@ import polars as pl
 
 from utils import value_variants as vv
 from utils.errors import DataAnalysisRecipeError
+from utils.step_texts import without_field_texts
 
 COMPLETION = "completion"
 MARKER = "marker"
@@ -288,7 +289,7 @@ def plan_material(raw: dict) -> dict:
     out = {}
     for table, kind, schema in candidate_tables(raw):
         columns = declared_id_columns(schema)
-        fields = schema.get("input_fields") or {}
+        fields = without_field_texts(schema.get("input_fields") or {})      # words for the reader are in no key (D-2063)
         out[table] = {"kind": kind, "id_columns": columns, "id_fields": {c: fields[c] for c in columns}, "null_values": schema.get("null_values"),
                       "strip": schema.get("strip"), "source": schema.get("source"), COMPLETION: schema.get(COMPLETION)}
     return out

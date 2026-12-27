@@ -22,6 +22,7 @@ import json
 import subprocess
 import zipfile
 from types import SimpleNamespace
+from unittest import mock
 
 import polars as pl
 import pytest
@@ -66,7 +67,7 @@ data_schemas:
     strip: false
     completion: {marker: S_not_in_original_data, meaning: no result for this entity}
     input_fields:
-      sample_id: {type: String, ui_label: Sample, is_entity_id: true}
+      sample_id: {type: String, is_entity_id: true}
       name: {type: String}
       code: {type: String}
       day: {type: Date, format: '%Y-%m-%d'}
@@ -89,7 +90,7 @@ data_schemas:
     strip: false
     completion: {marker: R_not_in_original_data, meaning: no result for this entity}
     input_fields:
-      sample_id: {type: String, ui_label: Sample, is_entity_id: true}
+      sample_id: {type: String, is_entity_id: true}
       name: {type: String}
     tier1: {steps: []}
 metadata_schema:
@@ -99,7 +100,7 @@ metadata_schema:
   strip: false
   completion: {marker: metadata_schema_not_in_original_data, meaning: no metadata for this entity}
   input_fields:
-    sample_id: {type: String, ui_label: Sample, is_entity_id: true}
+    sample_id: {type: String, is_entity_id: true}
     site: {type: String}
   tier1: {steps: []}
 additional_datasets_schemas:
@@ -487,7 +488,7 @@ class Page:
             return real_run(command, *a, **k)
         mp.setattr(subprocess, "run", run_without_quarto)
         kwargs = {**self.home.readers["export"], "bootloader": self.boot, "viz_factory": PlotEngines(), "current_app_features": reactive.Value("qa"), "view_keys": None}
-        export_handlers.define_export_server(self.input, self.home._output, SimpleNamespace(), **kwargs)
+        export_handlers.define_export_server(self.input, self.home._output, mock.MagicMock(), **kwargs)
 
         async def run():
             with reactive.isolate():

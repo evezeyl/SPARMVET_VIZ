@@ -8,7 +8,7 @@ The **mode** control "Exploration | Audit" sits at the right of the recipe title
 | Choice | What it does |
 |---|---|
 | **Mode: Exploration** | Look at the data. One plot per plot tab, drawn from the plot's table. Filters change the table you view and never the plot. Nothing here is saved or exported. |
-| **Mode: Audit** | Create audit steps (filters and column drops with a reason). There are no plot tabs: you see the one table or plot that you show from **Path of the data**. A plot is the **audited plot**: the original with your audit steps. The switch **Compare with the original** (above the plot) shows both side by side. |
+| **Mode: Audit** | Create audit steps (filters and column drops with a reason). There are no plot tabs: you see the one table or plot that you show from **Path of the data**. A plot is the **audited plot**: the original with your audit steps. A figure whose table has no row says so under it, and in Audit mode after which step no row is left. The switch **Compare with the original** (above the plot) shows both side by side. |
 
 | Table to view (Exploration only) | What the data preview table shows |
 |---|---|

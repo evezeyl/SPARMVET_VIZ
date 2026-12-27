@@ -56,7 +56,7 @@ class World:
         raw: Dict[str, Any] = {"id": RID, "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine", "info": {"ui_label": "Tiny"},
                                "data_schemas": {}, "joins": dict(joins or {}), "analysis_groups": {"g": {"ui_label": "G", "plots": {}}}}
         for name, body in schemas.items():
-            fields = {c: {"original_name": c, "type": "Int64" if tables[name][c].dtype == pl.Int64 else "String", "ui_label": c, **({"is_entity_id": True} if c == "sample_id" else {})}
+            fields = {c: {"original_name": c, "type": "Int64" if tables[name][c].dtype == pl.Int64 else "String", **({"is_entity_id": True} if c == "sample_id" else {})}
                       for c in tables[name].columns}
             raw["data_schemas"][name] = {"source": {"type": "local_tsv"}, "null_values": [], "strip": False,
                                          **({"completion": {"marker": f"{name}_not_in_original_data", "meaning": "no result for this entity"}} if "sample_id" in fields else {}),

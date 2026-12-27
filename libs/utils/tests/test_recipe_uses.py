@@ -203,19 +203,6 @@ def test_a_join_step_knows_the_columns_of_the_table_of_data_it_brings_in():
     assert known.joined is not None and known.joined.names == ("id",) and known.joined.complete
 
 
-def _labelled(made_by):
-    fields = {n: {"original_name": n, "type": "Int64"} for n in ("id", "a")}
-    return {"data_schemas": {"A": {"input_fields": fields}},
-            "joins": {"J": {"from": ["A"], "labels": {"new": "New"}, "tier2": {"p": {"ui_label": "p", "from": "J", "steps": [made_by]}}}}}
-
-
-@pytest.mark.parametrize("step", [{"action": "polars_with_columns", "named_exprs": {"new": "pl.col('a')"}}, {"action": "polars_rename", "mapping": {"a": "new"}}])
-def test_a_column_only_labels_name_is_not_there_until_a_step_makes_it(step):
-    uses = RecipeUses(_labelled(step), ())
-    assert "new" not in uses.step_facts("T2:p")[0].names and "new" not in uses.columns_at("T1:J")
-    assert any(u.how == "label" or u.node == "T1:J" for u in uses.column("T2:p", "new").uses)          # its label is still a use of it
-
-
 def test_after_an_unpivot_the_list_says_where_the_values_of_a_column_went():
     fields = {n: {"original_name": n, "type": "Int64"} for n in ("id", "a", "b")}
     steps = [{"action": "polars_unpivot", "on": ["a"], "index": ["id"]}, {"action": "polars_reverse"}]
@@ -226,18 +213,24 @@ def test_after_an_unpivot_the_list_says_where_the_values_of_a_column_went():
         assert note not in uses.column("DS:A", other).cannot_follow
 
 
-@pytest.mark.parametrize("schema", [
-    {"input_fields": {n: {"original_name": n, "type": "Int64"} for n in ("id", "k", "v")}, "tier1": {"steps": [{"action": "polars_pivot", "on": ["k"], "index": ["id"], "values": ["v"]}]}},
-    {},                                                                                                 # a source that names no fields
-], ids=["made by a pivot", "a file with no fields"])
-def test_a_labelled_column_no_step_visibly_makes_is_offered(schema):
-    raw = {"data_schemas": {"A": schema}, "joins": {"J": {"from": ["A"], "labels": {"p": "P"}, "tier1": {"steps": [{"action": "polars_reverse"}]}}}}
-    uses = RecipeUses(raw, ())
-    assert "p" in uses.columns_at("T1:J")
-    assert all("p" not in known.names for known in uses.step_facts("T1:J"))                               # offered, not told to the words of the steps
+@pytest.mark.parametrize("step", [
+    {"action": "polars_remove", "predicates": ["pl.all_horizontal(pl.all().is_null())"]},
+    {"action": "polars_with_columns", "named_exprs": {"x": "pl.sum_horizontal(pl.all())"}},
+    {"action": "polars_sum"},
+    {"action": "polars_with_columns", "named_exprs": {"x": "pl.all() * 2"}},
+])
+def test_a_step_that_takes_every_column_is_one_record_whatever_the_number_of_columns(step):
+    def held(columns):
+        raw = {"data_schemas": {"t": {"input_fields": {f"c{i}": {"type": "Float64"} for i in range(columns)}, "tier1": {"steps": [dict(step)] * 3}}}}
+        uses = RecipeUses(raw, WHOLE)
+        found = uses.column("T1:t", "c1")
+        assert [(u.step, u.how) for u in found.uses] == [(1, ALL), (2, ALL), (3, ALL)] or found.cannot_follow
+        return len(uses._uses), len(uses._whole), len(uses._notes), len(uses._whole_notes)
+
+    assert held(5) == held(200)
 
 
-def test_a_labelled_column_a_later_step_makes_is_not_offered_early_even_when_columns_are_not_all_known():
-    raw = _labelled({"action": "polars_with_columns", "named_exprs": {"new": "pl.col('a')"}})
-    raw["data_schemas"]["A"] = {}
-    assert "new" not in RecipeUses(raw, ()).columns_at("T1:J")
+def test_a_step_that_names_a_column_and_takes_every_column_stays_one_line():
+    raw = _recipe([{"action": "polars_with_columns", "named_exprs": {"a": "pl.col('gene')", "b": "pl.concat_str(pl.all())"}}])
+    found = _at(_uses(raw), "DS:main", "gene").uses
+    assert [(u.how, u.makes) for u in found] == [(FORMULA, ("a", "b"))]

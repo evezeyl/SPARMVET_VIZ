@@ -1,6 +1,6 @@
 # @deps
-# provides: make_issue_reporter() -> report(entry, message, kind), plot_warning_text(warning)
-# consumes: shiny.reactive, datetime
+# provides: make_issue_reporter() -> report(entry, message, kind), plot_warning_text(warning), figure_sentence(problem), entry_of_error(), without_session_choice()
+# consumes: shiny.reactive, datetime, app/modules/recipe_copy.py (SeveralSessions), utils/pipeline_error.py (capture_entry)
 # consumed_by: app/handlers/home_theater.py, app/handlers/export_handlers.py (D-0269), app/handlers/session_handlers.py
 # doc: .claude/rules/ui_implementation_contract.md section 14 (reactive write discipline)
 # @end_deps
@@ -22,17 +22,41 @@ app features file).
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 from shiny import reactive
+
+from app.modules.recipe_copy import SeveralSessions
+from utils.pipeline_error import capture_entry
 
 from app.shared.notices import ALERT_CAP, HOME_SPACE, append_line, space_of
 
 from utils.fix_text import fix_label
 
+def figure_sentence(problem: str) -> str:
+    """The words of one plot warning UNDER its figure (HOME, the report, the notes file): without the figure's name, which the reader sees, and without the
+    suggestion for the recipe maker, which the Alerts panel and BLUEPRINT keep."""
+    return re.sub(r"^Plot '[^']*': ", "", problem)
+
+
 def plot_warning_text(warning) -> str:
     """The words of one plot warning, the same in HOME's Alerts panel and in the export bundle (D-0269)."""
     return f"{warning.problem} {fix_label(warning.fix)}"
+
+
+AWAITS_SESSION = "awaits_session_choice"      # an entry that says several sessions hold the data: it goes when the view is on one of them (result lines of the panels, points 3 and 5)
+
+
+def entry_of_error(exc: BaseException, component: str, location: str) -> dict:
+    """The Processing issues entry of an error, marked when it only says that a session is to be chosen."""
+    entry = capture_entry(exc, component, location)
+    return {**entry, AWAITS_SESSION: True} if isinstance(exc, SeveralSessions) else entry
+
+
+def without_session_choice(entries: list) -> list:
+    """The entries that are still true once the view is on a session."""
+    return [e for e in entries if not e.get(AWAITS_SESSION)]
 
 
 ISSUE_CAP = 50   # entries kept in session_processing_issues

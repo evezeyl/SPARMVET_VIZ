@@ -371,7 +371,7 @@ REMOVAL_CASES = {
     "testing/recipes/1_test_data_ST22_dummy.yaml": "app/tests/test_demo_removal_cases.py",
     "testing/recipes/cgmlst_hamming.yaml": "app/tests/test_cgmlst_removal_cases.py",
     "testing/recipes/3_test_no_joins.yaml": "a test recipe of the engine: it fills one missing sequence type and draws no figure from results",
-    "testing/recipes/figshare_integration.yaml": "OPEN (question 104): what the phenotype figure counts is not decided; no case yet",
+    "testing/recipes/figshare_integration.yaml": "app/tests/test_figshare_figures_equal_the_data.py",
 }
 
 

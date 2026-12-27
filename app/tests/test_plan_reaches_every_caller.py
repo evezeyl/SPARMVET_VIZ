@@ -59,10 +59,10 @@ data_schemas:
     strip: false
     completion: {{marker: A_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      country: {{original_name: country, type: String, ui_label: Country}}
-      val: {{original_name: val, type: Float64, ui_label: Val}}
-      note: {{original_name: note, type: String, ui_label: Note}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      country: {{original_name: country, type: String}}
+      val: {{original_name: val, type: Float64}}
+      note: {{original_name: note, type: String}}
     tier1: {{steps: [{json.dumps(FILL)}]}}
   B:
     ui_label: Table B
@@ -71,8 +71,8 @@ data_schemas:
     strip: false
     completion: {{marker: B_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      lab: {{original_name: lab, type: String, ui_label: Lab}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      lab: {{original_name: lab, type: String}}
     tier1: {{steps: []}}
 joins:
   J:
@@ -277,10 +277,11 @@ def after_metadata_update(world, tmp_path, monkeypatch, column: str, plans):
     effects = {}
     monkeypatch.setattr(handlers.reactive, "Effect", lambda priority=0: (lambda fn: effects.setdefault(fn.__name__, fn) and fn))
     monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda *a, **k: None)
-    monkeypatch.setattr("app.modules.audit_log_use.record_steps_reapplied", lambda *a: None)
+    monkeypatch.setattr(handlers, "record_steps_reapplied", lambda *a, **k: None)
     node = {**drop(column, node_id="m1"), mu.MEASURED_ON: "old-sha", "rows_before": 3, "rows_after": 3}
     state = reactive.Value({"session_id": "s1", "audit_pipeline": [node], "data_files": {METADATA_ID: {"sha256": "new-sha"}}})
-    manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=lambda *a: None, location_4=tmp_path)
+    manager = SimpleNamespace(read_register=lambda sid: {"current_metadata_version": "m2"}, note_steps_reapplied=lambda *a: None, location_4=tmp_path,
+                              changed_elsewhere=lambda sid: False, not_loaded=lambda sid: (0, 0))
     handlers.define_metadata_update_server(None, None, None, home_state=state, session_manager=manager, orchestrator=world.orch, tables_dir=world.anchors,
                                            trial_root=tmp_path / "audit_trial", recipe_id=lambda: RECIPE_ID, recipe_plans=lambda: plans, save_session=lambda s: None,
                                            notification_log=None, update_report=reactive.Value(None), place_name=lambda p: p)

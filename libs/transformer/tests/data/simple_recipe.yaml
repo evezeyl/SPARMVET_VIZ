@@ -27,11 +27,9 @@ data_schemas:
       value:
         original_name: Measurement
         type: Float64
-        ui_label: Measurement Value
       group:
         original_name: Group
         type: String
-        ui_label: Sample Group
     tier1:
       steps: []
       # strip_whitespace: removed by the migration, it had nothing to act on (no String column at that point)
@@ -54,7 +52,6 @@ metadata_schema:
     category:
       original_name: Category
       type: String
-      ui_label: Biological Category
   tier1:
     steps: []
 joins:

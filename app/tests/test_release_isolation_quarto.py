@@ -264,7 +264,7 @@ def test_the_pin_names_one_official_archive_with_a_hash_for_each_platform():
 
 
 def test_the_documentation_runner_uses_the_pinned_quarto_version():
-    versions = set(re.findall(r"quarto-dev/quarto-actions/setup@v2\n\s+with:\n\s+version: ([\d.]+)", WORKFLOW.read_text(encoding="utf-8")))
+    versions = set(re.findall(r"quarto-dev/quarto-actions/setup@[0-9a-f]{40} # v2\.\d+\.\d+\n\s+with:\n\s+version: ([\d.]+)", WORKFLOW.read_text(encoding="utf-8")))
     assert versions == {tomllib.loads(PIN.read_text(encoding="utf-8"))["version"]}
 
 
@@ -518,7 +518,7 @@ def test_publishing_does_not_wait_for_the_apptainer_job_and_is_unchanged():
     publish = jobs["publish-image"]
     assert publish["needs"] == ["build-and-smoke-test", "container-image"]
     assert "container-apptainer" not in publish["needs"]
-    assert publish["if"] == "startsWith(github.ref, 'refs/tags/release-')"
+    assert publish["if"] == "startsWith(github.ref, 'refs/tags/release-') && github.repository == 'NorwegianVeterinaryInstitute/SPARMVET_VIZ'"      # a copy of the repository publishes no image
     assert not any("container-apptainer" in (job.get("needs") or []) for job in jobs.values())
 
 

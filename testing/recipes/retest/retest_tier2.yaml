@@ -25,10 +25,10 @@ data_schemas:
       marker: Samples_not_in_original_data
       meaning: "Not yet stated by the recipe maker: an added line only says that this entity has no line in this table."
     input_fields:
-      sample_id: {original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}
-      group: {original_name: group, type: String, ui_label: Group}
-      value: {original_name: value, type: Float64, ui_label: Value}
-      year: {original_name: year, type: String, ui_label: Year}
+      sample_id: {original_name: sample_id, type: String, is_entity_id: true}
+      group: {original_name: group, type: String}
+      value: {original_name: value, type: Float64}
+      year: {original_name: year, type: String}
     tier1:
       steps: []
 

@@ -61,7 +61,7 @@ def checker_catalogs() -> dict:
     from viz_factory.arguments import aesthetic_names, argument_catalog, list_only_catalog
     from viz_factory.old_names import REMOVED_COMPONENTS, old_component_names
     from viz_factory.plot_config_resolver import is_partial_theme
-    from viz_factory.arguments import computed_legend_catalog
+    from viz_factory.arguments import computed_legend_catalog, look_catalog
 
     _, components_registry = _registries()
     arguments = argument_catalog()
@@ -82,5 +82,6 @@ def checker_catalogs() -> dict:
         "removed_components": dict(REMOVED_COMPONENTS),                                                # (what, what to write instead)
         "partial_themes": {name for name in components if is_family(name, "theme") and is_partial_theme(name)},
         "component_creates": computed_legend_catalog(),                                               # legends a statistic makes itself
+        "looks": look_catalog(),                                                                      # what each geom and statistic takes (PS14)
         **engine_tables(),
     }

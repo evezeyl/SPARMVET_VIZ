@@ -18,7 +18,7 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from app.blueprint.form_text import NOT_SET, Control, element_control, param_control, param_value, parse_list, untouched
+from app.blueprint.form_text import NOT_SET, Control, element_control, param_control, param_value, parse_lines, parse_list, untouched
 from app.blueprint.preview_service import Place, Preview
 from utils import recipe_tiers
 from utils.recipe_check import spec
@@ -32,7 +32,7 @@ REMOVE = object()           # the key is taken away (or stays absent)
 KEYS_WITH_A_PART = frozenset({"source", "completion", "mapping", "layers", "taxonomy", "labels", "input_fields", "tier1", "tier2", "tier3", "steps", "plots",
                               "info", "entity", "data_schemas", "additional_datasets_schemas", "metadata_schema", "joins", "analysis_groups", "plot_defaults"})
 # keys of a field that only one type takes are shown for that type, or when the field holds one (so that it can be removed)
-FIELD_ORDER = ("type", "is_entity_id", "ui_label", "original_name", "null_values", "strip", "categories", "format", "time_unit", "time_zone", "precision", "scale")
+FIELD_ORDER = ("type", "is_entity_id", "original_name", "null_values", "strip", "categories", "format", "time_unit", "time_zone", "precision", "scale")
 
 
 class BadValue(ValueError):
@@ -56,7 +56,7 @@ class Row:
 
 @dataclass(frozen=True)
 class Part:
-    """A group of boxes with one Save. `add`: what can be added to it ("mapping", "labels"), or ""."""
+    """A group of boxes with one Save. `add`: what can be added to it ("mapping"), or ""."""
     ident: str
     title: str
     rows: Tuple[Row, ...]
@@ -69,8 +69,8 @@ def element_value(kind: str, control: Control, got: Any, *, required: bool = Fal
     """The value a changed box of a key of an element stands for, by the kind of the key."""
     if control.multi:
         return list(got or ()) if (got or required) else REMOVE
-    if control.read == "list":
-        items = parse_list(str(got or ""))
+    if control.read in ("list", "lines"):
+        items = (parse_list if control.read == "list" else parse_lines)(str(got or ""))
         return items if (items or required) else REMOVE
     text = "" if got is None else got
     if text == "":
@@ -235,16 +235,6 @@ class FormParts:
         row = Row("from", "from: the tables this one reads, the first is the base", sel.path + ("from",), control,
                   lambda got: element_value("text", control, got, required=True), help="The order is the order you choose them in.")
         out = [Part("from", f"Tables of join {sel.ident}", (row,))]
-        names = self.columns_of_table(sel.ident)
-        written = _at(raw, sel.path + ("labels",))
-        written = written if isinstance(written, dict) else {}
-        rows = []
-        for column, shown in written.items():
-            box = element_control("text", shown)
-            rows.append(Row(f"label.{column}", str(column), sel.path + ("labels", column), box, lambda got, c=box: element_value("text", c, got),
-                            text="" if box is not None else "kept as written. Change it in the recipe text.", remove=True))
-        out.append(Part("labels", f"Display names of columns of {sel.ident}", tuple(rows), add="labels",
-                        add_choices={"column": [c for c in names.names if c not in written]}))
         out.append(self._engine_part(raw, sel))
         return out
 
@@ -355,7 +345,7 @@ class FormParts:
 
     # -- an entry of a mapping -------------------------------------------------------------------------------------------------------------------------------
     def add_entry(self, sel: Any, kind: str, key: str, value: str, *, change_shared: bool = False):
-        """Add `key: value` to the mapping of a plot (`kind` "mapping") or to the display names of a join ("labels")."""
+        """Add `key: value` to a mapping of a part (`kind` "mapping": the mapping of a plot)."""
         from app.blueprint.screen_model import Refused
         key, value = str(key or "").strip(), str(value or "").strip()
         if not key or not value:

@@ -53,7 +53,7 @@ Boundaries of single modules. No test of the import boundary guards them, so the
 
 - `modules/session_import.py` is the ONE reader of every import: all checks first, then all or nothing. `modules/session_part.py` is the ONE writer of the session part of a zip.
 - `modules/data_import_check.py`: a file is accepted only if the ingestion reads it; all files or none.
-- `modules/audit_log_use.py` never stops a step; `modules/audit_readers.py` informs and refuses nothing.
+- `modules/audit_log_use.py`: a step is added, removed or pinned only after its line is on the disk (item 577); the app waits and asks, it does not go on without the line. The records of an export, a metadata update, an import, a restore and of steps set aside warn and go on. `modules/audit_readers.py` informs and refuses nothing.
 - `modules/export_audit_check.py`: a failed step is told by name, a fault of the machine is raised as it is.
 - `modules/page_connection.py` keeps the page of the user connected while the app works for a long time (without it the user sees a grey page that never comes back).
 - `blueprint/screen.py` draws and routes clicks only, no rule of its own; `blueprint/screen_model.py` makes each change as ONE undoable edit.
@@ -126,7 +126,7 @@ def define_server(input, output, session, *,
 | Left sidebar panel dispatch (which panel renders for which workspace) | `app/handlers/home_theater.py` (`sidebar_tools_ui`, `_build_left_sidebar`) |
 | Filter builder (add row / apply / reset) | `app/handlers/filter_and_audit_handlers.py` |
 | The step bar (the entry that creates an audit step: what it acts on, the step in words, the buttons Try) | `app/handlers/step_bar_handlers.py` (words: `app/modules/step_bar.py`) |
-| What Try, the reason, the initials and "Confirm and add" do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`) |
+| What Try, the reason, the initials and "Confirm and add" do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`, on the run of steps of `steps_effect.py`, which the export and HOME also use to count what the steps in force take away from the figures) |
 | Data preview column selector | `app/handlers/home_theater.py` |
 | Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` (the places it writes: `app/modules/export_places.py`; the lineage graph: `export_lineage.py`; the check of the steps before it writes: `export_audit_check.py`; a fault no refusal names: `export_fault.py`) |
 | Whether the open recipe can be opened (the one tuple a reader inside an effect catches) | `app/modules/recipe_open.py` |

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules import audit_trial, session_data
+from app.modules import session_data, steps_effect
 from app.modules.session_manager import SessionManager
 from app.modules.session_part import session_part_members
 from app.tests.register_seed import data_files, write_register
@@ -67,16 +67,16 @@ def test_a_junction_inside_a_session_is_removed_and_its_target_untouched(manager
 
 
 def test_the_trial_folder_that_is_a_junction_is_not_emptied(junction, outside, tmp_path):
-    root = tmp_path / audit_trial.TRIAL_FOLDER
+    root = tmp_path / steps_effect.TRIAL_FOLDER
     junction(root, outside)
-    assert audit_trial.clean_trials(root) == [] and _intact(outside)
+    assert steps_effect.clean_trials(root) == [] and _intact(outside)
 
 
 def test_a_trial_that_is_a_junction_is_not_entered(junction, outside, tmp_path):
-    root = tmp_path / audit_trial.TRIAL_FOLDER
+    root = tmp_path / steps_effect.TRIAL_FOLDER
     root.mkdir()
     junction(root / "abc", outside)
-    audit_trial.clean_trials(root)
+    steps_effect.clean_trials(root)
     assert _intact(outside)
 
 

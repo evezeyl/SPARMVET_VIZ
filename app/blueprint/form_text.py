@@ -10,7 +10,7 @@ For a changed control, the texts below can say every value:
 - a list, a mapping or another value that a plain box cannot hold is shown as YAML and read as YAML.
 
 # @deps
-# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_text, function:coerce_param, function:param_value
+# provides: const:NOT_IN_LIST, class:Control, function:element_control, function:param_control, function:untouched, function:format_list, function:parse_list, function:parse_lines, function:parse_text, function:coerce_param, function:param_value
 # consumes: libs/utils/src/utils/recipe_forms.py (Field), libs/utils/src/utils/strict_yaml.py (dump_plain), libs/utils/src/utils/step_values.py (float_text)
 # consumed_by: app/blueprint/screen_model.py, app/blueprint/screen.py, app/blueprint/form_model.py, app/blueprint/form_panels.py, app/tests/test_blueprint_form_round_trip.py
 # @end_deps
@@ -109,6 +109,11 @@ def format_list(items: Sequence[Any]) -> str:
     return ", ".join(_format_item(str(i)) for i in items)
 
 
+def parse_lines(text: str) -> List[str]:
+    """One item per line (the sentences of `figure_remarks`); an empty line is no item."""
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
 def parse_list(text: str) -> List[str]:
     out: List[str] = []
     decoder = json.JSONDecoder()
@@ -176,12 +181,28 @@ def _plain_scalar(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+def palette_control(value: Any, palettes: Sequence[Tuple[str, Optional[int]]]) -> Optional[Control]:
+    """The list of the palettes for the key `palette`, each with its number of colours. A name that is not in the list stays as written."""
+    if isinstance(value, (list, dict)):
+        return None
+    shown = _plain_scalar(value)
+    labels = {"": NOT_SET} | {name: f"{name} (continuous, no fixed number of colours)" if count is None
+                             else f"{name} ({count} colour{'' if count == 1 else 's'})" for name, count in palettes}
+    if shown not in labels:
+        labels[shown] = f"{shown} {NOT_IN_LIST}"
+    return Control("select", shown, "choice", labels)
+
+
 def element_control(kind: str, value: Any, options: Sequence[Any] = ()) -> Optional[Control]:
     """The control of one key of an element, or None when the value cannot be edited in a box (a list or a mapping where a text is expected)."""
     if kind == "text_list":
         if value is not None and not isinstance(value, list):
             return None
         return _text(format_list(value or []), "list")
+    if kind == "line_list":   # one sentence per line: a comma belongs to the sentence
+        if value is not None and not (isinstance(value, list) and all(isinstance(item, str) and "\n" not in item for item in value)):
+            return None
+        return Control("textarea", "\n".join(value or []), "lines")
     if isinstance(value, (list, dict)):
         return None
     if kind == "bool":

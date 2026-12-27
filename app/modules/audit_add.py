@@ -71,7 +71,9 @@ def pending_places(intended: Sequence[str], applied: Iterable[Mapping[str, Any]]
 
 def counter_line(title: str, written: int, total: int, pending_names: Sequence[str]) -> str:
     """The counter that is always visible while a decision is open: "Step '<title>': written at 2 of 4 places. Still pending: A, B. Nothing is written at a pending place." PROVISIONAL words
-    (the study's: panel-user)."""
+    (the study's: panel-user). A decision of ONE place that is not written yet says so in one sentence."""
+    if total == 1 and written == 0 and len(pending_names) == 1:
+        return f"Step '{title}' is not added yet. It would be written at {pending_names[0]}."
     head = f"Step '{title}': written at {written} of {total} {_places_word(total)}."
     if not pending_names:
         return head

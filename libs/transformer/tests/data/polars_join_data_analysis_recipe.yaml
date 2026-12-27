@@ -17,19 +17,14 @@ data_schemas:
     input_fields:
       id:
         type: String
-        ui_label: id
       g:
         type: String
-        ui_label: g
       n:
         type: Int64
-        ui_label: n
       f:
         type: Float64
-        ui_label: f
       s:
         type: String
-        ui_label: s
     tier1:
       steps: []
     tier2:
@@ -42,10 +37,8 @@ data_schemas:
     input_fields:
       id:
         type: String
-        ui_label: id
       v:
         type: Int64
-        ui_label: v
     tier1:
       steps: []
 joins:

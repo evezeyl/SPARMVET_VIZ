@@ -20,11 +20,15 @@ from pathlib import Path
 
 from shiny import reactive, render, ui
 from shiny.types import SilentException
+from app.shared import dialogs
+from app.modules.changed_elsewhere import NEWER_DELETED_WORDS, NOT_EXPORTED_WORDS, refuse_if_changed
 from app.modules.recipe_start import recipe_choice
 from app.modules import audit_log
 from app.modules import recipe_copy
 from app.modules import session_data
 from app.modules import template_notice
+from app.modules import session_choice
+from app.modules.session_choice import NEW, choice_js
 from app.modules import session_register as sr
 from app.modules.audit_log_use import record_restored
 from utils.error_notice import issue_entry, notice
@@ -252,12 +256,19 @@ def define_session_server(input, output, session, *,
                     class_="btn-outline-primary btn-sm w-100 mb-1",
                 ),
                 ui.tags.small("The data files go into the zip.", class_="text-muted d-block mb-1"),   # D-1792; PROVISIONAL words
+                ui.output_ui("session_comments_line"),
             )
             if active_key
             else ui.div()
         )
 
+        # item 679: while a session is open the list of sessions is not on the page, so the panel has its button. It sends the list's own click (`session_list_handlers._choice`): one action, one path
+        recipe_id = _open_recipe_id() if active_key and session_manager.writable else None
+        new_btn = (ui.tags.button(session_choice.NEW_WORDS_NO_UPLOAD, type="button", id="session_panel_new", class_="btn btn-outline-secondary btn-sm w-100 mb-1",
+                                  onclick=choice_js(recipe_id, NEW)) if recipe_id else ui.div())
+
         header = ui.div(
+            new_btn,
             ui.p("Export or import a session", class_="ultra-small fw-bold mb-1"),
             export_active_btn,
             # D-1334: off means the control is not created
@@ -431,7 +442,7 @@ def define_session_server(input, output, session, *,
         except SessionIdExists as exc:
             _waiting_import["zip"] = zip_bytes
             _waiting_import["expect"] = expect
-            ui.modal_show(ui.modal(
+            ui.modal_show(dialogs.modal(
                 ui.p("A session with this key already exists. Replace it, keep both, or cancel?"),
                 ui.p(f"Key: {exc.session_id}"),
                 ui.p("Replace: the stored session is replaced by the imported one. Keep both: the imported one is stored "
@@ -545,6 +556,10 @@ def define_session_server(input, output, session, *,
                 "No active session yet — assemble data first.",
                 type="warning", duration=5,
             )
+            yield b""
+            return
+        if refuse_if_changed(session_manager, sk, NOT_EXPORTED_WORDS, writing=False):      # item 665: what this page shows is not what the zip would hold
+            _notify("❌ " + NOT_EXPORTED_WORDS, type="error", duration=None)
             yield b""
             return
         try:
@@ -713,6 +728,10 @@ def define_session_server(input, output, session, *,
         return ui.div(ui.p(f"The session folder also holds {' and '.join(parts)} ({what}); they are deleted with it.", class_="mb-1 mt-2"),
                       ui.p("Your own files are not touched, and the template file itself is not touched.", class_="mb-0"), id="session_delete_copies")
 
+    def _holds_newer(sk: str) -> bool:
+        """The session holds work this page does not know: saved since it looked, or saved steps it never loaded (the delete question says so)."""
+        return session_manager.changed_elsewhere(sk) or any(session_manager.not_loaded(sk))
+
     def _forget_runs_of(session_ids) -> None:
         """W2: a view that ran the copy of a deleted session forgets that run: its next read imports the template again into a new session (D-1006), never the deleted session's copy."""
         if orchestrator is None:
@@ -770,10 +789,11 @@ def define_session_server(input, output, session, *,
             copies = session_manager.session_contents([sk])
         except Exception:      # noqa: BLE001 - the list is information
             copies = None
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p("Delete this session? It cannot be undone."),
             ui.p(ui.tags.strong(shown), class_="mb-0 text-break"),
             ui.p(audit_log.delete_notice(sk), class_="text-muted spv-text-sm"),            # D-0683: the audit log goes with the session, and the confirmation says so
+            ui.p(NEWER_DELETED_WORDS, class_="spv-changed-elsewhere") if _holds_newer(sk) else None,
             _copies_block(copies, "this session's own"),
             title="Delete session?",
             easy_close=True,
@@ -819,9 +839,6 @@ def define_session_server(input, output, session, *,
     _new_session_asked: dict[str, str] = {}
     _new_session_clicks = {"n": 0}
 
-    def _open_recipe_id():
-        return recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
-
     @reactive.Effect
     def _ask_new_session_on_template():
         if session_manager is None or orchestrator is None or safe_input is None:
@@ -844,7 +861,7 @@ def define_session_server(input, output, session, *,
             mapping = orchestrator.session_files(recipe_id)
             question = template_notice.new_session_question(session_manager, sk, mapping)
             lines = template_notice.question_lines(question, sessions_offered=bootloader.is_enabled("session_management_enabled"))
-            ui.modal_show(ui.modal(
+            ui.modal_show(dialogs.modal(
                 ui.p(lines[0], id="template_new_session_question"),
                 ui.p(lines[1]),
                 ui.p(lines[2], id="template_new_session_data"),
@@ -899,9 +916,10 @@ def define_session_server(input, output, session, *,
             copies = session_manager.session_contents([x["session_id"] for x in listed])
         except Exception:      # noqa: BLE001 - information only
             copies = None
-        ui.modal_show(ui.modal(
+        ui.modal_show(dialogs.modal(
             ui.p(f"This permanently deletes all {count} saved session(s). This cannot be undone."),
             ui.p(audit_log.delete_notice(""), class_="text-muted spv-text-sm"),            # D-0683
+            ui.p(NEWER_DELETED_WORDS, class_="spv-changed-elsewhere") if any(_holds_newer(x["session_id"]) for x in listed) else None,
             _copies_block(copies, "in all these sessions"),
             title="Delete all sessions?",
             easy_close=True,
@@ -1086,6 +1104,15 @@ def define_session_server(input, output, session, *,
                 return None
         return run, wanted, current_files
 
+    @reactive.Effect
+    @reactive.event(input.session_load_newest)      # `changed_elsewhere.LOAD_ID`
+    def _load_newest():
+        """Item 665: read the open session again, as it is on disk now."""
+        ui.modal_remove()
+        session_id = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
+        if session_id:
+            _restore_session(session_id, newest=True)
+
     _pending_own_copy: reactive.Value = reactive.Value(None)      # (session id, recipe id) of a Restore waiting for the selector to reach the session's own copy (D-1252)
 
     def _open_on_own_copy(ghost: dict, session_id: str, saved_id: str, ask=None) -> None:
@@ -1140,8 +1167,9 @@ def define_session_server(input, output, session, *,
             _restore_session(pending[0])
 
     @_notify.as_one_result
-    def _restore_session(session_id: str, ask=None) -> None:
-        """Run T1/T2 restore + open T3 ghost picker notification. `ask()` (D-1706) is called once every check has passed; True: the Restore stops here, nothing switched."""
+    def _restore_session(session_id: str, ask=None, newest: bool = False) -> None:
+        """Run T1/T2 restore + open T3 ghost picker notification. `ask()` (D-1706) is called once every check has passed; True: the Restore stops here, nothing switched.
+        `newest` (item 665, "Load the newest state"): the metadata the session holds now is read, also when it was changed after the newest save."""
         if session_manager is None or home_state is None:
             return
 
@@ -1173,6 +1201,9 @@ def define_session_server(input, output, session, *,
         except LegacySessionError as exc:
             _notify(f"❌ {exc}", type="error", duration=12)
             return
+
+        if newest and t3_ghosts:
+            t3_ghosts = [{**t3_ghosts[0], "metadata_version": ghost.get("current_metadata_version")}, *t3_ghosts[1:]]
 
         # W1 (D-0956, D-0961, D-0962): a session made with another app, polars or plotnine version is refused, nothing applied; the user deletes it (no conversion). The commit is never compared.
         # A session with no versions recorded (made before W1) is refused the same way (W8, question 66 option b).
@@ -1212,11 +1243,11 @@ def define_session_server(input, output, session, *,
             _notify(f"The data of this session is loaded: {names}.", type="message", duration=8)
 
         def _switch_recipe_run() -> None:
-            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when it is another copy."""
+            """W2: the view runs the restored session's own copy of its template from now on (called when the Restore goes through). Published only when its file is another (comments included)."""
             if orchestrator is None or not recipe_id or run is None:
                 return
             orchestrator.set_recipe_run(recipe_id, run)
-            if run_before is not None and run_before.content_sha256 == run.content_sha256:
+            if not recipe_copy.other_text(run_before, run):
                 return
             if recipe_run_version is not None:
                 recipe_run_version.set(recipe_run_version.get() + 1)
@@ -1277,6 +1308,7 @@ def define_session_server(input, output, session, *,
             }
             if steps_restored is not None:
                 steps_restored()      # the boxes of the right panel that hold these steps open (item 495)
+            session_manager.loaded(ghost)      # item 665: this page holds the session as it is on disk now
             home_state.set(new_state)
             _view_is_on(recipe_id, session_id)
             saved_log = latest.get("notification_log", [])
@@ -1285,7 +1317,7 @@ def define_session_server(input, output, session, *,
                 notification_log.set(restore_home_lines(notification_log.get(), saved_log))      # D-1412: a session holds HOME's lines only
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
+                            recipe=(f"ran on the session's copy of the template (hash of what the recipe says, comments not counted: {run.content_sha256[:12]})" if run else "ran on the template in the list"))
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
@@ -1301,11 +1333,12 @@ def define_session_server(input, output, session, *,
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
             # item 633: another session may hold the same data, so the data alone do not move the view: say which session is meant and let HOME's sync follow (it sets the steps of the session left aside)
             moved = (state.get("session_id") or "") not in ("", session_id)
+            session_manager.loaded(ghost)
             _view_is_on(recipe_id, session_id)
             if state.get("session_id") != session_id and data_refresh_trigger is not None:
                 data_refresh_trigger.set(data_refresh_trigger.get() + 1)
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
-                            recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the template in the list"))
+                            recipe=(f"ran on the session's copy of the template (hash of what the recipe says, comments not counted: {run.content_sha256[:12]})" if run else "ran on the template in the list"))
             if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
                 _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(

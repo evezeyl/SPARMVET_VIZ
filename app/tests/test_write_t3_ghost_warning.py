@@ -19,6 +19,7 @@ class _BrokenSessionManager:
 
 class _WorkingSessionManager:
     writable = True
+    no_lock = False
 
     def write_t3_ghost(self, **kwargs):
         return None

@@ -117,7 +117,7 @@ def test_suggest_columns_of_no_columns_is_empty():
 
 def test_the_field_of_a_column_has_title_label_and_exact_header():
     col = fs.ColumnSuggestion("my_col name", "my_col_name", "Int64", "", 1, 0, True)
-    assert col.field() == {"type": "Int64", "ui_label": "My Col Name", "original_name": "my_col name"}
+    assert col.field() == {"type": "Int64", "original_name": "my_col name"}
 
 
 def test_infer_fields_keeps_file_order_and_lists_only_all_different_keys():

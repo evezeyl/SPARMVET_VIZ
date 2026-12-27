@@ -2,7 +2,7 @@
 """A plot that explains its own failure: the plot the factory builds, and the one checked call that draws it (VIZ-STANDARD-1, V7).
 
 # @deps
-# provides: class:CheckedPlot, class:PlotContext, class:Step, function:plot_environment, function:draw_checked, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
+# provides: class:CheckedPlot, class:PlotContext, class:Step, class:NameAdvice, function:plot_name_advices, function:plot_environment, function:draw_checked, function:can_be_drawn, function:show_draw_errors, function:plot_warnings, function:applied_theme, function:explain_build_failure, function:describe_failure, function:error_figure, function:text_error_figure
 # consumes: libs/viz_factory/src/viz_factory/errors.py, libs/viz_factory/src/viz_factory/plot_size.py (GuardedPlot, TooBig), libs/viz_factory/src/viz_factory/false_plot.py (FalsePlot), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/formula_check.py (MATH_CONSTANTS, MATH_FUNCTIONS), libs/viz_factory/src/viz_factory/plot_config_resolver.py (is_partial_theme, for applied_theme), plotnine, matplotlib
 # consumed_by: libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/home_theater.py, app/modules/gallery_examples.py
 # doc: .claude/design/decisions_2026-11-14/viz_plan_for_eve.md (V7), .claude/rules/rules_viz_factory.md
@@ -31,16 +31,17 @@ import difflib
 import re
 import textwrap
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 import numpy as np
-from plotnine import aes, ggplot
+from plotnine import aes, element_text, ggplot, labs, theme
 from utils.component_names import is_family
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, NoRowToDraw, Refused, layer_label, plot_failure
-from viz_factory.false_plot import FalsePlot
+from viz_factory.false_plot import EMPTY_LOOKS, FalsePlot, empty_look_words
+from viz_factory.label_pairing import LOOK_WORDS, gap_scales, gap_words, used_looks
 from viz_factory.plot_size import GuardedPlot, TooBig
 
 
@@ -77,12 +78,21 @@ class Step:
         return self.label or layer_label(self.tier, self.layer_no, self.name)
 
 
+@dataclass(frozen=True)
+class NameAdvice:
+    """What the recipe maker is told about the names one scale is given: `layer` as an error names it, its tier and number, the sentence."""
+    layer: str
+    tier: Optional[str]
+    layer_no: Optional[int]
+    text: str
+
+
 _ARITHMETIC = re.compile(r"unsupported operand|not supported for dtype|could not convert string to float|"
                          r"not supported between instances|must be real number|invalid literal for int")
 
 
 def _short(exc: BaseException, limit: int = 160) -> str:
-    text = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+    text = str(exc).strip().splitlines()[0] if str(exc).strip() else "it gives no reason"
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
@@ -185,8 +195,8 @@ def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], pa
                 and str(value.get("name", "")).startswith("element_")):
             fix += (f". Suggestion: a named theme does not take an element; write the element in a step_theme_custom layer "
                     f"(for axis text, a modif_element_text layer with target: {key})")
-        return (f"the value {value!r} for '{key}' is refused by plotnine ({type(exc).__name__}: {_short(exc)})", fix)
-    return (f"plotnine refused it ({type(exc).__name__}: {_short(exc)})",
+        return (f"the value {value!r} for '{key}' is refused by plotnine ({_short(exc)})", fix)
+    return (f"plotnine refused it ({_short(exc)})",
             f"check the parameters of this layer against the plotnine documentation of {name}")
 
 
@@ -249,7 +259,9 @@ class PlotContext:
         self.mapping = dict(mapping)
         self.steps: list[Step] = []
         self.warnings: list = []   # PipelineError of severity warning: the plot draws, the author is told
+        self.name_advices: list = []   # `NameAdvice`: for the recipe maker only, never part of the warnings
         self.plot_limits: Optional[dict] = None   # see GuardedPlot
+        self.kept_colours: dict = {}   # {look: {category: colour}} of the original figure (`kept_colours.py`)
         self.in_place = False
         self.shown_as_message = False   # set when the draw failed and the message was drawn in place (see CheckedPlot._build)
         self.on_error: Optional[Callable[[VisualizationError], None]] = None
@@ -276,6 +288,30 @@ class PlotContext:
                 params.pop(skip[1], None)
             p = step.func(p, params)
         return p
+
+    def _empty_look(self) -> Optional[tuple]:
+        """(look, layer or None) when the empty cells of a look's column are what makes the draw fail: the plot draws without those rows (when every
+        cell is empty: without the look). None when it is not proven."""
+        for look in EMPTY_LOOKS:
+            column = self.mapping.get(look)
+            if not (isinstance(column, str) and column in self.df.columns):
+                continue
+            empty = self.df[column].isna()
+            if not empty.any():
+                continue
+            other = copy.copy(self)
+            if empty.all():
+                other.mapping = {key: value for key, value in self.mapping.items() if key != look}
+            else:
+                other.df = self.df[~empty]
+            try:
+                if _drawable(other.build(len(other.steps))) is not True:
+                    continue
+                found = self.locate()
+            except Exception:   # noqa: BLE001 - not proven: the failure is told as it is
+                continue
+            return look, self.steps[found[0]].where if found else None
+        return None
 
     def locate(self) -> Optional[tuple]:
         """(step index, (parameter, value) or None) of the step whose layer first makes drawing fail, or None."""
@@ -310,15 +346,93 @@ class PlotContext:
         return plot_failure(self.plot_id, refused.what, refused.fix, layer=step.where if step else None,
                             evidence={"layer": step.name, "params": str(step.params)[:200]} if step else {})
 
+    def refuse_unmarked(self, layers) -> None:
+        """Refuse a figure that a layer would draw without the groups that have no shape, line type, size or transparency, also when plotnine draws it: the
+        rows of such a group vanish without a word. A missing value of the data is not refused here for itself: it is no fault of the recipe."""
+        gaps = gap_scales(self.df, self.mapping, self.steps)
+        used = used_looks(layers, self.mapping) if any(gap[4] for gap in gaps) else set()
+        unmarked = [(index, aesthetic, names, groups, bare, False, []) for index, aesthetic, names, groups, bare, _, _ in gaps if bare and aesthetic in used]
+        if unmarked:
+            # where the figure fails for more than these groups, one message names all that is to be written
+            raise self._gap_refusal(self._gap_causes(gaps, used) or unmarked)
+
+    def _draws_with_marks(self, gaps: list, without: Optional[tuple] = None) -> Optional[bool]:
+        """Whether the figure draws once every group left out, and the missing values, get a mark; `without` = (number of the gap, "bare", "missing" or
+        "empty") leaves that one part unmarked."""
+        trial = copy.copy(self)
+        trial.steps = list(self.steps)
+        for number, (index, aesthetic, names, _groups, bare, missing, empty) in enumerate(gaps):
+            mark = LOOK_WORDS[aesthetic][1]
+            added = [*(bare if without != (number, "bare") else []), *(empty if without != (number, "empty") else [])]
+            more = {**names, **dict.fromkeys(added, mark)} if isinstance(names, dict) else [*names, *[mark] * len(added)]
+            params = dict(self.steps[index].params, values=more)
+            if missing and without != (number, "missing"):
+                params["na_value"] = mark
+            trial.steps[index] = replace(trial.steps[index], params=params)
+        try:
+            return _drawable(trial.build(len(trial.steps)))
+        except TooBig:
+            raise
+        except Exception:
+            return False
+
+    def _gap_causes(self, gaps: list, used: set = frozenset()) -> list:
+        """The gaps of `gap_scales` cut down to what is a cause: a part is one when the figure fails without its mark while everything else has one, and the
+        groups with rows of a look that a layer draws always are. Empty when the figure fails even with every mark: something else is wrong then."""
+        if not self._draws_with_marks(gaps):
+            return []
+        causes = []
+        for number, (index, aesthetic, names, groups, bare, missing, empty) in enumerate(gaps):
+            def fails(part: str, number: int = number) -> bool:
+                return self._draws_with_marks(gaps, (number, part)) is False
+
+            bare = bare if bare and (aesthetic in used or fails("bare")) else []
+            missing = bool(missing and fails("missing"))
+            empty = empty if empty and fails("empty") else []
+            if bare or missing or empty:
+                causes.append((index, aesthetic, names, groups, bare, missing, empty))
+        return causes
+
+    def _gap_refusal(self, causes: list, evidence: Optional[dict] = None) -> VisualizationError:
+        """One refusal that names every cause, at the layer of the first."""
+        said = [(self.steps[index].where, *gap_words(aesthetic, names, groups, bare, missing, empty))
+                for index, aesthetic, names, groups, bare, missing, empty in causes]
+        (where, what, fix), more = said[0], said[1:]
+        what += "".join(f". Also, in {other}: {text}" for other, text, _ in more)
+        fix += "".join(f"; in {other}, {text}" for other, _, text in more)
+        return plot_failure(self.plot_id, what, fix, layer=where, evidence=evidence)
+
+    def _scale_gap(self, exc: BaseException) -> Optional[VisualizationError]:
+        """The plain refusal when shapes, line types, sizes or transparencies left out are why the figure does not draw; any other failure is explained as
+        before."""
+        gaps = gap_scales(self.df, self.mapping, self.steps)
+        causes = self._gap_causes(gaps) if gaps else []
+        return self._gap_refusal(causes, {"error_type": type(exc).__name__, "error_detail": str(exc)[:200]}) if causes else None
+
+    def _scale_instead(self, refused: Refused) -> Optional[VisualizationError]:
+        """A scale that names marks and has none for the missing values says so itself, in the place of the words about the empty cells."""
+        look = getattr(refused, "empty_look", None)
+        causes = [(index, aesthetic, names, groups, [], True, []) for index, aesthetic, names, groups, _bare, missing, _empty
+                  in (gap_scales(self.df, self.mapping, self.steps) if look else []) if aesthetic == look and missing]
+        return self._gap_refusal(causes) if causes else None
+
     def explain_draw(self, exc: BaseException) -> VisualizationError:
         if len(self.df) == 0 and not isinstance(exc, VisualizationError):   # nothing to draw: a layer or a parameter is not the cause
             return NoRowToDraw(self.plot_id)
         if isinstance(exc, Refused):
-            return self._refused(exc)
+            return self._scale_instead(exc) or self._refused(exc)
         if isinstance(exc, VisualizationError):
             return exc
         if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
             return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        gap = self._scale_gap(exc)   # before the empty cells: a scale that names marks says what to write in it
+        if gap is not None:
+            return gap
+        cause = self._empty_look()
+        if cause is not None:
+            look, layer = cause
+            return plot_failure(self.plot_id, *empty_look_words(self.df, self.mapping, look), layer=layer,
+                                evidence={"aesthetic": look, "error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         violin = next((step for step in self.steps if "violin" in step.name), None)
         if violin is not None and isinstance(exc, IndexError) and "with size 0" in str(exc):   # no violin had a value: a scale is not the cause
             return plot_failure(self.plot_id, *_NO_VIOLIN_WORDS, layer=violin.where,
@@ -328,7 +442,7 @@ class PlotContext:
         except TooBig as refused:
             return self._refused(refused)
         if found is None:
-            return plot_failure(self.plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
+            return plot_failure(self.plot_id, f"plotnine could not draw it ({_short(exc)})",
                                 "check the mapping and the layers of this plot against the plotnine documentation",
                                 evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         index, culprit = found
@@ -362,6 +476,8 @@ class CheckedPlot(GuardedPlot):
         if context is not None:
             context.shown_as_message = False   # every draw starts from the real plot, so a failing plot is never drawn empty and silent
         try:
+            if context is not None:
+                context.refuse_unmarked(self.layers)
             figure = super().draw(show=show)
             if context is not None and _has_dashes_without_width(figure):
                 raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned
@@ -394,10 +510,54 @@ class CheckedPlot(GuardedPlot):
         super()._build()
 
 
+_CAPTION_SIZE = 9   # points
+
+
+def _wrapped(text: str, points: float) -> str:
+    """`text` broken into lines that are no wider than `points` at the size of the caption, measured as matplotlib writes it. A word wider than a line is cut."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextToPath
+
+    measure, font = TextToPath(), FontProperties(size=_CAPTION_SIZE)
+
+    def fits(line: str) -> bool:
+        return measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points
+
+    lines: list = []
+    for written in text.split("\n"):
+        line = ""
+        for word in written.split(" "):
+            joined = f"{line} {word}" if line else word
+            if fits(joined):
+                line = joined
+                continue
+            if line:
+                lines.append(line)
+            line = word
+            while len(line) > 1 and not fits(line):
+                cut = next(n for n in range(len(line) - 1, 0, -1) if fits(line[:n]) or n == 1)
+                lines.append(line[:cut])
+                line = line[cut:]
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def with_sentence_below(plot, sentence: str, width_inches: float):
+    """A copy of `plot` with `sentence` under the drawing, after the caption of the recipe, wrapped to the width of the picture.
+
+    For a picture that leaves the app: it is used alone, so what the screen says beside the figure is written in it. The caption then starts at the left edge of the
+    picture, not of the panel, so that its width is known before the drawing. PROVISIONAL place."""
+    caption = "\n".join(text for text in (plot.labels.caption, sentence) if text)
+    # a tenth of the width is left free: the margin of the picture, and a font of the recipe's theme that is wider than the one measured
+    wrapped = _wrapped(caption, width_inches * 72 * 0.9)
+    # the theme of the recipe may hide the caption (theme_void with a blank element): the sentence must stand
+    return plot + labs(caption=wrapped) + theme(plot_caption=element_text(size=_CAPTION_SIZE, ha="left"), plot_caption_position="plot")
+
+
 def _plain_failure(exc: BaseException, plot_id: str) -> VisualizationError:
     if isinstance(exc, VisualizationError):
         return exc
-    return plot_failure(plot_id, f"plotnine could not draw it ({type(exc).__name__}: {_short(exc)})",
+    return plot_failure(plot_id, f"plotnine could not draw it ({_short(exc)})",
                         "check the layers and the mapping of this plot against the plotnine documentation",
                         evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
 
@@ -415,6 +575,12 @@ def draw_checked(plot, plot_id: str = "plot"):
         return plot.draw(show=False)
     except Exception as exc:
         raise _plain_failure(exc, plot_id) from exc
+
+
+def plot_name_advices(plot) -> list:
+    """The full comparison of the names a scale is given with the values of the data (`NameAdvice`), for the recipe maker. Not part of `plot_warnings`."""
+    context = getattr(plot, "_sparmvet", None)
+    return list(context.name_advices) if context is not None else []
 
 
 def plot_warnings(plot) -> list:
@@ -450,6 +616,18 @@ def applied_theme(plot) -> Optional[dict]:
                         "from": _TIER_WORDS.get(s.tier, "the plot")} for s in steps],
         "plotnine_default": {"applies": not complete, "name": type(theme_get()).__name__},
     }
+
+
+def can_be_drawn(plot, plot_id: str = "plot") -> bool:
+    """Whether `plot` draws; a figure drawn to find out is thrown away. For a screen that writes a sentence under a figure only when there is a figure."""
+    from matplotlib import pyplot as plt
+
+    try:
+        figure = draw_checked(copy.deepcopy(plot), plot_id)
+    except VisualizationError:
+        return False
+    plt.close(figure)
+    return True
 
 
 def show_draw_errors(plot: CheckedPlot, on_error: Optional[Callable[[VisualizationError], None]] = None,

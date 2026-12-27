@@ -31,10 +31,12 @@ ROOT = Path(__file__).resolve().parents[2]
 OLD_DIR = "app/tests/golden/s0_old_form"
 MAPPING = "app/tests/golden/from_migration_mapping.yaml"
 TABLE_KEYS = ("rows", "columns", "sha256")
-# The recipes that are no longer compared with S0 and S0b (Eve, 2026-12-25, item 529: the comparison ends for the recipes whose data change). Key:
+# The recipes that are no longer compared with S0 and S0b (Eve, 2026-12-25, item 529: the comparison ends for the recipes whose data change; figshare was added
+# when its tables and figures were decided anew, items 656 and 671 to 683, its data unchanged). Key:
 # "<set> <recipe id>"; value: why, in one plain line. One entry is enough to take a recipe out, of this comparison and of
 # `app/tests/test_from_s0_mapping.py`. The list is pinned in `app/tests/test_golden_vs_s0.py`.
 LEFT_OUT = {
+    "testing/recipes figshare_integration": "its joins and its three figures were replaced (items 656 and 671 to 683: tests and genes no longer joined, column renamed, replicons left out)",
     "testing/recipes cgmlst_hamming": "its data files changed (testing/data/cgmlst_hamming/: 50 invented samples, item 527)",
     "testing/recipes 1_test_data_ST22_dummy": "its data files changed (testing/data/1_test_data_ST22_dummy/: the invented set), and its figures with items 528 and 531",
     "testing/recipes 3_test_no_joins": "it reads testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv, which changed with the demo data",
@@ -46,6 +48,15 @@ LEFT_OUT = {
 CHANGED_COMPONENTS_AFTER_S0 = {
     "modif_theme_void": "the app's computed axis text drew y tick labels over a written theme_void; what the recipe writes wins (plot_config_cascade.md 6.1)",
     "plotnine_theme_void": "as modif_theme_void",
+    "plotnine_geom_errorbar": "its example now maps columns the layer can show (the S0 picture was empty or cut); the ranges fill the axis",
+    "plotnine_geom_linerange": "as plotnine_geom_errorbar",
+    "plotnine_geom_ribbon": "as plotnine_geom_errorbar",
+    "plotnine_scale_linetype": "its example now maps columns the layer can show (the S0 picture was empty or cut); lines, not points",
+    "plotnine_scale_linetype_discrete": "as plotnine_scale_linetype",
+    "plotnine_scale_linetype_identity": "as plotnine_scale_linetype",
+    "plotnine_scale_linetype_manual": "as plotnine_scale_linetype",
+    "plotnine_scale_x_discrete": "its example now maps columns the layer can show (the S0 picture was empty or cut); the points at their categories",
+    "plotnine_scale_y_discrete": "as plotnine_scale_x_discrete",
 }
 # Components removed from the app after S0 (old name -> why). Only one whose record is a refusal is left out: a removed component that drew a
 # picture stays a difference.

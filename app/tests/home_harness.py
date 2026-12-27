@@ -54,9 +54,9 @@ data_schemas:
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      group: {{original_name: group, type: String, ui_label: Group}}
-      score: {{original_name: score, type: Int64, ui_label: Score}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      group: {{original_name: group, type: String}}
+      score: {{original_name: score, type: Int64}}
     tier1: {{steps: [{json.dumps({"action": "modif_filter", "column": "score", "op": "le", "value": 4, "na": "remove"})}]}}
   M:
     source: {{type: local_tsv, path: {self.data_dir / "M.tsv"}}}
@@ -64,8 +64,8 @@ data_schemas:
     strip: false
     completion: {{marker: M_not_in_original_data, meaning: no result for this entity}}
     input_fields:
-      sample_id: {{original_name: sample_id, type: String, ui_label: Sample, is_entity_id: true}}
-      site: {{original_name: site, type: String, ui_label: Site}}
+      sample_id: {{original_name: sample_id, type: String, is_entity_id: true}}
+      site: {{original_name: site, type: String}}
     tier1: {{steps: []}}
 joins:
   J:
@@ -119,7 +119,7 @@ class Home:
     """`define_server` with fakes. `readers` holds what HOME hands to the filter handlers and the export; `outputs` the render functions by id."""
 
     def __init__(self, world, monkeypatch, *, view="T3", mode="exploration", flags=("interactivity_enabled",), subtab="subtab_p_join",
-                 recipe="tiny", source=None, home_state=None, inputs=None, session_manager=None, input_=None):
+                 recipe="tiny", source=None, home_state=None, inputs=None, session_manager=None, input_=None, issues=None):
         self.world = world
         self.readers, self.outputs, self.effects, self.drawn, self.notes = {}, {}, {}, {}, []
         self.drawn_kw = {}         # plot id -> the keyword arguments of the last draw (the aesthetic override, i.e. the Reshuffle pin)
@@ -180,6 +180,7 @@ class Home:
             self.drawn_kw[plot_id] = kw
             return "figure"
         factory.render.side_effect = draw
+        self.factory = factory
         self._output = output
         self.bootloader = bootloader
         self.open_recipe = {}          # the handle HOME publishes to the audit panel (`audit_stack`): its graph, recipe and check
@@ -191,7 +192,7 @@ class Home:
             active_cfg=lambda: self.cfg, active_collection_id=lambda: "J",
             safe_input=lambda i, k, d: self.inputs.get(k, recipe if k == "data_analysis_recipe_id" else d),
             active_home_subtab=self.subtab, home_mode=self.mode, data_view=self.view, source_table=self.source,
-            home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]), open_recipe=self.open_recipe)
+            home_state=self.home_state, session_manager=session_manager or mock.MagicMock(), notification_log=reactive.Value([]), open_recipe=self.open_recipe, session_processing_issues=issues)
         self.filters_applied = self.readers["applied_filters"]
         self.filters_pending = self.readers["_pending_filters"]
         self._open_exploration_tab(subtab)

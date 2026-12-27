@@ -11,7 +11,7 @@ The type of a column is the Polars type of the first 10 rows (a sample: review i
 
 Example (from the project root):
   ./.venv/bin/python assets/scripts/SF_create_data_analysis_recipe.py \\
-      --data testing/data/figshare.21737288/amr_results.tsv --output testing/recipes/figshare_amr.yaml
+      --data libs/transformer/tests/data/fg_genotypes.tsv --output testing/recipes/figshare_amr.yaml
 
 # @deps
 # provides: script:SF_create_data_analysis_recipe
@@ -31,12 +31,11 @@ from utils.recipe_factory import minimal_recipe, minimal_schema, recipe_text, wr
 
 
 def input_fields_of(schema) -> Dict[str, dict]:
-    """One field per column: its Polars type name, the name in the file and a label."""
+    """One field per column: its Polars type name and the name in the file."""
     return {
         col_name: {
             "original_name": col_name,
             "type": dtype.base_type().__name__,
-            "ui_label": col_name.replace('_', ' ').title(),
         }
         for col_name, dtype in schema.items()
     }

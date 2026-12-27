@@ -475,11 +475,13 @@ def _cells(hits: pl.DataFrame, none_column: str, value_name: str, value_of) -> p
 
 def hits_no_hit_labelled(hits_by_gene_count: pl.DataFrame) -> pl.DataFrame:
     """recipe place `hits_no_hit_labelled` (the resistance heatmap; Eve's items 460, 486 and 514): the lines of `_cells`; a line with no gene is the column "no AMR gene reported", whose cell says
-    "no AMR gene reported". A gene's cell holds its predicted drug, "gene reported, no phenotype given" when the file gives none, with " (not in the drug table)" added for such a gene."""
+    "no AMR gene reported". A gene's cell holds its predicted drug, "gene reported, no phenotype given" when the file gives none, with " (not in the drug table)" added to the predicted drug of such a gene (nothing is added when no drug is predicted)."""
     def value_of(r):
         if r["gene"] == "no AMR gene reported":
             return "no AMR gene reported"
-        value = r["predicted_phenotype"] if r["predicted_phenotype"] is not None else "gene reported, no phenotype given"
+        if r["predicted_phenotype"] is None:
+            return "gene reported, no phenotype given"
+        value = r["predicted_phenotype"]
         return f"{value} (not in the drug table)" if r["gene_kind"] == "not in the drug table" else value
     return _cells(hits_by_gene_count, "no AMR gene reported", "predicted_phenotype", value_of)
 

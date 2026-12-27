@@ -173,6 +173,20 @@ def test_a_restore_of_a_copy_that_holds_the_removed_audit_steps_key_is_refused_n
     assert "audit_steps" in text and "plain step" in text and view.recipe_run(DEMO) is None, text
 
 
+def test_a_restore_of_a_copy_that_holds_a_removed_display_name_is_refused_saying_what_to_write(tmp_path, monkeypatch):
+    """Items 646, 647: no exception for a session saved before the keys were removed; the line says what to write and nothing changes."""
+    def old_form(text):
+        raw = yaml.safe_load(text)
+        fields = raw["data_schemas"]["Summary"]["input_fields"]
+        fields[next(iter(fields))]["ui_label"] = "Old name"
+        return yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
+    screen, view, _version = _scene(tmp_path, monkeypatch, old_form)
+    screen.run("_handle_session_actions")
+    [text] = screen.texts("error")
+    assert "ui_label" in text and "description" in text and "was not restored and nothing was changed" in text and view.recipe_run(DEMO) is None, text
+    assert "\n" not in text, text
+
+
 def test_a_restore_on_the_sessions_own_copy_refuses_a_copy_that_fails_the_check_and_moves_nothing(tmp_path, monkeypatch):
     """D-1252 path: the template is not in the deployment, so the Restore runs the session on its own copy; the same check refuses before the view is moved to it."""
     import shutil

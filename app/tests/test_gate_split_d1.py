@@ -272,8 +272,8 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
 def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
     """A (text column a) and B (text columns a and b); with `joined`, a left join J of A with B on a, and the plot reads J."""
     from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema
-    schemas = {"A": minimal_schema({"a": {"type": "String", "ui_label": "A"}}, label="A"),
-               "B": minimal_schema({"a": {"type": "String", "ui_label": "A"}, "b": {"type": "String", "ui_label": "B"}}, label="B")}
+    schemas = {"A": minimal_schema({"a": {"type": "String"}}, label="A"),
+               "B": minimal_schema({"a": {"type": "String"}, "b": {"type": "String"}}, label="B")}
     for s in schemas.values():
         s["description"] = "One row per a."
     joins = {"J": minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["a"], "how": "left", "maintain_order": "left_right"}])} if joined else None

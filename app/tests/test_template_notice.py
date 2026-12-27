@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from copy import deepcopy
 from dataclasses import replace
 import re
 import shutil
@@ -171,6 +172,102 @@ def test_the_notice_names_the_template_the_day_and_the_parts_that_differ(world):
     assert tn.differing_parts({"a": 1, "b": 2}, {"a": 1, "b": 3, "c": 4}) == [("b", "b"), ("c", "c")]
     assert tn.differing_parts({"a": 1, "z": 1}, {"a": 1}) == [("z", "z")], "a part only the copy has also differs"
 
+
+# -- headings and sentences of steps (item 579, item 649): words only are not said as a change of a table -----------------------
+
+def _head_step(path: Path, n: int | str, heading: str, sentence: str = "Why.") -> None:
+    """The table `Quality_metrics` keeps its first `n` rows, in a step with this heading and sentence."""
+    text = path.read_text(encoding="utf-8")
+    start = text.index(f"  {TABLE}:")
+    match = re.compile(r"    tier1: \{steps: \[[^\n]*\]\}").search(text, start)
+    step = f"{{action: polars_head, n: {n}, ui_label: {heading}, description: {sentence}}}"
+    path.write_text(text[:match.start()] + f"    tier1: {{steps: [{step}]}}" + text[match.end():], encoding="utf-8")
+    clear_data_analysis_recipe_cache()
+
+
+@pytest.fixture
+def headed_world(tmp_path):
+    """`world`, but the session's own copy already holds a step with a heading."""
+    recipes = tmp_path / "recipes"
+    template = _template(recipes)
+    _head_step(template, 3, "Keep three")
+    manager = SessionManager(tmp_path / "user")
+    view = _view(recipes, manager)
+    register = _sync(view, manager)
+    return SimpleNamespace(tmp=tmp_path, recipes=recipes, template=template, manager=manager, view=view, register=register, sid=register["session_id"])
+
+
+@pytest.mark.parametrize("heading,sentence", [("Keep a few", "Why."), ("Keep three", "Another why.")])
+def test_when_only_a_heading_or_sentence_changed_no_data_table_is_said_to_differ(headed_world, heading, sentence):
+    _head_step(headed_world.template, 3, heading, sentence)
+    notice = _notice(headed_world)
+    assert notice.parts == () and notice.texts_changed and notice.can_start_new
+    said = " ".join(tn.notice_lines(notice, sessions_offered=True))
+    assert "Only headings or sentences of recipe steps, or explanations of columns, differ: no table and no figure changes." in said, said
+    assert "Parts that differ" not in said and "data tables" not in said and "written differently" not in said, said
+    assert "'Keep my copy' keeps the old words" in said and "shows the new ones" in said, said
+    assert tn.internal_names(notice) == []
+
+
+def test_when_a_step_and_its_heading_changed_both_are_said(headed_world):
+    _head_step(headed_world.template, 2, "Keep two")
+    notice = _notice(headed_world)
+    assert [k for k, _ in notice.parts] == ["data_schemas"] and notice.texts_changed
+    said = " ".join(tn.notice_lines(notice, sessions_offered=True))
+    assert "Parts that differ: the data tables." in said and "Headings or sentences of recipe steps, or explanations of columns, changed too." in said, said
+    assert "no table and no figure changes" not in said
+
+
+def test_when_no_heading_or_sentence_changed_the_notice_says_nothing_of_them(headed_world):
+    _head_step(headed_world.template, 2, "Keep three")
+    notice = _notice(headed_world)
+    assert notice.parts and not notice.texts_changed
+    assert "eading" not in " ".join(tn.notice_lines(notice, sessions_offered=True))
+
+
+# -- "only headings or sentences differ" is said only of recipes that are otherwise written the same (order and kind of value) ---
+
+_BARE = {"data_schemas": {"t": {"input_fields": {"a": "String", "b": "Int64"}, "tier1": {"steps": [{"action": "polars_head", "n": 1}, {"action": "polars_with_columns", "named_exprs": {"x": "1", "y": "2"}}]}}},
+         "analysis_groups": {"g": {"plots": {"p1": {}, "p2": {}}}}}
+
+
+def _swapped(mapping: dict) -> dict:
+    return dict(reversed(list(mapping.items())))
+
+
+def _changed(kind: str) -> dict:
+    raw = deepcopy(_BARE)
+    table, groups = raw["data_schemas"]["t"], raw["analysis_groups"]["g"]
+    steps = table["tier1"]["steps"]
+    if kind == "true":
+        steps[0]["n"] = True
+    elif kind == "float":
+        steps[0]["n"] = 1.0
+    elif kind == "input_fields":
+        table["input_fields"] = _swapped(table["input_fields"])
+    elif kind == "named_exprs":
+        steps[1]["named_exprs"] = _swapped(steps[1]["named_exprs"])
+    elif kind == "plots":
+        groups["plots"] = _swapped(groups["plots"])
+    steps[0]["ui_label"] = "A new heading"
+    return raw
+
+
+@pytest.mark.parametrize("kind", ["true", "float", "input_fields", "named_exprs", "plots"])
+def test_words_only_is_false_when_something_else_is_written_differently(kind):
+    assert not tn.words_only(_BARE, _changed(kind))
+
+
+def test_words_only_is_true_for_a_heading_alone():
+    assert tn.words_only(_BARE, _changed("nothing else"))
+
+
+def test_a_number_written_as_another_kind_with_a_new_heading_is_not_said_to_change_nothing(headed_world):
+    _head_step(headed_world.template, "3.0", "Keep a few")
+    notice = _notice(headed_world)
+    said = " ".join(tn.notice_lines(notice, sessions_offered=True))
+    assert notice.texts_changed and "no table and no figure changes" not in said, said
+    assert "so a table or a figure can differ" in said, said
 
 # -- Keep my copy ---------------------------------------------------------------------------------------------------------------
 
