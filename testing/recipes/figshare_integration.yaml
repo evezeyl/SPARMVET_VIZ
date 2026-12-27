@@ -14,7 +14,7 @@ info:
   - demo
   description: 'Triple-source integration of AMR metadata, phenotypic resistance,
     and genotypic resistance data from Chung (2023). CC-BY 4.0. https://doi.org/10.6084/m9.figshare.21737288.v1'
-  version: '1.2'
+  version: '1.3'
   data_credit:
     data: "Sample information for AMR analysis. (the three tables fg_metadata, fg_phenotypes and fg_genotypes)"
     authors: "Henri Chung"

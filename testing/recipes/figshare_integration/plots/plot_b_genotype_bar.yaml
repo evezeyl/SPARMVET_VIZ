@@ -1,5 +1,7 @@
 ui_label: "Samples with each gene family, by host"
 description: "Share of the tested samples of each host with at least one reported gene; the text in a tile is samples with / tested samples of the host. Plasmid replicons are not counted. An empty tile means no reported result."
+figure_remarks:
+- "Empty tile: no sample of this host has a reported gene of this family"
 taxonomy: {"family": "Distribution", "pattern": "2 Categorical", "difficulty": "Beginner"}
 from: family_by_host
 mapping:
@@ -15,6 +17,6 @@ layers:
 - name: plotnine_scale_fill_gradient
   params: {low: "#f0f0f0", high: "#4a90d9"}
 - name: plotnine_labs
-  params: {title: "Samples with each gene family, by host", subtitle: "Empty tile: no sample of this host has a reported gene of this family", x: "Host", y: "", fill: "% of samples"}
+  params: {title: "Samples with each gene family, by host", x: "Host", y: "", fill: "% of samples"}
 - name: plotnine_theme
   params: {figure_size: [9, 11]}

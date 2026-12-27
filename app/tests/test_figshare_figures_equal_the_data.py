@@ -229,12 +229,17 @@ def test_a_sample_with_no_test_is_not_in_n_and_one_with_no_gene_line_is(tmp_path
 
 # -- what the figures say about themselves ---------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("figure, words", [(A, "NI = not interpretable"), (B, "Empty tile: no sample of this host has a reported gene of this family"),
+@pytest.mark.parametrize("figure, words", [(B, "Empty tile: no sample of this host has a reported gene of this family"),
                                            (C, "Empty tile: no sample of this host has a reported gene of this class")])
-def test_the_figure_itself_says_what_its_mark_means(figure, words):
+def test_the_figure_says_beside_the_picture_what_its_mark_means(figure, words):
     plot = yaml.safe_load((RECIPES / RID / "plots" / f"{figure}.yaml").read_text(encoding="utf-8"))
+    assert plot["figure_remarks"] == [words]
+
+
+def test_the_abbreviation_of_the_antibiotic_figure_stays_in_the_picture():
+    plot = yaml.safe_load((RECIPES / RID / "plots" / f"{A}.yaml").read_text(encoding="utf-8"))
     [labs] = [layer["params"] for layer in plot["layers"] if layer["name"] == "plotnine_labs"]
-    assert labs["subtitle"] == words
+    assert labs["subtitle"] == "NI = not interpretable"
 
 
 # -- the numbers the guide gives for the example data --------------------------------------------------------------------------
