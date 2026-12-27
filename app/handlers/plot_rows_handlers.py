@@ -88,7 +88,7 @@ def define_plot_rows_server(input, output, session, *, shown_rows: Any, rows_key
             shown_rows.set(None)
 
     @reactive.Effect
-    @reactive.event(lambda: input[CLICK](), ignore_init=True)
+    @reactive.event(lambda: input[CLICK]())      # without ignore_init: the input does not exist before the first click, which would then be the one ignored
     def _show():
         recipe, session_id, plot_id, index = input[CLICK]()
         if not offered(in_audit()) or plot_id not in figures or not click_is_open([recipe, session_id], plot_id):
