@@ -15,11 +15,10 @@ from playwright.sync_api import Page, expect
 
 from app.handlers.opening_handlers import COVER_ID
 from app.tests import gate_stage as g
+from app.tests.browser_view import PROGRESS, PROGRESS_LINES
 from app.tests.gate_stage import wait_shiny
 
 OPENING_WAIT_MS = 240_000
-PROGRESS_LINES = ".shiny-progress-notification .progress-message"
-PROGRESS = ".shiny-progress-notification"
 TL_CENTRE = '.theater-container-main[data-display-if*="Test Lab"]'
 
 
