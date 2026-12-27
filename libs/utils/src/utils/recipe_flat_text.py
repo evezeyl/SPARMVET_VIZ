@@ -32,7 +32,12 @@ MAX_DEPTH = 20      # an include inside an include; the loader reads them, so th
 
 
 class Unplaced(ValueError):
-    """The files cannot be written as one text that reads as the recipe; the message is the reason."""
+    """The files cannot be written as one text that reads as the recipe; the message is the reason. `may_pass`: the reason is not in the content of the files (a file could not be read just
+    now), so asking again can succeed."""
+
+    def __init__(self, message: str, *, may_pass: bool = False):
+        super().__init__(message)
+        self.may_pass = may_pass
 
 
 class _Reader(_StrictLoader):
@@ -108,7 +113,7 @@ def one_text(path: Union[str, Path], recipe: Optional[dict] = None) -> str:
         # read as the app reads the kept copy, with nothing repaired: an unquoted `on:` is the key True there, so such files are refused here (the copy written from the parsed recipe quotes it)
         read = yaml.load(text, Loader=_StrictLoader)
     except OSError as error:      # never `str(error)`: it holds a folder of this computer, and the reason is shown on screen and kept in the session
-        raise Unplaced(f"a file cannot be read ({error.strerror}: {Path(str(error.filename)).name})") from error
+        raise Unplaced(f"a file cannot be read ({error.strerror}: {Path(str(error.filename)).name})", may_pass=True) from error
     except (UnicodeDecodeError, yaml.YAMLError) as error:
         raise Unplaced(f"the files cannot be written as one text ({' '.join(str(error).split())[:200]})") from error
     if recipe is None or not same_recipe(read, recipe):
