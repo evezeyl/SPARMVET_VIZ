@@ -20,6 +20,7 @@ from pathlib import Path
 
 import matplotlib
 import pytest
+from matplotlib.offsetbox import AnchoredOffsetbox
 from matplotlib.text import Text
 from plotnine import theme
 
@@ -273,10 +274,11 @@ def test_the_limits_written_beside_the_figures_are_those_of_the_steps():
         assert f"{categories}+ antimicrobial categories" in IN_THE_PICTURE[("1_test_data_ST22_dummy", plot_id)]
 
 
+# plot id -> (legend title, the colour of each group)
 LEGENDS = {
-    "missing_alleles_categories": {"0-10": "#2e9e5b", "11-20": "#a8d672", "21-30": "#f28e2b", "31+": "#d62828"},
-    "pct_typed": {"95 % or more": "#2e9e5b", "90 to under 95 %": "#f28e2b", "under 90 %": "#d62828"},
-    "hamming_scatter": {"7 or less": "#d62828", "more than 7": "#345beb"},
+    "missing_alleles_categories": ("Missing alleles", {"0-10": "#2e9e5b", "11-20": "#a8d672", "21-30": "#f28e2b", "31+": "#d62828"}),
+    "pct_typed": ("Typed", {"95 % or more": "#2e9e5b", "90 to under 95 %": "#f28e2b", "under 90 %": "#d62828"}),
+    "hamming_scatter": ("Hamming distance", {"7 or less": "#d62828", "more than 7": "#345beb"}),
 }
 
 
@@ -286,14 +288,17 @@ def test_the_colours_of_the_cgmlst_figures_are_in_a_legend(table_of, plot_id, si
     """Item 544: each colour is named in a legend inside the picture, with the colour it has in the figure."""
     figure = _drawn(table_of, "cgmlst_hamming", plot_id, size)
     figure.canvas.draw()
-    written = [t.get_text() for t in figure.findobj(Text) if t.get_visible()]
+    # the words of the legend boxes only: the same words may stand on an axis
+    written = [t.get_text() for box in figure.findobj(AnchoredOffsetbox) for t in box.findobj(Text) if t.get_visible()]
+    title, colours = LEGENDS[plot_id]
     raw, found, table = table_of("cgmlst_hamming", plot_id)
     with contextlib.redirect_stdout(io.StringIO()):
         plot = PlotEngines().render(table, raw, found)
         plot._build()
     aesthetic = "color" if plot_id == "hamming_scatter" else "fill"
     scale = plot.scales.get_scales(aesthetic)
-    groups = list(LEGENDS[plot_id])
-    assert [g for g in groups if g in written] == groups
-    assert dict(zip(groups, scale.map(groups))) == LEGENDS[plot_id]
-    assert set(plot.layers[0].data[aesthetic]) == set(LEGENDS[plot_id].values())
+    groups = list(colours)
+    assert title in written
+    assert [g for g in written if g in colours] == groups
+    assert dict(zip(groups, scale.map(groups))) == colours
+    assert set(plot.layers[0].data[aesthetic]) == set(colours.values())

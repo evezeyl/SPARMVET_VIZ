@@ -187,6 +187,11 @@ joins:
                 pl.when(pl.col('hamming').is_null()).then(pl.lit('not known'))
                 .when(pl.col('hamming') <= 7).then(pl.lit('7 or less'))
                 .otherwise(pl.lit('more than 7'))
+          # The points are drawn in the order of the rows: the largest distance first, so that the close pairs lie on top.
+          - action: polars_sort
+            by: [hamming]
+            descending: true
+            maintain_order: true
       isolates_per_missing_category:
         ui_label: "Isolates per category of missing alleles"
         from: isolates
@@ -286,11 +291,12 @@ analysis_groups:
           x: pct_typed
           fill: typed_group
         layers:
-          # Bins of 1 %, starting at 0, so that 90 and 95 are bin edges and no bar has two colours.
+          # Bins of 1 %. A bar holds its lower border (the bar 95 to 96 holds 95), so that no bar has two colours. The edges lie
+          # a billionth below the whole numbers for this; `closed: left` is not used, because it loses the highest value.
           - name: plotnine_geom_histogram
             params:
               binwidth: 1
-              boundary: 0
+              boundary: -1.0e-9
           - name: plotnine_scale_fill_manual
             params:
               name: Typed
