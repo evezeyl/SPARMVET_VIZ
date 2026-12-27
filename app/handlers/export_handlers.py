@@ -32,7 +32,7 @@ import zipfile
 from pathlib import Path
 
 from utils.filter_values import HAS_VALUE
-from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refuse_if_changed
+from app.modules.changed_elsewhere import NOT_EXPORTED_WORDS, refusal_words, refuse_if_changed
 from app.modules.import_switch import NO_SESSION_PANEL
 from app.modules.session_register import portable_path, recipe_file_words
 
@@ -1233,8 +1233,9 @@ def define_export_server(input, output, session, *,
         with reactive.isolate():
             _session = (home_state.get() or {}).get("session_id") or "" if home_state is not None else ""
             if refuse_if_changed(session_manager, _session, NOT_EXPORTED_WORDS, writing=False):      # item 665: the bundle would hold the older steps of this page
-                _notify("\u274c " + NOT_EXPORTED_WORDS, type="error", duration=None)
-                yield blocked_export_zip(NOT_EXPORTED_WORDS)
+                _words = refusal_words(session_manager, _session, NOT_EXPORTED_WORDS)
+                _notify("\u274c " + _words, type="error", duration=None)
+                yield blocked_export_zip(_words)
                 return
         try:
             # the bar of the export, which draws every figure; the page puts the time passed beside the bar (item 657)

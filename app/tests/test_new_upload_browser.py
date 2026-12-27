@@ -17,7 +17,7 @@ from shiny.run import ShinyAppProc
 from app.testlab import words
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.example_data_page import answer
-from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_recipe, _wait_shiny
+from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_recipe, _open_app, _wait_shiny
 
 ROOT = Path(__file__).resolve().parents[2]
 tl = create_app_fixture(str(ROOT / "app" / "tests" / "testlab_screen_app.py"), scope="module")
@@ -61,8 +61,8 @@ def test_prepare_takes_the_newest_file_of_a_name_and_refuses_two_at_once(page: P
 
 
 def _open_tool(page: Page, app: ShinyAppProc, tool: str, box: str) -> None:
-    page.goto(app.url)
-    page.wait_for_selector("#sidebar_nav", timeout=60_000)
+    # HOME opens its default recipe first, and the app answers nobody until that is over (current limit, D-1433): wait for it
+    _open_app(page, app.url)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
     page.wait_for_selector("#tl-menu .accordion-button", timeout=120_000)
     _wait_shiny(page, timeout=120_000)

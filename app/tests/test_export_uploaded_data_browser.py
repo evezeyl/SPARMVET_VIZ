@@ -49,9 +49,11 @@ def _tier1_key(readme: str, table: str) -> str:
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="the upload controls only exist for interactive app features files")
 def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Page, shiny_app: ShinyAppProc, tmp_path):
     lines = TABLE_FILE.read_text().splitlines(keepends=True)
+    assert MARKER not in "".join(lines), "the example data holds the marker: the test would prove nothing"
     cells = lines[1].split("\t")
-    assert cells[1] == "sul1"
-    cells[1] = MARKER
+    gene_column = lines[0].rstrip("\n").split("\t").index("Gene")
+    assert cells[gene_column] not in ("", MARKER)
+    cells[gene_column] = MARKER
     own = tmp_path / "my_own_resfinder.tsv"
     own.write_text(lines[0] + "\t".join(cells) + "".join(lines[2:]))
     sha = hashlib.sha256(own.read_bytes()).hexdigest()

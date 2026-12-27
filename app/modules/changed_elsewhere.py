@@ -7,7 +7,7 @@ session, or give them out in an export, asks `refuse_if_changed` first; the writ
 PROVISIONAL words.
 
 # @deps
-# provides: function:refuse_if_changed, constant:CHANGED_WORDS, constant:LOAD_ID
+# provides: function:refuse_if_changed, function:refusal_words, constant:CHANGED_WORDS, constant:LOAD_ID
 # consumes: app/modules/session_manager.py (changed_elsewhere, not_loaded, replaced_by_own_import), app/modules/session_choice.py (the click "Start a new session")
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py,
 #              app/handlers/session_handlers.py, app/modules/audit_session_save.py
@@ -49,13 +49,17 @@ def _dialog(words: str, kept: str, title: str, *extra):
                     title=title, easy_close=False)
 
 
+def refusal_words(session_manager, session_id: str, words: str) -> str:
+    """The sentence about a session that is not what this page holds: the user's own import when that is what changed it, else `words`. The dialog and the file of a refused export both ask here."""
+    return REPLACED_WORDS if session_manager.replaced_by_own_import(session_id) else words
+
+
 def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WORDS, *, writing: bool = True) -> bool:
     """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) it holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
     if session_manager is None or not session_id:
         return False
     if session_manager.changed_elsewhere(session_id):
-        if session_manager.replaced_by_own_import(session_id):
-            words = REPLACED_WORDS
+        words = refusal_words(session_manager, session_id, words)
         ui.modal_show(_dialog(words, KEPT_WORDS, "Changed somewhere else"))
         return True
     steps, pins = session_manager.not_loaded(session_id) if writing else (0, 0)

@@ -47,8 +47,8 @@ TSV = (
     "s3\t2020-01-03\ttrue\t10:30:00.250000\t2020-01-03 00:00:00.250000\t2020-01-03 02:00:00.250000\n"
     "s4\t\t\t\t\t\n"
 )
-ALL = ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between"]
-COMPARE = ["eq", "ne", "gt", "ge", "lt", "le", "between"]
+ALL = ["in", "not_in", "eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]      # "has a value" is offered on every type that has a filter, last (D-1854)
+COMPARE = ["eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]
 
 
 def _free_port() -> int:
@@ -205,7 +205,7 @@ def test_a_date_has_a_date_picker_for_each_comparison_and_two_for_between(page: 
 def test_true_false_is_two_choices_equal_and_not_equal(page: Page, typed_app):
     _open_dialog(page, typed_app, "flag")
     expect(page.locator("#fb_col_type")).to_have_text("flag holds true or false (Boolean).", timeout=10_000)
-    assert _ops(page) == ["eq", "ne"]
+    assert _ops(page) == ["eq", "ne", "has_value"]
     choices = page.locator("input[name=fb_value]").evaluate_all("els => els.map(e => e.value)")
     assert choices == ["true", "false"]
     page.locator("input[name=fb_value][value=false]").check()
@@ -279,7 +279,7 @@ def test_a_date_and_time_is_a_date_picker_and_three_boxes_and_keeps_the_exact_li
 
 def test_text_keeps_the_list_and_has_no_greater_or_less(page: Page, typed_app):
     _open_dialog(page, typed_app, "sample_id")
-    assert _ops(page) == ["in", "not_in", "eq", "ne"]
+    assert _ops(page) == ["in", "not_in", "eq", "ne", "has_value"]
 
 
 def test_an_empty_box_says_so_and_adds_no_filter(page: Page, typed_app):

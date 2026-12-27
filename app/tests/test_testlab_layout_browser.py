@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.testlab_samples import write_example
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -43,12 +44,11 @@ def _wait(page: Page) -> None:
 
 
 def _open_test_lab(page: Page, shiny_app: ShinyAppProc) -> None:
-    page.goto(shiny_app.url)
-    page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
+    # HOME opens its default recipe first, and the app answers nobody until that is over (current limit, D-1433): wait for it
+    _open_app(page, shiny_app.url)
     page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
     page.wait_for_selector("#tl-menu .accordion-button", timeout=OPENING_WAIT_MS)
-    # The menu is there while HOME still opens its recipe (measured: 34 s): wait for the end of that here, not in the shorter waits of a single action.
-    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=OPENING_WAIT_MS)
+    _wait_shiny(page, OPENING_WAIT_MS)
 
 
 def _choose(page: Page, tool: str) -> None:
