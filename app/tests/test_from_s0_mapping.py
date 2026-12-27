@@ -92,18 +92,18 @@ def _tracked_recipes() -> dict[str, str]:
     return found
 
 
-def _gate():
-    """The gate script `assets/scripts/golden_vs_s0.py`: it names once the recipes left out of the comparison. The S0 mapping is a frozen record of the old form and
-    is not edited for them."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("golden_vs_s0_gate", ROOT / "assets" / "scripts" / "golden_vs_s0.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_GATE = _gate()          # read once at import: a test may point ROOT elsewhere
-LEFT_OUT = _GATE.LEFT_OUT          # not compared any more (item 529), each with its reason
+# The recipes that are no longer compared with the S0 mapping (Eve, 2026-12-25, item 529: the comparison ends for the recipes whose data change; figshare was
+# added when its tables and figures were decided anew, items 656 and 671 to 683, its data unchanged). Key: "<folder> <recipe id>"; value: why, in one plain
+# line. The mapping is a frozen record of the old form and is not edited for them. The list is pinned below.
+LEFT_OUT = {
+    "testing/recipes figshare_integration": "its joins and its three figures were replaced (items 656 and 671 to 683: tests and genes no longer joined, column renamed, replicons left out)",
+    "testing/recipes cgmlst_hamming": "its data files changed (testing/data/cgmlst_hamming/: 50 invented samples, item 527)",
+    "testing/recipes 1_test_data_ST22_dummy": "its data files changed (testing/data/1_test_data_ST22_dummy/: the invented set), and its figures with items 528 and 531",
+    "testing/recipes 3_test_no_joins": "it reads testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv, which changed with the demo data",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_dirty": "its data files changed (app/tests/equality/data/dirty/, made from the demo data); a copy of the demo recipe",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_dirty_no_null_text": "its data files changed (app/tests/equality/data/dirty/, made from the demo data); a copy of the demo recipe",
+    "app/tests/equality/recipes 1_test_data_ST22_dummy_emptied": "its data files changed (app/tests/equality/data/emptied/, made from the demo data); a copy of the demo recipe",
+}
 
 
 def problems(mapping: dict) -> list[str]:
@@ -167,6 +167,41 @@ def mapping():
 
 def test_the_mapping_agrees_with_every_recipe(mapping):
     assert problems(mapping) == []
+
+
+def test_the_recipes_left_out_are_exactly_these():
+    """A recipe that is left out is not compared with the old values any more, so no name comes in by itself."""
+    copies = "app/tests/equality/recipes 1_test_data_ST22_dummy_"
+    assert set(LEFT_OUT) == {"testing/recipes cgmlst_hamming", "testing/recipes 1_test_data_ST22_dummy", "testing/recipes 3_test_no_joins",
+                                  "testing/recipes figshare_integration", copies + "dirty", copies + "dirty_no_null_text", copies + "emptied"}, (
+        "LEFT_OUT changed. A name may be added only when the data of that recipe changed on purpose, by a decision "
+        "(item 529), or when its tables were decided anew; write which data file or item beside it, then change this list.")
+    assert all(why.strip() for why in LEFT_OUT.values())
+
+
+def test_the_counts_of_the_named_places():
+    from utils.recipe_tiers import named_place_index
+
+    # all named places (D-1450, D-1469; design 11.1); the includes are read by the loader, so the files are loaded below
+    total = [0, 0]
+    for rid in ("1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration", "3_test_no_joins", "stress_test_master"):
+        raw = ConfigManager(str(ROOT / "testing" / "recipes" / f"{rid}.yaml")).raw_config
+        for tier, _, _ in named_place_index(raw).values():
+            total[0] += tier == "tier2"
+            total[1] += tier == "tier3"
+    raw = ConfigManager(str(ROOT / "testing" / "recipes" / "retest" / "retest_tier2.yaml")).raw_config
+    total[0] += sum(1 for t, _, _ in named_place_index(raw).values() if t == "tier2")
+    assert total == [18, 11]     # demo: 12 T2 and 8 T3; cgmlst: 2 and 3; figshare: 3; retest_tier2: 1
+    eq = [0, 0]
+    for rid in ("1_test_data_ST22_dummy_dirty", "1_test_data_ST22_dummy_dirty_no_null_text", "1_test_data_ST22_dummy_emptied"):
+        raw = ConfigManager(str(ROOT / "app" / "tests" / "equality" / "recipes" / f"{rid}.yaml")).raw_config
+        for tier, _, _ in named_place_index(raw).values():
+            eq[0] += tier == "tier2"
+            eq[1] += tier == "tier3"
+    # per recipe 4 named T2 (hits_by_gene_count, disinfectant_hits, one_row_per_sample, plasmid_counts) and 5 named T3 (hits_no_hit_labelled, disinfectant_genes_per_sample,
+    # plasmid_share_by_country, predicted_mdr_per_country, predicted_mdr_per_source);
+    # every one is compared with its hand-written counterpart (app/tests/equality/reference_1_test_data_ST22_dummy.py PLACES, test_recipe_equals_hand_written.py)
+    assert eq == [12, 15]
 
 
 def test_every_plot_is_present_once(mapping):

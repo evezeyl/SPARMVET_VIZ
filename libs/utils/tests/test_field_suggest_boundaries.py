@@ -159,3 +159,10 @@ def test_a_column_of_words_only_is_text_with_no_reason():
     """Docstring rule 5: the reason that names a value is given only when the column holds plain numbers AND something else."""
     assert fs.suggest_type(text("a", "b")) == fs.TypeSuggestion("String")
     assert fs.suggest_type(text("NaN")) == fs.TypeSuggestion("String")
+
+
+def test_a_column_with_empty_cells_is_not_offered_as_a_key():
+    """Two rows with nothing in them are not two different values: the column cannot tell those rows apart."""
+    df = pl.DataFrame({"id": ["a", "b", None, None], "word": ["a", "b", "NA", "NA"], "other": ["1", "2", "3", "4"]})
+    assert [c.all_different for c in fs.suggest_columns(df, null_values=["NA"])] == [False, False, True]
+    assert fs.infer_fields(df, null_values=["NA"])[1] == ["other"]
