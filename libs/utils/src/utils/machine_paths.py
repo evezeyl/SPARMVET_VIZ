@@ -17,7 +17,7 @@ from typing import Iterable
 
 _WINDOWS = re.compile(r"[A-Za-z]:|\\\\")
 PROJECT_FOLDER = "the project folder"
-OTHER_FOLDER = "a folder of this computer"
+OTHER_FOLDER = "a folder of the computer that runs the app"
 
 _END = r"(?=$|[/\\'\"\s:;,)\]}>}<&|?#]|\.(?:\s|$))"      # what may follow a folder: a longer name (`/home/ann2`) is another folder
 
