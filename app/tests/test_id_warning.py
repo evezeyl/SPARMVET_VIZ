@@ -18,6 +18,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_warning.py -q
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from app.modules.app_root import app_folder
 from app.modules.id_check_run import id_log_folder, run_id_checks
 from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, has_warning, ids_differ, log_place_text, mark_read, quiet_line, read_status,
                                     warning_lines)
@@ -164,9 +165,11 @@ def test_the_last_click_is_the_one_shown_and_an_earlier_one_stays_in_the_log(tmp
 
 
 def test_a_click_that_cannot_be_written_says_why_and_never_raises(tmp_path):
-    blocker = tmp_path / "not_a_folder"
+    live_session(tmp_path, SID)
+    blocker = id_log_folder(tmp_path)      # a file stands where the folder of the id logs would be
+    blocker.parent.mkdir(parents=True, exist_ok=True)
     blocker.write_text("x")
-    outcome = quiet(mark_read, blocker, SID, "w", "a", "b")
+    outcome = quiet(mark_read, tmp_path, SID, "w", "a", "b")
     assert not outcome.written and outcome.problem and "could not be written" in outcome.problem
 
 
