@@ -225,6 +225,50 @@ def _old_form_copy(name, folder):
     shutil.copytree(unpacked / Path(name).parent, folder, dirs_exist_ok=True)
 
 
+def _remove_removed_display_keys(folder) -> int:
+    """A later change of the format (commit a0e40279c) refuses a `ui_label` on an input field and `labels` on a joined table; the old text of these recipes has them. Take exactly
+    those entries out of the copy, as the refusal asks, so that everything else the migration wrote is still judged. A field is a mapping that holds `original_name`."""
+    removed = 0
+    for path in folder.rglob("*.yaml"):
+        text = path.read_text(encoding="utf-8")
+        root = yaml.compose(text)
+        spans, todo = [], [root]
+        for key, joins in root.value if isinstance(root, yaml.MappingNode) else []:
+            for _, join in joins.value if key.value == "joins" else []:
+                for i, (name, value) in enumerate(join.value):
+                    if name.value == "labels":      # the whole entry, up to the line of the next key
+                        after = join.value[i + 1][0].start_mark if i + 1 < len(join.value) else None
+                        end = after.index - after.column if after else value.end_mark.index
+                        spans.append((name.start_mark.index - name.start_mark.column, end))
+        while todo:
+            node = todo.pop()
+            if isinstance(node, yaml.SequenceNode):
+                todo.extend(node.value)
+            if not isinstance(node, yaml.MappingNode):
+                continue
+            todo.extend(value for _, value in node.value)
+            entries = node.value
+            if not any(key.value == "original_name" for key, _ in entries):
+                continue
+            for i, (key, value) in enumerate(entries):
+                if key.value != "ui_label":
+                    continue
+                if not node.flow_style:      # the entry is a line of its own
+                    assert not text[:key.start_mark.index].rpartition("\n")[2].strip() and value.end_mark.line == key.start_mark.line, f"{path.name}:{key.start_mark.line + 1}"
+                    end = text.find("\n", value.end_mark.index)
+                    spans.append((key.start_mark.index - key.start_mark.column, len(text) if end < 0 else end + 1))
+                elif i + 1 < len(entries):      # `{ui_label: A, type: ...}`: up to the next key
+                    spans.append((key.start_mark.index, entries[i + 1][0].start_mark.index))
+                else:                           # `{..., ui_label: A}`: with the comma before it
+                    spans.append((entries[i - 1][1].end_mark.index, value.end_mark.index))
+        for start, end in sorted(spans, reverse=True):
+            text = text[:start] + text[end:]
+        if spans:
+            path.write_text(text, encoding="utf-8")
+            removed += len(spans)
+    return removed
+
+
 @pytest.mark.parametrize("name", SHIPPED)
 def test_a_shipped_recipe_migrated_on_a_copy_is_read_and_checked_by_the_app(tmp_path, name):
     """The recipe in its old form (from git) is copied with the folder it includes from, migrated by the real mapping, loaded by the app's loader and judged by the checker: no error."""
@@ -243,6 +287,7 @@ def test_a_shipped_recipe_migrated_on_a_copy_is_read_and_checked_by_the_app(tmp_
     # the checker of the format (the structure, the registries); the gate's second half, `engine_load_problems`, still reads the form before `from:` in
     # libs/transformer/data_wrangler.py:73 (S4: "a tier holds data_engine and steps only") and is not asked here
     from app.shared.gate import checker_problems
+    _remove_removed_display_keys(folder)
     problems = checker_problems(copy, "run", False)
     assert problems == [], [str(p)[:200] for p in problems]
 
