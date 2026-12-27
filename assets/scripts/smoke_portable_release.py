@@ -380,11 +380,11 @@ def pdf_picture_problems(pdf: bytes, tolerance: float = 1.01) -> List[str]:
 
 
 NOT_READ = ("", "null", "~", "unknown", "nogit", "not recorded", "not a release, no git history")      # the last one: the words of app/modules/app_versions.py (a test holds them equal)
-NAMED_VERSIONS = ("python", "app", "polars", "plotnine", "shiny")
+NAMED_VERSIONS = ("python", "app", "polars", "plotnine", "shiny", "pillow")
 
 
 def version_problems(bundle: zipfile.ZipFile, in_container: bool = False) -> List[str]:
-    """What the record of an export of a BUILT release does not say about its versions (item 465): app, release, commit, python, polars, plotnine, shiny, the sha256 of uv.lock, and,
+    """What the record of an export of a BUILT release does not say about its versions (item 465): app, release, commit, python, polars, plotnine, shiny, pillow, the sha256 of uv.lock, and,
     for a smoke test of the image (`in_container`), that it ran in a container and the name of the image, whether or not the export lists it as missing.
     Reads effective_run.yaml line by line: the runner of the smoke test has no YAML library."""
     records = [n for n in bundle.namelist() if n.rsplit("/", 1)[-1] == "effective_run.yaml"]

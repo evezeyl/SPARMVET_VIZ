@@ -173,3 +173,11 @@ def test_the_title_says_one_sample_only_when_one_condition_is_behind_the_whole_l
     assert removal.note_of([alone, _condition(clean=1)], None, str, str, entity=SAMPLE).warnings == ("Removed sample still in 1 figure; may still be counted in 1 other",)
     several = _condition(holds=("P1",), counted=("P2",))      # one id is still seen, the number removed is not known
     assert removal.note_of([several], None, str, str, entity=SAMPLE).warnings == ("What was removed is still in 1 figure; may still be counted in 1 other",)
+
+
+def test_the_removal_sentences_carry_the_hover_text_they_are_given():
+    from app.modules.removal_facts import Line
+    from app.modules.audit_sections import removal_rows
+    said = [Line("Figure: 2 farms\u2026 fewer", "", ())]
+    assert 'title="farm / full word"' in str(removal_rows(said, "farm / full word")[0])
+    assert "title=" not in str(removal_rows(said, None)[0]) and removal_rows([], "x") == []

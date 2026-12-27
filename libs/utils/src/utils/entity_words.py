@@ -33,12 +33,17 @@ class EntityWords:
         return f"{number} {self.word(number)}"
 
     def title(self) -> str:
-        """The plural at the start of a title."""
-        return self.plural[:1].upper() + self.plural[1:]
+        """The plural at the start of a title. A first word that has a capital of its own ("mRNA", "pH") stays as the recipe writes it."""
+        first = self.plural.split(" ", 1)[0]
+        return self.plural[:1].upper() + self.plural[1:] if first == first.lower() else self.plural
 
     def short(self) -> "EntityWords":
         """The words as the panel shows them: a very long one is cut."""
         return EntityWords(_cut(self.noun), _cut(self.plural))
+
+    def full_on_hover(self) -> "str | None":
+        """"noun / plural" in full when `short` cuts one of them, else None: what a text with the cut words gives on hover."""
+        return f"{self.noun} / {self.plural}" if self.short() != self else None
 
 
 def _plain(value: Any) -> str:

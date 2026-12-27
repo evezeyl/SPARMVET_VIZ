@@ -197,3 +197,22 @@ def test_the_export_provenance_records_the_app_version_and_the_versions_of_the_o
         all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="a" * 64, data_sha="b" * 64, bootloader=SimpleNamespace(available_data_analysis_recipes={}))
     assert prov["app_version"] == "0.1.0" and prov["git_commit"] == "abc1234"
     assert prov["software_versions"]["polars"] == "1.2.3" and prov["software_versions"]["plotnine"] == "0.14.0" and prov["software_versions"]["app"] == "0.1.0"
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_the_export_provenance_names_the_version_of_pillow_or_says_it_is_not_recorded(monkeypatch, readable):
+    """Pillow writes the pictures of an export."""
+    import PIL
+    from datetime import datetime
+    from types import SimpleNamespace
+    from app.handlers.export_handlers import build_export_provenance
+    if not readable:
+        monkeypatch.delattr(PIL, "__version__")
+    prov = build_export_provenance(
+        now=datetime(2026, 12, 3), data_analysis_recipe_id="tiny", safe_name="x", app_features="qa", preset="p", dpi=100,
+        all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="a" * 64, data_sha="b" * 64, bootloader=SimpleNamespace(available_data_analysis_recipes={}))
+    unrecorded = [line["detail"] for line in prov["not_recorded"]]
+    if readable:
+        assert prov["software_versions"]["pillow"] == PIL.__version__ and "the version of Pillow" not in unrecorded
+    else:
+        assert "pillow" not in prov["software_versions"] and "the version of Pillow" in unrecorded

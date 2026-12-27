@@ -138,6 +138,11 @@ _NO_OUTLINE = "At least one value in the dash list must be positive"
 _NO_OUTLINE_WORDS = ("linetype asks for dashes, and a shape without an outline has no line to draw them on",
                      "write color in the params of that layer (for example color: black), or tie color to a column, or take linetype out")
 
+# mizani places the marks of a short date-time scale at a microsecond that does not exist (some spans of about a second or less; it is not patched here)
+_NO_DATE_MARKS = "microsecond must be in 0..999999"
+_NO_DATE_MARKS_WORDS = ("plotnine cannot place the marks of a date-time axis or legend for these values, which cover about a second or less",
+                        "write the marks in `breaks` of the date-time scale of that column, or draw the time as a number with a step in the recipe")   # PROVISIONAL words
+
 # a violin is the shape of a spread: a group with one value (or one value many times) has none, and an axis then has nothing to take its range from
 _RASTER_LEGEND_WORDS = ("plotnine cannot draw the legend of geom_raster with one key for each value",
                         "use plotnine_geom_tile, which draws the same tiles on an evenly spaced grid and has a legend, or hide the legend of this layer with show_legend: false")
@@ -462,6 +467,8 @@ class PlotContext:
             return exc
         if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
             return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        if isinstance(exc, ValueError) and _NO_DATE_MARKS in str(exc):   # the values of the scale, not one layer, are the cause
+            return plot_failure(self.plot_id, *_NO_DATE_MARKS_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         if isinstance(exc, KeyError) and exc.args == ("size",):
             try:
                 rasters = self._raster_legend()

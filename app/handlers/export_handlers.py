@@ -310,6 +310,11 @@ def build_export_provenance(
         sw_versions["shiny"] = _shiny.__version__
     except Exception as exc:
         _missing("the version of Shiny", exc)
+    try:
+        import PIL as _pillow       # it writes the pictures of the bundle
+        sw_versions["pillow"] = _pillow.__version__
+    except Exception as exc:
+        _missing("the version of Pillow", exc)
 
     # Data analysis recipe info (EXPORT-AUDIT-COMPLETE-1)
     data_analysis_recipe_path_str = NOT_RECORDED
@@ -1783,7 +1788,7 @@ def define_export_server(input, output, session, *,
 
                 def _app_remarks(p_id: str) -> list[str]:
                     reaching = [_r for _r, _f in zip(_place_records, _step_facts) if p_id in _f["plots"]]
-                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config).short())
+                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config))
                     return ([said] if said else []) + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
 
                 # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)
@@ -2549,7 +2554,8 @@ def define_export_server(input, output, session, *,
                 "Open the tables in Excel:",
                 *EXCEL_UTF8_LINES,
             ]
-            zf.writestr(f"{bundle_dir}/README.txt", "\n".join(readme_lines))
+            # one entry is one line of the file: a reason typed on several lines cannot look like another line of it (`audit_steps.yaml` keeps it as typed)
+            zf.writestr(f"{bundle_dir}/README.txt", "\n".join(" ".join(line.splitlines()) for line in readme_lines))
 
             # ── effective_run.yaml, last: it holds the fingerprint (sha256) of the audit steps file and of every output file of the bundle, and of every file of the session part (D-1324) ──
             _bundle_prefix = f"{bundle_dir}/"
