@@ -139,6 +139,8 @@ _NO_OUTLINE_WORDS = ("linetype asks for dashes, and a shape without an outline h
                      "write color in the params of that layer (for example color: black), or tie color to a column, or take linetype out")
 
 # a violin is the shape of a spread: a group with one value (or one value many times) has none, and an axis then has nothing to take its range from
+_RASTER_LEGEND_WORDS = ("plotnine cannot draw the legend of geom_raster with one key for each value",
+                        "use plotnine_geom_tile, which draws the same tiles on an evenly spaced grid and has a legend, or hide the legend of this layer with show_legend: false")
 _NO_VIOLIN_WORDS = ("no violin can be drawn: a violin needs at least two different values in a group, and no group has them",
                     "keep rows so that a group holds two different values, or write plotnine_geom_point in the place of the violin")   # PROVISIONAL words
 
@@ -315,6 +317,22 @@ class PlotContext:
             return look, self.steps[found[0]].where if found else None
         return None
 
+    def _raster_legend(self) -> Optional[str]:
+        """The geom_raster layer whose legend of keys is what fails (plotnine's legend key needs `size`, which the geom has not): proven by drawing the
+        plot with that layer out of the legend. None when not proven."""
+        for index, step in enumerate(self.steps):
+            if not step.name.endswith("geom_raster"):
+                continue
+            other = copy.copy(self)
+            other.steps = [*self.steps]
+            other.steps[index] = replace(step, params={**step.params, "show_legend": False})
+            try:
+                if _drawable(other.build(len(other.steps))) is True:
+                    return step.where
+            except Exception:   # noqa: BLE001 - not proven: the failure is told as it is
+                continue
+        return None
+
     def _identity_looks(self) -> set:
         """The looks whose scale in force (the last one written) is an identity scale."""
         acting = {scale_aesthetic(step.name): step.name for step in self.steps if scale_aesthetic(step.name)}
@@ -432,6 +450,10 @@ class PlotContext:
             return exc
         if _NO_OUTLINE in str(exc):   # found when the picture is rendered, which the search for a layer does not do
             return plot_failure(self.plot_id, *_NO_OUTLINE_WORDS, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
+        if isinstance(exc, KeyError) and exc.args == ("size",):
+            raster = self._raster_legend()
+            if raster is not None:
+                return plot_failure(self.plot_id, *_RASTER_LEGEND_WORDS, layer=raster, evidence={"error_type": type(exc).__name__, "error_detail": str(exc)[:200]})
         gap = self._scale_gap(exc)   # before the empty cells: a scale that names marks says what to write in it
         if gap is not None:
             return gap
