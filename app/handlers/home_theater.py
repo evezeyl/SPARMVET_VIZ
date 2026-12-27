@@ -768,14 +768,17 @@ def define_server(input, output, session, *,
             _reader_fault(exc, "_plot_reads", "the table a plot reads is not named")
             return ""
 
-    def _plot_and_steps_are_open(p_id: str) -> bool:
-        """True when the plot `p_id` is in the open recipe and the steps in the view are those of that recipe. While the recipe changes, the plots of the recipe left are still on the page and its
-        steps are still in the view until they are set aside (`_move_steps`): neither may be read with the graph of the other recipe."""
+    def _steps_are_open() -> bool:
+        """True when the steps in the view are those of the open recipe. While the recipe changes, the steps of the recipe left are still in the view until they are set aside (`_move_steps`):
+        they are never read with the other recipe (a step is written at a table or a plot by name). THE one rule of every reader of the committed steps."""
         if home_state is not None:
             home_state.get()      # first, so that the reader is drawn again when the steps have moved
-        if not plot_entry_of(active_cfg().raw_config, p_id):
-            return False
-        return _steps_recipe["id"] is None or _steps_recipe["id"] == _open_recipe_id()
+        return _steps_recipe["id"] is None or _steps_recipe["id"] == recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
+
+    def _plot_and_steps_are_open(p_id: str) -> bool:
+        """True when the plot `p_id` is in the open recipe and the steps in the view are those of that recipe (`_steps_are_open`): while the recipe changes, the plots of the recipe left are still
+        on the page."""
+        return _steps_are_open() and bool(plot_entry_of(active_cfg().raw_config, p_id))
 
     def _audit_nodes_for(subtab_id: str | None) -> list[dict]:
         """The committed audit steps the plot `subtab_id` is built from, at any tier: written at its own tier 3 or at a table it is built from (`nodes_reaching_plot`), each
@@ -892,7 +895,10 @@ def define_server(input, output, session, *,
         return _place_audit[0]
 
     def _committed_place_nodes() -> list[dict]:
-        return place_nodes((home_state.get().get("audit_pipeline", []) or []) if home_state is not None else [])
+        """The audit steps of the view that are steps of the open recipe (`_steps_are_open`); none while those of the recipe left are still in the view."""
+        if home_state is None or not _steps_are_open():
+            return []
+        return place_nodes(home_state.get().get("audit_pipeline", []) or [])
 
     def _audited_t3_lf(plot_id: str, told=None):
         """The table `plot_id` reads in the audit copy made from the audit steps written at a place upstream (`audit_view.PlaceAudit`), lazy; None when no such step
