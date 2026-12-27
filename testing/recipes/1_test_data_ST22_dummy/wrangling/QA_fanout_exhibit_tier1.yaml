@@ -3,6 +3,8 @@
 # The table starts from the ResFinder table (data first); the metadata and the VirulenceFinder table are left-joined to it.
 steps:
   - action: polars_join
+    ui_label: "A join that repeats lines"
+    description: "Each resistance line is repeated once for each virulence gene of the sample. This shows a known fault: do not count these lines."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left

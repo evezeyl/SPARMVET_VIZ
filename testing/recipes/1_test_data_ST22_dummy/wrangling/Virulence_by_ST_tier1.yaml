@@ -3,6 +3,8 @@ steps:
   # also a sample with no listed virulence gene (the join to the APEC/STEC list is a left join here, not the whitelist of ST22_Anchor, which
   # would drop such a sample and so shrink the number of samples of its sequence type; issue #67).
   - action: polars_join
+    ui_label: "Add the listed virulence genes"
+    description: "The virulence genes of each sample are added; a gene name is kept only when it is on the list. Every sample of the MLST table stays."
     right_ingredient: VirulenceFinder
     'on': [sample_id]
     how: left

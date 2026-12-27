@@ -2,6 +2,8 @@
 steps:
   # Step 1: Build the Sample Backbone. The base table is the first ingredient (MLST), so it is not joined with itself.
   - action: polars_join
+    ui_label: "Add source, year and country"
+    description: "The source, year and country of each sample are added from the metadata. Every line stays."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left
@@ -10,6 +12,8 @@ steps:
   # One number for each line of the table so far (a sample). The join with VirulenceFinder repeats such a line once for each virulence
   # gene; the number says which lines came from the same one.
   - action: polars_with_row_index
+    ui_label: "Keep the listed virulence genes"
+    description: "The virulence genes are added and only those on the APEC/STEC list are kept. A sample with none keeps one line without a gene name."
     name: line_before_virulence
 
   # Step 2: Bring in the Virulence Hits
@@ -48,7 +52,5 @@ steps:
     mapping:
       VF_gene: selected_virulence_genes
       VF_protein: vf_protein
-  - action: polars_select
-    exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "selected_virulence_genes", "vf_protein"]
   - action: polars_select
     exprs: ["sample_id", "source", "year", "country", "sequence_type", "serotype", "selected_virulence_genes", "vf_protein"]

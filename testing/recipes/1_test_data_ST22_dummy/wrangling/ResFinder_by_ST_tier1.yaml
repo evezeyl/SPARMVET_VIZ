@@ -1,6 +1,8 @@
 steps:
   # Starts from the MLST table (one line per sample), so that EVERY sample stays, also one with no ResFinder hit.
   - action: polars_join
+    ui_label: "Add hits and drug categories"
+    description: "The resistance hits of each sample are added and each predicted drug gets its category from the drug table. Where ResFinder writes 'unknown[...]' (no predicted drug), the column 'CGE predicted phenotype' is read instead; the MDR count does not do this."
     right_ingredient: ResFinder
     'on': [sample_id]
     how: left
@@ -24,6 +26,8 @@ steps:
   # Biocides are not antimicrobials: disinfectant and stress-tolerance genes are not in this figure (they have their own heatmap). The drugs that are
   # biocides give no line; a sample left with no line keeps one, with no gene, so that every sample stays. A drug that is not in the table stays.
   - action: polars_with_columns
+    ui_label: "Antimicrobial genes, one line for each category"
+    description: "Biocide lines are left out. A category missing from the drug table reads 'not in the reference table'; a gene appears once for each of its categories."
     comment: "True for a line of a gene and a drug that is not a biocide."
     named_exprs:
       _shown: (pl.col('gene').is_not_null() & (pl.col('drug_kind') != 'biocide').fill_null(True)).fill_null(False)

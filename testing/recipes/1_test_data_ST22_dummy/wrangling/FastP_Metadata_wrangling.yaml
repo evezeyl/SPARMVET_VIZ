@@ -1,5 +1,7 @@
 steps:
   - action: polars_join
+    ui_label: "Add source, year and country"
+    description: "The source, year and country of each sample are added from the metadata. Every line stays."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left

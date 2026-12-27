@@ -2,12 +2,16 @@ steps:
   # One line per ResFinder line, with the kind of its gene. Used by the joined tables ResFinder_genes (the two gene heatmaps) and QA_AMR_per_sample
   # (the number of genes per sample), so that both say the same about a gene.
   - action: polars_join
+    ui_label: "Add source, year and country"
+    description: "The source, year and country of each sample are added from the metadata. Every line stays."
     comment: "The sample's source, year and country (left join: every ResFinder line stays)."
     right_ingredient: metadata_schema
     'on': [sample_id]
     how: left
     maintain_order: left_right
   - action: polars_with_row_index
+    ui_label: "Kind of each gene"
+    description: "The drug table says whether each gene is against an antimicrobial, a biocide or both; 'not in the drug table' when it knows none of its drugs. Where ResFinder writes 'unknown[...]' (no predicted drug), the column 'CGE predicted phenotype' is read instead."
     comment: "Numbers the lines, to bring them back to one line per hit after the drugs are looked up."
     name: _hit
   - action: polars_with_columns

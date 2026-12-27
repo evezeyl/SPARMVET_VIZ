@@ -112,6 +112,8 @@ def _single_value_problem(param_def: dict, value: Any) -> Optional[str]:
         return "write a single value"
     if widget == "bool" and not isinstance(value, bool):
         return "write true or false"
+    if widget in ("string", "column_selector") and not param_def.get("any_scalar") and not isinstance(value, str):     # any_scalar: the parameter is a value
+        return param_def.get("text_fix") or "write text; a number or true/false must be written in quotes"
     if widget == "number":
         column = bool(param_def.get("or_column"))                   # Polars takes a column name there too
         if isinstance(value, bool) or not isinstance(value, (int, float, str) if column else (int, float)):
