@@ -43,7 +43,7 @@ import shutil
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from utils.filter_values import HAS_VALUE
 from utils.id_completion import resolve_markers
@@ -81,7 +81,7 @@ class PlaceEffect:
     state: str
     columns_before: int = 0       # the columns of that table before and after the step: a drop changes these and no row (FLOW-3: a drop is tried like a condition)
     columns_after: int = 0
-    added_removed: int = 0        # of the removed rows, the lines the app added to complete the ids (their marker column says so)
+    added_removed: tuple = ()     # of the removed rows, (table, how many the table has no line for): its marker column says so
 
     @property
     def rows_removed(self) -> int:
@@ -268,7 +268,7 @@ class StepsEffect:
             effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
                                                               [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
                                                               place_namer(original.raw, graph),
-                                                              tuple(marker for marker, _why in resolve_markers(original.raw).values()))
+                                                              {table: marker for table, (marker, _why) in resolve_markers(original.raw).items()})
             places = [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list]
             figures, no_value, every_figure = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw), original.raw)
         except AUDIT_ERRORS as error:
@@ -334,7 +334,7 @@ class StepsEffect:
             return {"column": None, "ids": None, "distinct": None, "why": "the trial of this place is not available"}
         return removed_ids(pair[0], pair[1], list(id_columns))
 
-    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str], name_of: Callable[[str], str], markers: Sequence[str] = ()) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
+    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str], name_of: Callable[[str], str], markers: Optional[Mapping[str, str]] = None) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
         changed: Set[str] = set()
         pairs: dict = {}
         effects: List[PlaceEffect] = []
@@ -346,7 +346,7 @@ class StepsEffect:
             if not same:
                 changed.add(place)
             effects.append(PlaceEffect(place, name_of(place), rows_before, rows_after, NO_ROW_CHANGED if same else TABLE_CHANGED, columns_before, columns_after,
-                                       added_lines_removed(before, after, markers) if rows_after < rows_before else 0))
+                                       added_lines_removed(before, after, markers or {}) if rows_after < rows_before else ()))
         reached: Set[str] = set()
         for place in chosen:
             reached.update(graph.below(place))

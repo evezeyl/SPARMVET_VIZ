@@ -23,7 +23,7 @@ Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/t
 
 # @deps
 # provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:no_row_removed_warnings, constant:NO_ROW_REMOVED, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL, constant:PLACE_WARNING
-# consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/steps_effect.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
+# consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/steps_effect.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py, app/shared/plot_rows_line.py (no_line_words)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/modules/step_bar.py, app/tests/test_audit_try.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
 # @end_deps
@@ -35,9 +35,9 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.modules.audit_places import step_key
+from app.shared.plot_rows_line import no_line_words
 from app.modules.button_words import ADD_LABEL, DISCARD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from utils.entity_words import EntityWords
-from utils.id_completion import added_line_words
 from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
@@ -279,11 +279,9 @@ def _rows_words(removed: int, before: int) -> str:
     return f"removes {_count(removed, 'row', 'rows')} of {before}"
 
 
-def _added_words(number: int) -> str:
-    """The sentence about the removed lines that the app added to complete the ids (the app's own words for such a line); "" when there is none. PROVISIONAL words."""
-    if not number:
-        return ""
-    return f" {number} of them {'is a line' if number == 1 else 'are lines'} added to complete the ids ({added_line_words()})."
+def _added_words(removed: Sequence[tuple]) -> str:
+    """The sentences about the removed rows that a table has no line for (`added_lines_removed`), one for each table; "" when there is none. PROVISIONAL words."""
+    return "".join(f" {no_line_words(number, table)}" for table, number in removed)
 
 
 def _columns_words(removed: int, before: int) -> str:
@@ -331,7 +329,7 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     if kind == KIND_DROP:
         effects = tuple(f"{name_of(e.place)}: the step {_columns_words(e.columns_removed, e.columns_before)} here ({e.state})." for e in result.effects)
     else:
-        effects = tuple(f"{name_of(e.place)}: the step {_rows_words(e.rows_removed, e.rows_before)} here ({e.state}).{_added_words(getattr(e, 'added_removed', 0))}" for e in result.effects)
+        effects = tuple(f"{name_of(e.place)}: the step {_rows_words(e.rows_removed, e.rows_before)} here ({e.state}).{_added_words(getattr(e, 'added_removed', ()))}" for e in result.effects)
     reaches = list(result.reaches)
     tables = [r for r in reaches if r.kind == "table"]
     plots = [r for r in reaches if r.kind == "plot"]
