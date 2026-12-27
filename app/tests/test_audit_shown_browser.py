@@ -213,7 +213,7 @@ def test_a_table_no_plot_reads_and_a_plot_node_are_shown_with_their_own_words(re
     expect(page.locator("#home_data_preview_title")).to_contain_text("MLST Bar: Figure", timeout=15_000)
     # slice 3b: the plot shown is the open plot (there are no tabs in Audit mode), so a step may be written at it
     expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown: MLST Bar", timeout=30_000)
-    expect(page.locator("#filter_controls_ui")).not_to_contain_text("show the Result data (T3)", timeout=15_000)
+    expect(page.locator("#filter_controls_ui")).to_contain_text("Audit: build the condition here", timeout=15_000)
 
 
 @NEEDS_AUDIT
