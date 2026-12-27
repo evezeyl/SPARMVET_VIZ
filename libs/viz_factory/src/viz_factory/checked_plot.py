@@ -36,6 +36,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 import numpy as np
+from matplotlib.offsetbox import AnchoredOffsetbox
 from plotnine import aes, element_text, ggplot, labs, theme
 from plotnine._mpl.layout_manager import PlotnineLayoutEngine
 from utils.component_names import is_family, scale_aesthetic
@@ -493,7 +494,7 @@ class _TextsInside(PlotnineLayoutEngine):
     """plotnine's layout, and then: a title, subtitle or caption that runs out of the picture is broken into lines (D-2069) and the figure is laid out once more to make room.
 
     The words, the line breaks the recipe wrote, the place (over the panel or over the whole figure) and the alignment stay. A text is as wide as its place allows, and never narrower than
-    half of the picture; a block that is then still over the edge is moved in just enough. A text that is inside is not touched, so such a figure is the same to the pixel. PROVISIONAL rule."""
+    three quarters of the picture; a block that is then still over the edge is moved in just enough. A legend beside the drawing that reaches up or down to a text is kept clear of it. In a figure whose texts are all inside, nothing is touched, so it is the same to the pixel. PROVISIONAL rule."""
 
     def __init__(self, plot):
         super().__init__(plot)
@@ -512,20 +513,34 @@ class _TextsInside(PlotnineLayoutEngine):
                     artist.set_text(text)
                     artist.set_multialignment(_side(self.plot.theme.getp((kind, "ha"), "right")))
         super().execute(fig)
-        broken: list = []
-        for _ in range(3):                          # a new line can change the width of a panel that keeps its shape, and with it the place of a text
+        width = fig.bbox.width
+        margin = width * self.plot.theme.getp("plot_margin_left", 0.01)
+        limits: dict = {}                           # the artist of a text that is changed -> the stretch (left, right) it has to stay in
+        for _ in range(4):                          # fewer or more lines change the height of the panels, and with it where a legend beside them reaches
             changed = False
             for kind, artist in _text_artists(self.plot, fig):
                 if artist.get_rotation() % 180 == 90:
                     continue
-                written = self._written.setdefault(artist, artist.get_text())
                 box = artist.get_window_extent(renderer)
-                if box.x0 >= -0.5 and box.x1 <= fig.bbox.width + 0.5:
+                outside = box.x0 < -0.5 or box.x1 > width + 0.5
+                if not (limits or outside):          # nothing is changed in this figure so far, and this text is inside
                     continue
-                room = _room(self.plot, kind, box, fig.bbox.width)
-                text = _wrapped(written, _measure(renderer, artist, room))
-                if (kind, artist) not in broken:
-                    broken.append((kind, artist))
+                low, high = limits.get(artist, (0.0, width))
+                for legend in _legend_boxes(fig, renderer):
+                    left = min(max(box.x0, low), high - box.width)        # where the text would be once it is moved in
+                    if legend.y0 < box.y1 and box.y0 < legend.y1 and legend.x0 < left + box.width and left < legend.x1:
+                        if (legend.x0 + legend.x1) / 2 > width / 2:
+                            high = min(high, legend.x0 - margin)
+                        else:
+                            low = max(low, legend.x1 + margin)
+                if high - low < width / 2:           # a legend that leaves no half of the picture: the text is not pressed into a column
+                    low, high = limits.get(artist, (0.0, width))
+                if artist not in limits and not outside and (low, high) == (0.0, width):
+                    continue
+                written = self._written.setdefault(artist, artist.get_text())
+                text = _wrapped(written, _measure(renderer, artist, min(_room(self.plot, kind, box, width), high - low)))
+                changed = changed or limits.get(artist) != (low, high)
+                limits[artist] = (low, high)
                 if text != artist.get_text():
                     artist.set_text(text)
                     artist.set_multialignment(_side(self.plot.theme.getp((kind, "ha"), "right")))
@@ -533,8 +548,12 @@ class _TextsInside(PlotnineLayoutEngine):
             if not changed:
                 break
             super().execute(fig)
-        for _kind, artist in broken:
-            _move_inside(artist, renderer, fig.bbox.width)
+        for artist, (low, high) in limits.items():
+            _move_inside(artist, renderer, width, low, high)
+
+
+def _legend_boxes(figure, renderer) -> list:
+    return [made.get_window_extent(renderer) for made in figure.artists if isinstance(made, AnchoredOffsetbox) and made.get_visible()]
 
 
 def _side(ha) -> str:
@@ -546,7 +565,7 @@ def _side(ha) -> str:
 
 def _room(plot, kind: str, box, width: float) -> float:
     """The widest line that keeps the text where its alignment puts it. plotnine places the box so that `x0 + ha * box width` is the same for every width (the left edge, the middle or the
-    right edge of the place); lines are never asked to be narrower than half of the picture, or wider than the picture without its margins."""
+    right edge of the place); lines are never asked to be narrower than three quarters of the picture, or wider than the picture without its margins."""
     ha = {"left": 0.0, "center": 0.5, "right": 1.0}[_side(plot.theme.getp((kind, "ha"), "right"))]
     margin = width * plot.theme.getp("plot_margin_left", 0.01)
     fixed = box.x0 + ha * box.width
@@ -555,7 +574,7 @@ def _room(plot, kind: str, box, width: float) -> float:
         limits.append((fixed - margin) / ha)
     if ha < 1:
         limits.append((width - margin - fixed) / (1 - ha))
-    return min(max(min(limits), width / 2), width - 2 * margin)
+    return min(max(min(limits), width * 0.75), width - 2 * margin)
 
 
 def _measure(renderer, artist, room: float):
@@ -569,9 +588,9 @@ def _measure(renderer, artist, room: float):
     return fits
 
 
-def _move_inside(artist, renderer, width: float) -> None:
+def _move_inside(artist, renderer, width: float, low: float, high: float) -> None:
     box = artist.get_window_extent(renderer)
-    shift = -box.x0 if box.x0 < 0 else min(0.0, width - box.x1)
+    shift = low - box.x0 if box.x0 < low else min(0.0, high - box.x1)
     if shift:
         artist.set_x(artist.get_position()[0] + shift / width)
 

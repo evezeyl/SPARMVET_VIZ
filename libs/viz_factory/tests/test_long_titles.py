@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
 import pytest
+from matplotlib.offsetbox import AnchoredOffsetbox
 from plotnine import element_text, theme
 from plotnine.ggplot import ggplot
 from utils.errors import VisualizationError
@@ -125,6 +126,24 @@ def test_texts_that_would_leave_no_room_for_the_drawing_are_refused_and_named(ki
     with pytest.raises(VisualizationError) as told:
         drawn(plot, 6.4, 4.0)
     assert kind in str(told.value) and "half" in str(told.value)
+
+
+@pytest.mark.parametrize("width,height", [(4.7, 4.6), (6, 4.5)])
+def test_a_tall_legend_beside_the_drawing_is_not_written_over(width, height):
+    texts = {"title": TITLE, "subtitle": "What the colours mean.\n" + TITLE}
+    plot = VizFactory().render(ROWS.with_columns(pl.Series("g", [f"legend entry {i}" for i in range(12)])).lazy(),
+                               {"plots": {"p": {"mapping": {"x": "x", "y": "y", "color": "g"},
+                                                "layers": [{"name": "plotnine_geom_point"}, {"name": "plotnine_labs", "params": texts}]}}}, "p")
+    figure = drawn(plot, width, height)
+    found = assert_placed(figure, texts)
+    legends = [a.get_window_extent() for a in figure.artists if isinstance(a, AnchoredOffsetbox)]
+    assert legends
+    for kind, text in found.items():
+        box = text.get_window_extent()
+        for legend in legends:
+            over = min(box.x1, legend.x1) - max(box.x0, legend.x0), min(box.y1, legend.y1) - max(box.y0, legend.y0)
+            assert over[0] <= 1 or over[1] <= 1, (kind, box, legend)
+    plt.close(figure)
 
 
 def _pixels(plot, width, height, kind="png"):
