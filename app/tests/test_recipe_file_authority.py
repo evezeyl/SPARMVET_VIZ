@@ -38,7 +38,7 @@ LOCATION_ALLOWED = {
 # `load_data_analysis_recipe(<argument>)`: the argument must come from `recipe_file` / `run`, except in these places (the recipe on disk is the point there)
 LOAD_ALLOWED = {
     "handlers/home_theater.py": "the slots of the plots at start, from every recipe on disk (the copy's own plots are added by `_plot_slots_follow_recipe`)",
-    "modules/recipe_copy.py": "imports the template ONCE into a session (the opener of the copy, W2)",
+    "modules/recipe_copy.py": "imports the template ONCE into a session (the opener of the copy, W2), and reads the signature of its files",
     "modules/session_manager.py": "the hash of a recipe path it is handed",
     "modules/data_analysis_recipe_validator.py": "validates a path it is handed (BLUEPRINT's Validate and the gate)",
     "src/bootloader.py": "the gate of the recipes on disk",

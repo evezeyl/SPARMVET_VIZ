@@ -47,6 +47,7 @@ from app.modules.session_manager import (
     session_metadata_words,
     normalise_audit_steps,
     identical_sessions,
+    SAME_WHAT,
     session_id_collisions,
     session_input_id_parts,
     split_key_drops,
@@ -343,7 +344,7 @@ def define_session_server(input, output, session, *,
                             ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
                             if sk in clashing else ui.div(),
                             # PROVISIONAL words: the id is what tells two sessions of one label and one day apart; the message of HOME and of the export names the same id
-                            ui.tags.small(f"Session id: {sk}. Same as {', '.join(f'session {names_of[o]} (id {o})' for o in identical[sk])}: same recipe, data and audit steps. You can continue either one.",
+                            ui.tags.small(f"Session id: {sk}. Same as {', '.join(f'session {names_of[o]} (id {o})' for o in identical[sk])}: {SAME_WHAT}. You can continue either one.",
                                           class_="text-muted d-block", style="font-size:0.7em;")
                             if sk in identical else ui.div(),
                             ui.tags.small(
@@ -358,7 +359,7 @@ def define_session_server(input, output, session, *,
                             ),
                             ui.tags.small(
                                 (f"{s.get('audit_name') or 'Audit'}: {s.get('step_count', 0)} step(s), saved {t3_count} time(s)" if t3_count else f"{s.get('audit_name') or 'Audit'}: none yet")
-                                + (f" · last changed {str(s.get('last_changed_at') or s['last_used'])[:16].replace('T', ' ')} by {s.get('last_changed_by') or 'not recorded'}"
+                                + (f" · last changed {str(s.get('last_changed_at') or s['last_used'])[:16].replace('T', ' ')}{sr.by_words(s.get('last_changed_by'))}"
                                    if (s.get("last_changed_at") or s.get("last_used")) else ""),
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
@@ -467,6 +468,8 @@ def define_session_server(input, output, session, *,
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
+        if orchestrator is not None:
+            orchestrator.end_choice_wait()      # the stored sessions changed
         _session_list_version.set(_session_list_version.get() + 1)
         if data_refresh_trigger is not None:
             # the sessions list of the open template (`session_list_handlers`) looks again when this moves
@@ -634,6 +637,16 @@ def define_session_server(input, output, session, *,
             if session_manager is None or answer.get("recipe") != _open_recipe_id() or not answer.get("session"):
                 _notify("That list was for another template; nothing was restored.", type="warning", duration=8)
                 return
+            if str(answer["session"]) not in {s["session_id"] for s in session_manager.list_all_sessions()}:
+                # another window is not watched: a row can be gone by the time it is clicked. The stored sessions are read again and the list is drawn again
+                _notify(session_choice.GONE_WORDS, type="warning", duration=10)
+                if orchestrator is not None:
+                    orchestrator.end_choice_wait()
+                _session_list_version.set(_session_list_version.get() + 1)
+                for signal in (data_refresh_trigger, recipe_run_version):
+                    if signal is not None:
+                        signal.set(signal.get() + 1)
+                return
             _restore_asking(str(answer["session"]), lambda exc: _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
                             "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10))
 
@@ -698,6 +711,11 @@ def define_session_server(input, output, session, *,
                     elif _label_typed.get(sk) != new_label:
                         saved = session_manager.set_session_label(sk, new_label)
                         _label_typed[sk] = new_label
+                        with reactive.isolate():      # HOME's "Choose a session" names sessions by their label: it asks again and both are drawn with the new one
+                            if orchestrator is not None and orchestrator.end_choice_wait():
+                                for signal in (data_refresh_trigger, recipe_run_version):
+                                    if signal is not None:
+                                        signal.set(signal.get() + 1)
                         # A plain confirmation (PROVISIONAL words): the name is saved on Enter or when the box is left, and nothing else on the card shows it.
                         if saved is not None and saved != new_label:
                             ui.update_text(label_id, value=saved)

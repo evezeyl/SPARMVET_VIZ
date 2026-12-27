@@ -227,6 +227,12 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
+def by_words(who) -> str:
+    """Who did it, as every place that shows a change says it (the session list, the session panel, the audit log view; PROVISIONAL words): " by AB", or " (who: not recorded)"."""
+    who = str(who or "").strip()
+    return f" by {who}" if who and who != WHO_NOT_RECORDED else f" (who: {WHO_NOT_RECORDED})"
+
+
 def last_change(register: dict, latest_save_at: str = "") -> tuple[str, str]:
     """`(when, who)` of the last change of a session (D-1325; words PROVISIONAL): the newer of the last write of its register (`last_used`) and its newest audit save, and the `who` of the newest
     event of the register. `who` is `WHO_NOT_RECORDED` while the app has no identity of a user (initials are not typed anywhere yet): the list says so and invents nothing.

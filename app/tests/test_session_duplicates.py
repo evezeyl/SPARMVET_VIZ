@@ -19,6 +19,7 @@ from app.handlers.export_handlers import build_export_provenance
 from app.handlers.recipe_gate_handlers import view_data_status
 from app.modules import recipe_copy as rc
 from app.modules.export_refusal import export_refusal
+from app.modules.session_choice import CHOOSE_TEXT
 from app.modules.session_manager import SessionManager, identical_sessions, files_now
 from app.tests.test_session_flat_copy import DEMO, RAW, _boot, _fresh_cache, _template, _view  # noqa: F401  (_fresh_cache is an autouse fixture)
 
@@ -105,16 +106,22 @@ def test_a_template_that_failed_the_gate_still_points_to_blueprint():
 
 # -- B3: HOME's theater says it, and the user can tell the two sessions apart ---------------------------------------------------
 
-def test_homes_theater_says_the_session_cannot_run_and_names_each_session_apart(two_sessions):
-    status = view_data_status(_boot(two_sessions.template), two_sessions.view, DEMO)
+def test_homes_theater_asks_for_a_choice_and_the_line_names_each_session_apart(two_sessions):
+    boot = _boot(two_sessions.template)
+    boot.flags = {"session_management_enabled": True}      # a deployment with the list of sessions
+    status = view_data_status(boot, two_sessions.view, DEMO)
 
     assert status.usable is False
-    line = status.other[0]
-    assert line.startswith("the session's copy of the template cannot be used:")
+    assert status.other[0] == CHOOSE_TEXT       # the page asks to choose; it does not say that something cannot be used
+    pair = [f"Same label (id {two_sessions.first_id})", f"Same label (id {two_sessions.second_id})"]      # one label twice: the id tells them apart
+    assert status.other[1] in {f"Identical (same recipe, data and audit steps): {a} and {b}." for a, b in (pair, pair[::-1])}
+    with pytest.raises(rc.SeveralSessions) as told:
+        two_sessions.view.recipe_file(DEMO)
+    line = str(told.value)                      # the line the session panel shows (the sync tells it), and the list shows the sessions
     assert "Several sessions" in line
     assert two_sessions.first_id in line and two_sessions.second_id in line     # the id tells two sessions of one label and one day apart
     assert "2026-12-03 09:15:42" in line                                         # created, to the second
-    assert line.count("Same label") == 2
+    assert line.count("\"Same label\" (session id") == 2
     assert "Continue the one you want" in line and "Session panel" in line and "Delete" not in line      # D-1339
     assert "Identical (same recipe, data and audit steps)" in line      # the app says they are identical
 

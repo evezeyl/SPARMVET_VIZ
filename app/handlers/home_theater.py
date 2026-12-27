@@ -86,7 +86,7 @@ from app.shared.plot_rows_line import place_origins, plot_lines
 from viz_factory.checked_plot import plot_warnings
 from app.shared.build import inputs_changed_during_build_notice, rows_of
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
-from app.modules.session_choice import new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
+from app.modules.session_choice import CHOOSE_TEXT, NO_LIST_TEXT, new_session_made_words, steps_left_on_same_data_words, left_out_remedy, reopened_words
 from app.modules.held_files_view import held_file_blocks
 from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
@@ -2174,6 +2174,8 @@ def define_server(input, output, session, *,
         # D-0760, D-0763, D-0764: the recipe is fine; its data is not usable (a file is missing, or a file is refused): say which file and what is wrong, build and
         # read nothing. The data is checked now, when the recipe is chosen (D-0768); the user can go back to the empty choice and choose another recipe (D-0765).
         _data = view_data_status(bootloader, orchestrator, _open_recipe)      # W2: the session's copy of the template and the data this view reads (D-1002)
+        if _data.other[:1] in ((CHOOSE_TEXT,), (NO_LIST_TEXT,)):      # the list above the theater is where the user chooses (none without session management); nothing is opened until then
+            return ui.div(ui.tags.h5(unusable_heading(_data.other), class_="mb-2"), ui.div(*[ui.tags.p(line, class_="mb-0") for line in _data.other], id="home_choose_session"), class_="alert alert-info m-3")
         if not _data.usable:
             return ui.div(
                 ui.tags.h5(unusable_heading(_data.other), class_="mb-2"),

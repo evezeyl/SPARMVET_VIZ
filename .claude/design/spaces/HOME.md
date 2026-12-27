@@ -105,6 +105,8 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 **Choosing a template loads nothing by itself** (D-1057, D-1058; built). When sessions of the template exist, HOME lists them ("Sessions of this template"): continue a session on its data, or start a new, empty session with data the user chooses (also the same data: the earlier session stays). It never opens one by itself. A session is one template content plus one set of main data (D-1062); several sessions can share them. The session rules are in `session_register.md` sections 5.2 and 9.
 
+With several stored sessions on the data, HOME shows only "Choose a session" and its sentence (words PROVISIONAL) until the user chooses, and prepares nothing in the meantime (`session_register.md`, "Waiting for the choice of a session").
+
 **No advice of the recipe checker in HOME** (Eve, 2026-12-23; built). Advice about a recipe belongs in BLUEPRINT: HOME shows none under the recipe choice, for any advice code. Refused recipes, "Warnings about the data", the notice that another recipe was opened and everything that blocks stay. So a user of HOME does not see, for example, that a join does not read a table's own tier 2 (S12) or that the app chose another marker name (E06): the recipe author corrects it or explains it in the guide of the recipe. BLUEPRINT shows every advice (Alerts lines, the "i" marks) with one line that says HOME does not (PROVISIONAL words; `app/tests/test_checker_advice_visible.py`).
 
 **The data is checked when the user chooses** (D-0760, D-0763, D-0764, D-0768, D-0184; built). There is no check of the data at start and no periodic check. A template is never removed from the list because of its data.
