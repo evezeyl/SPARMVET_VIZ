@@ -10,6 +10,9 @@
 //
 // The groups of the session list (`#session_groups_accordion`) keep their open or closed state of the page when the panel is drawn again (`keepGroups`): the app draws from what it last
 // heard, so during a long calculation a card closed by itself after the user's click. Test: app/tests/test_session_groups_stay_open_browser.py.
+//
+// The Alerts fold of each user space (`notification_log_*_ui`) is kept the same way: the app always draws it closed, at every new line and at a return, so the page remembers what the user opened
+// or closed and sets it again on whatever is put into the page (a new draw or the browser's copy). Test: app/tests/test_alerts_fold_stays_browser.py.
 (function () {
   if (window.__spvReturnState) return;
   window.__spvReturnState = true;
@@ -42,7 +45,33 @@
     });
     ev.value.html = drawn.innerHTML;
   }
+  var ALERTS = "[id^='notification_log_'][id$='_ui']";
+  var alertsOpen = {};      // output id -> the fold as the user left it
+  function setFold(item, open) {
+    var button = item.querySelector(".accordion-button");
+    var body = item.querySelector(".accordion-collapse");
+    if (!button || !body || body.classList.contains("collapsing") || body.classList.contains("show") === open) return;
+    button.classList.toggle("collapsed", !open);
+    button.setAttribute("aria-expanded", String(open));
+    body.classList.toggle("show", open);
+  }
+  function keepAlerts() {
+    Object.keys(alertsOpen).forEach(function (id) {
+      var output = document.getElementById(id);
+      var item = output && output.querySelector(".accordion-item");
+      if (item) setFold(item, alertsOpen[id]);
+    });
+  }
+  function noteAlerts(open) {
+    return function (ev) {
+      var output = ev.target.closest && ev.target.closest(ALERTS);
+      if (output && ev.target.classList.contains("accordion-collapse")) alertsOpen[output.id] = open;
+    };
+  }
   function register() {
+    document.addEventListener("show.bs.collapse", noteAlerts(true));
+    document.addEventListener("hide.bs.collapse", noteAlerts(false));
+    new MutationObserver(keepAlerts).observe(document.documentElement, { childList: true, subtree: true });
     if (!window.jQuery) return;
     var mode;      // the mode of HOME as last reported: the radio reports the same value again when it is mounted again, and that is no change
     window.jQuery(document).on("shiny:value", keepGroups);

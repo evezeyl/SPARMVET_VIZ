@@ -57,7 +57,7 @@ NOT_SENT = """() => [...document.querySelectorAll('[id]')].filter(el => !el.__be
 # Outputs that may be put back from the browser's copy, each with the reason why that copy cannot be older than what the user did. An id that ends with an underscore is a prefix.
 SAFE_TO_PUT_BACK: dict[str, str] = {
     # The app keeps the last value it sent to an output also while HOME is away, so the copy is old only when the draw reads a choice isolated or a control holds what the user set after it.
-    "notification_log_panel_ui": "the Alerts, drawn from the lines at every new one (also while hidden); nothing in it is set by the user that the app's draw would keep",
+    "notification_log_panel_ui": "the Alerts, drawn from the lines at every new one (also while hidden); the fold the user set is kept by the page (return_state.js), not by the draw",
     "recipe_line_ui": "buttons only, drawn when the line appears or goes",
     "recipe_guide_link_ui": "one link, drawn when what it says changes",
     "filter_rows_ui": "the added rows and their bins, drawn at every change of the rows",
