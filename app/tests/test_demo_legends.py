@@ -55,8 +55,10 @@ def test_the_resistance_heatmap_says_in_words_what_a_white_cell_is_and_names_a_n
                          orient="row")
     texts = _draw("amr_heatmap", table)
     assert {"newdrug", NOT_FOUND, NO_GENE} <= set(texts)
-    assert [text for text in texts if "White: no reported result for this gene in this sample." in text
-            and "Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it." in text]
+    remarks = plot_entries(ConfigManager(RECIPE).raw_config)["amr_heatmap"]["figure_remarks"]
+    assert "White: no reported result for this gene in this sample." in remarks
+    assert "Reported: the hit passes the limits (identity above 90, overlap above 80) and no step removed it." in remarks
+    assert not [text for text in texts if "White: no reported result" in text], "the words stand beside the picture, not in it"
     assert "Predicted drug" in texts and "predicted phenotype" not in texts, "the legend uses the words of the title"
 
 
