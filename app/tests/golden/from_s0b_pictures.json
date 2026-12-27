@@ -1511,17 +1511,17 @@
      "pictures": {
       "hamming_scatter": {
        "height": 600,
-       "rgba_sha256": "c5d44b01fb019a8390fb64630403f72a865e662fa37f972a41fae1d2af08ab6f",
+       "rgba_sha256": "18b655b96b4d68ddceb0c3d1c07661bae7f6bae476a64ffb8641ac83bca87117",
        "width": 960
       },
       "missing_alleles_categories": {
        "height": 600,
-       "rgba_sha256": "ecd327004c99eabe35f1b00a93c52ce9820b89f3c3e09a7e599ef90daf10675e",
+       "rgba_sha256": "9027c85b8d14f7362134e1d71ba3ec97355fd17d4bbe20c73eb6e3eaa8e31547",
        "width": 960
       },
       "pct_typed": {
        "height": 600,
-       "rgba_sha256": "3908120d899ed9e8bb754981439309cd8de23dfed4af5aff500fed8c756a7058",
+       "rgba_sha256": "2a294745e0835e072a61810a6670af5778bc95d4b9dc1840ebd26a100c724490",
        "width": 960
       }
      }
