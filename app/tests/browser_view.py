@@ -404,6 +404,12 @@ def notices_said(page: Page, word: str) -> list:
     return [t for t in said if word in t]
 
 
+def wait_notice_said(page: Page, word: str, timeout: int = 30_000) -> None:
+    """Wait until a notice holding `word` has been said since `clear_notices`, whether or not it is still on the screen: a notice lasts some seconds, and a page that stays busy
+    longer than that has taken it away again before a locator looks for it."""
+    page.wait_for_function("(word) => window.__seenNotices.some(t => t.includes(word))", arg=word, timeout=timeout)
+
+
 # What a click led to, recorded in the page: the frames the page sends, whether the button was bound at the click, the value of one control over time. Nothing is read unless the test fails.
 _WATCH_CLICK = """([button, control]) => {
   const t0 = performance.now(), at = () => Math.round(performance.now() - t0);
@@ -415,7 +421,7 @@ _WATCH_CLICK = """([button, control]) => {
   };
   const clicked = (e) => {
     const b = e.target.closest && e.target.closest('button');
-    if (b && b.id.indexOf(button) === 0) record.clicks.push([at(), b.id, b.classList.contains('shiny-bound-input') ? 'bound' : 'NOT bound', b.isConnected ? 'on the page' : 'replaced']);
+    if (b && b.id.indexOf(button) === 0) record.clicks.push([at(), b.id, b.getAttribute('onclick') ? 'sends by itself' : b.classList.contains('shiny-bound-input') ? 'bound' : 'NOT bound', b.isConnected ? 'on the page' : 'replaced']);
   };
   document.addEventListener('click', clicked, true);
   const sample = () => {
