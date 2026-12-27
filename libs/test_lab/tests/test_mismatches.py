@@ -48,7 +48,7 @@ def test_a_beginning_or_an_ending_with_a_separator_on_few_ids():
 
 def test_nothing_is_suggested_where_nothing_may_be():
     # a number inside another number, letters beside letters, the same id in both files, ids only of one file, different parts
-    nothing = (["A1101", "S11", "1101", "joanna", "12", "A_1101", "SAME", "AB_12"], ["101", "S1", "112", "anna", "1", "101", "SAME", "AB_13"])
+    nothing = (["A1101", "S11", "1101", "testola", "12", "A_1101", "SAME", "AB_12"], ["101", "S1", "112", "ola", "1", "101", "SAME", "AB_13"])
     assert found(*nothing) == {}
     assert found(["VET101", "101"], []) == {}
     assert found(["VET101", "101"], ["101", "VET101"]) == {}

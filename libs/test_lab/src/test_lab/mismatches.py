@@ -6,7 +6,7 @@ must be does not change these pairs. The narrow conditions, so that a wrong gues
 - the two ids are of two different files, and each is missing from a file the other is in;
 - they are not already offered together as a group of look-alikes;
 - parts: split at `_ - . /` and spaces, at least two parts, the same parts, in another order; capitals are not told apart;
-- no separator: the extra text and the id meet at a letter beside a digit (`VET|101`), never a digit beside a digit (`A1|101`) or a letter beside a letter (`jo|anna`);
+- no separator: the extra text and the id meet at a letter beside a digit (`VET|101`), never a digit beside a digit (`A1|101`) or a letter beside a letter (`test|ola`);
 - a separator: the extra text ends (or begins) with a character that is not a letter or a digit. A pair that `test_lab.affixes` offers to remove for the whole file is
   left to that offer.
 An id that fits two or more ids is said so (`several`); the tool never chooses among them.

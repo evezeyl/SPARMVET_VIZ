@@ -16,6 +16,7 @@ import yaml
 from app.tests.fresh_user_data import with_fresh_user_data
 from app.tests.subprocess_env import app_command, app_env
 from playwright.sync_api import Page, expect
+from app.tests.browser_view import PROGRESS
 
 REPO = Path(__file__).resolve().parents[2]
 LOCAL = "testing/deployments/local.yaml"
@@ -45,8 +46,8 @@ def _wait_opening_done(page: Page, timeout_s: int = 180) -> None:
     shows a Shiny progress notification while it works and the page is `shiny-busy` until its answer arrives; this holds for
     every app features file, also the non-interactive ones that have no `#data_view` to wait for.
     """
-    idle_js = """() => !document.documentElement.classList.contains('shiny-busy')
-        && document.querySelectorAll('#shiny-notification-panel .shiny-progress, #shiny-notification-panel .shiny-notification-progress').length === 0"""
+    idle_js = f"""() => !document.documentElement.classList.contains('shiny-busy')
+        && document.querySelectorAll('{PROGRESS}').length === 0"""
     stable = 0
     deadline = time.time() + timeout_s
     while time.time() < deadline:

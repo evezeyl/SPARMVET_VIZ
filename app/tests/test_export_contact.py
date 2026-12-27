@@ -43,10 +43,10 @@ def test_written_value_is_stripped():
 
 
 def test_a_newline_inside_the_contact_stays_one_readme_line_and_yaml_keeps_the_text():
-    r = export_contact_record({"contact": "Eve Z\n  eve@x.org"}, None)
-    assert r["contact"] == "Eve Z\n  eve@x.org"
+    r = export_contact_record({"contact": "Jane D\n  jane@x.org"}, None)
+    assert r["contact"] == "Jane D\n  jane@x.org"
     line = export_contact_readme_line(r)
-    assert "\n" not in line and line == "Contact          : Eve Z eve@x.org (from the recipe (info.contact))"
+    assert "\n" not in line and line == "Contact          : Jane D jane@x.org (from the recipe (info.contact))"
 
 
 @pytest.mark.parametrize("written", ["   ", "\n\t", ""])
