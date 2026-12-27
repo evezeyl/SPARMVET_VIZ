@@ -974,3 +974,44 @@ Done tasks checked against code and records on 2026-12-24; item text unchanged, 
   - **Closed 2026-12-27:** in dev with merge 15 (f8b7c31a2): ecfe380ee, 805830389, d1fc8c31f.
 - [x] **CAST-ERROR-TEXT-DEPENDS-ON-THREADS** `[sonnet/low]`: the error of a failed cast names other counts and values with 2 Polars threads than with the default; the same recipe and data must give the same sentence (`tmpAI/reports/review_plot_settings.md`).
   - **Closed 2026-12-27:** in dev with merge 15 (f8b7c31a2): 793f240e7.
+
+## Closed 2026-12-27 (merge 16)
+
+- [x] **MERGE-16** `[sonnet/medium]`: task/merge-16 (removal button, na_rm words, browser demo numbers, session choice, long titles, import check 698, second batch of small tasks, shipped figure texts, removal of the double reference files 588); task/early16-fixes, task/export-guard-proof and task/map-mark-room still to join; then the rewrite of its unpublished commits, the gate, dev.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): the listed branches, the export guard, map room and early corrections are in dev.
+- [x] **LONG-TEXTS-WRAP-655** `[sonnet/high]` (655, D-2069): caption in merge 15, not in dev; title and subtitle not built.
+  - 2026-12-27: caption in dev (e9b7207e6, merge 15); title and subtitle are in merge 16, not in dev.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): title, subtitle and caption are broken into lines (c8f0e73ae; `libs/viz_factory/tests/test_long_titles.py` passes).
+- [x] **FIGURE-REMARKS-SHIPPED-TEXTS** `[sonnet/medium]` (533 S4): move the shipped recipes' figure texts to figure_caption and figure_remarks.
+  - 2026-12-27: built, in merge 16, not in dev.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): `app/tests/test_shipped_figure_texts.py` passes.
+- [x] **IMPORT-REFUSE-OR-SHOW-698** `[sonnet/medium]` (698): check the built import against the sentence of D-2112 (refuse what is broken or would differ from the recipe, show the rest, ask no confirmation); correct what differs, with tests. Not checked yet.
+  - 2026-12-27: in merge 16, not in dev.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): built to D-2112 and reviewed (`tmpAI/reports/review_import_698.md`; its points are corrected: fe18e9217, 2f48ffbf9, 48a82719a).
+- [x] **REFERENCE-FILES-DECIDE-588** `[sonnet/medium]` (588, D-2003): decide from the two reports (`tmpAI/reports/golden_study_588_a.md`, `_b.md`; they count 25 and 22 files) which stored reference files go; commit before.
+  - 2026-12-27: the double reference files are removed in merge 16, not in dev.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): six double reference files removed, hand-written tests in their place (bc2f22b4d; the last commit that holds them is named there).
+- [x] **TEMPLATE-COMMENTS-REBUILD** `[sonnet/medium]`: a template whose comments cannot be placed is rebuilt at every call (speed).
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): the text is kept by the content of the files (ce2d7534a).
+- [x] **ALERTS-FOLD-AFTER-VISIT** `[sonnet/low]`: the Alerts fold closes after a visit to another user space.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): b8565173d.
+- [x] **HELPER-CONTACT-LINE-ENDS** `[haiku/low]`: `app/blueprint/helper_contact.py:145` counts only "\n" line ends.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): ce45f4258.
+- [x] **EXPORT-NOT-CREATED-WORDS** `[haiku/low]`: the text of `EXPORT_NOT_CREATED.txt` says "a folder of this computer"; look at the wording.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): the words are now 'a folder of the computer that runs the app' (024435975, PROVISIONAL).
+- [x] **MIGRATE-KEYWORD-LABELS-NOTE** `[haiku/low]`: `assets/scripts/migrate_from_keyword.py` does not say that the keys `ui_label` of a field and `labels` of a join stay refused.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): the help of the script says it.
+- [x] **README-REASON-LINES** `[haiku/low]`: the README.txt of an export prints a reason of several lines as typed.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): b95ff913e.
+- [x] **WHOLE-STEP-PROBLEM-IN-FORM** `[sonnet/low]`: a problem of a whole step is not shown inside its form in BLUEPRINT. Protects: the maker sees why the step is refused where she corrects it. Source: `tmpAI/reports/review_silent_steps.md`.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): written above the boxes of the form (29f1a4a4f).
+- [x] **BLUEPRINT-ONE-ROW-WORDS** `[haiku/low]`: BLUEPRINT says "Show these rows" for one row.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): af98fba6c.
+- [x] **DATETIME-AXIS-UNDER-A-SECOND** `[sonnet/low]`: a date-time axis with a span under one second fails to draw ('microsecond must be in 0..999999'). Protects: a figure of valid data can be drawn, or says why not. Source: `tmpAI/reports/silent_faults_b.md`.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): the app says why such an axis cannot be drawn (e6ff6a19e).
+- [x] **ENTITY-WORD-TITLE-AND-HOVER** `[haiku/low]`: the title function of `entity_words` turns 'mRNA' into 'MRNA'; cut words in the removal notes have no hover text. Protects: the recipe's word is shown as written and can be read in full. Source: `tmpAI/reports/review_right_panel_last.md`.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): capitals kept, cut words whole on hover (a546b97c5, 479d7dc52).
+- [x] **ID-WARNING-SHOWS-FULL-PATH** `[sonnet/low]`: the warning on ids in HOME shows the full path of the log file.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): the log is named from the app's own folder on (63e2bbf3e).
+- [x] **EXPORT-NAMES-NO-PILLOW-VERSION** `[haiku/low]`: an export does not name the version of pillow.
+  - **Closed 2026-12-27:** in dev with merge 16 (631164578): 99975fe4e.
