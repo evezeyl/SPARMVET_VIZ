@@ -153,7 +153,7 @@ def check(run, template_path: Path, register: Mapping | None, gate: Callable[[st
     label = run.label
     texts_changed = only_words = False
     try:
-        fresh = rc.fresh_template(template_path, run.recipe_id)      # kept while no file of the template changed: HOME asks on every redraw
+        fresh = rc.import_template(template_path, run.recipe_id)      # built once per content of the template: HOME asks on every redraw
     except rc.CopyError as exc:
         fresh = None
         problems = [str(exc)]

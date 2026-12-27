@@ -64,11 +64,11 @@ def test_a_change_of_a_comment_alone_is_no_change_of_the_template_and_the_sessio
     world.template.write_text(world.template.read_text(encoding="utf-8").replace(MARK, "# another comment"), encoding="utf-8")
     again = _view(world.recipes, world.manager)
     assert _sync(again, world.manager)["session_id"] == register["session_id"]
-    assert rc.fresh_template(world.template).content_sha256 == before.content_sha256
+    assert rc.import_template(world.template).content_sha256 == before.content_sha256
     assert MARK in gv.recipe_shown(again, DEMO).text and "# another comment" not in gv.recipe_shown(again, DEMO).text
     assert gv.FLAT_TEXT_NOTE in gv.recipe_shown(again, DEMO).notices
     _edit_template(world.template)
-    assert rc.fresh_template(world.template).content_sha256 != before.content_sha256
+    assert rc.import_template(world.template).content_sha256 != before.content_sha256
 
 
 def test_the_zip_an_import_and_the_read_again_keep_the_comments(world, tmp_path):
@@ -170,7 +170,7 @@ def test_home_reads_again_when_it_moves_to_a_session_whose_copy_differs_in_comme
         first = page.orch.recipe_run(RID)
         template = folder / f"{RID}.yaml"
         template.write_text("# a comment written later\n" + template.read_text(encoding="utf-8"), encoding="utf-8")
-        later = rc.fresh_template(template, RID)
+        later = rc.import_template(template, RID)
         assert later.content_sha256 == first.content_sha256 and later.file_sha256 != first.file_sha256
         second = page.sm.ensure_register(RID, files_now(page.orch, RID), copy=later, new=True, source=data_source_of(page.orch, RID),
                                          intake=session_intake(page.orch.session_files(RID)) or None)["session_id"]
@@ -258,6 +258,7 @@ def test_the_export_says_comments_travel_only_for_a_copy_that_keeps_them(world, 
         raise rc.Unplaced("a reason")
     monkeypatch.setattr(rc, "one_text", refuse)
     clear_data_analysis_recipe_cache()
+    rc.forget_made_texts()      # the same files were read above: their text is remembered
     other = _view(world.recipes, SessionManager(world.tmp / "other"))
     assert rc.comments_travel_words(other.recipe_run(DEMO)) == ""
 
