@@ -50,7 +50,11 @@ RECIPE_NAME = {"more_exprs": "exprs", "more_by": "by", "more_columns": "columns"
 # the extra positional arguments of a call are merged into the one list the recipe writes
 MERGED = {"more_exprs", "more_by", "more_columns"}
 # the same Polars name can mean another thing in another call (`by` is a column list in sort, a separator in str.split)
-OVERRIDE = {("polars_join", "coalesce"): {"widget": "bool"},     # Polars takes true or false, or nothing
+OVERRIDE = {("polars_pivot", "on_columns"): {"widget": "list", "unique": True,
+                                           "label": "Values that become columns (left out: every value)",
+                                           "help": "The values of the `on` column that become new columns, in this order. Rows with another value are left out without a message. "
+                                                   "A listed value that is not in the data gives an empty column. Works with one `on` column only."},
+            ("polars_join", "coalesce"): {"widget": "bool"},     # Polars takes true or false, or nothing
             ("polars_sort", "descending"): {"widget": "any", "label": "Descending: true or false for all columns, or a list with one value per column"},
             ("polars_sort", "nulls_last"): {"widget": "any", "label": "Nulls last: true or false for all columns, or a list with one value per column"},
             ("polars_str_split", "by"): {"widget": "string", "label": "Separator"},
@@ -433,7 +437,9 @@ def _eager(action, method, description, example, rules=None):
 
 
 _eager("polars_pivot", "pivot", "Long table to wide table (Polars DataFrame.pivot; the table is collected first).",
-       "- action: polars_pivot\n  'on': [kind]\n  index: [sample_id]\n  values: [value]\n  aggregate_function: first")
+       "- action: polars_pivot\n  'on': [kind]\n  index: [sample_id]\n  values: [value]\n  aggregate_function: first\n"
+       "  # on_columns: [a, b]   # optional: only these values of `on` become columns; rows with another value are left out",
+       rules=[{"one_item_when": ["on", "on_columns"]}])
 _eager("polars_sample", "sample", "A random sample of rows (Polars DataFrame.sample); `seed` is written in the step so that the same recipe gives the same table.",
        "- action: polars_sample\n  fraction: 0.1\n  seed: 1", rules=[{"one_of": ["n", "fraction"]}])
 _eager("polars_describe", "describe", "Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first).",

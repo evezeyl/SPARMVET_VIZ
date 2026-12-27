@@ -234,6 +234,12 @@ def _rule_problems(spec: dict, rules: Iterable[dict]) -> List[StepProblem]:
                 problems.append(StepProblem(
                     "ST11", missing[0], " and ".join(names) + " go together, but only " + " and ".join(given) + " was written",
                     "write " + " and ".join(missing) + " as well, or write none of " + ", ".join(names)))
+        elif "one_item_when" in rule:
+            one, given_name = rule["one_item_when"]
+            if _present(spec, given_name) and isinstance(spec.get(one), list) and len(spec[one]) > 1:
+                problems.append(StepProblem(
+                    "ST11", given_name, f"{given_name} works with one `{one}` column only, {len(spec[one])} were given",
+                    f"write one column in {one}, or remove {given_name}"))
         elif "when" in rule:
             if not all(name in spec and spec[name] in _as_list(wanted) for name, wanted in rule["when"].items()):
                 continue
@@ -299,6 +305,9 @@ def step_problems(action: str, spec: dict, schema: Optional[dict]) -> List[StepP
         if wrong:
             problems.append(StepProblem("ST10", name, f"{name} has the wrong form", wrong))
             continue
+        if definition.get("unique") and isinstance(value, list) and any(item in value[:i] for i, item in enumerate(value)):
+            problems.append(StepProblem("ST10", name, f"{name} names a value twice", "write each value once"))
+            continue
         short = _min_items_problem(definition, value)
         if short:
             problems.append(StepProblem("ST10", name, f"{name} {short[0]}", short[1]))
@@ -318,7 +327,7 @@ def _unknown_fix(key: str, params: dict, spec: dict) -> str:
 
 # ---- the registry checks its own declarations ------------------------------------------------------------------
 
-_RULE_FORMS = {"one_of", "exclusive", "together", "when"}
+_RULE_FORMS = {"one_of", "exclusive", "together", "when", "one_item_when"}
 _WHEN_KEYS = {"when", "require", "forbid", "shape"}
 
 
