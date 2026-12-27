@@ -80,7 +80,7 @@ from app.modules.step_bar import DROP_PLACE_PREFIXES, NEEDS_PLACE_FOR_DROP, fold
 from app.modules.audit_log import NOT_ADDED
 from app.modules.audit_session_save import SaveRefused
 from app.modules.removal_facts import trial_lines
-from app.modules.audit_log_use import entity_id_columns, record_added, record_not_done
+from app.modules.audit_log_use import entity_id_columns, folder_away_of, record_added, record_not_done
 from app.modules.log_wait import LogWait
 from app.modules.audit_sections import STEP, AuditFolds, removal_rows, section, warning
 from app.modules.audit_try import (DISCARD_LABEL, PLACE_WARNING, TRY_SENTENCE, KIND_DROP, KIND_FILTER, NO_CONDITION, TrialRecord, condition_lines, drop_condition_lines, drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model,
@@ -655,6 +655,11 @@ def define_trial_server(input, output, session, *,
         cause = end_cause(record.world, _world_now(record))
         if cause:
             _end(cause)
+            return
+        away = folder_away_of(user_data(), home_state.get()) if user_data is not None else None
+        if away:      # item 577: the app waits for the folder and asks; nothing is added
+            _notify(away, type="warning", duration=10)
+            log_wait.ask(away, _again(record, place))
             return
         if refuses_changed():      # item 665: nothing is added; the trial and the typed reason stay
             return

@@ -22,6 +22,7 @@ import pytest
 import yaml
 
 from utils.entity_words import EntityWords
+from app.tests.live_session import live_session
 from app.modules.program_run import run_group
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
@@ -112,7 +113,7 @@ def _export(tmp_path, monkeypatch, nodes, logged=None, fmt=None, entity=""):
         bump(recipe)
         clear_data_analysis_recipe_cache()
     kwargs = audit_kwargs(world, nodes, in_audit=True)
-    kwargs["home_state"].get()["session_id"] = SESSION
+    kwargs["home_state"].get()["session_id"] = live_session(world.root / "user", SESSION)
     if logged is not None:
         log = L.AuditLog(L.log_path(app_folder(world.root / "user", "audit_logs"), SESSION))
         log.open_if_new(SESSION, "tiny", "", "", "")

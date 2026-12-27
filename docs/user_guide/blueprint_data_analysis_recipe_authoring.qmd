@@ -394,7 +394,7 @@ Shapes, line types, sizes and transparencies have no default for a group that is
 
 A guide is the text that tells the reader of the figures what the recipe is for, what it does not show and where their own filter belongs. You write it outside the app. The app finds it by the name of the file, beside the recipe file; the tab **Guide** (or the button **?Recipe guide**) tells you that name.
 
-The tab shows the page a user of the recipe reads in HOME. It is read only, and it shows the copy your draft holds. After you change the guide file, or write a first one, press **Read the guide again**: the draft takes the new text and your changes of the recipe stay. A draft that came from a session file, or a new recipe, has no such button, because there is no file on this computer to read.
+The tab shows the page a user of the recipe reads in HOME. It is read only, and it shows the copy your draft holds. After you change the guide file, or write a first one, press **Read the guide again**: the draft takes the new text and your changes of the recipe stay. A draft that came from a session file, or a new recipe, has no such button, because there is no file on the computer that runs the app to read.
 
 When you change a limit, the list "These texts still say what the recipe no longer has" also names sentences of the guide. **Open** shows the tab Guide with that sentence framed.
 

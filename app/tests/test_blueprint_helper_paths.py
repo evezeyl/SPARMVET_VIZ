@@ -28,7 +28,7 @@ FOREIGN = "/srv/Kari Nordmann/runs/a.tsv"
     ('see "/mnt/lab share/Nordmann & Doe" and more', ["/mnt/lab share/Nordmann & Doe"]),
     (r"it is C:\Users\Jane Doe.", [r"C:\Users\Jane Doe"]),
     ('"~/a b" or `../../jdoe/c d`', ["~/a b", "../../jdoe/c d"]),
-    ("(a folder of this computer)/Documents/Kari Nordmann/a.tsv", ["(a folder of this computer)/Documents/Kari Nordmann/a.tsv"]),
+    ("(a folder of the computer that runs the app)/Documents/Kari Nordmann/a.tsv", ["(a folder of the computer that runs the app)/Documents/Kari Nordmann/a.tsv"]),
 ])
 def test_each_path_is_named_with_all_that_may_belong_to_it(text, expected):
     assert [path for _, path in paths_in(text)] == expected
@@ -41,7 +41,7 @@ def test_a_very_long_line_is_cut_and_says_so():
 
 @pytest.mark.parametrize("text", [
     "pl.col('a') / pl.col('b')", "reads/total", "(a)/(b)/2", "https://example.org/a/b/c", "see http://x.org/~kari", "2026/12/25", "25/12/2026",
-    "the group a/b/c", "str.contains(r'/[0-9]/x')", "(a folder of this computer) is not read",
+    "the group a/b/c", "str.contains(r'/[0-9]/x')", "(a folder of the computer that runs the app) is not read",
 ])
 def test_a_formula_a_web_address_and_a_date_are_not_paths(text):
     assert paths_in(text) == []
@@ -79,7 +79,7 @@ def test_the_recipe_path_is_named_with_file_and_line_and_is_sent(session):
 @pytest.mark.parametrize("folder", ["session", "data", "home", "recipe"])
 def test_the_rest_of_a_path_in_a_folder_the_app_knows_is_named(session, folder):
     base = {"session": Path(session.folder), "data": Path(session.data_folders[0]), "home": Path.home(), "recipe": Path(session.recipe_folder)}[folder]
-    words = "(the recipe folder)" if folder == "recipe" else "(a folder of this computer)"
+    words = "(the recipe folder)" if folder == "recipe" else "(a folder of the computer that runs the app)"
     message = f"read {base}/Kari Nordmann/a.tsv"
     assert talk_paths(session, message) == [(f"{words}/Kari Nordmann/a.tsv", "in your message")]
     assert "Kari Nordmann/a.tsv" in build_request(session, message).user_text
@@ -111,7 +111,7 @@ def test_the_recipe_text_is_among_the_paths_the_tab_names(session):
 
 
 def test_the_problems_of_the_check_are_among_the_paths_the_tab_names(session, monkeypatch):
-    line = "- error [T01] (a folder of this computer)/Kari Nordmann/a.tsv: not there"
+    line = "- error [T01] (a folder of the computer that runs the app)/Kari Nordmann/a.tsv: not there"
     monkeypatch.setattr(helper_request, "_problems_text", lambda _: line)
     assert file_paths(session) == [(line[len("- error [T01] "):], "in the problems of the check")]
 

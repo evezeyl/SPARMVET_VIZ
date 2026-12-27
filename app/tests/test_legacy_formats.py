@@ -89,7 +89,8 @@ CURRENT_KEYS_OLD_NAMES = {**OLD_SESSION, "schema_version": SESSION_FORMAT_VERSIO
 
 
 def test_old_record_is_refused_as_saved_by_an_older_version(sm):
-    d = sm.session_dir("a_b")
+    d = sm.root / "a_b"
+    d.mkdir(parents=True)
     (d / "session.json").write_text(json.dumps(OLD_SESSION))
     with pytest.raises(LegacySessionError) as exc:
         sm.read_register("a_b")
@@ -97,14 +98,16 @@ def test_old_record_is_refused_as_saved_by_an_older_version(sm):
 
 
 def test_old_session_is_listed_with_its_problem_not_skipped(sm):
-    d = sm.session_dir("a:b")
+    d = sm.root / "a:b"
+    d.mkdir(parents=True)
     (d / "assembly.json").write_text(json.dumps(OLD_SESSION))
     listed = sm.list_all_sessions()
     assert len(listed) == 1 and "saved by an older version" in listed[0]["legacy_problem"]
 
 
 def test_a_file_with_the_current_number_and_old_key_names_still_names_the_fix(sm):
-    d = sm.session_dir("a_b")
+    d = sm.root / "a_b"
+    d.mkdir(parents=True)
     (d / "session.json").write_text(json.dumps(CURRENT_KEYS_OLD_NAMES))
     with pytest.raises(LegacySessionError) as exc:
         sm.read_register("a_b")

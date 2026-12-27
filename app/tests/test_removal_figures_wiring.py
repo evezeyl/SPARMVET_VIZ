@@ -26,6 +26,7 @@ from app.tests import test_metadata_update_failures as M
 from app.tests import test_removed_applied_step_is_saved as S
 from app.tests import test_trial_add_dependencies as T
 from app.tests.home_harness import Home, ViewWorld
+from app.tests.live_session import live_session
 
 FIGURES = [{"plot": "p", "name": "Plot", "entity": "samples", "column": "sample_id", "before": 3, "after": 2, "gone": ["s1"], "fewer": []}]
 
@@ -63,6 +64,7 @@ def test_the_steps_applied_again_after_new_metadata_are_logged_with_the_figures(
 
 def test_the_line_of_the_steps_applied_again_holds_the_figures(tmp_path):
     result = ReapplyResult(nodes=[], version="m2", sha256="x")
+    live_session(tmp_path, F.STATE["session_id"])
     assert record_steps_reapplied(tmp_path, F.STATE, "r", result, figures_now=FIGURES) is None
     assert F._log(tmp_path).read()[-1]["figures_now"] == FIGURES
 

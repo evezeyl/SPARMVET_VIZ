@@ -24,6 +24,7 @@ from shiny import reactive
 
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.home_harness import Home, ViewWorld
+from app.tests.live_session import live_session
 
 AUDIT = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled", "export_enabled")
 PIN = {"subtab_p_jitter": {"random_state": 7}, "subtab_p_join": {"random_state": 7}}
@@ -39,7 +40,7 @@ def _fresh_cache():
 def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter", input_=None, session_id=None, session_manager=None):
     state = {"plot_overrides": dict(PIN)} if pinned else {}
     if session_id:
-        state["session_id"] = session_id
+        state["session_id"] = live_session(tmp_path / "user", session_id)
     return Home(ViewWorld(tmp_path), monkeypatch, flags=AUDIT, mode=mode, subtab=f"subtab_{plot}", home_state=state, input_=input_,
                 session_manager=session_manager)
 
@@ -95,6 +96,8 @@ def test_a_stored_pin_is_neither_applied_nor_announced_in_exploration(tmp_path, 
 def pinned_after_click(tmp_path, monkeypatch, mode, session):
     manager = mock.MagicMock()
     manager.changed_elsewhere.return_value = False      # nobody else wrote the session (item 665)
+    manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     manager.not_loaded.return_value = (0, 0)
     h = home(tmp_path, monkeypatch, mode, pinned=False, plot="p_table", input_=clicks("plot_reshuffle_click_p_table", session=session), session_id=session, session_manager=manager)
     with reactive.isolate():

@@ -27,6 +27,7 @@ from app.modules.session_data import session_files_of_register
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import files_now
 from app.tests.test_metadata_update import META, World
+from app.tests.live_session import live_session
 
 ROOT = Path(__file__).resolve().parents[2]
 DEMO = "1_test_data_ST22_dummy"
@@ -135,6 +136,7 @@ def test_back_to_the_bytes_of_an_earlier_version_is_an_event_with_why_and_what_i
 def test_the_audit_log_records_the_metadata_change_and_the_steps_applied_again(tmp_path):
     state = {"session_id": "s_20261202T100000_abc123", "data_analysis_recipe_sha256": "r", "data_batch_hash": "d"}
     event = {"from": "m1", "to": "m2", "new_sha256": "two", "why": "uploaded in Data Import", "tables_rebuilt": ["metadata_schema"]}
+    live_session(tmp_path, state["session_id"])
     assert audit_log_use.record_metadata_change(tmp_path, state, "w", event) is None
     result = mu.ReapplyResult(nodes=[], outcomes=[mu.StepOutcome("d1", "T1:A", mu.SET_ASIDE_STATE, None, (4, 2), "cannot run"),
                                                   mu.StepOutcome("d2", "T1:A", mu.BACK_STATE, (4, 3), None, "")], version="m2", sha256="two")

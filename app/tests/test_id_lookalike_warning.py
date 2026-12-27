@@ -24,7 +24,8 @@ from pathlib import Path
 import pytest
 
 from app.modules import id_warning
-from app.modules.id_check_run import IdCheckRun
+from app.modules.id_check_run import IdCheckRun, id_log_folder
+from app.tests.live_session import live_session
 from app.modules.id_warning import POINTER_SOURCE, POINTER_TEST_LAB, ReadStatus, export_sentences, has_warning, ids_differ, warning_lines
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import PIPELINES, SHIPPED, quiet, table_of, world
@@ -198,12 +199,13 @@ def test_a_shipped_recipe_holds_no_look_alike_id_so_its_id_log_does_not_change(r
 
 def read_once(tmp_path, run, when="2026-12-12T10:00:00+01:00"):
     from app.modules.id_warning import content_fingerprint, mark_read
+    live_session(tmp_path, "s_one")
     return mark_read(tmp_path, "s_one", "w", "r" * 64, "d" * 64, when, content_fingerprint(run))
 
 
 def status(tmp_path, run):
     from app.modules.id_warning import content_fingerprint, read_status
-    return read_status(tmp_path, "s_one", "r" * 64, "d" * 64, content_fingerprint(run))
+    return read_status(id_log_folder(tmp_path), "s_one", "r" * 64, "d" * 64, content_fingerprint(run))
 
 
 def test_the_same_content_stays_read(tmp_path):
@@ -224,14 +226,15 @@ def test_a_warning_with_other_look_alike_lines_is_red_again_until_read_again(tmp
 
 def test_a_click_made_before_the_look_alike_lines_counts_only_for_a_warning_without_them(tmp_path):
     from app.modules.id_warning import mark_read, read_status
+    live_session(tmp_path, "s_one")
     mark_read(tmp_path, "s_one", "w", "r" * 64, "d" * 64, "2026-12-01T10:00:00+01:00")      # the old click: no fingerprint written
-    entry = yaml.safe_load(next(tmp_path.glob("*.id_log.yaml")).read_text())["entries"][0]
+    entry = yaml.safe_load(next(id_log_folder(tmp_path).glob("*.id_log.yaml")).read_text())["entries"][0]
     assert "lookalike_fingerprint" not in entry
     _, _, with_lookalikes = the_world(tmp_path / "w")
     _, _, without = the_world(tmp_path / "x", {"A": ["S1"]}, ["S1"])
-    assert read_status(tmp_path, "s_one", "r" * 64, "d" * 64, "").read, "a warning without look-alike lines: the old click holds"
+    assert read_status(id_log_folder(tmp_path), "s_one", "r" * 64, "d" * 64, "").read, "a warning without look-alike lines: the old click holds"
     from app.modules.id_warning import content_fingerprint
-    assert not read_status(tmp_path, "s_one", "r" * 64, "d" * 64, content_fingerprint(run_of(with_lookalikes))).read
+    assert not read_status(id_log_folder(tmp_path), "s_one", "r" * 64, "d" * 64, content_fingerprint(run_of(with_lookalikes))).read
     assert content_fingerprint(run_of(without)) == ""
 
 

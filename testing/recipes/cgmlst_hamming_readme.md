@@ -1,4 +1,4 @@
-Written for recipe version: 0.8
+Written for recipe version: 0.9
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -62,7 +62,7 @@ The test data of this recipe is invented and is not real samples.
 
 ### What each figure shows and does not show
 
-A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. The words that say what the colours mean (percent typed, distance) are inside those two pictures, which have no legend for the colours.
+A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. The legend inside each picture says which group each colour stands for.
 
 - **Isolates with missing alleles** and **Percent of alleles typed per isolate** count the isolates that are in at least one pair of the table.
 - In **Isolates with missing alleles**, the last place, "missing" (grey), holds the isolates with no count of missing alleles: it is not known how many are missing, which is not the same as none.
@@ -70,7 +70,7 @@ A figure's caption and remarks stand with the figure in the app, under it in the
 
 ### Why some colours are tied to a category
 
-Three figures give a class a fixed colour: the categories of missing alleles (green, light green, orange, red, and grey for "missing"), the percent typed (green, orange, red) and the pairs of the distance figure (red for a close pair, blue for the others). A colour is tied to a category only where it has a meaning: green reads as good, red as poor, grey as not known, and red in the distance figure draws the eye to close pairs. The classes are made by this recipe from limits on a number, so no new name can appear. If you change a limit or a name in the recipe, change its colour with it: a class that no rule names takes the colour of the last rule. Where a colour has no meaning, leave the choice to the plot.
+Three figures give a class a fixed colour: the categories of missing alleles (green, light green, orange, red, and grey for "missing"), the percent typed (green, orange, red) and the pairs of the distance figure (red for a close pair, blue for the others). A colour is tied to a category only where it has a meaning: green reads as good, red as poor, grey as not known, and red in the distance figure draws the eye to close pairs. The classes are made by this recipe from limits on a number, so no new name can appear. If you change a limit in the recipe, change the name of its group with it, in the step and in the list of colours of the figure: a group that the list does not name is drawn in grey, and the app says so. Where a colour has no meaning, leave the choice to the plot.
 
 ### What was tried
 

@@ -36,7 +36,7 @@ from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log import NOT_REMOVED
-from app.modules.audit_log_use import record_not_done, record_removed
+from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed
 from app.modules.log_wait import LogWait
 from app.modules.place_samples import samples_line, samples_title
 from app.modules.step_counts import BEFORE_AUDIT_STEPS, NOT_COUNTED, count_words, not_counted_line
@@ -689,6 +689,11 @@ def define_server(input, output, session, *,
         if not to_delete:
             return
         with reactive.isolate():
+            away = folder_away_of(bootloader.get_location("user_data"), state) if bootloader is not None else None
+            if away:      # item 577: the app waits for the folder and asks; nothing is removed
+                _notify(away, type="warning", duration=10)
+                log_wait.ask(away, lambda: _remove_again(gone))
+                return
             if refuses_changed():      # item 665: the list on this page is older than the session: nothing is removed
                 return
 

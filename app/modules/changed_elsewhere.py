@@ -7,8 +7,8 @@ session, or give them out in an export, asks `refuse_if_changed` first; the writ
 PROVISIONAL words.
 
 # @deps
-# provides: function:refuse_if_changed, function:refusal_words, constant:CHANGED_WORDS, constant:LOAD_ID
-# consumes: app/modules/session_manager.py (changed_elsewhere, not_loaded, replaced_by_own_import), app/modules/session_choice.py (the click "Start a new session")
+# provides: function:refuse_if_changed, function:refusal_words, constant:DELETED_WORDS, constant:CHANGED_WORDS, constant:LOAD_ID
+# consumes: app/modules/session_manager.py (changed_elsewhere, not_loaded, replaced_by_own_import, deleted), app/modules/session_choice.py (the click "Start a new session")
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py,
 #              app/handlers/session_handlers.py, app/modules/audit_session_save.py
 # doc: .claude/design/session_register.md
@@ -28,6 +28,10 @@ NOT_EXPORTED_WORDS = ("This session was changed somewhere else (another tab or a
 NEWER_DELETED_WORDS = "This session holds newer work than this page knows (saved steps or pinned seeds that are not on this page): deleting it removes that too."
 REPLACED_WORDS = ("You replaced this session with an import, and this page still holds the earlier one, so nothing was saved over the imported session: "
                   "load the newest state first.")
+REPLACED_NOT_EXPORTED_WORDS = ("You replaced this session with an import, and this page still holds the earlier one, so no export was made from the earlier one: "
+                               "load the newest state first.")
+DELETED_WORDS = ("This session was deleted (in this tab or another, or in another copy of the app), so nothing was saved or written for it, and it was not made again. "
+                 "Choose or start another session.")
 NO_LOCK_WORDS = ("This drive gives no file lock: the steps were saved, after a check that nobody else had written. Two copies of the app that save at the same moment can still "
                  "overwrite one another, so use one at a time.")
 LOAD_ID = "session_load_newest"
@@ -50,14 +54,27 @@ def _dialog(words: str, kept: str, title: str, *extra):
 
 
 def refusal_words(session_manager, session_id: str, words: str) -> str:
-    """The sentence about a session that is not what this page holds: the user's own import when that is what changed it, else `words`. The dialog and the file of a refused export both ask here."""
-    return REPLACED_WORDS if session_manager.replaced_by_own_import(session_id) else words
+    """The sentence about a session that is not what this page holds: its folder that cannot be reached, its deletion, else the user's own import when that is what changed it, else `words`. The dialog and the file of a
+    refused export both ask here."""
+    away = session_manager.folder_away()
+    if away:
+        return away
+    if session_manager.deleted(session_id):
+        return DELETED_WORDS
+    if session_manager.replaced_by_own_import(session_id):
+        return REPLACED_NOT_EXPORTED_WORDS if words == NOT_EXPORTED_WORDS else REPLACED_WORDS
+    return words
 
 
 def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WORDS, *, writing: bool = True) -> bool:
-    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) it holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
+    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) its folder cannot be reached, it was deleted or holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
     if session_manager is None or not session_id:
         return False
+    away = session_manager.folder_away() if writing else None
+    if away or (writing and session_manager.deleted(session_id)):      # an export writes nothing of the session: the session zip says it is gone, the bundle builds its own (D-1321)
+        ui.modal_show(dialogs.modal(ui.p(refusal_words(session_manager, session_id, words), class_="spv-changed-elsewhere"), title="Folder not reached" if away else "Session deleted",
+                                    footer=ui.modal_button("Close"), easy_close=False))
+        return True
     if session_manager.changed_elsewhere(session_id):
         words = refusal_words(session_manager, session_id, words)
         ui.modal_show(_dialog(words, KEPT_WORDS, "Changed somewhere else"))

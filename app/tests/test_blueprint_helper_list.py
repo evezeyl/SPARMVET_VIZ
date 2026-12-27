@@ -152,21 +152,21 @@ def test_a_problem_that_names_another_folder_is_not_sent(session, monkeypatch):
 
 
 @pytest.mark.parametrize("folder, written, expected", [
-    ("/home/JDoe/s1/recipes", "create /home/JDoe/s1/recipes/sub/f.yaml now", "create sub/f.yaml now"),
-    ("/home/JDoe/s1/recipes", "create /HOME/jdoe/S1/Recipes/sub/f.yaml", "create sub/f.yaml"),
-    ("/home/JDoe/s1/recipes", "in /home/JDoe/s1/recipes.", "in the recipe folder."),
-    (r"C:\Users\JDoe\s1\recipes", r"create C:\Users\JDoe\s1\recipes\sub\f.yaml", "create sub/f.yaml"),
-    (r"C:\Users\JDoe\s1\recipes", r"create c:\users\jdoe\s1\recipes/sub/f.yaml", "create sub/f.yaml"),
-    (r"C:\Users\JDoe\s1\recipes", r"create 'C:\\Users\\JDoe\\s1\\recipes\\f.yaml'", "create 'f.yaml'"),
-    (r"\\nas\lab\JDoe\recipes", r"create \\NAS\lab\JDoe\recipes\f.yaml", "create f.yaml"),
-    ("/home/JDoe/s1/recipes", "/home/JDoex/s1/recipes is another", "/home/JDoex/s1/recipes is another"),
+    ("/home/Jane/s1/recipes", "create /home/Jane/s1/recipes/sub/f.yaml now", "create sub/f.yaml now"),
+    ("/home/Jane/s1/recipes", "create /HOME/jane/S1/Recipes/sub/f.yaml", "create sub/f.yaml"),
+    ("/home/Jane/s1/recipes", "in /home/Jane/s1/recipes.", "in the recipe folder."),
+    (r"C:\Users\Jane\s1\recipes", r"create C:\Users\Jane\s1\recipes\sub\f.yaml", "create sub/f.yaml"),
+    (r"C:\Users\Jane\s1\recipes", r"create c:\users\jane\s1\recipes/sub/f.yaml", "create sub/f.yaml"),
+    (r"C:\Users\Jane\s1\recipes", r"create 'C:\\Users\\Jane\\s1\\recipes\\f.yaml'", "create 'f.yaml'"),
+    (r"\\nas\lab\Jane\recipes", r"create \\NAS\lab\Jane\recipes\f.yaml", "create f.yaml"),
+    ("/home/Jane/s1/recipes", "/home/Janet/s1/recipes is another", "/home/Janet/s1/recipes is another"),
 ])
 def test_a_folder_is_found_in_every_way_it_is_written(folder, written, expected):
     assert mask_folders(written, [folder], []) == expected
 
 
 def test_another_known_folder_and_the_root_of_a_disk():
-    assert mask_folders(r"inside (C:\Users\JDoe\proj) and", [], [r"C:\Users\JDoe", r"C:\Users\JDoe\proj"]) == f"inside ({OTHER_FOLDER}) and"
+    assert mask_folders(r"inside (C:\Users\Jane\proj) and", [], [r"C:\Users\Jane", r"C:\Users\Jane\proj"]) == f"inside ({OTHER_FOLDER}) and"
     assert mask_folders("a/b and /x/y", [], ["/", "C:\\"]) == "a/b and /x/y"
 
 
@@ -174,7 +174,7 @@ def test_another_known_folder_and_the_root_of_a_disk():
     ("open /mnt/farm/a.tsv", True), ("(/srv/x/y)", True), ("see ~/notes", True), (r"D:\farm", True), ("c:/farm", True), (r"\\server\share", True),
     ("file:/srv/a", True), ("file:///srv/a/b", True),
     ("a / b", False), ("pl.col('a')/pl.col('b')", False), ("messy/x.yaml", False), ("../x.yaml", False), (r"'/[0-9]/x'", False), (r"x /\d+/", False), ("and / or / not", False),
-        ("/My Server/farm/a.tsv", True), ("path:/mnt/farm/a.tsv", True), ("../up/x.yaml", True), ("../../JDoe/x.yaml", True), (r"..\..\Jane Doe\x.yaml", True),
+        ("/My Server/farm/a.tsv", True), ("path:/mnt/farm/a.tsv", True), ("../up/x.yaml", True), ("../../Jane/x.yaml", True), (r"..\..\Jane Lee\x.yaml", True),
         ("https://github.com/a/b", False),
     ("data_schemas.T.tier1.steps[1]", False),
 ])

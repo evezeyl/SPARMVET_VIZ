@@ -22,6 +22,8 @@ from app.modules.audit_trial import TrialRefused
 from app.modules.log_wait import LogWait
 from app.tests import test_trial_add_dependencies as T
 from app.tests.test_trial_panel_dependencies import _flush, _peek
+from app.modules.app_root import app_folder
+from app.tests.live_session import live_session
 
 SESSION = "s_20261201T090000_abcdef"
 STATE = {"session_id": SESSION}
@@ -32,6 +34,7 @@ def _node(step="dec1", place="T1:ResFinder"):
 
 
 def _write(folder, nodes):
+    live_session(folder, SESSION)
     return record_added(folder, STATE, "r", nodes, what_words=lambda n: "identity < 99", place_words="Table", initials="AB")
 
 
@@ -128,6 +131,7 @@ class Asked(LogWait):
 
 
 def _setup(monkeypatch, tmp_path, wait, **kwargs):
+    live_session(tmp_path, SESSION)
     w = T._setup(monkeypatch, user_data=tmp_path, log_wait=wait, **kwargs)
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": SESSION})
@@ -144,10 +148,19 @@ def _retry(wait):
     _flush()
 
 
+def _block_the_logs(folder):
+    """A live session whose audit logs cannot be written: a file stands where their folder would be."""
+    live_session(folder, SESSION)
+    blocker = app_folder(folder, "audit_logs")
+    blocker.parent.mkdir(parents=True, exist_ok=True)
+    blocker.write_text("not a folder", encoding="utf-8")
+    return blocker
+
+
 def test_without_the_line_no_step_is_added_and_try_again_adds_it_once(monkeypatch, tmp_path):
     wait = Asked()
     folder = tmp_path / "user"
-    folder.write_text("not a folder")                       # the log cannot be made: its folder is a file
+    blocker = _block_the_logs(folder)
     w = _setup(monkeypatch, folder, wait)
     T._click(w, 0, 0)
     assert T._nodes(w) == [] and w.saved == [] and w.fake.calls == [], "nothing of the result changed"
@@ -156,7 +169,7 @@ def test_without_the_line_no_step_is_added_and_try_again_adds_it_once(monkeypatc
     assert len(wait.problems) == 1 and "could not be written" in wait.problems[0]
     _retry(wait)
     assert T._nodes(w) == [] and len(wait.problems) == 2, "still not writable: asked again"
-    folder.unlink()
+    blocker.unlink()
     _retry(wait)
     assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1
     records = _log(folder).read()
@@ -169,14 +182,29 @@ def test_without_the_line_no_step_is_added_and_try_again_adds_it_once(monkeypatc
 def test_a_second_click_after_cancel_adds_the_step(monkeypatch, tmp_path):
     wait = Asked()
     folder = tmp_path / "user"
-    folder.write_text("not a folder")
+    blocker = _block_the_logs(folder)
     w = _setup(monkeypatch, folder, wait)
     T._click(w, 0, 0)
     wait.take()                                             # Cancel
-    folder.unlink()
+    blocker.unlink()
     assert T._nodes(w) == [] and _peek(w.trial_state) is not None and _peek(w.live._value("trial_reason_0")) == "poor quality"
     T._click(w, 0, 0)
     assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"]
+
+
+def test_with_the_sessions_folder_away_the_app_waits_and_try_again_adds_the_step(monkeypatch, tmp_path):
+    wait, asked_elsewhere = Asked(), []
+    folder = tmp_path / "user"
+    w = _setup(monkeypatch, folder, wait, refuses_changed=lambda: bool(asked_elsewhere.append(1)))
+    sessions = app_folder(folder, "sessions")
+    sessions.rename(tmp_path / "taken_away")
+    T._click(w, 0, 0)
+    assert T._nodes(w) == [] and w.saved == [] and not list(folder.rglob("*.jsonl"))
+    assert len(wait.problems) == 1 and "folder of the sessions cannot be reached" in wait.problems[0]
+    assert asked_elsewhere == [], "the dialog without Try again did not come first"
+    (tmp_path / "taken_away").rename(sessions)
+    _retry(wait)
+    assert [n["place"] for n in T._nodes(w)] == ["T1:ResFinder"] and len(w.saved) == 1
 
 
 def test_a_step_that_fails_after_its_line_is_taken_back_in_the_log(monkeypatch, tmp_path):
