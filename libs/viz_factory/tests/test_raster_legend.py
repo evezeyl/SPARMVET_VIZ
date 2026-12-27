@@ -11,8 +11,10 @@ import pandas as pd
 import plotnine as p9
 import polars as pl
 import pytest
+from viz_factory import checked_plot
 from viz_factory.checked_plot import draw_checked
 from viz_factory.errors import VisualizationError
+from viz_factory.plot_size import TooBig
 from viz_factory.viz_factory import VizFactory
 
 matplotlib.use("Agg")
@@ -58,8 +60,47 @@ def test_the_tiles_are_the_tiles_of_the_raster_on_an_even_grid():
 
 def test_another_missing_key_is_not_called_the_raster_legend(monkeypatch):
     """A KeyError 'size' that hiding the raster's legend does not cure is told as it is."""
-    from viz_factory import checked_plot
-    monkeypatch.setattr(checked_plot, "_drawable", lambda plot: False)
+    def build(self, count, skip=None):
+        raise KeyError("size")
+
+    monkeypatch.setattr(checked_plot.PlotContext, "build", build)
     with pytest.raises(VisualizationError) as refused:
         drawn("plotnine_geom_raster")
     assert "cannot draw the legend" not in refused.value.message
+
+
+@pytest.mark.parametrize("refusal", [TooBig("too many cells", "keep fewer rows"), VisualizationError("an app refusal. Suggestion: x.", tip="x")])
+def test_a_refusal_of_the_app_in_the_proof_draw_passes_through(monkeypatch, refusal):
+    """The plot drawn without the legend is refused by the app: that refusal is what is told, not the library's missing key."""
+    real = checked_plot.PlotContext.build
+
+    def build(self, count, skip=None):
+        if any(step.params.get("show_legend") is False for step in self.steps):
+            raise refusal
+        return real(self, count, skip)
+
+    monkeypatch.setattr(checked_plot.PlotContext, "build", build)
+    with pytest.raises(VisualizationError) as told:
+        drawn("plotnine_geom_raster")
+    assert told.value.tip == refusal.tip
+    assert ("too many cells" if refusal.tip == "keep fewer rows" else "an app refusal") in told.value.message
+    assert "size" not in told.value.message
+
+
+def test_two_raster_layers_in_the_legend_are_both_named():
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", "fill": "g"}, "layers": [{"name": "plotnine_geom_raster"}, {"name": "plotnine_geom_raster"}]}}}
+    with pytest.raises(VisualizationError) as refused:
+        plt.close(draw_checked(VizFactory().render(GRID.lazy(), recipe, "p"), "p"))
+    message = refused.value.message
+    assert "cannot draw the legend of geom_raster" in message and "layer 1 (" in message and "layer 2 (" in message
+    assert "these layers" in refused.value.tip
+
+
+@pytest.mark.parametrize("hidden", [0, 1])
+def test_of_two_raster_layers_only_the_one_in_the_legend_is_named(hidden):
+    layers = [{"name": "plotnine_geom_raster", "params": {"show_legend": False} if i == hidden else {}} for i in range(2)]
+    recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", "fill": "g"}, "layers": layers}}}
+    with pytest.raises(VisualizationError) as refused:
+        plt.close(draw_checked(VizFactory().render(GRID.lazy(), recipe, "p"), "p"))
+    message = refused.value.message
+    assert f"layer {2 - hidden} (" in message and f"layer {hidden + 1} (" not in message and "this layer" in refused.value.tip
