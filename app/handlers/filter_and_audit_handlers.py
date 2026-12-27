@@ -364,7 +364,20 @@ def define_filter_audit_server(input, output, session, *,
     _form_reset = reactive.Value(0)
     _form_seen: dict = {}
     _value_visit_seen: dict = {}   # the count of returns of HOME at the last draw of the value box (D-0993)
-    _na_visit_seen: dict = {}
+    # NA-RULE-63: what the tick for the rows with no value is set for (the view, the column, the operator; written only when it changes, R3) and the count of conditions
+    # started anew by "+ Add" and Reset. A tick set for one condition never decides about the rows of the next one.
+    _na_condition = reactive.Value(None)
+    _na_new = reactive.Value(0)
+    _na_drawn: dict = {}
+
+    @reactive.Effect(priority=10)
+    def _signal_na_condition():
+        if not bootloader.is_enabled("interactivity_enabled"):
+            return
+        now = (current_view_key(), safe_input(input, "fb_col", None), safe_input(input, "fb_op", "eq"))
+        with reactive.isolate():
+            if _na_condition.get() != now:
+                _na_condition.set(now)
 
     def _form_is_fresh(output_name: str) -> bool:
         gen = _form_reset.get()
@@ -779,20 +792,20 @@ def define_filter_audit_server(input, output, session, *,
     def filter_na_ui():
         """The tick "keep the rows with no value", preselected by operator (NA-RULE-63).
 
-        Reads the column and the operator, never its own value (ui_implementation_contract.md section 14, R4): a new
-        column or operator re-mounts the tick on the default of that operator, a click on it re-renders nothing here.
-        The counts under it are in filter_na_text_ui.
+        A new condition (after "+ Add" or Reset, another column, operator, table shown or recipe) starts at the default of its operator; a visit to another user space keeps
+        what the user set. Reads the signals of the condition, never its own value while it is on the page (ui_implementation_contract.md section 14, R4): a click on the tick
+        redraws nothing here. The counts under it are in filter_na_text_ui. PROVISIONAL: two places that show the same table are one condition, as for the staged rows.
         """
-        op = safe_input(input, "fb_op", "eq")
+        condition = (_na_condition.get(), _na_new.get(), _form_reset.get())
+        visits = home_visits() if home_visits is not None else 0
+        op = safe_input(input, "fb_op", "eq") if condition[0] is None else condition[0][2]
         label, help_ = na_choice_texts(OP_WORDS.get(op, (op, op))[1])
         ticked = default_na(op) == "keep"
-        # HOME-RETURN-STATE: on a return from another user space the tick is drawn again as the user left it
-        if home_visits is not None:
-            visits = home_visits()
-            if _na_visit_seen.get("n") not in (None, visits):
-                with reactive.isolate():
-                    ticked = bool(safe_input(input, "fb_na", ticked))
-            _na_visit_seen["n"] = visits
+        # HOME-RETURN-STATE: on a return from another user space the tick is drawn again as the user left it, for the same condition only
+        if _na_drawn.get("visits") not in (None, visits) and _na_drawn.get("condition") == condition:
+            with reactive.isolate():
+                ticked = bool(safe_input(input, "fb_na", ticked))
+        _na_drawn.update(visits=visits, condition=condition)
         return ui.div(
             ui.input_checkbox("fb_na", label, value=ticked),
             ui.tags.small(help_, class_="text-muted d-block spv-text-meta"),
@@ -962,6 +975,8 @@ def define_filter_audit_server(input, output, session, *,
         current = list(_pending_filters.get())
         current.append(new_row)
         _pending_filters.set(current)
+        with reactive.isolate():
+            _na_new.set(_na_new.get() + 1)   # the next condition starts at the default tick
 
     @reactive.Effect
     @reactive.event(input.filter_apply)
@@ -984,6 +999,8 @@ def define_filter_audit_server(input, output, session, *,
     def _filter_reset():
         """Clear all pending and applied filters, and reset the value widget."""
         _clear_exploration_filters()
+        with reactive.isolate():
+            _na_new.set(_na_new.get() + 1)
         ui.update_selectize("fb_value", selected=[])
         ui.update_text("fb_value", value="")
 

@@ -93,3 +93,64 @@ def test_the_tick_is_preselected_by_operator_and_flipping_it_changes_the_rows(pa
     expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST records are kept")
     page.locator("#filter_remove_0").click()
     _wait_shiny(page)
+
+
+def _set_tick(page: Page) -> None:
+    """The tick set against the default of "=" (which removes the rows with no value)."""
+    expect(page.locator("#fb_na")).not_to_be_checked(timeout=15_000)
+    page.locator("#fb_na").check()
+    _wait_shiny(page)
+    expect(page.locator("#fb_na")).to_be_checked()
+
+
+def test_the_tick_belongs_to_one_condition_and_a_visit_to_another_space_keeps_it(page: Page, shiny_app: ShinyAppProc):
+    _open_app(page, shiny_app.url)
+    _choose_recipe(page, "1_test_data_ST22_dummy")
+    page.locator(".nav-link:has-text('QA canaries')").first.click()
+    _wait_shiny(page)
+    page.locator(".nav-link:has-text('QA Sequence Type Missing')").first.click()
+    _wait_shiny(page)
+    _open_filters_panel(page)
+    _wait_for_fb_col_option(page, "ST")
+    page.locator("#fb_col").select_option("ST")
+    _wait_shiny(page)
+    page.wait_for_function("() => Array.from(document.querySelectorAll('#fb_op option')).some(o => o.value === 'eq')", timeout=15_000)
+    page.locator("#fb_op").select_option("eq")
+    _wait_shiny(page)
+
+    # a click draws nothing: the box on the page is the same element afterwards (marked once the form has come to rest)
+    page.wait_for_timeout(2_000)
+    _wait_shiny(page)
+    page.evaluate("() => { document.getElementById('fb_na').dataset.mark = '1'; }")
+    _set_tick(page)
+    assert page.evaluate("() => document.getElementById('fb_na').dataset.mark") == "1"
+
+    # a visit to another user space keeps it
+    for space in ("Gallery", "Home"):
+        page.locator("#sidebar_nav").get_by_text(space).first.click()
+        _wait_shiny(page)
+        page.wait_for_timeout(2_000)
+    _open_filters_panel(page)
+    expect(page.locator("#fb_na")).to_be_checked(timeout=30_000)
+    expect(page.locator("#fb_col")).to_have_value("ST")
+
+    # another column with the same operator, and back: the default each time
+    page.locator("#fb_col").select_option("sample_id")
+    _wait_shiny(page)
+    expect(page.locator("#fb_op")).to_have_value("eq")
+    expect(page.locator("#fb_na")).not_to_be_checked(timeout=15_000)
+    page.locator("#fb_col").select_option("ST")
+    _wait_shiny(page)
+
+    # Reset
+    _set_tick(page)
+    page.locator("#filter_reset").click()
+    _wait_shiny(page)
+    expect(page.locator("#fb_na")).not_to_be_checked(timeout=15_000)
+
+    # "+ Add": the row keeps the tick, the next condition does not
+    _set_tick(page)
+    _pick_value(page, "93")
+    page.locator("#filter_add_row").click()
+    expect(page.locator("#filter_rows_ui")).to_contain_text("rows with no ST records are kept", timeout=10_000)
+    expect(page.locator("#fb_na")).not_to_be_checked(timeout=15_000)
