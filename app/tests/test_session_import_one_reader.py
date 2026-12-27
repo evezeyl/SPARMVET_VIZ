@@ -865,3 +865,14 @@ def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_table
     assert {n for n in rebuilt if n.endswith(".tsv") and not n.startswith("session/")} == tables
     for name in tables:
         assert rebuilt[name] == first[name], name
+
+
+def test_a_copy_path_that_names_a_folder_of_the_template_s_own_name_is_refused_in_plain_words(tmp_path, monkeypatch):
+    _bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch, saves=0)
+    with zipfile.ZipFile(io.BytesIO(session_zip)) as z:
+        copy = z.read(f"{sid}/tiny.yaml")
+
+    def nest(doc):
+        doc["recipe_copy"]["copy_path"] = "tiny.yaml/tiny.yaml"
+    changed = rewrite(edit_json(session_zip, "session.json", nest), {f"{sid}/tiny.yaml": None}, extra=[(f"{sid}/tiny.yaml/tiny.yaml", copy)])
+    assert_refused(empty_app(tmp_path), changed, "its copy of the template is at a place the app cannot read")

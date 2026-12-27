@@ -487,8 +487,12 @@ def _restore_would_read(register: dict, scratch: Path, copy_path: str, content: 
     (written below `scratch`), so that no session is stored that could never be restored (D-2112)."""
     if copy_path:
         kept = session_data.path_in(scratch, copy_path)
-        kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_bytes(content)
+        try:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes(content)
+        except (FileExistsError, NotADirectoryError, IsADirectoryError) as exc:      # the path goes through a file, or names a folder
+            raise SessionImportRefused(f"{_REFUSED}: its copy of the template is at a place the app cannot read ('{shown_name(copy_path)}'), "
+                                       "so the session could never be restored.") from exc
     try:
         read_kept(scratch, sr.copy_record(register))
     except CopyError as exc:
