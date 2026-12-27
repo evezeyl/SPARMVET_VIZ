@@ -60,6 +60,22 @@ def _settle(page: Page) -> list:
     return page.evaluate(_OPEN)
 
 
+_HOME_PANELS_SHOWN = f"""(shown) => [...document.querySelectorAll('#nav_accordion .accordion-button')]
+    .some(b => b.innerText.includes('{CHOICE}')) === shown"""
+
+
+def _go(page: Page, space: str) -> None:
+    """Change user space and wait until the page shows the left panels of the new one, then give a late redraw time to come.
+
+    Right after the click the page is not busy yet, and on the way back it may still show the panels of the other space for
+    some seconds (a slow computer, or HOME still opening), so an idle page and a fixed pause are not enough.
+    """
+    page.locator(f"#sidebar_nav input[value='{space}'], #sidebar_nav a[data-value='{space}']").first.click()
+    page.wait_for_function(_HOME_PANELS_SHOWN, arg=space == "Home", timeout=120_000)
+    _wait_shiny(page, 60_000)
+    page.wait_for_timeout(1500)
+
+
 @pytest.mark.parametrize("title", ["Reproducibility bundle", "Filters"])
 def test_panel_opened_in_the_first_moments_stays_open(fresh, title):
     page, url = fresh
@@ -89,11 +105,8 @@ def test_changing_space_and_back_returns_to_the_panels_the_user_left(fresh):
     _toggle(page, "Reproducibility bundle")
     left = page.evaluate(_OPEN)
     assert not any(CHOICE in n for n in left) and any("Reproducibility bundle" in n for n in left), left
-    page.locator("#sidebar_nav input[value='Gallery'], #sidebar_nav a[data-value='Gallery']").first.click()
-    _wait_shiny(page, 30_000)
-    page.locator("#sidebar_nav input[value='Home'], #sidebar_nav a[data-value='Home']").first.click()
-    _wait_shiny(page, 30_000)
-    page.wait_for_timeout(1500)
+    _go(page, "Gallery")
+    _go(page, "Home")
     assert sorted(page.evaluate(_OPEN)) == sorted(left), (left, page.evaluate(_OPEN))
 
 
@@ -106,16 +119,12 @@ def test_a_second_round_trip_returns_to_what_the_user_left_after_the_first(fresh
         _toggle(page, title)
     first = page.evaluate(_OPEN)
     for space in ("Gallery", "Home"):
-        page.locator(f"#sidebar_nav input[value='{space}'], #sidebar_nav a[data-value='{space}']").first.click()
-        _wait_shiny(page, 30_000)
-        page.wait_for_timeout(1200)
+        _go(page, space)
     _toggle(page, "Filters")
     second = page.evaluate(_OPEN)
     assert sorted(second) != sorted(first)
     for space in ("Gallery", "Home"):
-        page.locator(f"#sidebar_nav input[value='{space}'], #sidebar_nav a[data-value='{space}']").first.click()
-        _wait_shiny(page, 30_000)
-        page.wait_for_timeout(1200)
+        _go(page, space)
     assert sorted(page.evaluate(_OPEN)) == sorted(second)
 
 
