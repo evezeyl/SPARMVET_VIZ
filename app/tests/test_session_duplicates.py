@@ -107,7 +107,9 @@ def test_a_template_that_failed_the_gate_still_points_to_blueprint():
 # -- B3: HOME's theater says it, and the user can tell the two sessions apart ---------------------------------------------------
 
 def test_homes_theater_asks_for_a_choice_and_the_line_names_each_session_apart(two_sessions):
-    status = view_data_status(_boot(two_sessions.template), two_sessions.view, DEMO)
+    boot = _boot(two_sessions.template)
+    boot.flags = {"session_management_enabled": True}      # a deployment with the list of sessions
+    status = view_data_status(boot, two_sessions.view, DEMO)
 
     assert status.usable is False
     assert status.other[0] == CHOOSE_TEXT       # the page asks to choose; it does not say that something cannot be used
