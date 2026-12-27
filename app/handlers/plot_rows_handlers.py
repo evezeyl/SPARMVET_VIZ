@@ -8,7 +8,7 @@ session, mode, plot, place shown, data choice, audit steps, trial). The words ar
 
 # @deps
 # provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION, function:define_prepare_removal_server, function:prepare_buttons, function:why_no_step
-# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line), app/modules/prepare_removal.py (removable_columns), app/modules/audit_try.py (request_to_show), app/modules/step_reach.py, app/modules/t3_audit_engine.py (staged_filter_row)
+# consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line), app/modules/prepare_removal.py (removable_columns), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/audit_try.py (request_to_show), app/modules/step_reach.py, app/modules/t3_audit_engine.py (staged_filter_row)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md section 12
 # @end_deps
@@ -25,6 +25,7 @@ from shiny import reactive, render, ui
 from app.modules import step_reach
 from app.modules.audit_shown import request_to_show
 from app.modules.prepare_removal import removable_columns
+from app.modules.recipe_open import RECIPE_CANNOT_OPEN
 from app.modules.removal_facts import plot_filtered
 from app.modules.t3_audit_engine import staged_filter_row
 from app.modules.view_badge import PREVIEW_ROW_LIMIT, row_count_note
@@ -183,12 +184,15 @@ def define_prepare_removal_server(input, output, session, *, pending_filters: An
         chosen = step_reach.chosen_of(safe_input(input, "lineage_chosen", []))
         if chosen and set(chosen) != {place}:
             return refuse("places")
-        graph = open_graph()
-        reach = step_reach.effective_choice(graph, (place,), safe_input(input, "step_reach", step_reach.ALL))
-        if step_reach.plot_of_choice(reach) not in (None, plot_id):
-            return refuse("reach")
-        lineage, _why = lineage_calc()
-        outcome = None if lineage is None else request_to_show(place, [], graph, lineage)
+        try:
+            graph = open_graph()
+            reach = step_reach.effective_choice(graph, (place,), safe_input(input, "step_reach", step_reach.ALL))
+            if step_reach.plot_of_choice(reach) not in (None, plot_id):
+                return refuse("reach")
+            lineage, _why = lineage_calc()
+            outcome = None if lineage is None else request_to_show(place, [], graph, lineage)
+        except RECIPE_CANNOT_OPEN:      # the recipe stopped opening since the button was drawn: the click is told, the session goes on
+            return refuse("gone")
         if outcome is None or outcome.place != place:
             return refuse("gone")
         if shown_item.get() != place:
