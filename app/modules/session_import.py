@@ -197,11 +197,13 @@ def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, by
 def _run_mismatch_refusal(run: dict, copy_sha: str, register: dict, newest: dict | None) -> str | None:
     """Row 9 (C8, D-1324): the session folder is the one the results of the export were made from: the recipe copy, the data and the audit steps equal the run record."""
     differing = []
-    if str((run.get("session") or {}).get("recipe_sha256") or "") != copy_sha:
+    part = run.get("session_part") or {}
+    recorded = part if part.get("built_at_export") else (run.get("session") or {})      # a session built at export: its values are the record of the session part
+    if str(recorded.get("recipe_sha256") or "") != copy_sha:
         differing.append("recipe")
     # the data leg: `data_batch_hash` of the run record is the key of the tables of the view (it needs the engine to recompute); the hash of the session's own data files is
-    # `session.main_data_hash`, which the register holds too, so that one is compared (reported to the coordinator: the design page names "data batch hash")
-    if str((run.get("session") or {}).get("main_data_hash") or "") != str((register.get("main_data") or {}).get("data_hash") or ""):
+    # `main_data_hash`, which the register holds too, so that one is compared (reported to the coordinator: the design page names "data batch hash")
+    if str(recorded.get("main_data_hash") or "") != str((register.get("main_data") or {}).get("data_hash") or ""):
         differing.append("data")
     if str(run.get("audit_steps_sha256") or "") != steps_hash_of_save(newest):
         differing.append("audit steps")
