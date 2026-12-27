@@ -52,4 +52,4 @@ def test_an_isolate_with_no_count_is_at_its_own_place(have):
         built._build()
     bars = built.layers[0].data
     assert sorted(round(x) for x in bars["x"]) == [*[list(CLASSES).index(one) + 1 for one in have], 5]
-    assert shown.filter(pl.col("category") == "missing")["bar_colour"].to_list() == ["#6c757d"]
+    assert built.scales.get_scales("fill").map(["missing"]) == ["#6c757d"]

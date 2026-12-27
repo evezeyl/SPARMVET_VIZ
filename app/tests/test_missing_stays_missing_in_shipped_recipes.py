@@ -32,6 +32,12 @@ def steps_of(name, node):
     return None
 
 
+def colour_of(recipe, group, plot_id, group_name):
+    """The colour the recipe's figure gives to a group of its legend."""
+    layers = recipe["analysis_groups"][group]["plots"][plot_id]["layers"]
+    return next(layer["params"]["values"] for layer in layers if "values" in layer.get("params", {}))[group_name]
+
+
 def run(table: dict, steps) -> pl.DataFrame:
     with contextlib.redirect_stdout(io.StringIO()):
         return DataWrangler().run(pl.LazyFrame(table), steps).collect()
@@ -45,14 +51,16 @@ def cgmlst():
 
 def test_a_pair_with_no_distance_is_grey_not_far(cgmlst):
     shown = run({"missing_alleles_pair": [1, 2, 3], "hamming": pl.Series([3, 100, None], dtype=pl.Int64)}, steps_of("pairs_per_hamming_missing", cgmlst))
-    assert dict(zip(shown["hamming"], shown["point_colour"])) == {3: "#d62828", 100: "#345beb", None: GREY}
+    assert dict(zip(shown["hamming"], shown["distance_group"])) == {3: "7 or less", 100: "more than 7", None: "not known"}
+    assert colour_of(cgmlst, "pair_distances", "hamming_scatter", "not known") == GREY
 
 
 def test_an_isolate_with_no_percentage_is_grey_not_poor(cgmlst):
     typed = pl.Series([99, 92, 50, None, 0], dtype=pl.Int64)
     shown = run({"isolate": list("abcde"), "typed_alleles_isolate": typed, "scheme_size": pl.Series([100, 100, 100, 100, 0], dtype=pl.Int64)},
                 steps_of("percent_typed", cgmlst))
-    assert shown["bar_colour"].to_list() == ["#2e9e5b", "#f28e2b", "#d62828", GREY, GREY]
+    assert shown["typed_group"].to_list() == ["95 % or more", "90 to under 95 %", "under 90 %", "not known", "not known"]
+    assert colour_of(cgmlst, "typing_qc", "pct_typed", "not known") == GREY
 
 
 def test_a_sample_with_no_phenotype_has_no_resistance_count():
