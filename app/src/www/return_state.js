@@ -7,6 +7,9 @@
 // from the choice as it is now, when HOME returns (they read the counter of returns), so nothing is lost: the page only stops showing an older draw first.
 //
 // The same for the plots at a change of mode (`window.__spvReturn.modeOutputs`): the last draw is the figure of the other mode. They read the mode, so the app draws them again.
+//
+// The groups of the session list (`#session_groups_accordion`) keep their open or closed state of the page when the panel is drawn again (`keepGroups`): the app draws from what it last
+// heard, so during a long calculation a card closed by itself after the user's click. Test: app/tests/test_session_groups_stay_open_browser.py.
 (function () {
   if (window.__spvReturnState) return;
   window.__spvReturnState = true;
@@ -20,8 +23,6 @@
     if (!app || !app.$values) return;
     Object.keys(app.$values).forEach(function (id) { if (covered(list, id)) delete app.$values[id]; });
   }
-  // A group of the session list stays open or closed as the page has it when the panel is drawn again: the app draws from what it last heard, and during a long calculation that is older than
-  // the user's click, so the card she had just opened closed by itself.
   function keepGroups(ev) {
     if (ev.name !== "session_management_ui" || !ev.value || !ev.value.html) return;
     var open = {};
