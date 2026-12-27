@@ -12,6 +12,11 @@ from viz_factory.parameters import ComponentParameterError, exact_parameters
 
 logger = logging.getLogger(__name__)
 
+# What the form says for `na_rm`, the same on every component that has it (the wording is D-1513's, provisional)
+NA_RM_TEXT = {"label": "Ignore missing values",
+              "help": "Ignore rows with missing values without any message. This also hides rows cut off by axis limits. "
+                      "Use it only when you are sure that removing them is right for this plot, and say why."}
+
 # @deps
 # provides: decorator:register_plot_component, function:refuse_unsafe_texts, registry:PLOT_COMPONENTS, registry:COMPONENT_SCHEMAS, registry:COMPONENT_ENGINES, registry:COMPONENT_OLD_NAMES, function:get_component
 # consumes: libs/utils/src/utils/engines.py (PLOT_ENGINE, engine_problem), libs/viz_factory/src/viz_factory/parameters.py (exact_parameters), libs/utils/src/utils/plot_text_check.py (layer_text_problems, facet_wrap_spec, FacetTextError), libs/viz_factory/src/viz_factory/errors.py (CannotAct)
@@ -136,6 +141,8 @@ def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = Non
         if ui_schema is not None:
             _prefix_agrees_with_field(name, ui_schema)
             _read_exact_parameters(name, ui_schema)  # a refused schema leaves both registries as they were
+            if "na_rm" in ui_schema.get("params", {}):
+                ui_schema["params"]["na_rm"] = {**ui_schema["params"]["na_rm"], **NA_RM_TEXT}
         if name in PLOT_COMPONENTS:
             logger.warning(f"Overwriting plotting component: {name}")
         PLOT_COMPONENTS[name] = func

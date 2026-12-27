@@ -102,7 +102,7 @@ implemented elements:
 - `plotnine_geom_errorbar`: Uncertainty visualization (range).
 - `plotnine_geom_pointrange`: Uncertainty visualization (point + range).
 - `plotnine_geom_tile`: Heatmaps and grids (discrete).
-- `plotnine_geom_raster`: High-performance heatmaps (continuous).
+- `plotnine_geom_raster`: High-performance heatmaps (continuous). For a fill of categories with a legend, use `plotnine_geom_tile`: plotnine cannot draw that legend for a raster.
 - `plotnine_geom_text`: Text annotations.
 - `plotnine_geom_label`: Text annotations with background labels.
 - `modif_geom_jitter`: Overplotting prevention (jittered points).
