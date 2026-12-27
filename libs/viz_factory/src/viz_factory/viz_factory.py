@@ -35,9 +35,11 @@ from utils.filter_values import filter_condition
 from utils.missing_values import keep_missing
 from utils.na_choice import na_of
 from utils.pipeline_error import PipelineError
+import copy
 import dataclasses
 import logging
 import difflib
+import warnings
 
 # @deps
 # provides: class:VizFactory, function:VizFactory.render, constant:DEFAULT_RANDOM_STATE, function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)
@@ -215,6 +217,17 @@ def _palette_misfit(palette_name: str, df, column: str, *, numbers_too: bool) ->
                 "write palette: viridis, or a layer plotnine_scale_fill_distiller (for the colour of lines and points: "
                 "plotnine_scale_color_distiller) with palette: Blues")
     return None
+
+
+def _can_be_built(plot) -> bool:
+    """Whether plotnine can build `plot`; a figure it refuses is not drawn, so no line is said about its colours."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            copy.deepcopy(plot)._build()
+    except Exception:   # noqa: BLE001 - the draw of the figure says why
+        return False
+    return True
 
 
 class VizFactory:
@@ -556,7 +569,7 @@ class VizFactory:
                     logger.warning("the colours of the original figure of %s could not be read", plot_id, exc_info=True)
                     news = ["The colours of the original figure could not be read, so colours are given anew in this figure: a category can "
                             "have another colour than in the original."]
-                for new in news:
+                for new in news if news and _can_be_built(p) else []:   # a refused figure has no colours to tell about
                     warn(PipelineError(
                         component="VizFactory",
                         problem=new,
@@ -590,14 +603,12 @@ class VizFactory:
         if colours_of is not None and len(df_pandas) and may_colour_by_number(df_pandas, mapping_spec, context.steps):   # no row: no colour to compare
             try:
                 differs = self._colour_range_differs(p, colours_of, data_analysis_recipe, plot_id, seed_pin)
-                said = "The colour scale of this figure differs from the original: the same colour can stand for another number." if differs else None
-            except Exception:   # noqa: BLE001 - an original that cannot be built: said, never guessed
-                logger.warning("the colour scale of the original figure of %s could not be read", plot_id, exc_info=True)
-                said = ("The colour scale of the original figure could not be read, so the two cannot be compared: the same colour can stand for "
-                        "another number.")
-            if said:
+            except Exception:   # noqa: BLE001 - one of the two figures cannot be built: it is not drawn, and its place says why
+                logger.warning("the colour scales of %s and of its original were not compared", plot_id, exc_info=True)
+                differs = False
+            if differs:
                 warn(PipelineError(
-                    component="VizFactory", problem=said, location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
+                    component="VizFactory", problem="The colour scale of this figure differs from the original: the same colour can stand for another number.", location=f"VizFactory.render(plot_id='{plot_id}')", fix="Suggestion: read the legend of each figure.",
                     who="data_analysis_recipe_author", category="visualization", surface="notification", severity="warning", evidence={}))
 
         # 9a1. Written limits of a look that do not name every value: said (on x or y they are refused at the draw).

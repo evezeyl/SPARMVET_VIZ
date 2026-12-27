@@ -255,12 +255,31 @@ def test_a_colour_that_is_a_computed_count_is_compared_too():
     assert any(line.endswith(DIFFERS) for line in said)
 
 
-def test_an_original_that_cannot_be_built_is_said_and_nothing_is_guessed():
+def test_an_original_that_cannot_be_built_gives_no_line_about_comparing():
     def broken():
         raise ValueError("no table")
 
     _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=broken)
-    assert any(line.endswith("could not be read, so the two cannot be compared: the same colour can stand for another number.") for line in said)
+    assert not any("colour scale" in line for line in said), said
+
+
+# A density of two variables needs more rows than the audited table has here: plotnine refuses the figure.
+REFUSED = {"mapping": {"x": "n", "y": "m"}, "layers": [{"name": "plotnine_geom_point", "params": {"mapping": {"color": "n"}}},
+                                                       {"name": "plotnine_geom_density_2d"}]}
+
+
+@pytest.mark.parametrize("spec, original", [
+    ({"mapping": {"x": "n", "y": "m", "color": "n"}, "layers": REFUSED["layers"][1:] + [{"name": "plotnine_geom_point"}]},
+     numbers(["a"] * 6, [1.0, 2.0, 3.0, 5.0, 8.0, 13.0]).with_columns(m=pl.Series([2.0, 1.0, 5.0, 3.0, 13.0, 8.0]))),
+    ({"mapping": {"x": "n", "y": "m", "fill": "g"}, "layers": [{"name": "plotnine_geom_density_2d"}, {"name": "plotnine_geom_point"}]},
+     pl.DataFrame({"g": ["a"] * 6, "n": [1.0, 2.0, 3.0, 5.0, 8.0, 13.0], "m": [2.0, 1.0, 5.0, 3.0, 13.0, 8.0]})),
+], ids=["a scale of numbers", "a category the original does not have"])
+def test_a_figure_that_is_refused_gets_no_line_about_the_colours_of_the_original(spec, original):
+    audited = pl.DataFrame({"g": ["z"], "n": [1.0], "m": [2.0]})
+    plot = VizFactory(palette_registry=REGISTRY).render(audited, {"plots": {"p": spec}}, "p", colours_of=original)
+    with pytest.raises(Exception, match="refused"):
+        draw_checked(plot, "p")
+    assert not any("original" in warning.problem for warning in plot_warnings(plot)), [w.problem for w in plot_warnings(plot)]
 
 
 def test_an_audited_figure_with_no_row_says_nothing_about_colours():
