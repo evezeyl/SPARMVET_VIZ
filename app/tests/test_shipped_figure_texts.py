@@ -20,6 +20,7 @@ from pathlib import Path
 
 import matplotlib
 import pytest
+from matplotlib.offsetbox import AnchoredOffsetbox
 from matplotlib.text import Text
 from plotnine import theme
 
@@ -36,8 +37,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SIZES = {"export 8x5 in": (8, 5), "700x440": (7, 4.4), "450x440": (4.5, 4.4)}
 # Recipes that are meant to fail to build.
 BROKEN = {"retest_bad_select_column", "retest_broken_header"}
-# The words a shipped recipe still writes INSIDE the picture, by (recipe, plot): a short name of what is drawn, an abbreviation, and the words for
-# colours that have no legend yet (item 544). Anything longer belongs in figure_caption or figure_remarks.
+# The words a shipped recipe still writes INSIDE the picture, by (recipe, plot): a short name of what is drawn and an abbreviation. A colour is
+# said by the legend, not by words (item 544). Anything longer belongs in figure_caption or figure_remarks.
 IN_THE_PICTURE = {
     ("1_test_data_ST22_dummy", "virulence_bar"): "One block per gene.",
     ("1_test_data_ST22_dummy", "predicted_mdr_by_country"): "Genes for 3+ antimicrobial categories; no susceptibility test",
@@ -46,8 +47,6 @@ IN_THE_PICTURE = {
     ("1_test_data_ST22_dummy", "resfinder_by_sequence_type"): "Number in a tile: samples",
     ("1_test_data_ST22_dummy", "qa_fanout_rows_per_sample"): "Inflated on purpose (issue 68): ResFinder hits x virulence genes",
     ("figshare_integration", "plot_a_phenotype_bar"): "NI = not interpretable",
-    ("cgmlst_hamming", "pct_typed"): "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.",
-    ("cgmlst_hamming", "hamming_scatter"): "Red: hamming distance of 7 or less.",
 }
 # The sentences that stand beside each figure (figure_caption first, then figure_remarks), typed here so that none is lost or changed unnoticed.
 BESIDE_THE_PICTURE = {
@@ -273,3 +272,33 @@ def test_the_limits_written_beside_the_figures_are_those_of_the_steps():
     categories = re.search(r"pl\.col\('categories_per_sample'\) >= (\d+)", (folder / "wrangling" / "one_row_per_sample.yaml").read_text()).group(1)
     for plot_id in ("predicted_mdr_by_country", "predicted_mdr_by_source"):
         assert f"{categories}+ antimicrobial categories" in IN_THE_PICTURE[("1_test_data_ST22_dummy", plot_id)]
+
+
+# plot id -> (legend title, the colour of each group)
+LEGENDS = {
+    "missing_alleles_categories": ("Missing alleles", {"0-10": "#2e9e5b", "11-20": "#a8d672", "21-30": "#f28e2b", "31+": "#d62828"}),
+    "pct_typed": ("Typed", {"95 % or more": "#2e9e5b", "90 to under 95 %": "#f28e2b", "under 90 %": "#d62828"}),
+    "hamming_scatter": ("Hamming distance", {"7 or less": "#d62828", "more than 7": "#345beb"}),
+}
+
+
+@pytest.mark.parametrize("size", SIZES)
+@pytest.mark.parametrize("plot_id", LEGENDS)
+def test_the_colours_of_the_cgmlst_figures_are_in_a_legend(table_of, plot_id, size):
+    """Item 544: each colour is named in a legend inside the picture, with the colour it has in the figure."""
+    figure = _drawn(table_of, "cgmlst_hamming", plot_id, size)
+    figure.canvas.draw()
+    # the words of the legend boxes only: the same words may stand on an axis
+    written = [t.get_text() for box in figure.findobj(AnchoredOffsetbox) for t in box.findobj(Text) if t.get_visible()]
+    title, colours = LEGENDS[plot_id]
+    raw, found, table = table_of("cgmlst_hamming", plot_id)
+    with contextlib.redirect_stdout(io.StringIO()):
+        plot = PlotEngines().render(table, raw, found)
+        plot._build()
+    aesthetic = "color" if plot_id == "hamming_scatter" else "fill"
+    scale = plot.scales.get_scales(aesthetic)
+    groups = list(colours)
+    assert title in written
+    assert [g for g in written if g in colours] == groups
+    assert dict(zip(groups, scale.map(groups))) == colours
+    assert set(plot.layers[0].data[aesthetic]) == set(colours.values())
