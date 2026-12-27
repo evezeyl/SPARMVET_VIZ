@@ -5,10 +5,10 @@ steps:
   - action: polars_select
     ui_label: "Start from the list of samples"
     description: "Each sample is listed once, taken from the MLST table, which holds every sample of the data. A line with no sample name is left out."
-    comment: "The list of samples: the sample and whether the app added it to the typing table."
+    comment: "The list of samples: the sample and whether the app added it to the MLST table."
     exprs: [sample_id, MLST_not_in_original_data]
   - action: polars_drop_nulls
-    comment: "A line of the typing table with no sample name belongs to no sample, so it is not counted."
+    comment: "A line of the MLST table with no sample name belongs to no sample, so it is not counted."
     subset: [sample_id]
   - action: polars_unique
     comment: "One line for each sample, also when the file holds a line for each typing scheme."
