@@ -58,6 +58,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Antimicrobial resistance genes reported by ResFinder, by sequence type
-    subtitle: "Number: samples with the gene"
+    subtitle: "Number in a tile: samples"
     x: Gene
     y: Sequence type

@@ -1,4 +1,4 @@
-Written for recipe version: 1.26
+Written for recipe version: 1.27
 
 This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.
 
@@ -182,7 +182,7 @@ Phenotype Genome Length Fragmentation cannot be filtered by country, source or y
 
 ### What each figure shows and does not show
 
-A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. Some pictures also hold one short line: "One block per gene." (Virulence Bar), "Genes for 3+ antimicrobial categories; no susceptibility test" (Predicted MDR, both), "Selected genes only. Number: samples with the gene" (Virulence genes by sequence type), "Number: samples with the gene" (ResFinder genes by sequence type) and "Inflated on purpose (issue 68): ResFinder hits x virulence genes" (QA Fanout Rows Per Sample).
+A figure's caption and remarks stand with the figure in the app, under it in the report and in the notes file beside an exported picture; a picture copied alone does not hold them. Some pictures also hold one short line: "One block per gene." (Virulence Bar), "Genes for 3+ antimicrobial categories; no susceptibility test" (Predicted MDR, both), "Selected genes only. Number in a tile: samples" (Virulence genes by sequence type), "Number in a tile: samples" (ResFinder genes by sequence type) and "Inflated on purpose (issue 68): ResFinder hits x virulence genes" (QA Fanout Rows Per Sample).
 
 | Figure | Shows | Does not show |
 |---|---|---|

@@ -60,6 +60,6 @@ layers:
 - name: plotnine_labs
   params:
     title: Virulence genes by sequence type
-    subtitle: "Selected genes only. Number: samples with the gene"
+    subtitle: "Selected genes only. Number in a tile: samples"
     x: Virulence gene
     y: Sequence type
