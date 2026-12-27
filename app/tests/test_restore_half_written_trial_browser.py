@@ -71,7 +71,8 @@ def test_restore_with_a_half_written_trial_asks_and_keep_going_changes_nothing_a
     expect(modal).to_have_count(0, timeout=15_000)
     expect(page.locator(PANEL)).to_be_visible()
     expect(page.locator(ADD)).to_have_count(1)
-    assert "Session restored" not in page.locator("#shiny-notification-panel").inner_text(), "Keep going restores nothing"
+    # The panel of notices exists only while a notice is shown: no panel is also no restore.
+    expect(page.locator("#shiny-notification-panel", has_text="Session restored"), "Keep going restores nothing").to_have_count(0)
     _press_restore(page)
     expect(modal).to_contain_text(QUESTION, timeout=15_000)
     page.locator("#leave_pending_yes").click()
