@@ -191,8 +191,11 @@ def define_filter_audit_server(input, output, session, *,
         """
         n_pending = len(_pending_filters.get())
         n_applied = len(applied_filters.get())
-        _pending_filters.set([])
-        applied_filters.set([])
+        # R3: only a list that holds rows is written. A new empty list over an empty one is a change to Shiny, so everything that reads the lists would be drawn again (DRAWN-TWICE)
+        if n_pending:
+            _pending_filters.set([])
+        if n_applied:
+            applied_filters.set([])
         return n_pending, n_applied
 
     # WHY: ADR-099 point 1 - exploration filters are cleared on a recipe change; a filter built on recipe A would
