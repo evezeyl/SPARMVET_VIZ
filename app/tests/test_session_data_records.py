@@ -14,6 +14,7 @@ Run:
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -266,12 +267,14 @@ def test_home_hands_source_and_intake_to_the_register_and_tells_the_found_file()
     s = _src("app/handlers/home_theater.py")
     assert "intake=session_intake(orchestrator.session_files(data_analysis_recipe_id)) or None" in s and "data_intake" not in s
     assert "found_on_disk_notice(session_manager.found_on_disk)" in s
-    assert "session_manager=session_manager,\n    )" in s      # the export handler gets the manager (the event)
+    # the export handler gets the manager (it writes the event): judged on what the call hands over, not on the order of its arguments
+    calls = [n for n in ast.walk(ast.parse(s)) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "define_export_server"]
+    handed = {k.arg: ast.unparse(k.value) for call in calls for k in call.keywords}
+    assert len(calls) == 1 and handed.get("session_manager") == "session_manager"
 
 
 def test_found_on_disk_belongs_to_one_manager_and_the_manager_is_made_per_browser_session(tmp_path):
     """S4 review F5: `found_on_disk` is instance state; it is safe because `server(input, output, session)` makes its own SessionManager (one per browser session)."""
-    import ast
     tree = ast.parse((ROOT / "app/src/server.py").read_text())
     server = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "server")
     made_inside = [n for n in ast.walk(server) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "SessionManager"]
