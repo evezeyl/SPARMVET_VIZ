@@ -870,7 +870,7 @@ def test_a_save_that_drops_another_column_of_a_joined_table_is_imported(tmp_path
 
 
 @pytest.mark.parametrize("steps", [True, False], ids=["with_steps", "without_steps"])
-@pytest.mark.parametrize("how", ["no_session", "deleted", "deleted_but_still_named", "no_register_can_be_written"])
+@pytest.mark.parametrize("how", ["no_session", "deleted", "deleted_but_still_named", "no_register_can_be_written", "register_cannot_be_read"])
 def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_tables(tmp_path, monkeypatch, how, steps):
     world = Wide(tmp_path / "first")
     nodes = [step("T1:T")] if steps else []
@@ -883,7 +883,17 @@ def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_table
         (tmp_path / "a_file").write_text("")
         manager = SessionManager(tmp_path / "a_file")
         assert not manager.writable
+    elif how == "register_cannot_be_read":
+        manager, sid = make_session(world, nodes)
+
+        def broken(*_args, **_kwargs):
+            raise KeyError("register")
+        monkeypatch.setattr(manager, "read_register", broken)
     first, yielded = export(world, monkeypatch, nodes, manager, sid)
+
+    run = yaml.safe_load(first["effective_run.yaml"])
+    assert "recipe_sha256" not in run["session"] and "main_data_hash" not in run["session"], run["session"]      # nothing is claimed of a session that was not read
+    assert run["session_part"]["built_at_export"] and run["session_part"]["recipe_sha256"] and run["session_part"]["main_data_hash"], run["session_part"]
 
     second_world = Wide(tmp_path / "second")
     (second_world.data_dir / "T.tsv").write_text("sample_id\tgroup\nz1\tZ\nz2\tZ\n")      # not the data of the export

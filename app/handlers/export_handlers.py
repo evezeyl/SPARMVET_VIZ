@@ -2442,8 +2442,9 @@ def define_export_server(input, output, session, *,
                         _temp_manager, _temp_id = build_temporary_session(
                             Path(_scratch), orchestrator, data_analysis_recipe_id, _view_steps, _view_overrides, recipe_sha256=prov["data_analysis_recipe_sha256"])
                         _temp_manager.write_session_part(zf, _temp_id, prefix=_session_prefix)
-                        # an import compares the run record with the session part (row 9): the two hashes are those of the register just written into the bundle
-                        effective_run["session"].update(run_record_of_session(_temp_manager.read_register(_temp_id)))
+                        # an import compares these two with the session part (row 9). They stand here and not under `session`: they are of the session built into the bundle, and `session`
+                        # says only what was read of the open one
+                        _session_part_record.update(run_record_of_session(_temp_manager.read_register(_temp_id)))
                     _session_part_record["folder"] = f"{SESSION_PART_DIR}/{_temp_id}"
             except WriteFailure:
                 raise      # D-1553: the plain line of the scratch folder is shown by export_bundle_download
