@@ -74,7 +74,7 @@ def test_rows_carry_every_fact_and_mark_an_older_template():
 
 def test_the_row_says_who_last_changed_it_and_when():
     rows, _ = sc.rows_for([_s("s1", last_changed_at="2026-12-07T08:15:00+01:00", last_changed_by="not recorded"), _s("s2", last_changed_by="AB")], {}, RID, "")
-    assert "Last changed: 2026-12-07 08:15, by not recorded" in sc.row_lines(rows[0])
+    assert "Last changed: 2026-12-07 08:15 (who: not recorded)" in sc.row_lines(rows[0])
     assert "by AB" in " ".join(sc.row_lines(rows[1]))
 
 

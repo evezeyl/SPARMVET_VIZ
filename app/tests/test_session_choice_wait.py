@@ -10,6 +10,7 @@ import app.modules.recipe_copy as rc
 from app.handlers import session_handlers
 from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules import session_choice as sc
+from app.modules import session_register as sr
 from app.modules.session_manager import identical_words
 from app.tests.test_new_session_same_data import two  # noqa: F401 - a fixture
 from app.tests.test_session_flat_copy import DEMO, _edit_template, _view
@@ -161,3 +162,44 @@ def test_a_click_on_a_row_that_is_gone_is_told_and_the_list_is_drawn_again(waiti
     assert waiting.view.awaiting_choice(DEMO) is None
     with reactive.isolate():
         assert redraw.get() == 1
+
+
+def _file_list(view, monkeypatch) -> str:
+    """What the Data Import panel lists as the files of the view (`data_import_files_ui`), as text."""
+    from types import SimpleNamespace
+
+    from shiny import render, ui
+
+    from app.handlers import data_import_handlers as handlers
+    functions: dict = {}
+    monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    monkeypatch.setattr(render, "ui", lambda fn: functions.setdefault(fn.__name__, fn))
+    monkeypatch.setattr(ui, "notification_show", lambda *a, **k: None)
+    monkeypatch.setattr(handlers, "bootloader", SimpleNamespace(get_default_data_analysis_recipe=lambda: DEMO, is_enabled=lambda flag: True))
+    from app.tests.test_data_import_session import FakeInput
+    handlers.define_data_import_server(FakeInput({"data_import_multi_upload": None, "data_import_apply": None, "data_import_new_session_yes": None}), lambda fn: fn, SimpleNamespace(), orchestrator=view, active_cfg=lambda: None,
+                                       safe_input=lambda i, k, d: DEMO if k == "data_analysis_recipe_id" else d)
+    with reactive.isolate():
+        return str(functions["data_import_files_ui"]())
+
+
+def test_while_it_waits_the_data_import_panel_lists_the_loaded_files_by_name(waiting, monkeypatch):
+    kept = waiting.view.session_files(DEMO)
+    assert kept
+    said = _file_list(waiting.view, monkeypatch)
+    assert "No source files" not in said and "choose a session" not in said
+    for table, f in kept.items():
+        assert f"{table}: " in said and f.original_name in said
+
+
+def test_while_it_waits_with_no_name_known_the_panel_says_to_choose_a_session(waiting, monkeypatch):
+    monkeypatch.setattr(waiting.view, "session_files", lambda rid: {})
+    said = _file_list(waiting.view, monkeypatch)
+    assert "The data are loaded; choose a session to see the files." in said and "No source files" not in said
+
+
+def test_one_way_to_say_who_changed_a_session():
+    assert sr.by_words("AB") == " by AB"
+    for nobody in (sr.WHO_NOT_RECORDED, "", None):
+        assert sr.by_words(nobody) == " (who: not recorded)"

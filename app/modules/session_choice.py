@@ -149,11 +149,12 @@ def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_
 
 def row_lines(row: SessionRow) -> list[str]:
     """The plain lines of one row: the label, the data files with their dates, the metadata version, the number of audit steps, when it was last used, and the marks."""
+    from app.modules.session_register import by_words
     lines = [row.label,
              "Data: " + ("; ".join(row.data) if row.data else "none recorded"),
              (row.metadata[0].upper() + row.metadata[1:] if row.metadata else "Metadata: none"),
              f"Audit steps: {row.steps}",
-             f"Last changed: {row.last_used or 'not recorded'}, by {row.changed_by or 'not recorded'}"]
+             f"Last changed: {row.last_used or 'not recorded'}{by_words(row.changed_by)}"]
     if row.loaded_data:
         lines.append(LOADED_DATA_WORDS)
     if row.same_as:

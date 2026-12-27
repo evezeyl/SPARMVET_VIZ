@@ -162,6 +162,14 @@ def test_the_view_shows_every_step_with_its_state_and_a_removed_step_stays_in_it
     assert view == L.render_view(records, session_label="Plate 12", recipe_id="r", id_log_line="Id log: id_log.yaml, 2 warnings"), "the same records give the same view"
 
 
+def test_the_view_says_who_in_the_words_of_the_session_list(log):
+    log.append(L.EVENT_OPENED, {"session_id": "s1", "recipe_id": "r"})
+    _added(log, "T1:ResFinder", "d1", initials="")
+    log.append(L.EVENT_REMOVED, L.step_removed_record(_node("T1:ResFinder", "d1"), place_words="w", initials="", now_in_force=[]))
+    view = L.render_view(log.read(), session_label="Plate 12", recipe_id="r")
+    assert view.count("(who: not recorded)") == 2 and "by not recorded" not in view
+
+
 def test_the_size_warning_has_two_levels_and_blocks_nothing(log):
     assert L.size_line(100) == "" and L.size_level(999_999, "record") == "" and L.size_level(1_000_001, "record") == "notice" and L.size_level(10_000_001, "record") == "strong"
     assert "Audit log: 12.0 MB" in L.size_line(12_000_000) and "(some steps hold long lists of ids)" in L.size_line(12_000_000)

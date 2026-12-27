@@ -119,6 +119,10 @@ def define_data_import_server(input, output, session, *,
             source_files = {}
 
         kept = orchestrator.session_files(data_analysis_recipe_id) if data_analysis_recipe_id else {}
+        # While HOME waits for the choice of a session no table can be looked up (nothing of the template is opened): the files the view holds are listed by their names
+        waiting = not source_files and bool(data_analysis_recipe_id) and orchestrator.awaiting_choice(data_analysis_recipe_id) is not None
+        if waiting:
+            source_files = dict.fromkeys(kept)
         if source_files:
             # S5: a table this view reads from a copy the app kept of an upload says so, by the name it was uploaded under (the copy in the session's folder is not the user's file)
             file_rows = [
@@ -143,7 +147,8 @@ def define_data_import_server(input, output, session, *,
             )
         else:
             files_block = ui.tags.small(
-                "No source files resolved for this data analysis recipe.",
+                # PROVISIONAL words
+                "The data are loaded; choose a session to see the files." if waiting else "No source files resolved for this data analysis recipe.",
                 class_="text-muted px-2 d-block spv-text-meta",
             )
         return files_block
