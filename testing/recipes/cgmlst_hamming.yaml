@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.7'
+  version: '0.8'
 
 data_schemas:
   hamming:
@@ -252,6 +252,9 @@ analysis_groups:
           more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown
           as an empty place. An isolate with no count is in the category "missing" (grey, last): its number of
           missing alleles is not known, which is not the same as none.
+        figure_caption: "Counts the isolates that are in at least one pair of the table."
+        figure_remarks:
+        - "The categories are not a standard."
         from: isolates_per_missing_category
         mapping:
           x: category
@@ -275,7 +278,6 @@ analysis_groups:
               title: Number of isolates per category of missing alleles
               x: Missing alleles per isolate (limits chosen by the recipe maker)
               y: Number of isolates
-              caption: Counts the isolates that are in at least one pair of the table. The categories are not a standard.
       pct_typed:
         ui_label: Percent of alleles typed per isolate
         description: >
@@ -284,6 +286,9 @@ analysis_groups:
           comparable between schemes of different size, counts are not. One isolate far from the others
           stretches the axis. An isolate with no percentage is not drawn; in the table it is grey (not known), never
           the colour of a poor result.
+        figure_caption: "Counts the isolates that are in at least one pair of the table."
+        figure_remarks:
+        - "Read the axis range before reading a difference."
         from: percent_typed
         mapping:
           x: pct_typed
@@ -307,7 +312,7 @@ analysis_groups:
               title: "% of alleles typed per isolate (relative to scheme size)"
               x: "% of the scheme typed"
               y: Number of isolates
-              caption: "Counts the isolates that are in at least one pair of the table.\nGreen: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.\nRead the axis range before reading a difference."
+              caption: "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %."
   pair_distances:
     ui_label: Hamming distances
     description: Distance between pairs of isolates against the loci missing in the pair.
@@ -321,6 +326,9 @@ analysis_groups:
           from this plot. A pair that includes an isolate that lost many alleles shows a lower distance
           partly because fewer loci are compared. The number of isolates and pairs is in the data preview. A pair
           with no distance is not drawn; in the table it is grey (not known), never red or blue.
+        figure_remarks:
+        - "Distance counts loci called in both isolates."
+        - "Pairs are not independent; no test is made."
         from: pairs_per_hamming_missing
         mapping:
           x: missing_alleles_pair
@@ -339,4 +347,4 @@ analysis_groups:
               x: Missing alleles in the pair
               y: Hamming distance
               size: Number of pairs
-              caption: "Red: hamming distance of 7 or less. Distance counts loci called in both isolates.\nPairs are not independent; no test is made."
+              caption: "Red: hamming distance of 7 or less."
