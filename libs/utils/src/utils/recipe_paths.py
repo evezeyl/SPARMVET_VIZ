@@ -25,5 +25,5 @@ def shape_problems(path) -> List[str]:
     if "\x00" in path:
         return ["the path contains a null character. Fix: write a plain path"]
     if _URL.match(path.strip()):
-        return [f"{path!r} is a web address, and the app does not download files. Fix: download the file and write its path on this computer"]
+        return [f"{path!r} is a web address, and the app does not download files. Fix: download the file and write its path on the computer that runs the app"]
     return []

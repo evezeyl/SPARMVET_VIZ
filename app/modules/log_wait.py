@@ -12,11 +12,13 @@ from typing import Callable, Optional
 
 from shiny import ui
 from app.shared import dialogs
+from app.modules.changed_elsewhere import DELETED_WORDS
 
 TRY_ID = "log_wait_retry"
 CANCEL_ID = "log_wait_cancel"
 TITLE = "Waiting for the audit log"                                                                             # PROVISIONAL words, all of them
 DAMAGED_TITLE = "The audit log is damaged"
+DELETED_TITLE = "Session deleted"
 NOTHING_CHANGED = "Nothing was changed. A step changes a result only when its line is in the audit log."
 ADVICE = "Make the log writable again (free space on the disk, the rights of the folder, another program that holds the file), then press Try again."
 
@@ -31,7 +33,7 @@ class LogWait:
         """`damaged`: the log of the session cannot take a line, ever: nothing waits and no "Try again" is offered."""
         if damaged:
             self._retry = None
-            ui.modal_show(dialogs.modal(ui.p(problem), ui.p("Nothing was changed."), title=DAMAGED_TITLE, easy_close=False,
+            ui.modal_show(dialogs.modal(ui.p(problem), ui.p("Nothing was changed."), title=DELETED_TITLE if problem == DELETED_WORDS else DAMAGED_TITLE, easy_close=False,
                                    footer=ui.input_action_button(CANCEL_ID, "Close", class_="btn-outline-secondary")))
             return
         self._retry = retry

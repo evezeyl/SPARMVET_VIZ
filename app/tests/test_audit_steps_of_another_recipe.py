@@ -13,6 +13,7 @@ from unittest import mock
 
 import pytest
 from shiny import reactive
+from shiny.reactive._core import Context
 
 from utils.table_keys import load_data_analysis_recipe
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -138,3 +139,17 @@ def test_a_step_refused_in_its_own_recipe_is_told_at_once_and_again_after_a_retu
     view.sync()
     view.read()
     assert view.told(), "told again after the return"
+
+
+def test_a_reader_that_answered_nothing_before_the_sync_is_drawn_again_by_the_sync(tmp_path, monkeypatch):
+    """Which recipe the steps of the view belong to is a plain value that the sync writes: a reader that asked before the sync hears of the sync through `home_state` only
+    (`_steps_are_open`). Without that, the badge of a plot that was drawn between the choice of the recipe and the sync would stay empty."""
+    view = View(tmp_path, monkeypatch)
+    view.choose("other")
+    reader, drawn_again = Context(), []
+    with reader():
+        view.home.outputs["plot_badge_p_table"]()
+    reader.on_invalidate(lambda: drawn_again.append(True))
+    assert drawn_again == []
+    view.sync()
+    assert drawn_again, "the sync does not tell the reader that the steps in the view are now those of the open recipe"

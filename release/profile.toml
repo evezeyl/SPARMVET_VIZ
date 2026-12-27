@@ -1,18 +1,19 @@
 # What the portable release ships (the single list; assets/scripts/build_portable_release.py reads it).
 # The release is HOME and GALLERY, the configuration of the December 2026 demo, and the recipes.
-# Left out on purpose: BLUEPRINT and Test Lab (not part of the demo), the developer and qa app features,
+# Left out on purpose: BLUEPRINT (not part of the demo), the developer and qa app features,
 # the tests, the documentation sources, the process files (.claude, FOR_EVE, tmpAI), the developer scripts,
 # and every data file that is not public (USER_DIRECTORY, the cgMLST demo data: that recipe ships without data).
 # A path is relative to the root of the repository. A folder is copied whole except what `exclude` names
 # (names or patterns, matched on each file and folder name).
+# TEST_LAB is offered per deployment (D-1158, D-1185): its library and its panels ship, so that a settings file can switch it on.
 
 [release]
 folder = "sparmvet"             # the one folder inside the zip (short on purpose: Windows stops a full file name at 260 characters)
 name = "sparmvet-demo"          # the first part of the zip's file name (then the version, the commit and the system)
 python = "3.14"                 # the Python of the release; the same as .python-version and requires-python
 
-# The libraries of libs/ that ship (their src folder). test_lab is not imported unless the Test Lab is on.
-libs = ["utils", "ingestion", "transformer", "viz_factory", "viz_gallery", "connector", "blueprint_arch"]
+# The libraries of libs/ that ship (their src folder): every one the app can import with any flag on.
+libs = ["utils", "ingestion", "transformer", "viz_factory", "viz_gallery", "connector", "blueprint_arch", "test_lab"]
 
 [[copy]]
 src = "app"
@@ -22,7 +23,7 @@ exclude = ["tests", "__pycache__", "*.pyc", "old_app_entry_legacy.py"]
 [[copy]]
 src = "config/ui"
 dest = "config/ui"
-exclude = ["agents", "__pycache__", "blueprint_standard_left.yaml", "blueprint_standard_right.yaml", "testlab_standard_left.yaml", "testlab_standard_right.yaml"]
+exclude = ["agents", "__pycache__", "blueprint_standard_left.yaml", "blueprint_standard_right.yaml"]
 
 [[copy]]
 src = "config/palettes.yaml"

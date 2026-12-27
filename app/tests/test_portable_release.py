@@ -84,9 +84,8 @@ def test_the_python_of_the_release_is_one_everywhere(profile):
 def test_what_must_not_ship_is_not_staged(staged):
     shipped = {p.relative_to(staged).as_posix() for p in staged.rglob("*") if p.is_file()}
     assert not [f for f in shipped if "/tests/" in f or f.startswith(("app/tests", "testing/", ".claude", "FOR_EVE", "tmpAI", "USER_DIRECTORY", "docs/"))], "tests, process files or docs sources in the release"
-    assert not [f for f in shipped if f.startswith("libs/test_lab")], "the Test Lab library is not part of the demo"
     assert not [f for f in shipped if f.startswith("config/app_features/") and f != "config/app_features/release.yaml"], "only the release app features ship (no developer, no qa)"
-    assert not [f for f in shipped if "blueprint_standard" in f or "testlab_standard" in f or f.startswith("config/ui/agents")]
+    assert not [f for f in shipped if "blueprint_standard" in f or f.startswith("config/ui/agents")]
     assert not [f for f in shipped if "cgmlst" in f.lower() and f not in CGMLST_SHIPPED], "the cgMLST recipe ships without any data or example-data file"
     assert not [f for f in shipped if f.endswith((".pyc",)) or "__pycache__" in f]
 

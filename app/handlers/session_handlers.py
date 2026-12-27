@@ -37,6 +37,7 @@ from app.modules.audit_log_use import record_restored
 from utils.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.orchestrator_helpers import accordion_values
+from app.modules.session_register import SessionsFolderAway
 from app.modules.session_manager import (
     zip_too_large_words,
     SessionDeleteError,
@@ -64,7 +65,7 @@ from app.shared.plan_composer import PlanComposerBug
 # PROVISIONAL words: the sentences of a session export that is not made (the changed-elsewhere one is `NOT_EXPORTED_WORDS`)
 NO_SESSION_STORE_WORDS = "The session was not exported: this app has no session store."
 NO_ACTIVE_SESSION_WORDS = "No active session yet — assemble data first. No session was exported."
-SESSION_GONE_WORDS = ("The session was not exported: it is no longer on this computer (it was deleted, perhaps in another tab or another copy of the app). "
+SESSION_GONE_WORDS = ("The session was not exported: it is no longer on the computer that runs the app (it was deleted, perhaps in another tab or another copy of the app). "
                       "Nothing was written, and the session was not made again.")
 EXPORT_FAILED_WORDS = "Session export failed, so no zip of the session was made"      # the reason follows
 
@@ -163,7 +164,8 @@ def define_session_server(input, output, session, *,
 
     # The click count of every Restore and Delete button the effect below has already acted on. A click count only ever
     # grows, so "the count is above zero" is true for ever after the first click: the effect acts when the count is HIGHER
-    # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0 and starts over.
+    # than the one it handled, the pattern of `audit_stack._last_delete_clicks`. A card that is drawn again sends 0; its next click continues above the
+    # earlier ones (`app/src/www/button_count.js`), so it is higher than the one handled.
     _handled_clicks: dict[tuple[str, str], int] = {}
 
     def _is_new_click(kind: str, session_id: str, clicks) -> bool:
@@ -580,6 +582,10 @@ def define_session_server(input, output, session, *,
             return
         try:
             _zip = session_manager.export_session_zip(sk)
+        except SessionsFolderAway as e:
+            _notify(f"❌ The session was not exported. {e}", type="error", duration=None)
+            yield blocked_export_zip(f"The session was not exported. {e}")
+            return
         except SessionGone:
             _notify("❌ " + SESSION_GONE_WORDS, type="error", duration=None)
             yield blocked_export_zip(SESSION_GONE_WORDS)
@@ -879,7 +885,7 @@ def define_session_server(input, output, session, *,
         if session_manager is None or orchestrator is None or safe_input is None:
             return
         clicks = int(safe_input(input, template_notice.NEW_SESSION_BUTTON, 0) or 0)
-        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0 and starts over (`_is_new_click`)
+        previous, _new_session_clicks["n"] = _new_session_clicks["n"], clicks      # a button drawn again sends 0; `button_count.js` keeps its next click higher (`_is_new_click`)
         if clicks <= previous:
             return
         with reactive.isolate():

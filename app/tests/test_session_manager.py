@@ -25,6 +25,7 @@ from app.modules.session_manager import (
     make_audit_step,
 )
 from app.tests.register_seed import a_step, data_files, seed_session
+from app.tests.live_session import live_session
 
 
 # ---------------------------------------------------------------------------
@@ -132,7 +133,7 @@ def test_ensure_register_makes_a_session_with_a_stable_id_and_finds_it_again(sm,
     again = sm.ensure_register("my_pipeline", files)
     assert again["session_id"] == first["session_id"] and again["revision"] == first["revision"]      # found, nothing written
     assert first["data_analysis_recipe_id"] == "my_pipeline" and "metadata_schema" not in first["main_data"]["files"]
-    assert sm.session_dir(first["session_id"]).exists()
+    assert sm.folder_of(first["session_id"]).exists()
 
 
 def test_other_main_data_is_another_session_and_the_earlier_one_is_not_touched(sm, tmp_path):
@@ -179,12 +180,6 @@ def test_a_comment_only_edit_of_the_template_finds_the_same_session(sm, tmp_path
     two = sm.ensure_register("my_template", files, copy=two_copy)
     assert two["session_id"] == one["session_id"] and len(sm.list_all_sessions()) == 1
     assert sm.find_session("my_template", files, two_copy.content_sha256)["session_id"] == one["session_id"]
-
-
-def test_session_dir_created(sm):
-    d = sm.session_dir("s_20261128T100215_4f9c1a")
-    assert d.exists()
-    assert d.is_dir()
 
 
 def test_read_register_missing(sm):
@@ -308,7 +303,7 @@ def test_import_invalid_zip_raises(sm):
 
 def test_delete_session(sm, tmp_path):
     sid = seed_session(sm, tmp_path / "d")
-    assert sm.session_dir(sid).exists()
+    assert sm.folder_of(sid).exists()
     sm.delete_session(sid)
     assert not (sm.root / sid).exists()
 
@@ -359,7 +354,7 @@ def test_a_restore_writes_the_session_restored_record(tmp_location):
     from app.modules import audit_log_use
     from app.modules.audit_log import EVENT_RESTORED, AuditLog, log_path
     from app.modules.app_root import app_folder
-    state = {"session_id": "s_20261205T100000_abcdef"}
+    state = {"session_id": live_session(tmp_location, "s_20261205T100000_abcdef")}
     assert audit_log_use.record_restored(tmp_location, state, "r", 3) is None
     records = AuditLog(log_path(app_folder(tmp_location, "audit_logs"), state["session_id"])).read()
     restored = [r for r in records if r["event"] == EVENT_RESTORED]
