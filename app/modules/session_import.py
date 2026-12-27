@@ -43,7 +43,7 @@ from app.modules.import_switch import NO_SESSION_PANEL, WHERE_NO_SESSION_PANEL
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure, is_write_cause
 from app.modules.session_part import SESSION_PART_DIR
-from app.modules.recipe_copy import FlatCopy, content_matches, copy_check_refusal, copy_file_name
+from app.modules.recipe_copy import CopyError, FlatCopy, copy_check_refusal, copy_file_name, read_kept
 from app.modules.session_manager import (
     LegacySessionError, SessionIdExists, SessionsNotWritable, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister,
     check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, KEY_CHARS, mark_as_imported_copy,
@@ -389,9 +389,14 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                     for refusal in (_original_refusal(judged), _audit_profile_refusal(judged), _gate_refusal(judged)):
                         if refusal:
                             raise SessionImportRefused(refusal)
-                    # item 667: the file hash (above) and the hash of what the recipe says are two; a record whose second one is wrong would be refused only at Restore
-                    if not content_matches(FlatCopy(str(zipped.get("data_analysis_recipe_id") or ""), copy_text), zipped.get("recipe_copy") or {}):
-                        raise SessionImportRefused(f"{_REFUSED}: its copy of {copy['name']} is not the recipe its record names.")
+                    _restore_would_read(zipped, Path(scratch), copy["copy_path"], zf.read(member))
+        if copy_text is None:      # a register that names no copy of its template: nothing to read, so Restore would refuse it
+            _restore_would_read(zipped, Path("."), "", b"")
+        # the record of the main data agrees with itself (D-2112): Restore refuses one that is missing or does not, whatever data is loaded
+        data = sr.data_problem(zipped, (zipped.get("main_data") or {}).get("files"))
+        if data is not None and data["reason"] in ("missing", "record"):
+            raise SessionImportRefused(f"{_REFUSED}: the record of its data in {shown_name(register_name)} is missing or does not agree with itself, so the session could never be restored. "
+                                       "Make the zip again with the app that made it.")
         # row 8: every save was made on this recipe copy and on the data of the register
         copy_sha = FlatCopy(str(zipped.get("data_analysis_recipe_id") or ""), copy_text).sha256 if copy_text is not None else ""
         for name, save in zip(save_names, saves):
@@ -428,6 +433,19 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         if target.exists() and on_exists is None:
             raise SessionIdExists(session_id)
         return _write(manager, zf, infos, layout, zipped, run, run_bytes, on_exists)
+
+
+def _restore_would_read(register: dict, scratch: Path, copy_path: str, content: bytes) -> None:
+    """The check Restore makes of the session's copy of its template (`recipe_copy.read_kept`: the record is there and the copy is the recipe it names), made here on the copy of the zip
+    (written below `scratch`), so that no session is stored that could never be restored (D-2112)."""
+    if copy_path:
+        kept = session_data.path_in(scratch, copy_path)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(content)
+    try:
+        read_kept(scratch, sr.copy_record(register))
+    except CopyError as exc:
+        raise SessionImportRefused(f"{_REFUSED}: the session could never be restored: {exc}.") from exc
 
 
 def _audit_profile_refusal(copy_file: Path) -> str | None:

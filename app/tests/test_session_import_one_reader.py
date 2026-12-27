@@ -730,3 +730,16 @@ def test_the_duplicate_rule_compares_the_save_restore_reads_whatever_the_clock_s
     with pytest.raises(SessionSameRegister):
         manager.import_session_zip(session_zip, limits=BIG)
     assert tree_of(manager) == before
+
+
+@pytest.mark.parametrize("change, fragment", [
+    (lambda d: d["recipe_copy"].update(sha256="0" * 64), "not the recipe its record names"),
+    (lambda d: d["recipe_copy"].update(recipe_id="another"), "not the recipe its record names"),
+    (lambda d: d.pop("recipe_copy"), "no copy of its template"),
+    (lambda d: d["main_data"].update(data_hash="0" * 64), "record of its data"),
+    (lambda d: d["main_data"].pop("data_hash"), "record of its data"),
+], ids=["recipe hash", "recipe id", "no recipe copy", "data hash", "no data hash"])
+def test_a_register_that_restore_would_always_refuse_is_refused_at_import(tmp_path, monkeypatch, change, fragment):
+    """D-2112: an import refuses what is broken; it does not store a session that can never be restored. (A session with no save: nothing else would notice.)"""
+    _b, session_zip, *_ = made(tmp_path, monkeypatch, saves=0)
+    assert_refused(empty_app(tmp_path), edit_json(session_zip, "session.json", change), fragment)
