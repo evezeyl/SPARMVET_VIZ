@@ -12,11 +12,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import polars as pl
 import pytest
+from matplotlib.cbook import is_math_text
 from matplotlib.offsetbox import AnchoredOffsetbox
 from plotnine import element_text, theme
 from plotnine.ggplot import ggplot
 from utils.errors import VisualizationError
 
+from viz_factory import checked_plot
 from viz_factory.viz_factory import VizFactory
 
 TITLE = "Antimicrobial resistance genes reported by the database, by sequence type of the samples that were sequenced in the whole study period of the project"
@@ -170,3 +172,111 @@ def test_every_format_is_inside_and_the_plot_keeps_the_texts_as_written(monkeypa
     assert _pixels(plot, 5, 5, kind)
     assert seen
     assert (plot.labels.title, plot.labels.caption) == (ALL["title"], ALL["caption"]), "the plot the picture came from keeps the texts as written"
+
+
+def _counted(monkeypatch):
+    """The lengths of the pieces of text that are measured, from here on."""
+    lengths: list = []
+    real = checked_plot._measure
+
+    def counting(renderer, artist, room):
+        fits = real(renderer, artist, room)
+        return lambda line: (lengths.append(len(line)), fits(line))[1]
+
+    monkeypatch.setattr(checked_plot, "_measure", counting)
+    return lengths
+
+
+HUGE = {"one-word": "a" * 12000, "many-words": "word " * 2400, "no-spaces-cjk": "抗微生物薬耐性遺伝子" * 1200,
+        "many-lines": "a line\n" * 2000, "many-formulas": "$x$ " * 3000, "many-dollars": "a" * 6000 + "\\$" * 3000}
+
+
+@pytest.mark.parametrize("text", HUGE.values(), ids=HUGE.keys())
+def test_a_refusal_measures_only_as_many_lines_as_the_height_allows(monkeypatch, text):
+    lengths = _counted(monkeypatch)
+    with pytest.raises(VisualizationError, match="half"):
+        drawn(made({"title": text}), 6, 4)
+    assert len(lengths) < 3000 and sum(lengths) < 200_000 and max(lengths) <= 800, (len(lengths), sum(lengths), max(lengths))
+
+
+def test_a_long_word_is_broken_by_measuring_short_pieces():
+    lengths: list = []
+    word = "a" * 12000
+    said = checked_plot._wrapped(word, lambda line: (lengths.append(len(line)), len(line) <= 50)[1])
+    assert said.replace("\n", "") == word and all(len(line) == 50 for line in said.split("\n"))
+    assert max(lengths) <= 400 and sum(lengths) < 40 * len(word), (max(lengths), sum(lengths))
+
+
+def _shown(line: str) -> str:
+    return line.replace("\\$", "$")
+
+
+@pytest.mark.parametrize("word", ["http://example.org/genes/search?database=all&limit=none&cost=$5&sort=name_of_the_gene_and_more_of_the_same_address",
+                                  "File_" + "a" * 150 + "\\$x", "cost$" * 40, "$" + "a" * 90 + "$" + "b" * 90 + "$" + "c" * 30],
+                         ids=["one-dollar", "escaped-dollar", "many", "three"])
+def test_a_dollar_sign_that_is_no_formula_does_not_stop_the_break(word):
+    if word.count("$") % 2 == 0 and "\\$" not in word:
+        word += "$"
+    figure = drawn(made({"title": word}), 4, 6)
+    (text,) = [t for t in figure.texts if _shown(t.get_text().replace("\n", "")) == _shown(word)]
+    box = text.get_window_extent()
+    assert box.x0 >= -0.5 and box.x1 <= figure.bbox.width + 0.5, (box.x0, box.x1)
+    lines = text.get_text().split("\n")
+    assert len(lines) > 1
+    assert not any(is_math_text(line) for line in lines), "a piece of a word that was no formula must not be read as one"
+    plt.close(figure)
+
+
+def test_a_formula_inside_a_long_word_stays_whole():
+    word = "a" * 80 + r"$\mathrm{x}^2$" + "b" * 80
+    figure = drawn(made({"title": word}), 4, 5)
+    said = assert_placed(figure, {"title": word})["title"].get_text()
+    assert said.replace("\n", "") == word and any(r"$\mathrm{x}^2$" in line for line in said.split("\n")), said
+    plt.close(figure)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_formula_wider_than_the_figure_is_refused_and_named(kind):
+    with pytest.raises(VisualizationError) as told:
+        drawn(made({kind: "What is measured: $" + "x+" * 80 + "x$"}), 4, 5)
+    assert f"formula in the {kind}" in str(told.value) and "wider" in str(told.value) and r"write \$ for a money sign" in str(told.value)
+
+
+def test_the_refusal_says_that_a_wider_figure_helps():
+    with pytest.raises(VisualizationError, match="draw the figure wider or higher"):
+        drawn(made({"title": TITLE * 30}), 6, 4)
+
+
+@pytest.mark.parametrize("sign", ["e\u0301", "\U0001F44D\U0001F3FD", "\U0001F469\u200d\U0001F52C"], ids=["accent", "skin-tone", "joined"])
+def test_a_word_is_not_cut_inside_a_sign_of_several_characters(sign):
+    word = sign * 60
+    for longest in (7, 8, 9, 10):
+        lines = checked_plot._wrapped(word, lambda line, longest=longest: len(line) <= longest).split("\n")
+        assert "".join(lines) == word and len(lines) > 1
+        assert all(len(line) % len(sign) == 0 for line in lines), lines
+
+
+def test_a_line_of_many_formulas_is_not_read_anew_for_every_line_tried(monkeypatch):
+    from matplotlib.backends.backend_agg import RendererAgg
+
+    read: list = []
+    real = RendererAgg.get_text_width_height_descent
+    monkeypatch.setattr(RendererAgg, "get_text_width_height_descent", lambda self, text, prop, ismath: (read.append(text.count("$") if ismath is True else 0), real(self, text, prop, ismath))[1])
+    with pytest.raises(VisualizationError, match="half"):
+        drawn(made({"title": " ".join(f"$x_{{{i}}}$" for i in range(1500))}), 6, 4)
+    assert sum(read) < 8000, sum(read)
+
+
+def test_many_formulas_in_a_line_are_broken_and_stay_inside():
+    texts = {"title": " and ".join(f"$x_{{{i}}}$" for i in range(30))}
+    figure = drawn(made(texts), 4, 6)
+    said = assert_placed(figure, texts)["title"].get_text()
+    assert "\n" in said and said.split() == texts["title"].split()
+    plt.close(figure)
+
+
+def test_a_long_line_that_fits_is_measured_once():
+    lengths: list = []
+    line = "word " * 200
+    assert checked_plot._wrapped(line, lambda text: (lengths.append(len(text)), True)[1]) == line
+    assert lengths == [len(line)]

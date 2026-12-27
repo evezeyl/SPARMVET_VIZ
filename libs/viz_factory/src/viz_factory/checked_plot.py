@@ -38,6 +38,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
 
 import numpy as np
+from matplotlib.cbook import is_math_text
 from matplotlib.offsetbox import AnchoredOffsetbox
 from plotnine import aes, element_text, ggplot, labs, theme
 from plotnine._mpl.layout_manager import PlotnineLayoutEngine
@@ -627,12 +628,24 @@ def _room(plot, kind: str, box, width: float) -> float:
 
 
 def _measure(renderer, artist, room: float):
-    """Whether a line is no wider than `room` pixels, as this renderer writes it in the font of the artist."""
+    """Whether a line is no wider than `room` pixels, as this renderer writes it in the font of the artist. A line with more than a few formulas is measured as the sum of its
+    formulas and of the text between them, each measured once: matplotlib reads a new line of formulas anew, which is slow."""
     font = artist.get_fontproperties()
+    widths: dict = {}
+
+    def width(text: str) -> float:
+        clean, ismath = artist._preprocess_math(text)
+        return renderer.get_text_width_height_descent(clean, font, ismath)[0]
+
+    def part(text: str) -> float:
+        if text not in widths:
+            widths[text] = width(text)
+        return widths[text]
 
     def fits(line: str) -> bool:
-        clean, ismath = artist._preprocess_math(line)
-        return renderer.get_text_width_height_descent(clean, font, ismath)[0] <= room
+        if is_math_text(line) and len(parts := re.split(f"({_FORMULA})", line)) > 7:   # more than three formulas
+            return sum(part(p) for p in parts if p) <= room
+        return width(line) <= room
 
     return fits
 
@@ -645,21 +658,30 @@ def _move_inside(artist, renderer, width: float, low: float, high: float) -> Non
 
 
 def _refuse_crowding_texts(plot, figure, plot_id: str) -> None:
-    """Refuse a figure whose title, subtitle and caption would, broken into lines of the whole width, take more than half of its height: the drawing would be of no use, and the app
-    neither cuts a text nor changes its size. The count is the least there can be, so a figure is never refused that would fit. PROVISIONAL limit and words."""
+    """Refuse a figure whose title, subtitle or caption holds a formula wider than the figure (a formula is not broken), or whose three texts, broken into lines of the whole
+    width, take more than half of its height: the drawing would be of no use, and the app neither cuts a text nor changes its size. The count is the least there can be, so a
+    figure is never refused that would fit. Only as many lines are measured as are needed to say so. PROVISIONAL limit and words."""
     renderer = figure._get_renderer()
     width, height = figure.bbox.width, figure.bbox.height
+    margin = width * plot.theme.getp("plot_margin_left", 0.01)
+    texts = [(kind.removeprefix("plot_"), artist, artist.get_rotation() % 180 == 90) for kind, artist in _text_artists(plot, figure)]
     taken: list = []
-    for kind, artist in _text_artists(plot, figure):
-        if artist.get_rotation() % 180 == 90:
-            continue
-        lines = _wrapped(artist.get_text(), _measure(renderer, artist, width)).count("\n") + 1
-        taken.append((kind.removeprefix("plot_"), lines * artist.get_fontsize() * figure.dpi / 72))
-    if sum(high for _, high in taken) <= height / 2:
-        return
-    longest = max(taken, key=lambda pair: pair[1])[0]
-    raise plot_failure(plot_id, f"the title, subtitle and caption would take more than half of the height of the figure, most of it the {longest}",
-                       f"write a shorter {longest}, or draw the figure larger")
+    for name, artist, turned in texts:
+        if not turned:
+            line_height = artist.get_fontsize() * figure.dpi / 72
+            # twice the lines that half the height holds: enough to say which text is the longest
+            lines = _wrapped(artist.get_text(), _measure(renderer, artist, width), int(height / 2 / line_height * 2) + 1).count("\n") + 1
+            taken.append((name, lines * line_height))
+    if sum(high for _, high in taken) > height / 2:
+        longest = max(taken, key=lambda pair: pair[1])[0]
+        raise plot_failure(plot_id, f"the title, subtitle and caption would take more than half of the height of the figure, most of it the {longest}",
+                           f"write a shorter {longest}, or draw the figure wider or higher")
+    # after the height, so that the formulas measured here are those of texts of a few lines
+    for name, artist, turned in texts:
+        fits = _measure(renderer, artist, (height if turned else width) - margin)
+        if not all(fits(formula) for line in artist.get_text().split("\n") if is_math_text(line) for formula in re.findall(_FORMULA, line)):
+            raise plot_failure(plot_id, f"a formula in the {name} is wider than the figure, and a formula is not broken into lines",
+                               "write a shorter formula, or draw the figure wider; write \\$ for a money sign")
 
 
 class CheckedPlot(GuardedPlot):
@@ -720,41 +742,85 @@ def _fits_points(points: float, font=None):
     return lambda line: measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points
 
 
-_WORD = re.compile(r"(?:(?<!\\)\$(?:\\.|[^$\\])*(?<!\\)\$|[^ ])+")
+_FORMULA = r"(?<!\\)\$(?:\\.|[^$\\])*(?<!\\)\$"   # text between two dollar signs that are not escaped
+_WORD = re.compile(f"(?:{_FORMULA}|[^ ])+")
+_PIECE = re.compile(r"\\\$|(?s:.)")   # an escaped dollar sign or one character
+_FORMULA_PIECE = re.compile(f"{_FORMULA}|{_PIECE.pattern}")
+_DOLLAR = re.compile(r"(?<!\\)\$")
+_SHORT = 2000   # pieces that are measured in one go: a text that fits is then measured once, and a longer one is searched from its start
 
 
-def _may_cut(word: str, at: int) -> bool:
+def _may_cut(before: str, after: str) -> bool:
     """A word is not cut inside a sign made of several characters (an accent, an emoji with its modifiers)."""
-    after, before = word[at], word[at - 1]
     return not (unicodedata.category(after).startswith("M") or after == "\u200d" or before == "\u200d" or "\U0001f3fb" <= after <= "\U0001f3ff")
 
 
-def _wrapped(text: str, fits) -> str:
-    """`text` broken into lines for which `fits` is true. A written line that fits is kept as written; a word wider than a line is cut; text between $ signs (mathtext) is one word
-    and is not cut."""
+def _pieces(text: str, formulas: bool) -> list:
+    """What a line may be cut between: characters, signs of several characters and, in a line that matplotlib reads as mathtext, whole formulas."""
+    pieces: list = []
+    for piece in (_FORMULA_PIECE if formulas else _PIECE).findall(text):
+        if pieces and not _may_cut(pieces[-1][-1], piece[0]):
+            pieces[-1] += piece
+        else:
+            pieces.append(piece)
+    return pieces
+
+
+def _fitting(pieces: list, start: int, fits) -> int:
+    """How many pieces from `start` on fit on one line. The search goes up from one piece, so that no measure is much longer than a line, however long the text is."""
+    left = len(pieces) - start
+    low, high = 0, 1
+    while True:
+        count = min(high, left)
+        if not fits("".join(pieces[start:start + count])):
+            break
+        if count == left:
+            return count
+        low, high = count, count * 2
+    high = count
+    while low + 1 < high:
+        middle = (low + high) // 2
+        low, high = (middle, high) if fits("".join(pieces[start:start + middle])) else (low, middle)
+    return low
+
+
+def _all_fit(pieces: list, fits) -> bool:
+    return fits("".join(pieces)) if len(pieces) <= _SHORT else _fitting(pieces, 0, fits) == len(pieces)
+
+
+def _wrapped(text: str, fits, limit: Optional[int] = None) -> str:
+    """`text` broken into lines for which `fits` is true. A written line that fits is kept as written; a word wider than a line is cut; a formula (mathtext) is not cut. A dollar
+    sign that belongs to no formula is escaped on a line that is broken, so that no piece of it is read as one. With `limit`, the work stops once there are more lines than that;
+    the text returned then only serves to count them."""
     lines: list = []
+    full = lambda: limit is not None and len(lines) > limit
     for written in text.split("\n"):
-        if fits(written):
+        if full():
+            break
+        formulas = is_math_text(written)
+        if _all_fit(_pieces(written, formulas), fits):
             lines.append(written)
             continue
+        if not formulas:
+            written = _DOLLAR.sub(r"\\$", written)
         line = ""
         for word in _WORD.findall(written):
+            if full():
+                break
             joined = f"{line} {word}" if line else word
-            if fits(joined):
+            if _all_fit(_pieces(joined, formulas), fits):
                 line = joined
                 continue
             if line:
                 lines.append(line)
-            line = word
-            while len(line) > 1 and "$" not in line and not fits(line):
-                # the longest start that fits (by halving: a text of thousands of characters stays quick)
-                low, high = 1, len(line) - 1
-                while low < high:
-                    middle = (low + high + 1) // 2
-                    low, high = (middle, high) if fits(line[:middle]) else (low, middle - 1)
-                cut = next((n for n in range(low, 0, -1) if _may_cut(line, n)), low)
-                lines.append(line[:cut])
-                line = line[cut:]
+            pieces, start = _pieces(word, formulas), 0
+            while not full():
+                count = max(_fitting(pieces, start, fits), 1)
+                if start + count == len(pieces):
+                    break
+                lines.append("".join(pieces[start:start + count]))
+                start += count
+            line = "".join(pieces[start:])
         lines.append(line)
     return "\n".join(lines)
 
