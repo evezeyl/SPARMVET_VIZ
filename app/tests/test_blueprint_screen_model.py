@@ -12,13 +12,16 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_screen_m
 from pathlib import Path
 
 import pytest
+from shiny import ui
 
-from app.blueprint.screen_model import Done, Refused, ScreenModel, Shared, build_step, coerce_param
+from app.blueprint.screen import step_fields
+from app.blueprint.screen_model import Done, Refused, ScreenModel, Shared, build_step, coerce_param, dotted
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore
 
 from app.blueprint.form_text import as_browser
+from utils.recipe_check import Problem
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 
 
@@ -439,3 +442,25 @@ def test_a_problem_shown_at_a_box_is_not_said_twice_and_another_action_has_none(
     assert model.whole_step_problems(sel, "polars_head", 0) == ()                    # the form of another action is a new step: the problems belong to the old one
     assert model.whole_step_problems(sel, "polars_join", None) == ()
     assert model.whole_step_problems(sel, "polars_join", 99) == ()
+
+
+def _fields_html(model, sel):
+    return str(ui.div(*step_fields(model, sel, "polars_join", 0, lambda ident, label, control, **_: ui.div(label))))
+
+
+def test_the_form_of_a_step_shows_the_problem_of_the_whole_step(model):
+    sel = _join_tier_1(model)
+    assert "[J16]" not in _fields_html(model, sel)
+    model.replace_step(sel, 0, dict(model.steps(sel)[0], how="inner"))
+    html = _fields_html(model, sel)
+    assert "[J16]" in html.split("</div>")[0] and "spv-bp-bad" in html.split("</div>")[0]
+
+
+def test_an_advice_in_the_form_of_a_step_is_shown_as_a_warning_and_not_as_an_error(model, monkeypatch):
+    sel = _join_tier_1(model)
+    path = dotted((*sel.steps_path, 0))
+    said = [Problem("X01", "A", path, "Whole step."), Problem("X02", "A", path + ".how", "At the box.")]
+    monkeypatch.setattr(model, "report_problems", lambda: said)
+    html = _fields_html(model, sel)
+    assert html.count('class="spv-bp-note spv-bp-advice"') == 2 and "spv-bp-bad" not in html
+    assert "Warning: [X01] Whole step." in html and "[X02] At the box." in html
