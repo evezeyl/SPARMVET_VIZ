@@ -904,7 +904,8 @@ def define_export_server(input, output, session, *,
                          session_processing_issues=None,
                          view_keys=None,
                          session_manager=None,
-                         home_visits=None):
+                         home_visits=None,
+                         steps_recipe=None):
     """Register export-bundle + system-tools handlers.
 
     Reactive deps (kwargs):
@@ -917,6 +918,7 @@ def define_export_server(input, output, session, *,
       home_state         : reactive.Value[dict] | None
       safe_input         : helper (input, key, default) → value
       view_keys          : reactive.Calc[DataAnalysisRecipeKeys]  the keys the open view was built on
+      steps_recipe       : () -> str | None, the recipe the audit steps of the view belong to (None: none seen yet)
       home_visits        : () -> int, the returns of HOME from another user space: the panel is drawn again at each (`home_return.py`)
     The export makes the audit copy of the recipe itself from the committed audit steps (`audit_places.audit_copy_for`) and reads the tables of its places and plots through
     `export_places.PlaceReader` (the orchestrator): the same reader as HOME's plot, so a table file equals the table its plot is drawn from. The audit steps are applied to the
@@ -1353,6 +1355,15 @@ def define_export_server(input, output, session, *,
         # Reshuffle is not gated by it, so the export holds what the user saw.
         with reactive.isolate():
             _home_state_now = home_state.get() if home_state is not None else None
+        # Just after the recipe is changed the view still holds the audit steps and Reshuffle pins of the recipe before: they are never read as this recipe's (the page greys the button too).
+        _of = steps_recipe() if steps_recipe is not None else None
+        if _of not in (None, data_analysis_recipe_id) and any((_home_state_now or {}).get(f) for f in ("audit_pipeline", "plot_overrides")):
+            _text = notice(f"The audit steps in this view belong to the recipe '{_of}', not to the recipe '{data_analysis_recipe_id}' that is exported, so nothing was exported",
+                           "wait until the page shows the recipe you chose, then export again")
+            with reactive.isolate():
+                _notify("\u274c " + _text, type="error", duration=None)
+            yield blocked_export_zip(_text)
+            return
         _plot_seeds = export_seed_plan(
             dict(all_plots), _home_state_now, default=viz_factory.default_random_state,
             recipe_default=(cfg.raw_config.get("plot_defaults") or {}).get("random_state"),

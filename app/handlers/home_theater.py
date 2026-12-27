@@ -4226,6 +4226,7 @@ def define_server(input, output, session, *,
         view_keys=_data_analysis_recipe_keys,
         home_visits=_home_visits.get,
         session_manager=session_manager,
+        steps_recipe=lambda: _steps_recipe["id"],
     )
 
     # ── 22-D: Session panel Panel ────────────────────────────────────────
