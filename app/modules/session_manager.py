@@ -375,7 +375,7 @@ def steps_hash_of_save(save: dict | None) -> str:
 
 
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
-    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296; it replaces D-1272 where that let an altered file through).
+    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296).
 
     The hash is recomputed with the one function `utils.table_keys.audit_steps_hash` from the steps and the Reshuffle seed pins as the file stores them (D-1330) and compared with
     the `audit_steps_sha256` the save wrote. A save with NO hash is refused like one that does not match: no older file gets an exception. `action` is "restored" or "imported".
