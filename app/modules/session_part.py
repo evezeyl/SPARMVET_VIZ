@@ -11,7 +11,7 @@ The steps check of C4 (D-1324): `steps_check` compares the steps the view shows 
 Pure of Shiny. PROVISIONAL (the builder's words): every sentence of the refusal.
 
 # @deps
-# provides: function:write_session_part, function:session_part_members, function:build_temporary_session, function:steps_check, constant:SESSION_PART_DIR
+# provides: function:write_session_part, function:session_part_members, function:build_temporary_session, function:run_record_of_session, function:steps_check, constant:SESSION_PART_DIR
 # consumes: app/modules/session_manager.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/modules/session_register.py (source words), app/modules/session_data.py (session_intake), app/modules/recipe_copy.py (import_template), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, the one hash)
 # consumed_by: app/modules/session_manager.py, app/handlers/export_handlers.py, app/tests/test_session_part_writer.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md, .claude/knowledge/decision_ledger.md (D-1292, D-1315, D-1317, D-1318, D-1321, D-1324, D-1330)
@@ -71,6 +71,12 @@ def write_session_part(zf: zipfile.ZipFile, folder: Path, session_id: str, *, id
         zf.writestr(f"{prefix}{name}", data)
         written[f"{prefix}{name}"] = hashlib.sha256(data).hexdigest()
     return written
+
+
+def run_record_of_session(register: Mapping[str, Any]) -> dict:
+    """The two values of a register that the run record of an export holds and an import compares with its session part: the recipe copy and the main data. One function for the saved
+    session and for the session built at export, so that the record cannot name other values than the register in the bundle holds."""
+    return {"recipe_sha256": register.get("data_analysis_recipe_sha256"), "main_data_hash": (register.get("main_data") or {}).get("data_hash")}
 
 
 def _steps_of_save(save: Mapping[str, Any]) -> str:

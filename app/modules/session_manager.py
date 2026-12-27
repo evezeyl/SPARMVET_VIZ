@@ -193,6 +193,26 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     return kept, refused
 
 
+def certain_key_drop_refusals(steps: list, recipe_raw: dict) -> list[str]:
+    """One plain sentence per stored column drop that removes the key of a later join, judged on the names the recipe declares, with no data and no engine plan.
+
+    Restore judges every drop with the engine's plan (`split_key_drops`) and takes the refused steps away. An import has no plan of a session that is not stored yet, so it asks
+    only for what the names alone PROVE (`facts.refused`): a drop that only the plan could judge is left to Restore, which says it. A step "only for this plot" is written after every join.
+    """
+    drops = [n for n in steps or [] if isinstance(n, dict) and n.get("node_type") == "drop_column" and n.get("place") and not n.get("for_plot")
+             and isinstance((n.get("params") or {}).get("column"), str)]
+    if not drops:
+        return []
+    gate = key_drop.DropGate(recipe_raw)
+    found = []
+    for node in drops:
+        place, column = node["place"], node["params"]["column"]
+        facts = gate.facts(place, column)
+        if facts is not None and facts.refused:
+            found.append(gate.plain_refusal(place, [column]))
+    return list(dict.fromkeys(found))
+
+
 def _written_at_the_place_of(plot: str, kept: list[dict]) -> list[dict]:
     """The kept steps written at the place the audit makes for the steps of ONE plot (`audit_for_<plot>`, D-1514): they need the step "this plot only" that makes it, so when that step is not
     restored they cannot be applied. One entry per step as `{"id", "place", "words", "reason"}`; `words` is the step as a sentence part (what it does, on which column)."""
@@ -375,7 +395,7 @@ def steps_hash_of_save(save: dict | None) -> str:
 
 
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
-    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296; it replaces D-1272 where that let an altered file through).
+    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296).
 
     The hash is recomputed with the one function `utils.table_keys.audit_steps_hash` from the steps and the Reshuffle seed pins as the file stores them (D-1330) and compared with
     the `audit_steps_sha256` the save wrote. A save with NO hash is refused like one that does not match: no older file gets an exception. `action` is "restored" or "imported".
@@ -978,8 +998,8 @@ class SessionManager:
         d = folder / sr.AUDITS_DIR / audit["id"]
         ghosts = []
         skipped = []
-        order = {Path(rel).name: n for n, rel in enumerate(audit.get("saves") or [])}      # the newest save is the last one the register names, whatever the clock said
-        for f in sorted(d.glob("audit_*.json"), key=lambda f: (order.get(f.name, -1), f.name), reverse=True):
+        order = sr.save_order(audit)
+        for f in sorted(d.glob("audit_*.json"), key=lambda f: order(f.name), reverse=True):
             try:
                 data = self._read_current_json(f, f"Session {session_id}")
             except LegacySessionError:

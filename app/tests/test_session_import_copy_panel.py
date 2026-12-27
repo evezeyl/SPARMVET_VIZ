@@ -99,7 +99,9 @@ def test_a_session_id_inside_that_differs_from_the_folder_is_refused(sm, tmp_pat
 
 
 def test_two_folder_names_that_look_the_same_on_the_screen_are_refused(sm, tmp_path):
-    sm.import_session_zip(_zip_of([("aa:bb/session.json", json.dumps({"session_id": "aa:bb", "schema_version": SESSION_FORMAT_VERSION, "versions": av.current_versions()}))]), limits=BIG)
+    source = SessionManager(tmp_path / "source")
+    write_register(source, "aa:bb", data_files(tmp_path / "data"))      # a whole session: it holds the copy of its template
+    sm.import_session_zip(source.export_session_zip("aa:bb"), limits=BIG)
     text = _refused(sm, [("aa_bb/session.json", json.dumps({"session_id": "aa_bb", "schema_version": SESSION_FORMAT_VERSION, "versions": av.current_versions()}))], tmp_path)
     assert "aa_bb" in text and "aa:bb" in text
 

@@ -28,8 +28,10 @@ import yaml
 
 from app.modules import recipe_copy, session_register as sr
 from app.modules.app_root import app_folder
+from app.modules.audit_log import EVENT_IMPORTED, AuditLog
 from app.modules.session_import import imported_line, session_zip_layout
-from app.modules.session_manager import LegacySessionError, SessionIdExists, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
+from app.modules.session_manager import LegacySessionError, SessionIdExists, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister, make_audit_step
+from app.tests.register_seed import data_files, tiny_recipe_text
 from app.tests.audit_export_harness import audit_kwargs
 from app.tests.test_session_part_writer import export, make_session, step
 from app.tests.listed_data import list_data
@@ -596,14 +598,14 @@ def restored_export(world, manager, sid, nodes, monkeypatch):
     register = manager.read_register(sid)
     folder = manager.folder_of(sid)
     saves = manager.list_t3_ghosts(sid)
-    assert saves, "the import brought the saves"
-    wanted = session_files_of_register(register, folder, saves[0].get("metadata_version"))
+    assert saves or not nodes, "the import brought the saves"
+    wanted = session_files_of_register(register, folder, saves[0].get("metadata_version") if saves else None)
     copy = recipe_copy.read_kept(folder, sr.copy_record(register))
     run = recipe_copy.run_on_session(folder, copy, sr.copy_record(register), sid)
     world.orch.set_session_files("tiny", wanted)
     world.orch.set_recipe_run("tiny", run)
-    steps = saves[0]["audit_pipeline"]
-    return export(world, monkeypatch, steps, manager, sid, overrides=saves[0].get("plot_overrides"))[0]
+    steps = saves[0]["audit_pipeline"] if saves else []
+    return export(world, monkeypatch, steps, manager, sid, overrides=saves[0].get("plot_overrides") if saves else None)[0]
 
 
 def test_the_round_trip_export_import_restore_gives_the_same_audited_tables(tmp_path, monkeypatch):
@@ -701,3 +703,197 @@ def test_a_recipe_record_that_names_another_content_than_the_copy_says_is_refuse
     _b, session_zip, *_ = made(tmp_path, monkeypatch)
     other = edit_json(session_zip, "session.json", lambda d: d["recipe_copy"].update(content_sha256="0" * 64))
     assert_refused(empty_app(tmp_path), other, "not the recipe its record names")
+
+
+def made_with_the_clock_set_back(tmp_path, monkeypatch):
+    """A session of two saves with other steps, the earlier one stamped LATER (the computer's clock was set back between them). `(bundle, session zip, id, exporting manager)`."""
+    from utils import timestamps
+    world = Wide(tmp_path / "exporting")
+    first, last = step("T1:T"), {**step("T1:T"), "reason": "a second decision"}
+    with monkeypatch.context() as clock:
+        clock.setattr(timestamps, "now_iso", lambda: "2099-01-01T00:00:00+00:00")
+        manager, sid = make_session(world, [first])
+    manager.write_t3_ghost(sid, [last], {})
+    session_zip = manager.export_session_zip(sid)
+    _members, yielded = export(world, monkeypatch, [last], manager, sid)
+    return yielded[0], session_zip, sid, manager
+
+
+def test_the_newest_save_is_the_one_restore_reads_whatever_the_clock_said(tmp_path, monkeypatch):
+    """D-2112: a genuine export is neither broken nor different, so it is not refused. The newest save is the last one the register names (as Restore reads it), not the latest time."""
+    bundle, session_zip, sid, _manager = made_with_the_clock_set_back(tmp_path, monkeypatch)
+    for kind, data in (("bundle", bundle), ("session", session_zip)):
+        assert empty_app(tmp_path, kind).import_session_zip(data, limits=BIG) == sid
+
+
+def test_the_duplicate_rule_compares_the_save_restore_reads_whatever_the_clock_said(tmp_path, monkeypatch):
+    _bundle, session_zip, _sid, manager = made_with_the_clock_set_back(tmp_path, monkeypatch)
+    before = tree_of(manager)
+    with pytest.raises(SessionSameRegister):
+        manager.import_session_zip(session_zip, limits=BIG)
+    assert tree_of(manager) == before
+
+
+@pytest.mark.parametrize("change, fragment", [
+    (lambda d: d["recipe_copy"].update(sha256="0" * 64), "not the recipe its record names"),
+    (lambda d: d["recipe_copy"].update(recipe_id="another"), "not the recipe its record names"),
+    (lambda d: d.pop("recipe_copy"), "no copy of its template"),
+    (lambda d: d["main_data"].update(data_hash="0" * 64), "record of its data"),
+    (lambda d: d["main_data"].pop("data_hash"), "record of its data"),
+], ids=["recipe hash", "recipe id", "no recipe copy", "data hash", "no data hash"])
+def test_a_register_that_restore_would_always_refuse_is_refused_at_import(tmp_path, monkeypatch, change, fragment):
+    """D-2112: an import refuses what is broken; it does not store a session that can never be restored. (A session with no save: nothing else would notice.)"""
+    _b, session_zip, *_ = made(tmp_path, monkeypatch, saves=0)
+    assert_refused(empty_app(tmp_path), edit_json(session_zip, "session.json", change), fragment)
+
+
+# ---- what an import only shows (D-2112) -----------------------------------------------------------------------------------------------------------------------------------------------
+
+NO_LOG_SENTENCE = "The zip holds no audit log, so the history of who did what before is not there."
+
+
+def line_after(tmp_path, data, label="importing"):
+    manager = empty_app(tmp_path, label)
+    return imported_line(manager, manager.import_session_zip(data, limits=BIG), sessions_offered=True), manager
+
+
+def test_a_session_zip_without_an_audit_log_says_so_in_the_line_of_the_import(tmp_path, monkeypatch):
+    _bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    line, _ = line_after(tmp_path, session_zip)
+    assert line.endswith("press Restore. " + NO_LOG_SENTENCE), line
+    log = (sid + "/" + sid + ".audit_log.jsonl", _chain_of_one(tmp_path))
+    line, _ = line_after(tmp_path, rewrite(session_zip, extra=[log]), "with_log")
+    assert "audit log" not in line, line
+
+
+@pytest.mark.parametrize("saves", [0, 1], ids=["never_saved", "saved_with_no_step"])
+def test_a_session_zip_of_a_session_never_audited_says_nothing_about_an_audit_log(tmp_path, monkeypatch, saves):
+    _bundle, session_zip, _sid, _manager, _world = made(tmp_path, monkeypatch, nodes=[], saves=saves)
+    line, _ = line_after(tmp_path, session_zip)
+    assert "audit log" not in line, line
+
+
+def test_a_session_zip_whose_register_names_a_save_it_does_not_hold_says_there_is_no_audit_log(tmp_path, monkeypatch):
+    _bundle, session_zip, _sid, _manager, _world = made(tmp_path, monkeypatch, saves=1)
+    line, _ = line_after(tmp_path, rewrite(session_zip, {save_name(session_zip): None}))
+    assert NO_LOG_SENTENCE in line, line
+
+
+def test_a_copy_path_that_names_a_folder_of_the_template_s_own_name_is_refused_in_plain_words(tmp_path, monkeypatch):
+    _bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch, saves=0)
+    with zipfile.ZipFile(io.BytesIO(session_zip)) as z:
+        copy = z.read(f"{sid}/tiny.yaml")
+
+    def nest(doc):
+        doc["recipe_copy"]["copy_path"] = "tiny.yaml/tiny.yaml"
+    changed = rewrite(edit_json(session_zip, "session.json", nest), {f"{sid}/tiny.yaml": None}, extra=[(f"{sid}/tiny.yaml/tiny.yaml", copy)])
+    assert_refused(empty_app(tmp_path), changed, "its copy of the template is at a place the app cannot read")
+
+
+def _chain_of_one(tmp_path):
+    log = AuditLog(tmp_path / "one.audit_log.jsonl")
+    log.append(EVENT_IMPORTED, {})
+    return log.path.read_bytes()
+
+
+def test_the_files_of_a_bundle_the_export_did_not_record_are_counted_and_named(tmp_path, monkeypatch):
+    bundle, _zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    top = names_of(bundle)[0].split("/")[0]
+    line, _ = line_after(tmp_path, bundle, "clean")
+    assert "not recorded" not in line, line      # effective_run.yaml is the record itself
+    extra = [(f"{top}/notes/f.txt", b"1"), (f"{top}/b.txt", b"2"), (f"{top}/c.txt", b"3"), (f"{top}/d.txt", b"4"), (f"{top}/e.txt", b"5"), (f"{top}/session/{sid}/inside.txt", b"6")]
+    line, manager = line_after(tmp_path, rewrite(bundle, extra=extra))
+    assert "6 files in the zip were not recorded by the export and were not brought in: b.txt, c.txt, d.txt and 3 more." in line, line
+    assert not list(manager.root.parent.rglob("b.txt")) and not list(manager.root.parent.rglob("inside.txt"))      # the sentence is true
+
+
+def test_an_unrecorded_save_or_log_in_the_session_folder_of_a_bundle_is_left_out_and_not_read(tmp_path, monkeypatch):
+    bundle, _zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    top = names_of(bundle)[0].split("/")[0]
+    extra = [(f"{top}/session/{sid}/audits/a1/audit_99999999T000000000000.json", b"{}"), (f"{top}/session/{sid}/data/extra.tsv", b"x")]
+    line, manager = line_after(tmp_path, rewrite(bundle, extra=extra))
+    assert "2 files in the zip were not recorded by the export and were not brought in" in line, line
+    assert not list(manager.root.parent.rglob("audit_99999999*")) and not list(manager.root.parent.rglob("extra.tsv")) and len(manager.list_t3_ghosts(sid)) == 2
+
+
+def test_a_file_name_from_the_zip_is_shown_as_one_line_of_text_cut_and_without_its_folders(tmp_path, monkeypatch):
+    bundle, _zip, _sid, _manager, _world = made(tmp_path, monkeypatch)
+    top = names_of(bundle)[0].split("/")[0]
+    line, _ = line_after(tmp_path, rewrite(bundle, extra=[(f"{top}/secretfolder/bad\nname\u202e" + "n" * 90, b"1")]))
+    assert "bad?name?nnn" in line and "... (shortened)" in line, line
+    assert "secretfolder" not in line and "\n" not in line and "\u202e" not in line and "n" * 80 not in line, line
+
+
+# ---- a key column dropped: Restore would take the step away, so the zip is refused (D-2112) --------------------------------------------------------------------------------------------
+
+JOINED = """  M:
+    ui_label: M
+    source: {type: local_tsv}
+    null_values: []
+    strip: false
+    completion: {marker: M_not_in_original_data, meaning: no result for this entity}
+    input_fields:
+      sample_id: {original_name: sample_id, type: Categorical, is_entity_id: true}
+      extra: {original_name: extra, type: String}
+    tier1: {steps: []}
+joins:
+  C:
+    ui_label: C
+    from: [T, M]
+    tier1:
+      steps:
+        - {action: polars_join, right_ingredient: M, how: left, 'on': [sample_id], maintain_order: left_right}
+"""
+
+
+def joined_session_zip(tmp_path, place, column):
+    """A session zip made by hand: a copy of a recipe whose join reads `sample_id` as its key, and one save that drops `column` at `place`."""
+    text = tiny_recipe_text("tiny")
+    start, end = text.index("joins:"), text.index("analysis_groups:")
+    manager = empty_app(tmp_path, "writing")
+    register = manager.ensure_register("tiny", data_files(tmp_path / "data"), copy=recipe_copy.FlatCopy(recipe_id="tiny", text=text[:start] + JOINED + text[end:]))
+    sid = register["session_id"]
+    manager.write_t3_ghost(sid, [make_audit_step("drop_column", {"column": column}, reason="not wanted", place=place)], {})
+    return manager.export_session_zip(sid)
+
+
+def test_a_save_that_drops_the_key_of_a_later_join_is_refused_with_the_reason(tmp_path):
+    assert_refused(empty_app(tmp_path), joined_session_zip(tmp_path, "T1:T", "sample_id"), "Cannot drop 'sample_id'", "key of a later join")
+
+
+def test_a_save_that_drops_another_column_of_a_joined_table_is_imported(tmp_path):
+    manager = empty_app(tmp_path)
+    assert manager.import_session_zip(joined_session_zip(tmp_path, "T1:T", "group"), limits=BIG)
+
+
+# ---- an export made with no session open: the session built at export is the one the run record names ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("steps", [True, False], ids=["with_steps", "without_steps"])
+@pytest.mark.parametrize("how", ["no_session", "deleted", "deleted_but_still_named", "no_register_can_be_written"])
+def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_tables(tmp_path, monkeypatch, how, steps):
+    world = Wide(tmp_path / "first")
+    nodes = [step("T1:T")] if steps else []
+    manager, sid = None, ""
+    if how.startswith("deleted"):
+        manager, stored = make_session(world, nodes)
+        manager.delete_session(stored)
+        sid = stored if how == "deleted_but_still_named" else ""
+    elif how == "no_register_can_be_written":
+        (tmp_path / "a_file").write_text("")
+        manager = SessionManager(tmp_path / "a_file")
+        assert not manager.writable
+    first, yielded = export(world, monkeypatch, nodes, manager, sid)
+
+    second_world = Wide(tmp_path / "second")
+    (second_world.data_dir / "T.tsv").write_text("sample_id\tgroup\nz1\tZ\nz2\tZ\n")      # not the data of the export
+    importing = SessionManager(second_world.root / "user")
+    imported = importing.import_session_zip(yielded[0], limits=BIG, expect="bundle")
+    saves = importing.list_t3_ghosts(imported)
+    assert [n["id"] for save in saves for n in save["audit_pipeline"]] == [n["id"] for n in nodes]
+    rebuilt = restored_export(second_world, importing, imported, nodes, monkeypatch)
+    tables = {n for n in first if n.endswith(".tsv") and not n.startswith("session/")}
+    assert any(n.endswith("T1.tsv") for n in tables) and any(n.endswith("_audited.tsv") for n in tables) == steps, tables
+    assert {n for n in rebuilt if n.endswith(".tsv") and not n.startswith("session/")} == tables
+    for name in tables:
+        assert rebuilt[name] == first[name], name

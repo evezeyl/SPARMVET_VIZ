@@ -487,6 +487,13 @@ def current_audit(register: dict) -> dict | None:
     return next((a for a in register.get("audits") or [] if a.get("id") == want), None)
 
 
+def save_order(audit: Mapping):
+    """The sort key of the save files of an audit, oldest first: the newest save is the last one the register names, whatever the clock said; a save the register does not name sorts before
+    every named one, by its name. Restore and the import both read the newest save through this."""
+    order = {Path(rel).name: n for n, rel in enumerate(audit.get("saves") or [])}
+    return lambda name: (order.get(name, -1), name)
+
+
 def audit_by_id(register: dict, audit_id: str) -> dict | None:
     return next((a for a in register.get("audits") or [] if a.get("id") == audit_id), None)
 
