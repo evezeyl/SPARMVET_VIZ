@@ -191,6 +191,9 @@ def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, by
         raise SessionImportRefused(f"{_REFUSED}: {RUN_FILE} of this export is not readable ({exc}).") from exc
     if not isinstance(record, dict):
         raise SessionImportRefused(f"{_REFUSED}: {RUN_FILE} of this export is not a record.")
+    for key in ("session_part", "session"):
+        if record.get(key) is not None and not isinstance(record[key], dict):
+            raise SessionImportRefused(f"{_REFUSED}: {RUN_FILE} of this export is not a record ('{key}').")
     return record, raw
 
 
