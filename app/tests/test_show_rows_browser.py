@@ -13,6 +13,7 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.handlers.plot_rows_handlers import BACK, BUTTON, PREPARE
+from app.handlers.trial_handlers import RECALCULATED
 from app.tests.browser_view import add_to_pipeline, set_compare, set_mode, show_place, show_plot, stage_condition, try_staged, wait_preview_rows, wait_shiny
 from app.tests.conftest import own_run_folder
 from app.tests.fresh_user_data import ONE_USER
@@ -174,6 +175,7 @@ def test_the_button_prepares_the_step_and_the_user_tries_and_adds_it(page: Page,
     try_staged(page)
     expect(page.locator(".spv-trial-panel")).to_contain_text(f"{len(MISSING)} rows")
     expect(page.locator(".spv-prepare-removal")).to_have_count(0)
+    expect(page.locator(".spv-trial-recalculated")).to_have_text(RECALCULATED)
     add_to_pipeline(page, "no score")
     wait_preview_rows(page, N - len(MISSING))
     show_plot(page, PLOT)

@@ -1642,8 +1642,11 @@ def define_server(input, output, session, *,
                     if not line.rows:
                         continue
                     drawn = [show_rows_button(drawn_for, p_id, i)]
-                    if line.can_remove and _in_audit() and trial_state.get() is None:
-                        drawn += prepare_buttons(drawn_for, p_id, i, _removal_offer["of"](p_id, i)[1])
+                    if _in_audit():
+                        columns, why = (), "trial"
+                        if trial_state.get() is None:
+                            _place, columns, why = _removal_offer["of"](p_id, i)
+                        drawn += prepare_buttons(drawn_for, p_id, i, columns, why, of_several=len(line.can_remove) > 1)
                     buttons[before + i] = ui.tags.span(*drawn)
             entry = plot_entry_of(active_cfg().raw_config, p_id)
             if not entry:

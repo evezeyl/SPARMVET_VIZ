@@ -49,6 +49,17 @@ NOT_PREPARED = {
     "reach": "\"This step reaches\" is set to another plot. Change it first. Nothing was prepared.",
     "gone": "This step cannot be prepared now: the table of the figure has changed or cannot be read. Nothing was prepared.",
 }
+_NO_STEP = "No step is prepared here: "
+WHY_NO_STEP = {      # beside "Show these rows", where the button is not (D-1799: never missing without a word); PROVISIONAL words
+    "broken": _NO_STEP + "the line in the figure is broken at these rows, and removing them would join it.",
+    "layer": _NO_STEP + "another layer draws these rows.",
+    "reasons": _NO_STEP + "the rows are missing for more than one reason.",
+    "more": _NO_STEP + "the step would remove more rows than are counted here.",
+    "partly": _NO_STEP + "the figure still draws part of these rows.",
+    "value": _NO_STEP + "these rows are not missing a value.",
+    "unknown": _NO_STEP + "the app cannot tell which rows it would remove.",
+    "trial": "No step is prepared while a step is being tried.",
+}
 PREPARED = "Prepared: {column} has a value, at {place}. Nothing is removed yet: press Try to see what it removes."
 UNPREPARED = "The prepared condition was taken away: the recipe, the data, the session or the audit steps changed. Prepare it again from the line under the figure."
 
@@ -98,9 +109,12 @@ def show_rows_button(recipe_and_session: list, plot_id: str, index: int):
                           onclick=f"Shiny.setInputValue('{CLICK}', {value}, {{priority: 'event'}})")
 
 
-def prepare_buttons(recipe_and_session: list, plot_id: str, index: int, columns: tuple) -> list:
-    """One button for each column of the line that may be offered (`removable_columns`); with one column the words speak of "these rows"."""
-    return [ui.tags.button(PREPARE if len(columns) == 1 else PREPARE_OF.format(column=column), type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-prepare-removal",
+def prepare_buttons(recipe_and_session: list, plot_id: str, index: int, columns: tuple, why: str, of_several: bool = False) -> list:
+    """One button for each column of the line that may be offered (`removable_columns`), or, when there is none, the line that says why. With one empty column in the line the words speak of
+    "these rows"; `of_several`: the line has more, so a button names its column."""
+    if not columns:
+        return [ui.tags.span(WHY_NO_STEP.get(why, WHY_NO_STEP["unknown"]), class_="ms-2 text-muted spv-no-prepare")]
+    return [ui.tags.button(PREPARE if not of_several else PREPARE_OF.format(column=column), type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-prepare-removal",
                            onclick=f"Shiny.setInputValue('{PREPARE_CLICK}', {json.dumps([*recipe_and_session, plot_id, index, column])}, {{priority: 'event'}})")
             for column in columns]
 
@@ -109,26 +123,29 @@ def define_prepare_removal_server(input, output, session, *, pending_filters: An
                                   click_is_open: Callable[[list, str], bool], notify: Callable, open_graph: Callable, lineage_calc: Callable, table_at: Callable[[str], Any],
                                   shown_place: Callable[[], Optional[str]], view_key: Callable[[], Any], stamp: Callable[[], Optional[tuple]], safe_input: Callable,
                                   place_name: Callable[[str], str]) -> Callable[[str, int], tuple]:
-    """Registers the button. Returns `offer(plot_id, index)`: (the place, the columns that may be offered) for the line `index` of the plot; HOME draws the buttons from it.
+    """Registers the button. Returns `offer(plot_id, index)`: (the place, the columns that may be offered, why none is) for the line `index` of the plot; HOME draws from it.
 
     `table_at(place)`: the audited table at the place (None when it cannot be read). `stamp()`: what a prepared condition is true of (recipe, data, session, audit steps)."""
     wish = reactive.Value(None)      # (place, column, stamp): waits until the table of the place is the one shown
 
     def offer(plot_id: str, index: int) -> tuple:
+        """(the place, the columns that may be offered, why none is)."""
         picture_of, built_of = figures[plot_id]
         picture, built = picture_of(), built_of()
-        if built is None or built.table is None or not 0 <= index < len(picture.not_drawn) or not picture.not_drawn[index].can_remove:
-            return None, ()
+        if built is None or built.table is None or not 0 <= index < len(picture.not_drawn):
+            return None, (), "unknown"
+        if not picture.not_drawn[index].can_remove:
+            return None, (), picture.not_drawn[index].no_removal
         try:
             place = open_graph().plot_from(plot_id)
             at_place = table_at(place)
             drawn_from = plot_filtered(built.table, (built.spec or {}).get("filters") or []).collect()
             if at_place is None or drawn_from.height != len(picture.figure.data):
-                return place, ()
-            return place, removable_columns(picture.not_drawn[index], drawn_from, at_place)
+                return place, (), "unknown"
+            return place, *removable_columns(picture.not_drawn[index], drawn_from, at_place)
         except Exception:      # noqa: BLE001 - no button, and the log has the reason: a figure never costs the screen
             logger.warning("whether rows under a figure can be removed could not be told", exc_info=True)
-            return None, ()
+            return None, (), "unknown"
 
     @reactive.Effect
     @reactive.event(lambda: input[PREPARE_CLICK]())      # without ignore_init, as "Show these rows"
@@ -144,7 +161,7 @@ def define_prepare_removal_server(input, output, session, *, pending_filters: An
             return refuse("trial")
         if pending_filters.get():
             return refuse("building")
-        place, columns = offer(plot_id, index)
+        place, columns, _why = offer(plot_id, index)
         if column not in columns:
             return refuse("gone")
         chosen = step_reach.chosen_of(safe_input(input, "lineage_chosen", []))

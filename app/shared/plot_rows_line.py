@@ -64,7 +64,9 @@ class Line:
     rows: tuple[int, ...] = ()
     causes: tuple[Cause, ...] = ()
     why_not_counted: str = ""   # set on the line that says the rows could not be counted: the reason, for the run record (of an error its kind only; the log has its text)
-    can_remove: tuple = ()      # the columns whose empty values are the only cause of the line, when removing those rows leaves every drawn mark as it is (D-1854)
+    can_remove: tuple = ()      # the columns whose empty values are the only cause of the line, where no layer draws the rows and no line is broken at them (D-1854). The figure is calculated again
+                                # without the rows: its axes, categories, panels, colours, sizes and jittered points can still change
+    no_removal: str = ""        # where `can_remove` is empty, why: "value" (no empty value is the cause), "reasons", "broken", "layer"; "partly" (the rows are partly drawn)
 
 
 def column_origins(graph, plans, markers: Mapping, place: str, columns: Sequence[str]) -> dict[str, Origin]:
@@ -156,8 +158,10 @@ def _without_removal_where_drawn(line: Line, count) -> Line:
     rows = set(line.rows)
     for layer in count.layers:
         lost = {row for loss in layer.losses for row in loss.rows}
-        if not rows <= lost or (layer.kind == rnd.GAP and rows & lost):
-            return replace(line, can_remove=())
+        if layer.kind == rnd.GAP and rows & lost:
+            return replace(line, can_remove=(), no_removal="broken")
+        if not rows <= lost:
+            return replace(line, can_remove=(), no_removal="layer")
     return line
 
 
@@ -196,21 +200,21 @@ def _of_layer(layer, total: int, plot, origins_of) -> list[Line]:
         cause = _cause_alone(lost.cause, lost.aesthetics, lost.aesthetics, layer, plot, (), lost.marks > 1)
         what = "Part of the shape of this layer is not drawn" if layer.marks_are_curve_points else (
             f"{lost.marks} of the {layer.marks} shapes this layer calculates {_is(lost.marks)} not drawn")
-        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(getattr(lost, "columns", ()) or lost.aesthetics)),)))
+        out.append(Line(f"{what}: {cause}.", lost.rows or (), (Cause(lost.cause, tuple(getattr(lost, "columns", ()) or lost.aesthetics)),), no_removal="partly"))
     if layer.hidden_by_zoom:
         n = len(layer.hidden_by_zoom)
         out.append(Line(f"{_rows_of(n, total)} outside the part of the plot that is shown (a zoom written in the recipe). "
-                        "Check the limits in the recipe.", layer.hidden_by_zoom, (Cause("zoom"),)))
+                        "Check the limits in the recipe.", layer.hidden_by_zoom, (Cause("zoom"),), no_removal="value"))
     for loss in layer.partly:
         n = len(loss.rows)
         out.append(Line(f"{_rows(n)} {_is(n, 'has', 'have')} only one of the two marks: no value in {_the_columns(loss.columns)}.",
-                        loss.rows, (Cause(rnd.NO_VALUE, tuple(loss.columns)),)))
+                        loss.rows, (Cause(rnd.NO_VALUE, tuple(loss.columns)),), no_removal="partly"))
     for rows in layer.without_band:
         names, panels = _group_names(layer, plot, rows)
         of_group = f"the group {names[0]}" if len(names) == 1 else "one group"
         if not names and len(panels) == 1:
             of_group += f" in the panel {panels[0]}"
-        out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows, (Cause("too_few"),)))
+        out.append(Line(f"No band around the trend line of {of_group}: it has {_rows(len(rows))}, too few to calculate one.", rows, (Cause("too_few"),), no_removal="value"))
     return out
 
 
@@ -227,7 +231,7 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
                 "the area is drawn straight across them" if layer.kind == rnd.ACROSS else
                 f"the curve is calculated without {_is(n, 'it', 'them')}")
         head = f"{_rows(n)} {_is(n, 'has', 'have')} no value in {_the_columns(losses[0].columns)}: {then}."
-        return Line(" ".join([head, *detail]), rows, causes, can_remove=_columns_to_remove(layer, losses))
+        return Line(" ".join([head, *detail]), rows, causes, **_removal_of(layer, losses))
     used = "used" if layer.kind == rnd.NOT_USED else "drawn"
     head = f"None of the {total} rows is {used}" if n == total and total > 1 else f"{_rows_of(n, total)} not {used}"
     if len(losses) == 1:
@@ -240,14 +244,18 @@ def _of_losses(layer, total: int, plot, origins_of) -> Line:
     text = f"{head}: {tail}."
     if any(loss.cause in (rnd.LIMITS, rnd.OUTSIDE_BINS) for loss in losses):
         text += " Check the limits in the recipe."
-    return Line(" ".join([text, *detail]), rows, causes, can_remove=_columns_to_remove(layer, losses))
+    return Line(" ".join([text, *detail]), rows, causes, **_removal_of(layer, losses))
 
 
-def _columns_to_remove(layer, losses) -> tuple:
-    """The columns of a line whose rows are all lost for an empty value. None for a line or a path (it is broken at such a row; without the row it would be joined, which is another figure)."""
-    if layer.kind == rnd.GAP or any(loss.cause != rnd.NO_VALUE for loss in losses):
-        return ()
-    return tuple(dict.fromkeys(column for loss in losses for column in loss.columns))
+def _removal_of(layer, losses) -> dict:
+    """`can_remove` and `no_removal` of a line of losses. A column can be removed when all its rows are lost for an empty value; not for a line or a path (it is broken at such a row;
+    without the row it would be joined, which is another figure)."""
+    empty = [loss.cause == rnd.NO_VALUE for loss in losses]
+    if not all(empty):
+        return {"no_removal": "reasons" if any(empty) else "value"}
+    if layer.kind == rnd.GAP:
+        return {"no_removal": "broken"}
+    return {"can_remove": tuple(dict.fromkeys(column for loss in losses for column in loss.columns))}
 
 
 def _cause_alone(cause: str, aesthetics, columns, layer, plot, rows, many: bool) -> str:

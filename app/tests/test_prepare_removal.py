@@ -12,7 +12,9 @@ from shiny import reactive
 
 from app.handlers import plot_rows_handlers as P
 from app.modules.prepare_removal import removable_columns
+from app.handlers.trial_handlers import RECALCULATED as P_RECALCULATED
 from app.shared.plot_rows_line import plot_lines
+from app.tests.test_trial_panel_dependencies import _record, _set, _world
 from utils.filter_values import HAS_VALUE, filter_condition
 from viz_factory.viz_factory import VizFactory
 
@@ -41,46 +43,50 @@ def _with_value(table, column):
 
 def test_a_point_figure_offers_the_empty_column_and_the_step_removes_exactly_the_rows_of_the_line():
     [line] = plot_lines(_figure())
-    assert line.can_remove == ("y",) and removable_columns(line, TABLE, TABLE.lazy()) == ("y",)
+    assert line.can_remove == ("y",) and removable_columns(line, TABLE, TABLE.lazy()) == (("y",), "")
     left = _with_value(TABLE, "y")
     assert TABLE.height - left.height == len(line.rows) == 2
     assert plot_lines(_figure(left)) == []
 
 
-def test_the_figure_after_the_step_draws_the_same_marks():
+def test_on_a_plain_scatter_the_figure_after_the_step_draws_the_same_marks():
     assert _png(_figure(layers=(POINT, LIMITS))) == _png(_figure(_with_value(TABLE, "y"), layers=(POINT, LIMITS)))
 
 
 def test_two_empty_columns_are_two_offers_and_each_removes_only_its_own_rows():
     table = pl.DataFrame({"x": [1.0, None, 3.0, 4.0], "y": [1.0, 2.0, None, 4.0]})
     [line] = plot_lines(_figure(table))
-    assert set(removable_columns(line, table, table.lazy())) == {"x", "y"}
+    assert set(removable_columns(line, table, table.lazy())[0]) == {"x", "y"}
     for column in ("x", "y"):
         assert _with_value(table, column).height == 3
 
 
 @pytest.mark.parametrize("layers", [(LINE,), (POINT, LINE)], ids=["a line", "points and a line"])
 def test_a_line_that_is_broken_at_the_empty_value_offers_nothing(layers):
-    lines = plot_lines(_figure(layers=layers))
-    assert lines and all(line.can_remove == () for line in lines), [line.text for line in lines]
+    one_gap = pl.DataFrame({"x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], "y": [1.0, 2.0, None, 4.0, 5.0, 6.0]})      # no point is left alone: the empty value is the only cause
+    lines = plot_lines(_figure(one_gap, layers=layers))
+    assert lines and all(line.can_remove == () and line.no_removal == "broken" for line in lines), [line.text for line in lines]
 
 
 def test_a_row_that_another_layer_draws_is_not_offered():
     layers = (POINT, {"name": "plotnine_geom_vline", "params": {"xintercept": 2}}, {"name": "plotnine_geom_rug", "params": {"sides": "b"}})
     lines = plot_lines(_figure(layers=layers))
-    assert lines and all(line.can_remove == () for line in lines), [line.text for line in lines]
+    assert lines and all(line.can_remove == () and line.no_removal == "layer" for line in lines), [line.text for line in lines]
 
 
 def test_rows_lost_for_another_cause_offer_nothing():
-    [line] = plot_lines(_figure(layers=(POINT, {"name": "plotnine_scale_y_continuous", "params": {"limits": [0, 3]}})))
-    assert "limit" in line.text and line.can_remove == ()
+    low = {"name": "plotnine_scale_y_continuous", "params": {"limits": [0, 3]}}
+    [line] = plot_lines(_figure(pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [1.0, 2.0, 9.0]}), layers=(POINT, low)))
+    assert "limit" in line.text and line.can_remove == () and line.no_removal == "value"
+    [line] = plot_lines(_figure(pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [1.0, None, 9.0]}), layers=(POINT, low)))
+    assert line.can_remove == () and line.no_removal == "reasons"
 
 
 def test_a_step_that_would_remove_more_than_the_line_counts_is_not_offered():
     plot = _figure(filters=[{"column": "x", "op": "ne", "value": 2.0}])      # an empty row the plot keeps out of the figure is still in the table of the place
     [line] = plot_lines(plot)
     drawn_from = TABLE.filter(pl.col("x") != 2.0)
-    assert len(line.rows) == 1 and line.can_remove == ("y",) and removable_columns(line, drawn_from, TABLE.lazy()) == ()
+    assert len(line.rows) == 1 and line.can_remove == ("y",) and removable_columns(line, drawn_from, TABLE.lazy()) == ((), "more")
 
 
 class Button:
@@ -164,3 +170,59 @@ def test_a_prepared_condition_is_taken_away_when_it_is_no_longer_true_and_a_user
         button.trial.set(None)
     button.run("_take_away_when_no_longer_true")
     assert button.rows() == [own] and "taken away" in button.notes[-1]
+
+
+def _made(**change) -> pl.DataFrame:
+    """Eight rows; row 3 has no `y`, and `change` says what else only that row holds."""
+    columns = {"x": [float(i) for i in range(8)], "y": [float(i + 1) for i in range(8)], "c": ["a", "b"] * 4, "f": ["p"] * 4 + ["q"] * 4}
+    columns["y"][3] = None
+    for name, value in change.items():
+        columns[name][3] = value
+    return pl.DataFrame(columns)
+
+
+FACET = {"name": "plotnine_facet_wrap", "params": {"facets": "f"}}
+CHANGING = {"jittered points": (_made(), {"x": "x", "y": "y"}, ({"name": "modif_geom_jitter", "params": {"width": 0.4, "height": 0.4}},)),
+            "an only category": (_made(c="z"), {"x": "c", "y": "y"}, (POINT,)),
+            "a panel": (_made(f="r"), {"x": "x", "y": "y"}, (POINT, FACET)),
+            "an extreme of x": (_made(x=40.0), {"x": "x", "y": "y"}, (POINT,))}
+
+
+@pytest.mark.parametrize("case", CHANGING)
+def test_where_the_step_changes_the_other_marks_the_trial_box_says_that_it_can(monkeypatch, case):
+    table, mapping, layers = CHANGING[case]
+    entry = {"mapping": mapping, "layers": list(layers)}
+
+    def figure(frame):
+        return VizFactory().render(frame.lazy(), {"plots": {"p": entry}}, "p")
+
+    [line] = plot_lines(figure(table))
+    assert removable_columns(line, table, table.lazy()) == (("y",), ""), "the step is offered"
+    assert _png(figure(table)) != _png(figure(_with_value(table, "y"))), "and the figure is not the same after it"
+    prepared = _trial_entry(monkeypatch, {**ROW, "prepared": ("recipe",)})
+    assert P_RECALCULATED in prepared and "place_add" not in prepared, "said by Confirm and add, whose buttons are an output of their own"
+    assert P_RECALCULATED not in _trial_entry(monkeypatch, ROW), "a condition the user built herself is not told it"
+
+
+ROW = {"column": "y", "op": "has_value", "value": None, "dtype": "Float64", "na": "remove"}
+
+
+def _trial_entry(monkeypatch, row) -> str:
+    world = _world(monkeypatch)
+    with reactive.isolate():
+        world.pending.set([row])
+    _set(world, _record(world))
+    with reactive.isolate():
+        return str(world.found["trial_entry_ui"]())
+
+
+@pytest.mark.parametrize("why, words", [("broken", "broken at these rows"), ("layer", "another layer draws"), ("reasons", "more than one reason"),
+                                        ("more", "more rows than are counted"), ("trial", "being tried"), ("", "cannot tell")])
+def test_where_no_step_can_be_prepared_one_line_says_why(why, words):
+    [line] = P.prepare_buttons(["r", "s"], "p", 0, (), why)
+    assert words in str(line) and "spv-no-prepare" in str(line) and "<button" not in str(line)
+
+
+def test_a_button_names_its_column_when_the_line_has_more_than_one_empty_column():
+    assert P.PREPARE in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "")[0])
+    assert "no value in y" in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "", of_several=True)[0])

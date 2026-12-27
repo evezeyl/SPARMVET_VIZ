@@ -91,6 +91,10 @@ from utils import key_drop
 from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot
 
 
+# PROVISIONAL words: by "Confirm and add" for a condition prepared from the rows a figure does not draw, so that nobody expects the other marks to stay as they are
+RECALCULATED = "The figure is calculated again without these rows: axes, categories, panels, colours, sizes and jittered points can change. Compare with the original."
+
+
 def define_trial_server(input, output, session, *,
                         trial_state, trial_left_original, in_audit, home_state, pending_filters, safe_input,
                         figure_field: Callable[..., object],
@@ -913,6 +917,10 @@ def define_trial_server(input, output, session, *,
         title = "; ".join(record.condition) if record.condition else "audit step"
         body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
         body.extend(_removal_box(record))
+        with reactive.isolate():
+            prepared = any("prepared" in row for row in pending_filters.get())      # the tried condition was prepared from a line under a figure
+        if prepared:
+            body.append(ui.div(RECALCULATED, class_="spv-trial-note spv-trial-recalculated"))
         if locked:
             body.append(ui.div(ui.tags.b("Reason (written at the first place, the same at every place): "), locked, class_="spv-trial-reason-locked"))
         else:
