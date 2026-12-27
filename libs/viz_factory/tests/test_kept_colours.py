@@ -16,7 +16,7 @@ from matplotlib.collections import PathCollection
 from matplotlib.colors import to_hex, to_rgb
 from viz_factory import kept_colours as kept
 from viz_factory import viz_factory as viz_factory_module
-from viz_factory.checked_plot import draw_checked, plot_warnings
+from viz_factory.checked_plot import CheckedPlot, draw_checked, plot_warnings
 from viz_factory.viz_factory import VizFactory
 
 GREY = "#7f7f7f"
@@ -266,12 +266,12 @@ def test_a_colour_that_is_a_computed_count_is_compared_too():
     assert any(line.endswith(DIFFERS) for line in said)
 
 
-def test_an_original_that_cannot_be_built_gives_no_line_about_comparing():
+def test_an_original_that_cannot_be_built_is_said_and_nothing_is_guessed():
     def broken():
         raise ValueError("no table")
 
     _, said = render(numbers(["a", "b"], [1.0, 2.0]), DOTS, original=broken)
-    assert not any("colour scale" in line for line in said), said
+    assert any(line.endswith("could not be read, so the two cannot be compared: the same colour can stand for another number.") for line in said)
 
 
 # A density of two variables needs more rows than the audited table has here: plotnine refuses the figure.
@@ -303,6 +303,39 @@ def test_a_figure_that_is_refused_is_in_the_log(caplog):
     plot = VizFactory().render(pl.DataFrame({"g": ["z"], "n": [1.0], "m": [2.0]}), {"plots": {"p": REFUSED}}, "p", colours_of=FULL.with_columns(m=pl.col("n")))
     assert "a figure cannot be built" in caplog.text and any(record.exc_info for record in caplog.records)
     assert not any("original" in warning.problem for warning in plot_warnings(plot))
+
+
+def _unreadable():
+    raise OSError("the table cannot be read")
+
+
+@pytest.mark.parametrize("audited, spec, words", [
+    (table(["b", "c"]), bars(), "could not be read, so colours are given anew"),
+    (numbers(["a", "b"], [1.0, 2.0]), DOTS, "could not be read, so the two cannot be compared"),
+], ids=["categories", "numbers"])
+def test_an_original_table_that_cannot_be_read_is_said(audited, spec, words):
+    _, said = render(audited, spec, original=_unreadable)
+    assert any(words in line for line in said), said
+
+
+def _failing_build(monkeypatch, rows, error, times):
+    """The build of a figure of `rows` rows raises `error` the first `times` times."""
+    real, left = CheckedPlot._build, [times]
+
+    def build(self):
+        if len(self.data) == rows and left[0]:
+            left[0] -= 1
+            raise error
+        return real(self)
+    monkeypatch.setattr(CheckedPlot, "_build", build)
+
+
+@pytest.mark.parametrize("error, times", [(OSError("the audited table cannot be read"), 2), (ValueError("only once"), 1)], ids=["a failed read", "only the first time"])
+def test_an_audited_figure_that_is_not_known_to_be_refused_keeps_its_line(monkeypatch, error, times):
+    _failing_build(monkeypatch, 2, error, times)
+    plot = VizFactory().render(table(["b", "z"]), {"plots": {"p": bars()}}, "p", colours_of=table(["a", "b", "c"]))
+    said = [warning.problem for warning in plot_warnings(plot)]
+    assert any("Not in the original figure" in line for line in said), said
 
 
 def test_an_audited_figure_with_no_row_says_nothing_about_colours():
