@@ -16,7 +16,7 @@ from shiny import ui
 
 from app.modules import audit_log_use as U
 from app.modules import session_register as sr
-from app.modules.changed_elsewhere import DELETED_WORDS, NOT_EXPORTED_WORDS, refusal_words, refuse_if_changed
+from app.modules.changed_elsewhere import DELETED_WORDS, refusal_words, refuse_if_changed
 from app.modules.id_check_run import IdCheckRun, id_log_folder, write_id_log
 from app.modules.id_warning import mark_read
 from app.modules.session_manager import SessionManager
@@ -90,12 +90,11 @@ def test_a_page_that_holds_a_deleted_session_is_told_before_it_writes(tmp_path, 
     manager, sid = _session(tmp_path)
     assert not refuse_if_changed(manager, sid)
     manager.delete_session(sid)
-    for writing in (True, False):
-        assert refuse_if_changed(manager, sid, writing=writing)
-        assert "was deleted" in shown[-1]
-        assert "session_load_newest" not in shown[-1], "there is no newer state of a deleted session to load"
+    assert refuse_if_changed(manager, sid)
+    assert "was deleted" in shown[-1]
+    assert "session_load_newest" not in shown[-1], "there is no newer state of a deleted session to load"
+    assert not refuse_if_changed(manager, sid, writing=False), "an export is not a write of the session: its own handler says what it makes (D-1321)"
     assert refusal_words(manager, sid, "other") == DELETED_WORDS
-    assert "no export was made" in refusal_words(manager, sid, NOT_EXPORTED_WORDS)
 
 
 def test_a_sessions_folder_that_cannot_be_looked_into_is_not_called_deleted(tmp_path, monkeypatch):

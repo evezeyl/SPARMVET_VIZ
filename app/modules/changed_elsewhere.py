@@ -32,8 +32,6 @@ REPLACED_NOT_EXPORTED_WORDS = ("You replaced this session with an import, and th
                                "load the newest state first.")
 DELETED_WORDS = ("This session was deleted (in this tab or another, or in another copy of the app), so nothing was saved or written for it, and it was not made again. "
                  "Choose or start another session.")
-DELETED_NOT_EXPORTED_WORDS = ("This session was deleted (in this tab or another, or in another copy of the app), so no export was made and nothing was written for it. "
-                              "Choose or start another session.")
 NO_LOCK_WORDS = ("This drive gives no file lock: the steps were saved, after a check that nobody else had written. Two copies of the app that save at the same moment can still "
                  "overwrite one another, so use one at a time.")
 LOAD_ID = "session_load_newest"
@@ -59,17 +57,17 @@ def refusal_words(session_manager, session_id: str, words: str) -> str:
     """The sentence about a session that is not what this page holds: its deletion, else the user's own import when that is what changed it, else `words`. The dialog and the file of a
     refused export both ask here."""
     if session_manager.deleted(session_id):
-        return DELETED_NOT_EXPORTED_WORDS if words == NOT_EXPORTED_WORDS else DELETED_WORDS
+        return DELETED_WORDS
     if session_manager.replaced_by_own_import(session_id):
         return REPLACED_NOT_EXPORTED_WORDS if words == NOT_EXPORTED_WORDS else REPLACED_WORDS
     return words
 
 
 def refuse_if_changed(session_manager, session_id: str, words: str = CHANGED_WORDS, *, writing: bool = True) -> bool:
-    """True when the caller must write nothing: the session was deleted, or changed somewhere else, or (only for a writer) it holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
+    """True when the caller must write nothing: the session was changed somewhere else, or (only for a writer) it was deleted or holds saved steps or pinned seeds this page never loaded. The question is put on the page."""
     if session_manager is None or not session_id:
         return False
-    if session_manager.deleted(session_id):
+    if writing and session_manager.deleted(session_id):      # an export writes nothing of the session: the session zip says it is gone, the bundle builds its own (D-1321)
         ui.modal_show(dialogs.modal(ui.p(refusal_words(session_manager, session_id, words), class_="spv-changed-elsewhere"), title="Session deleted",
                                     footer=ui.modal_button("Close"), easy_close=False))
         return True

@@ -890,6 +890,8 @@ def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_table
             raise KeyError("register")
         monkeypatch.setattr(manager, "read_register", broken)
     first, yielded = export(world, monkeypatch, nodes, manager, sid)
+    if how.startswith("deleted"):
+        assert not [p for p in (tmp_path / "first").rglob("*") if stored in p.name], "the export makes no file of the deleted session again (D-0982)"
 
     run = yaml.safe_load(first["effective_run.yaml"])
     assert "recipe_sha256" not in run["session"] and "main_data_hash" not in run["session"], run["session"]      # nothing is claimed of a session that was not read
