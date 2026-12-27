@@ -5,6 +5,7 @@ What the design expects (each point is a test below; stated before the run, D-05
   folder (D-1596, which replaces D-1225 in part: the project folder, the folders of the deployment's `locations`, the folder of the pipeline data file; the tests below hand
   the allowed folders in as the app does); the shipped data stays in `testing/data`;
 - every shipped example-data file is read from the recipe's folder without a problem, and every file it lists is there;
+- every shipped template lists a file for every table its recipe declares, and HOME's lookup finds that file;
 - a recipe folder that moves together with its data (a copy of the project tree somewhere else) still finds its data through its `../` paths; moved alone it names the
   missing file and waits (D-0764);
 - a path that ends in an allowed folder is used (`..`, absolute, `~`, a link); one that ends outside is refused for its table only, with one plain line that names it (D-1596; the
@@ -22,8 +23,11 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_example_data_recip
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -31,10 +35,13 @@ import yaml
 
 from app.modules import example_data_use as edu
 from app.modules.orchestrator import DataOrchestrator
+from utils.config_loader import ConfigManager
 from utils.example_data import example_data_file_of, read_example_data
 
 ROOT = Path(__file__).resolve().parents[2]
 SEARCHED = ("testing", "app", "libs", "assets", "config")
+# the folders of the shipped templates: each recipe in them comes with its example data
+TEMPLATE_FOLDERS = ("testing/recipes", "testing/recipes/retest", "app/tests/equality/recipes", "app/tests/fixtures")
 
 
 def _example_data_files() -> list[Path]:
@@ -55,6 +62,28 @@ def test_every_shipped_example_data_file_lists_files_that_are_there(monkeypatch)
         assert read.entries, file
         for table, entry in read.entries.items():
             assert entry.usable and Path(entry.path).is_file(), (file, table, entry.problem)
+
+
+def _shipped_templates() -> list[Path]:
+    """The recipes git tracks in the template folders (a private, git-excluded recipe is never read)."""
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", *[f"{folder}/*.yaml" for folder in TEMPLATE_FOLDERS]], capture_output=True, text=True, check=True).stdout
+    return [ROOT / name for name in out.split() if Path(name).parent.as_posix() in TEMPLATE_FOLDERS and not name.endswith(".data.yaml")]
+
+
+def test_home_finds_a_file_for_every_table_each_shipped_template_declares(monkeypatch):
+    monkeypatch.chdir(ROOT)      # the project folder is the folder the app runs from
+    templates = _shipped_templates()
+    assert templates, "no shipped template was found"
+    for recipe in templates:
+        with contextlib.redirect_stdout(io.StringIO()):
+            raw = ConfigManager(str(recipe)).raw_config
+        declared = {*(raw.get("data_schemas") or {}), *(raw.get("additional_datasets_schemas") or {}), *(["metadata_schema"] if raw.get("metadata_schema") else [])}
+        listing = read_example_data(example_data_file_of(recipe), recipe.stem, None)
+        assert declared and set(listing.entries) == declared, (recipe.name, "listed", sorted(listing.entries), "declared", sorted(declared))
+        view = DataOrchestrator(recipe.parent)
+        for table in declared:
+            found = view.locate_dataset_file(recipe.stem, table, {})
+            assert found is not None and os.path.realpath(found) == os.path.realpath(listing.entries[table].path), (recipe.name, table, found)
 
 
 def _world(base: Path, with_pyproject: bool = True) -> Path:

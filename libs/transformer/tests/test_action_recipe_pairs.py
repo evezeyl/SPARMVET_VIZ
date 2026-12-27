@@ -8,6 +8,7 @@ unseen the way the old pairs did (65 recipes in the old format, with four runner
 What each test proves:
   - the pair exists for every registered action, and nothing stale is left (a pair of an action that is gone);
   - the recipe is format 1 and its id is the action name;
+  - the pair lists its own data files (another file with other content can give the same result for an action that reads no column);
   - the pair runs, and the recipe really uses the action it is named after;
   - the action acts: the result differs from what ingestion gave (a pair that passes through unchanged proves nothing);
   - for a pair without a setup step the ingested file equals the frame of the equality test and the result equals the
@@ -36,7 +37,7 @@ from transformer.data_assembler import DataAssembler
 from transformer.data_wrangler import DataWrangler
 
 import test_polars_actions_equal_polars as eq
-from pair_data import pair_tables
+from pair_data import pair_files, pair_tables
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
@@ -103,6 +104,18 @@ def test_no_pair_is_left_for_an_action_that_does_not_exist():
 def test_the_recipe_is_format_1_and_its_id_is_the_action(action):
     recipe = _recipe(action)
     assert recipe["spec_version"] == 1 and recipe["id"] == action
+
+
+def test_every_pair_lists_its_own_data_files():
+    looked_at = []
+    for action in PAIRED:
+        expected = {action: DATA / f"{action}_test.tsv"}
+        if action in JOINS:
+            expected[f"{action}_right"] = DATA / f"{action}_test_right.tsv"
+        listed = {table: Path(path).resolve() for table, path in pair_files(action, _recipe(action)).items()}
+        assert listed == expected, f"the example-data file of the pair {action} lists another file or another table"
+        looked_at.append(action)
+    assert looked_at and len(looked_at) == len(list(DATA.glob("*_data_analysis_recipe.data.yaml"))), "every example-data file of a pair is looked at"
 
 
 # -- the pair runs ----------------------------------------------------------------------------

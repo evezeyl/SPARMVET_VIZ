@@ -182,15 +182,7 @@ def test_the_recipes_left_out_are_exactly_these():
 def test_the_counts_of_the_named_places():
     from utils.recipe_tiers import named_place_index
 
-    def count(folder, names):
-        t2 = t3 = 0
-        for name in names:
-            raw = yaml.safe_load((ROOT / folder / f"{name}.yaml").read_text(encoding="utf-8"))
-            for tier, _, _ in named_place_index(raw).values():
-                t2 += tier == "tier2"
-                t3 += tier == "tier3"
-        return t2, t3
-    # all named places (D-1450, D-1469; design 11.1): shipped recipes 16 and 11 (the includes are read by the loader, so the files are loaded below)
+    # all named places (D-1450, D-1469; design 11.1); the includes are read by the loader, so the files are loaded below
     total = [0, 0]
     for rid in ("1_test_data_ST22_dummy", "cgmlst_hamming", "figshare_integration", "3_test_no_joins", "stress_test_master"):
         raw = ConfigManager(str(ROOT / "testing" / "recipes" / f"{rid}.yaml")).raw_config

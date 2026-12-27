@@ -1,12 +1,15 @@
-"""Every row of the table a plot reads reaches the drawing: the factory drops none on the way, for every plot of the shipped pipeline recipes.
+"""Every row of the table a plot reads is handed to the plotting library: the factory drops none on the way, for every plot of the shipped pipeline recipes.
 
 Only the stored category counts saw such a loss, and only for the columns they hold. A row that a recipe wants left out is left out by a step of the recipe,
 which is part of the table; nothing after the table may remove one.
+
+Not seen here: a row that the plotting library leaves out while it draws, for example a value outside written axis limits or a missing value.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_no_row_is_lost_before_drawing.py -q
 """
 import contextlib
 import io
+import subprocess
 from pathlib import Path
 
 import matplotlib
@@ -14,6 +17,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import pytest
+import yaml
 
 from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
@@ -24,9 +28,22 @@ from viz_factory.viz_factory import VizFactory
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINES = ROOT / "testing" / "recipes"
-# The shipped recipes that are meant to draw; the two retest recipes that are broken on purpose are not here (EXPECTED_REFUSALS.yml).
-RECIPES = ["1_test_data_ST22_dummy", "3_test_no_joins", "cgmlst_hamming", "figshare_integration", "stress_test_master",
-           "retest/retest_tier2", "retest/retest_top_n_other"]
+
+
+def _recipes() -> list[str]:
+    """The recipes git tracks in the pipeline folder and its retest folder that are meant to draw: those listed in EXPECTED_REFUSALS.yml are broken on purpose."""
+    folders = ("testing/recipes", "testing/recipes/retest")
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", *[f"{folder}/*.yaml" for folder in folders]], capture_output=True, text=True, check=True).stdout
+    refused = {r["recipe"] for r in yaml.safe_load((PIPELINES / "retest" / "EXPECTED_REFUSALS.yml").read_text(encoding="utf-8"))["refusals"]}
+    return [Path(n).relative_to("testing/recipes").with_suffix("").as_posix() for n in out.split()
+            if Path(n).parent.as_posix() in folders and not n.endswith(".data.yaml") and Path(n).stem not in refused]
+
+
+RECIPES = _recipes()
+
+
+def test_recipes_were_found():
+    assert RECIPES, "no recipe to check"
 
 
 @pytest.mark.parametrize("name", RECIPES)
