@@ -167,6 +167,39 @@ def test_start_a_new_session_from_the_list_over_other_data_keeps_no_note(page: P
             shutil.rmtree(p)
 
 
+def test_the_list_is_there_for_the_choice_after_a_new_session_was_started_earlier(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    """"Start a new session" was used for this template; data that two sessions hold are loaded afterwards: "Choose a session" comes WITH the list it speaks of."""
+    from app.modules.session_manager import SessionManager
+    from app.src.bootloader import bootloader
+    from app.tests.real_data_identity import real_files, seed_register
+    sm = SessionManager(bootloader.get_location("user_data"))
+    files = real_files(OPEN_RECIPE)
+    source = Path(files["FastP"]["path"])
+    other = tmp_path / source.name
+    other.write_text("".join(source.read_text().splitlines(True)[:-1]))
+    changed = {**files, "FastP": {"path": str(other), "sha256": hashlib.sha256(other.read_bytes()).hexdigest()}}
+    for label in ("other_one", "other_two"):
+        seed_register(sm, OPEN_RECIPE, changed, label=label, kept=changed)
+    try:
+        _open_list(page, shiny_app.url)
+        page.locator("#session_list_new").click()
+        page.wait_for_selector("#home_groups_nav .nav-link", timeout=600_000)
+        _wait_shiny(page, 600_000)
+        page.locator("#nav_accordion").get_by_text("Data Import").first.click()
+        page.set_input_files("#data_import_multi_upload", [str(other)])
+        page.wait_for_selector("#data_import_assign_0", timeout=60_000)
+        page.select_option("#data_import_assign_0", "FastP")
+        _wait_shiny(page)
+        page.locator("#data_import_apply").click()
+        page.locator("#data_import_confirm_new_session").click(timeout=90_000)
+        expect(page.locator("#home_choose_session")).to_be_visible(timeout=600_000)
+        _wait_shiny(page, 600_000)
+        expect(page.locator(".spv-session-list-row").filter(has_text=MARKED)).to_have_count(2, timeout=60_000)
+    finally:
+        for p in list(sm.root.glob("s_*")):
+            shutil.rmtree(p)
+
+
 def test_start_a_new_session_on_the_same_data_and_go_back_and_forth(page: Page, shiny_app: ShinyAppProc):
     from app.modules import session_register as sr
     from app.modules.session_manager import SessionManager

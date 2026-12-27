@@ -170,6 +170,9 @@ def row_lines(row: SessionRow) -> list[str]:
 # Eve has not confirmed these words (PROVISIONAL): what HOME says while it waits for the choice, and when a listed session is gone.
 CHOOSE_HEADING = "Choose a session"
 CHOOSE_TEXT = "Several stored sessions hold this data. Continue one in the list, or start a new one. The app does not choose between them."
+NO_LIST_HEADING = "Several sessions hold this data"      # where the deployment has no session management: there is no list, so nothing to choose here
+NO_LIST_TEXT = ("Several stored sessions hold this data. The app does not choose between them, and this app has no list of sessions to choose from. "
+                "Ask the person who runs this app.")
 GONE_WORDS = "That session is no longer there (it was deleted, perhaps in another window). The list was read again."
 
 
@@ -191,7 +194,10 @@ def pending(session_manager, orchestrator, recipe_id: str, enabled: bool = True)
     the template (or holds files that several sessions were made on, so that the app opens none: `several_hold_the_data`) and the user did not choose "start a new session"; it never shows with no sessions folder, in a pipeline deployment (its data is handed in, W6), or when the sessions
     are not enabled in this deployment (`enabled`). Reads the registers of the sessions of this template, writes nothing."""
     if (not enabled or not recipe_id or session_manager is None or not getattr(session_manager, "writable", False) or orchestrator is None
-            or orchestrator.new_session_chosen(recipe_id)
+            # "Start a new session", chosen earlier, hides the list only while that new session is being made or the view holds no data that several sessions hold: while HOME
+            # waits for the choice the list is always there
+            or (orchestrator.new_session_chosen(recipe_id) and (not orchestrator.session_files(recipe_id) or orchestrator.wants_new_session(recipe_id)
+                                                                 or not several_hold_the_data(session_manager, orchestrator, recipe_id)))
             or (orchestrator.session_files(recipe_id) and not several_hold_the_data(session_manager, orchestrator, recipe_id))
             or (getattr(orchestrator, "pipeline_data", None) is not None and not orchestrator.session_files(recipe_id))):
         return [], 0

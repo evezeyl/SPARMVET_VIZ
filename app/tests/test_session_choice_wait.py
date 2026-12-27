@@ -203,3 +203,26 @@ def test_one_way_to_say_who_changed_a_session():
     assert sr.by_words("AB") == " by AB"
     for nobody in (sr.WHO_NOT_RECORDED, "", None):
         assert sr.by_words(nobody) == " (who: not recorded)"
+
+
+def test_the_list_is_shown_while_it_waits_also_after_a_new_session_was_asked_for_earlier(waiting):
+    waiting.view.choose_new_session(DEMO)
+    assert sc.pending(waiting.manager, waiting.view, DEMO) == ([], 0), "the new session being made: no list"
+    waiting.view.new_session_complete(DEMO)      # made; later the view reads data that two sessions hold
+    with pytest.raises(rc.SeveralSessions):
+        waiting.view.recipe_file(DEMO)
+    rows, _ = sc.pending(waiting.manager, waiting.view, DEMO)
+    assert {row.session_id for row in rows} == {waiting.a, waiting.b}
+
+
+class _NoSessionPanel(_Booted):
+    def is_enabled(self, flag):
+        return flag != "session_management_enabled"
+
+
+def test_with_no_list_of_sessions_the_page_names_nothing_that_is_not_there(waiting):
+    status = view_data_status(_NoSessionPanel(), waiting.view, DEMO)
+    assert not status.usable and status.other[0] == sc.NO_LIST_TEXT == (
+        "Several stored sessions hold this data. The app does not choose between them, and this app has no list of sessions to choose from. Ask the person who runs this app.")
+    assert "Continue" not in status.other[0] and "start a new" not in status.other[0]
+    assert unusable_heading(status.other) == "Several sessions hold this data"

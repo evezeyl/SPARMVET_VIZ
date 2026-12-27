@@ -21,7 +21,7 @@ from types import SimpleNamespace
 from shiny import reactive, render, ui
 
 from app.shared.notices import make_notifier
-from app.modules.session_choice import CHOOSE_HEADING, CHOOSE_TEXT
+from app.modules.session_choice import CHOOSE_HEADING, CHOOSE_TEXT, NO_LIST_HEADING, NO_LIST_TEXT
 from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
 
 
@@ -29,6 +29,8 @@ def unusable_heading(other):
     """The heading HOME shows when the data of the open recipe is not usable; `other` is `DataStatus.other` (the problems that are not a file)."""
     if CHOOSE_TEXT in other:      # nothing is wrong: several sessions hold the data and the user chooses
         return CHOOSE_HEADING
+    if NO_LIST_TEXT in other:
+        return NO_LIST_HEADING
     if any(o.startswith(TEMPLATE_PROBLEM) for o in other):
         return "This data analysis recipe is not available: the template cannot be read"
     from app.modules.template_notice import CHANGED_WAITING
@@ -164,7 +166,7 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     try:
         path = orchestrator.run_path(recipe_id)
     except SeveralSessions as exc:
-        return DataStatus(other=tuple(line for line in (CHOOSE_TEXT, exc.identical) if line))      # D-1339: the identical ones are said where the user is asked to pick
+        return DataStatus(other=tuple(line for line in (CHOOSE_TEXT if bootloader.is_enabled("session_management_enabled") else NO_LIST_TEXT, exc.identical) if line))      # D-1339: the identical ones are said where the user is asked to pick
     except TemplateUnreadable as exc:      # no session copy exists yet and the template cannot be read: the template's fault (ADR-107, section 11a)
         return DataStatus(other=(f"{TEMPLATE_PROBLEM} {exc}",))
     except Exception as exc:      # noqa: BLE001 - `recipe_copy.CopyError`, `DuplicateSessions`: the reason is told in HOME's place of the theater
