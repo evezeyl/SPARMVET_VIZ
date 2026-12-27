@@ -37,7 +37,7 @@ from app.modules.t3_audit_engine import (
 )
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.recipe_copy import CopyError
-from utils.filter_values import UNIT_NS, FilterValueError, kind_of
+from utils.filter_values import HAS_VALUE, UNIT_NS, FilterValueError, kind_of
 from utils.missing_values import dialog_lines, na_choice_texts
 from utils.na_choice import default_na, na_of
 
@@ -551,6 +551,8 @@ def define_filter_audit_server(input, output, session, *,
             widget = value_box_kind(dtype, col in disc, safe_input(input, "fb_op", None))
         if widget is None:
             return ui.div()  # the operator slot says why (filter_op_ui)
+        if widget == "none":
+            return ui.div()  # `has a value` takes no value; what it removes is said under the tick's place (filter_na_text_ui)
         def _kept_value(id_: str):
             """What the user left in the box `id_`, read isolated, only after a return from another user space (D-1251); None otherwise."""
             if not returned:
@@ -690,7 +692,8 @@ def define_filter_audit_server(input, output, session, *,
         _form_reset.get()
         _lf, types, _disc = _dialog_table_now()
         dtype = types.get(_selected_column(types))
-        if kind_of(dtype) != "int":
+        # `has a value` has no box: what was typed for another operator stays in the page's state and is not read
+        if kind_of(dtype) != "int" or safe_input(input, "fb_op", None) == HAS_VALUE:
             return ui.div(id="fb_whole_number_line")
         for box in ("fb_value", "fb_value_lo", "fb_value_hi"):
             raw = safe_input(input, box, None)
@@ -799,6 +802,8 @@ def define_filter_audit_server(input, output, session, *,
         condition = (_na_condition.get(), _na_new.get(), _form_reset.get())
         visits = home_visits() if home_visits is not None else 0
         op = safe_input(input, "fb_op", "eq") if condition[0] is None else condition[0][2]
+        if op == HAS_VALUE:
+            return ui.div()      # nothing to choose: the rows with no value are what the operator removes
         label, help_ = na_choice_texts(OP_WORDS.get(op, (op, op))[1])
         ticked = default_na(op) == "keep"
         # HOME-RETURN-STATE: on a return from another user space the tick is drawn again as the user left it, for the same condition only
@@ -818,7 +823,7 @@ def define_filter_audit_server(input, output, session, *,
         """How many rows have no value in the chosen column, and what the tick does to them (counts from the table it acts on)."""
         col = safe_input(input, "fb_col", None)
         op = safe_input(input, "fb_op", "eq")
-        na = "keep" if safe_input(input, "fb_na", default_na(op) == "keep") else "remove"
+        na = "keep" if op != HAS_VALUE and safe_input(input, "fb_na", default_na(op) == "keep") else "remove"
         if not col:
             return ui.div()
         frame = _active_frame()
@@ -920,7 +925,7 @@ def define_filter_audit_server(input, output, session, *,
         box_kind = value_box_kind(dtype, discrete_axis, op)
         # A change of column or operator followed at once by "+ Add": the values the server holds are those of the box before. An absent end of `between` is told by its own line.
         ends = ("fb_value_lo", "fb_value_hi", "fb_h_lo", "fb_h_hi")
-        if box_kind is not None and safe_input(input, "fb_box_for", None) != _box_token(col, box_kind) and (
+        if box_kind not in (None, "none") and safe_input(input, "fb_box_for", None) != _box_token(col, box_kind) and (
                 op != "between" or any(safe_input(input, k, None) not in (None, "") for k in ends)):
             _notify(BOX_NOT_DRAWN, type="warning", duration=8)
             return
@@ -940,7 +945,7 @@ def define_filter_audit_server(input, output, session, *,
             return value   # true/false
 
         try:
-            if widget != "list" and kind in ("bool", "date", "datetime", "time", "duration"):
+            if widget not in ("list", "none") and kind in ("bool", "date", "datetime", "time", "duration"):
                 ranged = widget.endswith("_range")
                 low = high = None
                 if ranged:

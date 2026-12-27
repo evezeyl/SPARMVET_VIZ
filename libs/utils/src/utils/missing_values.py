@@ -26,6 +26,7 @@ import logging
 
 import polars as pl
 
+from utils.filter_values import HAS_VALUE
 from utils.na_choice import NA_CHOICES
 
 _log = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ _log = logging.getLogger(__name__)
 _WARNING_WORDS = {"ne": "not equal", "not_in": "none of"}
 
 COUNTS_FAILED = "The counts could not be computed."
+EMPTY_TEXT_STAYS = "An empty text, or a text of only spaces, is a value: those rows stay."   # PROVISIONAL words
 
 
 def keep_missing(condition: pl.Expr, column: str, na: str) -> pl.Expr:
@@ -92,7 +94,7 @@ def missing_sentences(column: str, op: str, na: str, counts: MissingCounts) -> M
     """
     if na not in NA_CHOICES:
         raise ValueError(f"na must be one of {NA_CHOICES}, not {na!r}")
-    fate = "kept" if na == "keep" else "removed"
+    fate = "kept" if na == "keep" and op != HAS_VALUE else "removed"
     n, k = counts.null_rows, counts.nan_rows
     missing = None
     warning = None
@@ -114,7 +116,9 @@ def dialog_missing_lines(column: str, op: str, na: str, counts: MissingCounts) -
     """
     s = missing_sentences(column, op, na, counts)
     lines = [s.missing or f"No row has a missing value in {column}."]
-    if s.nan:
+    if s.nan and op == HAS_VALUE:
+        lines.append(f"{s.nan}: {'it is' if counts.nan_rows == 1 else 'they are'} removed too.")
+    elif s.nan:
         lines.append(f"{s.nan}: this choice does not change " + ("it." if counts.nan_rows == 1 else "them."))
     if s.warning:
         lines.append(s.warning)
@@ -201,6 +205,8 @@ def dialog_lines(frame: Union[pl.DataFrame, pl.LazyFrame, None], column: str, op
         _log.exception("filter dialog: the counts of column %r could not be computed", column)
         return DialogText([COUNTS_FAILED], None)
     lines = dialog_missing_lines(column, op, na, counts)
+    if op == HAS_VALUE and frame.lazy().collect_schema()[column].base_type() in (pl.String, pl.Categorical, pl.Enum):
+        lines.append(EMPTY_TEXT_STAYS)
     if missing_words is not None or words_unknown:
         try:
             empty = empty_text_sentence(column, count_empty_text(frame, column), None if words_unknown else missing_words)

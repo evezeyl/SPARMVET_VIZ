@@ -100,7 +100,7 @@ def test_float_and_whole_number_columns_keep_the_number_box(dtype):
 
 
 def test_a_decimal_column_keeps_its_operators_and_the_list_for_in_and_for_a_discrete_axis():
-    assert ops_for_column(S, False) == ["eq", "ne", "gt", "ge", "lt", "le", "between"]
+    assert ops_for_column(S, False) == ["eq", "ne", "gt", "ge", "lt", "le", "between", "has_value"]
     assert value_widget_for(S, False, "in") == value_widget_for(S, True, "eq") == "list"
     assert value_widget_for(S, True, "gt") == "decimal"
 

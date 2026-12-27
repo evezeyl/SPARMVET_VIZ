@@ -33,6 +33,7 @@ import copy
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from utils import action_names
 from utils.audit_place_id import is_audit_place_id
 
 # The sections that hold schemas. They share one id space with the joins (S02, X1).
@@ -52,6 +53,17 @@ OLD_AUDIT_REASON = "audit_comment"
 TWO_LIST_REMOVED = (f"{OLD_AUDIT_LIST} and {OLD_AUDIT_REASON} are not used any more: an audit step is a plain step in the steps of its tier, with "
                     "id: audit_<8 hex>_<k> and its reason in comment; the app writes it, and the audit steps of a session have this form. "
                     f"To fix a recipe that still has the old keys: move each step of {OLD_AUDIT_LIST} to the end of steps, write its {OLD_AUDIT_REASON} as comment and keep its id.")
+
+
+def audit_subset_problem(step: dict) -> Optional[str]:
+    """Why an audit step that drops the rows with no value is not acceptable, else None: it names exactly one column (without
+    `subset` it would drop a row empty anywhere, which no audit step of the app does). Other actions: None."""
+    if step.get("action") not in (action_names.DROP_NULLS, action_names.DROP_NANS):
+        return None
+    subset = step.get("subset")
+    if isinstance(subset, list) and len(subset) == 1 and isinstance(subset[0], str) and subset[0]:
+        return None
+    return f"an audit step '{step.get('action')}' names one column: subset: [<column>]"
 
 
 def is_audit_step(step: Any) -> bool:

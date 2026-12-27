@@ -4,6 +4,7 @@ Why: an old launch variable or an old key must not work silently (ADR-077, ADR-0
 must not be ignored silently either: the operator gets a message that names the new one.
 Pure module: no Shiny, no I/O. Used by the bootloader at startup and by the validators.
 """
+from utils.filter_values import HAS_VALUE
 from app.modules.button_words import ADD_LABEL, TRY_LABEL
 from app.modules.deployment_error import DeploymentError
 
@@ -305,7 +306,8 @@ def audit_step_defect(step, type_key: str = "node_type", flat: bool = False, pla
     if place_required and not str(step.get("place") or "").partition(":")[2]:
         return "it does not say where it is written (write T1:<table>, T2:<named T2>, T3:<named T3> or PS:<steps for this plot>), so it cannot be applied"
     params = step if flat else (step.get("params") or {})
-    missing = [k for k in _STEP_NEEDS.get(kind, ()) if params.get(k) is None or params.get(k) == ""]
+    needs = [k for k in _STEP_NEEDS.get(kind, ()) if not (k == "value" and params.get("op") == HAS_VALUE)]      # `has a value` takes no value
+    missing = [k for k in needs if params.get(k) is None or params.get(k) == ""]
     if missing:
         return f"a {kind} step needs {' and '.join(_NEEDS_WORDS[k] for k in missing)} and it has none, so it cannot be applied"
     return None

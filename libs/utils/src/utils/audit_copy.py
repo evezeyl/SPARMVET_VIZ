@@ -216,7 +216,10 @@ def _refuse_if_not_allowed(step: Any, recipe: dict, place: str, plans: Optional[
     if not isinstance(step, dict) or not isinstance(step.get("action"), str):
         raise AuditCopyError("A step is a mapping with an action (for example {action: modif_filter, column: ..., op: ..., value: ..., na: ...}).")
     if step["action"] not in AUDIT_ACTIONS:
-        raise AuditCopyError(f"An audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
+        raise AuditCopyError(f"An audit step is a filter, a column drop, a removal of rows with no value or a removal by key: {', '.join(AUDIT_ACTIONS)}. '{step['action']}' is not one of them.")
+    problem = recipe_tiers.audit_subset_problem(step)
+    if problem:
+        raise AuditCopyError(f"The audit step is refused: {problem}.")
     problem = _key_drop(step, recipe, place, plans=plans)
     if problem:
         raise AuditCopyError(problem, recipe_fault_place=getattr(problem, "fault_place", None))
@@ -520,6 +523,8 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
                 errors.append(f"The audit {where} has no reason: comment is a text that is not empty.")
             if step.get("action") not in AUDIT_ACTIONS:
                 errors.append(f"The audit {where} is '{step.get('action')}'; an audit step is one of {', '.join(AUDIT_ACTIONS)}.")
+            if recipe_tiers.audit_subset_problem(step):
+                errors.append(f"The audit {where} is refused: {recipe_tiers.audit_subset_problem(step)}.")
             if step.get("action") == action_names.DROP:
                 gate = gate or key_drop.DropGate(audit_recipe, plans)
             problem = _key_drop(step, audit_recipe, place, gate)      # the same rule at every place and for every door (D-0782 b)

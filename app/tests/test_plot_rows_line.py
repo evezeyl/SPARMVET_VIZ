@@ -1,6 +1,6 @@
 """The line under a figure (`app/shared/plot_rows_line.py`, PLOT-ROWS-NOT-DRAWN S2): the numbers, the causes and the words.
 
-The split into "added to complete the ids" and "empty in the data" is tried with hand-made origins on a plot whose
+The split into "the table has no line for them" and "empty in the data" is tried with hand-made origins on a plot whose
 marker column says which rows were added, and the origins themselves on the demo recipe with the engine's plan.
 """
 from pathlib import Path
@@ -56,9 +56,17 @@ def test_the_empty_values_are_split_and_the_parts_add_up():
         return {"y": Origin("table", "B", "B_added")}
 
     assert _texts(_plot(data, XY, [_layer("point")]), origins_of) == [
-        "3 of 5 rows are not drawn: they have no value in the column y. 1 is a row added to complete the ids (table B has none for it). "
+        "3 of 5 rows are not drawn: they have no value in the column y. 1 of them: table B has no line for it (a line was added there to complete the ids). "
         "1 is empty in the data. 1 has no value because a step of the recipe gives none."]
     assert asked == [("y",)]
+
+
+def test_measured_rows_of_a_joined_table_are_not_said_to_be_added():
+    """T has 3 measured rows for s1 (2) and s3; the metadata has no line for them (lines added there by the completion, so `age` is empty)."""
+    data = {"sample_id": ["s1", "s1", "s3", "s2"], "score": [1.0, 2.0, 3.0, 4.0], "age": [None, None, None, 30.0], "metadata_schema_not_in_original_data": [True, True, True, False]}
+    origins = lambda columns: {"age": Origin("table", "metadata_schema", "metadata_schema_not_in_original_data")}
+    assert _texts(_plot(data, {"x": "score", "y": "age"}, [_layer("point")]), origins) == [
+        "3 of 4 rows are not drawn: they have no value in the column age. 3 of them: table metadata_schema has no line for them (a line was added there to complete the ids)."]
 
 
 @pytest.mark.parametrize("origin, detail", [

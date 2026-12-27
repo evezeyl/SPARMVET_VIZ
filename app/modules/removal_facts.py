@@ -14,7 +14,7 @@ shows cannot be told exactly, and it says so: never "no longer counted" for an i
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
-# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:trial_lines, function:figure_records, function:heading_warning, class:Line
+# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:added_lines_removed, function:trial_lines, function:figure_records, function:heading_warning, class:Line
 # consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (the action names), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
 # consumed_by: app/modules/steps_effect.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
 # doc: .claude/design/spaces/HOME.md section 12
@@ -23,14 +23,14 @@ Pure: no Shiny, no file. The tables are handed in by the caller.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Collection, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Collection, List, Mapping, Optional, Sequence, Tuple
 
 import polars as pl
 
 from app.modules.audit_readers import AGGREGATING_ACTIONS
 from utils import action_names as A
 from utils.entity_words import EntityWords
-from utils.filter_values import FilterValueError, filter_condition
+from utils.filter_values import HAS_VALUE, FilterValueError, filter_condition
 from utils.missing_values import keep_missing, na_choice_texts
 from utils.na_choice import na_of
 from utils.recipe_graph import RecipeGraph
@@ -169,7 +169,7 @@ def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
         kept = [keep_missing(filter_condition(c["column"], c.get("op", "eq"), c.get("value"), schema.get(c["column"]), c.get("closed", "both")), c["column"], na_of(c)) for c in conditions]
         for index, condition in enumerate(conditions):
             column = condition["column"]
-            if na_of(condition) != "remove" or column not in schema.names():
+            if condition.get("op") == HAS_VALUE or na_of(condition) != "remove" or column not in schema.names():      # `has a value` has no box to tick
                 continue
             only = pl.col(column).is_null()
             for other, keeps in enumerate(kept):
@@ -180,6 +180,23 @@ def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
     except (pl.exceptions.PolarsError, FilterValueError, KeyError, ValueError):
         return {}
     return counts
+
+
+def added_lines_removed(before: Any, after: Any, markers: Mapping[str, str]) -> Tuple[Tuple[str, int], ...]:
+    """For each table with a completion marker: how many of the rows of `before` that are gone in `after` carry it (the table has no line for them; a line was added to complete
+    the ids). `markers`: {table: its marker column}. (table, number) in the order of `markers`, only numbers above 0. A table whose marker column is not held before and after is not told."""
+    def held(table: Any) -> set:
+        return {name for name, dtype in table.lazy().collect_schema().items() if dtype == pl.Boolean}
+
+    def marked(table: Any, columns: List[str]) -> tuple:
+        return table.lazy().select([pl.col(c).fill_null(False).sum().alias(c) for c in columns]).collect().row(0)
+
+    both = held(before) & held(after)
+    told = [(table, column) for table, column in markers.items() if column in both]
+    if not told:
+        return ()
+    columns = [column for _table, column in told]
+    return tuple((table, first - last) for (table, _column), first, last in zip(told, marked(before, columns), marked(after, columns)) if first > last)
 
 
 @dataclass(frozen=True)

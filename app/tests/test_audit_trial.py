@@ -24,12 +24,15 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 
+import polars as pl
 import pytest
 import yaml
 
+from app.modules.audit_try import panel_model
 from app.modules.audit_place_view import AUDIT, Readers, table_for, viewed
 from app.modules.audit_places import audit_copy_for, place_step_records
 from app.modules import audit_trial as audit_trial_module
+from app.modules import removal_facts
 from app.modules import steps_effect as steps_effect_module
 from app.modules.audit_run import compare_tables, same_table
 from app.modules.audit_trial import PlaceTrial, TrialRefused, with_applied_at
@@ -170,6 +173,117 @@ def test_the_trial_says_the_rows_before_and_after_at_each_place_and_what_the_ste
     assert all(item.state in (TABLE_CHANGED, NO_ROW_CHANGED) for item in result.reaches)
     assert {n for n, i in reached.items() if i.kind == "plot" and i.state == TABLE_CHANGED} == set(f"P:{p}" for p in trial._stored.run.affected_plots)
     assert not any(item.node.startswith("T2:") and not world.graph.node(item.node).steps for item in result.reaches)    # a tier 2 with no steps is its tier 1: one line
+
+
+def test_has_a_value_is_tried_and_applied_like_any_row_condition(world, tmp_path):
+    """D-1854: the condition with no value goes the one way of a step (trial, effect, the counts of the rows lost for want of a value, apply)."""
+    audit, trial = fresh(world, tmp_path)
+    found = None
+    for place in ("T1:ResFinder", "T1:MLST", "T1:PlasmidFinder", "T1:VirulenceFinder", "T1:metadata_schema"):
+        table = place.partition(":")[2]
+        if not world.graph.has_node(place):
+            continue
+        frame = world.orch.materialize_tier1(RECIPE_ID, table, tier1_path_for(world.anchors, RECIPE_ID, table)).collect()
+        empty = [c for c in frame.columns if 0 < frame[c].null_count() < frame.height and not c.endswith("_not_in_original_data")]
+        if empty:
+            found = place, frame, empty[0]
+            break
+    assert found, "the demo has no column with an empty cell at a tier 1"
+    place, frame, column = found
+    params = {"column": column, "op": "has_value", "value": None, "dtype": str(frame.schema[column]), "na": "remove"}
+    tried = [step(place, params=params)]
+
+    result = trial.try_step(RECIPE_ID, [], tried, world.plans)
+
+    assert result.error is None, result.error
+    effect = result.effects[0]
+    assert (effect.rows_before, effect.rows_removed) == (frame.height, frame[column].null_count())
+    assert result.no_value == (), "no advice about the box of the rows with no value: this condition has none"
+    stored = trial.apply_trial(RECIPE_ID, [], tried, "no value, not usable", world.plans)
+    after = audit.run_of(RECIPE_ID, stored, world.plans).audited_place_frames()[place]
+    assert after.height == frame.height - frame[column].null_count() and after[column].null_count() == 0
+
+
+@pytest.mark.parametrize("op, value", [("has_value", None), ("lt", 101.0)])
+def test_removed_lines_that_the_app_added_to_complete_the_ids_are_counted_and_told_before_confirm(world, tmp_path, op, value):
+    """An added line has no value in the columns of its table, so `has a value` and every condition that removes the rows with no value takes it too; the trial says how many of the removed lines these are."""
+    _audit, trial = fresh(world, tmp_path)
+    frame = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect()
+    added = int(frame["ResFinder_not_in_original_data"].sum())
+    assert added > 0 and frame.filter(pl.col("ResFinder_not_in_original_data"))["identity"].null_count() == added, "the demo has added lines, empty in this column"
+    params = {"column": "identity", "op": op, "value": value, "dtype": "Float64", "na": "remove"}
+
+    result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", params=params)], world.plans)
+
+    assert result.effects[0].added_removed == (("ResFinder", added),)
+    (line,) = panel_model(result, (), str).effects
+    assert line.endswith(f"{added} of them: table ResFinder has no line for them (a line was added there to complete the ids).")
+
+
+def test_no_line_about_added_lines_when_the_step_takes_none(world, tmp_path):
+    _audit, trial = fresh(world, tmp_path)
+    frame = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect()
+    accession = frame["accession"].drop_nulls()[0]
+
+    result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", column="accession", value=accession)], world.plans)
+
+    assert result.effects[0].rows_removed > 0 and result.effects[0].added_removed == ()
+    assert "to complete the ids" not in panel_model(result, (), str).effects[0]
+
+
+M_MARK, T_MARK = "metadata_schema_not_in_original_data", "T_not_in_original_data"
+MARKERS = {"metadata_schema": M_MARK, "T": T_MARK}
+
+
+def joined(**columns) -> pl.LazyFrame:
+    """Table T joined with the metadata: s1 has 2 measured rows and no metadata line, s3 has 1 and none, s2 has a line in both, s4 has no line in T."""
+    frame = {"sample_id": ["s1", "s1", "s3", "s2", "s4"], "score": [1, 2, 3, 4, None], "country": [None, None, None, "no", "se"],
+             M_MARK: [True, True, True, False, False], T_MARK: [False, False, False, False, True], **columns}
+    return pl.LazyFrame({name: values for name, values in frame.items() if values is not None})
+
+
+def said(before, after, markers=MARKERS) -> str:
+    """The words of the panel for the rows removed between `before` and `after`."""
+    rows_before, rows_after = before.collect().height, after.collect().height
+    effect = types.SimpleNamespace(place="T1:J", rows_removed=rows_before - rows_after, rows_before=rows_before, state=TABLE_CHANGED,
+                             added_removed=removal_facts.added_lines_removed(before, after, markers))
+    result = types.SimpleNamespace(kind="filter", effects=[effect], reaches=[], error=None, no_value=(), figures=())
+    (line,) = panel_model(result, (), str).effects
+    return line
+
+
+def test_a_measured_row_of_a_joined_table_is_said_to_lack_a_line_of_the_other_table_not_to_be_added():
+    """The metadata has no line for s1 and s3; T has 3 measured rows for them. "country has a value" removes those 3 rows."""
+    before = joined()
+    line = said(before, before.filter(pl.col("country").is_not_null()))
+    assert line.endswith(" 3 of them: table metadata_schema has no line for them (a line was added there to complete the ids).")
+    assert "are rows added" not in line and "are lines added" not in line and "table T " not in line
+
+
+def test_each_table_with_a_marker_has_its_own_sentence_and_a_dropped_marker_says_nothing():
+    before = joined()
+    line = said(before, before.filter(pl.col("sample_id") == "s2"))      # removes the 3 rows of s1, s3 and the one added row of T
+    assert line.endswith(" 3 of them: table metadata_schema has no line for them (a line was added there to complete the ids)."
+                         " 1 of them: table T has no line for it (a line was added there to complete the ids).")
+    dropped = joined(**{M_MARK: None})
+    line = said(dropped, dropped.filter(pl.col("sample_id") == "s2"))
+    assert line.endswith(" 1 of them: table T has no line for it (a line was added there to complete the ids).") and "metadata_schema" not in line
+
+
+def test_two_conditions_one_after_the_other_at_one_place_each_count_their_own_rows():
+    start = joined()
+    first = start.filter(pl.col("sample_id") != "s3")
+    second = first.filter(pl.col("sample_id") != "s1")
+    assert removal_facts.added_lines_removed(start, first, MARKERS) == (("metadata_schema", 1),)
+    assert removal_facts.added_lines_removed(first, second, MARKERS) == (("metadata_schema", 2),)
+    assert removal_facts.added_lines_removed(start, second, MARKERS) == (("metadata_schema", 3),)
+
+
+def test_a_table_alone_and_a_table_without_the_marker_column():
+    alone = pl.LazyFrame({"a": [1, None, None], "t_not_in_original_data": [False, True, None]})
+    assert removal_facts.added_lines_removed(alone, alone.drop_nulls("a"), {"t": "t_not_in_original_data", "u": "u_not_in_original_data"}) == (("t", 1),)
+    before = pl.LazyFrame({"a": [1, None]})
+    assert removal_facts.added_lines_removed(before, before.drop_nulls(), {"t": "t_not_in_original_data"}) == ()
 
 
 def test_a_step_that_removes_nothing_is_told_as_no_row_changed_and_still_applies(world, tmp_path):
