@@ -6,6 +6,8 @@
 
 The categories are invented. A bar stands for one category (x and fill are the same column), so the tick under a bar names it.
 """
+from types import SimpleNamespace
+
 import matplotlib
 import polars as pl
 import pytest
@@ -14,6 +16,7 @@ matplotlib.use("Agg")
 
 from matplotlib.collections import PathCollection
 from matplotlib.colors import to_hex, to_rgb
+from utils.errors import VisualizationError
 from viz_factory import kept_colours as kept
 from viz_factory import viz_factory as viz_factory_module
 from viz_factory.checked_plot import CheckedPlot, draw_checked, plot_warnings
@@ -333,6 +336,25 @@ def _failing_build(monkeypatch, rows, error, times):
 @pytest.mark.parametrize("error, times", [(OSError("the audited table cannot be read"), 2), (ValueError("only once"), 1)], ids=["a failed read", "only the first time"])
 def test_an_audited_figure_that_is_not_known_to_be_refused_keeps_its_line(monkeypatch, error, times):
     _failing_build(monkeypatch, 2, error, times)
+    plot = VizFactory().render(table(["b", "z"]), {"plots": {"p": bars()}}, "p", colours_of=table(["a", "b", "c"]))
+    said = [warning.problem for warning in plot_warnings(plot)]
+    assert any("Not in the original figure" in line for line in said), said
+
+
+def _refusal_caused_by_a_failed_read():
+    error = VisualizationError("the plot cannot be built")
+    error.__cause__ = OSError("the file cannot be read")
+    raise error
+
+
+def _value_error_of_our_own_code():
+    kept.number_ranges(SimpleNamespace(data=[]))      # raises ValueError inside viz_factory
+
+
+@pytest.mark.parametrize("fail", [_refusal_caused_by_a_failed_read, _value_error_of_our_own_code], ids=["a read behind a refusal", "our own ValueError"])
+def test_a_failure_that_is_no_refusal_of_the_plot_keeps_the_line(monkeypatch, fail):
+    real = CheckedPlot._build
+    monkeypatch.setattr(CheckedPlot, "_build", lambda self: fail() if len(self.data) == 2 else real(self))
     plot = VizFactory().render(table(["b", "z"]), {"plots": {"p": bars()}}, "p", colours_of=table(["a", "b", "c"]))
     said = [warning.problem for warning in plot_warnings(plot)]
     assert any("Not in the original figure" in line for line in said), said
