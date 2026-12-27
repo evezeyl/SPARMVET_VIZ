@@ -22,6 +22,7 @@ from app.tests.listed_data import copy_recipes
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_session_list_browser import DATA, OLD, OTHER, RECIPE, SMALL_NAMES, _choose, _registers, _upload
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
+from utils.recipe_guide import guide_name
 
 
 def _deployment(tmp: Path, user: Path, recipes: Path) -> Path:
@@ -84,9 +85,12 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
             shutil.rmtree(folder)
     for extra in recipes_without.glob(f"{RECIPE}.*"):
         extra.unlink()
+    (recipes_without / guide_name(RECIPE)).unlink()      # the guide too: the one the page shows below can only be the session's own
     assert not list(recipes_without.glob(f"{RECIPE}*"))
 
     bundle_file = _make_bundle(page, tmp, user_a, recipes)
+    guide_line = "deciding that two isolates belong to one outbreak"
+    assert guide_line in (recipes / guide_name(RECIPE)).read_text(encoding="utf-8")      # a line of the guide, not of the recipe page
 
     before = _tree(recipes_without)
     dep_c = tmp / "dep_c_listed.yaml"
@@ -119,6 +123,9 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         _wait_shiny(page, OPENING_WAIT_MS)
         page.wait_for_timeout(3000)
         assert page.evaluate("() => [...document.querySelectorAll('.shiny-plot-output img, .shiny-image-output img')].some(i => i.naturalWidth > 50)"), "no plot picture drawn"
+        # the guide is the one the session keeps: this deployment's folder holds none
+        page.locator("#btn_recipe_guide").click()
+        expect(page.locator("#recipe_guide_panel_ui")).to_contain_text(guide_line, timeout=60_000)
         # the choice of another recipe takes the session-only entry out
         _choose(page, OTHER)
         options = page.evaluate("() => [...document.querySelectorAll('#data_analysis_recipe_id option')].map(o => o.value)")
