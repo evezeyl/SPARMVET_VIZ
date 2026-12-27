@@ -37,6 +37,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 from app.modules.audit_places import step_key
 from app.modules.button_words import ADD_LABEL, DISCARD_LABEL, FILTER_ADD_LABEL, TRY_LABEL
 from utils.entity_words import EntityWords
+from utils.id_completion import added_line_words
 from app.modules.audit_readers import readers_notice
 from app.modules.audit_place_view import ORIGINAL, STATE_WORDS, TRIAL, condition_fits, step_place_refusal
 from app.modules.audit_shown import request_to_show, selection_problem
@@ -278,6 +279,13 @@ def _rows_words(removed: int, before: int) -> str:
     return f"removes {_count(removed, 'row', 'rows')} of {before}"
 
 
+def _added_words(number: int) -> str:
+    """The sentence about the removed lines that the app added to complete the ids (the app's own words for such a line); "" when there is none. PROVISIONAL words."""
+    if not number:
+        return ""
+    return f" {number} of them {'is a line' if number == 1 else 'are lines'} added to complete the ids ({added_line_words()})."
+
+
 def _columns_words(removed: int, before: int) -> str:
     if removed == 0:
         return f"drops no column (of {before})"
@@ -323,7 +331,7 @@ def panel_model(result: Any, condition_lines: Sequence[str], name_of: Callable[[
     if kind == KIND_DROP:
         effects = tuple(f"{name_of(e.place)}: the step {_columns_words(e.columns_removed, e.columns_before)} here ({e.state})." for e in result.effects)
     else:
-        effects = tuple(f"{name_of(e.place)}: the step {_rows_words(e.rows_removed, e.rows_before)} here ({e.state})." for e in result.effects)
+        effects = tuple(f"{name_of(e.place)}: the step {_rows_words(e.rows_removed, e.rows_before)} here ({e.state}).{_added_words(getattr(e, 'added_removed', 0))}" for e in result.effects)
     reaches = list(result.reaches)
     tables = [r for r in reaches if r.kind == "table"]
     plots = [r for r in reaches if r.kind == "plot"]

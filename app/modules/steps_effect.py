@@ -29,7 +29,7 @@ and `clean_trials` does it for the callers of "leaving Audit mode", "restore", "
 
 # @deps
 # provides: class:StepsEffect, class:TrialResult, class:PlaceEffect, class:ReachItem, function:clean_trials, function:new_token, function:figures_and_every, function:figures_between, constant:TRIAL_FOLDER, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (nodes_signature), app/modules/audit_log_use.py (entity_id_columns), app/modules/removal_facts.py (figure_facts, no_value_count), app/modules/incomplete_removal.py (ROW_STEP_TYPES), app/shared/build.py (tier2_parts, tier3_parts), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), libs/utils/src/utils/place_names.py (place_namer), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (nodes_signature), app/modules/audit_log_use.py (entity_id_columns), app/modules/removal_facts.py (added_lines_removed, figure_facts, no_value_count), libs/utils/src/utils/id_completion.py (resolve_markers), app/modules/incomplete_removal.py (ROW_STEP_TYPES), app/shared/build.py (tier2_parts, tier3_parts), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), libs/utils/src/utils/place_names.py (place_namer), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/modules/audit_trial.py, app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/metadata_update_handlers.py, app/src/bootloader.py, app/tests/test_steps_effect_in_force.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/data_engine.md
 # @end_deps
@@ -46,10 +46,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
 from utils.filter_values import HAS_VALUE
+from utils.id_completion import resolve_markers
 from utils.place_names import place_namer
 from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_places import nodes_signature
-from app.modules.removal_facts import FigureFacts, figure_facts, no_value_count
+from app.modules.removal_facts import FigureFacts, added_lines_removed, figure_facts, no_value_count
 from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe
@@ -80,6 +81,7 @@ class PlaceEffect:
     state: str
     columns_before: int = 0       # the columns of that table before and after the step: a drop changes these and no row (FLOW-3: a drop is tried like a condition)
     columns_after: int = 0
+    added_removed: int = 0        # of the removed rows, the lines the app added to complete the ids (their marker column says so)
 
     @property
     def rows_removed(self) -> int:
@@ -265,7 +267,8 @@ class StepsEffect:
             graph = run.context.graph if run.context is not None else build_graph(original.raw)
             effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
                                                               [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
-                                                              place_namer(original.raw, graph))
+                                                              place_namer(original.raw, graph),
+                                                              tuple(marker for marker, _why in resolve_markers(original.raw).values()))
             places = [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list]
             figures, no_value, every_figure = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw), original.raw)
         except AUDIT_ERRORS as error:
@@ -331,7 +334,7 @@ class StepsEffect:
             return {"column": None, "ids": None, "distinct": None, "why": "the trial of this place is not available"}
         return removed_ids(pair[0], pair[1], list(id_columns))
 
-    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str], name_of: Callable[[str], str]) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
+    def _compare(self, graph: RecipeGraph, run: AuditRun, audited_run: Optional[AuditRun], places: List[str], dropped: Sequence[str], name_of: Callable[[str], str], markers: Sequence[str] = ()) -> Tuple[List[PlaceEffect], List[ReachItem], Set[str], dict]:
         changed: Set[str] = set()
         pairs: dict = {}
         effects: List[PlaceEffect] = []
@@ -342,7 +345,8 @@ class StepsEffect:
             rows_before, rows_after, columns_before, columns_after, same = compare_shapes(before, after)
             if not same:
                 changed.add(place)
-            effects.append(PlaceEffect(place, name_of(place), rows_before, rows_after, NO_ROW_CHANGED if same else TABLE_CHANGED, columns_before, columns_after))
+            effects.append(PlaceEffect(place, name_of(place), rows_before, rows_after, NO_ROW_CHANGED if same else TABLE_CHANGED, columns_before, columns_after,
+                                       added_lines_removed(before, after, markers) if rows_after < rows_before else 0))
         reached: Set[str] = set()
         for place in chosen:
             reached.update(graph.below(place))

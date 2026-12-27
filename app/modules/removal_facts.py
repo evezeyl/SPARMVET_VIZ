@@ -14,7 +14,7 @@ shows cannot be told exactly, and it says so: never "no longer counted" for an i
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
-# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:trial_lines, function:figure_records, function:heading_warning, class:Line
+# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:added_lines_removed, function:trial_lines, function:figure_records, function:heading_warning, class:Line
 # consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (the action names), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
 # consumed_by: app/modules/steps_effect.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
 # doc: .claude/design/spaces/HOME.md section 12
@@ -30,7 +30,7 @@ import polars as pl
 from app.modules.audit_readers import AGGREGATING_ACTIONS
 from utils import action_names as A
 from utils.entity_words import EntityWords
-from utils.filter_values import FilterValueError, filter_condition
+from utils.filter_values import HAS_VALUE, FilterValueError, filter_condition
 from utils.missing_values import keep_missing, na_choice_texts
 from utils.na_choice import na_of
 from utils.recipe_graph import RecipeGraph
@@ -169,7 +169,7 @@ def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
         kept = [keep_missing(filter_condition(c["column"], c.get("op", "eq"), c.get("value"), schema.get(c["column"]), c.get("closed", "both")), c["column"], na_of(c)) for c in conditions]
         for index, condition in enumerate(conditions):
             column = condition["column"]
-            if na_of(condition) != "remove" or column not in schema.names():
+            if condition.get("op") == HAS_VALUE or na_of(condition) != "remove" or column not in schema.names():      # `has a value` has no box to tick
                 continue
             only = pl.col(column).is_null()
             for other, keeps in enumerate(kept):
@@ -180,6 +180,20 @@ def no_value_count(before: Any, conditions: Sequence[dict]) -> dict:
     except (pl.exceptions.PolarsError, FilterValueError, KeyError, ValueError):
         return {}
     return counts
+
+
+def added_lines_removed(before: Any, after: Any, markers: Sequence[str]) -> int:
+    """How many of the rows of `before` that are gone in `after` carry a completion marker: a line the app added to complete the ids. 0 when the table holds no marker column."""
+    def marked(table: Any) -> Optional[int]:
+        lazy = table.lazy()
+        held = [name for name, dtype in lazy.collect_schema().items() if name in markers and dtype == pl.Boolean]
+        return int(lazy.filter(pl.any_horizontal(held).fill_null(False)).select(pl.len()).collect().item()) if held else None
+
+    first = marked(before)
+    if not first:
+        return 0
+    last = marked(after)
+    return 0 if last is None else max(0, first - last)
 
 
 @dataclass(frozen=True)

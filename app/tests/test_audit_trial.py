@@ -24,12 +24,15 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 
+import polars as pl
 import pytest
 import yaml
 
+from app.modules.audit_try import panel_model
 from app.modules.audit_place_view import AUDIT, Readers, table_for, viewed
 from app.modules.audit_places import audit_copy_for, place_step_records
 from app.modules import audit_trial as audit_trial_module
+from app.modules import removal_facts
 from app.modules import steps_effect as steps_effect_module
 from app.modules.audit_run import compare_tables, same_table
 from app.modules.audit_trial import PlaceTrial, TrialRefused, with_applied_at
@@ -195,10 +198,44 @@ def test_has_a_value_is_tried_and_applied_like_any_row_condition(world, tmp_path
     assert result.error is None, result.error
     effect = result.effects[0]
     assert (effect.rows_before, effect.rows_removed) == (frame.height, frame[column].null_count())
-    assert dict(result.no_value) == {column: frame[column].null_count()}, "the lines lost for having no value are counted for this condition too"
+    assert result.no_value == (), "no advice about the box of the rows with no value: this condition has none"
     stored = trial.apply_trial(RECIPE_ID, [], tried, "no value, not usable", world.plans)
     after = audit.run_of(RECIPE_ID, stored, world.plans).audited_place_frames()[place]
     assert after.height == frame.height - frame[column].null_count() and after[column].null_count() == 0
+
+
+@pytest.mark.parametrize("op, value", [("has_value", None), ("lt", 101.0)])
+def test_removed_lines_that_the_app_added_to_complete_the_ids_are_counted_and_told_before_confirm(world, tmp_path, op, value):
+    """An added line has no value in the columns of its table, so `has a value` and every condition that removes the rows with no value takes it too; the trial says how many of the removed lines these are."""
+    _audit, trial = fresh(world, tmp_path)
+    frame = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect()
+    added = int(frame["ResFinder_not_in_original_data"].sum())
+    assert added > 0 and frame.filter(pl.col("ResFinder_not_in_original_data"))["identity"].null_count() == added, "the demo has added lines, empty in this column"
+    params = {"column": "identity", "op": op, "value": value, "dtype": "Float64", "na": "remove"}
+
+    result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", params=params)], world.plans)
+
+    assert result.effects[0].added_removed == added
+    (line,) = panel_model(result, (), str).effects
+    assert line.endswith(f"{added} of them are lines added to complete the ids (missing in original table).")
+
+
+def test_no_line_about_added_lines_when_the_step_takes_none(world, tmp_path):
+    _audit, trial = fresh(world, tmp_path)
+    frame = world.orch.materialize_tier1(RECIPE_ID, "ResFinder", tier1_path_for(world.anchors, RECIPE_ID, "ResFinder")).collect()
+    accession = frame["accession"].drop_nulls()[0]
+
+    result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", column="accession", value=accession)], world.plans)
+
+    assert result.effects[0].rows_removed > 0 and result.effects[0].added_removed == 0
+    assert "added to complete" not in panel_model(result, (), str).effects[0]
+
+
+def test_a_table_without_the_marker_column_has_no_added_lines_to_tell():
+    before = pl.LazyFrame({"a": [1, None]})
+    assert removal_facts.added_lines_removed(before, before.drop_nulls(), ("t_not_in_original_data",)) == 0
+    marked = pl.LazyFrame({"a": [1, None, None], "t_not_in_original_data": [False, True, None]})
+    assert removal_facts.added_lines_removed(marked, marked.drop_nulls("a"), ("t_not_in_original_data", "u_not_in_original_data")) == 1
 
 
 def test_a_step_that_removes_nothing_is_told_as_no_row_changed_and_still_applies(world, tmp_path):
