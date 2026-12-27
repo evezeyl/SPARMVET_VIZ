@@ -60,7 +60,7 @@ echo ""
 # ── Step 2: Verify requirements-connect.txt references all libs ───────────────
 echo "Step 2: Verifying requirements-connect.txt..."
 MISSING=""
-for lib in utils ingestion transformer connector viz_factory viz_gallery blueprint_arch app; do
+for lib in utils ingestion transformer connector viz_factory viz_gallery blueprint_arch test_lab app; do
     if ! grep -q "^$lib$" requirements-connect.txt; then
         MISSING="$MISSING $lib"
     fi
