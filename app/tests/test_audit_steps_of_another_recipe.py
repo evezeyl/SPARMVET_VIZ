@@ -119,7 +119,8 @@ def test_the_steps_of_the_recipe_before_are_not_judged_with_the_recipe_chosen_no
     view.choose("tiny")
     view.read()      # before the sync of the return: the view holds no step of another recipe to judge
     view.sync()
-    assert view.read() == before and before[0] < 5, "the step is back and removes its rows"
+    assert before == (2, 2), "the step removes 2 of the 4 rows of T"
+    assert view.read() == before, "the step is back and removes its rows"
     assert view.told() == []
 
 

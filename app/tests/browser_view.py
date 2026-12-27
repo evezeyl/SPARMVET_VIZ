@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/home_theater.py (the inputs home_mode, data_view, source_table, audit_compare), app/src/www/lineage_view.js (the chosen places and their Show buttons)
-# consumed_by: the browser tests that open a left panel (open_left_panel, open_export_panel), app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py, app/tests/test_browser_view_notices.py
+# consumed_by: the browser tests that open a left panel (open_left_panel, open_export_panel), app/tests/test_audit_add_browser.py, app/tests/test_audit_one_plot_browser.py, app/tests/test_shiny_na_tick.py, app/tests/test_shiny_step_order.py, app/tests/test_tier_decides_filter_form.py, app/tests/test_filter_form_survives_rerender.py, app/tests/test_shiny_plot_tier3.py, app/tests/test_shiny_seed_places.py, app/tests/test_shiny_plot_errors.py, app/tests/test_filters_cleared_on_recipe_change.py, app/tests/test_shiny_session_restore.py, app/tests/test_export_download.py, app/tests/test_shiny_smoke.py, app/tests/test_browser_view_notices.py, app/tests/test_restore_round_trip_browser.py
 # @end_deps
 
 The mode switch (`home_mode`: "exploration" or "audit", only with the audit on) and the data choice (`data_view`: "SRC", "T1", "T2",
@@ -10,7 +10,10 @@ The mode switch (`home_mode`: "exploration" or "audit", only with the audit on) 
 idle and checks that the choice is the one on the page.
 """
 import re
+from contextlib import contextmanager
+from pathlib import Path
 
+from playwright.sync_api import Error as PageError
 from playwright.sync_api import Page, expect
 
 
@@ -399,3 +402,49 @@ def notices_said(page: Page, word: str) -> list:
     said = page.evaluate("() => window.__seenNotices || null")
     assert said is not None, "no record of the notices on this page"
     return [t for t in said if word in t]
+
+
+# What a click led to, recorded in the page: the frames the page sends, whether the button was bound at the click, the value of one control over time. Nothing is read unless the test fails.
+_WATCH_CLICK = """([button, control]) => {
+  const t0 = performance.now(), at = () => Math.round(performance.now() - t0);
+  const record = window.__spvClick = {clicks: [], sent: [], values: []};
+  const socket = window.Shiny.shinyapp.$socket, send = socket.send;
+  socket.send = function (data) {
+    if (String(data).indexOf(button) !== -1) record.sent.push([at(), String(data).slice(0, 300)]);
+    return send.apply(this, arguments);
+  };
+  const clicked = (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && b.id.indexOf(button) === 0) record.clicks.push([at(), b.id, b.classList.contains('shiny-bound-input') ? 'bound' : 'NOT bound', b.isConnected ? 'on the page' : 'replaced']);
+  };
+  document.addEventListener('click', clicked, true);
+  const sample = () => {
+    const c = document.querySelector(control), value = c ? c.value : '(no such control)';
+    if (!record.values.length || record.values[record.values.length - 1][1] !== value) record.values.push([at(), value]);
+  };
+  sample();
+  const timer = setInterval(sample, 100);
+  record.stop = () => { clearInterval(timer); socket.send = send; document.removeEventListener('click', clicked, true); };
+}"""
+
+
+@contextmanager
+def explain_click(page: Page, button: str, control: str, app_log: Path | None = None):
+    """Around a click and the wait for what it must change: an `AssertionError` or a time out inside says the notices since here, what the page sent for the button (`button`: the start of
+    its id), whether the button was bound when clicked, the values of `control` (a CSS selector) over time, and the last lines of the app's output (`app_log`). Passing costs nothing."""
+    clear_notices(page)
+    page.evaluate(_WATCH_CLICK, [button, control])
+    try:
+        yield
+    except (AssertionError, PageError) as failure:
+        seen = page.evaluate("() => ({clicks: window.__spvClick.clicks, sent: window.__spvClick.sent, values: window.__spvClick.values, notices: window.__seenNotices})")
+        tail = app_log.read_text(errors="replace").splitlines()[-30:] if app_log else []
+        lines = [f"What followed the click on '{button}...' (times in ms after the watch began):",
+                 f"  clicks on the button (id, bound, on the page): {seen['clicks'] or 'NONE reached a button'}",
+                 f"  frames sent to the server with the button's input: {seen['sent'] or 'NONE'}",
+                 f"  values of {control} over time: {seen['values']}",
+                 f"  notices since: {seen['notices'] or 'none'}",
+                 "  last lines of the app's output:", *[f"    {line[:200]}" for line in tail]]
+        raise AssertionError(f"{failure}\n\n" + "\n".join(lines)) from failure
+    finally:
+        page.evaluate("() => window.__spvClick && window.__spvClick.stop()")

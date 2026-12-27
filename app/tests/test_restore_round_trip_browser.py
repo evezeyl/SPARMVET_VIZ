@@ -16,7 +16,7 @@ import polars as pl
 import yaml
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import add_condition_step, drop_columns, open_export_panel, set_mode, show_place, wait_preview_rows, wait_shiny
+from app.tests.browser_view import add_condition_step, drop_columns, explain_click, open_export_panel, set_mode, show_place, wait_preview_rows, wait_shiny
 from app.tests.test_audit_add_browser import CARDS
 from app.tests.test_audit_save_restore_browser import RECIPE, _open, _saves, dev_app  # noqa: F401
 from app.tests.test_audit_try_browser import enter_audit, tables, world  # noqa: F401
@@ -96,6 +96,16 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
         assert sorted(after) == sorted(before), how
         assert [n for n in before if after[n] != before[n]] == [], f"{how}: a table of the export is not the one of before"
 
+    audited_rows = _table(before, "hits_no_hit_labelled").height
+
+    def in_force_on_the_page() -> None:
+        """Read BEFORE any place is chosen: HOME shows the table of the plot, and it is the audited one. A Show would draw it again and hide a view that was not drawn again."""
+        badge = page.locator("#home_data_preview_badge")
+        expect(badge).to_contain_text("after the audit steps that reach it", timeout=120_000)
+        wait_preview_rows(page, audited_rows, timeout=60_000)
+        page.wait_for_function("(c) => { const s = document.getElementById('preview_col_selector').selectize; return Object.keys(s.options).length > 0 && !(c in s.options); }",
+                               arg=DROPPED, timeout=60_000)
+
     # The same page: another recipe (the steps are set aside), then back
     _choose_recipe(page, OTHER)
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The audit steps of the recipe", timeout=30_000)
@@ -104,6 +114,7 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     page.locator("#session_list_continue_0").click()
     page.wait_for_selector("#lineage_root .spv-lin-line[data-id='T1:ResFinder']", timeout=180_000)
     wait_shiny(page, 120_000)
+    in_force_on_the_page()
     the_steps_are_back("another recipe and back")
 
     # A new page, the session taken from HOME's list of sessions ("Continue"): the view has no data before the Restore
@@ -130,6 +141,8 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     expect(restore).to_have_count(1, timeout=30_000)
     _restore_card(page, saved)
     wait_shiny(page, 90_000)
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Session restored", timeout=120_000)
+    in_force_on_the_page()
     the_steps_are_back("Restore on the session card")
 
     # Another user folder: the bundle is imported while another recipe is open, then restored
@@ -148,8 +161,9 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
         assert (user / "SPARMVET-VIZ_APP" / "sessions" / saved / "session.json").is_file()
         page.locator("#nav_accordion .accordion-button:has-text('Session')").first.click()
         wait_shiny(page)
-        _restore_card(page, saved)
-        expect(page.locator("#data_analysis_recipe_id")).to_have_value(RECIPE, timeout=60_000)
+        with explain_click(page, "session_restore_", "#data_analysis_recipe_id", fresh.log):     # seen once: nothing moved after the click
+            _restore_card(page, saved)
+            expect(page.locator("#data_analysis_recipe_id")).to_have_value(RECIPE, timeout=60_000)
         page.wait_for_selector("#lineage_root .spv-lin-line[data-id='T1:ResFinder']", timeout=180_000)      # the session comes back in the mode it was saved in
         wait_shiny(page, 120_000)
         the_steps_are_back("import of the bundle and Restore")
