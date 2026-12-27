@@ -8,7 +8,7 @@
 # @end_deps
 
 One function for HOME, the export, the Gallery and BLUEPRINT. The count is `rows_not_drawn`'s; this module only says it.
-A number is given only when it is sure: a split of the empty values into "added to complete the ids" and "empty in the
+A number is given only when it is sure: a split of the empty values into "the table has no line for them" and "empty in the
 data" is made only where the lineage walk shows that the column is one table's own column and that table's marker is in
 the table of the plot. The text names the counted thing "rows"; the words are PROVISIONAL (D-1513).
 """
@@ -28,12 +28,12 @@ logger = logging.getLogger(__name__)
 
 NOT_COUNTED = "The app could not count the rows that are not drawn in this plot."
 _NAMES_SHOWN = 5
-ADDED_TO_COMPLETE = "added to complete the ids"
+ADDED_TO_COMPLETE = "a line was added there to complete the ids"
 
 
 def no_line_words(number: int, table: str) -> str:
-    """Of rows already spoken of, how many are there with no line of `table`. It says what the table lacks, never that the row was made by the app: in a joined table the
-    other columns of such a row are measured."""
+    """Of rows already spoken of, how many are there with no line of `table`: the one sentence for HOME's trial box and for the line under a figure. It says what the table
+    lacks, never that the row was made by the app: in a joined table the other columns of such a row are measured."""
     return f"{number} of them: table {table} has no line for {_is(number, 'it', 'them')} ({ADDED_TO_COMPLETE})."
 
 
@@ -282,8 +282,7 @@ def _split_detail(losses, plot, origins_of) -> list[str]:
         if true:
             added[origin.table] = added.get(origin.table, 0) + true
         in_data += int((~lacking).sum()) - true
-    parts = [f"{n} {_is(n, 'is a row', 'are rows')} {ADDED_TO_COMPLETE} (table {table} has none for {_is(n, 'it', 'them')})."
-             for table, n in added.items()]
+    parts = [no_line_words(n, table) for table, n in added.items()]
     if in_data:
         parts.append(f"{in_data} {_is(in_data)} empty in the data.")
     if made:

@@ -55,7 +55,7 @@ def test_has_a_value_is_chosen_tried_added_and_read(page: Page, shiny_app: Shiny
     expect(panel).to_contain_text("gene has a value")
     right = page.locator("#audit_sidebar")
     expect(right).to_contain_text(f"removes {expected['empty']} rows of {expected['rows']}")
-    expect(right).to_contain_text(f"{expected['added']} of them are lines added to complete the ids (missing in original table).")
+    expect(right).to_contain_text(f"{expected['added']} of them: table ResFinder has no line for them (a line was added there to complete the ids).")
     expect(right).not_to_contain_text("Keep the rows with no value in this column")
 
     add_to_pipeline(page, REASON, expected_places=1)

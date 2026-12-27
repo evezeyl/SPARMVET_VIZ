@@ -217,7 +217,7 @@ def test_removed_lines_that_the_app_added_to_complete_the_ids_are_counted_and_to
 
     assert result.effects[0].added_removed == (("ResFinder", added),)
     (line,) = panel_model(result, (), str).effects
-    assert line.endswith(f"{added} of them: table ResFinder has no line for them (added to complete the ids).")
+    assert line.endswith(f"{added} of them: table ResFinder has no line for them (a line was added there to complete the ids).")
 
 
 def test_no_line_about_added_lines_when_the_step_takes_none(world, tmp_path):
@@ -228,7 +228,7 @@ def test_no_line_about_added_lines_when_the_step_takes_none(world, tmp_path):
     result = trial.try_step(RECIPE_ID, [], [step("T1:ResFinder", column="accession", value=accession)], world.plans)
 
     assert result.effects[0].rows_removed > 0 and result.effects[0].added_removed == ()
-    assert "added to complete" not in panel_model(result, (), str).effects[0]
+    assert "to complete the ids" not in panel_model(result, (), str).effects[0]
 
 
 M_MARK, T_MARK = "metadata_schema_not_in_original_data", "T_not_in_original_data"
@@ -256,18 +256,18 @@ def test_a_measured_row_of_a_joined_table_is_said_to_lack_a_line_of_the_other_ta
     """The metadata has no line for s1 and s3; T has 3 measured rows for them. "country has a value" removes those 3 rows."""
     before = joined()
     line = said(before, before.filter(pl.col("country").is_not_null()))
-    assert line.endswith(" 3 of them: table metadata_schema has no line for them (added to complete the ids).")
+    assert line.endswith(" 3 of them: table metadata_schema has no line for them (a line was added there to complete the ids).")
     assert "are rows added" not in line and "are lines added" not in line and "table T " not in line
 
 
 def test_each_table_with_a_marker_has_its_own_sentence_and_a_dropped_marker_says_nothing():
     before = joined()
     line = said(before, before.filter(pl.col("sample_id") == "s2"))      # removes the 3 rows of s1, s3 and the one added row of T
-    assert line.endswith(" 3 of them: table metadata_schema has no line for them (added to complete the ids)."
-                         " 1 of them: table T has no line for it (added to complete the ids).")
+    assert line.endswith(" 3 of them: table metadata_schema has no line for them (a line was added there to complete the ids)."
+                         " 1 of them: table T has no line for it (a line was added there to complete the ids).")
     dropped = joined(**{M_MARK: None})
     line = said(dropped, dropped.filter(pl.col("sample_id") == "s2"))
-    assert line.endswith(" 1 of them: table T has no line for it (added to complete the ids).") and "metadata_schema" not in line
+    assert line.endswith(" 1 of them: table T has no line for it (a line was added there to complete the ids).") and "metadata_schema" not in line
 
 
 def test_two_conditions_one_after_the_other_at_one_place_each_count_their_own_rows():
