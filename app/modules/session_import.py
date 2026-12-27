@@ -15,7 +15,7 @@ Pure of Shiny.
 
 # @deps
 # provides: function:import_zip, function:session_zip_layout, function:imported_line, class:ZipLayout
-# consumes: libs/utils/src/utils/zip_check.py (names_problem), app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
+# consumes: app/modules/data_analysis_recipe_validator.py (load_config_or_problems), libs/utils/src/utils/zip_check.py (names_problem), app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
 # consumed_by: app/modules/session_manager.py (SessionManager.import_session_zip), app/handlers/session_handlers.py, app/tests/test_session_import_one_reader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3), .claude/knowledge/decision_ledger.md (D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330)
 # @end_deps
@@ -42,6 +42,7 @@ from app.modules.app_root import app_folder
 from app.modules.import_switch import NO_SESSION_PANEL, WHERE_NO_SESSION_PANEL
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure, is_write_cause
+from app.modules.data_analysis_recipe_validator import load_config_or_problems
 from app.modules.session_part import SESSION_PART_DIR
 from app.modules.recipe_copy import CopyError, FlatCopy, copy_check_refusal, copy_file_name, read_kept
 from app.modules.session_manager import (
@@ -50,7 +51,6 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line, certain_key_drop_refusals,
 )
 from utils import zip_check
-from utils.config_loader import ConfigManager
 from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
@@ -443,7 +443,10 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                         if refusal:
                             raise SessionImportRefused(refusal)
                     _restore_would_read(zipped, Path(scratch), copy["copy_path"], zf.read(member))
-                    copy_raw = ConfigManager(str(judged)).raw_config
+                    loaded, problems = load_config_or_problems(judged)      # never ConfigManager itself: it ends the program, and the user's session with it
+                    if loaded is None:
+                        raise SessionImportRefused(f"{_REFUSED}: the recipe of this session could not be loaded: " + "; ".join(problems))
+                    copy_raw = loaded.raw_config
         if copy_text is None:      # a register that names no copy of its template: nothing to read, so Restore would refuse it
             _restore_would_read(zipped, Path("."), "", b"")
         # the record of the main data agrees with itself (D-2112): Restore refuses one that is missing or does not, whatever data is loaded

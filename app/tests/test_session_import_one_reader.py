@@ -846,12 +846,12 @@ joins:
 """
 
 
-def joined_session_zip(tmp_path, place, column):
+def joined_session_zip(tmp_path, place, column, joined=JOINED):
     """A session zip made by hand: a copy of a recipe whose join reads `sample_id` as its key, and one save that drops `column` at `place`."""
     text = tiny_recipe_text("tiny")
     start, end = text.index("joins:"), text.index("analysis_groups:")
     manager = empty_app(tmp_path, "writing")
-    register = manager.ensure_register("tiny", data_files(tmp_path / "data"), copy=recipe_copy.FlatCopy(recipe_id="tiny", text=text[:start] + JOINED + text[end:]))
+    register = manager.ensure_register("tiny", data_files(tmp_path / "data"), copy=recipe_copy.FlatCopy(recipe_id="tiny", text=text[:start] + joined + text[end:]))
     sid = register["session_id"]
     manager.write_t3_ghost(sid, [make_audit_step("drop_column", {"column": column}, reason="not wanted", place=place)], {})
     return manager.export_session_zip(sid)
@@ -864,6 +864,27 @@ def test_a_save_that_drops_the_key_of_a_later_join_is_refused_with_the_reason(tm
 def test_a_save_that_drops_another_column_of_a_joined_table_is_imported(tmp_path):
     manager = empty_app(tmp_path)
     assert manager.import_session_zip(joined_session_zip(tmp_path, "T1:T", "group"), limits=BIG)
+
+
+def test_an_authors_own_drop_of_a_key_in_the_recipe_of_the_zip_is_not_refused(tmp_path):
+    """The key rule is asked about audit steps only (D-0358): the recipe itself drops `sample_id` once its join is done, and the save drops another column."""
+    authored = JOINED + "        - {action: polars_drop, columns: [sample_id]}\n"
+    manager = empty_app(tmp_path)
+    assert manager.import_session_zip(joined_session_zip(tmp_path, "T1:T", "group", joined=authored), limits=BIG)
+
+
+def test_a_recipe_copy_that_ends_the_program_when_it_is_read_gives_the_plain_refusal(tmp_path, monkeypatch):
+    """ConfigManager ends the program on a contradictory recipe, and that would end the user's session. The checks before this read refuse such a recipe, so the exit is put in by
+    hand at the read the import makes itself."""
+    from app.modules import data_analysis_recipe_validator, session_import
+
+    def ends_the_program(*_args, **_kwargs):
+        raise SystemExit(1)
+
+    data = joined_session_zip(tmp_path, "T1:T", "group")
+    monkeypatch.setattr(data_analysis_recipe_validator, "ConfigManager", ends_the_program)
+    monkeypatch.setattr(session_import, "ConfigManager", ends_the_program, raising=False)
+    assert_refused(empty_app(tmp_path), data, "the recipe of this session could not be loaded")
 
 
 # ---- an export made with no session open: the session built at export is the one the run record names ------------------------------------------------------------------------------------
