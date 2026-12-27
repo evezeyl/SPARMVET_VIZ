@@ -30,6 +30,7 @@ import copy
 import difflib
 import re
 import textwrap
+import unicodedata
 import warnings
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional
@@ -475,32 +476,122 @@ def text_error_figure(heading: str, text: str, size=(6.4, 4.8), color: str = "#d
     return figure
 
 
-class _CaptionInside(PlotnineLayoutEngine):
-    """plotnine's layout, and then: a caption that runs out of the picture is broken into lines the way `with_sentence_below` does it (the words and the recipe's own
-    line breaks stay), started at the left edge of the picture, and the figure is laid out once more to make room. A caption that is inside is not touched, so such a
-    figure is the same to the pixel. PROVISIONAL place."""
+_TEXTS = ("plot_title", "plot_subtitle", "plot_caption")
+
+
+def _text_artists(plot, figure) -> list:
+    """(kind, artist) of the title, subtitle and caption the figure holds; a text the theme hides has none."""
+    found = []
+    for kind in _TEXTS:
+        made = getattr(plot.theme.targets, kind, None)
+        if made is not None and made in figure.texts and made.get_visible() and made.get_text():
+            found.append((kind, made))
+    return found
+
+
+class _TextsInside(PlotnineLayoutEngine):
+    """plotnine's layout, and then: a title, subtitle or caption that runs out of the picture is broken into lines (D-2069) and the figure is laid out once more to make room.
+
+    The words, the line breaks the recipe wrote, the place (over the panel or over the whole figure) and the alignment stay. A text is as wide as its place allows, and never narrower than
+    half of the picture; a block that is then still over the edge is moved in just enough. A text that is inside is not touched, so such a figure is the same to the pixel. PROVISIONAL rule."""
 
     def __init__(self, plot):
         super().__init__(plot)
-        self._broken = False
+        self._written: dict = {}      # the artist -> its text as plotnine made it: every layout starts from it
 
     def execute(self, fig):
+        renderer = fig._get_renderer()
+        for artist, text in self._written.items():
+            artist.set_text(text)
+        for kind, artist in _text_artists(self.plot, fig):
+            if artist.get_rotation() % 180 == 90:
+                # a turned text runs up the figure; broken before the layout, which cannot place one that is longer than the figure
+                written = self._written.setdefault(artist, artist.get_text())
+                text = _wrapped(written, _measure(renderer, artist, fig.bbox.height / 2))
+                if text != artist.get_text():
+                    artist.set_text(text)
+                    artist.set_multialignment(_side(self.plot.theme.getp((kind, "ha"), "right")))
         super().execute(fig)
-        caption = self.plot.labels.caption
-        text = next((made for made in fig.texts if made is self.plot.theme.targets.plot_caption), None)
-        if text is None:                     # the theme hides it
-            return
-        if not self._broken:
-            box = text.get_window_extent(fig._get_renderer())
-            if box.x0 >= -0.5 and box.x1 <= fig.bbox.width + 0.5:
-                return
-            # a tenth of the width is left free: the margin of the picture, and a font of the theme that is wider than the one measured
-            text.set_text(_wrapped(caption, float(fig.get_size_inches()[0]) * 72 * 0.9, text.get_fontproperties()))
-            self._broken = True
+        broken: list = []
+        for _ in range(3):                          # a new line can change the width of a panel that keeps its shape, and with it the place of a text
+            changed = False
+            for kind, artist in _text_artists(self.plot, fig):
+                if artist.get_rotation() % 180 == 90:
+                    continue
+                written = self._written.setdefault(artist, artist.get_text())
+                box = artist.get_window_extent(renderer)
+                if box.x0 >= -0.5 and box.x1 <= fig.bbox.width + 0.5:
+                    continue
+                room = _room(self.plot, kind, box, fig.bbox.width)
+                text = _wrapped(written, _measure(renderer, artist, room))
+                if (kind, artist) not in broken:
+                    broken.append((kind, artist))
+                if text != artist.get_text():
+                    artist.set_text(text)
+                    artist.set_multialignment(_side(self.plot.theme.getp((kind, "ha"), "right")))
+                    changed = True
+            if not changed:
+                break
             super().execute(fig)
-        text.set_horizontalalignment("left")
-        text.set_multialignment("left")
-        text.set_x(self.plot.theme.getp("plot_margin_left", 0.01))
+        for _kind, artist in broken:
+            _move_inside(artist, renderer, fig.bbox.width)
+
+
+def _side(ha) -> str:
+    """The alignment of the lines, as the word matplotlib wants, from the theme's `ha` (a word or a number from 0 to 1)."""
+    if isinstance(ha, str):
+        return ha
+    return "left" if ha < 0.25 else "right" if ha > 0.75 else "center"
+
+
+def _room(plot, kind: str, box, width: float) -> float:
+    """The widest line that keeps the text where its alignment puts it. plotnine places the box so that `x0 + ha * box width` is the same for every width (the left edge, the middle or the
+    right edge of the place); lines are never asked to be narrower than half of the picture, or wider than the picture without its margins."""
+    ha = {"left": 0.0, "center": 0.5, "right": 1.0}[_side(plot.theme.getp((kind, "ha"), "right"))]
+    margin = width * plot.theme.getp("plot_margin_left", 0.01)
+    fixed = box.x0 + ha * box.width
+    limits = [width - 2 * margin]
+    if ha > 0:
+        limits.append((fixed - margin) / ha)
+    if ha < 1:
+        limits.append((width - margin - fixed) / (1 - ha))
+    return min(max(min(limits), width / 2), width - 2 * margin)
+
+
+def _measure(renderer, artist, room: float):
+    """Whether a line is no wider than `room` pixels, as this renderer writes it in the font of the artist."""
+    font = artist.get_fontproperties()
+
+    def fits(line: str) -> bool:
+        clean, ismath = artist._preprocess_math(line)
+        return renderer.get_text_width_height_descent(clean, font, ismath)[0] <= room
+
+    return fits
+
+
+def _move_inside(artist, renderer, width: float) -> None:
+    box = artist.get_window_extent(renderer)
+    shift = -box.x0 if box.x0 < 0 else min(0.0, width - box.x1)
+    if shift:
+        artist.set_x(artist.get_position()[0] + shift / width)
+
+
+def _refuse_crowding_texts(plot, figure, plot_id: str) -> None:
+    """Refuse a figure whose title, subtitle and caption would, broken into lines of the whole width, take more than half of its height: the drawing would be of no use, and the app
+    neither cuts a text nor changes its size. The count is the least there can be, so a figure is never refused that would fit. PROVISIONAL limit and words."""
+    renderer = figure._get_renderer()
+    width, height = figure.bbox.width, figure.bbox.height
+    taken: list = []
+    for kind, artist in _text_artists(plot, figure):
+        if artist.get_rotation() % 180 == 90:
+            continue
+        lines = _wrapped(artist.get_text(), _measure(renderer, artist, width)).count("\n") + 1
+        taken.append((kind.removeprefix("plot_"), lines * artist.get_fontsize() * figure.dpi / 72))
+    if sum(high for _, high in taken) <= height / 2:
+        return
+    longest = max(taken, key=lambda pair: pair[1])[0]
+    raise plot_failure(plot_id, f"the title, subtitle and caption would take more than half of the height of the figure, most of it the {longest}",
+                       f"write a shorter {longest}, or draw the figure larger")
 
 
 class CheckedPlot(GuardedPlot):
@@ -517,8 +608,9 @@ class CheckedPlot(GuardedPlot):
             if context is not None and _has_dashes_without_width(figure):
                 raise ValueError(_NO_OUTLINE)   # matplotlib finds it only when it renders, after this method has returned
             engine = figure.get_layout_engine()
-            if self.labels.caption and isinstance(engine, PlotnineLayoutEngine):
-                figure.set_layout_engine(_CaptionInside(engine.plot))
+            if isinstance(engine, PlotnineLayoutEngine):
+                _refuse_crowding_texts(engine.plot, figure, context.plot_id if context is not None else "plot")
+                figure.set_layout_engine(_TextsInside(engine.plot))
             return figure
         except Exception as exc:
             error = context.explain_draw(exc) if context is not None else _plain_failure(exc, "plot")
@@ -551,20 +643,34 @@ class CheckedPlot(GuardedPlot):
 _CAPTION_SIZE = 9   # points
 
 
-def _wrapped(text: str, points: float, font=None) -> str:
-    """`text` broken into lines that are no wider than `points` in `font` (without it: at the size of the caption the app writes), measured as matplotlib writes it. A word wider than a line is cut."""
+def _fits_points(points: float, font=None):
+    """Whether a line is no wider than `points` in `font` (without it: at the size of the caption the app writes), measured as matplotlib writes it."""
     from matplotlib.font_manager import FontProperties
     from matplotlib.textpath import TextToPath
 
     measure, font = TextToPath(), font or FontProperties(size=_CAPTION_SIZE)
+    return lambda line: measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points
 
-    def fits(line: str) -> bool:
-        return measure.get_text_width_height_descent(line, font, ismath=False)[0] <= points
 
+_WORD = re.compile(r"(?:(?<!\\)\$(?:\\.|[^$\\])*(?<!\\)\$|[^ ])+")
+
+
+def _may_cut(word: str, at: int) -> bool:
+    """A word is not cut inside a sign made of several characters (an accent, an emoji with its modifiers)."""
+    after, before = word[at], word[at - 1]
+    return not (unicodedata.category(after).startswith("M") or after == "\u200d" or before == "\u200d" or "\U0001f3fb" <= after <= "\U0001f3ff")
+
+
+def _wrapped(text: str, fits) -> str:
+    """`text` broken into lines for which `fits` is true. A written line that fits is kept as written; a word wider than a line is cut; text between $ signs (mathtext) is one word
+    and is not cut."""
     lines: list = []
     for written in text.split("\n"):
+        if fits(written):
+            lines.append(written)
+            continue
         line = ""
-        for word in written.split(" "):
+        for word in _WORD.findall(written):
             joined = f"{line} {word}" if line else word
             if fits(joined):
                 line = joined
@@ -572,8 +678,13 @@ def _wrapped(text: str, points: float, font=None) -> str:
             if line:
                 lines.append(line)
             line = word
-            while len(line) > 1 and not fits(line):
-                cut = next(n for n in range(len(line) - 1, 0, -1) if fits(line[:n]) or n == 1)
+            while len(line) > 1 and "$" not in line and not fits(line):
+                # the longest start that fits (by halving: a text of thousands of characters stays quick)
+                low, high = 1, len(line) - 1
+                while low < high:
+                    middle = (low + high + 1) // 2
+                    low, high = (middle, high) if fits(line[:middle]) else (low, middle - 1)
+                cut = next((n for n in range(low, 0, -1) if _may_cut(line, n)), low)
                 lines.append(line[:cut])
                 line = line[cut:]
         lines.append(line)
@@ -587,7 +698,7 @@ def with_sentence_below(plot, sentence: str, width_inches: float):
     picture, not of the panel, so that its width is known before the drawing. PROVISIONAL place."""
     caption = "\n".join(text for text in (plot.labels.caption, sentence) if text)
     # a tenth of the width is left free: the margin of the picture, and a font of the recipe's theme that is wider than the one measured
-    wrapped = _wrapped(caption, width_inches * 72 * 0.9)
+    wrapped = _wrapped(caption, _fits_points(width_inches * 72 * 0.9))
     # the theme of the recipe may hide the caption (theme_void with a blank element): the sentence must stand
     return plot + labs(caption=wrapped) + theme(plot_caption=element_text(size=_CAPTION_SIZE, ha="left"), plot_caption_position="plot")
 
