@@ -47,9 +47,10 @@ from app.modules.recipe_copy import CopyError, FlatCopy, copy_check_refusal, cop
 from app.modules.session_manager import (
     LegacySessionError, SessionIdExists, SessionsNotWritable, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister,
     check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, KEY_CHARS, mark_as_imported_copy,
-    shown_name, now_timestamp, not_a_mapping_line,
+    shown_name, now_timestamp, not_a_mapping_line, certain_key_drop_refusals,
 )
 from utils import zip_check
+from utils.config_loader import ConfigManager
 from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
@@ -407,6 +408,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         # row 6 (W4a, D-1034, D-0981): every copy the register names is inside the folder, present, with its recorded content
         members = set(names)
         copy_text = None
+        copy_raw: dict = {}
         for copy in session_data.copies_of_register(zipped):
             try:
                 session_data.path_in(Path("."), copy["copy_path"])
@@ -429,6 +431,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                         if refusal:
                             raise SessionImportRefused(refusal)
                     _restore_would_read(zipped, Path(scratch), copy["copy_path"], zf.read(member))
+                    copy_raw = ConfigManager(str(judged)).raw_config
         if copy_text is None:      # a register that names no copy of its template: nothing to read, so Restore would refuse it
             _restore_would_read(zipped, Path("."), "", b"")
         # the record of the main data agrees with itself (D-2112): Restore refuses one that is missing or does not, whatever data is loaded
@@ -445,6 +448,11 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             data_refusal = save_data_refusal(zipped, save)
             if data_refusal:
                 raise SessionImportRefused(f"{_REFUSED}: the audit steps in {shown_name(name)} were made on other data than the one in this session. {data_refusal}")
+        # the save Restore reads holds no step that Restore would take away (D-2112): the result would differ from the recorded steps
+        if copy_raw:
+            refused = certain_key_drop_refusals((newest or {}).get("audit_pipeline") or [], copy_raw)
+            if refused:
+                raise SessionImportRefused(f"{_REFUSED}: its audit steps hold a step that Restore would not apply, so the result would differ from the recorded steps. {' '.join(refused)}")
         # row 9 (C8) and the output fingerprints (question 223): when the zip is an export
         run, run_bytes = _run_record(zf, layout)
         if layout.kind == "bundle":

@@ -30,7 +30,8 @@ from app.modules import recipe_copy, session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog
 from app.modules.session_import import imported_line, session_zip_layout
-from app.modules.session_manager import LegacySessionError, SessionIdExists, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
+from app.modules.session_manager import LegacySessionError, SessionIdExists, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister, make_audit_step
+from app.tests.register_seed import data_files, tiny_recipe_text
 from app.tests.audit_export_harness import audit_kwargs
 from app.tests.test_session_part_writer import export, make_session, step
 from app.tests.listed_data import list_data
@@ -789,3 +790,45 @@ def test_a_file_name_from_the_zip_is_shown_as_one_line_of_text_cut_and_without_i
     line, _ = line_after(tmp_path, rewrite(bundle, extra=[(f"{top}/secretfolder/bad\nname\u202e" + "n" * 90, b"1")]))
     assert "bad?name?nnn" in line and "... (shortened)" in line, line
     assert "secretfolder" not in line and "\n" not in line and "\u202e" not in line and "n" * 80 not in line, line
+
+
+# ---- a key column dropped: Restore would take the step away, so the zip is refused (D-2112) --------------------------------------------------------------------------------------------
+
+JOINED = """  M:
+    ui_label: M
+    source: {type: local_tsv}
+    null_values: []
+    strip: false
+    completion: {marker: M_not_in_original_data, meaning: no result for this entity}
+    input_fields:
+      sample_id: {original_name: sample_id, type: Categorical, is_entity_id: true}
+      extra: {original_name: extra, type: String}
+    tier1: {steps: []}
+joins:
+  C:
+    ui_label: C
+    from: [T, M]
+    tier1:
+      steps:
+        - {action: polars_join, right_ingredient: M, how: left, 'on': [sample_id], maintain_order: left_right}
+"""
+
+
+def joined_session_zip(tmp_path, place, column):
+    """A session zip made by hand: a copy of a recipe whose join reads `sample_id` as its key, and one save that drops `column` at `place`."""
+    text = tiny_recipe_text("tiny")
+    start, end = text.index("joins:"), text.index("analysis_groups:")
+    manager = empty_app(tmp_path, "writing")
+    register = manager.ensure_register("tiny", data_files(tmp_path / "data"), copy=recipe_copy.FlatCopy(recipe_id="tiny", text=text[:start] + JOINED + text[end:]))
+    sid = register["session_id"]
+    manager.write_t3_ghost(sid, [make_audit_step("drop_column", {"column": column}, reason="not wanted", place=place)], {})
+    return manager.export_session_zip(sid)
+
+
+def test_a_save_that_drops_the_key_of_a_later_join_is_refused_with_the_reason(tmp_path):
+    assert_refused(empty_app(tmp_path), joined_session_zip(tmp_path, "T1:T", "sample_id"), "Cannot drop 'sample_id'", "key of a later join")
+
+
+def test_a_save_that_drops_another_column_of_a_joined_table_is_imported(tmp_path):
+    manager = empty_app(tmp_path)
+    assert manager.import_session_zip(joined_session_zip(tmp_path, "T1:T", "group"), limits=BIG)
