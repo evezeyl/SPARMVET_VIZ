@@ -1654,11 +1654,13 @@ def define_server(input, output, session, *,
             picture = _picture()
             lines = list(picture.lines)
             before = 0
+            hover = {}
             if _in_audit() and not _trial_reaches(p_id):
                 said = _audit_line_of(p_id)
                 if said:
                     lines.insert(0, said)
                     before = 1
+                    hover[0] = entity_words(active_cfg().raw_config).full_on_hover()
             buttons = {}
             if offered(_in_audit()):
                 drawn_for = _drawn_for()
@@ -1676,7 +1678,7 @@ def define_server(input, output, session, *,
             entry = plot_entry_of(active_cfg().raw_config, p_id)
             if not entry:
                 return ui.div()      # as the notes: the recipe open now has no such plot
-            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}", buttons=buttons)
+            return facts_block(lines, label=plot_tab_label(p_id, entry), ident=f"facts-{_bid(p_id)}", buttons=buttons, hover=hover)
 
         figures_of_plots[p_id] = (_picture, _built_plot)
         return _group_plot_handler
@@ -4336,7 +4338,7 @@ def define_server(input, output, session, *,
             facts, why = _removal_between(applied, tried)
         if facts is None:
             return {"not_computed": why}
-        return figure_records(facts, lambda node: _place_name(node).removesuffix(": Figure"), entity_words(_recipe_raw()).short())
+        return figure_records(facts, lambda node: _place_name(node).removesuffix(": Figure"), entity_words(_recipe_raw()))
 
     def _figures_now(steps: list[dict]):
         """The figures with the steps in force (`steps` as stored), against the original recipe. A set-aside step does not run, so it takes nothing away."""

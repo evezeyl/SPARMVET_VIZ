@@ -434,7 +434,7 @@ Columns: R required, o optional, a advice (never blocks).
 
 ### 7.2 `entity` (optional)
 
-`noun` (R, the unit in the singular), `plural` (R), `population` (R, the id of the table with one row per unit). Checks: the id exists and that table carries an entity key (7.4). Without `entity` the software says "entities" and never guesses from column names. `[DECIDED, 5a-17]` A word is shown as the recipe writes it: at the start of a title only a first word without a capital of its own gets one ("mRNA" stays); where the right panel cuts a long word, the full words are on hover.
+`noun` (R, the unit in the singular), `plural` (R), `population` (R, the id of the table with one row per unit). Checks: the id exists and that table carries an entity key (7.4). Without `entity` the software says "entities" and never guesses from column names. `[DECIDED, 5a-17]` A word is shown as the recipe writes it: at the start of a title only a first word without a capital of its own gets one ("mRNA" stays); where the screen cuts a long word (the right panel, the trial panel, the line under a figure), the full words are on hover. A file (the report, the notes files, the audit log) gets the word in full, since its reader has no hover text.
 
 ### 7.3 Schema (`data_schemas.<id>`, `additional_datasets_schemas.<id>`, `metadata_schema`)
 

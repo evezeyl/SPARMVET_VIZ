@@ -1788,7 +1788,7 @@ def define_export_server(input, output, session, *,
 
                 def _app_remarks(p_id: str) -> list[str]:
                     reaching = [_r for _r, _f in zip(_place_records, _step_facts) if p_id in _f["plots"]]
-                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config).short())
+                    said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config))
                     return ([said] if said else []) + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
 
                 # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)

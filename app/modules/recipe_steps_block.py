@@ -27,8 +27,8 @@ def _list(rows: list, start: int, formulas: bool):
     return ui.tags.ol(*items, class_="spv-sec-recipe", start=str(start) if start != 1 else None)
 
 
-def recipe_steps_block(folds: AuditFolds, key: str, raw: dict, place: str, counts: Optional[Callable] = None, counts_note: str = ""):
-    """`key`: the fold key of the part (`audit_sections.recipe_part`). `counts(groups)`: {start of a headed group: the words of its counts} (`step_counts`), asked only here. `counts_note`: one line under the counts when there are some ("" for none)."""
+def recipe_steps_block(folds: AuditFolds, key: str, raw: dict, place: str, counts: Optional[Callable] = None, counts_note: str = "", counts_hover: Optional[str] = None):
+    """`key`: the fold key of the part (`audit_sections.recipe_part`). `counts(groups)`: {start of a headed group: the words of its counts} (`step_counts`), asked only here. `counts_note`: one line under the counts when there are some ("" for none). `counts_hover`: the words in full, where the counts hold cut ones."""
     groups = recipe_groups(raw, place)
     if not groups:
         return ui.div(NO_STEPS, class_="text-muted spv-text-sm")
@@ -50,7 +50,7 @@ def recipe_steps_block(folds: AuditFolds, key: str, raw: dict, place: str, count
         count = len(rows)
         out.append(ui.div(
             ui.div(group.heading, class_="spv-step-heading"),
-            ui.div(counted[group.start], class_="spv-step-count") if group.start in counted else None,
+            ui.div(counted[group.start], class_="spv-step-count", title=counts_hover) if group.start in counted else None,
             ui.div(group.sentence, class_="spv-step-sentence") if group.sentence else None,
             section(folds, f"{key}:g{group.start}", f"{count} step{'s' if count != 1 else ''}", _list(rows, group.start + 1, True), level=2),
             class_="spv-step-group"))

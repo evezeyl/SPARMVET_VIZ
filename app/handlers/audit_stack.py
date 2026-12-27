@@ -225,7 +225,7 @@ def _tier_boxes(folds: AuditFolds, raw: dict, graph, places, cards_by_place: dic
         cards = cards_by_place.get(place, [])
         in_file = file_audit_lines(raw if file_raw is None else file_raw, place)      # audit steps the open file holds (an audit recipe of an export): listed as audit steps, not as the recipe's own
         recipe_body = recipe_steps_block(folds, recipe_part(key), raw, place, None if counts_of is None else counts_of(place, key),
-                                         counts_note=BEFORE_AUDIT_STEPS if cards or in_file else "")
+                                         counts_note=BEFORE_AUDIT_STEPS if cards or in_file else "", counts_hover=entity_words(raw if file_raw is None else file_raw).full_on_hover())
         audit_body = [ui.div(line, class_="audit-node-tier3") for line in in_file] + list(cards) or [ui.div("No audit step here yet.", class_="text-muted spv-text-sm")]
         warns = warns_by_place.get(place, [])
         boxes.append(section(folds, key, place_name(graph, raw, place),
