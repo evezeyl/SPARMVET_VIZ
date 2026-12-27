@@ -1,11 +1,11 @@
 # @deps
 # provides: function:bundle_text, function:app_texts_cleaned
 # consumes: libs/utils/src/utils/machine_paths.py (without_machine_paths)
-# consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/modules/metadata_update.py, app/modules/audit_log_use.py
+# consumed_by: app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/trial_handlers.py, app/modules/metadata_update.py, app/modules/audit_log_use.py, app/handlers/id_warning_handlers.py
 # @end_deps
 """How a text that may name a folder of this computer is written where it is given to others: the export bundle, and the records of the audit that go into it byte for byte.
 
-A path of the project is written from the project, any other folder of this computer by its last name (`utils.machine_paths`). The full path stays in the log of the app.
+The warning of the ids in HOME names its log file the same way. A path of the project is written from the project, any other folder of this computer by its last name (`utils.machine_paths`). The full path stays in the log of the app.
 No Shiny.
 """
 from __future__ import annotations
