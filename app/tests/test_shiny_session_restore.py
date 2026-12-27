@@ -153,8 +153,7 @@ def _show_card(page: Page, label: str, button: str) -> None:
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(button))
     expect(item.first).to_be_visible(timeout=10_000)
     if item.first.locator(".accordion-button").get_attribute("aria-expanded") != "true":
-        item.first.locator(".accordion-button").click()
-        _wait_shiny(page)
+        item.first.locator(".accordion-button").click()      # opened by the page alone: no wait for the app, which may still be at the opening of the recipe
     _wait_session_groups_open(page, label)
     expect(page.locator(button)).to_be_visible(timeout=10_000)
 

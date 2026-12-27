@@ -20,9 +20,31 @@
     if (!app || !app.$values) return;
     Object.keys(app.$values).forEach(function (id) { if (covered(list, id)) delete app.$values[id]; });
   }
+  // A group of the session list stays open or closed as the page has it when the panel is drawn again: the app draws from what it last heard, and during a long calculation that is older than
+  // the user's click, so the card she had just opened closed by itself.
+  function keepGroups(ev) {
+    if (ev.name !== "session_management_ui" || !ev.value || !ev.value.html) return;
+    var open = {};
+    document.querySelectorAll("#session_groups_accordion > .accordion-item").forEach(function (item) {
+      open[item.getAttribute("data-value")] = item.querySelector(".accordion-button").getAttribute("aria-expanded") === "true";
+    });
+    if (!Object.keys(open).length) return;
+    var drawn = document.createElement("template");
+    drawn.innerHTML = ev.value.html;
+    drawn.content.querySelectorAll("#session_groups_accordion > .accordion-item").forEach(function (item) {
+      var was = open[item.getAttribute("data-value")];
+      if (was === undefined) return;      // a new group is as the app drew it
+      var button = item.querySelector(".accordion-button");
+      button.classList.toggle("collapsed", !was);
+      button.setAttribute("aria-expanded", String(was));
+      item.querySelector(".accordion-collapse").classList.toggle("show", was);
+    });
+    ev.value.html = drawn.innerHTML;
+  }
   function register() {
     if (!window.jQuery) return;
     var mode;      // the mode of HOME as last reported: the radio reports the same value again when it is mounted again, and that is no change
+    window.jQuery(document).on("shiny:value", keepGroups);
     window.jQuery(document).on("shiny:inputchanged", function (ev) {
       var cfg = window.__spvReturn || {};
       if (ev.name === "sidebar_nav" && ev.value !== cfg.home) forget(cfg.outputs);
