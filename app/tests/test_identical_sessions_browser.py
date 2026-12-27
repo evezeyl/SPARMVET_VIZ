@@ -13,7 +13,8 @@ from shiny.run import ShinyAppProc
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
 import pytest
 
-from app.tests.test_shiny_session_restore import OPEN_RECIPE, SAVED_REASON, _RECORD_NOTICES
+from app.tests.browser_view import RECORD_NOTICES
+from app.tests.test_shiny_session_restore import OPEN_RECIPE, SAVED_REASON
 from app.tests.test_shiny_smoke import _wait_shiny
 
 pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # each test seeds its own session inside its body; an app-written register of the open recipe would be a second one (D-0999)
@@ -31,7 +32,7 @@ def test_two_identical_sessions_are_both_listed_say_so_and_the_continue_of_one_o
     a = seed_register(sm, OPEN_RECIPE, files, label="twin_a", steps=steps, kept=dict(files))
     b = seed_register(sm, OPEN_RECIPE, files, label="twin_b", steps=steps, kept=dict(files))
     try:
-        page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
+        page.add_init_script("document.addEventListener('DOMContentLoaded', " + RECORD_NOTICES + ");")
         page.goto(shiny_app.url)
         page.wait_for_selector("#home_session_list", timeout=60_000)
         rows = page.locator(".spv-session-list-row")

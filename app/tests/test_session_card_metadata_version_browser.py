@@ -12,10 +12,10 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_left_panel
+from app.tests.browser_view import RECORD_NOTICES, open_left_panel
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.example_data_page import answer
-from app.tests.test_shiny_session_restore import _RECORD_NOTICES, _free, _notices, _show_card
+from app.tests.test_shiny_session_restore import _free, _notices, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _open_app, _wait_shiny
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # this module answers the question by hand
@@ -64,7 +64,7 @@ def test_the_card_of_the_session_shows_the_new_metadata_version_right_after_the_
             pass
         page.wait_for_selector(GROUP, timeout=OPENING_MS)
         _wait_shiny(page, OPENING_MS)
-        page.evaluate(_RECORD_NOTICES)
+        page.evaluate(RECORD_NOTICES)
         (register,) = registers_of_recipe(sm.root, DEMO)
         card = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_restore_{session_input_id_part(register['session_id'])}"))
         _open_session_panel(page)

@@ -16,7 +16,7 @@ Run (one file, through the runner): PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.ven
 """
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import open_left_panel, show_place, wait_shiny
+from app.tests.browser_view import clear_notices, notices_said, open_left_panel, show_place, wait_shiny
 from app.tests.test_audit_add_browser import ADD, NEEDS_AUDIT, PANEL, REASON, reason_box
 from app.tests.test_audit_try_browser import back_to_a_clean_page, build_list_condition, enter_audit, press_try, ready, tables, world  # noqa: F401
 from app.tests.test_lineage_view_browser import _line
@@ -66,23 +66,25 @@ def test_restore_with_a_half_written_trial_asks_and_keep_going_changes_nothing_a
     _press_restore(page)
     modal = page.locator(".modal-dialog")
     expect(modal).to_contain_text(QUESTION, timeout=15_000)
+    clear_notices(page)
     page.locator("#leave_pending_no").click()
     wait_shiny(page)
     expect(modal).to_have_count(0, timeout=15_000)
     expect(page.locator(PANEL)).to_be_visible()
     expect(page.locator(ADD)).to_have_count(1)
-    page.wait_for_timeout(3000)      # a restore's line comes after the dialog closed; "no line" must not be judged before it could come
+    page.wait_for_timeout(2000)      # a pause that cannot be a wait for a state: a Restore that should not run would start after the dialog closed
     wait_shiny(page, 60_000)
-    # A Restore says one line with "restored" in it ("Session restored", or "... nothing was restored" when the session has no save). The panel of notices exists only while one is shown.
-    restore_line = page.locator("#shiny-notification-panel .shiny-notification", has_text="estored")
-    assert restore_line.count() == 0, "Keep going restores nothing"      # not `expect`: it would wait until a passing notice has gone and then pass
+    # A Restore says one line with "restored" in it ("Session restored", or "... nothing was restored" when the session has no save). The record holds it even after it has gone.
+    assert notices_said(page, "estored") == [], "Keep going restores nothing"
     _press_restore(page)
     expect(modal).to_contain_text(QUESTION, timeout=15_000)
+    clear_notices(page)
     page.locator("#leave_pending_yes").click()
     wait_shiny(page, 60_000)
     expect(page.locator(PANEL)).to_have_count(0, timeout=20_000)
-    expect(restore_line, "one result line, and the locator finds it").to_have_count(1, timeout=30_000)
-
+    page.wait_for_function("() => window.__seenNotices.some(t => t.includes('estored'))", timeout=30_000)
+    wait_shiny(page, 60_000)
+    assert len(notices_said(page, "estored")) == 1, "one result line: the record sees the line a Restore does say"
 
 @NEEDS_AUDIT
 def test_restore_with_a_trial_written_everywhere_asks_nothing(ready: Page, tables):
