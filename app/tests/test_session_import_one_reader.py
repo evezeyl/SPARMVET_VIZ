@@ -907,3 +907,11 @@ def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_table
     assert {n for n in rebuilt if n.endswith(".tsv") and not n.startswith("session/")} == tables
     for name in tables:
         assert rebuilt[name] == first[name], name
+
+
+@pytest.mark.parametrize("key", ["session_part", "session"])
+def test_a_block_of_the_run_record_that_is_not_a_mapping_is_refused_in_plain_words(tmp_path, monkeypatch, key):
+    """A hand edit of the run record gets the plain refusal, never a raw error of the code."""
+    bundle, _zip, _sid, _manager, _world = made(tmp_path, monkeypatch)
+    edited = edit_member(bundle, "effective_run.yaml", lambda text: yaml.safe_dump({**yaml.safe_load(text), key: "written by hand"}))
+    assert_refused(empty_app(tmp_path), edited, "is not a record", f"'{key}'")

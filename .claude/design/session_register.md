@@ -267,7 +267,7 @@ The import checks, before anything is written, that every copy the register name
 
 ### 10.3 The export bundle and the session
 
-The bundle's `effective_run.yaml` carries a block `session` (session id, audit id, metadata version, events so far, the versions), a block `session_part` (the folder `session/<session id>` and whether it was built at export) and the `fingerprints` of every file (D-1324). The session part of a bundle is the session as it was SAVED: the export is refused when the newest save's audit steps differ from the steps the view shows (`session_part.steps_check`, C4); when no session was saved the part is built in a temporary place at export and removed afterwards (D-1321). The bundle's other file records and layout are the export document's concern (`export_specification.md`).
+The bundle's `effective_run.yaml` carries a block `session` (session id, audit id, metadata version, events so far, the versions), a block `session_part` (the folder `session/<session id>` and whether it was built at export) and the `fingerprints` of every file (D-1324). When the session was built at export, `session_part` also holds `recipe_sha256` and `main_data_hash` of that session. The session part of a bundle is the session as it was SAVED: the export is refused when the newest save's audit steps differ from the steps the view shows (`session_part.steps_check`, C4); when no session was saved the part is built in a temporary place at export and removed afterwards (D-1321). The bundle's other file records and layout are the export document's concern (`export_specification.md`).
 
 ### 10.4 A bundle as a session (D-1053, built 2026-12-06)
 

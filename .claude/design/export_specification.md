@@ -138,7 +138,7 @@ The bundle never replaces what the session zip carries: for that, see the sessio
 | `contact`, `contact_source` | `info.contact` of the recipe, else the deployment's contact; also one `Contact` line in the README; nothing is invented when neither exists (D-0208). |
 | `audit_log` block | The hash of the last record of the log (section 8). |
 | `session` block | Session id, audit id, metadata version, the events so far (a block of its own, not a compared field). |
-| `session_part` | The folder of the session part (`session/<id>`) and whether it was built at export. |
+| `session_part` | The folder of the session part (`session/<id>`) and whether it was built at export. When it was built at export it also holds `recipe_sha256` and `main_data_hash` of that session. |
 | `fingerprints` | sha256 of `audit_steps.yaml`, of every output file and of every file of the session part, written last (D-1324); the import compares them and refuses a mismatch. |
 | `recipe_run` | Which recipe copy the figures ran on (D-0954; named in `current_limits.md`). |
 
