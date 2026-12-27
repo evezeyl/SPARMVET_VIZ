@@ -7,7 +7,7 @@ removes nothing: Try, the reason and "Confirm and add" stay the user's. A prepar
 session, mode, plot, place shown, data choice, audit steps, trial). The words are PROVISIONAL.
 
 # @deps
-# provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION, function:define_prepare_removal_server, function:prepare_buttons
+# provides: function:define_plot_rows_server, function:rows_title, function:rows_note, function:offered, function:show_rows_button, function:shown_rows_now, class:ShownRows, constant:SHOW_ROWS_IN_EXPLORATION, function:define_prepare_removal_server, function:prepare_buttons, function:why_no_step
 # consumes: app/modules/view_badge.py (PREVIEW_ROW_LIMIT, row_count_note), app/modules/removal_facts.py (plot_filtered), app/shared/plot_rows_line.py (Line), app/modules/prepare_removal.py (removable_columns), app/modules/audit_try.py (request_to_show), app/modules/step_reach.py, app/modules/t3_audit_engine.py (staged_filter_row)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md section 12
@@ -35,13 +35,16 @@ logger = logging.getLogger(__name__)
 SHOW_ROWS_IN_EXPLORATION = False      # the one switch for the mode: question 150.1 is open; today Audit mode only
 CLICK = "show_rows_click"
 BUTTON = "Show these rows"
+BUTTON_ONE = "Show this row"
 BACK = "Show the whole table"
 CANNOT = "These rows cannot be shown: the table of the figure does not give the same number of rows as the figure was drawn from."
 
 
 PREPARE_CLICK = "prepare_removal_click"
 PREPARE = "Prepare a step that removes these rows"                                   # PROVISIONAL words, as the next ones
+PREPARE_ONE = "Prepare a step that removes this row"
 PREPARE_OF = "Prepare a step that removes the rows with no value in {column}"
+PREPARE_OF_ONE = "Prepare a step that removes the row with no value in {column}"
 NOT_PREPARED = {
     "trial": "A step is being tried. Add it or discard it first. Nothing was prepared.",
     "building": "A condition is already being built in the Filters panel. Try it or remove it first. Nothing was prepared.",
@@ -50,20 +53,28 @@ NOT_PREPARED = {
     "gone": "This step cannot be prepared now: the table of the figure has changed or cannot be read. Nothing was prepared.",
 }
 _NO_STEP = "No step is prepared here: "
-WHY_NO_STEP = {      # beside "Show these rows", where the button is not (D-1799: never missing without a word); PROVISIONAL words
-    "broken": _NO_STEP + "the line in the figure is broken at these rows, and removing them would join it.",
-    "layer": _NO_STEP + "another layer draws these rows.",
-    "reasons": _NO_STEP + "the rows are missing for more than one reason.",
+WHY_NO_STEP = {      # beside "Show these rows", where the button is not (D-1799: never missing without a word); PROVISIONAL words. The fields are filled by `why_no_step`
+    "broken": _NO_STEP + "the line in the figure is broken at {these}, and removing {them} would join it.",
+    "layer": _NO_STEP + "another layer draws {these}.",
+    "reasons": _NO_STEP + "there is more than one reason why {these} {are} not drawn.",
     "more": _NO_STEP + "the step would remove more rows than are counted here.",
-    "partly": _NO_STEP + "the figure still draws part of these rows.",
+    "partly": _NO_STEP + "the figure still draws part of {these}.",
     "shape": _NO_STEP + "this line is about a shape calculated from several rows.",
-    "colour": _NO_STEP + "these rows have no value for the colour, and the recipe gives missing values no colour.",
-    "panel": _NO_STEP + "their panel has nothing to draw.",
-    "other": _NO_STEP + "the app cannot tell why these rows are not drawn.",
-    "value": _NO_STEP + "these rows are not missing a value.",
+    "colour": _NO_STEP + "the recipe can be changed to draw {these}, so nothing has to be removed from the data.",
+    "panel": _NO_STEP + "the panel of {these} has nothing to draw.",
+    "other": _NO_STEP + "the app cannot tell why {these} {are} not drawn.",
+    "value": _NO_STEP + "{these} {are} not missing a value.",
     "unknown": _NO_STEP + "the app cannot tell which rows it would remove.",
     "trial": "No step is prepared while a step is being tried.",
 }
+
+
+def why_no_step(why: str, one: bool = False) -> str:
+    """The sentence beside a line that has no button for a step; `one`: the line names one row."""
+    words = {"these": "this row", "them": "it", "are": "is"} if one else {"these": "these rows", "them": "them", "are": "are"}
+    return WHY_NO_STEP.get(why, WHY_NO_STEP["unknown"]).format(**words)
+
+
 PREPARED = "Prepared: {column} has a value, at {place}. Nothing is removed yet: press Try to see what it removes."
 UNPREPARED = "The prepared condition was taken away: the recipe, the data, the session or the audit steps changed. Prepare it again from the line under the figure."
 
@@ -106,19 +117,19 @@ def shown_rows_now(shown_rows: Any, rows_key: Callable[[], Optional[tuple]]) -> 
     return record
 
 
-def show_rows_button(recipe_and_session: list, plot_id: str, index: int):
+def show_rows_button(recipe_and_session: list, plot_id: str, index: int, one: bool = False):
     """The button beside the line number `index` of the lines about rows not drawn of the plot `plot_id`; the click carries the recipe and session it was drawn for."""
     value = json.dumps([*recipe_and_session, plot_id, index])
-    return ui.tags.button(BUTTON, type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-show-rows",
+    return ui.tags.button(BUTTON_ONE if one else BUTTON, type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-show-rows",
                           onclick=f"Shiny.setInputValue('{CLICK}', {value}, {{priority: 'event'}})")
 
 
-def prepare_buttons(recipe_and_session: list, plot_id: str, index: int, columns: tuple, why: str, of_several: bool = False) -> list:
+def prepare_buttons(recipe_and_session: list, plot_id: str, index: int, columns: tuple, why: str, of_several: bool = False, one: bool = False) -> list:
     """One button for each column of the line that may be offered (`removable_columns`), or, when there is none, the line that says why. With one empty column in the line the words speak of
-    "these rows"; `of_several`: the line has more, so a button names its column."""
+    "these rows" (`one`: the line names one row, "this row"); `of_several`: the line has more, so a button names its column."""
     if not columns:
-        return [ui.tags.span(WHY_NO_STEP.get(why, WHY_NO_STEP["unknown"]), class_="ms-2 text-muted spv-no-prepare")]
-    return [ui.tags.button(PREPARE if not of_several else PREPARE_OF.format(column=column), type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-prepare-removal",
+        return [ui.tags.span(why_no_step(why, one), class_="ms-2 text-muted spv-no-prepare")]
+    return [ui.tags.button((PREPARE_ONE if one else PREPARE) if not of_several else (PREPARE_OF_ONE if one else PREPARE_OF).format(column=column), type="button", class_="btn btn-sm btn-outline-secondary ms-2 spv-prepare-removal",
                            onclick=f"Shiny.setInputValue('{PREPARE_CLICK}', {json.dumps([*recipe_and_session, plot_id, index, column])}, {{priority: 'event'}})")
             for column in columns]
 

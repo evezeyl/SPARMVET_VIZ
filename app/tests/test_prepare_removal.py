@@ -241,8 +241,7 @@ def test_every_cause_of_rows_not_drawn_has_its_own_answer_about_the_step(cause):
         return
     why = found["no_removal"]
     assert "can_remove" not in found and why in P.WHY_NO_STEP
-    if cause not in (rnd.NO_COLOUR, rnd.EMPTY_PANEL, rnd.OTHER):
-        assert why == "value"
+    assert why == {rnd.NO_COLOUR: "colour", rnd.EMPTY_PANEL: "panel", rnd.OTHER: "other"}.get(cause, "value")
     assert ("not missing a value" in P.WHY_NO_STEP[why]) == (why == "value"), "rows without a value are never told to have one"
 
 
@@ -251,7 +250,8 @@ def test_rows_with_no_value_for_the_colour_are_told_so():
     entry = {"mapping": {"x": "x", "y": "y", "color": "g"}, "layers": [POINT, {"name": "plotnine_scale_color_discrete", "params": {"na_value": "none"}}]}
     [line] = plot_lines(VizFactory().render(table.lazy(), {"plots": {"p": entry}}, "p"))
     assert line.causes[0].kind == rnd.NO_COLOUR and line.can_remove == () and line.no_removal == "colour", line.text
-    assert "no value for the colour" in P.WHY_NO_STEP[line.no_removal]
+    assert "nothing has to be removed" in P.why_no_step(line.no_removal, one=True)
+    assert "no colour" not in P.why_no_step(line.no_removal), "the line says it already: the reason says why no step is offered"
 
 
 @pytest.mark.parametrize("scale", [{"name": "plotnine_scale_y_continuous", "params": {"limits": [0, 2]}}, {"name": "plotnine_scale_y_log10", "params": {}}], ids=["above a limit", "a log axis"])
@@ -261,7 +261,7 @@ def test_a_calculated_shape_is_not_said_to_be_partly_drawn(scale):
     lines = plot_lines(VizFactory().render(table.lazy(), {"plots": {"p": entry}}, "p"))
     assert lines, "a bar is not drawn"
     for line in lines:
-        assert line.no_removal != "partly" and "part of these rows" not in P.WHY_NO_STEP[line.no_removal], (line.text, line.no_removal)
+        assert line.no_removal != "partly" and "part of these rows" not in P.why_no_step(line.no_removal), (line.text, line.no_removal)
 
 
 def test_a_step_that_would_empty_rows_the_line_does_not_count_is_said_to_remove_more():
@@ -280,3 +280,15 @@ def test_only_the_trial_of_the_condition_says_that_the_figure_is_calculated_agai
     _set(world, dataclasses.replace(_record(world), kind=kind))
     with reactive.isolate():
         assert (P_RECALCULATED in str(world.found["trial_entry_ui"]())) is told
+
+
+@pytest.mark.parametrize("why", sorted(P.WHY_NO_STEP))
+def test_one_row_is_this_row_and_more_are_these_rows(why):
+    one, more = P.why_no_step(why, one=True), P.why_no_step(why)
+    assert "these rows" not in one and "{" not in one + more and "this row" not in more
+
+
+def test_the_buttons_of_a_line_with_one_row_name_one_row():
+    assert "Show this row<" in str(P.show_rows_button(["r", "s"], "p", 0, one=True)) and "Show these rows<" in str(P.show_rows_button(["r", "s"], "p", 0))
+    assert "removes this row<" in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "", one=True)[0])
+    assert "removes the row with no value in y<" in str(P.prepare_buttons(["r", "s"], "p", 0, ("y",), "", of_several=True, one=True)[0])

@@ -1665,12 +1665,13 @@ def define_server(input, output, session, *,
                 for i, line in enumerate(picture.not_drawn):
                     if not line.rows:
                         continue
-                    drawn = [show_rows_button(drawn_for, p_id, i)]
+                    one = len(line.rows) == 1
+                    drawn = [show_rows_button(drawn_for, p_id, i, one=one)]
                     if _in_audit():
                         columns, why = (), "trial"
                         if trial_state.get() is None:
                             _place, columns, why = _removal_offer["of"](p_id, i)
-                        drawn += prepare_buttons(drawn_for, p_id, i, columns, why, of_several=len(line.can_remove) > 1)
+                        drawn += prepare_buttons(drawn_for, p_id, i, columns, why, of_several=len(line.can_remove) > 1, one=one)
                     buttons[before + i] = ui.tags.span(*drawn)
             entry = plot_entry_of(active_cfg().raw_config, p_id)
             if not entry:

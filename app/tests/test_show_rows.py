@@ -147,11 +147,11 @@ class Wired:
 @pytest.mark.parametrize("steps", [(), (without_group_a(),)], ids=["no audit line", "under the audit line"])
 def test_home_draws_the_button_on_the_line_of_the_rows_and_on_no_other(tmp_path, monkeypatch, steps):
     items = Wired(tmp_path, monkeypatch, steps=steps).facts()
-    with_button = [item for item in items if P.BUTTON in item]
+    with_button = [item for item in items if P.BUTTON_ONE in item]
     assert len(with_button) == 1, items
     assert "limit" in with_button[0] and len(items) == (2 if steps else 1), items
     if steps:
-        assert "limit" not in items[0] and P.BUTTON not in items[0], "the audit line comes first and has no button"
+        assert "limit" not in items[0] and "spv-show-rows" not in items[0], "the audit line comes first and has no button"
 
 
 def test_the_key_of_the_view_changes_with_what_is_on_the_screen(tmp_path, monkeypatch):
