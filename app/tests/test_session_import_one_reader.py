@@ -598,14 +598,14 @@ def restored_export(world, manager, sid, nodes, monkeypatch):
     register = manager.read_register(sid)
     folder = manager.folder_of(sid)
     saves = manager.list_t3_ghosts(sid)
-    assert saves, "the import brought the saves"
-    wanted = session_files_of_register(register, folder, saves[0].get("metadata_version"))
+    assert saves or not nodes, "the import brought the saves"
+    wanted = session_files_of_register(register, folder, saves[0].get("metadata_version") if saves else None)
     copy = recipe_copy.read_kept(folder, sr.copy_record(register))
     run = recipe_copy.run_on_session(folder, copy, sr.copy_record(register), sid)
     world.orch.set_session_files("tiny", wanted)
     world.orch.set_recipe_run("tiny", run)
-    steps = saves[0]["audit_pipeline"]
-    return export(world, monkeypatch, steps, manager, sid, overrides=saves[0].get("plot_overrides"))[0]
+    steps = saves[0]["audit_pipeline"] if saves else []
+    return export(world, monkeypatch, steps, manager, sid, overrides=saves[0].get("plot_overrides") if saves else None)[0]
 
 
 def test_the_round_trip_export_import_restore_gives_the_same_audited_tables(tmp_path, monkeypatch):
@@ -832,3 +832,36 @@ def test_a_save_that_drops_the_key_of_a_later_join_is_refused_with_the_reason(tm
 def test_a_save_that_drops_another_column_of_a_joined_table_is_imported(tmp_path):
     manager = empty_app(tmp_path)
     assert manager.import_session_zip(joined_session_zip(tmp_path, "T1:T", "group"), limits=BIG)
+
+
+# ---- an export made with no session open: the session built at export is the one the run record names ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("steps", [True, False], ids=["with_steps", "without_steps"])
+@pytest.mark.parametrize("how", ["no_session", "deleted", "deleted_but_still_named", "no_register_can_be_written"])
+def test_an_export_made_with_no_session_can_be_imported_and_gives_the_same_tables(tmp_path, monkeypatch, how, steps):
+    world = Wide(tmp_path / "first")
+    nodes = [step("T1:T")] if steps else []
+    manager, sid = None, ""
+    if how.startswith("deleted"):
+        manager, stored = make_session(world, nodes)
+        manager.delete_session(stored)
+        sid = stored if how == "deleted_but_still_named" else ""
+    elif how == "no_register_can_be_written":
+        (tmp_path / "a_file").write_text("")
+        manager = SessionManager(tmp_path / "a_file")
+        assert not manager.writable
+    first, yielded = export(world, monkeypatch, nodes, manager, sid)
+
+    second_world = Wide(tmp_path / "second")
+    (second_world.data_dir / "T.tsv").write_text("sample_id\tgroup\nz1\tZ\nz2\tZ\n")      # not the data of the export
+    importing = SessionManager(second_world.root / "user")
+    imported = importing.import_session_zip(yielded[0], limits=BIG, expect="bundle")
+    saves = importing.list_t3_ghosts(imported)
+    assert [n["id"] for save in saves for n in save["audit_pipeline"]] == [n["id"] for n in nodes]
+    rebuilt = restored_export(second_world, importing, imported, nodes, monkeypatch)
+    tables = {n for n in first if n.endswith(".tsv") and not n.startswith("session/")}
+    assert any(n.endswith("T1.tsv") for n in tables) and any(n.endswith("_audited.tsv") for n in tables) == steps, tables
+    assert {n for n in rebuilt if n.endswith(".tsv") and not n.startswith("session/")} == tables
+    for name in tables:
+        assert rebuilt[name] == first[name], name

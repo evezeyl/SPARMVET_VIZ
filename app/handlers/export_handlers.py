@@ -78,7 +78,7 @@ from app.modules.recipe_copy import recipe_run_words
 from app.modules.trial_guard import trial_steps_refusal
 from app.modules.step_text_check import (NOT_KEPT, add_state, can_keep, changed_lines, read_record, rebuild_tables, record_path, stop_text, texts_hash, texts_of,
                                          unknown_text)
-from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
+from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, run_record_of_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
 from app.modules.id_warning import content_fingerprint, export_sentences, read_status
 from utils.id_completion import added_line_words
@@ -2431,6 +2431,8 @@ def define_export_server(input, output, session, *,
                         _temp_manager, _temp_id = build_temporary_session(
                             Path(_scratch), orchestrator, data_analysis_recipe_id, _view_steps, _view_overrides, recipe_sha256=prov["data_analysis_recipe_sha256"])
                         _temp_manager.write_session_part(zf, _temp_id, prefix=_session_prefix)
+                        # an import compares the run record with the session part (row 9): the two hashes are those of the register just written into the bundle
+                        effective_run["session"].update(run_record_of_session(_temp_manager.read_register(_temp_id)))
                     _session_part_record["folder"] = f"{SESSION_PART_DIR}/{_temp_id}"
             except WriteFailure:
                 raise      # D-1553: the plain line of the scratch folder is shown by export_bundle_download
@@ -2640,8 +2642,8 @@ def define_export_server(input, output, session, *,
         audit = sr.current_audit(register) or {}
         metadata = sr.current_metadata(register) or {}
         return {"session_id": register.get("session_id"), "session_label": register.get("label"), "register_revision": register.get("revision"),
-                "recipe_id": register.get("data_analysis_recipe_id"), "recipe_sha256": register.get("data_analysis_recipe_sha256"),
-                "main_data_hash": (register.get("main_data") or {}).get("data_hash"), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
+                "recipe_id": register.get("data_analysis_recipe_id"),
+                **run_record_of_session(register), "audit_id": audit.get("id"), "audit_of": audit.get("audit_of"),
                 "metadata_version": metadata.get("id"), "metadata_sha256": metadata.get("sha256"), "events": list(register.get("events") or []),
                 # W1: the software the session was made with (the running app's is in `software_versions` and `git_commit` of this file); None for a session made before the versions were recorded
                 "versions": register.get("versions")}
