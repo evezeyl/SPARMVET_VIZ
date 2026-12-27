@@ -49,7 +49,7 @@ from app.modules.session_manager import (
     check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, KEY_CHARS, mark_as_imported_copy,
     shown_name, now_timestamp, not_a_mapping_line,
 )
-from utils import timestamps, zip_check
+from utils import zip_check
 from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
@@ -142,10 +142,16 @@ def _json_of(zf: zipfile.ZipFile, name: str) -> dict:
     return data
 
 
-def _newest(saves: list[dict]) -> dict | None:
-    """The newest save: `saves` come in the order of their file names, which carry the time to the microsecond, so a tie of `saved_at` (one second) goes to the later file."""
-    ranked = max(enumerate(saves), key=lambda pair: (timestamps.sort_key(pair[1].get("saved_at") or ""), pair[0]), default=None)
-    return ranked[1] if ranked else None
+def _newest(register: dict, documents: dict[str, dict], prefix: str) -> dict | None:
+    """The save Restore will read: of the current audit of the register, in the register's order (`session_register.save_order`), never by the time written in the file (D-2112: a clock set
+    back must neither refuse a genuine export nor hide a duplicate). None when the current audit has no save in the zip."""
+    audit = sr.current_audit(register)
+    if audit is None:
+        return None
+    folder = f"{prefix}{sr.AUDITS_DIR}/{audit.get('id')}/"
+    order = sr.save_order(audit)
+    names = [n for n in documents if n.startswith(folder) and n[len(folder):].startswith("audit_") and "/" not in n[len(folder):]]
+    return documents[max(names, key=lambda n: order(n[len(folder):]))] if names else None
 
 
 def old_bundle_refusal(reason: str, commit: str | None = None) -> str:
@@ -338,7 +344,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                 raise LegacySessionError(problem)
         zipped = documents[register_name]
         saves = [documents[n] for n in save_names]
-        newest = _newest(saves)
+        newest = _newest(zipped, documents, prefix)
         # row 4 (W8, D-0961): app, polars and plotnine versions
         refusal = session_version_refusal(zipped, newest, "imported")
         if refusal:

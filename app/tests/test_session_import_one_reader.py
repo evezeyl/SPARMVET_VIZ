@@ -701,3 +701,32 @@ def test_a_recipe_record_that_names_another_content_than_the_copy_says_is_refuse
     _b, session_zip, *_ = made(tmp_path, monkeypatch)
     other = edit_json(session_zip, "session.json", lambda d: d["recipe_copy"].update(content_sha256="0" * 64))
     assert_refused(empty_app(tmp_path), other, "not the recipe its record names")
+
+
+def made_with_the_clock_set_back(tmp_path, monkeypatch):
+    """A session of two saves with other steps, the earlier one stamped LATER (the computer's clock was set back between them). `(bundle, session zip, id, exporting manager)`."""
+    from utils import timestamps
+    world = Wide(tmp_path / "exporting")
+    first, last = step("T1:T"), {**step("T1:T"), "reason": "a second decision"}
+    with monkeypatch.context() as clock:
+        clock.setattr(timestamps, "now_iso", lambda: "2099-01-01T00:00:00+00:00")
+        manager, sid = make_session(world, [first])
+    manager.write_t3_ghost(sid, [last], {})
+    session_zip = manager.export_session_zip(sid)
+    _members, yielded = export(world, monkeypatch, [last], manager, sid)
+    return yielded[0], session_zip, sid, manager
+
+
+def test_the_newest_save_is_the_one_restore_reads_whatever_the_clock_said(tmp_path, monkeypatch):
+    """D-2112: a genuine export is neither broken nor different, so it is not refused. The newest save is the last one the register names (as Restore reads it), not the latest time."""
+    bundle, session_zip, sid, _manager = made_with_the_clock_set_back(tmp_path, monkeypatch)
+    for kind, data in (("bundle", bundle), ("session", session_zip)):
+        assert empty_app(tmp_path, kind).import_session_zip(data, limits=BIG) == sid
+
+
+def test_the_duplicate_rule_compares_the_save_restore_reads_whatever_the_clock_said(tmp_path, monkeypatch):
+    _bundle, session_zip, _sid, manager = made_with_the_clock_set_back(tmp_path, monkeypatch)
+    before = tree_of(manager)
+    with pytest.raises(SessionSameRegister):
+        manager.import_session_zip(session_zip, limits=BIG)
+    assert tree_of(manager) == before

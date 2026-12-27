@@ -978,8 +978,8 @@ class SessionManager:
         d = folder / sr.AUDITS_DIR / audit["id"]
         ghosts = []
         skipped = []
-        order = {Path(rel).name: n for n, rel in enumerate(audit.get("saves") or [])}      # the newest save is the last one the register names, whatever the clock said
-        for f in sorted(d.glob("audit_*.json"), key=lambda f: (order.get(f.name, -1), f.name), reverse=True):
+        order = sr.save_order(audit)
+        for f in sorted(d.glob("audit_*.json"), key=lambda f: order(f.name), reverse=True):
             try:
                 data = self._read_current_json(f, f"Session {session_id}")
             except LegacySessionError:
