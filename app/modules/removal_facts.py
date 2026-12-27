@@ -14,7 +14,7 @@ shows cannot be told exactly, and it says so: never "no longer counted" for an i
 Pure: no Shiny, no file. The tables are handed in by the caller.
 
 # @deps
-# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:added_lines_removed, function:trial_lines, function:figure_records, function:heading_warning, class:Line
+# provides: class:FigureFacts, function:figure_facts, function:facts_of_tables, function:no_value_count, function:plot_filtered, function:added_lines_removed, function:trial_lines, function:figure_records, function:heading_warning, class:Line
 # consumes: app/modules/audit_readers.py (AGGREGATING_ACTIONS), libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/action_names.py (the action names), libs/utils/src/utils/entity_words.py (EntityWords), libs/utils/src/utils/missing_values.py (na_choice_texts, keep_missing), libs/utils/src/utils/filter_values.py (filter_condition)
 # consumed_by: app/modules/steps_effect.py, app/modules/audit_try.py, app/handlers/audit_stack.py, app/tests/test_removal_facts.py
 # doc: .claude/design/spaces/HOME.md section 12
@@ -105,7 +105,7 @@ def _may_take_rows(step: Any) -> bool:
     return action not in _KEEPS_EVERY_LINE
 
 
-def _plot_filtered(lazy: Any, filters: Sequence[dict]) -> Any:
+def plot_filtered(lazy: Any, filters: Sequence[dict]) -> Any:
     """The plot's `filters` as the plot engine applies them (`viz_factory`: typed values, the rows with no value as `na` says)."""
     schema = lazy.collect_schema()
     for f in filters:
@@ -152,7 +152,7 @@ def figure_facts(graph: RecipeGraph, plot: str, pair: Callable[[str], Tuple[Any,
             if steps:
                 before, after = run_steps(below, before, steps), run_steps(below, after, steps)
             if filters:
-                before, after = _plot_filtered(before, filters), _plot_filtered(after, filters)
+                before, after = plot_filtered(before, filters), plot_filtered(after, filters)
             return facts_of_tables(plot, before, after, column, held)
     except Exception:
         return FigureFacts(plot, why=NOT_RUN)
