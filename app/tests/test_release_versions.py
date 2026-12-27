@@ -161,7 +161,7 @@ def test_an_exported_bundle_with_every_version_passes_the_check_of_the_smoke_tes
     ("app_version", "unknown", "app_version"), ("release_version", "not recorded", "release_version"), ("git_commit", app_versions.NO_GIT_HISTORY, "git_commit"),
     ("git_commit", "", "git_commit"), ("uv_lock_sha256", None, "uv_lock_sha256"), ("software_python", "", "software_versions.python"),
     ("software_polars", "unknown", "software_versions.polars"), ("software_plotnine", None, "software_versions.plotnine"), ("software_shiny", "", "software_versions.shiny"),
-    ("software_app", "unknown", "software_versions.app"),
+    ("software_app", "unknown", "software_versions.app"), ("software_pillow", "", "software_versions.pillow"),
 ])
 def test_the_smoke_check_fails_on_a_version_that_is_not_there(tmp_path, monkeypatch, key, value, named):
     bundle = _bundle(World(tmp_path), [], monkeypatch)

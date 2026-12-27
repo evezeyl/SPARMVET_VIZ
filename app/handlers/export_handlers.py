@@ -310,6 +310,11 @@ def build_export_provenance(
         sw_versions["shiny"] = _shiny.__version__
     except Exception as exc:
         _missing("the version of Shiny", exc)
+    try:
+        import PIL as _pillow       # it writes the pictures of the bundle
+        sw_versions["pillow"] = _pillow.__version__
+    except Exception as exc:
+        _missing("the version of Pillow", exc)
 
     # Data analysis recipe info (EXPORT-AUDIT-COMPLETE-1)
     data_analysis_recipe_path_str = NOT_RECORDED
