@@ -422,3 +422,18 @@ def test_the_entry_of_a_step_says_that_it_acts_on_the_result_of_the_recipe(monke
     _set(w, None)
     with reactive.isolate():
         assert "acts on the result" not in str(w.found["trial_entry_ui"]()), "no step being added, no sentence"
+
+
+def test_the_reason_box_shows_the_tags_already_used_in_the_session(monkeypatch):
+    """D-1265: shown beside the box, in the order of first use; the box itself gets nothing."""
+    nodes: list = []
+    w = _world(monkeypatch, committed=lambda: list(nodes))
+    _flush()
+    _set(w, _record(w))
+    with reactive.isolate():
+        assert "Tags used" not in str(w.found["trial_entry_ui"]()), "no step, no line"
+    nodes.extend([{"id": "a", "reason": "low depth #qc"}, {"id": "b", "reason": "#contaminated see note #3 and #qc"}, {"id": "c", "reason": "no tag"}])
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "Tags used in the reasons of this session: #qc #contaminated</div>" in html
+    assert 'value="#' not in html

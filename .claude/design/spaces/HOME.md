@@ -464,7 +464,7 @@ The condition form and its Try stay in the Filters panel; the column drop and it
 
 The flow reads left to right (D-0778; built): build and Try on the left, check the places in the centre, give the reason and add on the right. The entry sits at the top of the Pipeline Audit panel. For a table shown the panel lists the steps of that table (the recipe's own steps first, then the audit steps written at the table or above it; D-1489, built), and it lists audit steps only: the exploration filters stay in the Filters panel on the left (D-1497; built). While no step reaches the item shown, the panel says "No audit step yet" for a plot, and for a table that none is written at it or above it.
 
-**One decision, one reason** (D-0782, D-0026, D-0920; built, words PROVISIONAL). The reason is typed once and written as the comment of the step at each place. Once the first place is written the reason is locked. Hashtags are a suggested convention (D-0026).
+**One decision, one reason** (D-0782, D-0026, D-0920; built, words PROVISIONAL). The reason is typed once and written as the comment of the step at each place. Once the first place is written the reason is locked. Hashtags are a suggested convention (D-0026). Under the box one line lists the tags used in the reasons of the steps of this session (D-1265; words PROVISIONAL); it is information only, the box is never filled or changed by the app.
 
 **What a step acts on** (D-1995; built, words PROVISIONAL). At the moment of adding, the entry says: "This step acts on the result of the recipe: the recipe and its criteria stay as written."
 
