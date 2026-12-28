@@ -77,7 +77,7 @@ def _written_by_the_app(footer) -> bool:
     return any(str(name).startswith(FOOTER_PREFIX) for name in footer)
 
 
-def remove_tables_of_other_version(folder, version_meta_key: str, version: str) -> List[str]:
+def remove_tables_of_other_version(folder, version_meta_key: str, version: str, stored_versions: Optional[list] = None) -> List[str]:
     """Delete every stored table of `folder` whose footer does not carry `version` under `version_meta_key`; returns the names removed.
 
     A stored table is a Parquet file whose footer holds a key of this app (`write_anchor` writes them all with the prefix `sparmvet_`).
@@ -85,6 +85,7 @@ def remove_tables_of_other_version(folder, version_meta_key: str, version: str) 
     its key can never match again, so it could only take space and, one day, be served by a bug (D-0240, remove what a change made
     invalid when the change is detected). Left alone: a Parquet file with no such key (not one of ours), a file that cannot be
     read (named on the console, the user may want it), a hidden temporary file of a writer, and anything that is not `*.parquet`.
+    `stored_versions`: a list that gets the version mark of each removed table (None: no mark), for the notice to the user.
     """
     removed: List[str] = []
     if not os.path.isdir(folder):
@@ -102,6 +103,8 @@ def remove_tables_of_other_version(folder, version_meta_key: str, version: str) 
             try:
                 os.unlink(full)
                 removed.append(name)
+                if stored_versions is not None:
+                    stored_versions.append(footer.get(version_meta_key))
             except FileNotFoundError:
                 continue
             except OSError as exc:

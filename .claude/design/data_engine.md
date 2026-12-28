@@ -203,7 +203,7 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 
 | When | What is removed | Where |
 |---|---|---|
-| App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
+| App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `stored_tables_rebuilt_notice`, which names every change since the oldest stored version (PROVISIONAL words) |
 | App start | Orphan temporary files | `remove_orphan_temporaries` |
 | Opening of a recipe | Tables of the older naming, again (`opening_build.py`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` at dev 4122f00f, line 24 (the passage is now section 6 of this page) |
 | Opening of a recipe | `__T3_` and `__PS_` files of THIS recipe that no place of the plan owns (a named T3 removed, renamed or without steps) | `opening_build.py` (`orphan_tier3_files`, `sweep_orphan_tier3`) |

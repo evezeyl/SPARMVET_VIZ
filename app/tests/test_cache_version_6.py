@@ -23,7 +23,7 @@ import pytest
 import yaml
 
 from utils import table_keys
-from utils.table_keys import CACHE_VERSION_META, STORED_TABLES_REBUILT_NOTICE, clear_data_analysis_recipe_cache
+from utils.table_keys import CACHE_VERSION_META, STORED_TABLES_CHANGES, clear_data_analysis_recipe_cache, stored_tables_rebuilt_notice
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.modules.session_manager import SessionManager
 from app.tests.test_cache_chain import FILTER_A, OLD_MTIME_NS, World, bump
@@ -32,8 +32,7 @@ from transformer.anchor import remove_tables_of_other_version, write_anchor
 from utils.errors import IngestionError
 from utils.hashing import get_parquet_metadata_hash
 
-NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads data files. "
-          "A result can differ from before, and a file that was read before can be refused.")
+NOTICE = stored_tables_rebuilt_notice([None])      # a stored table with no version mark: every change is named
 
 
 @pytest.fixture(autouse=True)
@@ -54,8 +53,14 @@ def _store(path: Path, key: str, meta_key: str, version: str | None) -> None:
 # --- the wording ---------------------------------------------------------------------------------------------------------------
 
 
-def test_the_notice_is_the_one_sentence_the_review_session_proposed_PROVISIONAL():
-    assert STORED_TABLES_REBUILT_NOTICE == NOTICE
+def test_the_notice_names_every_change_since_the_oldest_stored_version_PROVISIONAL():
+    first = "The tables of your recipes are rebuilt once because the app changed how it reads data files"
+    last = "A result can differ from before, and a file that was read before can be refused."
+    empty, parquet, older = STORED_TABLES_CHANGES[9], STORED_TABLES_CHANGES[10], STORED_TABLES_CHANGES[8]
+    assert stored_tables_rebuilt_notice(["9"]) == f"{first}: {parquet}. {last}"
+    assert stored_tables_rebuilt_notice(["9", "8"]) == f"{first}: {empty}; {parquet}. {last}", "8 to 10 in one update: the change of 9 is told too"
+    assert stored_tables_rebuilt_notice([None, "9"]) == f"{first}: {older}; {empty}; {parquet}. {last}"
+    assert stored_tables_rebuilt_notice(["11"]) == f"{first}. {last}", "a table of a newer app: no change is claimed"
 
 
 # --- a stored table of another version is not served and is removed when it is found -----------------------------------------
@@ -230,10 +235,11 @@ def launch(tmp_path, monkeypatch):
 def test_the_start_removes_the_old_tables_and_the_user_gets_the_notice_once(launch):
     from app.src.bootloader import Bootloader
     launch.mkdir(parents=True, exist_ok=True)
-    _store(launch / "C.parquet", "k", TIER1_KEY_META, None)
+    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, "8")
+    _store(launch / "r@D.parquet", "k", TIER1_KEY_META, "9")
     boot = Bootloader()
-    assert not (launch / "C.parquet").exists()
-    assert boot.take_stored_tables_notice() == NOTICE
+    assert not (launch / "r@C.parquet").exists() and not (launch / "r@D.parquet").exists()
+    assert boot.take_stored_tables_notice() == stored_tables_rebuilt_notice(["8"])
     assert boot.take_stored_tables_notice() is None, "the notice came twice in the same run"
     assert Bootloader().take_stored_tables_notice() is None, "the notice came again at the next start, with nothing stored"
 
@@ -274,9 +280,9 @@ def test_the_session_of_the_app_runs_that_handler_when_it_starts():
     assert "tell_tables_rebuilt(bootloader" in inspect.getsource(recipe_gate_handlers.define_server)
 
 
-def test_the_sentence_was_written_for_the_current_cache_version():
-    """The sentence says what one version changed: a new version must not repeat it."""
-    assert table_keys.STORED_TABLES_REBUILT_NOTICE_VERSION == table_keys.ENGINE_CACHE_VERSION
+def test_the_current_cache_version_has_its_line_in_the_notice():
+    """A new version says what it changed."""
+    assert str(max(STORED_TABLES_CHANGES)) == table_keys.ENGINE_CACHE_VERSION
 
 
 # --- the recipe hash is not changed by the version ----------------------------------------------------------------------------
