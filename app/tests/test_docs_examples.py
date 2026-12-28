@@ -192,7 +192,7 @@ def _stand_in(node, key=None, parent=None):
 def _schema(table_id: str, columns=()) -> dict:
     """A complete table: the entity column `sample_id`, the column `a`, and the columns a join of the block names."""
     fields = {"sample_id": dict(ENTITY), "a": {"type": "String"}}
-    fields.update({name: {"type": "String"} for name in columns})
+    fields.update({name: {"type": "String"} for name in columns if name not in fields})      # a join key that is the entity column stays it (S13)
     return minimal_schema(fields, label=table_id, table_id=table_id)
 
 

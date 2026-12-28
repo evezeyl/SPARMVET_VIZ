@@ -16,7 +16,7 @@ Consumed by: app/handlers/data_import_handlers.py. If deleted: an upload of othe
 from __future__ import annotations
 
 # @deps
-# provides: function:import_impact, function:hashes_of_uploads, class:ImportImpact, function:dialog_title, function:dialog_lines, constant:CONFIRM_LABEL, constant:CONFIRM_LABEL_REOPEN, constant:CANCEL_LABEL
+# provides: function:import_impact, function:hashes_of_uploads, class:ImportImpact, function:dialog_title, function:dialog_lines, function:partial_lines, constant:PARTIAL_TITLE, constant:PARTIAL_CONFIRM_LABEL, constant:CONFIRM_LABEL, constant:CONFIRM_LABEL_REOPEN, constant:CANCEL_LABEL
 # consumes: app/modules/session_data.py (sha256_of), app/modules/session_register.py (main_data_hash_of, main_tables, find_registers, file_words, METADATA_ID)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_session.py
 # doc: .claude/design/session_register.md#4, .claude/design/spaces/HOME.md section 16, D-0720, D-0723
@@ -34,6 +34,9 @@ CONFIRM_LABEL = "Apply: start a new session"
 CONFIRM_LABEL_REOPEN = "Apply: go to that session"
 CONFIRM_LABEL_SEVERAL = "Apply: then choose a session"
 CANCEL_LABEL = "Cancel: change nothing"
+# PROVISIONAL words: the question about a metadata file that holds only some values of the data (D-1912)
+PARTIAL_TITLE = "The metadata file matches only part of the data"
+PARTIAL_CONFIRM_LABEL = "Apply: take the file"
 
 
 @dataclass(frozen=True)
@@ -115,7 +118,12 @@ def dialog_title(impact: ImportImpact) -> str:
     return "This opens the session of this data" if impact.reopens else "This starts a new session"
 
 
-def dialog_lines(impact: ImportImpact) -> list[str]:
+def partial_lines(compared: Iterable[str]) -> list[str]:
+    """The plain lines of the question about a metadata file that holds only some values of the data (PROVISIONAL words): the numbers, then what a yes and a no do."""
+    return [*compared, "Nothing has been kept yet. Take the file if these values are meant to be without metadata; else cancel and correct the file."]
+
+
+def dialog_lines(impact: ImportImpact, compared: Iterable[str] = ()) -> list[str]:
     """The plain lines of the dialog before Apply, in reading order (PROVISIONAL words): what the files are, what happens to the session, what stays, what to do to come back."""
     tables = ", ".join(f"{name} (for {table})" for table, name in impact.changed)
     earlier = f"the session '{impact.earlier_label}'" if impact.earlier_label else "the session of the earlier data"
@@ -132,5 +140,6 @@ def dialog_lines(impact: ImportImpact) -> list[str]:
         lines.append("The metadata file of this Apply is used by the new session too.")
     if impact.unknown_now:
         lines.append("The app could not read the files the session reads now, so it cannot tell whether these files differ from them.")
+    lines.extend(compared)      # what the metadata holds of the data's values: the user decides on this dialog, there is no second one
     lines.append("The app keeps a copy of each file; your own files are not changed. You can come back to any session in the Session panel.")
     return lines
