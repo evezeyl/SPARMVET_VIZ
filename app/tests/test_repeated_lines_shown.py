@@ -5,6 +5,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_repeated_lines_sho
 """
 from pathlib import Path
 
+import polars as pl
 import pytest
 import yaml
 
@@ -72,6 +73,17 @@ def test_a_repeated_metadata_line_is_a_refusal_of_the_repeated_id_alone(tmp_path
     assert said(check.warnings) == []
 
 
+def test_the_data_check_of_home_warns_about_a_parquet_file(tmp_path):
+    """A Parquet file has no row read on the way in: the warning comes from a read of its own."""
+    data = tmp_path / "d"
+    data.mkdir()
+    pl.DataFrame({"x": [1, 2, 1]}).write_parquet(data / "t.parquet")
+    recipe = minimal_recipe("w", schemas={"T": minimal_schema({"x": "Int64"}, label="t")})
+    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "d/t.parquet"})
+    check = quiet(check_data_analysis_recipe_data, tmp_path / "w.yaml")
+    assert check.problems == [] and len(said(check.warnings)) == 1 and "rows 1 and 3" in said(check.warnings)[0]
+
+
 # -- Data Import --------------------------------------------------------------------------------------------------------
 
 def test_data_import_accepts_the_file_and_says_the_lines(tmp_path):
@@ -113,6 +125,17 @@ def test_an_entry_of_the_log_made_without_the_warning_gets_a_new_entry_when_the_
     path.write_text(yaml.safe_dump(log, sort_keys=False))
     again, _, _ = opened(tmp_path, orchestrator, recipe)
     assert again.outcome.new and len(read_log(path)["entries"]) == 2
+
+
+def test_the_export_log_adds_its_entry_when_the_log_of_the_session_holds_the_same_state_without_the_lines(tmp_path):
+    orchestrator, recipe = staged(tmp_path)
+    run_, keys, user = opened(tmp_path, orchestrator, recipe)
+    path = log_path(id_log_folder(user), SID)
+    log = yaml.safe_load(path.read_text())
+    del log["entries"][-1]["repeated_lines"]                          # as a log written before D-0747 was built
+    path.write_text(yaml.safe_dump(log, sort_keys=False))
+    held = yaml.safe_load(export_log_text(user, SID, "w", run_, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN))
+    assert len(held["entries"]) == 2 and held["entries"][-1]["repeated_lines"] == list(run_.repeated)
 
 
 def test_the_lines_of_a_table_that_takes_no_part_are_logged_and_told_in_the_export(tmp_path):
