@@ -25,7 +25,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import give_a_value, open_left_panel, open_plot, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
+from app.tests.browser_view import give_a_value, open_left_panel, open_plot, panel_title, preview_rows, set_mode, set_view, show_the_plots_table, wait_preview_rows, wait_preview_rows_below
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -553,7 +553,7 @@ class TestPhase25Panels:
         left = page.locator("#nav_sidebar")
         expect(left.get_by_role("button", name="Prepare and check files", exact=True)).to_be_visible(timeout=OPENING_WAIT_MS)
         for home_panel in ("Filters", "Reproducibility bundle", "Session", "Data analysis templates", "Data Import"):
-            expect(left.get_by_text(home_panel, exact=True)).not_to_be_visible(timeout=OPENING_WAIT_MS)      # HOME's panels leave when its sidebar is drawn again (the server is busy while HOME opens)
+            expect(panel_title(left, home_panel)).not_to_be_visible(timeout=OPENING_WAIT_MS)      # HOME's panels leave when its sidebar is drawn again (the server is busy while HOME opens)
 
     def test_test_lab_right_sidebar_shows_only_the_decisions(self, page: Page, shiny_app: ShinyAppProc):
         """The right sidebar of Test Lab holds the decisions and nothing else (Eve, 2026-12-20): the list of the five earlier tools that issue #55 once put there is gone, the tools are chosen in
