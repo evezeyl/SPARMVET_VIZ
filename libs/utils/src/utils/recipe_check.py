@@ -666,6 +666,15 @@ class _Check:
             self.schema_ids.add("metadata_schema")
             self.schema_bodies["metadata_schema"] = raw["metadata_schema"]
             self.schema(raw["metadata_schema"], "metadata_schema")
+            self.metadata_id_rule(raw["metadata_schema"])
+
+    def metadata_id_rule(self, schema: Any) -> None:
+        """S13 (D-1878): the metadata names its id column (`is_entity_id: true` on a field), so that an uploaded metadata file can be checked. Data tables and look-ups
+        without an id column stay allowed. More than one marked field is left as it is. A schema whose fields cannot be read is refused by its own checks. PROVISIONAL words."""
+        fields = schema.get("input_fields") if isinstance(schema, dict) else None
+        if isinstance(fields, dict) and fields and not id_completion.declared_id_columns(schema):
+            self.add("S13", "metadata_schema", "the metadata table (metadata_schema) does not name its id column, so an uploaded metadata file cannot be checked",
+                     "write is_entity_id: true on the column of metadata_schema that identifies the entity, with its completion block")
 
     def schema(self, schema: Any, path: str) -> None:
         if not isinstance(schema, dict):
