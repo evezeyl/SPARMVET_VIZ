@@ -13,7 +13,7 @@ from polars.exceptions import PanicException
 from transformer.data_wrangler import step_at_fault
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
-from transformer.join_diagnosis import JoinCheck
+from transformer.join_diagnosis import JoinCheck, explain_validation_error
 from utils.errors import TransformationError
 from utils import join_keys
 from utils.step_migration import removed_action_catalog
@@ -315,7 +315,8 @@ class DataAssembler:
                     self.join_checks.append(JoinCheck(
                         location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}",
                         right_id=right_id, left=plain_lf, right=self.ingredients[right_id], validate=step["validate"],
-                        left_keys=left_keys, right_keys=right_keys, nulls_equal=bool(step.get("nulls_equal")), how=str(step.get("how", "left"))))
+                        left_keys=left_keys, right_keys=right_keys, nulls_equal=bool(step.get("nulls_equal")), how=str(step.get("how", "left")),
+                        join_id=self.join_id, step=i + 1))
 
             # Execute the action via the shared registry (ADR-018).
             # Wrap Polars and registry errors in PipelineError for structured diagnostics
@@ -412,6 +413,10 @@ class DataAssembler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
+                # a later step that computes the table itself (pivot, sample, describe) runs the earlier joins here: a refused `validate` is told as the join's, not as this step's
+                explained = explain_validation_error(exc, self.join_checks) if isinstance(exc, pl.exceptions.ComputeError) else None
+                if explained is not None:
+                    raise explained from exc
                 problem, number = step_at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",

@@ -1,8 +1,9 @@
 """The file and the line of a place of a recipe (D-0342): the one function that turns a problem's place into "File <name>, line <n>".
 
 A place is the path of keys the recipe check gives (`data_schemas.Genes.tier1.steps[2].column`, counted from 1). The line is that of the element in the file the
-user can correct, also inside an `!include` ("included from <main file>, line <m>"). A line is given only when the element found in that file NOW equals the element
-that was checked: a file changed since, a copy that does not match its template, or a place that cannot be found give no line, never a wrong one. A place that ends
+user can correct, also inside an `!include` ("included from <main file>, line <m>"). A line is given only when what that file holds NOW equals what was
+checked: for a place in a list, the list from its start to the item (the step, with its position and everything before it); else the element that holds the last key. A file
+changed since, a copy that does not match its template, or a place that cannot be found give no line, never a wrong one. A place that ends
 with a key that is missing gives the line of the element that should hold it. File names are relative to the folder of the recipe: no path of the computer.
 
 Nothing is read until a place is asked for (a recipe with no problem costs nothing). The YAML is read by the loader of the recipes (`utils.recipe_loader`) and by the
@@ -92,6 +93,16 @@ def _element(raw: Any, keys: List[Part]) -> Any:
     return raw
 
 
+def _compared(raw: Any, keys: List[Part]) -> Any:
+    """What must be the same in the checked recipe and in the file for the line of `keys` to be said: in a list, the items up to and including the one the place is in (so the
+    place keeps its position and nothing before it differs); without a list, the element that holds the last key."""
+    for depth, part in enumerate(keys):
+        if isinstance(part, int):
+            held = _element(raw, keys[:depth])
+            return held[:part + 1] if isinstance(held, list) and part < len(held) else _MISSING
+    return _element(raw, keys[:-1]) if len(keys) > 1 else _element(raw, keys)
+
+
 class RecipeLines:
     """The lines of one recipe file (the one the user can correct), read when the first place is asked for."""
 
@@ -105,10 +116,10 @@ class RecipeLines:
             keys = _keys_of(checked, path)
             if keys is None:
                 return None
-            expected = _element(checked, keys)
+            expected = _compared(checked, keys)
             if self._raw is _MISSING:
                 self._raw = load_recipe(self.recipe_file)[0]
-            now = _element(self._raw, keys)
+            now = _compared(self._raw, keys)
             if now is _MISSING or _plain(now) != _plain(expected):
                 return None
             return self._locate(keys)
@@ -178,7 +189,7 @@ def step_path(raw: Any, name: str, tier: int, step: Optional[int]) -> Optional[s
 
 
 def step_number_of(error: BaseException) -> Optional[int]:
-    """The number of the failed step: `error.failed_at` (`app.shared.build.FailedAt`), or the one the step runner wrote in the error's `pipeline_error`; None when neither says."""
+    """The number of the failed step: `error.failed_at` (`utils.errors.FailedAt`), or the one the step runner wrote in the error's `pipeline_error`; None when neither says."""
     at = getattr(error, "failed_at", None)
     if at is not None:
         return at.step
@@ -196,12 +207,13 @@ def with_place(text: str, place: str) -> str:
 
 def add_place(error: BaseException, lines: "RecipeLines", raw: Any, name: Optional[str] = None, tier: int = 1) -> BaseException:
     """`error` with the file and line of its failed step added to its sentence; unchanged when no step or no line is found. The step is `error.failed_at`
-    (`app.shared.build.FailedAt`), or the number the step runner wrote in the error's `pipeline_error` for the table `name` of `tier`."""
-    at, step = getattr(error, "failed_at", None), step_number_of(error)
-    if at is not None:
-        name, tier = at.name, at.tier
-    place = lines.suffix(raw, step_path(raw, name, tier, step)) if name is not None and step else None
-    if place:
-        error.message = with_place(str(error), place)
+    (`utils.errors.FailedAt`), or the number the step runner wrote in the error's `pipeline_error` for the table `name` of `tier`. An error that names several steps
+    (`error.failed_ats`: several joins refused at once) says the place of each, told apart by the path in brackets."""
+    held = getattr(error, "failed_ats", None) or ([error.failed_at] if getattr(error, "failed_at", None) is not None else [])
+    wanted = [(at.name, at.tier, at.step) for at in held] or [(name, tier, step_number_of(error))]
+    found = [lines.suffix(raw, step_path(raw, n, t, s)) for n, t, s in wanted if n is not None and s]
+    places = "; ".join(place for place in found if place)
+    if places:
+        error.message = with_place(str(error), places)
         error.args = (error.message,)
     return error

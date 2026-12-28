@@ -4,7 +4,7 @@
 Polars checks `validate` when the plan runs and answers "join keys did not fulfill 1:1 validation". POLARS decides whether the
 join fails; this module only explains afterwards, by looking at the key columns of the joins the assembler listed
 (`JoinCheck`, one per join step that writes `validate`). It runs at the place where the engine runs the plan
-(`transformer.anchor.write_anchor`), never before.
+(`transformer.anchor.write_anchor`, or the assembler when a later step computes the table itself), never before.
 
 Consumed by: transformer.anchor, transformer.data_assembler. If deleted: the raw Polars message reaches the user.
 
@@ -19,7 +19,7 @@ from typing import List, Optional
 
 import polars as pl
 
-from utils.errors import TransformationError
+from utils.errors import FailedAt, TransformationError
 
 _UNSUPPORTED = re.compile(r"(1:1|1:m|m:1) validation on a (\w+) join is not supported")
 _REFUSED = re.compile(r"did not fulfill (1:1|1:m|m:1|m:m) validation")
@@ -37,6 +37,17 @@ class JoinCheck:
     right_keys: List[str]
     nulls_equal: bool = False
     how: str = "left"
+    join_id: str = ""            # the join of the recipe and the number of the step in its tier 1 (from 1): where the file and line are found (D-0342)
+    step: Optional[int] = None
+
+
+def _refusal(message: str, tip: str, checks: List[JoinCheck]) -> TransformationError:
+    """The error, with `failed_at` (the first) and `failed_ats` (all) of the steps it names, when they are known."""
+    error = TransformationError(message, tip=tip)
+    found = [FailedAt(c.join_id, 1, c.step) for c in checks if c.join_id and c.step]
+    if found:
+        error.failed_at, error.failed_ats = found[0], found
+    return error
 
 
 def _repeated(frame: pl.LazyFrame, keys: List[str], nulls_equal: bool) -> pl.DataFrame:
@@ -98,11 +109,11 @@ def explain_validation_error(exc: BaseException, checks: Optional[List[JoinCheck
     unsupported = _UNSUPPORTED.search(str(exc))
     if unsupported:
         wanted, how = unsupported.group(1), unsupported.group(2).lower()
-        matching = [c for c in checks if c.validate == wanted and c.how == how] or checks[:1]
+        named = [c for c in checks if c.validate == wanted and c.how == how]
+        matching = named or checks[:1]
         parts = [f"{c.location}: polars_join with the second table {c.right_id!r}: validate '{wanted}' cannot be used with how '{how}'; "
                  f"Polars cannot check the keys of a {how} join with this validate" for c in matching]
-        return TransformationError("; and ".join(parts),
-                                   tip="Remove validate (or write 'm:m') from this step, or join with another how (for example inner or left)")
+        return _refusal("; and ".join(parts), "Remove validate (or write 'm:m') from this step, or join with another how (for example inner or left)", named)
     found = _REFUSED.search(str(exc))
     if not found:
         return None
@@ -112,7 +123,7 @@ def explain_validation_error(exc: BaseException, checks: Optional[List[JoinCheck
     refused = [c for c in candidates if _polars_refuses(c)]
     if refused:
         explained = [_explain(c, c.validate) for c in refused]
-        return TransformationError("; and ".join(m for m, _ in explained), tip=explained[0][1])
+        return _refusal("; and ".join(m for m, _ in explained), explained[0][1], refused)
     if not candidates:
         return None
     named = "; ".join(f"{c.location} (second table {c.right_id!r}, key {c.left_keys})" for c in candidates)

@@ -820,6 +820,8 @@ class DataOrchestrator:
         # its version) is written into the anchor, so a change in any of them rebuilds it and a change elsewhere does not.
         try:
             lf = store_table(lf, output_path, TIER1_KEY_META, built_key, join_checks=parts.assembler.join_checks, still_valid=unchanged)
+        except TransformationError as exc:          # a refused `validate`, already in plain words: it names its join and step
+            raise self._placed(exc, data_analysis_recipe_id, data_analysis_recipe)
         except pl.exceptions.PolarsError as exc:
             raise self._placed(explain_join_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, parts, ingredients, all_schemas,
                                                     self.locator(data_analysis_recipe_id), self.read_memo), data_analysis_recipe_id, data_analysis_recipe) from exc

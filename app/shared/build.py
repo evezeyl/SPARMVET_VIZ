@@ -39,7 +39,7 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, constant:SESSION_COPY_ADVICE, function:tip_of, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, function:empty_cells_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:broken_table_of_join, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
+# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, constant:SESSION_COPY_ADVICE, function:tip_of, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, function:empty_cells_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:broken_table_of_join, function:explain_tier2_failure, function:explain_tier3_failure, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
 # consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/ingestion/src/ingestion/repeated_lines.py (of_parquet, RepeatedLines), libs/ingestion/src/ingestion/declared.py (unsaid_empty_cells, empty_cell_lists), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, without_step_words, with_tip, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
@@ -66,7 +66,7 @@ from utils.recipe_fault import SESSION_COPY_ADVICE      # noqa: F401 - the one s
 from utils.place_names import place_name
 from utils.build_failure import (computed_failure, first_failing_step, short_engine_text, step_failure_error, table_failure_error, whole_column_failure, without_counts,
                                  with_tip, without_step_words)
-from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
+from utils.errors import DataAnalysisRecipeError, FailedAt, IngestionError, SPARMVET_Error, TransformationError
 from utils.formula_check import NOT_GUESSED, YEAR_NOT_WRITTEN
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
@@ -597,16 +597,6 @@ def date_from_text_refusals(recipe_id: str, recipe: dict, tables: dict) -> list:
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 # The failure explanations: a build that failed says which table, which tier and which step (D-0176, D-0326; `utils.build_failure`)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class FailedAt:
-    """Where a build failed, as the explanation found it: the table, join or plot (`name`), its tier (1, 2 or 3) and the number of the first step that fails
-    (1-based; None when no single step could be named). Carried by the plain error of `explain_*_failure` as `failed_at`, so that a reader can mark the step
-    without reading the sentence (BLUEPRINT's preview, BP-S13). HOME reads only the sentence."""
-    name: str
-    tier: int
-    step: Optional[int]
-
 
 def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Optional[Callable[[int], Any]], name: str, tier: int,
                apply: Optional[Callable[[Any, Any], Any]] = None) -> Exception:

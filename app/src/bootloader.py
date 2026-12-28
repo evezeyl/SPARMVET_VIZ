@@ -275,7 +275,7 @@ class Bootloader:
         )
         self._gate_state = {name: self._watch(path) for name, path in self._all_data_analysis_recipes.items()}
         self._recipe_scan_cache: dict[str, tuple] = {}   # recipe name -> (stat key of its files and folders, recipe files, content signature, data files): `_recipe_scan`
-        self._copy_gate_cache: dict[str, tuple] = {}   # path of the run file of a session's copy of its template (W2) -> (content signature, structure problems): `copy_gate`
+        self._copy_gate_cache: dict[str, tuple] = {}   # (run file of a session's copy of its template (W2), template) -> (signatures of the files of both, structure problems): `copy_gate`
         self._data_status_cache: dict[tuple, tuple] = {}   # (recipe name, the per-session mapping asked with) -> (signature of its files and data files, DataStatus): `data_status`
         self.default_data_analysis_recipe_name = self._resolve_default_data_analysis_recipe()
 
@@ -707,14 +707,20 @@ class Bootloader:
     def copy_gate(self, path: str, template: str | None = None) -> list[str]:
         """The STRUCTURE check of the HOME load gate on the run file of a session's flat copy of its template (W2, D-1002): the plain problems, empty when it passes. The same function as for a recipe on disk
         (`_gate_one`); kept while the files of the copy keep their size and modification time, because HOME asks on every draw."""
-        _, signature, _ = self._recipe_scan(f"copygate:{path}", path, data=False)
-        held = self._copy_gate_cache.get(path)
+        _, copy_signature, _ = self._recipe_scan(f"copygate:{path}", path, data=False)
+        signature = (copy_signature, self._template_signature(template))      # a message says a line of the template: it is made again when the template changes
+        key = (path, template)
+        held = self._copy_gate_cache.get(key)
         if held is not None and held[0] == signature:
             return held[1]
         problems, _contact = self._gate_one(path, template)      # the user corrects the template, not the copy: a line is said only where the two hold the same
         result = [str(p) for p in problems]
-        self._copy_gate_cache = {**self._copy_gate_cache, path: (signature, result)}
+        self._copy_gate_cache = {**self._copy_gate_cache, key: (signature, result)}
         return result
+
+    def _template_signature(self, template: str | None) -> tuple | None:
+        """The content signature of every file of the template (its included files too), None without a template."""
+        return None if template is None else self._recipe_scan(f"template:{template}", template, data=False)[1]
 
     def data_status(self, name: str, session_files: dict | None = None, recipe_path: str | None = None, session_only: bool = False) -> DataStatus:
         """The data check of ONE recipe, made when the user chooses it (D-0768: no periodic check, nothing at start).
@@ -739,7 +745,8 @@ class Bootloader:
             scan_name = name
         _, recipe_signature, data_files = self._recipe_scan(scan_name, path)
         mapped = tuple(sorted((table, str(f.path)) for table, f in (session_files or {}).items()))
-        signature = (recipe_signature, self._data_stat_signature(data_files + [p for _, p in mapped]), mapped)
+        template_signature = self._template_signature(self._all_data_analysis_recipes.get(name)) if recipe_path is not None else None      # its lines are said
+        signature = (recipe_signature, self._data_stat_signature(data_files + [p for _, p in mapped]), mapped, template_signature)
         cache_key = (scan_name, mapped, bool(session_only))
         held = self._data_status_cache.get(cache_key)
         if held is not None and held[0] == signature:

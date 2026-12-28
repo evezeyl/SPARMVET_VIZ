@@ -3,7 +3,9 @@ import copy
 from pathlib import Path
 from types import SimpleNamespace
 
-from utils.errors import TransformationError
+import pytest
+
+from utils.errors import FailedAt, TransformationError
 from utils.recipe_loader import load_recipe
 from utils.recipe_place import RecipeLines, add_place, step_path, with_place
 
@@ -90,8 +92,32 @@ def test_a_file_changed_since_the_check_gives_no_wrong_line(tmp_path):
     checked = read(path)
     path.write_text(MAIN.replace("by: [id]", "by: [other]"))
     assert RecipeLines(path).words(checked, "data_schemas.Genes.tier1.steps[1].by") is None
-    # a part that did not change keeps its place
+    # a later step of a list whose earlier step changed: no line either (its position can no longer be trusted)
+    assert RecipeLines(path).words(checked, "data_schemas.Genes.tier1.steps[2]") is None
+
+
+@pytest.mark.parametrize("path_of", ["data_schemas.Genes.tier1.steps[1].by", "data_schemas.Genes.tier1.steps[2]", "data_schemas.Genes.tier1.steps[2].exprs"])
+def test_a_step_put_before_in_the_file_gives_no_line_of_another_step(tmp_path, path_of):
+    """The file now holds another step at the same position, with the same key and value: its line would be that of the other step."""
+    path = recipe(tmp_path)
+    checked = read(path)
+    path.write_text(MAIN.replace("        - action: polars_sort\n", "        - action: polars_unique\n          by: [id]\n          exprs: [id]\n        - action: polars_sort\n"))
+    assert RecipeLines(path).words(checked, path_of) is None
+
+
+def test_a_step_appended_after_keeps_the_line_of_an_earlier_step(tmp_path):
+    path = recipe(tmp_path)
+    checked = read(path)
+    path.write_text(MAIN.replace("exprs: [id]}\n", "exprs: [id]}\n        - {action: polars_unique}\n"))
     assert RecipeLines(path).words(checked, "data_schemas.Genes.tier1.steps[2]") == "File demo.yaml, line 9"
+
+
+def test_add_place_says_every_step_an_error_names(tmp_path):
+    path = recipe(tmp_path)
+    error = TransformationError("two joins refused")
+    error.failed_ats = [FailedAt("Genes", 1, 1), FailedAt("Genes", 1, 2)]
+    add_place(error, RecipeLines(path), read(path))
+    assert "File demo.yaml, line 7 (data_schemas.Genes.tier1.steps[1]); File demo.yaml, line 9 (data_schemas.Genes.tier1.steps[2])" in str(error)
 
 
 def test_a_copy_that_differs_from_its_template_gives_no_line(tmp_path):
