@@ -530,9 +530,9 @@ def test_a_restored_session_hands_the_rule_the_engine_plan_of_the_open_recipe(tm
     given = []
     real = key_drop.DropGate.__init__
 
-    def init(self, raw, plans=None):
+    def init(self, raw, plans=None, **said):
         given.append(plans)
-        real(self, raw, plans)
+        real(self, raw, plans, **said)
     monkeypatch.setattr(key_drop.DropGate, "__init__", init)
     sentinel = object()
 

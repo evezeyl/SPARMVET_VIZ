@@ -72,7 +72,7 @@ def test_an_audit_step_refused_because_the_recipe_is_at_fault(monkeypatch, at_fa
     monkeypatch.setattr(audit_places, "add_step", refused)
     monkeypatch.setattr(audit_places, "translate_t3_node", lambda node: [{"action": "polars_filter"}])
     monkeypatch.setattr(audit_places, "start_audit", lambda recipe, *a, **k: SimpleNamespace(recipe=recipe))
-    node = {"id": "audit_1", "node_type": "filter_row", "place": "T1:T", "reason": "r"}
+    node = {"id": "audit_1", "node_type": "filter_row", "params": {"column": "sample_id", "op": "eq", "value": "a"}, "place": "T1:T", "reason": "r"}
     with pytest.raises(AuditCopyError) as told:
         audit_places.audit_copy_for(_recipe(), [node], None)
     assert str(told.value).count(SESSION_COPY_ADVICE) == int(at_fault)
