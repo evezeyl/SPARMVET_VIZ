@@ -169,7 +169,8 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
     verdicts = [Verdict(c.name, c.ds_id, c.tmp_path, "", too_large[c]) if c in too_large
                 else _check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered, missing) for c in candidates]
     # the comparison of the linking column needs every file of the Apply readable; with a copy gone nothing of the data changes (only its own bytes are accepted)
-    return verdicts if missing or not all(v.ok for v in verdicts) else _compare_links(orchestrator, recipe_id, verdicts)
+    compare = METADATA_ID in schemas and not missing and all(v.ok for v in verdicts)
+    return _compare_links(orchestrator, recipe_id, verdicts) if compare else verdicts
 
 
 def _compare_links(orchestrator: Any, recipe_id: str, verdicts: list[Verdict]) -> list[Verdict]:
