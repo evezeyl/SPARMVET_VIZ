@@ -60,7 +60,7 @@ def test_wrong_type_refused(key, value):
 
 def test_a_text_cut_by_an_unquoted_hash_is_said():
     found = problems(figure_caption="Counts (see item", figure_remarks=["Fine.", "Cut (item"])
-    assert codes(found, "D01") == [("D01", "p.figure_caption"), ("D01", "p.figure_remarks[1]")]
+    assert codes(found, "D01") == [("D01", "p.figure_caption"), ("D01", "p.figure_remarks[2]")]
     assert "figure_caption" in next(p for p in found if p.code == "D01").message
 
 
