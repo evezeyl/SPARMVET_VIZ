@@ -384,7 +384,8 @@ def define_data_import_server(input, output, session, *,
 
     # ── Reactive: validate + write on Apply ──────────────────────────────────
 
-    # S8: the files of an Apply that waits for the user's yes (other main data: a new session); nothing of them is kept until the yes
+    # S8 and D-1912: the files of an Apply that waits for the user's yes (other main data: a new session; a metadata file that holds only some values of the data);
+    # nothing of them is kept until the yes
     _asked: dict = {}
 
     def _candidates_of(pending: list) -> list[Candidate]:
@@ -430,19 +431,22 @@ def define_data_import_server(input, output, session, *,
         return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id, content_sha256=content,
                                  sessions_root=(session_manager.root if look else None), earlier_label=label)
 
-    def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:
-        confirm_label = dis.CONFIRM_LABEL_SEVERAL if impact.several else dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
+    def _ask(title: str, lines: list, confirm_label: str, button_id: str) -> None:
         ui.modal_show(dialogs.modal(
-            *[ui.p(line, class_="mb-2") for line in dis.dialog_lines(impact)],
-            title=dis.dialog_title(impact),
+            *[ui.p(line, class_="mb-2") for line in lines],
+            title=title,
             easy_close=True,
             footer=ui.TagList(
                 ui.modal_button(dis.CANCEL_LABEL),
                 # a button of its own click count: an action button drawn again restarts at its old count (as the id warning's buttons)
-                ui.tags.button(confirm_label, type="button", class_="btn btn-primary btn-sm", id="data_import_confirm_new_session",
+                ui.tags.button(confirm_label, type="button", class_="btn btn-primary btn-sm", id=button_id,
                                onclick="Shiny.setInputValue('data_import_new_session_yes', Date.now(), {priority: 'event'});"),
             ),
         ))
+
+    def _show_new_session_dialog(impact: "dis.ImportImpact", compared: list) -> None:
+        confirm_label = dis.CONFIRM_LABEL_SEVERAL if impact.several else dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
+        _ask(dis.dialog_title(impact), dis.dialog_lines(impact, compared), confirm_label, "data_import_confirm_new_session")
 
     @_notify.as_one_result
     def _finish(pending: list, candidates: list, verdicts: list | None, *, other_data: bool = False) -> None:
@@ -533,9 +537,14 @@ def define_data_import_server(input, output, session, *,
         if all(v.ok for v in verdicts):
             # S8: other main data is another session: the user is told before anything is kept, and says yes or no. A file that fails the check never gets here (it writes nothing, as before).
             impact = _impact_of(data_analysis_recipe_id, verdicts)
-            if impact.asks:
-                _asked.update(pending=pending, candidates=candidates)
-                _show_new_session_dialog(impact)
+            compared = [line for v in verdicts for line in v.compared]
+            partial = any(v.ask for v in verdicts)      # D-1912: some values match: the user decides, on the one dialog of this Apply
+            if impact.asks or partial:
+                _asked.update(pending=pending, candidates=candidates, other_data=impact.asks)
+                if impact.asks:
+                    _show_new_session_dialog(impact, compared)
+                else:
+                    _ask(dis.PARTIAL_TITLE, dis.partial_lines(compared), dis.PARTIAL_CONFIRM_LABEL, "data_import_confirm_partial")
                 return
         _finish(pending, candidates, verdicts)
 
@@ -552,4 +561,4 @@ def define_data_import_server(input, output, session, *,
             _notify(f"⚠️ {refusal}", type="warning", duration=10)
             return
         # checked again: the files are the user's, the recipe may have changed while the dialog was open
-        _finish(asked["pending"], asked["candidates"], None, other_data=True)
+        _finish(asked["pending"], asked["candidates"], None, other_data=asked["other_data"])

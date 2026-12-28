@@ -75,6 +75,8 @@ class Verdict:
     shared: tuple[str, ...] = ()      # the other tables of the recipe that read the same file (each of them reads the candidate too)
     warnings: tuple[str, ...] = ()    # what the user must know about an accepted file: lines that are there more than once (D-0747); a metadata update that does not describe every id of the session (S7, D-0714)
     notes: tuple[str, ...] = ()       # information about an accepted file that is no warning: the comparison of the linking column when every value matched (D-1912)
+    compared: tuple[str, ...] = ()    # every line of the comparison of the linking column, as the dialog before the Apply shows it
+    ask: bool = False                 # an uploaded metadata file holds only some values of the data: nothing is kept until the user says to take it (D-1912)
 
     @property
     def ok(self) -> bool:
@@ -175,7 +177,8 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
 
 def _compare_links(orchestrator: Any, recipe_id: str, verdicts: list[Verdict]) -> list[Verdict]:
     """The comparison of the linking column (`app/modules/metadata_link.py`, D-1912), on the files of this Apply judged together. A metadata file that no value of the data
-    matches is refused; otherwise the lines are said. A data file uploaded after the metadata is never refused for it: the lines are said with it (PROVISIONAL, the builder's)."""
+    matches (no table of those compared, the ones that name ids included) is refused; where it holds only some values the user is asked (`ask`); otherwise the lines are said.
+    A data file uploaded after the metadata is never refused or asked about for it: the lines are said with it (PROVISIONAL, the builder's)."""
     uploads = {table: SourceFile(v.tmp_path, v.name) for v in verdicts for table in v.tables}
     checks = metadata_link.link_checks(orchestrator, recipe_id, uploads)
     if not checks:
@@ -188,9 +191,12 @@ def _compare_links(orchestrator: Any, recipe_id: str, verdicts: list[Verdict]) -
         problem, way_out = metadata_link.refusal(verdict.name, made)
         verdicts[target] = replace(verdict, error=say(problem + _guide_pointer(orchestrator, recipe_id), way_out))
         return verdicts
-    warnings = tuple(metadata_link.words(c) for c in made if c.missing)
-    notes = tuple(metadata_link.words(c) for c in checks if not (c.made and c.missing))
-    verdicts[target] = replace(verdict, warnings=(*verdict.warnings, *warnings), notes=(*verdict.notes, *notes))
+    # a table that names ids and misses some of them is told by the rule of the ids; its line here is only information
+    short = [c for c in made if c.missing and not c.has_ids]
+    warnings = tuple(metadata_link.words(c) for c in short)
+    notes = tuple(metadata_link.words(c) for c in checks if c not in short)
+    verdicts[target] = replace(verdict, warnings=(*verdict.warnings, *warnings), notes=(*verdict.notes, *notes),
+                               compared=tuple(metadata_link.words(c) for c in checks), ask=bool(short) and metadata is not None)
     return verdicts
 
 
@@ -219,6 +225,7 @@ class _UpdateContext:
     participant: Any = None
     main_ids: frozenset = frozenset()
     previous_ids: frozenset = frozenset()
+    data_names_ids: bool = False      # a main table names an id column, whether or not a line of it holds one
     problem: str = ""
 
 
@@ -278,8 +285,8 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
     if meta is None:      # the recipe check refuses such a recipe (S13); a recipe that gets here anyway is not let in unchecked (D-1877)
         return _UpdateContext(problem=say("The recipe does not say which column of the metadata holds the ids (is_entity_id), so the metadata update cannot be checked.",
                                            "Ask the person who maintains the recipe to mark that column (is_entity_id: true) in metadata_schema."))
-    main_ids = frozenset(i for t in read.values() if t.kind == DATA and t.table not in metadata_like for i in t.ids)
-    return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset())
+    main = [t for t in read.values() if t.kind == DATA and t.table not in metadata_like]
+    return _UpdateContext(meta, frozenset(i for t in main for i in t.ids), frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset(), bool(main))
 
 
 def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, assigned: Counter, sharing: dict[str, tuple[str, ...]],
@@ -320,7 +327,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         # ids of the data undescribed is accepted and told that it is not complete (D-0714)
         if update.problem:
             return update.problem
-        if not update.main_ids and not update.previous_ids:
+        if not update.data_names_ids and not update.previous_ids:
             return None      # no data table names an id and no metadata is in use: there is no set of ids yet; the linking column is compared instead (`_compare_links`)
         check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
         refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
@@ -347,7 +354,9 @@ def _about_the_metadata(orchestrator: Any, recipe_id: str, c: Candidate, error: 
     """A refusal of a metadata file that names the file and points to the guide of the recipe (D-1911), the reason and the way out kept."""
     message, separator, way_out = error.partition(SEPARATOR)
     if c.name not in message:
-        message = f"The metadata file '{c.name}' was refused: {message}"
+        subject = "The metadata file "
+        # a reason that already speaks of the metadata file gets the name, not a second "The metadata file"
+        message = (f"{subject}'{c.name}' {message[len(subject):]}" if message.startswith(subject) else f"{subject}'{c.name}' was refused: {message}")
     return message + _guide_pointer(orchestrator, recipe_id) + separator + way_out
 
 
