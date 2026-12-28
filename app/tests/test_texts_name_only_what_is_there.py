@@ -43,7 +43,6 @@ LISTED = {
     ("app/modules/data_import_session.py", "dialog_lines", "You can come back to any session"): ("metadata_ingestion_enabled", "the question of an upload"),
     ("app/modules/session_choice.py", None, "of this template cannot be opened"): ("session_management_enabled", "the list of sessions is shown only with the panel"),
     ("app/modules/app_features_validator.py", None, "brings its right panel"): (None, "a start message about the setup, read by who writes it"),
-    ("app/modules/app_features_validator.py", "validate", "BLUEPRINT.md (7.3)"): (None, "a reference of a start message"),
     ("app/modules/app_root.py", "blueprint_folder_inside_home", "is inside HOME"): (None, "a start message that stops the app: the folders of the setup are wrong"),
     ("app/modules/app_root.py", None, "This folder belongs to the SPARMVET-VIZ app"): (None, "the README of the app's folder, about drafts"),
     ("app/modules/renamed_keys.py", None, "their own API key"): (None, "a start message about an old setup file"),
