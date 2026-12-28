@@ -115,7 +115,7 @@ session_import:
 
 # ─── Recipe guide (optional, key names PROVISIONAL) ───
 # recipe_guide.max_kb: a guide of a recipe (<recipe id>_guide.md) longer than this is not shown; the page says so and names the limit. In kB (1 kB = 1000
-#   bytes), default 200, a number above 0. The page is drawn on the server, so a long guide can make other users wait.
+#   bytes), default 200, a number above 0 and at most 10000. The page is drawn on the server, so a long guide can make other users wait.
 # recipe_guide:
 #   max_kb: 200
 

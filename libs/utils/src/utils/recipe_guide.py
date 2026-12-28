@@ -22,7 +22,7 @@ followed), at most `max_bytes()` long (200 kB, or `recipe_guide.max_kb` of the d
 Pure: no Shiny, no engine.
 
 # @deps
-# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:OLD_GUIDE_SUFFIX, constant:DEFAULT_MAX_KB, constant:SETTING_BLOCK, constant:SETTING_KEY, function:max_kb_from, function:set_max_kb, function:max_bytes, function:old_name_of, function:old_name_line, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, constant:QUICK_FORM, constant:FIGURES_HEADING, constant:MORE_HEADING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of, function:formulas_of
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:OLD_GUIDE_SUFFIX, constant:DEFAULT_MAX_KB, constant:HIGHEST_MAX_KB, function:old_file_note, constant:SETTING_BLOCK, constant:SETTING_KEY, function:max_kb_from, function:set_max_kb, function:max_bytes, function:old_name_of, function:old_name_line, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, constant:QUICK_FORM, constant:FIGURES_HEADING, constant:MORE_HEADING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of, function:formulas_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, libs/utils/tests/test_recipe_guide_layers.py, app/shared/guide_page.py, app/blueprint/guide_tab.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
@@ -31,10 +31,9 @@ Pure: no Shiny, no engine.
 from __future__ import annotations
 
 import hashlib
-import math
 import itertools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -52,6 +51,7 @@ GALLERY_RECIPE = "data_analysis_recipe.yaml"
 # the server, so a guide written to be slow (from a session zip or a bundle) would make other users wait: 200 kB of such a text takes some seconds, up to about 8 CPU seconds for the slowest shapes
 # measured (2026-12-26, loaded machine; `safe_markdown` searches no long paragraph for bare addresses). The example guide is 12 kB.
 DEFAULT_MAX_KB = 200
+HIGHEST_MAX_KB = 10_000      # PROVISIONAL: the guide is read into the memory and drawn on the server; a larger limit is refused at start
 SETTING_BLOCK, SETTING_KEY = "recipe_guide", "max_kb"      # PROVISIONAL key names
 _max_kb: float = DEFAULT_MAX_KB
 
@@ -79,7 +79,7 @@ _FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
 
 def max_kb_from(deployment_config: Optional[dict], deployment_path: str = "") -> float:
     """The limit of a shown guide in kB, from `recipe_guide.max_kb` of the deployment file; the default when the block or the key is not written. Raises ValueError with one plain line for a value that
-    is not a positive number, or for a key that does not exist; nothing is corrected silently. PROVISIONAL words."""
+    is not a number above 0 and at most `HIGHEST_MAX_KB`, or for a key that does not exist; nothing is corrected silently. PROVISIONAL words."""
     where = f"the deployment file {deployment_path}" if deployment_path else "the deployment file"
     block = (deployment_config or {}).get(SETTING_BLOCK)
     if block is None:
@@ -90,8 +90,10 @@ def max_kb_from(deployment_config: Optional[dict], deployment_path: str = "") ->
     if unknown:
         raise ValueError(f"{SETTING_BLOCK}.{unknown[0]} in {where} is not a known key; the key is {SETTING_BLOCK}.{SETTING_KEY}.")
     value = block.get(SETTING_KEY, DEFAULT_MAX_KB)
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
-        raise ValueError(f"{SETTING_BLOCK}.{SETTING_KEY} in {where} must be a number of kB above 0, not {value!r}.")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= HIGHEST_MAX_KB:      # the comparison also refuses nan and infinity, and never converts a huge whole number
+        shown = repr(value)
+        shown = shown if len(shown) <= 40 else shown[:40] + "..."
+        raise ValueError(f"{SETTING_BLOCK}.{SETTING_KEY} in {where} must be a number of kB above 0 and at most {HIGHEST_MAX_KB}, not {shown}.")
     return value
 
 
@@ -115,6 +117,7 @@ class Guide:
     text: str = ""
     problem: str = ""
     unread: bool = False
+    note: str = ""          # one sentence the reader needs beside this guide: a file with the old name is there too and is not read
 
     @property
     def sha256(self) -> str:
@@ -134,6 +137,19 @@ def old_name_of(recipe_id: str) -> str:
 def old_name_line(recipe_id: str) -> str:
     """The one sentence for a guide that is there under the old name (PROVISIONAL words)."""
     return f"A guide with the old file name is here: {old_name_of(recipe_id)}. Rename it to {guide_name(recipe_id)}; the app does not read it under the old name."
+
+
+def old_name_not_read_line(recipe_id: str) -> str:
+    """The sentence where both names are there (PROVISIONAL words)."""
+    return f"The file {old_name_of(recipe_id)} has the old guide name and is not read; the guide is {guide_name(recipe_id)}."
+
+
+def old_file_note(recipe: Union[str, Path]) -> str:
+    """The one sentence for a recipe file beside which both names are there, "" otherwise: whoever edited the old file must not believe that their text is shown (PROVISIONAL words)."""
+    recipe = Path(recipe)
+    there = lambda place: place.exists() or place.is_symlink()      # noqa: E731
+    both = there(guide_file_of(recipe)) and there(recipe.with_name(old_name_of(recipe.stem)))
+    return old_name_not_read_line(recipe.stem) if both else ""
 
 
 def guide_file_of(recipe: Union[str, Path]) -> Path:
@@ -169,6 +185,15 @@ def guide_from_bytes(name: str, data: bytes) -> Guide:
 
 
 def read_guide(file: Optional[Path]) -> Optional[Guide]:
+    """The guide in `file` (`_read_guide_file`), with the sentence of `old_file_note` when a file with the old name lies beside a guide with the new one."""
+    guide = _read_guide_file(file)
+    if guide is None or not guide.name.endswith(GUIDE_SUFFIX):
+        return guide
+    note = old_file_note(Path(file).with_name(f"{guide.name[: -len(GUIDE_SUFFIX)]}.yaml"))
+    return replace(guide, note=note) if note else guide
+
+
+def _read_guide_file(file: Optional[Path]) -> Optional[Guide]:
     """The guide in `file`, or None when there is none (None given, or nothing at that place). A file with the old name is not opened: it is a guide with one sentence, `old_name_line`. Only a regular file whose real place is in the folder it is named in is read: a guide from
     somebody else may be a link to another file of this computer."""
     if file is None:

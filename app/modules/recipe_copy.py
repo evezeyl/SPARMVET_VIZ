@@ -57,7 +57,7 @@ from app.modules import session_data
 from utils.table_keys import dataset_file_hashes, files_signature, fileset_hash_of, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
 from utils.recipe_flat_text import Unplaced, one_text
-from utils.recipe_guide import Guide, find_guide, guide_name, read_guide
+from utils.recipe_guide import Guide, find_guide, guide_name, old_file_note, read_guide
 from utils.timestamps import now_iso
 from utils.error_notice import notice
 from app.shared.gate import checker_problems
@@ -515,7 +515,8 @@ def guide_for(orchestrator, recipe_id: str, run: RecipeRun | None) -> GuideShown
     recorded, unreadable = _guide_record(run)
     if run is not None and run.guide is not None:
         changed = CHANGED_GUIDE_NOTE if guide_changed_in_session(run) else ""
-        return GuideShown(run.guide, " ".join(line for line in (unreadable, changed) if line))
+        beside = old_file_note(template_file(orchestrator, recipe_id))      # the session keeps its own guide; whoever edits the old file beside the template must still hear it
+        return GuideShown(run.guide, " ".join(line for line in (unreadable, changed, "" if beside == run.guide.note else beside) if line))
     lost = LOST_GUIDE_NOTE if recorded.get("stored") else ""
     current = read_guide(find_guide(template_file(orchestrator, recipe_id)))
     if current is None or run is None or current.problem:      # a guide that cannot be shown says why itself; it is not "the guide the recipe has now"

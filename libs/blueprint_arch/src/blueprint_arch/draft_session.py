@@ -65,7 +65,7 @@ from utils.recipe_check import RECIPE_ID_FORM, spec
 from utils import recipe_branch, zip_check
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
-from utils.recipe_guide import find_guide, guide_file_of, guide_name, read_guide
+from utils.recipe_guide import find_guide, guide_file_of, guide_name, old_name_of, read_guide
 from utils.recipe_loader import RecipeReadCache, load_recipe
 from utils.strict_yaml import dump_plain, load_strict
 from utils.timestamps import now_iso
@@ -295,7 +295,10 @@ class DraftSession:
     def guide_origin(self) -> Optional[Path]:
         """The guide file beside the recipe file this draft was imported from (there or not), None when the draft has no such place."""
         origin = self.recipe_origin()
-        return None if origin is None else find_guide(origin) or guide_file_of(origin)
+        if origin is None:
+            return None
+        found = find_guide(origin)
+        return guide_file_of(origin) if found is None or found.name == old_name_of(origin.stem) else found      # where to WRITE a guide: never the old name
 
     def reread_guide(self) -> GuideRead:
         """Replace the draft's copy of the guide by the guide as it is now where the recipe came from: found, read and limited as at the import. Only the draft's copy is
@@ -752,7 +755,7 @@ class DraftStore:
         if guide.problem:
             return [f"The guide of the recipe was not copied: {guide.problem}"]
         _write_atomic(recipe_folder / guide_name(recipe_id), guide.data)
-        return []
+        return [guide.note] if guide.note else []
 
     def _copy_example_data(self, source: Path, recipe_id: str, recipe_folder: Path, extra: Sequence[Path] = ()) -> List[str]:
         """Copy the example-data file of the original and the data files it lists into the draft (`data/`, paths from the recipe's

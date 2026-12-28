@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+from app.blueprint import guide_tab
 from app.modules import recipe_copy as rc
 from app.modules import recipe_guide_view as gv
 from app.modules.session_import import imported_line
@@ -23,7 +24,7 @@ from app.shared.guide_page import NO_GUIDE
 from app.src.bootloader import Bootloader
 from app.tests.test_bootloader_launch import _deployment, clean_launch_env  # noqa: F401  (the writer and the fixture of the launch tests)
 from app.tests.test_session_flat_copy import DEMO, ROOT, _sync, _template, _view
-from app.tests.test_recipe_guide_travels import BIG
+from app.tests.test_recipe_guide_travels import BIG, _export, _store
 from blueprint_arch.draft_session import DraftStore
 from utils import recipe_guide as rg
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -126,6 +127,65 @@ def test_blueprint_says_the_line_when_it_takes_a_recipe_in(tmp_path):
     assert not list(done.session.recipe_folder.glob("*.md"))
 
 
+# -- both files there ------------------------------------------------------------------------------------------------------
+
+
+def _note():
+    return rg.old_name_not_read_line(DEMO)
+
+
+def test_home_and_the_export_say_that_the_old_file_is_not_read_when_both_are_there(world):
+    (world.recipes / NEW_NAME).write_bytes(TEXT)
+    (world.recipes / OLD_NAME).write_bytes(b"edited by hand")
+    view = _view(world.recipes, world.manager)
+    sid = _sync(view, world.manager)["session_id"]
+    page = gv.guide_view(view, DEMO, view.recipe_run(DEMO), {})
+    assert page.text == TEXT.decode() and page.notices.count(_note()) == 1
+    assert f"      {_note()}" in gv.readme_lines(page)
+    again = _view(world.recipes, world.manager)      # the session holds its own guide only; the old file beside the template is still told
+    again.set_recipe_run(DEMO, world.manager.run_of_session(world.manager.read_register(sid)))
+    assert gv.guide_view(again, DEMO, again.recipe_run(DEMO), {}).notices.count(_note()) == 1
+    (world.recipes / OLD_NAME).unlink()
+    assert _note() not in gv.guide_view(again, DEMO, again.recipe_run(DEMO), {}).notices
+
+
+def test_the_report_of_an_import_says_that_the_old_file_is_not_read_when_the_zip_holds_both(world):
+    (world.recipes / NEW_NAME).write_bytes(TEXT)
+    sid = _sync(_view(world.recipes, world.manager), world.manager)["session_id"]
+    (world.manager.folder_of(sid) / OLD_NAME).write_bytes(b"old")
+    other = SessionManager(world.tmp / "other")
+    key = other.import_session_zip(world.manager.export_session_zip(sid), limits=BIG)
+    line = imported_line(other, key, sessions_offered=True)
+    assert _note() in line and rg.old_name_line(DEMO) not in line
+
+
+def test_blueprint_names_the_new_file_to_write_and_says_when_the_old_one_lies_beside(tmp_path):
+    source = tmp_path / "hers"
+    source.mkdir()
+    (source / "small.yaml").write_text("id: small\n", encoding="utf-8")
+    (source / "small_readme.md").write_bytes(TEXT)
+    store = DraftStore(tmp_path / "sessions")
+    only_old = store.import_recipe(source / "small.yaml", name="t").session
+    assert only_old.guide_origin() == source / "small_guide.md"
+    model = SimpleNamespace(session=only_old, raw=lambda: {}, read_problems=lambda: [])
+    assert str(source / "small_guide.md") in guide_tab._writer_note(model) and "_readme.md" not in guide_tab._writer_note(model)
+    assert only_old.reread_guide().problem == rg.old_name_line("small")
+    (source / "small_guide.md").write_bytes(TEXT)
+    done = store.import_recipe(source / "small.yaml", name="u")
+    assert rg.old_name_not_read_line("small") in done.notes
+    model = SimpleNamespace(session=done.session, raw=lambda: {}, read_problems=lambda: [])
+    assert rg.old_name_not_read_line("small") in guide_tab.draft_page(model).notices
+
+
+def test_an_export_from_blueprint_says_that_the_old_file_is_not_read(world):
+    (world.recipes / NEW_NAME).write_bytes(TEXT)
+    made = _store(world).import_recipe(world.template, name="t")
+    folder = made.session.recipe_folder
+    (folder / OLD_NAME).write_bytes(b"old")
+    exported = _export(world, folder / f"{DEMO}.yaml")
+    assert any(rg.old_name_not_read_line(DEMO) in warning for warning in exported.warnings), exported.warnings
+
+
 # -- the limit ------------------------------------------------------------------------------------------------------------
 
 
@@ -138,16 +198,16 @@ def test_a_guide_longer_than_the_limit_in_force_is_told_with_that_limit(tmp_path
     assert read.text == "" and read.problem == "The guide r_guide.md is longer than 2 kB, so it is not shown." and read.unread
     rg.set_max_kb(2.5)
     assert rg.read_guide(guide).text
-    rg.set_max_kb(1000000)
-    assert rg.guide_from_bytes("g", b"a" * 1_000_000_001).problem == "The guide g is longer than 1000000 kB, so it is not shown."
+    rg.set_max_kb(rg.max_kb_from({"recipe_guide": {"max_kb": rg.HIGHEST_MAX_KB}}))
+    assert rg.read_guide(guide).text, "the highest limit is read without a fault"
 
 
-@pytest.mark.parametrize("value", [0, -1, "200", True, None, float("inf"), float("nan")])
+@pytest.mark.parametrize("value", [0, -1, "200", True, None, float("inf"), float("nan"), 10_001, 1e300, 10**400])
 def test_a_limit_that_is_not_a_positive_number_is_refused_naming_the_key(value):
     with pytest.raises(ValueError) as error:
         rg.max_kb_from({"recipe_guide": {"max_kb": value}}, "/x/dep.yaml")
     text = str(error.value)
-    assert "recipe_guide.max_kb" in text and "/x/dep.yaml" in text and "above 0" in text and "\n" not in text
+    assert "recipe_guide.max_kb" in text and "/x/dep.yaml" in text and "above 0 and at most 10000" in text and "\n" not in text and len(text) < 200
 
 
 @pytest.mark.parametrize("block", [{"max_bytes": 5}, [], 7])
@@ -160,8 +220,9 @@ def test_without_the_block_or_the_key_the_limit_is_200_kb():
     assert rg.max_kb_from({}) == rg.max_kb_from({"recipe_guide": None}) == rg.max_kb_from({"recipe_guide": {}}) == 200
 
 
-def test_the_app_refuses_a_wrong_value_at_start(tmp_path, monkeypatch, capsys):
-    deployment, _ = _deployment(tmp_path, default_app_features="qa", recipe_guide={"max_kb": 0})
+@pytest.mark.parametrize("value", [0, 10**400])
+def test_the_app_refuses_a_wrong_value_at_start(tmp_path, monkeypatch, capsys, value):
+    deployment, _ = _deployment(tmp_path, default_app_features="qa", recipe_guide={"max_kb": value})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(deployment))
     with pytest.raises(SystemExit):
         Bootloader()

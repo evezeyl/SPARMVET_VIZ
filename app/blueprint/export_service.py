@@ -260,6 +260,8 @@ def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path],
         notes.append(f"The guide of the recipe was not copied: {guide.problem}")
     elif guide is not None:
         (built / guide_name(recipe_id)).write_bytes(guide.data)
+    if guide is not None and guide.note:
+        notes.append(guide.note)
     listing = example_data_file_of(source)
     if with_data and listing.is_file():
         found = read_example_data(listing, recipe_id, None, allowed=allowed or None)

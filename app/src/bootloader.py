@@ -546,7 +546,7 @@ class Bootloader:
                 component="Bootloader",
                 problem=str(exc),
                 location=f"{recipe_guide.SETTING_BLOCK} in {self.deployment_path}",
-                fix=f"Write {recipe_guide.SETTING_BLOCK}.{recipe_guide.SETTING_KEY} as a number of kB above 0, or remove the block to use {recipe_guide.DEFAULT_MAX_KB} kB.",
+                fix=f"Write {recipe_guide.SETTING_BLOCK}.{recipe_guide.SETTING_KEY} as a number of kB above 0 and at most {recipe_guide.HIGHEST_MAX_KB}, or remove the block to use {recipe_guide.DEFAULT_MAX_KB} kB.",
                 who="operator",
                 reference="docs/deployment/deployment_guide.qmd",
             ))

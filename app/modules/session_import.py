@@ -51,7 +51,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line, certain_key_drop_refusals,
 )
 from utils import zip_check
-from utils.recipe_guide import guide_name, old_name_line, old_name_of
+from utils.recipe_guide import guide_name, old_name_line, old_name_not_read_line, old_name_of
 from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
@@ -271,8 +271,9 @@ def _shown_findings(layout: ZipLayout, names: list[str], left_out: list[str], sa
     """What the import found that neither breaks the result nor changes it: one sentence each, shown after the import, never asked about (D-2112). PROVISIONAL words."""
     shown: list[str] = []
     recipe_id = str(register.get("data_analysis_recipe_id") or "")
-    if recipe_id and layout.prefix + old_name_of(recipe_id) in names and layout.prefix + guide_name(recipe_id) not in names:      # D-1763: told, not read, not converted
-        shown.append(old_name_line(recipe_id))
+    if recipe_id and layout.prefix + old_name_of(recipe_id) in names:      # D-1763: told, not read, not converted
+        both = layout.prefix + guide_name(recipe_id) in names
+        shown.append(old_name_not_read_line(recipe_id) if both else old_name_line(recipe_id))
     if layout.kind == "session" and f"{layout.prefix}{layout.session_id}.audit_log.jsonl" not in names:
         # said only when there was a history: a save holds audit steps, or the register names a save that the zip does not hold
         named = [layout.prefix + str(rel) for audit in register.get("audits") or [] for rel in audit.get("saves") or []]
