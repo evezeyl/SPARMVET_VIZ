@@ -271,3 +271,25 @@ def test_the_line_about_the_metadata_names_the_whole_next_step_as_the_screen_has
         expect(page.locator("#bp-check_line")).to_contain_text("0 errors", timeout=30000)
     finally:
         page.close()
+
+
+def test_no_id_column_is_not_offered_once_the_table_is_said_to_be_the_metadata(browser, screen_app, files):
+    """A choice made before the kind goes back to "Choose...": the recipe check would refuse a metadata table without an id column."""
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    try:
+        _new_recipe(page, screen_app, "noid")
+        _give(page, files, "metadata.tsv")
+        select = page.locator("#bp-idcol_metadata_tsv")
+        page.select_option("#bp-idcol_metadata_tsv", "__none__")
+        page.select_option("#bp-kind_metadata_tsv", "metadata")
+        expect(select.locator("option[value='__none__']")).to_have_count(0, timeout=15000)
+        expect(select).to_have_value("")
+        expect(page.locator(".spv-bp-filecard")).to_contain_text("The metadata needs a column that holds the id of each row")
+        page.click("#bp-create_session")
+        _wait(page)
+        expect(page.locator(".spv-bp-filecard")).to_have_count(1)                  # nothing was made
+        page.select_option("#bp-kind_metadata_tsv", "data")
+        expect(select.locator("option[value='__none__']")).to_have_count(1, timeout=15000)
+    finally:
+        page.close()

@@ -4,7 +4,7 @@ One place for the sentences that are new in the step by step way of making a rec
 HOME's own (`app/shared/file_check.py`).
 
 # @deps
-# provides: constant:NAMES_NOT_COMPARED, constant:KIND_NOT_CHOSEN, constant:METADATA_JOIN_LINE, function:kind_not_chosen, constant:FILES_TAKEN, constant:NEXT_JOIN_LINE, constant:KIND_CHOICES, function:files_taken, function:created_line, function:preview_title, function:preview_line
+# provides: constant:NAMES_NOT_COMPARED, constant:KIND_NOT_CHOSEN, constant:METADATA_JOIN_LINE, function:kind_not_chosen, constant:FILES_TAKEN, constant:NEXT_JOIN_LINE, constant:KIND_CHOICES, constant:NO_ID_CHOICE, constant:METADATA_NEEDS_ID, function:files_taken, function:created_line, function:preview_title, function:preview_line
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_steps.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
 # @end_deps
@@ -14,6 +14,8 @@ from __future__ import annotations
 from typing import Sequence
 
 KIND_CHOICES = {"data": "A data table", "metadata": "The metadata (one row per entity)", "additional": "Additional data (a look-up table)"}      # the keys are the kinds of `scaffold`
+NO_ID_CHOICE = "__none__"      # the value of "This table has no id column" in the list of id columns
+METADATA_NEEDS_ID = "The metadata needs a column that holds the id of each row, so that an uploaded metadata file can be checked."      # PROVISIONAL words
 NEW_RECIPE_ASKS = "For each file, say its table id, the column that holds the id of each row, and the kind of table. \"Preview\" shows the first rows and the proposed type of each column. The joins come later."
 PREVIEW_BUTTON = "Preview the data"
 NO_JOIN_YET = "The recipe is made with these tables only. You add the joins afterwards, in the open recipe, with \"New join\"."

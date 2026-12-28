@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from app.blueprint.new_recipe_flow import UploadedFiles, card_key, id_clashes
+from app.blueprint.new_recipe_flow import UploadedFiles, card_key, id_clashes, id_column_choices
 from app.blueprint.scaffold import ScaffoldRefused, column_note
 from app.shared.file_check import TEST_LAB_CONVERT_POINTER, TEST_LAB_WAY_OUT, check_file, name_refusal
 
@@ -269,3 +269,11 @@ def test_the_line_after_create_for_each_kind_of_recipe():
     assert created_line(1, False) == words.NEXT_JOIN_LINE_ONE_TABLE and "plot" in created_line(1, False)
     assert created_line(3, False) == words.NEXT_JOIN_LINE
     assert created_line(2, True) == ""
+
+
+def test_the_metadata_is_not_offered_a_table_with_no_id_column():
+    """The recipe check refuses a metadata table without an id column (S13), so the choice is not offered for it; the other kinds, and a table whose kind is not chosen yet, keep it."""
+    for kind in ("", KIND_DATA, KIND_ADDITIONAL):
+        assert list(id_column_choices(["sample", "country"], kind)) == ["", words.NO_ID_CHOICE, "sample", "country"], kind
+    assert list(id_column_choices(["sample", "country"], KIND_METADATA)) == ["", "sample", "country"]
+    assert list(id_column_choices([], KIND_METADATA)) == [""]
