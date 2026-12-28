@@ -213,6 +213,8 @@ def test_without_the_session_panel_two_sessions_on_the_same_data_are_told_and_no
     assert sc.pending(two.manager, two.view, DEMO, False) == ([], 0)
     files = files_now(two.view, DEMO)
     before = sorted(p.name for p in two.manager.root.iterdir())
-    with pytest.raises(DuplicateSessions):
+    with pytest.raises(DuplicateSessions) as refused:
         two.manager.ensure_register(DEMO, files, copy=two.view.recipe_run(DEMO), prefer=None)
+    told = str(refused.value)       # the sentence HOME shows the user (read in the code, the screen is not tested here)
+    assert f"Several sessions of the template {DEMO} on this data are stored" in told and "The app does not choose between them." in told
     assert sorted(p.name for p in two.manager.root.iterdir()) == before
