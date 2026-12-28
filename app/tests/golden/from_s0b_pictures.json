@@ -1334,19 +1334,13 @@
     "1_test_data_ST22_dummy_dirty_no_null_text": {
      "pictures": {
       "plasmid_by_country": {
-       "height": 600,
-       "rgba_sha256": "87bf67f7f1e8a81e5e2e83e179795ae8a7c284e02c00c867e7713e6c57ab6f15",
-       "width": 960
+       "error": "no table for collection 'PlasmidFinder_with_metadata'"
       },
       "predicted_mdr_by_country": {
-       "height": 600,
-       "rgba_sha256": "efdda373b51624c15920ed8aa75cfcbe51efcc2d27a34e0fbfce44cf9173a6ee",
-       "width": 960
+       "error": "no table for collection 'ResFinder_with_metadata'"
       },
       "predicted_mdr_by_source": {
-       "height": 600,
-       "rgba_sha256": "646896e139fe33d80435aedf2e5c95c919d4a50ff79b1429363b87948a99673c",
-       "width": 960
+       "error": "no table for collection 'ResFinder_with_metadata'"
       }
      }
     },

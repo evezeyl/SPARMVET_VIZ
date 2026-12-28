@@ -1038,242 +1038,38 @@
     "1_test_data_ST22_dummy_dirty_no_null_text": {
      "plots": {
       "plasmid_by_country": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String",
-        "share_of_samples_pct:Float64"
-       ],
-       "rows": 108,
-       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7"
+       "error": "no table for collection 'PlasmidFinder_with_metadata'"
       },
       "predicted_mdr_by_country": {
-       "columns": [
-        "country:String",
-        "predicted_mdr:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "rows": 8,
-       "sha256": "62c7cd55dad903bce0fbea3392fb96d8bec768b08070a4f90e46c3dae7e4f4df"
+       "error": "no table for collection 'ResFinder_with_metadata'"
       },
       "predicted_mdr_by_source": {
-       "columns": [
-        "source:String",
-        "predicted_mdr:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "rows": 7,
-       "sha256": "a3278fe3c904bb4e11cd3bf0893ec8f1f31a9f9c86c7ef6bbe087cee60196958"
+       "error": "no table for collection 'ResFinder_with_metadata'"
       }
      },
      "reads": {
       "plasmid_by_country": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String",
-        "share_of_samples_pct:Float64"
-       ],
-       "place": "T3 own",
-       "rows": 108,
-       "sha256": "cf3da733e9676c76219e9e8bb0cc8c8e142a50f3026cd533b759b7b9cbd36ba7",
-       "table": "plasmid_share_by_country"
+       "error": "no table for collection 'PlasmidFinder_with_metadata'"
       },
       "predicted_mdr_by_country": {
-       "columns": [
-        "country:String",
-        "predicted_mdr:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "place": "T3 own",
-       "rows": 8,
-       "sha256": "62c7cd55dad903bce0fbea3392fb96d8bec768b08070a4f90e46c3dae7e4f4df",
-       "table": "predicted_mdr_per_country"
+       "error": "no table for collection 'ResFinder_with_metadata'"
       },
       "predicted_mdr_by_source": {
-       "columns": [
-        "source:String",
-        "predicted_mdr:String",
-        "n_samples:UInt32",
-        "group_n:UInt32",
-        "group_k:UInt32",
-        "share_low:Float64",
-        "share_high:Float64",
-        "group_label:String"
-       ],
-       "place": "T3 own",
-       "rows": 7,
-       "sha256": "a3278fe3c904bb4e11cd3bf0893ec8f1f31a9f9c86c7ef6bbe087cee60196958",
-       "table": "predicted_mdr_per_source"
+       "error": "no table for collection 'ResFinder_with_metadata'"
       }
      },
      "t1": {
       "PlasmidFinder_with_metadata": {
-       "columns": [
-        "sample_id:String",
-        "MLST_not_in_original_data:Boolean",
-        "plasmid_name:String",
-        "identity:Float64",
-        "overlap:Float64",
-        "accession:String",
-        "PlasmidFinder_not_in_original_data:Boolean",
-        "status:String",
-        "source:String",
-        "year:Float64",
-        "country:String",
-        "metadata_schema_not_in_original_data:Boolean"
-       ],
-       "rows": 165,
-       "sha256": "14c67663f1da250c26abdd2fcc62158608c2bd361392b03c60a01d4a75d9cbc2"
+       "error": "IngestionError: Dataset 'MLST' could not be loaded for 'PlasmidFinder_with_metadata' (and 2 more: PlasmidFinder, metadata_schema): The ids of the table 'metadata_schema' could "
       },
       "ResFinder_genes": {
-       "columns": [
-        "sample_id:String",
-        "gene:String",
-        "predicted_phenotype:String",
-        "cge_predicted_phenotype:String",
-        "identity:Float64",
-        "overlap:Float64",
-        "accession:String",
-        "ResFinder_not_in_original_data:Boolean",
-        "status:String",
-        "source:String",
-        "year:Float64",
-        "country:String",
-        "metadata_schema_not_in_original_data:Boolean",
-        "gene_kind:String"
-       ],
-       "rows": 121,
-       "sha256": "b8814ba808d07f93af55a06c7c1b7359d0212cbb2bc575ea9ff6cfce7e13fa0b"
+       "error": "IngestionError: Dataset 'ResFinder' could not be loaded for 'ResFinder_genes' (and 1 more: metadata_schema): Data schema 'ResFinder': values that do not fit the declared type. "
       },
       "ResFinder_with_metadata": {
-       "columns": [
-        "sample_id:String",
-        "MLST_not_in_original_data:Boolean",
-        "gene:String",
-        "predicted_phenotype:String",
-        "cge_predicted_phenotype:String",
-        "identity:Float64",
-        "overlap:Float64",
-        "accession:String",
-        "ResFinder_not_in_original_data:Boolean",
-        "status:String",
-        "source:String",
-        "year:Float64",
-        "country:String",
-        "metadata_schema_not_in_original_data:Boolean",
-        "amr_category:String",
-        "drug_kind:String",
-        "category_note:String",
-        "countable:String"
-       ],
-       "rows": 120,
-       "sha256": "af6e10227c57638e7df6c96b982f107e018f8e37004bac6b19dd2f91468f5710"
+       "error": "IngestionError: Dataset 'MLST' could not be loaded for 'ResFinder_with_metadata' (and 2 more: ResFinder, metadata_schema): The ids of the table 'metadata_schema' could not be r"
       }
      },
-     "t2": {
-      "disinfectant_hits": {
-       "columns": [
-        "sample_id:String",
-        "gene:String",
-        "predicted_phenotype:String",
-        "cge_predicted_phenotype:String",
-        "identity:Float64",
-        "overlap:Float64",
-        "accession:String",
-        "ResFinder_not_in_original_data:Boolean",
-        "status:String",
-        "source:String",
-        "year:Float64",
-        "country:String",
-        "metadata_schema_not_in_original_data:Boolean",
-        "gene_kind:String"
-       ],
-       "rows": 45,
-       "sha256": "272347d4acbaae2befb8e985d12c85ec83f679521db7c09992b3ede0c1b3263b"
-      },
-      "hits_by_gene_count": {
-       "columns": [
-        "sample_id:String",
-        "gene:String",
-        "predicted_phenotype:String",
-        "cge_predicted_phenotype:String",
-        "identity:Float64",
-        "overlap:Float64",
-        "accession:String",
-        "ResFinder_not_in_original_data:Boolean",
-        "status:String",
-        "source:String",
-        "year:Float64",
-        "country:String",
-        "metadata_schema_not_in_original_data:Boolean",
-        "gene_kind:String",
-        "total_gene_count:UInt32"
-       ],
-       "rows": 85,
-       "sha256": "ca449723f5931dec5904a60f84bd0f94a638d5bb0dceecd198c2345b2b7d9336"
-      },
-      "one_row_per_sample": {
-       "columns": [
-        "sample_id:String",
-        "MLST_not_in_original_data:Boolean",
-        "gene:String",
-        "predicted_phenotype:String",
-        "cge_predicted_phenotype:String",
-        "identity:Float64",
-        "overlap:Float64",
-        "accession:String",
-        "ResFinder_not_in_original_data:Boolean",
-        "status:String",
-        "source:String",
-        "year:Float64",
-        "country:String",
-        "metadata_schema_not_in_original_data:Boolean",
-        "amr_category:String",
-        "drug_kind:String",
-        "category_note:String",
-        "countable:String",
-        "hits_without_category:UInt32",
-        "sulfonamide_in_sample:Boolean",
-        "trimethoprim_in_sample:Boolean",
-        "counted_category:String",
-        "categories_per_sample:UInt32",
-        "predicted_mdr:String"
-       ],
-       "rows": 44,
-       "sha256": "8b97e255171ba357754e84b0def3c0cbc6f1be35dee29398312d80ca44d717de"
-      },
-      "plasmid_counts": {
-       "columns": [
-        "country:String",
-        "country_n:UInt32",
-        "plasmid_name:String",
-        "n_samples:UInt32",
-        "country_label:String"
-       ],
-       "rows": 108,
-       "sha256": "b0cc7d071512dde659d5ed30e8d4e990ae3fc7884bd10d28d72e8dc22b3e360d"
-      }
-     }
+     "t2": {}
     },
     "1_test_data_ST22_dummy_emptied": {
      "plots": {

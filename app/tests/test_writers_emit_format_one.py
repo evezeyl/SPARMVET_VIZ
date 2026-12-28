@@ -160,7 +160,7 @@ def test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_
     assert samples["source"] == {"type": "local_tsv"}, "W5: the recipe names no data file (D-0967)"
     listed = read_example_data(example_data_file_of(path), "scaffold", None, base=project)
     assert {t: e.text for t, e in listed.entries.items()} == {"samples": "../data/samples.tsv", "metadata_schema": "../data/meta.tsv"}, "the files are listed in its example-data file (D-1022)"
-    assert samples["null_values"] == [] and samples["strip"] is False
+    assert samples["null_values"] == [""] and samples["strip"] is False
     assert {name: field["type"] for name, field in samples["input_fields"].items()} == {
         "sample_id": "String", "country": "String", "reads": "Int64"}
     assert samples["input_fields"]["sample_id"]["is_entity_id"] is True
@@ -356,7 +356,7 @@ def test_the_sf_script_writes_a_draft_recipe_that_passes_the_checker_in_profile_
     raw, problems = load_recipe(path)
     assert problems == [] and raw["id"] == "sf_samples"
     table = raw["data_schemas"]["sf_samples"]
-    assert table["tier1"] == {"steps": []} and table["null_values"] == [] and table["strip"] is False
+    assert table["tier1"] == {"steps": []} and table["null_values"] == [""] and table["strip"] is False
     assert {name: field["type"] for name, field in table["input_fields"].items()} == {"sample_id": "String", "country": "String", "reads": "Int64"}
     assert not [word for word in OLD_WORDS if word in path.read_text(encoding="utf-8")]
 
