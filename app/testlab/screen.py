@@ -739,7 +739,7 @@ def testlab_server(input, output, session, settings: TestLabSettings):
 
     @render.download(filename=ZIP_NAME)
     def copies():
-        yield model.zip_bytes()
+        return iter([model.zip_bytes()])      # WHY not a generator: a refusal must come before the answer starts, else an empty file is saved
 
     # -- the right panel
     @render.ui

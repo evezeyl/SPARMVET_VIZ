@@ -7,7 +7,8 @@ The real `define_server` of TEST_LAB is called without a browser; the result of 
 # doc: .claude/design/spaces/TEST_LAB.md (section 16)
 # @end_deps
 """
-import asyncio
+import ast
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -56,10 +57,15 @@ def _handlers(values, monkeypatch):
 
 
 def _run(download):
-    async def collect():
-        return [chunk async for chunk in download()]
     with reactive.isolate():
-        return asyncio.run(collect())
+        return list(download())
+
+
+def _refused_before_the_answer(download):
+    """The refusal comes from the call itself: once a handler has returned, the answer "here is the file" is on its way and a later error saves an empty file."""
+    with reactive.isolate(), pytest.raises(RuntimeError) as refused:
+        download()
+    return str(refused.value)
 
 
 @pytest.mark.parametrize("tool", sorted(RUNS))
@@ -77,6 +83,12 @@ def test_the_download_handler_gives_the_file_and_refuses_after_a_setting_changed
         results[result_name] = {"made_from": outdated.snapshot(tool, value), field: b"the file", "seed": 1, "stem": "a"}
     assert _run(downloads[handler]) == [b"the file"]
     values[outdated.SETTINGS[tool][1]] = "another"
-    with pytest.raises(RuntimeError) as refused:
-        _run(downloads[handler])
-    assert str(refused.value) == words.CHANGED_RUN_AGAIN
+    assert _refused_before_the_answer(downloads[handler]) == words.CHANGED_RUN_AGAIN
+
+
+def test_a_download_of_test_lab_that_can_refuse_is_not_a_generator():
+    """The copies of "Prepare and check files" refuse when nothing was written, so they must refuse before the answer starts too."""
+    tree = ast.parse((Path(__file__).resolve().parents[1] / "testlab" / "screen.py").read_text(encoding="utf-8"))
+    copies = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == "copies")
+    assert isinstance(copies, ast.FunctionDef)
+    assert not [node for node in ast.walk(copies) if isinstance(node, ast.Yield | ast.YieldFrom)]
