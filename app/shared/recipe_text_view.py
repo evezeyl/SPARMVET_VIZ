@@ -4,9 +4,9 @@ A recipe can come from somebody else: every character of its text is escaped her
 item 667) where they stand, beside the part they belong to, and a long one is folded. The box has a focus stop, so that it can be scrolled with the keyboard. It only draws: which text is shown is the caller's.
 
 # @deps
-# provides: function:recipe_text_ui
+# provides: function:recipe_text_ui, constant:TEXT_CLASS
 # consumes: config/ui/theme.css (section 51), libs/utils/src/utils/recipe_flat_text.py (comment_spans, as_yaml_lines)
-# consumed_by: app/handlers/recipe_guide_handlers.py, app/blueprint/screen.py, app/handlers/gallery_handlers.py, app/tests/test_recipe_text_page.py
+# consumed_by: app/handlers/recipe_guide_handlers.py, app/blueprint/screen.py, app/handlers/gallery_handlers.py, app/tests/test_recipe_text_page.py, app/tests/test_blueprint_tabs_below_map_browser.py
 # doc: .claude/design/spaces/HOME.md (the recipe and its guide)
 # @end_deps
 """
@@ -20,6 +20,7 @@ from shiny import ui
 from utils.recipe_flat_text import as_yaml_lines, comment_spans
 
 
+TEXT_CLASS = "spv-recipe-text"          # the class of the element: who looks for the shown text on the page asks for this, not for a tag name
 FOLD_LINES = 8          # PROVISIONAL: a block of more comment lines than this is folded
 FOLD_CHARS = 600        # PROVISIONAL: so is a comment (block or single) longer than this
 
@@ -60,4 +61,4 @@ def _markup(text: str) -> str:
 
 def recipe_text_ui(text: str, *, id: str | None = None, class_: str = ""):
     """`text` shown to be read, its comments told apart from the settings; `id` and `class_` are the caller's own. Every character of the text is escaped."""
-    return ui.tags.div(ui.HTML(_markup(text)), class_=f"spv-recipe-text {class_}".strip(), id=id, tabindex="0")
+    return ui.tags.div(ui.HTML(_markup(text)), class_=f"{TEXT_CLASS} {class_}".strip(), id=id, tabindex="0")

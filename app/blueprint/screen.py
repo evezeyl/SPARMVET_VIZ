@@ -47,7 +47,7 @@ from app.blueprint.used_panel import click as _click
 from app.blueprint.form_panels import FormPanels, problem_box
 from app.blueprint.form_model import problem_texts
 from app.blueprint.form_text import LIST_HELP, Control, param_control
-from app.shared.recipe_text_view import recipe_text_ui
+from app.shared.recipe_text_view import TEXT_CLASS, recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.typed_values import RefusedCells, TextDrafts, TypedValues, resend_after_redraw
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
@@ -998,7 +998,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     bring = into_view.mount(input, output, session)      # the tabs lie below the map: what opens one brings it into view
 
     def show_text_tab() -> None:
-        bring(f"#{ns('text_body')} :is(pre, textarea)")
+        bring(f"#{ns('text_body')} :is(.{TEXT_CLASS}, textarea)")      # read-only text or the editable box
 
     map_asked: reactive.Value[int] = reactive.Value(0)      # a press of the map's "Show in the recipe text": the list is drawn again with the file it asks for
 
