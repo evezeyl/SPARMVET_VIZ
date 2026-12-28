@@ -88,7 +88,7 @@ If the data analysis recipe or a data file changed after you opened the view, th
 ## 🎨 3. Visualization & Artist Pillar
 
 ### How do I handle placeholders like `-` or `NA`?
-**Strategy**: Ingestion turns into real nulls exactly the texts you list in `null_values` of the data schema (or of one field); there is no hidden list. Then use the `polars_fill_null` action to give the nulls a human-readable label. Texts that are *not* in `null_values` (for example `unknown`) are replaced with `polars_str_replace_all` or `polars_with_columns`. Think before you list `NA`: it is also the code of Namibia.
+**Strategy**: Ingestion turns into real nulls exactly the texts you list in `null_values` of the data schema (or of one field); there is no hidden list. An empty cell is a null only if the list names `""`. Then use the `polars_fill_null` action to give the nulls a human-readable label. Texts that are *not* in `null_values` (for example `unknown`) are replaced with `polars_str_replace_all` or `polars_with_columns`. Think before you list `NA`: it is also the code of Namibia.
 ```yaml
 {{< include ../../testing/recipes/1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml >}}
 ```

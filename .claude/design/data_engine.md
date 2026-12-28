@@ -39,7 +39,7 @@ Code: `app/shared/build.py:74-135` (`SourceFile`, `ReadMemo`, `read_plain`, `rea
 |---|---|---|
 | Strict import | A declared field is found by its exact `original_name` (the slug when there is none). A declared field that is not in the file refuses the file, naming it | D-0034 (DEC24) |
 | Declared type | `type` is a Polars dtype a text file can hold; the declared dtype is given to the reader, which fails strictly and names the value. `Categorical` and `String` are both usable | D-0035 (DEC27), D-0057 |
-| `strip`, `null_values` | Stated in the recipe, no default (DEC28). The missing-value words and the trim are the recipe's, never the app's | D-0035, D-0594 |
+| `strip`, `null_values` | Stated in the recipe, no default (DEC28). The missing-value words and the trim are the recipe's, never the app's. An empty cell is null only when the list names `""`; where it does not, the empty texts are named in a warning, which refuses nothing | D-0035, D-0594, D-1855 |
 | Full read | The whole file is read once as the check (`validate_read`): a row with more or fewer fields than the header (D-0965), a quote never closed, a byte that is not UTF-8 (D-1190) and a value that does not fit its type refuse the file with a plain line and the line number. The read errors of the engine are wrapped as a SPARMVET error with a tip, never a raw Polars error | ADR-034, D-0941, D-0965, D-1190 |
 | The file is refused, not the recipe | A missing or refused data file never removes a recipe from HOME's list (what HOME says: `spaces/HOME.md`) | D-0763, D-0764, ADR-107 |
 | A table with no rows | Valid (a file with only the column names). A table whose file is not given waits for it | D-0745, D-0764, D-0970 |

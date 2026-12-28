@@ -197,6 +197,8 @@ Common primary geoms: `plotnine_geom_bar`, `plotnine_geom_col` (needs `y`), `plo
 
 `type` is required on every field and is a Polars dtype that a text file can hold, written with its Polars name (`String`, `Categorical`, `Int64`, `Float64`, `Boolean`, ...); the declared dtype is given to the reader, which fails strictly and names the value (D-0035, D-0057; built, check FD02). `String` and `Categorical` are both valid types (D-0057). The old names `categorical`, `utf8`, `string`, `character`, `numeric`, `integer`, `int`, `i64`, `float` are refused with the replacement named. For `categorical` the check gives three suggestions: `String` for a category with no order, `Enum` with `categories:` when the order has a meaning, and `Categorical`, also accepted (the levels then follow the order of the rows in the file). The migration tool does not choose for `categorical`: it leaves the word and says that a person must choose (D-0057).
 
+**Empty cells (D-1855):** an empty cell means "no value" only when `null_values` names the empty text `""` (of the table, or of the field, whose list takes the place of the table's). Problem: the reader decided it on its own, and nothing in the recipe said so. It protects: the app never decides what empty means. The shipped recipes, the Gallery and the recipes the app writes name it.
+
 **Dates and times:** every `Date`, `Datetime` and `Time` field states its `format` (for example `%Y-%m-%d`, `%d/%m/%Y`); nothing is guessed (item 409; check FD07).
 
 **Decimals:** a `Decimal` field states `scale`, the digits kept after the point (check FD08). A value with more digits is refused by name when the file is read; the app rounds nothing (item 417).

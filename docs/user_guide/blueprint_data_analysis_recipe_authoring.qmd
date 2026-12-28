@@ -63,7 +63,7 @@ data_schemas:
     source:
       type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml
       # (tables: Summary: path: ./assets/test_data/my_data_analysis_recipe/Summary.tsv)
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       sample_id:
@@ -82,7 +82,7 @@ data_schemas:
 |---|---|---|
 | `ui_label` | Yes | Short name shown in the app |
 | `source.type` | Yes | How the file is read: `local_tsv` or `local_parquet`. The recipe names no data file: the file is listed in the example-data file `<recipe id>.data.yaml` next to the recipe, or uploaded in a session |
-| `null_values` | Yes | Texts that mean "missing" (`[]` for none); there is no default, see below |
+| `null_values` | Yes | Texts that mean "missing" (`""` is an empty cell, `[]` for none); there is no default, see below |
 | `strip` | Yes | `true` or `false`: strip spaces around the text before the missing texts are applied |
 | `input_fields` | Yes | Columns to ingest: the slug must match the exact TSV header; each has a `type` that is a Polars name (`String`, `Int64`, `Float64`, `Categorical`) |
 | `tier1` | Yes | The first tier: `steps` is the list of cleaning steps (can be empty `[]`). An optional `data_engine` is its first key; without it the data analysis recipe's `data_engine` applies |
@@ -94,12 +94,12 @@ data_schemas:
 ### Missing values: you must say how they are read
 
 ::: {.callout-warning}
-There is no default. Every data schema states `null_values` (the texts that mean "missing", `[]` is allowed) and `strip` (`true` or `false`: strip spaces around the text first). A recipe without them is refused.
+There is no default. Every data schema states `null_values` (the texts that mean "missing", `[]` is allowed, `[""]` says that an empty cell means no value) and `strip` (`true` or `false`: strip spaces around the text first). A recipe without them is refused.
 :::
 
 - Polars has **`null`** (a missing value, of any type) and **`NaN`** (a number that is not a number; it is not null). It has no `NA`. R's `NA` is a Polars `null`.
 - The text `NA` in a file is a plain string, unless you list it in `null_values`. Think before you list it: `NA` is also the code of Namibia.
-- An empty cell is read as null. Everything else stays text until the declared `type` is applied.
+- An empty cell means "no value" only when the list names the empty text, `""`. Without it, the cell stays an empty text: it is a category with a blank name in a text column, and a number or date column that holds one is refused. A list of one field takes the place of the list of the table, so `""` is written there too. HOME and BLUEPRINT name the columns where empty cells stayed empty texts. Everything else stays text until the declared `type` is applied.
 - The text `NaN` read into a `Float64` field becomes a `NaN` number, not a null. Use `polars_fill_nan` to replace NaN values, `polars_drop_nans` to drop the rows that have one, and `polars_fill_null` or `polars_drop_nulls` for nulls.
 - A value written by `polars_fill_null`, `polars_fill_nan` or `polars_shift` (`fill_value`) must be of the type of the column: a number without quotation marks in a column of numbers, a date as `2020-01-31` in a column of dates, one of the categories in an `Enum`. A text column takes any value, written as its text. A formula written as text (`value: "pl.col('b')"`) is refused: use `polars_with_columns` for a formula. To make a column of numbers into text on purpose, add `polars_cast` to `String` first. The recipe check says it where the type is declared; otherwise the step stops when it runs.
 - A text that the type cannot read stops the build and names the value (for example `NA` in a `Float64` field). Either list it in `null_values` or correct the data.
@@ -143,7 +143,7 @@ tier1:
       na: remove
 ```
 
-**What `na` does, and what empty, NaN and "NA" mean.** A filter follows Polars: every operator removes a row whose value is missing, `!=` and "not in" included. So `na: remove` is what Polars does, and `na: keep` is our named choice that adds the missing rows back (Polars `ne_missing` and `is_in(..., nulls_equal=True)` do the same for equality filters; Polars has no switch for `>`, `>=`, `<`, `<=` and between). `na` keeps or removes only rows with **no value**: an empty cell, read as null. A **NaN** is a number (a failed calculation), larger than every number, so `> 1` keeps it and `< 1` removes it; `na` never touches it, and it is counted apart ("N rows have a failed calculation"). The text **`NA`** is a plain value, not missing, unless the data schema lists it in `null_values`. Read the count ("N rows have no value in the column: they are kept / removed") before you choose.
+**What `na` does, and what empty, NaN and "NA" mean.** A filter follows Polars: every operator removes a row whose value is missing, `!=` and "not in" included. So `na: remove` is what Polars does, and `na: keep` is our named choice that adds the missing rows back (Polars `ne_missing` and `is_in(..., nulls_equal=True)` do the same for equality filters; Polars has no switch for `>`, `>=`, `<`, `<=` and between). `na` keeps or removes only rows with **no value**: an empty cell of a column whose `null_values` names `""`. A **NaN** is a number (a failed calculation), larger than every number, so `> 1` keeps it and `< 1` removes it; `na` never touches it, and it is counted apart ("N rows have a failed calculation"). The text **`NA`** is a plain value, not missing, unless the data schema lists it in `null_values`. Read the count ("N rows have no value in the column: they are kept / removed") before you choose.
 
 ```yaml
 tier1:

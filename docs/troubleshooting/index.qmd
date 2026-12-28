@@ -633,7 +633,7 @@ data_schemas:
     ui_label: "amr data"
     source:
       type: local_tsv               # how the file is read; the recipe names no data file (the files are listed in <recipe id>.data.yaml)
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields: ...
 ```
