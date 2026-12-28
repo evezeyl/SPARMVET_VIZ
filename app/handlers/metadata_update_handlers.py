@@ -1,5 +1,7 @@
 """The metadata update of a session in HOME (slice S7): after the view reads another metadata in the SAME session, every audit step is applied again, re-measured, or set aside.
 
+The same engine measures the later steps again after a step is removed with the bin (`open_recipe["remeasure"]`, called by `audit_stack`).
+
 When it runs: the effect sees, in the state of HOME, a committed step whose state was established on another metadata than the one the view reads now (`metadata_update.needs_reapply`:
 the hash `metadata_sha256` of each step). That happens after a metadata update in Data Import (the session stays: D-0713), after a Restore of a session saved on another metadata, and once
 for a step saved before S7. It runs AFTER HOME's sync of the session (priority -10): the sync is what puts the new metadata into the state, in the same flush.
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import logging
 import shutil
 
 from shiny import reactive
@@ -35,16 +38,19 @@ from app.modules.audit_trial import PlaceTrial
 from app.modules.steps_effect import new_token
 from app.modules.audit_view import PlaceAudit
 from utils.timestamps import now_iso
+from app.shared.machine_text import bundle_text
 from utils.id_completion import METADATA_ID
 
 
 def define_metadata_update_server(input, output, session, *, home_state, session_manager, orchestrator, tables_dir, trial_root, recipe_id, recipe_plans,
-                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None, figures_now=None, shown=None):
+                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None, figures_now=None, shown=None,
+                                  open_recipe=None):
     """Register the effect that applies the audit steps again after the metadata of the session changed (see the module text).
 
     `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
     `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words;
-    `figures_now(steps)` what the steps in force take away from the figures, kept in the audit log (item 577)."""
+    `figures_now(steps)` what the steps in force take away from the figures, kept in the audit log (item 577). `open_recipe["remeasure"](before, remaining)` is published for the bin
+    of a step (D-0817): the later steps measured again with the same engine."""
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log, "data_import", "steps")
     _told = {"key": None}      # a run that could not be made is told once for the same session, metadata and steps
@@ -56,15 +62,41 @@ def define_metadata_update_server(input, output, session, *, home_state, session
             register = None
         return (register or {}).get("current_metadata_version")
 
-    def _run(steps: list[dict], version: str | None, sha: str) -> mu.ReapplyResult:
+    def _run(steps: list[dict], version: str | None, sha: str, measure_from: int | None = None) -> mu.ReapplyResult:
         base_dir = trial_root / new_token()
         trial = PlaceTrial(orchestrator, PlaceAudit(orchestrator, tables_dir, base_dir), trial_root)
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                return mu.reapply(steps, mu.trial_try_step(trial, recipe_id(), recipe_plans(), entity_id_columns(recipe_raw() if recipe_raw is not None else {}), shown=shown), version=version, metadata_sha256=sha, now=now_iso(), condition_of=condition_of)
+                return mu.reapply(steps, mu.trial_try_step(trial, recipe_id(), recipe_plans(), entity_id_columns(recipe_raw() if recipe_raw is not None else {}), shown=shown), version=version, metadata_sha256=sha, now=now_iso(), condition_of=condition_of,
+                                  measure_from=measure_from)
         finally:
             trial.discard()
             shutil.rmtree(base_dir, ignore_errors=True)
+
+    def _after_removal(before: list[dict], remaining: list[dict]) -> mu.ReapplyResult | None:
+        """The steps of `remaining` that come after a removed one, measured again; None when no applied step was removed or none comes after it. When the measurement cannot be made at all,
+        each of them says that its rows and names are not known; no step is lost."""
+        left = {(str(n.get("id")), str(n.get("place"))) for n in remaining}
+        gone = [(index, n) for index, n in enumerate(before) if (str(n.get("id")), str(n.get("place"))) not in left]
+        applied_gone = [index for index, n in gone if mu._placed(n) and not n.get(mu.SET_ASIDE)]
+        if not applied_gone or not any(mu._placed(n) and not n.get(mu.SET_ASIDE) for n in remaining[min(applied_gone):]):
+            return None
+        first = min(applied_gone)
+        state = home_state.get()
+        meta = (state.get("data_files") or {}).get(METADATA_ID)
+        sha = str(meta.get("sha256") or "") if meta else ""
+        version = _version_of(state.get("session_id") or "")
+        try:
+            result = _run(remaining, version, sha, first)
+        except Exception as exc:      # noqa: BLE001 - said on each card and to the user; the steps stay
+            logging.getLogger(__name__).warning("The steps could not be measured again after a removal", exc_info=exc)
+            reason = (shown or bundle_text())(exc)
+            result = mu.reapply(remaining, lambda applied, node: reason, version=version, metadata_sha256=sha, now=now_iso(), condition_of=condition_of, measure_from=first)
+        result.after_removal = [{"step_id": n.get("id"), "place": n.get("place")} for _, n in gone]
+        return result
+
+    if open_recipe is not None:
+        open_recipe["remeasure"] = _after_removal
 
     @reactive.Effect(priority=-10)
     def _apply_steps_again_on_new_metadata():

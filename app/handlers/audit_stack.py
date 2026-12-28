@@ -36,9 +36,9 @@ from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
-from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
+from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines, removal_measured_line
 from app.modules.audit_log import NOT_REMOVED
-from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed
+from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed, record_steps_reapplied
 from app.modules.audit_log import AuditLog, AuditLogError, log_path
 from app.modules.app_root import app_folder
 from app.modules.audit_steps_table import card_removed, removed_of
@@ -762,6 +762,13 @@ def define_server(input, output, session, *,
                     _notify(logged.message, type="warning", duration=10)
                     log_wait.ask(logged.message, lambda: _remove_again(gone), damaged=logged.damaged)
                 return
+        remeasured = None
+        if open_recipe and open_recipe.get("remeasure") and len(new_steps) != len(steps):
+            # D-0817, D-0560: the steps added after a removed one are measured again (rows and names together) before anything is saved
+            with reactive.isolate():
+                remeasured = open_recipe["remeasure"](steps, new_steps)
+            if remeasured is not None:
+                new_steps = remeasured.nodes
         if unchecked_removal:
             with reactive.isolate():
                 _notify(UNCHECKED_DONE, type="warning", duration=12)
@@ -788,11 +795,20 @@ def define_server(input, output, session, *,
                     refuses_changed()                           # puts the question on the page
                     return
         home_state.set(new_state)
+        if remeasured is not None and bootloader is not None:
+            # written after the save: the log holds it only for a removal that was done; its older lines stay
+            with reactive.isolate():
+                log_warning = record_steps_reapplied(bootloader.get_location("user_data"), new_state, str(raw_now.get("id") or ""), remeasured)
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
             raw = active_cfg().raw_config
             named_from = _named_from(raw, steps)      # the steps as they were: the place the audit made for a removed step is still named
             for node in to_delete:
                 _notify(removal_notice(node, new_steps, lambda p: shown_place(named_from, p)), type="message", duration=6)
+            measured_line = removal_measured_line(remeasured) if remeasured is not None else None
+            if measured_line:
+                _notify(measured_line, type="warning", duration=12)
             if logged is not None and logged.message:
                 _notify(logged.message, type="warning", duration=10)
 

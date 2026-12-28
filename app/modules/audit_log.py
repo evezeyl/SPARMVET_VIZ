@@ -479,10 +479,11 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
             lines += [f"{stamp}  METADATA CHANGED  {r.get('from') or 'none'} -> {r.get('to')}  sha256 {r.get('new_sha256')}",
                       f"      Why:    {r.get('why')}", f"      Tables built again: {', '.join(r.get('tables_rebuilt') or []) or 'none'}"]
         elif r["event"] == EVENT_REAPPLIED:
-            lines.append(f"{stamp}  STEPS APPLIED AGAIN  on metadata {r.get('metadata_version')}")
+            removed_first = ", ".join(f"{str(x.get('step_id'))[:8]} at {named.get(x.get('place')) or x.get('place')}" for x in r.get("after_removal") or [])
+            lines.append(f"{stamp}  STEPS MEASURED AGAIN  after the removal of {removed_first}" if removed_first else f"{stamp}  STEPS APPLIED AGAIN  on metadata {r.get('metadata_version')}")
             for x in r.get("step_results") or []:
-                state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)"}.get(x.get("state"), "applied")
-                rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
+                state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)", "not known": "applied, COULD NOT BE MEASURED"}.get(x.get("state"), "applied")
+                rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else ("rows and ids not known" if x.get("state") == "not known" else "no rows")
                 before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
                 lines.append(f"      {str(x.get('id'))[:8]} at {named.get(x.get('place')) or x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
                 if x.get("removed_ids"):

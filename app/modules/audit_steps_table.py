@@ -32,6 +32,8 @@ NOT_REMEASURED_NOTE = ("not given: this step was measured again after a metadata
                        "the count")
 DROP_WHY = "a column drop removes no row, so no {noun}"
 NAMES_NOT_KEPT = ("the names were not kept when this step was measured again after a metadata update; apply the steps again with an update to give them")   # PROVISIONAL words
+NAMES_NOT_A_LIST = "the names stored in the session file are not a list of names"   # PROVISIONAL words
+NOT_MEASURED_AGAIN = "not given: a step was removed and the app could not measure this step again"   # PROVISIONAL words
 
 
 def what_words(record: Mapping[str, Any]) -> str:
@@ -61,13 +63,15 @@ def _log_record(audit_records: Sequence[Mapping[str, Any]], step_id: Any, place:
 def removed_of(record: Mapping[str, Any], audit_records: Sequence[Mapping[str, Any]], entity: EntityWords) -> Dict[str, Any]:
     """The entities that lost ALL their rows at the place of one step, the one reading of it for the step card, `audit_steps.yaml` and the report (D-2064): `samples_removed` (int or None),
     `samples_note`, `removed_ids` (the list, or None when no names can be given) and `names_why` (why not; "" when there is a list). `record`: a step record of the export or a node of the session.
-    Nothing is counted here: the number and the names are the ones written when the step was added (audit log) or measured again after a metadata update."""
+    Nothing is counted here: the number and the names are the ones written when the step was added (audit log) or measured again after a metadata update or a removal."""
     again = record.get("remeasured") or {}
     samples: Optional[int] = None
     names: Optional[List[str]] = None
     note = why = ""
     if (record.get("action") or record.get("node_type")) == DROP:
         samples, note, names = 0, DROP_WHY.format(noun=entity.noun), []
+    elif again.get("not_known"):
+        note = NOT_MEASURED_AGAIN
     elif _count(again.get("rows_before")) is not None and _count(again.get("rows_after")) is not None:
         # D-1338: after a metadata update the step counts as applied anew, so the samples are the ones counted on the new data against what the original recipe gives there
         # (`metadata_update.reapply`), never the count of the day the step was added and never a difference from the previous upload
@@ -75,6 +79,8 @@ def removed_of(record: Mapping[str, Any], audit_records: Sequence[Mapping[str, A
             samples, note = _count(again.get("samples_removed")), str(again.get("samples_note") or "")
             names = [] if samples == 0 else again.get("samples_removed_ids")
             why = NAMES_NOT_KEPT if samples and names is None else ""
+            if names is not None and not (isinstance(names, list) and all(isinstance(n, str) for n in names)):
+                names, why = None, NAMES_NOT_A_LIST      # a value of a session file is not shown as names before it is checked
         else:
             note = NOT_REMEASURED_NOTE.format(plural=entity.plural)
     else:
@@ -132,20 +138,26 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
         again = record.get("remeasured") or {}          # the rows measured again after a metadata update win over the rows of the day the step was added (audit_add)
         remeasured = _count(again.get("rows_before")) is not None and _count(again.get("rows_after")) is not None
         before, after = (_count(again.get("rows_before")), _count(again.get("rows_after"))) if remeasured else (_count(record.get("rows_before")), _count(record.get("rows_after")))
+        not_known = bool(again.get("not_known"))      # never the rows of the day the step was added: a removal changed what stands before it
+        if not_known:
+            before = after = None
         rows = before - after if before is not None and after is not None else None
         removed = removed_of(record, audit_records, entity)
         if record.get("action") == DROP:
             rows = 0 if rows is None else rows
+            not_known = False
         reason = str(record.get("reason") or "")
         why = f"{reason} Note at this place: {record['place_note']}" if record.get("place_note") else reason
         stamp = str(record.get("committed_at") or "")
         facts.append({
-            "what": what_words(record), "where": record.get("place_words") or record.get("place") or "", "why": why, "rows_removed": rows, **removed, "id": record.get("id"), "action": record.get("action"), "plots": list(record.get("plots") or []), "date": stamp[:10], "committed_at": stamp,
+            "what": what_words(record), "where": record.get("place_words") or record.get("place") or "", "why": why, "rows_removed": rows, "rows_not_known": not_known, **removed, "id": record.get("id"), "action": record.get("action"), "plots": list(record.get("plots") or []), "date": stamp[:10], "committed_at": stamp,
         })
     return facts
 
 
 def rows_removed_words(fact: Mapping[str, Any]) -> str:
+    if fact.get("rows_not_known"):
+        return "not known"
     return str(fact["rows_removed"]) if fact.get("rows_removed") is not None else "not recorded"
 
 

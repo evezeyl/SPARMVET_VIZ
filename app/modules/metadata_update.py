@@ -45,7 +45,9 @@ from typing import Callable, Iterable, List, Optional, Sequence, Tuple, Union
 from app.shared.machine_text import bundle_text
 
 SET_ASIDE = "set_aside"            # on a node: the step cannot run on the metadata now read; it is not applied (D-0715)
-REMEASURED = "remeasured"          # on a node: the rows at its place, measured again after a metadata update
+REMEASURED = "remeasured"          # on a node: the rows at its place, measured again after a metadata update or after a step was removed
+AFTER_REMOVAL = "after_removal"    # in REMEASURED: measured again because a step was removed (D-0817, D-0560)
+NOT_KNOWN = "not_known"            # in REMEASURED: why the measurement failed; the rows and names of the step are not known
 MEASURED_ON = "metadata_sha256"    # on a node: the hash of the metadata its state (rows, set aside) was established on; "" when the recipe has no metadata file
 
 LISTED_IDS = 12                    # how many ids a sentence names (the count is always whole). PROVISIONAL.
@@ -117,7 +119,8 @@ TryAnswer = Union[Tuple[int, int, Optional[dict]], str]
 
 @dataclass(frozen=True)
 class StepOutcome:
-    """One step (a node at a place) after the update: `state` is "applied" (it runs), "set aside" (it cannot run), or "back" (set aside before, it runs again);
+    """One step (a node at a place) measured again: `state` is "applied" (it runs), "set aside" (it cannot run), "back" (set aside before, it runs again) or "not known" (after a removal: it
+    could not be measured);
     `rows` the rows at its place before and after it now; `previous` the rows it was measured with before (None when never measured); `reason` why it cannot run."""
     node_id: str
     place: str
@@ -137,6 +140,7 @@ class ReapplyResult:
     outcomes: List[StepOutcome] = field(default_factory=list)
     version: Optional[str] = None
     sha256: str = ""
+    after_removal: List[dict] = field(default_factory=list)      # `{step_id, place}` of the removed steps this measurement follows; empty for a metadata update
 
     @property
     def set_aside(self) -> List[StepOutcome]:
@@ -147,7 +151,7 @@ class ReapplyResult:
         return [o for o in self.outcomes if o.state == BACK_STATE]
 
 
-APPLIED_STATE, SET_ASIDE_STATE, BACK_STATE = "applied", "set aside", "back"
+APPLIED_STATE, SET_ASIDE_STATE, BACK_STATE, NOT_KNOWN_STATE = "applied", "set aside", "back", "not known"
 
 
 def _placed(node: dict) -> bool:
@@ -169,6 +173,8 @@ def stamp(nodes: Iterable[dict], metadata_sha256: Optional[str]) -> List[dict]:
 
 def _previous_rows(node: dict) -> Optional[Tuple[int, int]]:
     last = node.get(REMEASURED) or {}
+    if last.get(NOT_KNOWN):
+        return None      # the rows of the day it was added are older than the change that could not be measured
     if last.get("rows_before") is not None and last.get("rows_after") is not None:
         return int(last["rows_before"]), int(last["rows_after"])
     if node.get("rows_before") is not None and node.get("rows_after") is not None:
@@ -187,31 +193,47 @@ def _samples_of(removed: Optional[dict]) -> Tuple[Optional[int], str, Optional[L
 
 
 def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAnswer], *, version: Optional[str], metadata_sha256: Optional[str], now: str,
-            condition_of: Callable[[dict], str] = lambda n: "") -> ReapplyResult:
+            condition_of: Callable[[dict], str] = lambda n: "", measure_from: Optional[int] = None) -> ReapplyResult:
     """Apply every committed step again on the data now read and measure it (see the module text). `try_step(applied, node)` tries `node` on top of `applied` (the steps before
-    it that run) and answers its rows at its place, or the plain reason it cannot run. Nodes that are not placed (a step of another kind) are kept as they are."""
+    it that run) and answers its rows at its place, or the plain reason it cannot run. Nodes that are not placed (a step of another kind) are kept as they are.
+
+    `measure_from`: the measurement after a removal (D-0817, D-0560). `nodes` are the steps that remain; only those at this index or later are measured (the ones before it were never measured
+    on top of a removed step). The metadata is the same, so no step changes between applied and set aside: a set-aside step is left as it is, and one that cannot be measured stays applied and
+    says that its rows and names are not known."""
+    removal = measure_from is not None
     applied: List[dict] = []
     kept: List[dict] = []
     outcomes: List[StepOutcome] = []
-    for node in nodes:
+    for index, node in enumerate(nodes):
         if not _placed(node):
             kept.append(node)
+            continue
+        if removal and (index < measure_from or node.get(SET_ASIDE)):
+            kept.append(node)
+            if not node.get(SET_ASIDE):
+                applied.append(node)
             continue
         was_aside = bool(node.get(SET_ASIDE))
         base = {k: v for k, v in node.items() if k != SET_ASIDE}
         answer = try_step(list(applied), base)
         previous = _previous_rows(node)
+        if isinstance(answer, str) and removal:
+            kept.append({**base, REMEASURED: {AFTER_REMOVAL: True, NOT_KNOWN: answer, "metadata_version": version, "at": now}})
+            applied.append(base)
+            outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), NOT_KNOWN_STATE, None, previous, answer, condition_of(node)))
+            continue
         if isinstance(answer, str):
             kept.append({**base, SET_ASIDE: {"reason": answer, "metadata_version": version, "at": now}, MEASURED_ON: metadata_sha256 or ""})
             outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), SET_ASIDE_STATE, None, previous, answer, condition_of(node)))
             continue
         rows = (int(answer[0]), int(answer[1]))
         samples = _samples_of(answer[2])
-        kept.append({**base, REMEASURED: {"rows_before": rows[0], "rows_after": rows[1], "metadata_version": version, "at": now,
+        measured_on = {} if removal else {MEASURED_ON: metadata_sha256 or ""}
+        kept.append({**base, REMEASURED: {**({AFTER_REMOVAL: True} if removal else {}), "rows_before": rows[0], "rows_after": rows[1], "metadata_version": version, "at": now,
                                           "previous_rows_before": previous[0] if previous else None, "previous_rows_after": previous[1] if previous else None,
                                           "samples_removed": samples[0], "samples_note": samples[1],
                                           **({"samples_removed_ids": samples[2]} if samples[2] is not None else {})},
-                     MEASURED_ON: metadata_sha256 or ""})
+                     **measured_on})
         applied.append(base)
         outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), BACK_STATE if was_aside else APPLIED_STATE, rows, previous, "", condition_of(node), samples[0], samples[2]))
     return ReapplyResult(kept, outcomes, version, metadata_sha256 or "")
@@ -274,8 +296,15 @@ def card_lines(node: dict) -> List[str]:
     again = node.get(REMEASURED)
     if not again:
         return []
+    if again.get(NOT_KNOWN):
+        return [f"NOT KNOWN: a step was removed and the app could not measure this step again: {again[NOT_KNOWN]}",
+                "The step is still applied; the rows and names it removes are not known."]
     now = (int(again["rows_before"]), int(again["rows_after"]))
     before = (again.get("previous_rows_before"), again.get("previous_rows_after"))
+    if again.get(AFTER_REMOVAL):
+        changed = None not in before and (int(before[0]), int(before[1])) != now
+        was = f" (before the removal it {_removed((int(before[0]), int(before[1])))})" if changed else ""
+        return [f"Measured again after a step was removed: it {_removed(now)} here{was}."]
     was = f" (before the update it {_removed((int(before[0]), int(before[1])))})" if None not in before else ""
     return [f"Applied again on metadata {again.get('metadata_version') or '?'}: it {_removed(now)} here{was}."]
 
@@ -298,6 +327,15 @@ def result_lines(result: ReapplyResult, place_name: Callable[[str], str] = lambd
         lines.append(f"{len(result.set_aside)} step(s) are set aside: they are shown in red in the audit panel and are not applied to the plots, the tables or the export. "
                      "Remove them, or upload a metadata file they can run on.")
     return lines
+
+
+def removal_measured_line(result: ReapplyResult) -> Optional[str]:
+    """The one line told after a removal about the later steps, or None when none was measured. PROVISIONAL words."""
+    if not result.outcomes:
+        return None
+    unknown = sum(1 for o in result.outcomes if o.state == NOT_KNOWN_STATE)
+    said = f"{len(result.outcomes)} audit step(s) added after it measured again: see their cards."
+    return said + (f" {unknown} could not be measured: what they remove is not known." if unknown else "")
 
 
 def metadata_change_line(event: dict) -> str:

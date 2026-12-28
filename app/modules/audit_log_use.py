@@ -173,7 +173,8 @@ def record_metadata_change(user_data, state: Mapping[str, Any], recipe_id: str, 
 
 
 def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, result, figures_now: Any = None) -> Optional[str]:
-    """Write the `steps_reapplied` record (S7, D-1019): each step applied again, re-measured, set aside or back. `result` is a `metadata_update.ReapplyResult`."""
+    """Write the `steps_reapplied` record (S7, D-1019): each step applied again, re-measured, set aside or back; after a removal (`result.after_removal`) each later step measured again.
+    `result` is a `metadata_update.ReapplyResult`."""
     from app.modules.metadata_update import event_steps
 
     def go() -> Optional[str]:
@@ -181,6 +182,7 @@ def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, 
         if log is None:
             return None
         log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result, names=True),
+                                       **({"after_removal": result.after_removal} if result.after_removal else {}),
                                        **({"figures_now": figures_now} if figures_now is not None else {})})
         return None
     return _guarded(go)

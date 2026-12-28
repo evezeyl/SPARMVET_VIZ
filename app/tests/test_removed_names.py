@@ -14,11 +14,16 @@ from shiny import reactive
 from unittest import mock
 
 from app.handlers import audit_stack
+import pytest
+
 from app.modules import audit_log as L
+from app.modules import metadata_update as mu
+from app.modules.audit_log_use import record_steps_reapplied
 from app.modules.app_root import app_folder
 from app.modules.audit_log import ID_DISPLAY
 from app.modules.audit_steps_table import card_removed, removed_names_lines, step_facts
 from app.modules.qmd_text import plain
+from app.tests.live_session import live_session
 from app.tests.test_audit_bin_check import OTHER, setup, world  # noqa: F401
 from app.tests.test_audit_steps_table import SAMPLE, SESSION, _export, _fresh_cache, _logged, _record, _written  # noqa: F401
 
@@ -78,6 +83,29 @@ def test_the_export_holds_every_name_in_the_steps_file_and_a_short_list_in_the_r
         for named in ("Nordmann", "farm-00", "Ærø-Åse"):
             assert named.encode() not in data, (name, named)
     assert report.count("Nordmann") == 1 and report.count("farm-00") == 1, "the names stand under the audit table only"
+
+
+@pytest.mark.parametrize("stored", ["abc", 5, ["S1", 5], None, {"S1": 1}])
+def test_a_value_of_a_session_file_that_is_not_a_list_of_names_gives_no_names(stored):
+    again = {"rows_before": 50, "rows_after": 20, "samples_removed": 2, "samples_note": "by the column sample_id", "samples_removed_ids": stored}
+    [fact] = step_facts([{**_record(), "remeasured": again}], [], SAMPLE)
+    assert fact["removed_ids"] is None and fact["names_why"], fact
+    assert card_removed(fact, SAMPLE)[0].startswith("No sample names can be given")
+    assert removed_names_lines([fact], SAMPLE)[0].startswith("Step 1: no names can be given")
+
+
+def test_each_step_takes_the_names_of_its_own_record_by_step_and_place():
+    records = [{**_record(), "id": "abc", "place": "T1:T"}, {**_record(), "id": "def", "place": "T1:T"}, {**_record(), "id": "abc", "place": "T1:M"}]
+    logged = [{"event": L.EVENT_ADDED, "step_id": i, "place": p, "removed_ids": _lost([name])} for i, p, name in (("abc", "T1:T", "S1"), ("def", "T1:T", "S2"), ("abc", "T1:M", "S3"))]
+    assert [f["removed_ids"] for f in step_facts(records, logged, SAMPLE)] == [["S1"], ["S2"], ["S3"]]
+
+
+def test_the_log_record_of_steps_applied_again_holds_the_names(tmp_path):
+    live_session(tmp_path, SESSION)
+    result = mu.ReapplyResult([], [mu.StepOutcome("abc", "T1:T", "applied", (4, 3), None, samples=1, samples_ids=["S9"])], "m2", "h")
+    assert record_steps_reapplied(tmp_path, {"session_id": SESSION}, "tiny", result) is None
+    last = L.AuditLog(L.log_path(app_folder(tmp_path, "audit_logs"), SESSION)).read()[-1]
+    assert last["step_results"][0]["removed_ids"] == ["S9"] and "after_removal" not in last
 
 
 def test_a_svg_picture_holds_no_name(tmp_path, monkeypatch):

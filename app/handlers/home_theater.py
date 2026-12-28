@@ -4506,6 +4506,7 @@ def define_server(input, output, session, *,
         condition_of=_step_words,
         recipe_raw=_recipe_raw,
         figures_now=_figures_now,
+        open_recipe=open_recipe,
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──
