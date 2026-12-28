@@ -169,6 +169,16 @@ def test_only_the_steps_after_the_removed_one_are_measured_and_nothing_runs_when
     assert tried == ["bbbb"] and rig.log.read()[-1]["event"] == L.EVENT_REMOVED
 
 
+def test_two_removals_at_once_still_measure_the_step_that_follows(tmp_path, monkeypatch):
+    aside = _node("eeee", "group", "B", dtype="String", set_aside={"reason": "no column", "metadata_version": "m", "at": "x"})
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [aside, A, B], {"eeee": [], "aaaa": ["s1", "s2"], "bbbb": []})
+    for node in (aside, A):
+        rig.clicks.counts[f"t3_delete_{audit_stack._delete_suffix(node)}"] = 1
+    with reactive.isolate():
+        rig.home.effects["_handle_delete"]()
+    assert list(rig.steps()) == ["bbbb"] and rig.steps()["bbbb"][mu.REMEASURED]["samples_removed_ids"] == ["s1"]
+
+
 @pytest.mark.parametrize("fault", ["the step", "the whole run"])
 def test_when_the_measurement_fails_the_numbers_and_names_are_not_known_and_the_step_stays(tmp_path, monkeypatch, fault):
     def broken(*args, **kwargs):

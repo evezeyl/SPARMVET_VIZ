@@ -79,9 +79,12 @@ def define_metadata_update_server(input, output, session, *, home_state, session
         left = {(str(n.get("id")), str(n.get("place"))) for n in remaining}
         gone = [(index, n) for index, n in enumerate(before) if (str(n.get("id")), str(n.get("place"))) not in left]
         applied_gone = [index for index, n in gone if mu._placed(n) and not n.get(mu.SET_ASIDE)]
-        if not applied_gone or not any(mu._placed(n) and not n.get(mu.SET_ASIDE) for n in remaining[min(applied_gone):]):
+        if not applied_gone:
             return None
-        first = min(applied_gone)
+        # the place of the first removed step in the list that remains
+        first = sum(1 for n in before[:min(applied_gone)] if (str(n.get("id")), str(n.get("place"))) in left)
+        if not any(mu._placed(n) and not n.get(mu.SET_ASIDE) for n in remaining[first:]):
+            return None
         state = home_state.get()
         meta = (state.get("data_files") or {}).get(METADATA_ID)
         sha = str(meta.get("sha256") or "") if meta else ""
