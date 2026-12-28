@@ -783,11 +783,11 @@ class TestFinishTheRun:
         mapping = self.shared(tmp_path)
         args = (*self.ARGS, "--mapping", str(mapping), "--apply")
         run_stopped(tmp_path, monkeypatch, n, *args)
-        recipes = {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / "recipes").glob("r?.yaml")}
-        if "from: A" not in recipes["r1.yaml"] + recipes["r2.yaml"]:           # no recipe is new yet
-            pass
-        elif "target_dataset" in recipes["r1.yaml"] or "target_dataset" in recipes["r2.yaml"]:
-            assert list((tmp_path / "recipes").glob("*.pending")), "one recipe is new and the other old, and no manifest can finish it"
+        old = ["target_dataset" in (tmp_path / "recipes" / f"{name}.yaml").read_text(encoding="utf-8") for name in ("r1", "r2")]
+        written = not all(old) or "from: A" in (tmp_path / "recipes" / "t2.yaml").read_text(encoding="utf-8")   # the new place lives in the included file
+        assert written == (n > 5), "the files are written from the sixth rename on: without this the check below can never run"
+        if written:
+            assert any(old) and list((tmp_path / "recipes").glob("*.pending")), "some files are new and some old, and no manifest can finish them"
         done = run_cli(tmp_path, *args)
         assert done.returncode == 0, done.stdout + done.stderr
         self.both_right(tmp_path)
