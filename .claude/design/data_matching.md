@@ -264,7 +264,7 @@ Tests, on branch `task/nordic-chars` (commit 2bbae0d3; built 2026-12-12): `app/t
 
 ## 10. Excel damage to ids
 
-Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cuts a number at 15 digits and drops leading zeros. HOME detects only the day-and-month form (`current_limits.md` row 24); HOME warns about a value that Excel turned into a date and shows as day and month (`2-Sep`), with a pointer to TEST_LAB (D-1287; built in TL2; not the number forms). TEST_LAB's Excel items (D-1189, D-1195) show the shown value against the stored one and write dates as YYYY-MM-DD; the tool itself belongs to the TEST_LAB document. Built differs: the converter is not built (TL9).
+Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cuts a number at 15 digits and drops leading zeros. HOME detects only the day-and-month form (`current_limits.md` row 24); HOME warns about a value that Excel turned into a date and shows as day and month (`2-Sep`), with a pointer to TEST_LAB (D-1287; built in TL2; not the number forms). TEST_LAB's Excel items (D-1189, D-1195) show the shown value against the stored one and write dates as YYYY-MM-DD; the tool itself belongs to the TEST_LAB document. The converter is built (`app/testlab/`); which of the Excel items it holds was not checked.
 
 ## Code names and carried statements from the rules files (D-1260)
 
