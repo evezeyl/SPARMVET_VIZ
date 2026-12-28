@@ -13,6 +13,7 @@ import pytest
 
 matplotlib.use("Agg")
 
+from utils.component_names import plotnine_name_of
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
@@ -22,6 +23,25 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_ANALYSIS_RECIPES_DIR = ROOT / "testing" / "recipes"
 # figshare_integration is the large one (about 200000 rows); it builds in under a second.
 DATA_ANALYSIS_RECIPE_IDS = ["1_test_data_ST22_dummy", "figshare_integration"]
+
+
+def _makes_panels(layer) -> bool:
+    """True for a layer that splits the plot into panels; the name is judged without its prefix (`plotnine_`, `modif_`, `step_`)."""
+    return plotnine_name_of(str(layer.get("name", ""))) in ("facet_wrap", "facet_grid", "facet_rows", "facet_cols")
+
+
+@pytest.mark.parametrize("name,makes", [("plotnine_facet_wrap", True), ("modif_facet_grid", True), ("step_facet_rows", True),
+                                        ("plotnine_facet_null", False), ("step_facet_scales", False), ("plotnine_geom_bar", False)])
+def test_a_facet_layer_is_known_by_its_name(name, makes):
+    assert _makes_panels({"name": name}) is makes
+
+
+def test_some_rendered_plot_asks_for_panels_with_a_layer():
+    """Without one the panel check of `test_plot_renders` would rest on `facet_by` alone."""
+    layers = [layer for folder, ids in ((DATA_ANALYSIS_RECIPES_DIR, DATA_ANALYSIS_RECIPE_IDS),) for data_analysis_recipe in ids
+              for group in ConfigManager(str(folder / f"{data_analysis_recipe}.yaml")).raw_config["analysis_groups"].values()
+              for plot in group["plots"].values() for layer in plot.get("layers", [])]
+    assert any(_makes_panels(layer) for layer in layers)
 
 
 def _plots():
@@ -60,7 +80,7 @@ def test_plot_renders(anchors, folder, data_analysis_recipe, plot_id, target):
     asks_for_panels = (
         spec.get("facet_by")
         or (spec.get("mapping") or {}).get("facet_by")
-        or any(str(layer.get("name", "")).startswith(("facet_wrap", "facet_grid")) for layer in spec.get("layers", []))
+        or any(_makes_panels(layer) for layer in spec.get("layers", []))
     )
     if asks_for_panels:
         assert type(plot.facet).__name__ != "facet_null", f"{plot_id} asks for panels and has none"
