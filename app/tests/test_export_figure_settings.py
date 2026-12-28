@@ -175,6 +175,22 @@ def test_nothing_is_said_when_no_png_copy_stands_in_a_pdf(tmp_path, monkeypatch,
     assert "PNG copies" not in readme and not [n for n in notes if "PNG copies" in n], notes
 
 
+def _report_source(z) -> str:
+    return next(z.read(n).decode() for n in z.namelist() if n.endswith("/report.qmd"))
+
+
+@pytest.mark.parametrize("preset,dpi", [("web", 300), ("publication", 600)])
+def test_an_html_report_of_pdf_figures_says_that_it_shows_png_copies(tmp_path, monkeypatch, preset, dpi):
+    z, _ = _export(tmp_path, monkeypatch, rendered=("html",), export_plot_format="pdf", export_report_format="html", export_preset=preset)
+    assert f"The figures in this HTML report are PNG copies at {dpi} dpi, not the PDF files of the plots folders." in _report_source(z)
+
+
+@pytest.mark.parametrize("plot_fmt,report_fmt", [("pdf", "pdf"), ("png", "html"), ("svg", "html"), ("svg", "pdf"), ("pdf", "docx")])
+def test_a_report_that_takes_no_png_copy_of_pdf_figures_does_not_say_it_does(tmp_path, monkeypatch, plot_fmt, report_fmt):
+    z, _ = _export(tmp_path, monkeypatch, export_plot_format=plot_fmt, export_report_format=report_fmt)
+    assert "PNG copies" not in _report_source(z)
+
+
 @pytest.mark.parametrize("label,expected", [("Ola Test", "Ola_Test"), ("second", "second"), ("", "user")])
 def test_the_label_is_the_end_of_the_name_of_the_bundle_folder(tmp_path, monkeypatch, label, expected):
     z, _ = _export(tmp_path, monkeypatch, export_user_name=label)

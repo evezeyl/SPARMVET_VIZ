@@ -1094,6 +1094,10 @@ def define_export_server(input, output, session, *,
                     selected=remembered["export_report_format"],
                     inline=True,
                 ),
+                ui.panel_conditional(
+                    "input.export_plot_format === 'pdf' && input.export_report_format === 'html'",
+                    ui.tags.small("An HTML report shows PNG copies of the figures, not the PDF files.", class_="text-muted d-block mb-1", style="font-size:0.7em;"),
+                ),
                 ui.div(
                     ui.tags.label("Plot size (inches)", class_="d-block mb-1"),
                     ui.div(
@@ -2092,6 +2096,9 @@ def define_export_server(input, output, session, *,
                 f"Export preset: **{_qp(preset)}**  ",
                 f"Generated: {_qp(now.astimezone().isoformat(timespec='seconds', sep=' '))}  ",
                 "",
+                # said in the report itself: its reader has no other way to know that the figures are not the files of the plots folders (PROVISIONAL words)
+                *([f"The figures in this HTML report are PNG copies at {dpi} dpi, not the PDF files of the plots folders.", ""]
+                  if report_fmt == "html" and plot_fmt == "pdf" and qmd_plot_bytes else []),
                 "## Dataset → Plot Mapping",
                 "",
                 "| Dataset | Plots |",
