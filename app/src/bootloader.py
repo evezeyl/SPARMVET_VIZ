@@ -27,6 +27,7 @@ from typing import Dict, Any
 
 from app.modules.app_features_validator import ignored_requirements
 from app.modules.deployment_error import DeploymentError, exit_if_errors
+from utils.deployment_error import CONTAINER_PAGE, DEPLOYMENT_GUIDE
 from app.modules.data_analysis_recipe_validator import read_data_analysis_recipe_header, resolve_contact, DataStatus, find_data_analysis_recipes, data_status_of
 from app.shared.helper_deployment import helper_off_reason
 from app.shared.gate import validate_data_analysis_recipe
@@ -160,6 +161,7 @@ class Bootloader:
                 fix="Write show_recipe_name: true (the recipe's name is shown in the HOME banner) or show_recipe_name: false (no recipe banner), "
                     "or delete the key (it is read as true).",
                 who="operator",
+                reference=DEPLOYMENT_GUIDE,
             )])
 
         # ADR-048 deployment fields (all optional in local dev deployment)
@@ -233,6 +235,7 @@ class Bootloader:
                 location=f"locations.user_data in {self.deployment_path}",
                 fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
                 who="operator",
+                reference=DEPLOYMENT_GUIDE,
             )])
         print(f"[Bootloader] {self.app_root_report.text()}")
 
@@ -395,6 +398,7 @@ class Bootloader:
                 location=f"{where} and the environment",
                 fix="Correct the environment variable or the settings file as the problem says, then start the app again.",
                 who="operator",
+                reference=CONTAINER_PAGE,
             )])
             raise
         for key, value in applied.locations.items():
@@ -470,6 +474,7 @@ class Bootloader:
                 f"or put the file at {Path.home() / '.sparmvet' / 'deployment.yaml'}."
             ),
             who="operator",
+            reference=DEPLOYMENT_GUIDE,
         )])
         raise FileNotFoundError("unreachable")  # satisfies type checker
 
@@ -484,6 +489,7 @@ class Bootloader:
                 location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
                 fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
                 who="operator",
+                reference=DEPLOYMENT_GUIDE,
             ))
         try:
             self.get_session_import_limits()
@@ -534,6 +540,7 @@ class Bootloader:
                 location=f"{recipe_guide.SETTING_BLOCK} in {self.deployment_path}",
                 fix=f"Write {recipe_guide.SETTING_BLOCK}.{recipe_guide.SETTING_KEY} as a number of kB above 0 and at most {recipe_guide.HIGHEST_MAX_KB}, or remove the block to use {recipe_guide.DEFAULT_MAX_KB} kB.",
                 who="operator",
+                reference=DEPLOYMENT_GUIDE,
             ))
         exit_if_errors(errors)
         required = {"data_analysis_recipes", "user_data", "gallery"}
@@ -551,6 +558,7 @@ class Bootloader:
                     f"Required keys: data_analysis_recipes, user_data, gallery, each with the path of a folder."
                 ),
                 who="operator",
+                reference=DEPLOYMENT_GUIDE,
             )])
 
     def set_app_features(self, app_features: str):
@@ -982,6 +990,7 @@ class Bootloader:
                     "or set SPARMVET_DEPLOYMENT to the path of your deployment file."
                 ),
                 who="operator",
+                reference=DEPLOYMENT_GUIDE,
             )])
             return {}  # unreachable
 

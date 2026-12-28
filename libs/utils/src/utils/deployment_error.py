@@ -24,6 +24,12 @@ import sys
 from dataclasses import dataclass, field
 from typing import Iterable, NoReturn
 
+# The documentation pages a refusal of the start names, by the title the reader sees (a release holds the rendered pages, not their source files).
+# PROVISIONAL words. A renamed page is found by app/tests/test_refusals_name_documentation_pages.py.
+DEPLOYMENT_GUIDE = '"SPARMVET Deployment Guide" in the documentation'
+CONTAINER_PAGE = '"Run SPARMVET-VIZ in a container" in the documentation'
+STARTUP_ERRORS_PAGE = '"Startup Error Catalog" in the documentation'
+
 
 @dataclass(frozen=True)
 class DeploymentError:

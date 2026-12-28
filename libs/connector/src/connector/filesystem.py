@@ -14,7 +14,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict
 
-from utils.deployment_error import DeploymentError, exit_if_errors
+from utils.deployment_error import DEPLOYMENT_GUIDE, DeploymentError, exit_if_errors
 
 from .base import BaseConnector
 
@@ -61,6 +61,7 @@ class FilesystemConnector(BaseConnector):
                         f"path in the deployment to point at an existing directory."
                     ),
                     who="operator",
+                    reference=DEPLOYMENT_GUIDE,
                 ))
         exit_if_errors(errors)
 
