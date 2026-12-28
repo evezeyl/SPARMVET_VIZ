@@ -70,7 +70,7 @@ data_schemas:
   T:
     ui_label: T
     source: {{type: local_tsv}}
-    null_values: []
+    null_values: [""]
     strip: false
     completion: {{marker: not_in_original_data, meaning: no result for this entity}}
     input_fields:
