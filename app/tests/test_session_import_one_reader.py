@@ -313,7 +313,22 @@ def test_row_3_a_save_with_a_step_the_app_cannot_apply_is_refused_in_both_zips_a
         bad = data
         for name in [n for n in names_of(data) if "/audits/" in n and n.endswith(".json")]:
             bad = edit_json(bad, name, add_unknown)
-        assert_refused(empty_app(tmp_path, kind), bad, "mystery_step")
+        text = assert_refused(empty_app(tmp_path, kind), bad, "a kind of step this app does not know", "Nothing was imported")
+        _assert_way_out_of(kind, text)
+
+
+def _assert_way_out_of(kind, text):
+    """The way out fits what was imported: nothing is stored, so nothing is deleted; only a bundle holds audit_steps.yaml."""
+    assert "new session from the template" in text and "Delete" not in text and "delete" not in text and "Rename" not in text, (kind, text)
+    assert ("audit_steps.yaml" in text) == (kind == "bundle"), (kind, text)
+
+
+def test_row_3_keys_from_before_the_rename_get_the_way_out_of_what_was_imported(tmp_path, monkeypatch):
+    bundle, session_zip, *_ = made(tmp_path, monkeypatch)
+    for kind, data in (("bundle", bundle), ("session", session_zip)):
+        old = edit_json(data, "session.json", lambda d: d.update(manifest_id="x"))  # audit:allow-old-word
+        text = assert_refused(empty_app(tmp_path, kind), old, "configuration rename", "'manifest_id' is now", "Nothing was imported")  # audit:allow-old-word
+        _assert_way_out_of(kind, text)
 
 
 def test_row_4_a_session_made_with_other_software(tmp_path, monkeypatch):

@@ -97,3 +97,46 @@ def test_a_recipe_where_no_table_takes_part_has_no_log_and_no_line(tmp_path, mon
     clear_data_analysis_recipe_cache()
     members = _members(_zip(_export(world, monkeypatch)[0]))
     assert "id_log.yaml" not in members and "id_log" not in members["README.txt"].decode()
+
+
+def _no_table_takes_part(world):
+    import re
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    recipe.write_text(re.sub(r"\n    completion: \{[^\n]*\}", "", recipe.read_text()).replace(", is_entity_id: true", ""))
+    bump(recipe)
+
+
+def _twice(world):
+    """The last line of the file of U once more."""
+    path = world.data_dir / "U.tsv"
+    path.write_text(path.read_text() + "u3\t3.5\n")
+    bump(path)
+
+
+def _readme_line(members):
+    (line,) = [x for x in members["README.txt"].decode().splitlines() if x.startswith("  id_log.yaml")]
+    return line
+
+
+def test_with_no_table_taking_part_the_readme_does_not_say_that_ids_are_equal(tmp_path, monkeypatch):
+    """Nothing was compared: the log is there for the repeated lines only, and the line of README.txt says so."""
+    world = Wide(tmp_path)
+    _no_table_takes_part(world)
+    _twice(world)
+    clear_data_analysis_recipe_cache()
+    members = _members(_zip(_export(world, monkeypatch)[0]))
+    assert yaml.safe_load(members["id_log.yaml"])["entries"][-1]["ids"] is None
+    line = _readme_line(members)
+    assert "more than once" in line and "no ids were compared" in line and "equal" not in line and "ids that tables lack" not in line
+
+
+def test_the_readme_line_names_the_repeated_lines_beside_the_ids(tmp_path, monkeypatch):
+    world = Wide(tmp_path)
+    _twice(world)
+    line = _readme_line(_members(_zip(_export(world, monkeypatch)[0])))
+    assert "the ids that tables lack" in line and "more than once" in line
+
+
+def test_the_readme_line_does_not_name_repeated_lines_when_there_are_none(tmp_path, monkeypatch):
+    world = Wide(tmp_path)
+    assert "more than once" not in _readme_line(_members(_zip(_export(world, monkeypatch)[0])))

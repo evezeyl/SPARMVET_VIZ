@@ -10,7 +10,7 @@ Pure: a step dictionary and the column names before it in, a text out. No file, 
 # @deps
 # provides: function:step_words, class:Known, constant:WORDED_ACTIONS
 # consumes: libs/utils/src/utils/join_keys.py (key_columns), libs/utils/src/utils/plan_book.py (is_pattern), libs/utils/src/utils/filter_words.py (no_value_words)
-# consumed_by: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, libs/transformer/tests/test_step_words.py
+# consumed_by: libs/utils/src/utils/recipe_uses.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/recipe_guide.py, app/modules/audit_tiers.py, app/modules/export_audit_check.py, libs/transformer/tests/test_step_words.py
 # doc: .claude/knowledge/decision_ledger.md (item 579, item 635), tmpAI/reports/step_texts_design_579.md
 # @end_deps
 """

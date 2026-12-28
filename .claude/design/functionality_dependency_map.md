@@ -46,7 +46,7 @@ This document maps **user-facing functionalities** (what the end user can do) to
 | `hashes_export` | ✅ Always on | Traceability. Never gated. See ADR-069. |
 | `autosave` / `ghost_save` | ❌ Off | Nothing to persist — passive filters are ephemeral |
 
-**Rule:** Passive filter state is NOT recorded in the audit trail. The data state is fully described by the three hashes (data_batch_hash, data_analysis_recipe_sha256, decision_hash).
+**Rule:** Passive filter state is NOT recorded in the audit trail. The data state is fully described by the three hashes (data_batch_hash, data_analysis_recipe_sha256, the table keys).
 
 ---
 
@@ -83,7 +83,7 @@ Validation error at startup if any co-flag is missing.**
 **Cascade:** If T3 on and `export_enabled: false` → startup validation error.
 
 **ADR-069 audit trail** — every export always includes:
-`data_batch_hash` + `data_analysis_recipe_sha256` + `decision_hash` + `git_commit` + `release_version` + `created_at` + `data_analysis_recipe_name` + `app_features_id` + `active_tier` + `software_versions` + `data_source_paths` + `t3_audit_steps` (when T3 active)
+`data_batch_hash` + `data_analysis_recipe_sha256` + table keys (`stage_keys`, `plot_keys`) + `git_commit` + `release_version` + `created_at` + `data_analysis_recipe_name` + `app_features_id` + `active_tier` + `software_versions` + `data_source_paths` + `t3_audit_steps` (when T3 active)
 
 Image files (PNG/SVG/PDF) additionally embed an 8-field provenance subset in file metadata (Pillow iTXt / SVG `<metadata>` / XMP). See ADR-069.
 

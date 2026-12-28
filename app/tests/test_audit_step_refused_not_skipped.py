@@ -7,7 +7,7 @@
 Eve's rule. A step is refused when its type is not one of the known ones (`filter_row`, `exclusion_row`, `drop_column`; the seed pin `random_seed` is known to the report and the bundle record),
 or when it lacks what it needs
 to run (the column, the operator, the value). Every entry point refuses it with the step (number, plot, what is missing)
-and, first, what the user can do in the app; a maintainer's pointer to the file comes after. Entry points: the audit list
+and what the user can do in the app (no advice to edit the file: its steps are hashed). Entry points: the audit list
 (`audit_copy_for`, the audit copy's one entry), a stored session file, an imported session zip, the `audit_steps.yaml` of an imported bundle.
 
 Decided here (point 2 of the round): a step that is switched off (`active: false`) is refused all the same, in every entry
@@ -59,7 +59,7 @@ def test_the_audit_list_refuses_a_step_it_cannot_apply(name):
         assert "The audit step 2" in text and "at T3: First three of A" in text and "is refused" in text, text
         assert "Fix:" in text and "new session" in text, "the user is told what to do in the app"
     else:
-        assert "not translatable" in text, text
+        assert "does not know" in text, text
 
 
 def test_the_message_says_what_is_missing():
@@ -67,7 +67,7 @@ def test_the_message_says_what_is_missing():
         audit_copy_for(small(), [BAD_STEPS["a filter without an operator"]])
     with pytest.raises(AuditCopyError, match=r"needs the column"):
         audit_copy_for(small(), [BAD_STEPS["a drop without a column"]])
-    with pytest.raises(AuditCopyError, match=r"the type 'mystery_step'"):
+    with pytest.raises(AuditCopyError, match=r"a kind of step this app does not know"):
         audit_copy_for(small(), [BAD_STEPS["an unknown type"]])
 
 
@@ -81,7 +81,7 @@ def test_known_steps_pass_and_a_removed_style_step_is_never_skipped_in_silence()
     """D-1304: `aesthetic_override` is a removed type; it is refused like any step the app cannot apply."""
     style = BAD_STEPS["a removed colour step"]
     assert len(all_audit_steps(audit_copy_for(small(), [GOOD_FILTER]).recipe)) == 1
-    with pytest.raises((AuditCopyError, UntranslatableNode), match="aesthetic_override"):
+    with pytest.raises((AuditCopyError, UntranslatableNode), match="removed from the app"):
         audit_copy_for(small(), [style, GOOD_FILTER])
 
 
@@ -107,7 +107,7 @@ def test_a_session_file_refuses_a_step_the_app_cannot_apply(tmp_path, name):
         sm.list_t3_ghosts(key)
     text = str(caught.value)
     assert "audit step 2 (" in text, text
-    assert text.index("new session") < text.index("`audit_pipeline`"), "the app action comes first, the maintainer's pointer after"
+    assert "Delete this session" in text and "new session" in text, text
 
 
 def test_a_session_file_with_good_steps_is_read(tmp_path):
@@ -117,7 +117,7 @@ def test_a_session_file_with_good_steps_is_read(tmp_path):
 
 def test_a_session_file_with_a_removed_colour_step_is_refused(tmp_path):
     sm, key = _session(tmp_path, [GOOD_FILTER, BAD_STEPS["a removed colour step"]])
-    with pytest.raises(LegacySessionError, match="aesthetic_override"):
+    with pytest.raises(LegacySessionError, match="change of the colours or the theme"):
         sm.list_t3_ghosts(key)
 
 

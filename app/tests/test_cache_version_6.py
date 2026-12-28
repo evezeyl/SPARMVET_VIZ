@@ -48,7 +48,7 @@ def _store(path: Path, key: str, meta_key: str, version: str | None) -> None:
     metadata = {meta_key: key}
     if version is not None:
         metadata[CACHE_VERSION_META] = version
-    write_anchor(pl.DataFrame({"sample_id": ["old"]}).lazy(), str(path), decision_hash=key, metadata=metadata)
+    write_anchor(pl.DataFrame({"sample_id": ["old"]}).lazy(), str(path), key=key, metadata=metadata)
 
 
 # --- the wording ---------------------------------------------------------------------------------------------------------------

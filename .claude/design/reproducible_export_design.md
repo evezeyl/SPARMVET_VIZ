@@ -28,8 +28,7 @@ line 90-152) already computes, every export:
 - `data_source_paths` — the actual file(s) used per dataset (via
   `orchestrator.get_source_files`), not the recipe's declared default `source.path`. Already
   correct for `data_lookup: by_dataset_id` and for Data-Import-replaced files.
-- `decision_hashes` — per-dataset `tier1_key` (ADR-089 chained content hash), from the stage
-  keys the export itself used, or from stored Parquet metadata.
+- `stage_keys` — per-table `tier1_key` and the keys of its named places (ADR-089 chained content hash), the keys the export itself used.
 - `data_analysis_recipe_sha256` — file-set hash of the recipe + every `!include`d file
   (independently verifiable with `sha256sum`).
 - `data_batch_hash` — content hash of the source data files.
@@ -210,7 +209,7 @@ its own before any of the others that depend on it (§4B's "Mode 2 recipe copy" 
   separate step** — compares the bundle's recorded hashes against what's actually on this
   machine right now:
   - recipe file-set hash (`sha256sum` equivalent, already computed, §1a)
-  - data content hash per dataset (`data_batch_hash`/`decision_hashes`, already computed, §1a)
+  - data content hash per dataset (`data_batch_hash`/`stage_keys`, already computed, §1a)
   - engine fingerprint (polars/transformer versions + cache version, `engine_fingerprint()`,
     §4A) — the third leg; without it, a recipe+data hash match still wouldn't guarantee an
     identical re-render if the library versions differ.

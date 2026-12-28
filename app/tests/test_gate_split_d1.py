@@ -59,7 +59,9 @@ def test_a_recipe_with_its_data_has_a_usable_status(tmp_path, monkeypatch, data_
     b, _ = _start(tmp_path, monkeypatch, TINY)
     assert "late" in b.available_data_analysis_recipes
     status = b.data_status("late")
-    assert status.usable and status.warnings == ()
+    assert status.usable
+    (warning,) = status.warnings    # A.tsv holds the line "x" twice: named (D-0747), and the recipe stays usable
+    assert warning.startswith("Table 'A': 2 lines of the file are the same as another line in every column") and "(lines 2 and 4)" in warning
 
 
 def test_nothing_checks_the_data_before_the_recipe_is_chosen(tmp_path, monkeypatch, data_dir):
