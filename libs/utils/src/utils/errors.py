@@ -50,6 +50,10 @@ class NotUtf8Error(IngestionError):
         self.finding = finding
 
 
+class OldLineEndsError(IngestionError):
+    """A text file whose lines end with a carriage return only (D-1882): an IngestionError that a caller can tell by its type (TEST_LAB, where offered, is named as the way out)."""
+
+
 class TransformationError(SPARMVET_Error):
     """Raised when data wrangling or Polars transformations fail."""
 

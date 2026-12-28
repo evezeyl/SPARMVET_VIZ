@@ -27,7 +27,7 @@ Consumed by: libs/ingestion/src/ingestion/ingestor.py (`check_text_encoding`), l
 If deleted: HOME no longer refuses a file that is not UTF-8 before the column check.
 """
 # @deps
-# provides: function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, function:text_by_bytes, function:utf16_codec, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
+# provides: function:only_cr_line_ends (D-1882), function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, function:text_by_bytes, function:utf16_codec, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
 # consumes: standard library only (codecs, re, pathlib, dataclasses)
 # consumed_by: libs/ingestion/src/ingestion/ingestor.py, libs/test_lab/src/test_lab/reading.py, libs/utils/tests/test_text_encoding.py, libs/ingestion/tests/test_ingest_encoding_line.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4.2, .claude/design/studies/testlab_2026-12/round4/design.md#6.3, .claude/design/current_limits.md, D-1164, D-1190, D-1199
@@ -292,6 +292,45 @@ def detect(path, *, full: bool = False) -> Finding:
     bad = _bad_byte(path, position, "utf-8")
     _, start, end = _locate(path, position)
     return Finding(FAMILY_WINDOWS_1252, WINDOWS_1252, bom=bom, bad_byte=bad, line_reading=_window(path, start, end, position, "cp1252"))
+
+
+_MARKS = re.compile(rb'[\t\r\n"]')
+
+
+def only_cr_line_ends(path) -> bool:
+    """True when a tab-separated file has lines that end with a carriage return only (the old Mac form, D-1882): a carriage return outside quotes ends a line and NO
+    line feed ends one. A quote opens a quoted field only at the start of a field (as `csv.reader` reads it), so a quote in the middle of a value hides no line end; a
+    carriage return or line feed inside a quoted field is part of the value. Read in blocks, and no further than the first line feed that ends a line. For ASCII-compatible
+    bytes only (UTF-8)."""
+    quoted = False              # inside a quoted field
+    closing = -1                # the position of a quote seen inside a quoted field: it closes it unless the next byte is a quote too
+    field_start = 0             # the position at which a field starts
+    carriage = False
+    base = 0
+    with open(path, "rb") as handle:
+        while data := handle.read(CHUNK):
+            if base == 0 and data.startswith(codecs.BOM_UTF8):
+                field_start = len(codecs.BOM_UTF8)
+            for match in _MARKS.finditer(data):
+                at, mark = base + match.start(), match.group()
+                if closing >= 0:
+                    doubled = mark == b'"' and at == closing + 1       # "" inside a quoted field is one quote: the field goes on
+                    quoted, closing = doubled, -1
+                    if doubled:
+                        continue
+                if quoted:
+                    if mark == b'"':
+                        closing = at
+                    continue
+                if mark == b'"':
+                    quoted = at == field_start
+                    continue
+                if mark == b"\n":
+                    return False
+                carriage = carriage or mark == b"\r"
+                field_start = at + 1
+            base += len(data)
+    return carriage
 
 
 def decode_failure(path, encoding: str) -> Optional[BadByte]:

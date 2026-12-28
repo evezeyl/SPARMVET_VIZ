@@ -59,6 +59,7 @@ LISTED = {
     ("app/modules/import_switch.py", None, "you can upload a file for"): (None, "`upload_way` picks it only when a table of it can be uploaded here"),
     ("app/modules/session_register.py", None, "uploaded in Data Import"): ("data_ingestion_enabled", "says where a file of the session came from"),
     ("app/shared/file_check.py", None, "converts it to UTF-8: use it"): (None, "TEST_LAB is added only where test_lab_offered (D-1190)"),
+    ("app/shared/file_check.py", None, "writes a copy with usual line ends"): (None, "TEST_LAB is added only where test_lab_offered (D-1882)"),
     ("app/shared/file_check.py", None, "Prepare and check files"): (None, "TEST_LAB is added only where test_lab_offered (D-1190)"),
     ("app/shared/file_check.py", "_format_refusal", "does not convert files"): (None, "said by Data Import and TEST_LAB about an upload"),
     ("libs/utils/src/utils/contract_migration.py", "_read_utf8", "is not UTF-8 text"): (None, "a message of a command line script"),

@@ -17,7 +17,7 @@ not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (B
 
 # @deps
 # provides: function:read_tables, function:read_file, function:column_note, function:check_readable, function:scaffold, function:scaffold_tables, function:table_schema, constant:TABLE_KINDS, constant:KIND_DATA, constant:KIND_ADDITIONAL, constant:KIND_METADATA, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
-# consumes: app/shared/file_check.py (reason, name_refusal), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (NotUtf8Error), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
+# consumes: app/shared/file_check.py (reason, name_refusal), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (IngestionError), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
 # consumed_by: app/tests/test_blueprint_new_recipe_steps.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_scaffold.py, app/blueprint/screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225, D-1135)
 # @end_deps
@@ -32,7 +32,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 from app.shared.file_check import name_refusal, reason as file_check_reason
 from ingestion.ingestor import check_row_widths, check_text_encoding
 from utils import action_names
-from utils.errors import IngestionError, NotUtf8Error
+from utils.errors import IngestionError
 from utils.example_data import example_data_file_of
 from utils.field_suggest import ColumnSuggestion, read_text_table, sanitize_name, suggest_columns
 from utils.polars_types import FORMAT_EXAMPLES, text_dtype_names
@@ -156,7 +156,7 @@ def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: boo
     try:
         # a file that is not UTF-8 is told in HOME's own words (the ingestion's check, shown as HOME's Data Import shows it): the text is not copied here (D-1177, D-1190)
         check_text_encoding(file, table_id, file.name, full=True, as_text=True)
-    except NotUtf8Error as error:
+    except IngestionError as error:      # not UTF-8, or lines that end with a carriage return only (D-1882)
         raise ScaffoldRefused(file_check_reason(error, test_lab_offered))
     try:
         # a row with more or fewer fields than the header is told in HOME's own words, with its line, by the same check (the reader's own text names no line and pads a short row)
