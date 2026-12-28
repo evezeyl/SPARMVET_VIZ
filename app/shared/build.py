@@ -64,7 +64,7 @@ from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
 from utils.recipe_fault import SESSION_COPY_ADVICE      # noqa: F401 - the one sentence, offered to the readers of the build
 from utils.place_names import place_name
-from utils.build_failure import (computed_failure, first_failing_step, step_failure_error, table_failure_error, whole_column_failure, without_counts,
+from utils.build_failure import (computed_failure, first_failing_step, short_engine_text, step_failure_error, table_failure_error, whole_column_failure, without_counts,
                                  with_tip, without_step_words)
 from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
 from utils.formula_check import NOT_GUESSED, YEAR_NOT_WRITTEN
@@ -527,11 +527,14 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             lf = runner.run(lf, [copy.deepcopy(step)])
             lf.collect_schema()
         except Exception as exc:
-            said = without_step_words(str(exc), action)           # the step runner already names the step: said once, here
+            said = str(exc) if isinstance(exc, SPARMVET_Error) else short_engine_text(exc)
+            said = without_step_words(said, action)           # the step runner already names the step: said once, here
             why = (with_tip(said, exc) if isinstance(exc, SPARMVET_Error) else said).strip()
-            raise TransformationError(
+            failure = TransformationError(
                 f"{_place_shown(raw, place_id, 3)} cannot be applied: step {number} ('{action}') failed: {why}",
-                tip=_with_advice(f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.", copy_advice)) from exc
+                tip=_with_advice(f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.", copy_advice))
+            failure.failed_at = FailedAt(place_id, 3, number)
+            raise failure from exc
         yield number, lf
 
 

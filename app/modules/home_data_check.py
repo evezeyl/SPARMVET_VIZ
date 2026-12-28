@@ -20,6 +20,7 @@ from typing import Optional, Union
 
 from app.modules.import_switch import Uploads
 from app.modules.session_data import user_file_name
+from app.shared.build import explain_table_failure
 from app.shared.gate import DataCheck, check_data
 
 
@@ -46,6 +47,9 @@ class HomeTableReader:
 
     def reads_only_session(self, recipe_id: str) -> bool:
         return self.orchestrator.reads_only_session(recipe_id)
+
+    def explain_failure(self, exc, table_id: str, schema: dict, recipe_id: str, recipe: dict):
+        return explain_table_failure(exc, recipe_id, recipe, table_id, schema, self.orchestrator.locator(recipe_id), self.orchestrator.read_memo)
 
     def file_problem_kind(self, recipe_id: str, table_id: str, schema: dict) -> tuple[str, Optional[str]]:
         """("missing_file" | "wrong_file", the file) for a table that could not be read: the file the orchestrator reads for it is not there, or it is there and does not fit.
@@ -87,19 +91,20 @@ def data_paths_of(path: Union[str, Path], allowed_data_folders=None) -> list[Pat
 def validate_data_analysis_recipe_data(path: Union[str, Path], allowed_data_folders=None) -> list:
     """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe, read as HOME reads (HOME's gate checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`; BLUEPRINT's Validate does not call this: it checks the data of a draft through `app/blueprint/check_service.py`, D-1136). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
-    return check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=allowed_data_folders).problems
+    return check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=allowed_data_folders, correctable=Path(path)).problems
 
 
 def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = True,
                                     session_files: Optional[dict] = None, session_only: bool = False, allowed_data_folders=None, uploads: Uploads = Uploads(),
-                                    session_copy: bool = False, session_panel: bool = True) -> DataCheck:
+                                    session_copy: bool = False, session_panel: bool = True, correctable: Optional[Path] = None) -> DataCheck:
     """`app.shared.gate.check_data` with HOME's reader: every table read as the view that asks reads it.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
     exactly as that view reads them; without it (and without `session_only`) every table is read from the file the example-data file of the recipe lists (W5: the
     recipe names no data file, D-0967). `session_only` (W4b): the view reads this recipe ONLY from the session (`DataOrchestrator.reads_only_session`): a table not
     in `session_files` has no file and is named as such (D-0968, D-0970). `allowed_data_folders` (D-1596): the folders a listed data file may lie in, built by the app from the deployment (None: the project folder). `uploads`: what Data Import accepts here (a refusal line may point to it).
-    `session_panel`: the setup shows the Session panel (what the advice of a copy may name)."""
+    `session_panel`: the setup shows the Session panel (what the advice of a copy may name). `correctable`: the recipe file the user can correct (the template when
+    `path` is a session's copy), where a failed step is located."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
     orchestrator = DataOrchestrator(path.parent, allowed_data_folders=allowed_data_folders, uploads=uploads, session_panel=session_panel)
@@ -108,4 +113,4 @@ def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = Tru
         orchestrator.set_session_files(path.stem, session_files)
     if session_only:
         orchestrator.session_only.add(path.stem)
-    return check_data(path, HomeTableReader(orchestrator), with_ids)
+    return check_data(path, HomeTableReader(orchestrator), with_ids, correctable=correctable)
