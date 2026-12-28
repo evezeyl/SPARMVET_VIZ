@@ -31,7 +31,7 @@ Consumed by: app/tests/test_audit_run_places.py. If deleted: nothing runs a copy
 
 # @deps
 # provides: function:run_audit, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, function:changed_besides, class:AuditRun, class:PlaceRun, class:PlotRun, class:AuditRunError
-# consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine; without_counts: no count of one piece), app/shared/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
+# consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine; with_tip: its way out, once; without_counts: no count of one piece), app/shared/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for: the naming and the key of a stored table, BP-S8b)
 # consumed_by: app/tests/test_audit_run_places.py, app/tests/test_audit_shared_folder.py, app/modules/steps_effect.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md (section 7.1)
 # @end_deps
@@ -46,7 +46,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import polars as pl
 
 from utils.place_names import place_name
-from utils.build_failure import short_engine_text, without_counts
+from utils.build_failure import short_engine_text, with_tip, without_counts
 from utils.recipe_fault import recipe_fault_words
 from app.shared.failure_kind import MACHINE, failure_kind
 from utils.table_keys import (
@@ -515,7 +515,7 @@ class _Run:
                 raise error
             raise AuditRunError(plain) from error                                   # an error that no audit step causes still never shows the engine's plan
         culprit, own = (candidates[0], error) if len(candidates) == 1 else (self.first_failing_with_error(candidates, attempt) or (None, error))
-        why = short_engine_text(without_counts(own), limit=900) + (f" ({own.tip})" if getattr(own, "tip", None) else "")   # one line, without the engine's plan (D-0450: a step that cannot be applied ends as a plain error)
+        why = with_tip(short_engine_text(without_counts(own), limit=900), own)   # one line, without the engine's plan (D-0450: a step that cannot be applied ends as a plain error)
         if culprit is None:
             ids = ", ".join(f"{m.step_id} at {self.shown(m.place)}" for m in candidates)
             raise AuditRunError(f"An audit step cannot be applied; it is one of these, which together cannot be applied: {ids}. The engine says: {why}") from error
@@ -587,7 +587,7 @@ class _Run:
             if hit is None:
                 return found
             step, error = hit
-            why = short_engine_text(without_counts(error), limit=900) + (f" ({error.tip})" if getattr(error, "tip", None) else "")
+            why = with_tip(short_engine_text(without_counts(error), limit=900), error)
             ordered = [m for m in all_audit_steps(self.audit_raw) if m.place in places]
             why += self.removed_note(step, ordered, attempt, skip=gone)
             later = AuditRunError(f"The audit step {step.step_id} at {self.shown(step.place)} cannot be applied: {why}", step.step_id, step.place)
