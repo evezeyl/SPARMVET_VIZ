@@ -1,7 +1,7 @@
 # engine: python-polars (catches Polars errors of a computed table and cuts the query plan from their text)
 """
 @deps
-provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
+provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:without_step_words, function:step_failure_error, function:table_failure_error, function:whole_column_failure, function:without_counts, function:text_without_counts, function:machine_cause, constant:MACHINE_ERRNOS
 consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), libs/utils/src/utils/action_names.py (the actions that aggregate), libs/utils/src/utils/polars_types.py (columns_named), polars
 consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/shared/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
@@ -160,12 +160,22 @@ def whole_column_failure(before: pl.LazyFrame, step: Any, apply: Callable[[pl.La
     return attempt(step)
 
 
+def without_step_words(said: str, action: Any) -> str:
+    """`said` without the words of a step run that name the step `action` and say it failed: the caller names the step, by its number in the recipe (the run of
+    one step alone calls it step 1)."""
+    if not action:
+        return said
+    name = re.escape(str(action))
+    said = re.sub(rf"^step \d+ \('{name}'\) failed: ", "", said)
+    return re.sub(rf"^(?:step \d+ \('{name}'\)|Assembly step '{name}') failed with an unexpected error", "unexpected error", said)
+
+
 def step_failure_error(where: str, steps: Sequence[Any], number: int, error: BaseException, tip: str) -> TransformationError:
     """The plain error for step `number` (1-based) of `steps`: `where` ("The tier 2 of the table 'C'"), the step, the engine's sentence, a fix."""
     step = steps[number - 1] if 0 < number <= len(steps) else None
     action = step.get("action") if isinstance(step, dict) else None
     named = f"step {number} ('{action}')" if action else f"step {number}"
-    why = short_engine_text(error)
+    why = without_step_words(short_engine_text(error), action)
     extra = getattr(error, "tip", None)
     if extra and extra in why:                  # already said by the message: not twice
         extra = None
