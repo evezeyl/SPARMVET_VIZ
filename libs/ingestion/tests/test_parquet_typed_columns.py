@@ -67,22 +67,106 @@ def test_a_number_that_the_declared_type_would_change_is_refused_and_named(tmp_p
     (pl.Series([dt.datetime(2020, 1, 2, 3)]), {"type": "Date", "format": "%Y-%m-%d"}),
     (pl.Series([dt.datetime(2020, 1, 2, 3)]), {"type": "Datetime", "format": "%Y-%m-%d", "time_zone": "Europe/Oslo"}),
     (pl.Series([True]), {"type": "Int64"}),
-], ids=["int_boolean", "int_date", "datetime_date", "time_zone", "boolean_int"])
+    (pl.Series([1]), {"type": "String"}),
+    (pl.Series([1.5]), {"type": "String"}),
+    (pl.Series([dt.date(2020, 1, 2)]), {"type": "String"}),
+    (pl.Series([True]), {"type": "String"}),
+    (pl.Series([[1]]), {"type": "String"}),
+    (pl.Series([b"a"]), {"type": "String"}),
+], ids=["int_boolean", "int_date", "datetime_date", "time_zone", "boolean_int", "int_text", "float_text", "date_text", "boolean_text", "list_text", "binary_text"])
 def test_another_kind_of_type_is_refused_by_name(tmp_path, series, field):
-    with pytest.raises(IngestionError, match="The app does not convert it"):
-        read(tmp_path, series, field)
+    for strip in (True, False):
+        with pytest.raises(IngestionError, match="The app does not convert it") as error:
+            read(tmp_path, series, field, strip=strip)
+        assert "'x'" in str(error.value) and f"declared as {field['type']}" in str(error.value) and str(series.dtype) in str(error.value)
+
+
+def test_a_column_of_numbers_declared_text_never_gives_an_id_two_lines(tmp_path):
+    """Ids kept as numbers joined with the text ids '001' made a second line for the same id: the file is refused instead."""
+    path = tmp_path / "data.parquet"
+    pl.DataFrame({"sample_id": [1, 2]}).write_parquet(path)
+    schema = {"input_fields": {"sample_id": {"type": "String", "is_entity_id": True}}, "null_values": [""], "strip": False, "source": {"type": "local_parquet"}}
+    with pytest.raises(IngestionError, match="'sample_id' is declared as String, and the file holds it as Int64"):
+        ingest_file(path, "t", schema)
+
+
+DAY = dt.date(1900, 1, 1)
+NOON = dt.datetime(1900, 1, 1, 0, 0)
+REAL = dt.datetime(2020, 1, 2, 3, 4)
+
+
+def _numbers(dtype, listed=-99, kept=5):
+    return pl.Series([listed, kept, None], dtype=dtype)
+
+
+def _times(unit):
+    return pl.Series([NOON, REAL, None], dtype=pl.Datetime(unit))
+
+
+# (the column of the Parquet file, the declared field, the word of `null_values`, the same values as a tsv writes them)
+WORDS = {
+    **{str(d): (_numbers(d), {"type": str(d)}, "-99", ["-99", "5", ""]) for d in (pl.Int8, pl.Int16, pl.Int32, pl.Int64)},
+    **{str(d): (_numbers(d, 99), {"type": str(d)}, "99", ["99", "5", ""]) for d in (pl.UInt8, pl.UInt16, pl.UInt32, pl.UInt64)},
+    "Int64 above 2**53": (pl.Series([2 ** 53 + 1, 2 ** 53, None]), {"type": "Int64"}, str(2 ** 53 + 1), [str(2 ** 53 + 1), str(2 ** 53), ""]),
+    **{f"{s} declared {d}": (_numbers(s, -99.9, 5.5), {"type": d}, "-99.9", ["-99.9", "5.5", ""])
+       for s, d in ((pl.Float32, "Float32"), (pl.Float32, "Float64"), (pl.Float64, "Float64"), (pl.Float64, "Float32"))},
+    "Float32 declared Decimal": (_numbers(pl.Float32, -99.5, 5.5), {"type": "Decimal", "scale": 1}, "-99.5", ["-99.5", "5.5", ""]),
+    "Float64 declared Int64": (_numbers(pl.Float64, -99.0, 5.0), {"type": "Int64"}, "-99", ["-99", "5", ""]),
+    "Decimal": (pl.Series([Decimal("-99.90"), Decimal("5.50"), None], dtype=pl.Decimal(10, 2)), {"type": "Decimal", "scale": 2}, "-99.90", ["-99.90", "5.50", ""]),
+    "NaN": (pl.Series([float("nan"), 5.0, None]), {"type": "Float64"}, "NaN", ["NaN", "5", ""]),
+    "Date": (pl.Series([DAY, dt.date(2020, 1, 2), None]), {"type": "Date", "format": "%Y-%m-%d"}, "1900-01-01", ["1900-01-01", "2020-01-02", ""]),
+    "Date in the recipe's format": (pl.Series([DAY, dt.date(2020, 1, 2), None]), {"type": "Date", "format": "%d/%m/%Y"}, "01/01/1900", ["01/01/1900", "02/01/2020", ""]),
+    "Time": (pl.Series([dt.time(0, 0), dt.time(3, 4), None]), {"type": "Time", "format": "%H:%M"}, "00:00", ["00:00", "03:04", ""]),
+    **{f"Datetime {unit}, {'no unit' if declared is None else declared} declared": (
+        _times(unit), {"type": "Datetime", "format": "%Y-%m-%d %H:%M", **({"time_unit": declared} if declared else {})}, "1900-01-01 00:00",
+        ["1900-01-01 00:00", "2020-01-02 03:04", ""]) for unit in ("ns", "us", "ms") for declared in (None, "ns", "us", "ms")},
+    "Datetime with a time zone": (pl.Series([NOON, REAL, None], dtype=pl.Datetime("us")).dt.replace_time_zone("Europe/Oslo"),
+                                  {"type": "Datetime", "format": "%Y-%m-%d %H:%M", "time_zone": "Europe/Oslo"}, "1900-01-01 00:00",
+                                  ["1900-01-01 00:00", "2020-01-02 03:04", ""]),
+    "Boolean": (pl.Series([False, True, None]), {"type": "Boolean"}, "false", ["false", "true", ""]),
+}
+
+
+@pytest.mark.parametrize("series, field, word, written", WORDS.values(), ids=WORDS.keys())
+def test_a_listed_word_is_no_value_in_a_parquet_file_as_in_a_tsv(tmp_path, series, field, word, written):
+    words = [word, "", "NA", "-999999999999999999999"]      # the last two are no value of most types: that is no error
+    typed = read(tmp_path, series, field, words=words)
+    tsv = tmp_path / "data.tsv"
+    tsv.write_text("x\tn\n" + "".join(f"{value}\t1\n" for value in written))
+    schema = {"input_fields": {"x": field}, "null_values": words, "strip": True, "source": {"type": "local_tsv"}}
+    text = ingest_file(tsv, "t", schema).collect()["x"]
+    assert typed.to_list()[0] is None and typed.null_count() == 2
+    assert typed.dtype == text.dtype and typed.to_list() == text.to_list()
 
 
 @pytest.mark.parametrize("series, field, word", [
-    (pl.Series([5, -999]), {"type": "Int64"}, "-999"),
-    (pl.Series([5.0, -999.0]), {"type": "Float64"}, "-999"),
-    (pl.Series([1.0, float("nan")]), {"type": "Float64"}, "NaN"),
-    (pl.Series([dt.date(1900, 1, 1)]), {"type": "Date", "format": "%Y-%m-%d"}, "1900-01-01"),
-    (pl.Series([True, False]), {"type": "Boolean"}, "false"),
-], ids=["int", "float", "nan", "date", "boolean"])
-def test_a_value_that_the_recipe_lists_as_missing_is_not_passed_over(tmp_path, series, field, word):
-    with pytest.raises(IngestionError, match="lists as missing"):
-        read(tmp_path, series, field, words=[word, ""])
+    (pl.Series([0.0, 5.0]), {"type": "Float64"}, "1e-400"),
+    (pl.Series([0.0, 5.0], dtype=pl.Float32), {"type": "Float32"}, "1e-60"),
+    (pl.Series([float("inf"), 5.0], dtype=pl.Float32), {"type": "Float32"}, "1e60"),
+    (pl.Series([Decimal("-100.00")], dtype=pl.Decimal(10, 2)), {"type": "Decimal", "scale": 2}, "-99.999"),
+    (pl.Series([1, 2], dtype=pl.Int8), {"type": "Int8"}, "999"),
+    (pl.Series([1, 2]), {"type": "Int64"}, "NA"),
+    (pl.Series([REAL], dtype=pl.Datetime("ms")), {"type": "Datetime", "format": "%Y-%m-%d %H:%M:%S%.f", "time_unit": "us"}, "2020-01-02 03:04:00.000001"),
+    (pl.Series([REAL], dtype=pl.Datetime("ns")), {"type": "Datetime", "format": "%Y-%m-%d %H:%M"}, "not a date"),
+    (pl.Series([dt.datetime(2021, 10, 31, 0, 30)]).dt.replace_time_zone("UTC").dt.convert_time_zone("Europe/Oslo"),
+     {"type": "Datetime", "format": "%Y-%m-%d %H:%M", "time_zone": "Europe/Oslo"}, "2021-10-31 02:30"),
+], ids=["float64_underflow", "float32_underflow", "float32_overflow", "decimal_rounding", "int8_overflow", "na_number", "finer_than_the_column",
+        "no_date", "clock_hour_that_comes_twice"])
+def test_a_word_that_writes_no_value_of_the_column_changes_nothing_and_is_no_error(tmp_path, series, field, word):
+    assert read(tmp_path, series, field, words=[word]).to_list() == series.to_list()
+
+
+def test_a_listed_value_is_taken_out_before_the_type_is_checked(tmp_path):
+    """-99.5 means "no value": it is not a number that Int64 would change."""
+    assert read(tmp_path, pl.Series([-99.5, 2.0]), {"type": "Int64"}, words=["-99.5"]).to_list() == [None, 2]
+
+
+def test_a_very_small_number_declared_float32_is_rounded_as_in_a_text_file(tmp_path):
+    """Not every value stays: a smaller Float type rounds (whether a number that becomes 0 is refused is not decided)."""
+    out = read(tmp_path, pl.Series([1.123456789012, 1e-60]), {"type": "Float32"})
+    assert out.to_list() == read(tmp_path, pl.Series(["1.123456789012", "1e-60"]), {"type": "Float32"}).to_list() and out[1] == 0.0
+
+
 
 
 def test_a_listed_value_that_the_column_does_not_hold_changes_nothing(tmp_path):
