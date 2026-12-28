@@ -174,7 +174,7 @@ def test_another_known_folder_and_the_root_of_a_disk():
     ("open /mnt/farm/a.tsv", True), ("(/srv/x/y)", True), ("see ~/notes", True), (r"D:\farm", True), ("c:/farm", True), (r"\\server\share", True),
     ("file:/srv/a", True), ("file:///srv/a/b", True),
     ("a / b", False), ("pl.col('a')/pl.col('b')", False), ("messy/x.yaml", False), ("../x.yaml", False), (r"'/[0-9]/x'", False), (r"x /\d+/", False), ("and / or / not", False),
-        ("/My Server/farm/a.tsv", True), ("path:/mnt/farm/a.tsv", True), ("../up/x.yaml", True), ("../../Jane/x.yaml", True), (r"..\..\Jane Lee\x.yaml", True),
+        ("/My Server/farm/a.tsv", True), ("path:/mnt/farm/a.tsv", True), ("../up/x.yaml", True), ("../../Jane/x.yaml", True), (r"..\..\Jane Doe\x.yaml", True),
         ("https://github.com/a/b", False),
     ("data_schemas.T.tier1.steps[1]", False),
 ])
