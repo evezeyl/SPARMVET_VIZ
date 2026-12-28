@@ -390,11 +390,12 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         save_names = sorted(n for n in in_part if "/audit_" in n[len(prefix) - 1:] and n.endswith(".json"))
         # row 3: the format number of the register and of every save
         documents = {n: _json_of(zf, n) for n in [register_name] + save_names}
+        origin = "bundle" if layout.kind == "bundle" else "zip"
         for name, data in documents.items():
             from app.modules.session_register import session_format_problem
             problem = (session_format_problem(data, f"Imported session file {name}")
-                       or legacy_session_problem(data, f"Imported session file {name}")
-                       or refused_audit_step_in_ghost(data, f"Imported session file {name}"))
+                       or legacy_session_problem(data, f"Imported session file {name}", origin=origin)
+                       or refused_audit_step_in_ghost(data, f"Imported session file {name}", origin=origin))
             if problem:
                 if layout.kind == "bundle" and "older version" in problem:
                     raise LegacySessionError(old_bundle_refusal("this export was saved by an older version of the app and cannot be opened.", _bundle_commit(zf, layout.top)))

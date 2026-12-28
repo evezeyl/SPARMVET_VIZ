@@ -301,7 +301,7 @@ def store_table(lf: pl.LazyFrame, path: Path, key_meta: str, key: str, *, join_c
     it is served again only under the same key. `still_valid` is asked once the file is complete: False means the inputs of the key changed while the table was
     built, and the table is returned in memory and NOT stored (STALE-KEY-STORE-1). `join_checks` lets a refused `validate` of a join be told in plain words.
     Raises the engine's own error (a Polars error) when the table cannot be computed: the caller explains it (`explain_table_failure` and the others)."""
-    return write_anchor(lf, str(path), decision_hash=key, metadata={key_meta: key, CACHE_VERSION_META: ENGINE_CACHE_VERSION},
+    return write_anchor(lf, str(path), key=key, metadata={key_meta: key, CACHE_VERSION_META: ENGINE_CACHE_VERSION},
                         join_checks=join_checks, still_valid=still_valid)
 
 

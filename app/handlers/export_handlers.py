@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, output:system_tools_ui, output:export_bundle_download, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
-# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, plots_below), libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for), libs/utils/src/utils/place_names.py (place_namer)
+# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, plots_below), libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), libs/utils/src/utils/place_names.py (place_namer)
 # consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 # consumes: app/modules/report_theme.py (REPORT_THEME, REPORT_THEME_NAME: the theme of report.qmd with no web font)
 # consumes: app/modules/recipe_guide_view.py (guide_view, readme_lines, report_guide_lines: the guide of the recipe, a file of the bundle, D-1634, D-1639), app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/step_text_check.py (the changed headings and sentences told before an export, item 649), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
@@ -55,7 +55,6 @@ from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.step_for_one_plot import with_places_for_plots
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
 from app.shared.plot_rows_line import has_no_row, no_row_line, place_origins, plot_lines
-from app.shared.build import tier1_path_for
 from typing import Callable
 from utils import recipe_tiers
 from utils.error_notice import notice, what_failed
@@ -238,8 +237,6 @@ def build_export_provenance(
     stage_keys: dict | None = None,
     plot_keys: dict | None = None,
     orchestrator=None,
-    anchor_dir=None,
-    tables: list | None = None,
     audit_pipeline: list | None = None,
     plot_overrides: dict | None = None,
 ) -> dict:
@@ -358,24 +355,6 @@ def build_export_provenance(
         if _rec.get("sha256") is None:
             _missing(f"the date and the sha256 of the data file of the table {_table}", "the file could not be read")
 
-    # Decision hashes per dataset from Parquet metadata (EXPORT-HASH-2)
-    decision_hashes: dict[str, str] = {}
-    if stage_keys:
-        # ADR-089: the keys the export itself used (checked against every stored stage), not
-        # whatever a parquet file on disk happened to carry before this export refreshed it.
-        decision_hashes = {ds: k["tier1_key"] for ds, k in stage_keys.items()}
-    elif anchor_dir is not None:
-        try:
-            from utils.hashing import get_parquet_metadata_hash
-            for _ds in dict.fromkeys(tables or []):
-                _pq = tier1_path_for(Path(str(anchor_dir)), data_analysis_recipe_id, _ds)
-                if _pq.exists():
-                    _h = get_parquet_metadata_hash(str(_pq))
-                    if _h:
-                        decision_hashes[_ds] = _h
-        except Exception as exc:
-            _missing("the keys of the stored tables", exc)
-
     # hash of the audit steps and Reshuffle seed pins (it covers the audit steps and the Reshuffle seed pins, D-1330) — the fourth verification leg (ADR-097 decision 3). Confirmed missing
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
@@ -418,7 +397,6 @@ def build_export_provenance(
         "tiers_exported": tiers_exported,
         "data_analysis_recipe_sha256": data_analysis_recipe_sha,
         "data_batch_hash": data_sha,
-        "decision_hashes": decision_hashes,
         "stage_keys": stage_keys or {},
         # {plot id: key of the table the plot reads}, only for a plot with tier-3 steps in the recipe (its table is not its target's Tier 2)
         "plot_keys": plot_keys or {},
@@ -662,7 +640,6 @@ def _embed_png_provenance(
             "sparmvet:app_features": prov.get("app_features", ""),
             "sparmvet:data_analysis_recipe_sha256": prov.get("data_analysis_recipe_sha256", ""),
             "sparmvet:data_batch_hash": prov.get("data_batch_hash", ""),
-            "sparmvet:decision_hash": prov.get("decision_hashes", {}).get(dataset_key, ""),
             "sparmvet:tier1_key": prov.get("stage_keys", {}).get(dataset_key, {}).get("tier1_key", ""),
             "sparmvet:table_key": prov.get("plot_keys", {}).get(plot_id, ""),      # the key of the table this plot was drawn from, at the place it reads (S6)
             "sparmvet:git_commit": prov.get("git_commit", ""),
@@ -698,7 +675,6 @@ def _embed_svg_provenance(
             f"sparmvet:app_features={prov.get('app_features', '')}",
             f"sparmvet:data_analysis_recipe_sha256={prov.get('data_analysis_recipe_sha256', '')}",
             f"sparmvet:data_batch_hash={prov.get('data_batch_hash', '')}",
-            f"sparmvet:decision_hash={prov.get('decision_hashes', {}).get(dataset_key, '')}",
             f"sparmvet:tier1_key={prov.get('stage_keys', {}).get(dataset_key, {}).get('tier1_key', '')}",
             *([f"sparmvet:table_key={prov['plot_keys'][plot_id]}"] if plot_id in prov.get("plot_keys", {}) else []),
             f"sparmvet:git_commit={prov.get('git_commit', '')}",
@@ -1576,8 +1552,6 @@ def define_export_server(input, output, session, *,
 
             tiers_exported = exported_tiers(has_t2=any(_graph0.node(_n).kind == "T2" and _graph0.node(_n).steps for _n in _graph0.nodes()),
                                             has_t3=any(_graph0.node(_n).kind in ("T3", "PS") and _graph0.node(_n).steps for _n in _graph0.nodes()))
-            anchor_dir = bootloader.get_app_folder("tables")
-
             prov = build_export_provenance(
                 now=now,
                 data_analysis_recipe_id=data_analysis_recipe_id,
@@ -1595,8 +1569,6 @@ def define_export_server(input, output, session, *,
                 stage_keys=stage_keys,
                 plot_keys=plot_keys,
                 orchestrator=orchestrator,
-                anchor_dir=anchor_dir,
-                tables=_all_tables,
                 audit_pipeline=normalise_audit_steps((_home_state_now or {}).get("audit_pipeline") or []),
                 plot_overrides=(_home_state_now or {}).get("plot_overrides") or {},
             )
@@ -2125,37 +2097,25 @@ def define_export_server(input, output, session, *,
                 qmd_lines.append(f"| {_qc(ds_key, True)} | {plots_str} |")
             qmd_lines.append("")
 
-            # Decision hash rows for QMD provenance table
-            _prov_dh = prov.get("decision_hashes", {})
-            _dh_qmd_rows = []
+            # The key rows of the QMD provenance table
+            _key_qmd_rows = []
             for _ds_k, _k in prov.get("stage_keys", {}).items():
-                _dh_qmd_rows.append(
+                _key_qmd_rows.append(
                     f"| Tier 1 key ({_qp(_ds_k)}) | {_qc(_k['tier1_key'], True)} | "
                     "Key of the Tier 1 parquet of this table: engine and version, the definition of the table and of what it reads, the data files it reads |"
                 )
                 for _place_id, _place_key in (_k.get("place_keys") or {}).items():
-                    _dh_qmd_rows.append(
+                    _key_qmd_rows.append(
                         f"| Key of the place {_qp(_place_id)} ({_qp(_ds_k)}) | {_qc(_place_key, True)} | "
                         "Key of the stored table of this named place: the key of the place before it and the steps of the place |"
                     )
             for _pk, _pkey in prov.get("plot_keys", {}).items():
-                _dh_qmd_rows.append(
+                _key_qmd_rows.append(
                     f"| Table key of the plot ({_qp(_pk)}) | {_qc(_pkey, True)} | "
                     "Key of the table this plot reads: the key of the place it reads (a table, a named T2 or a named T3) |"
                 )
-            if _dh_qmd_rows:
-                pass
-            elif _prov_dh:
-                for _ds_k, _ds_h in _prov_dh.items():
-                    _dh_qmd_rows.append(
-                        f"| Decision hash ({_qp(_ds_k)}) | {_qc(_ds_h, True)} | "
-                        f"SHA256 of wrangling steps for {_qc(_ds_k, True)} — read from Parquet metadata key `sparmvet_decision_hash` |"
-                    )
-            else:
-                _dh_qmd_rows.append(
-                    "| Decision hash | see Parquet metadata | "
-                    "SHA256 of wrangling steps dict — one per T1/T2 Parquet file |"
-                )
+            if not _key_qmd_rows:
+                _key_qmd_rows.append("| Keys of the tables | none recorded | No table has a key in this export |")
             # Software version row
             _sw_qmd = prov.get("software_versions", {})
             _sw_qmd_str = _qp("; ".join(f"{k}={v}" for k, v in _sw_qmd.items()) if _sw_qmd else "n/a")
@@ -2181,7 +2141,7 @@ def define_export_server(input, output, session, *,
                 "",
                 "| Hash | Value | Meaning |",
                 "|----|------------------------|---------------|",
-                *_dh_qmd_rows,
+                *_key_qmd_rows,
                 "",
                 "## About the data in this report",
                 "",
@@ -2371,7 +2331,6 @@ def define_export_server(input, output, session, *,
                 "> Report generated by SPARMVET-VIZ.",
                 "> Full verification record — recipe/data/audit steps and Reshuffle seed pins/engine hashes, per-plot",
                 "> seeds, fingerprints of the output files — in `effective_run.yaml`.",
-                "> Decision hashes (wrangling steps): see `sparmvet_decision_hash` in each Parquet metadata block.",
             ]
 
             qmd_source = _clean_text("\n".join(qmd_lines))      # cleaned here too: Quarto renders this text
@@ -2432,6 +2391,13 @@ def define_export_server(input, output, session, *,
                     f"{_NO_FIGURES_REMEDY[0].upper()}{_NO_FIGURES_REMEDY[1:]}.\n",
                 )
 
+            # EXPORT-PDF-REPORT-PNG-SILENT-1: without rsvg-convert a PDF report cannot hold SVG figures and takes PNG copies; said only when it happened (a report.pdf was made with figures). PROVISIONAL words.
+            _png_in_pdf = None
+            if rendered_report_bytes and report_fmt == "pdf" and plot_fmt == "svg" and qmd_plot_fmt == "png" and qmd_plot_bytes:
+                _png_in_pdf = (f"report.pdf shows PNG copies of the figures at {dpi} dpi, not the SVG files of the plots folders: the tool rsvg-convert, "
+                               "which puts SVG figures into a PDF, is not installed where the app runs")
+                _later("⚠️ " + notice(_png_in_pdf, "for sharp figures use the SVG files of the plots folders, or have rsvg-convert installed where the app runs and export again"))
+
             # ── README.txt ────────────────────────────────────────────────
             rendered_note = (
                 f"  report.{out_ext} — rendered report ({out_ext.upper()})"
@@ -2444,25 +2410,19 @@ def define_export_server(input, output, session, *,
             mapping_block = _ep.readme_table_lines(_index, _plot_labels, lambda _p: plot_picture_member(_p, plot_fmt))
             mapping_block += ["", *_ep.completion_lines(cfg.raw_config)] if _ep.completion_lines(cfg.raw_config) else []
 
-            # Decision hashes block for README
-            _dh = prov.get("decision_hashes", {})
+            # The keys block of README
             _dsp = prov.get("data_source_paths", {})
             _sw = prov.get("software_versions", {})
             _sw_str = ", ".join(f"{k}={v}" for k, v in _sw.items()) if _sw else "n/a"
-            _dh_lines = []
+            _key_lines = []
             for _ds_k, _k in prov.get("stage_keys", {}).items():
-                _dh_lines.append(f"  {_ds_k}: tier1_key={_k['tier1_key']}")
+                _key_lines.append(f"  {_ds_k}: tier1_key={_k['tier1_key']}")
                 for _place_id, _place_key in (_k.get("place_keys") or {}).items():
-                    _dh_lines.append(f"  {_ds_k}: place {_place_id}: key={_place_key}")
+                    _key_lines.append(f"  {_ds_k}: place {_place_id}: key={_place_key}")
             for _pk, _pkey in prov.get("plot_keys", {}).items():
-                _dh_lines.append(f"  plot {_pk}: table_key={_pkey}")
-            if _dh_lines:
-                pass
-            elif _dh:
-                for _ds_k, _ds_h in _dh.items():
-                    _dh_lines.append(f"  {_ds_k}: {_ds_h}")
-            else:
-                _dh_lines.append("  n/a (see Parquet metadata key 'sparmvet_decision_hash')")
+                _key_lines.append(f"  plot {_pk}: table_key={_pkey}")
+            if not _key_lines:
+                _key_lines.append("  none recorded")
             _dsp_lines = [f"  {line}" for line in data_file_lines(prov.get("data_files") or {})]
             if not _dsp_lines:
                 for _ds_k, _ds_p in _dsp.items():
@@ -2509,6 +2469,7 @@ def define_export_server(input, output, session, *,
                 f"App features     : {prov['app_features']}",
                 f"Preset           : {prov['preset']} (DPI={prov['dpi']}, {prov['plot_width']}×{prov['plot_height']} in)",
                 f"Plot format      : {plot_fmt}",
+                *([f"Report figures   : {_png_in_pdf}."] if _png_in_pdf else []),
                 f"Session part     : {_session_part_record['folder']}/ ("
                 + ("built at export: no session was saved for these audit steps" if _session_part_record["built_at_export"] else "the saved session, copied as it is") + ")",
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
@@ -2538,7 +2499,7 @@ def define_export_server(input, output, session, *,
                    *[f"  {_pid}: {_row['text']}" for _pid, _rows in _plot_warning_rows.items() for _row in _rows],
                    ""] if _plot_warning_rows else []),
                 "Stage keys (per dataset; the Tier 1 key of each table, then its Tier 2 key):",
-                *_dh_lines,
+                *_key_lines,
                 "",
                 "Data files read (the name, the date and the sha256 of each; an upload is read from the copy the app keeps):",
                 *(_dsp_lines if _dsp_lines else ["  n/a"]),
@@ -2633,35 +2594,37 @@ def define_export_server(input, output, session, *,
 
         _keep_checked_texts(*_texts_checked_at_export)      # the texts in this bundle are now the checked ones (item 649)
 
-        # The bundle is handed over: now the notices of its build are shown (D-0050).
-        with reactive.isolate():
-            for _text, _type, _duration in _deferred:
-                _notify(_text, type=_type, duration=_duration)
-
-        if _unwritten:
-            _listed = "; ".join(f"{_what} ({_why})" for _what, _why, _ in _unwritten)
-            # what happened, with the reason only; then one Suggestion: per remedy (the libraries' own remedies first)
-            _remedies = list(dict.fromkeys(_fix for _, _, _fix in _unwritten if _fix)) + [
-                "open the *_ERROR.txt files of the bundle for the reason of each, fix the cause and export again; do not "
-                "publish this bundle as complete"]
+        # one action, one line: what the end of the export says (the notices of its build, its size, the copy on the computer) is shown together, so no line takes the place of another
+        with _notify.action():
+            # The bundle is handed over: now the notices of its build are shown (D-0050).
             with reactive.isolate():
-                _notify("⚠️ " + notice(
-                    f"{len(_unwritten)} part(s) of this export could not be written and are missing or incomplete in the bundle "
-                    f"(README.txt lists them): {_listed}", _remedies), type="error", duration=None)
+                for _text, _type, _duration in _deferred:
+                    _notify(_text, type=_type, duration=_duration)
 
-        # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
-        # slice S10. A record that cannot be written is told, and the bundle is still given.
-        _record_audit_export_made(_audit_export_args, _audit_last_hash)
-        _record_export(bundle_dir, export_keys)
-        from app.modules.session_manager import export_size_warning
-        _size_line = export_size_warning(buf.getbuffer().nbytes, bootloader.get_session_import_limits())
-        if _size_line:
-            with reactive.isolate():
-                _notify("⚠️ " + _size_line, type="warning", duration=None)
-        buf.seek(0)
-        _bytes = buf.read()
-        _reader.close()           # the audit's own tables were scratch of this export
-        _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
+            if _unwritten:
+                _listed = "; ".join(f"{_what} ({_why})" for _what, _why, _ in _unwritten)
+                # what happened, with the reason only; then one Suggestion: per remedy (the libraries' own remedies first)
+                _remedies = list(dict.fromkeys(_fix for _, _, _fix in _unwritten if _fix)) + [
+                    "open the *_ERROR.txt files of the bundle for the reason of each, fix the cause and export again; do not "
+                    "publish this bundle as complete"]
+                with reactive.isolate():
+                    _notify("⚠️ " + notice(
+                        f"{len(_unwritten)} part(s) of this export could not be written and are missing or incomplete in the bundle "
+                        f"(README.txt lists them): {_listed}", _remedies), type="error", duration=None)
+
+            # S4: the bundle is handed over: the event `export` in the register of the session the view is on (what was made, on which recipe and data); the content of the bundle is
+            # slice S10. A record that cannot be written is told, and the bundle is still given.
+            _record_audit_export_made(_audit_export_args, _audit_last_hash)
+            _record_export(bundle_dir, export_keys)
+            from app.modules.session_manager import export_size_warning
+            _size_line = export_size_warning(buf.getbuffer().nbytes, bootloader.get_session_import_limits())
+            if _size_line:
+                with reactive.isolate():
+                    _notify("⚠️ " + _size_line, type="warning", duration=None)
+            buf.seek(0)
+            _bytes = buf.read()
+            _reader.close()           # the audit's own tables were scratch of this export
+            _write_server_copy(f"{ts}_{safe_name}_results.zip", _bytes)
         yield _bytes
 
     def _write_server_copy(name: str, data: bytes) -> None:

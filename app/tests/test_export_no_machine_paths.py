@@ -131,7 +131,7 @@ def test_a_polars_reason_with_a_full_path_shows_the_file_name_in_the_readme_and_
     said = _texts_of(chunk)
     assert "Parquet SCAN [x.parquet]" in said["README.txt"], said["README.txt"]
     screen = " ".join(m for _, m in notes)
-    assert "Parquet SCAN [x.parquet]" in screen and str(tmp_path) not in "".join(m for t, m in notes if t == "error"), screen
+    assert "Parquet SCAN [x.parquet]" in screen and str(tmp_path) not in "".join(m for t, m in notes if t == "error" and not m.startswith("A copy of this export")), screen      # that line names the server copy, on purpose
 
 
 def test_a_truncated_session_file_is_told_as_a_damaged_file_of_the_session(tmp_path):

@@ -236,19 +236,19 @@ def test_a_polars_panic_that_shows_when_the_plan_runs_is_caught_where_the_plan_i
     frame = DAYS.lazy()
     unguarded = frame.join_asof(frame, on="d", by=[], strategy="backward")
     with pytest.raises(TransformationError, match="Polars stopped") as caught:
-        write_anchor(unguarded, tmp_path / "t1.parquet", decision_hash="k")
+        write_anchor(unguarded, tmp_path / "t1.parquet", key="k")
     assert "t1.parquet" in str(caught.value) and "report it" in caught.value.tip
 
 
 def test_the_anchor_writer_still_writes_and_lets_an_interrupt_pass(tmp_path, monkeypatch):
-    assert write_anchor(DAYS.lazy(), tmp_path / "ok.parquet", decision_hash="k").collect().height == 5
+    assert write_anchor(DAYS.lazy(), tmp_path / "ok.parquet", key="k").collect().height == 5
 
     def interrupted(self, *args, **kwargs):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(pl.LazyFrame, "collect", interrupted)
     with pytest.raises(KeyboardInterrupt):
-        write_anchor(DAYS.lazy(), tmp_path / "x.parquet", decision_hash="k")
+        write_anchor(DAYS.lazy(), tmp_path / "x.parquet", key="k")
 
 
 # -- 10. the own sortedness check equals the Polars check where Polars makes one (why `check_sortedness` is never switched off) --

@@ -24,6 +24,6 @@ def test_write_anchor_stores_under_windows_fsync_rules(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "fsync", fake_fsync)
     monkeypatch.setattr("builtins.open", tracking_open)
     path = tmp_path / "t.parquet"
-    write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), path, decision_hash="k1")
+    write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), path, key="k1")
     assert path.is_file()
     assert pl.read_parquet(path)["a"].to_list() == [1, 2]

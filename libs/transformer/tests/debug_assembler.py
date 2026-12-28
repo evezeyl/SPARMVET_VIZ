@@ -135,7 +135,7 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
         consolidated_lf = assembler.assemble(filtered_steps)
         # the Tier 1 result (its last step is the published columns)
         # the same call as the orchestrator: a refused `validate` of a join is explained in plain words (join_diagnosis)
-        write_anchor(consolidated_lf, intermediate_parquet, decision_hash="debug_assembler", join_checks=assembler.join_checks)
+        write_anchor(consolidated_lf, intermediate_parquet, key="debug_assembler", join_checks=assembler.join_checks)
         # the named T2 and T3 places of the join are separate tables (D-1452): they are written in step 6, not applied here
 
         # d) Collect and persist the contracted result for downstream use.

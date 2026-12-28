@@ -20,6 +20,7 @@ from unittest import mock
 
 import polars as pl
 import pytest
+from htmltools import Tag
 from shiny import reactive, render, ui
 
 from app.handlers import export_handlers
@@ -88,7 +89,16 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
     monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
     monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
     monkeypatch.setattr(reactive, "effect", lambda fn=None, **k: fn if fn is not None else (lambda f: f))   # the priority effects
-    monkeypatch.setattr(ui, "notification_show", lambda message, **kw: notes.append((kw.get("type"), str(message))))
+
+    def shown(message, **kw):
+        """`notes` gets one entry per sentence said: an action that says several things shows them as ONE notice of one block per sentence (the result line rule), which has
+        one type, the most serious. A list with `shown` also gets the notice as it was shown."""
+        if hasattr(notes, "shown"):
+            notes.shown.append(str(message))
+        lines = [str(block.children[0]) for block in message.children] if isinstance(message, Tag) else [str(message)]
+        notes.extend((kw.get("type"), line) for line in lines)
+
+    monkeypatch.setattr(ui, "notification_show", shown)
     from app.handlers import export_handlers
     monkeypatch.setattr(export_handlers, "run_group", lambda args, *a, **k: subprocess.CompletedProcess(args, 1, "", "no render in this test"))
     cfg = load_data_analysis_recipe(world.data_analysis_recipes_dir / f"{recipe_id}.yaml").config

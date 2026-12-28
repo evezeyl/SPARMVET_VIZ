@@ -26,7 +26,7 @@ def generate_config_hash(config: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def get_parquet_metadata_hash(path: str, key: str = "sparmvet_decision_hash") -> str | None:
+def get_parquet_metadata_hash(path: str, key: str) -> str | None:
     """
     Retrieves a specific metadata key from a Parquet file without reading the data.
     """

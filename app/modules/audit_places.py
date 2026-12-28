@@ -29,7 +29,7 @@ from datetime import datetime
 import json
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from utils.t3_translator import UntranslatableNode, translate_t3_node
+from utils.t3_translator import UntranslatableNode, node_words, translate_t3_node
 from utils.place_names import place_name, place_namer
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
@@ -159,10 +159,8 @@ def audit_comment(node: dict) -> str:
 
 def node_facts(node: dict) -> dict:
     """What an error about the audit step `node` carries (`AuditCopyError`): its id, its place, the reason given for it, the step in a few words and the plot it was sent for (PROVISIONAL words)."""
-    params = node.get("params") or {}
-    words = str(node.get("node_type") or "step") + (" " + ", ".join(f"{k}: {v}" for k, v in params.items()) if isinstance(params, dict) and params else "")
     return {"step_id": None if node.get("id") is None else str(node["id"]), "place": node.get("place") or None, "reason": node.get("reason") or None,
-            "step_words": words, "plots": [node["for_plot"]] if node.get("for_plot") else []}
+            "step_words": node_words(node), "plots": [node["for_plot"]] if node.get("for_plot") else []}
 
 
 def _audit_label(listed: List[dict]) -> str:
