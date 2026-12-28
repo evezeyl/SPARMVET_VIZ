@@ -1,7 +1,7 @@
 """The sentence of a failed step names it once, with its number in the recipe, however the step was run: a prefix of the steps (the
 failed build of HOME and BLUEPRINT), one step alone (the plan of the audit try, the whole-column run), or one step at a time (tier 3).
 
-Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_step_words_once.py -q
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_step_words_once.py -q
 """
 import polars as pl
 import pytest
