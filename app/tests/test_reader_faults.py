@@ -673,6 +673,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('home_theater.py', 'home_col_selector_ui', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', 'home_data_preview_badge', 'RECIPE_CANNOT_OPEN'): 1,
     ('home_theater.py', 'home_data_preview_badge', 'TOLD_BY_THE_TABLE'): 3,
+    ('home_theater.py', 'filters_target_text', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', 'home_data_preview_title', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', 'shown_band_ui', 'TOLD_BY_THE_TABLE'): 1,
     ('home_theater.py', 'sidebar_tools_ui', '()'): 1,
