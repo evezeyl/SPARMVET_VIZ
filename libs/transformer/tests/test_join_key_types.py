@@ -14,7 +14,7 @@ What each test proves:
   - `left_on` / `right_on` of different types fail, and the message names the right-hand column;
   - with a list of keys only the columns that differ are named;
   - the left side is the table at that step: a cast step before the join (the fix for the left table) makes it
-    work, the message says that the right table is changed in its own input_fields or wrangling, and the
+    work, the message says that the right table is changed in its own input_fields or tier1, and the
     second join of a recipe is checked against the result of the first;
   - a key column that is missing on one side or on both, and `left_on` / `right_on` lists of unequal length, fail
     in the check itself with the same kind of message (recipe, join, step, columns, which side lacks what, fix);
@@ -81,7 +81,7 @@ def test_the_fix_says_that_a_step_before_the_join_changes_only_the_left_table():
         _assemble(_left(pl.String), _right(pl.Categorical), [_join(on=["sample_id"])]).collect()
     tip = caught.value.tip
     assert "only the left table" in tip
-    assert "'R'" in tip and "its own input_fields" in tip and "its own wrangling" in tip
+    assert "'R'" in tip and "its own input_fields" in tip and "its own tier1" in tip
 
 
 def test_categorical_against_string_fails_the_other_way_round_too():

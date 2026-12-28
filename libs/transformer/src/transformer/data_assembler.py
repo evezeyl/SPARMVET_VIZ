@@ -115,7 +115,7 @@ class DataAssembler:
                 step, index,
                 f"The join key types differ {where}: {names} is {left_type} in the left table and {right_type} in '{right_id}'.",
                 f"Declare the same type for this field in input_fields of both tables. A {CAST} step before the join changes only the left table "
-                f"(the table at this step); the type of '{right_id}' is changed in its own input_fields or in its own wrangling. "
+                f"(the table at this step); the type of '{right_id}' is changed in its own input_fields or by a polars_cast step in its own tier1. "
                 "The engine does not change the type of a join key for you.",
                 {"left_column": left_col, "right_column": right_col, "left_type": str(left_type), "right_type": str(right_type)},
             )
