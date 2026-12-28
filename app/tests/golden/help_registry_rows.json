@@ -1646,7 +1646,7 @@
  },
  {
   "Category": "facet",
-  "Description": "Allocate panel space proportionally to data range when scales are free; combine with facet_scales to size panels by their content. Not in plotnine: changes the `space` setting of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
+  "Description": "Allocate panel space proportionally to data range when scales are free; combine with step_facet_scales to size panels by their content. Not in plotnine: changes the `space` setting of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
   "Name": "`step_facet_space`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: modif_facet_grid\n    params:\n      rows: Country\n      cols: Year\n      scales: free_y\n  - name: step_facet_space\n    params:\n      space: free_y"

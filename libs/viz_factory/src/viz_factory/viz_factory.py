@@ -445,7 +445,7 @@ class VizFactory:
                 raise plot_failure(
                     plot_id, f"the aesthetic '{aesthetic}' is mapped to the column '{col_name}', which the data does not have",
                     (f"write '{matches[0]}' (the closest column)" if matches else
-                     "use a column that exists in the target_dataset after all wrangling and assembly steps") + ".",
+                     "use a column that exists in the table named by from:, after its steps") + ".",
                     evidence={"aesthetic": aesthetic, "column": col_name, "near_match": matches[0] if matches else None,
                               "available_columns": all_cols[:20]})
 

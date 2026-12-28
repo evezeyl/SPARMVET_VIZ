@@ -233,6 +233,21 @@ def _collect_all_group_plot_ids(bootloader) -> list[tuple[str, dict]]:
     return results
 
 
+def register_comments_lines(output, bootloader, line) -> None:
+    """The line about the recipe's comments in the Export panel and in the Session panel: an output exists only where the flag of its panel is on (ADR-071).
+    `line` draws it."""
+    def export_comments_line():
+        return line()
+
+    def session_comments_line():
+        return line()
+
+    if bootloader.is_enabled("export_enabled"):
+        output(render.ui(export_comments_line))
+    if bootloader.is_enabled("session_management_enabled"):
+        output(render.ui(session_comments_line))
+
+
 class Picture(NamedTuple):
     """One figure of HOME as it is now: what is drawn (None when the recipe has no such plot), its plot entry, and the lines the app says about its drawing."""
     figure: object
@@ -452,15 +467,7 @@ def define_server(input, output, session, *,
             words = ""
         return ui.tags.small(words, class_="text-muted d-block mb-1", style="font-size:0.7em;") if words else ui.div()
 
-    @output
-    @render.ui
-    def export_comments_line():
-        return _comments_travel_line()
-
-    @output
-    @render.ui
-    def session_comments_line():
-        return _comments_travel_line()
+    register_comments_lines(output, bootloader, _comments_travel_line)
 
     def _resolve_t1_lf(spec: dict | None):
         """Return the T1 LazyFrame for spec, whatever the data choice."""
