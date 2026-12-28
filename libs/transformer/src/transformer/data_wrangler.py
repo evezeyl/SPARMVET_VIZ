@@ -10,7 +10,7 @@
 import polars as pl
 from typing import Dict, Any, List
 # Import the registry functions
-from transformer.registry import get_action_function
+from transformer.registry import get_action_function, unknown_action_fix
 from utils.step_migration import removed_action_catalog
 from utils.action_names import JOIN
 from utils.errors import TransformationError, DataAnalysisRecipeError, SPARMVET_Error
@@ -127,7 +127,6 @@ class DataWrangler:
                     surface="plot_overlay",
                     severity="error",
                     evidence={"step_keys": str(list(rule.keys()))},
-                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -140,15 +139,11 @@ class DataWrangler:
                     component="DataWrangler",
                     problem=f"Action '{action_name}' is not registered.",
                     location=f"wrangling step {step_idx}",
-                    fix=str(exc) if action_name in removed_action_catalog() else (
-                        f"'{action_name}' is not a registered wrangling action. "
-                        "See rules_agent_role_bioscientist.md §8 for the authoritative action list."
-                    ),
+                    fix=str(exc) if action_name in removed_action_catalog() else unknown_action_fix(action_name),
                     who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
                     severity="error",
-                    reference="rules_agent_role_bioscientist.md §8",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
@@ -166,7 +161,6 @@ class DataWrangler:
                     surface="plot_overlay",
                     severity="error",
                     evidence={"polars_error": str(exc)},
-                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc

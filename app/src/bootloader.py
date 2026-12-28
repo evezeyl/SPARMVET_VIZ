@@ -63,7 +63,6 @@ def empty_recipes_folder_message(folder, listed, settings_path) -> str:
         ""])
 
 
-_BOOT_REF = ".claude/rules/rules_runtime_environment.md §1"
 
 # TEST_LAB brings its right panel (D-1888): the decisions of the open tool and Undo are in that panel, in the slot below.
 TESTLAB_RIGHT_FILE = Path(__file__).resolve().parents[2] / "config" / "ui" / "sidebars" / "testlab_standard_right.yaml"
@@ -200,7 +199,6 @@ class Bootloader:
                         "entries under 'locations:' exist on disk."
                     ),
                     who="operator",
-                    reference=_BOOT_REF,
                 )])
         self._resolved_locations: Dict[str, Path] = self._resolved_locations_cache[_cache_key]
 
@@ -259,7 +257,6 @@ class Bootloader:
                     f"or add 'default_app_features: developer' to {self.deployment_path}."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
             )])
         self.set_app_features(self.app_features)
 
@@ -444,7 +441,6 @@ class Bootloader:
                         f"to fall through to lower-priority deployment locations."
                     ),
                     who="operator",
-                    reference=_BOOT_REF,
                 )])
             return p, 1
 
@@ -478,7 +474,6 @@ class Bootloader:
                 "or set SPARMVET_DEPLOYMENT to an absolute path to your deployment file."
             ),
             who="operator",
-            reference=_BOOT_REF,
         )])
         raise FileNotFoundError("unreachable")  # satisfies type checker
 
@@ -504,7 +499,6 @@ class Bootloader:
                 location=f"session_import in {self.deployment_path}",
                 fix="Write session_import.max_zip_mb and session_import.max_unpacked_mb as numbers above 0 (megabytes), or remove the block to use the defaults.",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             self.get_session_growth_limits()
@@ -515,7 +509,6 @@ class Bootloader:
                 location=f"session_growth in {self.deployment_path}",
                 fix="Write session_growth.folder_limit_gb as a number of gigabytes above 0 and session_growth.sessions_limit as a whole number above 0. Remove a key to use its default (10 GB, 20 sessions).",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             self.get_size_limits()
@@ -526,7 +519,6 @@ class Bootloader:
                 location=f"size_limits in {self.deployment_path}",
                 fix="Write size_limits.max_data_file_mb and size_limits.max_step_rows as whole numbers above 0, or remove the block to use the defaults.",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             self.get_plot_limits()
@@ -537,7 +529,6 @@ class Bootloader:
                 location=f"plot_limits in {self.deployment_path}",
                 fix="Write the key of plot_limits as a whole number above 0, or remove the key to use the default.",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             recipe_guide.set_max_kb(recipe_guide.max_kb_from(self.deployment_config, str(self.deployment_path)))
@@ -567,7 +558,6 @@ class Bootloader:
                     f"See testing/deployments/local.yaml for reference values."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
             )])
 
     def set_app_features(self, app_features: str):
@@ -645,7 +635,7 @@ class Bootloader:
                 problem=f"Two data analysis recipe files have the same name when capitals and the Unicode form of a letter are ignored: {', '.join(' and '.join(repr(n) for n in g) for g in same)}.",
                 location=f"data analysis recipes folder: {self.data_analysis_recipes_dir}",
                 fix="Rename or remove one of each pair: the file name is the id of the recipe, and Windows and macOS would keep only one of the two files.",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         found = {portable_names.nfc(f.stem): str(f) for f in mf_files}
         # D-0872 (PROVISIONAL key name): a deployment may list the recipes HOME offers, so that recipes made only for tests stay out of it.
@@ -659,7 +649,7 @@ class Bootloader:
                 problem="listed_data_analysis_recipes must be a list of recipe names.",
                 location=f"listed_data_analysis_recipes in {self.deployment_path}",
                 fix="Write the file names, without .yaml, of the data analysis recipes HOME offers, one per line, or remove the key to offer every recipe of the folder.",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         listed = [portable_names.nfc(n) for n in listed]
         missing = [n for n in listed if n not in found]
@@ -673,7 +663,7 @@ class Bootloader:
                 problem=f"The deployment lists data analysis recipes that are not in the recipes folder: {missing}.",
                 location=f"listed_data_analysis_recipes in {self.deployment_path} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
                 fix=f"Use the file name without .yaml of a recipe of that folder. Found: {sorted(found) or 'none'}.",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         return {n: found[n] for n in listed}
 
@@ -905,7 +895,7 @@ class Bootloader:
                     location=f"{source} and listed_data_analysis_recipes in {self.deployment_path}",
                     fix=(f"Add '{name}' to listed_data_analysis_recipes in the deployment file, or name a listed recipe. "
                          f"Listed: {sorted(self._all_data_analysis_recipes) or 'none'}."),
-                    who="operator", reference=_BOOT_REF,
+                    who="operator"
                 )])
             if name not in self._all_data_analysis_recipes:
                 exit_if_errors([DeploymentError(
@@ -914,7 +904,7 @@ class Bootloader:
                     location=f"{source} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
                     fix=("Use the file name without .yaml of a data analysis recipe in the data analysis recipes folder. "
                          f"Found: {sorted(self._all_data_analysis_recipes) or 'none'}."),
-                    who="operator", reference=_BOOT_REF,
+                    who="operator"
                 )])
             # Exists on disk, but failed the structure check of the gate (ADR-107).
             rejection = self.rejected_data_analysis_recipes.get(name, {})
@@ -926,7 +916,7 @@ class Bootloader:
                     fix=("Fix the recipe's structure, or point " + source + " at a different recipe. "
                          f"Problems: {'; '.join(rejection.get('problems', [])) or 'see validation output'}. "
                          f"Contact: {rejection.get('contact') or 'not configured for this deployment'}."),
-                    who="operator", reference=_BOOT_REF,
+                    who="operator"
                 )])
             # Selector visible: do not crash, do not silently use a broken recipe and do not pick another one for the user (D-0767):
             # HOME opens on the empty choice and shows the error of the named recipe (`named_recipe_failure`).
@@ -938,7 +928,7 @@ class Bootloader:
                 location="default_data_analysis_recipe in the deployment file and SPARMVET_DATA_ANALYSIS_RECIPE",
                 fix="Name the data analysis recipe that opens: set default_data_analysis_recipe in the deployment file "
                     "(or SPARMVET_DATA_ANALYSIS_RECIPE for one run).",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         return None
 
@@ -1000,7 +990,6 @@ class Bootloader:
                     "to testing/deployments/local.yaml and fill in the location paths."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
             )])
             return {}  # unreachable
 
@@ -1021,7 +1010,6 @@ class Bootloader:
                     f"to surface the parse error line."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
             )])
             return {}  # unreachable
 

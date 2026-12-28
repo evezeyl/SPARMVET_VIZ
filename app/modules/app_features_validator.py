@@ -240,7 +240,6 @@ class AppFeaturesValidator:
                         "Both flags must agree."
                     ),
                     who="operator",
-                    reference=".claude/rules/rules_app_features_flags.md (Rule 6)",
                     related=("t3_sandbox_enabled", needs),
                 ))
             # With interactivity off, Rule 6b below is the one line for comparison (the audit is off then too: one thing said per flag).
@@ -257,7 +256,6 @@ class AppFeaturesValidator:
                         "export_enabled), or set comparison_mode_enabled: false. Both flags must agree."
                     ),
                     who="operator",
-                    reference=".claude/rules/rules_app_features_flags.md (Rule 6)",
                     related=("comparison_mode_enabled", "t3_sandbox_enabled"),
                 ))
 
@@ -287,7 +285,6 @@ class AppFeaturesValidator:
                         "(see config/ui/sidebars/home_standard_right.yaml), or set t3_sandbox_enabled: false."
                     ),
                     who="operator",
-                    reference=".claude/rules/rules_app_features_flags.md (Rule 6c)",
                     related=("t3_sandbox_enabled", AUDIT_SLOT),
                 ))
 
@@ -306,7 +303,6 @@ class AppFeaturesValidator:
                         "Both flags must agree."
                     ),
                     who="operator",
-                    reference=".claude/rules/rules_app_features_flags.md (Rule 6b, cascade 1)",
                     related=("comparison_mode_enabled", "interactivity_enabled"),
                 ))
 
@@ -319,7 +315,6 @@ class AppFeaturesValidator:
                 location=_where(_UPLOAD_DATA, _UPLOAD_METADATA, *([_UPLOAD_HELPER] if _UPLOAD_HELPER in overrides else [])),      # the helper is named when the override switched it on
                 fix=f"Set {_UPLOAD_METADATA}: true, or set {_UPLOAD_DATA}: false.",
                 who="operator",
-                reference=".claude/rules/rules_app_features_flags.md (Rule 9)",
                 related=(_UPLOAD_DATA, _UPLOAD_METADATA),
             ))
 
@@ -353,10 +348,6 @@ class AppFeaturesValidator:
                                 f"Both flags must agree."
                             ),
                             who="operator",
-                            reference=(
-                                ".claude/rules/rules_app_features_flags.md "
-                                "§Cascade-D (Rules 4–5)"
-                            ),
                             related=(master,),
                         ))
 
@@ -364,11 +355,10 @@ class AppFeaturesValidator:
         # written; the rules that depend on who uses the deployment need the deployment file.
         block = template.get("blueprint_agent") or {}
         helper_on = bool(features.get("blueprint_agent_enabled", False)) and not (isinstance(block, dict) and block.get("enabled", True) is False)
-        ref8 = ".claude/design/spaces/BLUEPRINT.md (7.3)"
 
         def _helper_error(problem: str, location: str, fix: str, related: tuple) -> None:
             errors.append(DeploymentError(component="AppFeaturesValidator", problem=problem, location=location, fix=fix, who="operator",
-                                          reference=ref8, related=related))
+                                          related=related))
 
         if isinstance(block, dict) and "backends" in block and (bad := backends_problem(block["backends"])):
             _helper_error(bad, f"blueprint_agent.backends in {template_path}",
@@ -409,7 +399,6 @@ class AppFeaturesValidator:
                     "live under config/app_features/."
                 ),
                 who="operator",
-                reference=".claude/rules/rules_app_features_flags.md (app features resolution)",
             )]
         try:
             class _Loader(yaml.SafeLoader):
@@ -440,6 +429,5 @@ class AppFeaturesValidator:
                     f"Original error: {e}"
                 ),
                 who="operator",
-                reference=".claude/rules/rules_app_features_flags.md",
             )]
         return self.validate(template, template_path, flag_overrides, deployment_config)

@@ -117,7 +117,7 @@ def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: s
     unseeded = unseeded_exact(layer_name, params, recipe_seed_written)
     if unseeded:   # D-1603: an exact random component writes its seed (on the layer, or once in plot_defaults); no factory default is given to it
         raise plot_failure(plot_id, unseeded[0], unseeded[1], layer=where,
-                           evidence={"random_state": params.get("random_state")}, reference="rules_viz_factory.md section 8")
+                           evidence={"random_state": params.get("random_state")})
     if "random_state" in params and is_random_layer(layer_name, params):
         _refuse_non_number(where, params["random_state"], plot_id)
 
@@ -171,7 +171,7 @@ def _refuse_non_number(where: str, written, plot_id: str) -> None:
             plot_id, f"random_state is {written!r}, but a seed is {SEED_WORDS}",
             "write a number: random_state: 0 (any whole number from 0 to 4294967295; another number gives another arrangement, the same "
             "number gives the same one)",
-            layer=where, evidence={"random_state": written}, reference="rules_viz_factory.md section 8")
+            layer=where, evidence={"random_state": written})
 
 
 def _recipe_seed(plot_defaults: dict, plot_id: str, factory_seed):
@@ -426,15 +426,13 @@ class VizFactory:
                 location="recipe plot_defaults",
                 fix=(
                     f"Remove or correct the key '{key}' in the data analysis recipe 'plot_defaults:' block. "
-                    f"Valid keys: {', '.join(sorted(_VALID_PLOT_DEFAULTS_KEYS))}. "
-                    "See rules_data_analysis_recipe_structure.md §10."
+                    f"Valid keys: {', '.join(sorted(_VALID_PLOT_DEFAULTS_KEYS))}."
                 ),
                 who="data_analysis_recipe_author",
                 category="visualization",
                 surface="notification",
                 severity="warning",
                 evidence={"unknown_key": key},
-                reference="rules_data_analysis_recipe_structure.md §10",
             )
             warn(pe, plot_scoped=False)
 
@@ -449,8 +447,7 @@ class VizFactory:
                     (f"write '{matches[0]}' (the closest column)" if matches else
                      "use a column that exists in the target_dataset after all wrangling and assembly steps") + ".",
                     evidence={"aesthetic": aesthetic, "column": col_name, "near_match": matches[0] if matches else None,
-                              "available_columns": all_cols[:20]},
-                    reference="rules_data_analysis_recipe_structure.md §8")
+                              "available_columns": all_cols[:20]})
 
         # 6. Build the plot. It is a CheckedPlot: it keeps the steps it was built from, so that a failure while it is
         # drawn (plotnine builds lazily) is traced to a layer and a parameter and raised in the one error form (V7).
@@ -504,13 +501,11 @@ class VizFactory:
                 if renamed is not None:   # the old name of a renamed component: the new name, from the table (D-0091), not from similarity
                     fix = renamed[1].removeprefix("Suggestion: ").rstrip(".")
                     raise plot_failure(plot_id, renamed[0], fix[:1].upper() + fix[1:],
-                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES.get(layer_name)},
-                                       reference="rules_viz_factory.md §1") from exc
+                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES.get(layer_name)}) from exc
                 raise plot_failure(
                     plot_id, f"'{layer_name}' is not a registered plot component",
                     f"write {matches[0]}" if matches else "write the name of a registered component (see libs/viz_factory/README.md)",
-                    layer=where, evidence={"layer_name": layer_name, "near_match": matches[0] if matches else None},
-                    reference="rules_viz_factory.md §1") from exc
+                    layer=where, evidence={"layer_name": layer_name, "near_match": matches[0] if matches else None}) from exc
 
             step = Step(layer_name, layer_params, component_func, tier=tier, layer_no=number)
             if layer_name in BATCHED_COMPONENTS:
