@@ -24,7 +24,6 @@ If deleted: HOME lists no recipe (no verdict) and no recipe data is checked.
 """
 import io
 import logging
-import re
 from contextlib import redirect_stderr
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -37,7 +36,7 @@ from utils.fix_text import with_fix
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_refusal
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
-from utils.recipe_place import RecipeLines, step_path, with_place
+from utils.recipe_place import RecipeLines, step_number_of, step_path, with_place
 from utils.build_failure import short_engine_text
 from utils.recipe_tiers import NAMED_TIERS, named_places
 from utils.table_keys import load_error_text
@@ -47,7 +46,6 @@ from app.shared.catalogues import checker_catalogs
 from app.shared.failure_kind import APP, FILE, fault_owner
 
 _LOG = logging.getLogger(__name__)
-_STEP_AT = re.compile(r"wrangling step (\d+)")
 
 # HOME's rule of the length of the stored names: (the recipe, the recipe id) -> None, or (the problem, the tip) in plain words (`app.modules.name_budget.name_problem`).
 NameCheck = Callable[[dict, str], Optional[tuple[str, str]]]
@@ -383,12 +381,12 @@ def _failed_step(exc: BaseException, reader: TableReader, ds_id: str, spec: dict
             error = reader.explain_failure(exc, ds_id, spec, recipe_id, raw)
         except Exception:      # noqa: BLE001 - the explanation of a failure never replaces it
             error = exc
-    at = getattr(error, "failed_at", None)
-    found = _STEP_AT.search(str(getattr(getattr(error, "pipeline_error", None), "location", "") or ""))
-    step = at.step if at is not None else (int(found.group(1)) if found else None)
+    step = step_number_of(error)
     place = lines.suffix(raw, step_path(raw, ds_id, 1, step)) if lines is not None and step else None
     said = short_engine_text(error) if isinstance(error, pl.exceptions.PolarsError) else str(error)
     tip = getattr(error, "tip", None)
+    if error is not exc and said and said[-1] not in ".!?":      # HOME writes the tip straight after it
+        said += "."
     return said, tip, place
 
 

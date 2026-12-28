@@ -202,7 +202,7 @@ def test_a_value_that_does_not_fit_is_said_by_both_data_checks_in_the_same_words
     path = write(tmp_path, recipe(), rows=rows)
     assert gate.validate_data_analysis_recipe(path, "run", True, name_check=name_problem) == []
     blueprint = check.data_check(path).problems
-    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,)).problems
+    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,), correctable=path).problems      # as HOME asks it (D-0342)
     assert [p.text() for p in blueprint] == [p.text() for p in home] and len(home) == 1
     assert all(word in home[0].text() for word in words)
     assert check.home_would_say(path).data_problems == tuple(blueprint)
@@ -220,7 +220,7 @@ def test_what_only_the_run_can_tell_is_said_by_both_data_checks(tmp_path, check,
     path = write(tmp_path, RUN_ONLY[name]())
     assert gate.validate_data_analysis_recipe(path, "run", True, name_check=name_problem) == []     # the check of the recipe cannot know the type
     blueprint = check.data_check(path).problems
-    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,)).problems
+    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,), correctable=path).problems      # as HOME asks it (D-0342)
     assert [p.text() for p in blueprint] == [p.text() for p in home] and len(home) == 1
     assert "made" in home[0].text() and "does not guess how it is written" in home[0].text()
 
@@ -228,6 +228,6 @@ def test_what_only_the_run_can_tell_is_said_by_both_data_checks(tmp_path, check,
 def test_a_year_that_a_formula_reads_from_two_digits_is_said_by_both_data_checks(tmp_path, check):
     path = write(tmp_path, recipe(steps=[formula("pl.col('word').str.to_date('%d/%m/%Y')")]), rows="sample_id\twhen\tamount\tword\ns1\t03/04/2024\t1.50\t03/04/24\n")
     blueprint = check.data_check(path).problems
-    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,)).problems
+    home = check_data_analysis_recipe_data(path, with_ids=False, allowed_data_folders=(tmp_path,), correctable=path).problems      # as HOME asks it (D-0342)
     assert [p.text() for p in blueprint] == [p.text() for p in home] and len(home) == 1
     assert "read as the year 24" in home[0].text() and "four digits" in home[0].text()

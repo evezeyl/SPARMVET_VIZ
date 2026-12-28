@@ -147,7 +147,7 @@ def test_a_long_refusal_is_not_cut_and_keeps_what_to_do(tmp_path):
     session = session_of(tmp_path, dict(CLEAN, t1=[{"action": "step_complete", "columns": columns}]))
     with size_limits.using(max_step_rows=1):
         said = quiet(PreviewService(session).preview, Place("T", 1)).text
-    assert said.endswith("in the deployment file."), said
+    assert said.split(" File ")[0].endswith("in the deployment file."), said      # after it: where the step is written (D-0342)
 
 
 # --- a Parquet file: a small file can hold very many lines ----------------------------------------------------------------------

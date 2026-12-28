@@ -2492,10 +2492,10 @@
       "in_session": false,
       "kind": "wrong_file",
       "location": "data_schemas.Genes",
-      "problem": "dataset cannot be loaded: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [when(col(\"sample_id\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"sample_id\").str.strip_chars([null])).alias(\"sample_id\"), when(col(\"gene\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"gene\").str.strip_chars([null])).alias(\"gene\"), when(col(\"predicted_phenotype\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"predicted_phenotype\").str.strip_chars([null])).alias(\"predicted_phenotype\")] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n",
+      "problem": "dataset cannot be loaded: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: the column \"phenotype\" is not in the table at this step; the columns there are, the closest names first: \"predicted_phenotype\", \"gene\", \"Genes_not_in_original_data\", \"sample_id\".",
       "recipe": "retest_bad_select_column.yaml",
       "table": "Genes",
-      "tip": null
+      "tip": "Correct the step the message names, or the values of the column it reads in the data, in T1: Genes (table) (its id there is 'Genes') of the data analysis recipe 'retest_bad_select_column'."
      }
     ],
     "status": {
@@ -2503,7 +2503,7 @@
      "other": [],
      "warnings": [],
      "wrong": [
-      "The file 'genes.tsv' (table 'Genes') is refused: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [when(col(\"sample_id\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"sample_id\").str.strip_chars([null])).alias(\"sample_id\"), when(col(\"gene\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"gene\").str.strip_chars([null])).alias(\"gene\"), when(col(\"predicted_phenotype\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"predicted_phenotype\").str.strip_chars([null])).alias(\"predicted_phenotype\")] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
+      "The file 'genes.tsv' (table 'Genes') is refused: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: the column \"phenotype\" is not in the table at this step; the columns there are, the closest names first: \"predicted_phenotype\", \"gene\", \"Genes_not_in_original_data\", \"sample_id\". Correct the step the message names, or the values of the column it reads in the data, in T1: Genes (table) (its id there is 'Genes') of the data analysis recipe 'retest_bad_select_column'. Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
      ]
     },
     "warnings": []
@@ -2542,10 +2542,10 @@
       "in_session": false,
       "kind": "wrong_file",
       "location": "data_schemas.Genes",
-      "problem": "dataset cannot be loaded: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [when(col(\"sample_id\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"sample_id\").str.strip_chars([null])).alias(\"sample_id\"), when(col(\"gene\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"gene\").str.strip_chars([null])).alias(\"gene\"), when(col(\"predicted_phenotype\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"predicted_phenotype\").str.strip_chars([null])).alias(\"predicted_phenotype\")] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n",
+      "problem": "dataset cannot be loaded: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: the column \"phenotype\" is not in the table at this step; the columns there are, the closest names first: \"predicted_phenotype\", \"gene\", \"Genes_not_in_original_data\", \"sample_id\".",
       "recipe": "retest_bad_select_column.yaml",
       "table": "Genes",
-      "tip": null
+      "tip": "Correct the step the message names, or the values of the column it reads in the data, in T1: Genes (table) (its id there is 'Genes') of the data analysis recipe 'retest_bad_select_column'."
      }
     ],
     "status": {
@@ -2553,7 +2553,7 @@
      "other": [],
      "warnings": [],
      "wrong": [
-      "The file 'genes.tsv' (table 'Genes') is refused: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [when(col(\"sample_id\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"sample_id\").str.strip_chars([null])).alias(\"sample_id\"), when(col(\"gene\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"gene\").str.strip_chars([null])).alias(\"gene\"), when(col(\"predicted_phenotype\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"predicted_phenotype\").str.strip_chars([null])).alias(\"predicted_phenotype\")] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
+      "The file 'genes.tsv' (table 'Genes') is refused: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: the column \"phenotype\" is not in the table at this step; the columns there are, the closest names first: \"predicted_phenotype\", \"gene\", \"Genes_not_in_original_data\", \"sample_id\". Correct the step the message names, or the values of the column it reads in the data, in T1: Genes (table) (its id there is 'Genes') of the data analysis recipe 'retest_bad_select_column'. Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
      ]
     },
     "warnings": []
@@ -2566,10 +2566,10 @@
      "in_session": false,
      "kind": "wrong_file",
      "location": "data_schemas.Genes",
-     "problem": "dataset cannot be loaded: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [when(col(\"sample_id\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"sample_id\").str.strip_chars([null])).alias(\"sample_id\"), when(col(\"gene\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"gene\").str.strip_chars([null])).alias(\"gene\"), when(col(\"predicted_phenotype\").str.strip_chars([null]).is_in([[\"\"]])).then(null.cast(String)).otherwise(col(\"predicted_phenotype\").str.strip_chars([null])).alias(\"predicted_phenotype\")] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n",
+     "problem": "dataset cannot be loaded: T1: Genes (table) cannot be built: step 1 ('polars_select') failed: the column \"phenotype\" is not in the table at this step; the columns there are, the closest names first: \"predicted_phenotype\", \"gene\", \"Genes_not_in_original_data\", \"sample_id\".",
      "recipe": "retest_bad_select_column.yaml",
      "table": "Genes",
-     "tip": null
+     "tip": "Correct the step the message names, or the values of the column it reads in the data, in T1: Genes (table) (its id there is 'Genes') of the data analysis recipe 'retest_bad_select_column'."
     }
    ],
    "validate_home": []

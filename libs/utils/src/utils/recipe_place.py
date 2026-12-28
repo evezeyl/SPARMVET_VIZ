@@ -9,7 +9,7 @@ Nothing is read until a place is asked for (a recipe with no problem costs nothi
 position reader of the recipe editor (`utils.recipe_edit`); there is no second reader.
 
 # @deps
-# provides: class:RecipeLines, function:step_path, function:add_place, function:with_place
+# provides: class:RecipeLines, function:step_number_of, function:step_path, function:add_place, function:with_place
 # consumes: libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/recipe_edit.py (the parsed node tree), libs/utils/src/utils/recipe_tiers.py (named_place_index, schema_bodies)
 # consumed_by: app/shared/gate.py, app/shared/build.py, app/modules/orchestrator.py, app/blueprint/check_service.py, app/blueprint/preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-0338, D-0342)
@@ -30,7 +30,7 @@ from utils.recipe_tiers import named_place_index, schema_bodies
 
 Part = Union[str, int]
 _INDEX = re.compile(r"\[(\d+)\]")
-_STEP_AT = re.compile(r"(?:wrangling|assembly) step (\d+)")
+_STEP_AT = re.compile(r"\bstep (\d+)")      # in the location a step runner writes
 _WRAPPERS = ("input_fields", "source")      # an included file may repeat the key it is included under (ConfigManager un-nests it)
 _MISSING = object()
 
@@ -177,6 +177,15 @@ def step_path(raw: Any, name: str, tier: int, step: Optional[int]) -> Optional[s
     return f"{where}.steps" if step is None else f"{where}.steps[{step}]"
 
 
+def step_number_of(error: BaseException) -> Optional[int]:
+    """The number of the failed step: `error.failed_at` (`app.shared.build.FailedAt`), or the one the step runner wrote in the error's `pipeline_error`; None when neither says."""
+    at = getattr(error, "failed_at", None)
+    if at is not None:
+        return at.step
+    found = _STEP_AT.search(str(getattr(getattr(error, "pipeline_error", None), "location", "") or ""))
+    return int(found.group(1)) if found else None
+
+
 def with_place(text: str, place: str) -> str:
     """The plain words first, then `place` (`RecipeLines.suffix`): the file and line, then the path of keys in brackets (PROVISIONAL form, D-0342)."""
     text = text.rstrip()
@@ -188,12 +197,9 @@ def with_place(text: str, place: str) -> str:
 def add_place(error: BaseException, lines: "RecipeLines", raw: Any, name: Optional[str] = None, tier: int = 1) -> BaseException:
     """`error` with the file and line of its failed step added to its sentence; unchanged when no step or no line is found. The step is `error.failed_at`
     (`app.shared.build.FailedAt`), or the number the step runner wrote in the error's `pipeline_error` for the table `name` of `tier`."""
-    at = getattr(error, "failed_at", None)
+    at, step = getattr(error, "failed_at", None), step_number_of(error)
     if at is not None:
-        name, tier, step = at.name, at.tier, at.step
-    else:
-        found = _STEP_AT.search(str(getattr(getattr(error, "pipeline_error", None), "location", "") or ""))
-        step = int(found.group(1)) if found else None
+        name, tier = at.name, at.tier
     place = lines.suffix(raw, step_path(raw, name, tier, step)) if name is not None and step else None
     if place:
         error.message = with_place(str(error), place)

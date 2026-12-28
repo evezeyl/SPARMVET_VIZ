@@ -11,5 +11,5 @@ refusals:
   - recipe: retest_bad_select_column
     check: data_check
     location: data_schemas.Genes
-    contains: ['unable to find column "phenotype"', "predicted_phenotype"]
+    contains: ['the column "phenotype" is not in the table', "predicted_phenotype"]
     why: a select step names a column that does not exist; the message lists the columns that do (RT-31)

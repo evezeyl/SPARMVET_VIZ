@@ -56,7 +56,7 @@ def test_the_data_check_names_the_line_of_the_step_and_no_plan(tmp_path):
     assert problems
     text = str(problems[0])
     check_text(text)
-    assert "'no_such_column' is not in the table at this step" in text, text
+    assert '"no_such_column" is not in the table at this step' in text, text
 
 
 def test_the_recipe_check_names_the_line_of_a_wrong_key(tmp_path):
@@ -82,7 +82,7 @@ def test_the_build_of_a_table_names_the_line_of_the_step_and_no_plan(tmp_path):
         orchestrator.materialize_tier1("placed", table, tmp_path / "out.parquet")
     except SPARMVET_Error as exc:
         check_text(str(exc))
-        assert "'no_such_column' is not in the table at this step" in str(exc), str(exc)
+        assert '"no_such_column" is not in the table at this step' in str(exc), str(exc)
     else:
         raise AssertionError("the build of a wrong step did not fail")
 

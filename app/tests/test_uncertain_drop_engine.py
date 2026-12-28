@@ -156,8 +156,10 @@ def test_the_error_of_a_failed_audit_step_is_one_line_without_the_engines_plan_w
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": []}, "B": {}}, {}, {"Q": plot("T", tier3=[HEAD])})
     assert w.facts("T3:Q_t3", "nope") is not None and not w.facts("T3:Q_t3", "nope").uncertain, "the last place before a figure is never refused: the engine says the column is missing"
     audit = w.copy_with("T3:Q_t3", step_drop("nope"))
-    engine_text = w.audit_built(audit).error
-    assert engine_text and "Resolved plan" in engine_text and "\n" in engine_text, "the premise: the engine's own text carries its plan"
+    with pytest.raises(pl.exceptions.ColumnNotFoundError) as of_the_engine:
+        pl.LazyFrame({"a": [1]}).drop("nope").collect()
+    engine_text = str(of_the_engine.value)
+    assert "Resolved plan" in engine_text and "\n" in engine_text, "the premise: the engine's own text carries its plan"
     text = str(run_error(w, audit))
     assert text.startswith("The audit step audit_1a2b3c4d_1 at T3: Q_t3 (of T) cannot be applied: ") and '"nope"' in text
     assert "Resolved plan" not in text and "\n" not in text and len(text) < 600, text

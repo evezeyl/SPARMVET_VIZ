@@ -41,12 +41,12 @@ _LISTED = 10
 
 def _plain_missing_column(found: "re.Match") -> str:
     name = found["name"]
-    text = f"the column '{name}' is not in the table at this step"
+    text = f'the column "{name}" is not in the table at this step'
     columns = re.findall(r'"((?:[^"\\]|\\.)*)"', found["columns"] or "")
     if not columns:
         return text
     ranked = sorted(columns, key=lambda c: -difflib.SequenceMatcher(None, name.lower(), c.lower()).ratio())      # the closest names first, ties as written
-    shown = ", ".join(f"'{c}'" for c in ranked[:_LISTED])
+    shown = ", ".join(f'"{c}"' for c in ranked[:_LISTED])
     more = f" and {len(ranked) - _LISTED} more" if len(ranked) > _LISTED else ""
     return f"{text}; the columns there are, the closest names first: {shown}{more}"
 

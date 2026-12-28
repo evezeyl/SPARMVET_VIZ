@@ -19,11 +19,11 @@ def said(name: str, columns: list) -> str:
 
 def test_the_column_and_the_closest_names_first_at_most_ten():
     words = said("phenotype", COLUMNS)
-    assert words.startswith("the column 'phenotype' is not in the table at this step; the columns there are, the closest names first: 'predicted_phenotype', ")
-    assert words.count("'") == 2 * (1 + 10) and words.endswith(" and 3 more")
+    assert words.startswith('the column "phenotype" is not in the table at this step; the columns there are, the closest names first: "predicted_phenotype", ')
+    assert words.count('"') == 2 * (1 + 10) and words.endswith(" and 3 more")
     assert "plan" not in words.lower() and "valid columns" not in words
 
 
 def test_a_short_table_lists_every_column_and_no_more():
     words = said("vale", ["id", "value"])
-    assert words.endswith("'value', 'id'")
+    assert words.endswith('"value", "id"')
