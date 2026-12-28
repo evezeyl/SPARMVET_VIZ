@@ -139,7 +139,7 @@ To build:
   - 2026-12-28 (684), carried from REMOVAL-NOTE-SHORTER-494 (494, 650, 653; D-1909; brief `removal_note_494.md`): names for one group only on screen (built, `app/modules/incomplete_removal.py`); names of removed entities in report, audit steps and log, not in the figure; the recipe's word.
   - 2026-12-28 (684): in dev: the warnings while trying (`app/modules/removal_facts.py`, D-2066) and the audit log. Left: the names of the removed entities in `audit_steps.yaml` and the report (D-2064; in work, merge 19, branch task/removed-names).
 - [ ] **RECIPE-MAKER-ADVICE-562** `[sonnet/low]`: partly written (`docs/user_guide/good_practice_recipes.qmd`, the step limit in `current_limits.md`, D-2073). Left: check what is said on "a changed recipe needs" and the guide procedure (529, 531, 562, 564, 567, 574, 596, 659, 670, 671, 675 to 677).
-- [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]`: the ticks are built (`app/blueprint/helper_ticks.py`, D-1970). Left: the one-page sheet (D-1913), decide it together with HELPER-WAY-B-498 (535 to 541, 555; brief `helper_build_498.md`).
+- [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]` (535, 537 to 541, 555; with HELPER-WAY-B-498; brief `helper_build_498.md`): what the answers ask of the helper. Model choice and the preselected model (542, 556): HELPER-MODEL-AND-FAULTS-442.
 - [ ] **CHAINS-OF-CONSEQUENCES-536** `[opus/high plan]` (535, 536, 554; `tmpAI/reports/chains_design_536.md`): what of the design is not built yet; the "used in" lists are built.
 - [ ] **UNUSED-CODE-592** `[sonnet/medium]` (592): remove code that nothing uses, once, after the current fixes and before a release.
 - [ ] **RULES-TRIAL-607** `[sonnet/high]`: the trial is prepared (`tmpAI/reports/rules_trial_607/`, D-2022); it starts after the rules are cleaned (666, 627). Left: Eve's yes, then the measure.
@@ -158,7 +158,14 @@ Open:
   - 2026-12-28 (684), carried from CONNECT-SCIKIT-MISC: `scikit-misc` is missing in `requirements-connect.txt`.
 - [ ] **HELPER-OLD-MODEL-NAME** `[haiku/low]`: `config/app_features/developer.yaml` and `qa.yaml` name an old Claude model. Goes with HELPER-MODEL-AND-FAULTS-442.
 - [ ] **FILTER-NOTICE-TEXT-D1263** `[sonnet/low]`: the notice under the Filters buttons says the plot is the Result and does not change, which stops being true when trials act live (D-1581). New words need Eve's yes (`tmpAI/reports/user_texts_1224.md`).
-- [ ] **TIDY-1225** `[haiku/low]`: small points, `polars_join` `how: cross` waits for question 166 and is task STEP-FORM-CROSS-REFUSED; the others are not checked since 2026-12-27: which steps the size limits judge (review later); the narrow time margin of `test_tables_section_browser`; `LOG OPENED` written twice when two starts meet; a header clicked by its visibility in a browser test; the message of loess for evenly spaced x; the count of a density counts rows, not weights.
+- [ ] **TIDY-1225** `[haiku/low]`, small points:
+  - `polars_join` with `how: cross` cannot be written.
+  - Which steps the size limits judge is reviewed later.
+  - `test_tables_section_browser` has a narrow time margin.
+  - `LOG OPENED` is written twice when two starts meet.
+  - `app/tests/test_id_warning_browser.py:80` clicks a header by its visibility.
+  - The message of loess for evenly spaced x.
+  - The count of a density counts rows, not weights.
 - [ ] **DEMO-GUIDE-REVIEW-642** `[sonnet/low]` (642): Eve reviews the demo guide (`testing/recipes/1_test_data_ST22_dummy_readme.md`), also its length, before the next deployment; an agent then makes the corrections she asks.
 - [ ] **CLAUDE-MD-ARCHIVE-LINE-644** `[haiku/low]` (644): look again at line 64 of `CLAUDE.md` (the line on superseded content and the archive) when the cleaning steps are done; the line is edited once the folder is gone from `dev`.
 
@@ -169,7 +176,8 @@ Words on screen are PROVISIONAL.
 
 - [ ] **METADATA-FORMAT-496-497** `[sonnet/medium]` (496, 497, D-1911, D-1912): check that a metadata file that does not follow the recipe's format is refused and that each guide explains the format; where the data files have no id column, compare the uploaded metadata on the linking column (no match: refused; some: say how many, the user decides). With METADATA-IDS-463.
   - 2026-12-28: in work, merge 19.
-- [ ] **HELPER-WAY-B-498** `[opus/high plan, sonnet/medium build]`: the first part is in dev (merge 10) and the list of steps; way B itself is not built (498, 501, 502, D-1913, D-1916, D-1917, D-1949, D-1950; `tmpAI/reports/helper_design_498.md`): no data value is ever sent.
+- [ ] **HELPER-WAY-B-498** `[opus/high plan, sonnet/medium build]` (498, 501, 502, D-1913, D-1916, D-1917): the list of allowed steps and the test results first, then the sheet; counts only after the question; no data value is ever sent. Next: the half-page design. Brief `tmpAI/briefs/helper_build_498.md`.
+  - **2026-12-25:** first part merged into dev with merge 10 (991be7fe4, d6d35fb20, 78d4e7152, d32a1aa73, 54659cdd7). See also 534 and 535 (D-1949, D-1950).
 - [ ] **HELPER-FIRST-MEASURE-509** `[sonnet/medium]` (509, 510, D-1924, D-1925): the first measurement, about 42 calls under 10 dollars; the later comparisons wait. Brief `tmpAI/briefs/helper_measure_509.md`. No real call without Eve's yes at the start of the run.
 - [ ] **HELPER-TERMS-TEXTS-503** `[sonnet/low]`: the terms texts are in the deployment and release guides. Left: the line in the hygiene workflow for reading the terms again, with the date of the last read in one place (503 to 505, D-1918 to D-1920).
 - [ ] **HELPER-LOCAL-ONLY-506** `[sonnet/high]` (506, 512, D-1921, D-1927): the route through a Claude plan only on the user's own computer, off with a reason otherwise; in a container always off. Not on dev.
@@ -211,7 +219,8 @@ Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unle
   - **Done:** 150c62312, e7fb677bf, 2bb9ac500; merged into dev with merge 5 (ea6903763).
 - [x] **DATA-NEEDS-METADATA-466** `[sonnet/low]` (466, D-1880): data upload on with metadata upload off stops the start and names both settings. Built with HELPER-NO-SHARED-KEY-443 (same brief).
   - **Done:** 106997b82; merged into dev with merge 5 (ea6903763).
-- [ ] **HELPER-MODEL-AND-FAULTS-442** `[opus/high plan]`: no shared key is in dev (443). Left (442; D-1856, D-1857): the model is chosen in the app (it comes from the deployment only today), saying that larger models cost more, the middle model preselected; dummy data is offered for what is sent; the faults found by the study.
+- [ ] **HELPER-MODEL-AND-FAULTS-442** `[opus/high plan]` (442, 443; D-1856, D-1857): the model is chosen in the app; dummy data is offered for what is sent; the faults found by the study are fixed (for example no list of actions is sent without a place, `app/blueprint/helper_tab.py`). Goes with the choice of HELPER-WAY-OF-WORKING-434.
+  - **2026-12-25 (542, 556):** the choice of the model is built now with the rest of the helper, saying that larger models cost more; the middle model (Sonnet) is preselected.
 - [x] **HELPER-WAY-OF-WORKING-434** (434, 444; D-1848, D-1858): WAITS for Eve's choice (`tmpAI/reports/helper_options_434_for_eve.md`).
   - **Done:** her choice is made: items 498, 501, 502 (D-1913, D-1916, D-1917); the build is HELPER-WAY-B-498.
 - [x] **PLOT-REFUSALS-445-446** `[opus/high]` (445, 446, 484, 485; D-1859, D-1860, D-1898, D-1899): a plot is refused with values its axis has no place for, with a bar, a calculated shape or a shape with a size that the limits cut or leave rows out of, and with a stack on a log axis. On branch task/plot-refusals, not merged and not reviewed. Brief `tmpAI/briefs/plot_refusals_445_446.md`.
@@ -305,7 +314,7 @@ Order (Eve): TEST_LAB first, then BLUEPRINT 350, then the rest; nothing of TEST_
 - [ ] **WORDS-TEMPLATE-AND-RECIPE** `[sonnet/low]`: the session messages are corrected (b8bc8e4f1; 312, D-1703). Left: list the other unclear texts and correct them.
 - [ ] **TESTLAB-SESSIONS-DESIGN-THEN-BUILD** `[opus/high]` (379, 336, D-1771, D-1730): lab sessions are decided and the hold on the reuse is lifted. A short design page is shown to her before building; nothing is built. The design is paused (her 'finish and merge first', 2026-12-23). Study page: tmpAI/reports/lab_sessions_for_eve_337.md.
   - 2026-12-28 (684): waits for the end of her pause (finish and merge first).
-- [ ] **TESTLAB-LARGE-FILES-MEASURE** `[sonnet/medium]`: a file above the limit is refused everywhere (D-2072, `app/tests/test_size_limits_app.py:88`), and the total warning is built. Left: measure 100 MB, 500 MB and 1 GB on a quiet machine; she confirms the total warning (D-1736).
+- [ ] **TESTLAB-LARGE-FILES-MEASURE** `[sonnet/medium]`: (342, 658; D-1736) the total-size warning is built (`TOTAL_SIZE_WARNING`, `app/testlab/model.py`). Left: measure 100 MB, 500 MB and 1 GB on a quiet machine and she confirms the limit; check that a data file above the limit is refused in TEST_LAB for every format (658; seen for Excel only).
 - [ ] **TESTLAB-DUMMY-DATA-ROUND** `[sonnet/medium]`: the old generator is removed (04cba5134). Left (360 to 364, D-1753 to D-1756): the scout of which bad-data kinds the app tests cover, the missing app tests, the rule and doc texts.
 - [ ] **SESSION-FOLDER-ADVICE-351** `[sonnet/low]` (351, D-1745): the messages that advise 'upload the same file again' are wrong or unclear (app/modules/session_data.py:307, app/modules/orchestrator.py:39); new words need her yes; also correct 'the recipe's own data'.
   - **2026-12-24 (records pass c):** 'upload the same file again' now works when the copy was deleted (8be6385b1, `app/modules/orchestrator.py:40`, in task/merge-1224d); `app/modules/session_data.py:307` is unchanged. Left: the words.
