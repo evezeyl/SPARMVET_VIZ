@@ -14,10 +14,11 @@ from pathlib import Path
 import yaml
 
 from utils.recipe_edit import EditRefused
-from app.blueprint.scaffold import TableChoice
+from app.blueprint.scaffold import KIND_METADATA, TableChoice, scaffold_tables
 from app.blueprint.screen_model import Done, Refused, ScreenModel
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
+from app.shared.gate import checker_problems
 from blueprint_arch.draft_session import DraftStore
 
 from app.tests.blueprint_recipe_fixture import CLEAN, write_source
@@ -280,3 +281,17 @@ def test_after_the_metadata_is_added_and_joined_with_a_left_join_homes_gate_has_
     assert isinstance(plot, Done), getattr(plot, "text", plot)
     problems = validate_data_analysis_recipe(m.session.recipe_file, "run", home_gate=True, name_check=name_problem)
     assert problems == []
+
+
+def test_a_metadata_with_no_id_column_is_saved_in_the_draft_and_the_check_says_so(tmp_path):
+    """The screens still let a metadata table be added with "This table has no id column" (D-1878 refuses it in the check). The draft is written and can be edited on."""
+    out = tmp_path / "scaffold"
+    scaffold_tables("r", [TableChoice(_tsv(tmp_path, "data.tsv"), "code", table_id="d"),
+                          TableChoice(_tsv(tmp_path, "meta.tsv"), None, kind=KIND_METADATA)], out)
+    store = DraftStore(tmp_path / "bp")
+    m = ScreenModel(store.import_recipe(out / "r.yaml", name="Demo", copy_outside=True).session,
+                    BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+    assert not any(f.get("is_entity_id") for f in m.raw()["metadata_schema"]["input_fields"].values())
+    assert any("[S13]" in p.problem for p in checker_problems(m.session.recipe_file, "run"))
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="lookup")), Done)      # the draft is still edited and written
+    assert "lookup" in yaml.safe_load(m.session.recipe_file.read_text(encoding="utf-8"))["data_schemas"]

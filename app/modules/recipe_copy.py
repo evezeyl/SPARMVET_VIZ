@@ -306,11 +306,16 @@ def copy_check_refusal(path: Path, opening: str) -> str | None:
     problems = checker_problems(Path(path), "audit")
     if not problems:
         return None
-    first = problems[0]
+    unmarked = next((p for p in problems if "[S13]" in p.problem), None)      # an older session: its reason is told first
+    first = unmarked or problems[0]
     more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+    way_out = (first.tip or "").removeprefix("Suggestion:").strip()
+    if unmarked:      # the checker's fix is for a template; a session's copy is never edited
+        way_out = ("start a new session from a template whose metadata_schema marks its id column (is_entity_id: true), or ask the person who maintains the recipe to mark it; "
+                   "the audit steps of this session are not carried over")
     return notice(
         f"The session's copy of its template does not pass the recipe check, so the session was not {opening} and nothing was changed. First problem: {first.problem}{more} (at {first.location})",
-        (first.tip or "").removeprefix("Suggestion:").strip() or "delete this session (Session panel; where this app has none, ask the person who runs it) and start again from the template; the files of a session are not to be edited by hand")
+        way_out or "delete this session (Session panel; where this app has none, ask the person who runs it) and start again from the template; the files of a session are not to be edited by hand")
 
 
 @dataclass(frozen=True)

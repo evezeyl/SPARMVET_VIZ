@@ -31,23 +31,25 @@ from __future__ import annotations
 
 # @deps
 # provides: function:missing_copies (the copies of the session that are gone), function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone), app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
+# consumes: app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone), app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/metadata_link.py (link_checks, words, refusal: the linking column where no data table names an id), libs/utils/src/utils/recipe_guide.py (find_guide), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
 
 import contextlib
+import csv
 import io
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
-from app.modules import session_data
+from app.modules import metadata_link, session_data
 from app.modules.orchestrator import StoredFileMissing
-from app.shared.build import tier1_path_for
-from app.shared.file_check import check_file, reason, say, size_refusal, table_kind
+from app.shared.build import SourceFile, tier1_path_for
+from app.shared.file_check import SEPARATOR, check_file, reason, say, size_refusal, table_kind
 from utils.errors import SPARMVET_Error
+from utils.recipe_guide import find_guide
 from utils.id_completion import DATA, METADATA_ID, read_ids
 from app.modules import metadata_update
 from app.modules import session_register
@@ -71,7 +73,10 @@ class Verdict:
     kind: str
     error: str
     shared: tuple[str, ...] = ()      # the other tables of the recipe that read the same file (each of them reads the candidate too)
-    warnings: tuple[str, ...] = ()    # S7: what the user must know about an accepted file (a metadata update that does not describe every id of the session, D-0714)
+    warnings: tuple[str, ...] = ()    # what the user must know about an accepted file: lines that are there more than once (D-0747); a metadata update that does not describe every id of the session (S7, D-0714)
+    notes: tuple[str, ...] = ()       # information about an accepted file that is no warning: the comparison of the linking column when every value matched (D-1912)
+    compared: tuple[str, ...] = ()    # every line of the comparison of the linking column, as the dialog before the Apply shows it
+    ask: bool = False                 # an uploaded metadata file holds only some values of the data: nothing is kept until the user says to take it (D-1912)
 
     @property
     def ok(self) -> bool:
@@ -163,20 +168,65 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
     readable = [c for c in candidates if c not in too_large]
     # with a copy gone only the bytes it was made from are accepted (`_check_one`): nothing of the data changes, so there is no metadata update to check
     update = None if missing else _metadata_update_context(orchestrator, recipe_id, readable, schemas, sharing)
-    return [Verdict(c.name, c.ds_id, c.tmp_path, "", too_large[c]) if c in too_large
-            else _check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered, missing) for c in candidates]
+    verdicts = [Verdict(c.name, c.ds_id, c.tmp_path, "", too_large[c]) if c in too_large
+                else _check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered, missing) for c in candidates]
+    # the comparison of the linking column needs every file of the Apply readable; with a copy gone nothing of the data changes (only its own bytes are accepted)
+    compare = METADATA_ID in schemas and not missing and all(v.ok for v in verdicts)
+    return _compare_links(orchestrator, recipe_id, verdicts) if compare else verdicts
+
+
+def _compare_links(orchestrator: Any, recipe_id: str, verdicts: list[Verdict]) -> list[Verdict]:
+    """The comparison of the linking column (`app/modules/metadata_link.py`, D-1912), on the files of this Apply judged together. A metadata file that no value of the data
+    matches (no table of those compared, the ones that name ids included) is refused; where it holds only some values the user is asked (`ask`); otherwise the lines are said.
+    A data file uploaded after the metadata is never refused or asked about for it: the lines are said with it (PROVISIONAL, the builder's)."""
+    uploads = {table: SourceFile(v.tmp_path, v.name) for v in verdicts for table in v.tables}
+    checks = metadata_link.link_checks(orchestrator, recipe_id, uploads)
+    if not checks:
+        return verdicts
+    metadata = next((n for n, v in enumerate(verdicts) if METADATA_ID in v.tables), None)
+    target = metadata if metadata is not None else 0
+    verdict = verdicts[target]
+    made = [c for c in checks if c.made]
+    if metadata is not None and made and not any(c.found for c in made):
+        problem, way_out = metadata_link.refusal(verdict.name, checks)
+        verdicts[target] = replace(verdict, error=say(problem + _guide_pointer(orchestrator, recipe_id), way_out))
+        return verdicts
+    # a table that names ids and misses some of them is told by the rule of the ids; its line here is only information
+    short = [c for c in made if c.missing and not c.has_ids]
+    warnings = tuple(metadata_link.words(c) for c in short)
+    notes = tuple(metadata_link.words(c) for c in checks if c not in short)
+    verdicts[target] = replace(verdict, warnings=(*verdict.warnings, *warnings), notes=(*verdict.notes, *notes),
+                               compared=tuple(metadata_link.words(c) for c in checks), ask=bool(short) and metadata is not None)
+    return verdicts
+
+
+def _guide_pointer(orchestrator: Any, recipe_id: str) -> str:
+    """The sentence that points to the guide of the recipe, or "" when it has none (PROVISIONAL words)."""
+    if find_guide(orchestrator.recipe_file(recipe_id)) is None:
+        return ""
+    return ' The guide of this recipe says what the metadata must hold (button "?Recipe guide").'
+
+
+def _repeated_headers(path: Path, schema: dict) -> list[str]:
+    """The declared columns whose header the text file holds more than once: only the first is read (the reader renames the others and ignores them)."""
+    if Path(path).suffix.lower() != ".tsv":
+        return []
+    with open(path, encoding="utf-8-sig", errors="replace", newline="") as handle:
+        headers = next(csv.reader(handle, delimiter="\t", quotechar='"'), [])
+    fields = schema.get("input_fields") or {}
+    wanted = {(f.get("original_name") if isinstance(f, dict) else None) or name for name, f in fields.items()}
+    return sorted(h for h, count in Counter(headers).items() if count > 1 and h in wanted)
 
 
 @dataclass(frozen=True)
 class _UpdateContext:
     """What the rule of the ids of a metadata update reads (S7): the metadata participant, the ids of the main tables and of the metadata the view reads now; `problem` when they
-    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence). `no_id`: the recipe declares no id on the metadata,
-    so there is nothing to compare: the file is checked as any other and the user is told that the ids were not checked."""
+    cannot be read (the file is then refused: the rule cannot be checked, and a decided rule is never skipped in silence)."""
     participant: Any = None
     main_ids: frozenset = frozenset()
     previous_ids: frozenset = frozenset()
+    data_names_ids: bool = False      # a main table names an id column, whether or not a line of it holds one
     problem: str = ""
-    no_id: bool = False
 
 
 def _sha_of_file(path: Path) -> str:
@@ -232,10 +282,11 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
         return _UpdateContext(problem=say(f"The ids of the data this session reads now cannot be read, so the metadata update cannot be checked against them: {exc}",
                                            "Check the data files of the session, then upload the metadata again."))
     meta = next((p for p in parts if p.table == METADATA_ID), None)
-    if meta is None:
-        return _UpdateContext(no_id=True)      # the metadata declares no `is_entity_id` (`id_completion.candidate_tables`): nothing to compare, and it is said
-    main_ids = frozenset(i for t in read.values() if t.kind == DATA and t.table not in metadata_like for i in t.ids)
-    return _UpdateContext(meta, main_ids, frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset())
+    if meta is None:      # the recipe check refuses such a recipe (S13); a recipe that gets here anyway is not let in unchecked (D-1877)
+        return _UpdateContext(problem=say("The recipe does not say which column of the metadata holds the ids (is_entity_id), so the metadata update cannot be checked.",
+                                           "Ask the person who maintains the recipe to mark that column (is_entity_id: true) in metadata_schema."))
+    main = [t for t in read.values() if t.kind == DATA and t.table not in metadata_like]
+    return _UpdateContext(meta, frozenset(i for t in main for i in t.ids), frozenset(read[METADATA_ID].ids) if METADATA_ID in read else frozenset(), bool(main))
 
 
 def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, assigned: Counter, sharing: dict[str, tuple[str, ...]],
@@ -276,10 +327,8 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         # ids of the data undescribed is accepted and told that it is not complete (D-0714)
         if update.problem:
             return update.problem
-        if update.no_id:
-            warnings.append(f"The ids in '{c.name}' were NOT compared with your data: the recipe does not say which column of the metadata holds the ids (is_entity_id). "
-                            "Check yourself that these are the ids of your data.")      # PROVISIONAL words
-            return None
+        if not update.data_names_ids and not update.previous_ids:
+            return None      # no data table names an id and no metadata is in use: there is no set of ids yet; the linking column is compared instead (`_compare_links`)
         check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
         refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
         if refusal:
@@ -295,8 +344,20 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     result = check_file(c.tmp_path, c.name, {c.ds_id: schema, **{other: schemas[other] for other in shared}}, test_lab_offered=test_lab_offered,
                         before_read=before_read, after_read=after_read)
     if not result.ok:
-        return refused(result.error, result.kind)
-    return Verdict(c.name, c.ds_id, c.tmp_path, result.kind, "", shared, tuple(warnings))
+        return refused(_about_the_metadata(orchestrator, recipe_id, c, result.error) if c.ds_id == METADATA_ID else result.error, result.kind)
+    if c.ds_id == METADATA_ID and (twice := _repeated_headers(c.tmp_path, schema)):
+        warnings.append(f"'{c.name}' has the column(s) {', '.join(repr(t) for t in twice)} more than once: only the first is read.")      # PROVISIONAL words
+    return Verdict(c.name, c.ds_id, c.tmp_path, result.kind, "", shared, (*result.warnings, *warnings))
+
+
+def _about_the_metadata(orchestrator: Any, recipe_id: str, c: Candidate, error: str) -> str:
+    """A refusal of a metadata file that names the file and points to the guide of the recipe (D-1911), the reason and the way out kept."""
+    message, separator, way_out = error.partition(SEPARATOR)
+    if c.name not in message:
+        subject = "The metadata file "
+        # a reason that already speaks of the metadata file gets the name, not a second "The metadata file"
+        message = (f"{subject}'{c.name}' {message[len(subject):]}" if message.startswith(subject) else f"{subject}'{c.name}' was refused: {message}")
+    return message + _guide_pointer(orchestrator, recipe_id) + separator + way_out
 
 
 def keep_all(verdicts: Iterable[Verdict], intake_dir: Path) -> list:

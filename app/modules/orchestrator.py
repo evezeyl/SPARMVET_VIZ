@@ -17,7 +17,7 @@ from utils.place_names import place_name
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from transformer.anchor import read_anchor_if_key
-from app.shared.build import (refuse_an_unsound_audit_form, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, explain_join_failure, explain_table_failure,
+from app.shared.build import (refuse_an_unsound_audit_form, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, repeated_lines_of, explain_join_failure, explain_table_failure,
                               explain_tier2_failure, explain_tier3_failure, id_report, ingredient_parts, join_parts, named_place_path_for, read_plain, schemas_of, store_table,
                               table_ids_as_read, tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts)
 from app.modules.import_switch import DATA_UPLOAD_OFF, Uploads
@@ -519,6 +519,11 @@ class DataOrchestrator:
         """The entity ids that appear on more than one line of a table as it is read from the file of this view (`app.shared.build.duplicate_ids_of`); empty
         when the table declares no entity id. The metadata data check refuses a file with such an id (D-0775, D-0828). Raises what the read raises."""
         return duplicate_ids_of(ds_id, ds_schema, self.locator(recipe_id), self.read_memo)
+
+    def repeated_lines_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> str | None:
+        """The warning for a table whose file, as this view reads it, holds lines more than once, the same in every column (`app.shared.build.repeated_lines_of`,
+        D-0747), or None. Raises what the read raises."""
+        return repeated_lines_of(ds_id, ds_schema, self.locator(recipe_id), self.read_memo)
 
     def ids_as_read(self, recipe_id: str, skip: tuple[str, ...] = ()) -> tuple[list[Participant], dict[str, TableIds]]:
         """(the tables that take part in the completion of the ids, {table: its ids as read from the file this view reads now}) of a recipe: the set of ids of the session is read

@@ -317,6 +317,7 @@ def define_data_import_server(input, output, session, *,
             title += f" (metadata {report['version']})"
         lines = [ui.div(title, class_="spv-metadata-result-title")]
         lines.extend(ui.div("⚠️ " + w, class_="spv-audit-partial") for w in report.get("warnings") or [])
+        lines.extend(ui.div(note) for note in report.get("notes") or [])
         steps = report.get("step_lines")
         if steps is None:
             committed = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []
@@ -383,7 +384,8 @@ def define_data_import_server(input, output, session, *,
 
     # ── Reactive: validate + write on Apply ──────────────────────────────────
 
-    # S8: the files of an Apply that waits for the user's yes (other main data: a new session); nothing of them is kept until the yes
+    # S8 and D-1912: the files of an Apply that waits for the user's yes (other main data: a new session; a metadata file that holds only some values of the data);
+    # nothing of them is kept until the yes
     _asked: dict = {}
 
     def _candidates_of(pending: list) -> list[Candidate]:
@@ -429,19 +431,22 @@ def define_data_import_server(input, output, session, *,
         return dis.import_impact(now, verdicts, hashes, recipe_id=recipe_id, content_sha256=content,
                                  sessions_root=(session_manager.root if look else None), earlier_label=label)
 
-    def _show_new_session_dialog(impact: "dis.ImportImpact") -> None:
-        confirm_label = dis.CONFIRM_LABEL_SEVERAL if impact.several else dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
+    def _ask(title: str, lines: list, confirm_label: str, button_id: str) -> None:
         ui.modal_show(dialogs.modal(
-            *[ui.p(line, class_="mb-2") for line in dis.dialog_lines(impact)],
-            title=dis.dialog_title(impact),
+            *[ui.p(line, class_="mb-2") for line in lines],
+            title=title,
             easy_close=True,
             footer=ui.TagList(
                 ui.modal_button(dis.CANCEL_LABEL),
                 # a button of its own click count: an action button drawn again restarts at its old count (as the id warning's buttons)
-                ui.tags.button(confirm_label, type="button", class_="btn btn-primary btn-sm", id="data_import_confirm_new_session",
+                ui.tags.button(confirm_label, type="button", class_="btn btn-primary btn-sm", id=button_id,
                                onclick="Shiny.setInputValue('data_import_new_session_yes', Date.now(), {priority: 'event'});"),
             ),
         ))
+
+    def _show_new_session_dialog(impact: "dis.ImportImpact", compared: list) -> None:
+        confirm_label = dis.CONFIRM_LABEL_SEVERAL if impact.several else dis.CONFIRM_LABEL_REOPEN if impact.reopens else dis.CONFIRM_LABEL
+        _ask(dis.dialog_title(impact), dis.dialog_lines(impact, compared), confirm_label, "data_import_confirm_new_session")
 
     @_notify.as_one_result
     def _finish(pending: list, candidates: list, verdicts: list | None, *, other_data: bool = False) -> None:
@@ -489,13 +494,14 @@ def define_data_import_server(input, output, session, *,
         # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
         names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
         warnings = [w for v in verdicts for w in v.warnings]
+        notes = [n for v in verdicts for n in v.notes]
         # a second copy of the session can still be gone: its table cannot be read, so no plot is promised (PROVISIONAL words)
         gone = sorted({f.original_name or f.rel for f in missing_copies(orchestrator, data_analysis_recipe_id).values()})
         plots = ("Plots are refreshing now." if not gone else
                  f"The copy of {', '.join(repr(n) for n in gone)} is still gone, so what reads it stays empty. Upload the same file again.")
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. {plots} {names}. "
-            f"{_session_words(data_analysis_recipe_id, stays)}" + ("".join(" ⚠️ " + w for w in warnings)),
+            f"{_session_words(data_analysis_recipe_id, stays)}" + "".join(" " + n for n in notes) + ("".join(" ⚠️ " + w for w in warnings)),
             type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
@@ -506,7 +512,7 @@ def define_data_import_server(input, output, session, *,
             _notify(f"'{meta[0].name}' has the same bytes as the metadata this session reads now: nothing changes (no new version, no table built again).", type="message", duration=10)
         if update_report is not None and meta is not None:
             update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
-                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "step_lines": None, "version": None})
+                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "notes": list(meta[0].notes), "step_lines": None, "version": None})
 
     @_effect_if_on
     @reactive.event(input.data_import_apply)
@@ -531,9 +537,14 @@ def define_data_import_server(input, output, session, *,
         if all(v.ok for v in verdicts):
             # S8: other main data is another session: the user is told before anything is kept, and says yes or no. A file that fails the check never gets here (it writes nothing, as before).
             impact = _impact_of(data_analysis_recipe_id, verdicts)
-            if impact.asks:
-                _asked.update(pending=pending, candidates=candidates)
-                _show_new_session_dialog(impact)
+            compared = [line for v in verdicts for line in v.compared]
+            partial = any(v.ask for v in verdicts)      # D-1912: some values match: the user decides, on the one dialog of this Apply
+            if impact.asks or partial:
+                _asked.update(pending=pending, candidates=candidates, other_data=impact.asks)
+                if impact.asks:
+                    _show_new_session_dialog(impact, compared)
+                else:
+                    _ask(dis.PARTIAL_TITLE, dis.partial_lines(compared), dis.PARTIAL_CONFIRM_LABEL, "data_import_confirm_partial")
                 return
         _finish(pending, candidates, verdicts)
 
@@ -550,4 +561,4 @@ def define_data_import_server(input, output, session, *,
             _notify(f"⚠️ {refusal}", type="warning", duration=10)
             return
         # checked again: the files are the user's, the recipe may have changed while the dialog was open
-        _finish(asked["pending"], asked["candidates"], None, other_data=True)
+        _finish(asked["pending"], asked["candidates"], None, other_data=asked["other_data"])
