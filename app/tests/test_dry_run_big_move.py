@@ -62,20 +62,15 @@ additional_datasets_schemas:
 joins:
   J:
     ui_label: J
-    ingredients:
-      - dataset_id: metadata_schema
-      - dataset_id: genes
+    from: [metadata_schema, genes]
     tier1: !include r/J.yaml
   Alone:
     ui_label: Alone
-    ingredients:
-      - dataset_id: metadata_schema
+    from: [metadata_schema]
     tier1: {steps: []}
   Fine:
     ui_label: Fine
-    ingredients:
-      - dataset_id: genes
-      - dataset_id: metadata_schema
+    from: [genes, metadata_schema]
     tier1:
       steps:
         - action: polars_select
