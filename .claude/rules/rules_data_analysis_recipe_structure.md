@@ -249,6 +249,8 @@ A recipe cannot have a metadata table unless it has at least two tables. When a 
 
 **Keeping a recipe guide up to date.** Why: people read the guide to understand the figures, so a guide that describes old steps misleads them. Rule: when you change what a step does, read the recipe's guide (`<recipe id>_guide.md`) and correct it. When `info.version` changes, change the version on the guide's first line. A reason the recipe does not give is written 'no justification given'. Example: you change a filter from identity above 90 to above 95, so the guide must say 95. The form of the guide: `.claude/design/spaces/HOME.md` section 3. The recipe never names the guide.
 
+**Testing before "Do" and "Do not do" (D-2084, D-2085).** Why: a use that nobody ran can give a false figure, and a missing warning looks like safety. Rule: write under "Do" and "Do not do" only steps that were run, by the procedure in `docs/user_guide/good_practice_recipes.qmd` ("Test your recipe").
+
 The version of the recipe (`info.version`) and the version named in the first line of its guide must match. When you correct the guide, raise the version and update that line; when you change the version, update that line too. Purpose: a reader trusts a guide only when it describes the recipe as it is. The app only compares the two and says when they differ; it never writes either (D-1663).
 
 **Advices of the recipe check (Eve, 2026-12-23).** Purpose: a reader of a figure must not be surprised by something the recipe maker was told and the reader was not. Context: the recipe check gives advices (for example S12, J13); BLUEPRINT shows them, HOME shows none. Rule: correct what an advice names, or explain it in the guide of the recipe.

@@ -299,6 +299,8 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 ### Test your recipe before you write "Do" and "Do not do"
 
+A reader trusts "Do" and "Do not do". A use that nobody ran can give a false figure, and a missing warning looks like safety. The test protects the reader: every step the guide names was run, and its numbers were compared with your own count.
+
 1. **Make small example data** that you can count by hand: a sample with no line in one file, a sample with many lines, an empty value, a value exactly at a limit and one just past it, the same line twice.
 2. **For each figure, write one sentence:** what is counted, out of what. Count it yourself before you look.
 3. **Look at each figure with no audit step** and compare it with your count.
