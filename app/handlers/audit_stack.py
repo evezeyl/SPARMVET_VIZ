@@ -17,6 +17,8 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 
 from __future__ import annotations
 
+import logging
+
 # @deps
 # provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete, effect:_remember_fold, effect:_follow_audit_changes
 # consumes: app/modules/audit_sections.py (the boxes and which are open), app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Confirm and add), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py), libs/utils/src/utils/place_names.py (place_name: HOME's name of a place, D-1766)
@@ -462,8 +464,8 @@ def define_server(input, output, session, *,
                     if session_id and bootloader is not None:
                         records = AuditLog(log_path(app_folder(bootloader.get_location("user_data"), "audit_logs"), session_id)).read()
                     _log.append((records, ""))
-                except (AuditLogError, OSError) as exc:
-                    _reader_fault(exc, "audit_stack.removed_names", f"the {entity.noun} names a step removed are not shown", TOLD_BY_THE_TABLE)
+                except (AuditLogError, OSError) as exc:      # told: the card says it in place of the names
+                    logging.getLogger(__name__).warning("The names a step removed cannot be read from the audit log", exc_info=exc)
                     _log.append(([], "the app could not read the audit log"))
             records, unread = _log[0]
             removed = removed_of(node, records, entity)

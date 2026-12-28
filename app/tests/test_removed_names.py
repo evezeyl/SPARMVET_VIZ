@@ -91,7 +91,7 @@ def test_a_svg_picture_holds_no_name(tmp_path, monkeypatch):
     assert not [n for n, d in pictures.items() if b"Nordmann" in d or b"farm-00" in d]
 
 
-def _card(world, monkeypatch, removed):
+def _card(world, monkeypatch, removed, damaged=False):
     node = {**OTHER}
     home, _, _ = setup(world, monkeypatch, [node])
     session = "s_20261214T090000_abcdef"
@@ -99,6 +99,8 @@ def _card(world, monkeypatch, removed):
         log = L.AuditLog(L.log_path(app_folder(world.root / "user", "audit_logs"), session))
         log.open_if_new(session, "tiny", "", "", "")
         log.append(L.EVENT_ADDED, L.step_added_record(node, what_words="x", place_words="T", initials="AB", removed_ids=removed))
+    if damaged:
+        L.log_path(app_folder(world.root / "user", "audit_logs"), session).write_text("cut\n")
     audit_stack.define_server(mock.MagicMock(), home._output, mock.MagicMock(), active_cfg=lambda: home.cfg, active_collection_id=lambda: "T", home_mode=home.mode, home_state=home.home_state,
                               session_manager=mock.MagicMock(), notification_log=reactive.Value([]), bootloader=home.bootloader, open_recipe=home.open_recipe)
     with reactive.isolate():
@@ -115,3 +117,7 @@ def test_the_step_card_names_what_the_step_removed_and_says_where_the_whole_list
 
 def test_the_step_card_of_a_step_with_no_record_says_so(world, monkeypatch):  # noqa: F811
     assert "No entity names can be given" in _card(world, monkeypatch, None)
+
+
+def test_the_step_card_says_that_a_damaged_log_cannot_be_read(world, monkeypatch):  # noqa: F811
+    assert "No entity names can be given: the app could not read the audit log." in _card(world, monkeypatch, _lost(["S1"]), damaged=True)
