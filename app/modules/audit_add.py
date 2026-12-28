@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 
 from app.modules.button_words import ADD_LABEL
 
-ACTS_ON_RESULT = "This step acts on the result of the recipe: the recipe and its criteria stay as written."   # D-1995; PROVISIONAL words
+RECIPE_STAYS = "The recipe and its criteria stay as written."       # D-1995; PROVISIONAL words
 REASON_LABEL = "Reason for this step (required, one for all places)"   # PROVISIONAL
 REASON_PLACEHOLDER = "Why is this step needed?"          # PROVISIONAL
 TAGS_LEAD = "Tags used in the reasons of this session:"      # PROVISIONAL
@@ -240,6 +240,15 @@ def removal_notice(removed: Mapping[str, Any], remaining: Iterable[Mapping[str, 
         return head
     names = ", ".join(name_of(p) for p in dict.fromkeys(others))
     return f"{head} Removed at this place only: {names} keep{'s' if len(set(others)) == 1 else ''} this step until you remove it there."
+
+
+def acts_on_words(n_places: int, only_plot: Optional[str] = None) -> str:
+    """What the step being added acts on, said at the moment of adding (D-1995): one place, several places, or (`only_plot`, the plot's shown name) a step for one plot, which is written where
+    only that plot reads it and so changes nothing else that is built from the place shown. PROVISIONAL words."""
+    if only_plot:
+        return f"This step acts on what the recipe has made for {only_plot}. No other plot changes. {RECIPE_STAYS}"
+    at, of = ("this place", "it") if n_places == 1 else ("each of these places", "them")
+    return f"This step acts on what the recipe has made at {at}, and on everything built from {of}. {RECIPE_STAYS}"
 
 
 def reason_tags(nodes) -> tuple:

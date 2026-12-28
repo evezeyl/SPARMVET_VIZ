@@ -10,6 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_trial_panel_depend
 MUTATION (seen failing, then restored): the watcher ignores the staged rows (a changed condition no longer ends the trial); `_try_drop` does not ask the rule of a key drop (K4).
 """
 import asyncio
+import dataclasses
 from types import SimpleNamespace
 
 import pytest
@@ -418,10 +419,29 @@ def test_the_entry_of_a_step_says_that_it_acts_on_the_result_of_the_recipe(monke
     _set(w, _record(w))
     with reactive.isolate():
         html = str(w.found["trial_entry_ui"]())
-    assert "This step acts on the result of the recipe: the recipe and its criteria stay as written." in html
+    assert "This step acts on what the recipe has made at this place, and on everything built from it. The recipe and its criteria stay as written." in html
     _set(w, None)
     with reactive.isolate():
-        assert "acts on the result" not in str(w.found["trial_entry_ui"]()), "no step being added, no sentence"
+        assert "This step acts on" not in str(w.found["trial_entry_ui"]()), "no step being added, no sentence"
+
+
+def test_the_entry_says_at_each_of_these_places_for_a_step_at_several_places(monkeypatch):
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, dataclasses.replace(_record(w), places=("T3:p", "T3:r"), intended=("T3:p", "T3:r")))
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "at each of these places, and on everything built from them." in html and "at this place" not in html
+
+
+def test_the_entry_of_a_step_for_one_plot_says_that_no_other_plot_changes(monkeypatch):
+    """With "Only <plot>" the step is written where only that plot reads it: "everything built from this place" would be false."""
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, dataclasses.replace(_record(w), nodes=({"for_plot": "p_one"},)))
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "This step acts on what the recipe has made for p_one. No other plot changes." in html and "everything built from" not in html
 
 
 def test_the_reason_box_shows_the_tags_already_used_in_the_session(monkeypatch):

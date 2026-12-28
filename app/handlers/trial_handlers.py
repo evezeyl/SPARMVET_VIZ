@@ -65,7 +65,7 @@ from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ACTS_ON_RESULT, ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, TAGS_LEAD, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, reason_tags, stamp_added,
+from app.modules.audit_add import (ADD_HELP, ADD_LABEL, acts_on_words, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, TAGS_LEAD, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, reason_tags, stamp_added,
                                    written_places)
 from app.modules import step_reach
 from app.modules.session_choice import CHOICE_ID, NEW
@@ -932,8 +932,11 @@ def define_trial_server(input, output, session, *,
             tags = reason_tags(committed_nodes())
         intended = tuple(record.intended or record.places)
         title = "; ".join(record.condition) if record.condition else "audit step"
-        body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status"),
-                ui.div(ACTS_ON_RESULT, class_="spv-trial-note", role="note")]      # D-1995: said at the moment of adding
+        body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
+        only = next((n.get("for_plot") for n in record.nodes if n.get("for_plot")), None)
+        with reactive.isolate():
+            only_label = step_reach.plot_label_of(recipe_raw() if recipe_raw is not None else {}, only) if only else None
+        body.append(ui.div(acts_on_words(len(intended), only_label), class_="spv-trial-note", role="note"))      # D-1995: said at the moment of adding
         body.extend(_removal_box(record))
         with reactive.isolate():
             prepared = any("prepared" in row for row in pending_filters.get())      # the tried condition was prepared from a line under a figure
