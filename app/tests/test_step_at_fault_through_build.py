@@ -74,7 +74,7 @@ def test_a_build_that_works_never_looks_for_a_failing_step(tmp_path, monkeypatch
 
     monkeypatch.setattr(data_wrangler, "computed_failure", never)
     monkeypatch.setattr(data_wrangler, "first_failing_step", never)
-    monkeypatch.setattr("app.modules.orchestrator.computed_failure", never)
+    monkeypatch.setattr("app.shared.build.computed_failure", never)
     world = World(tmp_path, data=DATA, t1=[KEEP_ALL, NEXT], c1=[NEXT, SELF_JOIN], c2=[NEXT], p3=[NEXT])
     for tier in (world.tier1, world.tier2, world.tier3):
         assert quiet(tier).collect().height == 1
