@@ -29,6 +29,7 @@ CHANGES = {"data_refresh_trigger.set", "recipe_run_version.set", "home_state.set
 # "module.function" of each effect that reaches such a call and is not announced, with the reason. An entry that no effect needs any more fails the test.
 NOT_ANNOUNCED = {
     "audit_stack._handle_delete": "removes audit steps and saves them in the same session",
+    "audit_stack._queue_measurement": "measures the steps that wait after a removal and saves them in the same session",
     "home_theater._handle_reshuffle": "a seed of the same session",
     "home_theater._handle_unpin": "a seed of the same session",
     "home_theater._plot_slots_follow_recipe": "the view's plot slots; the same session",
