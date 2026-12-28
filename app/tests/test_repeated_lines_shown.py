@@ -129,3 +129,25 @@ def test_the_lines_of_a_table_that_takes_no_part_are_logged_and_told_in_the_expo
     sentences = export_sentences(run_, ReadStatus(False))
     assert "more than once" in sentences[0] and "ids of the tables" not in " ".join(sentences).lower().replace("log of the ids", "")
     assert export_log_text(user, SID, "w", run_, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=WHEN)
+
+
+def test_the_warning_on_the_screen_says_what_it_is_about_when_the_ids_are_equal(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from shiny import reactive, render
+    from app.handlers import id_warning_handlers as handlers
+
+    orchestrator, recipe = staged(tmp_path)
+    run_, keys, user = opened(tmp_path, orchestrator, recipe)
+    drawn = {}
+    monkeypatch.setattr(render, "ui", lambda fn: drawn.setdefault(fn.__name__, fn))
+    monkeypatch.setattr(reactive, "Effect", lambda fn: fn)
+    monkeypatch.setattr(reactive, "event", lambda *a, **k: (lambda fn: fn))
+    state = reactive.Value({"signature": "s", "recipe_id": "w", "recipe_sha256": keys.data_analysis_recipe_sha256, "data_batch_hash": keys.data_batch_hash,
+                            "folder": id_log_folder(user), "session_id": SID, "run": run_})
+    bootloader = SimpleNamespace(project_root=str(tmp_path), allowed_data_folders=(), get_location=lambda key: str(user), is_enabled=lambda flag: False,
+                                 get_default_data_analysis_recipe=lambda: "w")
+    handlers.define_server(SimpleNamespace(id_warning_read=None, id_warning_show=None, id_warning_hide=None), lambda fn: fn, None, bootloader=bootloader,
+                           safe_input=lambda _input, key, default: default, id_run_state=state)
+    with reactive.isolate():
+        html = str(drawn["id_warning_ui"]())
+    assert handlers.REPEATED_TITLE in html and handlers.TITLE not in html and "lines 2 and 4" in html
