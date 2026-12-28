@@ -10,8 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from dataclasses import replace
 
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.handlers import export_handlers
 from app.modules.id_check_run import id_log_folder
 from app.tests.test_export_unread_tables import Wide, _export, _members, _zip, bump
 
@@ -140,3 +142,13 @@ def test_the_readme_line_names_the_repeated_lines_beside_the_ids(tmp_path, monke
 def test_the_readme_line_does_not_name_repeated_lines_when_there_are_none(tmp_path, monkeypatch):
     world = Wide(tmp_path)
     assert "more than once" not in _readme_line(_members(_zip(_export(world, monkeypatch)[0])))
+
+
+@pytest.mark.parametrize("left_out", [(), ("V",)])
+def test_the_readme_line_says_equal_only_of_the_tables_that_were_compared(tmp_path, monkeypatch, left_out):
+    """A check with no finding, with and without a table that takes no part."""
+    real = export_handlers.run_id_checks
+    monkeypatch.setattr(export_handlers, "run_id_checks", lambda *a, **k: replace(real(*a, **k), lines=(), not_compared=left_out))
+    line = _readme_line(_members(_zip(_export(Wide(tmp_path), monkeypatch)[0])))
+    said = "every table that was compared" if left_out else "every table"
+    assert f"(the ids are equal in {said})" in line
