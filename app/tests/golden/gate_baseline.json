@@ -250,12 +250,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -291,12 +291,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 100 lines of the file are the same as another line in every column, in 18 group(s) (lines 2, 22, 42, 62 and 82; lines 3, 19, 23, 39, 43 and 5 more; lines 4, 24, 44, 64 and 84; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],
@@ -553,12 +553,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -594,12 +594,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 38 lines of the file are the same as another line in every column, in 13 group(s) (lines 4 and 13; lines 5, 14 and 41; lines 7, 15, 40 and 52; and 10 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],
@@ -738,12 +738,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -779,12 +779,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 14 lines of the file are the same as another line in every column, in 7 group(s) (lines 3 and 4; lines 5 and 6; lines 13 and 14; and 4 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],
@@ -864,12 +864,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -905,12 +905,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 42 lines of the file are the same as another line in every column, in 18 group(s) (lines 2 and 3; lines 4, 5 and 6; lines 7, 8 and 9; and 15 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],
@@ -1462,12 +1462,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -1503,12 +1503,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 25 lines of the file are the same as another line in every column, in 12 group(s) (lines 3 and 4; lines 5, 6 and 7; lines 8 and 9; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],
@@ -1883,12 +1883,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -1924,12 +1924,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'example': 24 lines of the file are the same as another line in every column, in 12 group(s) (lines 4 and 5; lines 6 and 7; lines 9 and 10; and 9 more group(s)). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],
@@ -2742,12 +2742,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "data_session_only": {
@@ -2783,12 +2783,12 @@
      "missing": [],
      "other": [],
      "warnings": [
-      "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+      "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
      ],
      "wrong": []
     },
     "warnings": [
-     "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
+     "Table 'Variants': 4 lines of the file are the same as another line in every column, in 1 group(s) (lines 8, 9, 10 and 11). The app removes none of them; unless a step of the recipe or an audit step removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat."
     ]
    },
    "engine_load": [],

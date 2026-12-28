@@ -1,7 +1,7 @@
 # engine: python-polars (reads a Parquet file and compares all its columns)
 """Lines of a data file that are there more than once, the same in every column (D-0747): found, named, never removed.
 
-What the user needs: such a line is counted as often as it is written, and nothing else would say so. EVERY column of the file is compared, also the columns the
+What the user needs: unless a step removes it, such a line is counted as often as it is written, and nothing else would say so. EVERY column of the file is compared, also the columns the
 recipe does not declare (they are not imported, but two lines that differ only there are not the same line), and the text of the cell as it is written, before
 `strip`, `null_values` and the declared types. Two empty cells are equal. The finding is a warning: nothing is removed, changed or refused. A file whose lines
 are meant to repeat is not wrong, and the words do not call it wrong.
@@ -58,8 +58,8 @@ class RepeatedLines:
         if more:
             parts.append(f"and {more} more group(s)")
         return (f"Table '{table}': {self.line_count} {self.unit}s of the file are the same as another {self.unit} in every column, in {self.group_count} group(s) "
-                f"({'; '.join(parts)}). All are kept and counted, so counts and sums can be too high. Check them in the file and remove the extra ones, "
-                "unless they are meant to repeat.")
+                f"({'; '.join(parts)}). The app removes none of them; unless a step of the recipe or an audit step "
+                "removes them, each is counted, so counts and sums can be too high. Check them in the file and remove the extra ones, unless they are meant to repeat.")
 
 
 def _key(row: Sequence[str]) -> int:
