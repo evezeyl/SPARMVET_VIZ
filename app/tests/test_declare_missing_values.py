@@ -62,9 +62,9 @@ def test_the_texts_are_declared_in_the_field_where_they_occur_and_the_result_is_
     before = _ingest(tmp_path, recipe)
     dmv.declare([recipe], tmp_path, apply=True)
     schema = yaml.safe_load(recipe.read_text())
-    assert schema["null_values"] == []
-    assert schema["input_fields"]["st"]["null_values"] == ["-"]
-    assert schema["input_fields"]["note"]["null_values"] == ["NA", "-"]
+    assert schema["null_values"] == [""]
+    assert schema["input_fields"]["st"]["null_values"] == ["", "-"]
+    assert schema["input_fields"]["note"]["null_values"] == ["", "NA", "-"]
     assert "null_values" not in schema["input_fields"]["sample"]
     assert "# a comment that must stay" in recipe.read_text() and "# the sequence type: a dash means not typed" in recipe.read_text()
     assert _ingest(tmp_path, recipe).equals(before)

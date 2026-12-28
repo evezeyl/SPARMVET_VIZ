@@ -81,7 +81,7 @@ from utils.recipe_tiers import (
     without_audit_steps, without_data_engines, without_named_places)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
-ENGINE_CACHE_VERSION = "8"   # 8: the read and the run got stricter (a Decimal keeps its written scale, a number too large is refused, a date is read only with its written format): a table stored before may hold what is refused now (items 409, 417, 418); 7: the `from:` form: a key per named T2 and per named T3, each from its own steps and the key of the place it reads, no tier 2 or tier 3 in the definition of a table (D-1473, D-1472); 6: a key per stored table, a series of labelled parts (ADR-101); 5: the engine of a tier is an argument of the key of that tier, the plot engine is in no table key (D-0240); 4: recipe format 1 (the published columns are a polars_select step, no final_contract; new actions and ingestion); 3: the key order of final_contract (issue #86); 2: deterministic row order (ADR-090)
+ENGINE_CACHE_VERSION = "9"   # 9: an empty cell is "no value" only when the recipe names "" (D-1855): a table stored before may hold no value where it is an empty text now; 8: the read and the run got stricter (a Decimal keeps its written scale, a number too large is refused, a date is read only with its written format): a table stored before may hold what is refused now (items 409, 417, 418); 7: the `from:` form: a key per named T2 and per named T3, each from its own steps and the key of the place it reads, no tier 2 or tier 3 in the definition of a table (D-1473, D-1472); 6: a key per stored table, a series of labelled parts (ADR-101); 5: the engine of a tier is an argument of the key of that tier, the plot engine is in no table key (D-0240); 4: recipe format 1 (the published columns are a polars_select step, no final_contract; new actions and ingestion); 3: the key order of final_contract (issue #86); 2: deterministic row order (ADR-090)
 
 # Length of one part of a key, in hex characters (128 bits, ADR-101 point 2).
 KEY_PART_LENGTH = 32
@@ -101,8 +101,9 @@ CACHE_VERSION_META = "sparmvet_cache_version"
 
 # The one sentence for the user when stored tables of another cache version were removed at the start of the app.
 # PROVISIONAL: the wording is the review session's proposal (ledger D-0240), NOT approved by Eve.
-STORED_TABLES_REBUILT_NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it names what it stored. "
-                                "Your results do not change.")
+STORED_TABLES_REBUILT_NOTICE = ("The tables of your recipes are rebuilt once because the app changed. An empty cell now means \"no value\" only where the "
+                                "recipe says so: with a recipe, or the copy an old session holds, that does not say it, a result can differ from before. "
+                                "A warning then names the columns.")
 
 
 def hash_text(text: str) -> str:

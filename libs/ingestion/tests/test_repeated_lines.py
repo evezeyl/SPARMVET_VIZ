@@ -9,7 +9,7 @@ from ingestion.ingestor import check_row_widths, ingest_file
 from ingestion.repeated_lines import NUMBERS_NAMED, RepeatFinder, RepeatedLines, of_parquet
 from utils.errors import IngestionError
 
-SCHEMA = {"null_values": ["NA"], "strip": True, "input_fields": {"sample_id": {"type": "String"}, "score": {"type": "Int64"}}}
+SCHEMA = {"null_values": ["", "NA"], "strip": True, "input_fields": {"sample_id": {"type": "String"}, "score": {"type": "Int64"}}}
 
 
 def found(tmp_path, text, schema=None, name="S.tsv"):

@@ -32,8 +32,9 @@ from transformer.anchor import remove_tables_of_other_version, write_anchor
 from utils.errors import IngestionError
 from utils.hashing import get_parquet_metadata_hash
 
-NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it names what it stored. "
-          "Your results do not change.")
+NOTICE = ("The tables of your recipes are rebuilt once because the app changed. An empty cell now means \"no value\" only where the "
+          "recipe says so: with a recipe, or the copy an old session holds, that does not say it, a result can differ from before. "
+          "A warning then names the columns.")
 
 
 @pytest.fixture(autouse=True)

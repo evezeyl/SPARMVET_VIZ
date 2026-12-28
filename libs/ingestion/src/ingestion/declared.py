@@ -4,7 +4,7 @@
 The file is read as text (nothing is inferred). For every declared field the recipe states, in the schema and optionally
 per field: `strip` (strip whitespace of the text first) and `null_values` (the texts that mean "missing"); then the
 declared Polars dtype is applied. Nothing is hidden: no list of words, no guessed type (`2022.0` read as an
-integer fails and names the value). An empty cell is a null, as in Polars itself.
+integer fails and names the value). An empty cell is an empty text and is "no value" only when `""` is in the list of its column (D-1855).
 
 Why a module of its own: the order is part of the meaning (strip, then the words, then the type) and the checker
 (`utils.recipe_check`) and the engine must read the same keys.
@@ -22,9 +22,9 @@ from utils.polars_types import FORMAT_EXAMPLES, decimal_problem, dtype_with_para
 from utils.recipe_check import old_type_word_fix
 
 # @deps
-# provides: function:apply_declared
+# provides: function:apply_declared, function:unsaid_empty_cells
 # consumes: libs/utils/src/utils/polars_types.py, libs/utils/src/utils/recipe_check.py
-# consumed_by: libs/ingestion/src/ingestion/ingestor.py
+# consumed_by: libs/ingestion/src/ingestion/ingestor.py, app/shared/build.py
 # doc: .claude/design/recipe_format_spec.md (7.3, 7.4; DEC27, DEC28)
 # @end_deps
 
@@ -40,7 +40,7 @@ def schema_keys(dataset_name: str, schema: Dict[str, Any]) -> None:
     nulls, strip = schema.get("null_values"), schema.get("strip")
     if not (isinstance(nulls, list) and all(isinstance(w, str) for w in nulls)):
         raise _fail(f"Data schema '{dataset_name}': null_values is missing or is not a list of texts",
-                    "Write null_values on the schema: the texts that mean missing, or [] for none. NA is Namibia: list it only if it means missing here.")
+                    "Write null_values on the schema: the texts that mean missing (\"\" is an empty cell), or [] for none. NA is Namibia: list it only if it means missing here.")
     if not isinstance(strip, bool):
         raise _fail(f"Data schema '{dataset_name}': strip is missing or is not true or false",
                     "Write strip: true or false on the schema (whether whitespace around a text is removed before the null words are applied).")
@@ -206,6 +206,33 @@ def _what_is_held(shown: List[str], count: int) -> str:
     return f"the value {shown}" if count == 1 else f"the values {shown}"
 
 
+def _held(values: List[str]) -> str:
+    """The offending values of a column as a message names them; an empty cell is called so, not shown as ''."""
+    written = [v for v in values if v != ""]
+    if len(written) == len(values):
+        return _what_is_held(", ".join(repr(v) for v in written), len(written))
+    if not written:
+        return "an empty cell"
+    return f"{_what_is_held(', '.join(repr(v) for v in written), len(written))} and an empty cell"
+
+
+EMPTY_CELL_TIP = ('Suggestion: if an empty cell means no value here, add "" to `null_values` of the table, or of the column when it has its own list; '
+                  'or fill the cell in the data.')
+
+
+def unsaid_empty_cells(lf: pl.LazyFrame, schema: Dict[str, Any], fields: Dict[str, Any]) -> Dict[str, int]:
+    """{column: number of empty cells} of a table as read, for the columns whose list of missing-value texts does not name the empty text: these cells stayed
+    empty texts. Only a text column can hold one (a number or a date column with such a cell is refused at the read). Only columns that have one are named."""
+    present = lf.collect_schema()
+    asked = [slug for slug, field in fields.items()
+             if slug in present and "" not in (field or {}).get("null_values", schema.get("null_values") or [])
+             and present[slug].base_type() in (pl.String, pl.Categorical, pl.Enum)]
+    if not asked:
+        return {}
+    counts = lf.select([(pl.col(slug).cast(pl.String) == "").sum().alias(slug) for slug in asked]).collect()
+    return {slug: counts[slug][0] for slug in asked if counts[slug][0]}
+
+
 def _type_hint(slug: str, type_name: str) -> str:
     """What to try when a column's values do not fit its type: the suggestion that makes sense for that type."""
     base = f"Suggestion: correct the data, or declare the type that column '{slug}' really has"
@@ -225,7 +252,8 @@ def _type_hint(slug: str, type_name: str) -> str:
 def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], fields: Dict[str, Any]) -> pl.LazyFrame:
     """Strip, apply the null words, then parse each declared column with its declared dtype (all text on entry)."""
     schema_keys(dataset_name, schema)
-    present = lf.collect_schema().names()
+    columns = lf.collect_schema()
+    present = columns.names()
     cleaned: List[pl.Expr] = []
     parsed: List[pl.Expr] = []
     checks: Dict[str, pl.Expr] = {}
@@ -240,6 +268,9 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
             continue
         words = field.get("null_values", schema["null_values"])
         strip = field.get("strip", schema["strip"])
+        # WHY: a column that already has a type (a Parquet file) holds no empty text: an empty cell is null there, and looking for "" in numbers is an error
+        if columns[slug].base_type() not in (pl.String, pl.Categorical):
+            words = [w for w in words if w != ""]
         text = pl.col(slug).str.strip_chars() if strip else pl.col(slug)
         if words:
             text = pl.when(text.is_in(words)).then(None).otherwise(text)
@@ -273,18 +304,19 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
         values = bad[slug][0].to_list()
         if not values:
             continue
-        shown = ", ".join(repr(v) for v in values)
         if fields[slug]["type"] == "Enum":
             levels = ", ".join(str(c) for c in fields[slug]["categories"])
             plural = len(values) != 1
-            problems.append(f"The column '{slug}' is declared as Enum with the values {levels}. The data holds {_what_is_held(shown, len(values))}, "
+            problems.append(f"The column '{slug}' is declared as Enum with the values {levels}. The data holds {_held(values)}, "
                             f"which {'are' if plural else 'is'} not in that list.")
             tips.append(f"Suggestion: add the value to `categories` of '{slug}' in the recipe if it is a real level. "
                         "Suggestion: correct the data if it is a typing error (the values are compared exactly, upper and lower case differ).")
         else:
-            problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The data holds {_what_is_held(shown, len(values))}, "
+            problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}. The data holds {_held(values)}, "
                             "which cannot be read as that type.")
             tips.append(_type_hint(slug, fields[slug]["type"]) + "Suggestion: list the word in null_values if it means missing.")
+        if "" in values:
+            tips.append(EMPTY_CELL_TIP)
     _add_short_years(lf, fields, short_years, problems, tips)
     _add_rounded(lf, fields, decimals, problems, tips)
     _add_too_large(lf, fields, too_large, problems, tips)

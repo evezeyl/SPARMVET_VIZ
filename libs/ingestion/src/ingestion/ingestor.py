@@ -105,6 +105,11 @@ def read_as_declared(lf: pl.LazyFrame, dataset_name: str, dataset_schema: Dict[s
         raise _unreadable(file_name, exc, dataset_name) from exc
 
 
+# How a data file is opened as text. WHY `missing_utf8_is_empty_string`: an empty cell stays an empty text, as a quoted "" does, so that only the recipe says
+# whether it means "no value" (`""` in `null_values`, D-1855); without it the reader would decide that on its own.
+TEXT_READ = {"separator": "\t", "infer_schema": False, "missing_utf8_is_empty_string": True}
+
+
 def parquet_lines(path: Path) -> Optional[int]:
     """The number of lines a Parquet file says it holds, from its own footer: no column is read. None when the footer cannot be read; the read of the file says why."""
     try:
@@ -201,13 +206,15 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
         if kind == "parquet":
             lf = pl.scan_parquet(path)
         else:
-            lf = pl.scan_csv(path, separator="\t", infer_schema=False)
+            lf = pl.scan_csv(path, **TEXT_READ)
         lf.collect_schema()
     except Exception as exc:  # noqa: BLE001
         raise _unreadable(shown, exc) from exc
     try:
         lf = read_as_declared(lf, dataset_name, dataset_schema, shown)
     except IngestionError as err:
+        if err.__cause__ is None:
+            _short_row_first(None if kind == "parquet" else path, dataset_name, shown)
         # a rule of the recipe (headers, types) has no cause and is kept as it is; a failure of the reading has the reader's error as cause
         if err.__cause__ is not None:
             raise _unreadable(shown, err.__cause__) from err.__cause__
@@ -216,6 +223,13 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
     if kind == "parquet" and repeats_to is not None:
         repeats_to.extend(filter(None, [of_parquet(path)]))
     return lf
+
+
+def _short_row_first(path: Optional[Path], dataset_name: str, file_name: str) -> None:
+    """Called when a declared type cannot read a file (`path`: a tab-separated file, None for another kind). A line with too few fields is read as empty cells
+    (D-1855), so the type refusal would name a cell the person never wrote: the short line is the fault and is told, with its number."""
+    if path is not None:
+        check_row_widths(path, dataset_name, file_name)
 
 
 def _numbered_rows(path: Path):
@@ -346,8 +360,13 @@ def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.
         lf = pl.scan_parquet(path)
     else:
         check_text_encoding(path, dataset_name, path.name)
-        lf = pl.scan_csv(path, separator="\t", infer_schema=False)
-    return read_as_declared(lf, dataset_name, dataset_schema, path.name)
+        lf = pl.scan_csv(path, **TEXT_READ)
+    try:
+        return read_as_declared(lf, dataset_name, dataset_schema, path.name)
+    except IngestionError as err:
+        if err.__cause__ is None:      # a type refusal; with a cause the reader itself failed, and its own words are told
+            _short_row_first(None if file_kind(path) == "parquet" else path, dataset_name, path.name)
+        raise
 
 
 if __name__ == "__main__":
