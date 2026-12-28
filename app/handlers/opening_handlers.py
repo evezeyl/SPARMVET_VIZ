@@ -29,7 +29,8 @@ from shiny import reactive, render, ui
 from app.modules.reader_fault import TOLD_BY_THE_TABLE
 from app.modules.recipe_start import recipe_choice
 from utils.table_keys import load_data_analysis_recipe
-from app.shared.build import draw_plot_proof, inputs_changed_during_build_notice
+from app.shared.build import draw_plot_proof, inputs_changed_during_build_notice, schemas_of
+from utils.errors import IngestionError
 from app.modules.id_check_run import id_log_folder, run_id_checks, write_id_log
 from app.shared.opening_build import build_plan, opening_signature, progress_text, run_opening
 
@@ -102,6 +103,23 @@ def opening_waits(state: dict, available, recipe_id, signature) -> bool:
     """True while the theater must wait for the opening of the open recipe: the recipe is one HOME can open and its opening has not finished for this
     signature. The ONE definition, read by the theater (`dynamic_tabs`) and by the effect, so they cannot disagree."""
     return bool(recipe_id) and recipe_id in available and (state or {}).get("signature") != signature
+
+
+def empty_cell_lines(orchestrator, recipe_id: str, raw: dict, reader_fault) -> list:
+    """The warnings of D-1855 for the Alerts, one per table: empty cells that stayed empty texts. A table that cannot be read says nothing here (the opening
+    told it); any other fault is told once (`reader_fault`)."""
+    lines = []
+    for table, schema in schemas_of(raw).items():
+        try:
+            said = orchestrator.empty_cells_of(table, schema, recipe_id)
+        except IngestionError:
+            continue
+        except Exception as exc:  # noqa: BLE001 - said once, never dropped
+            reader_fault(exc, "empty_cells", "empty cells could not be looked for", TOLD_BY_THE_TABLE)
+            continue
+        if said:
+            lines.append(said)
+    return lines
 
 
 def define_server(input, output, session, *, bootloader, orchestrator, viz_factory, safe_input, view_keys, recipe_gate_version, opening_state,
@@ -182,6 +200,8 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
             # PROVISIONAL: the texts and the durations (in seconds: 25 a warning, 12 a change of the inputs, 30 a refusal or a stop) of these toasts are the builder's;
             # no ledger line states them (D-0336 asks for a warning in plain words, D-0327 for a plain reason).
             for text in result.warnings:
+                notify(text, type="warning", duration=25)
+            for text in empty_cell_lines(orchestrator, recipe_id, loaded.raw, reader_fault):
                 notify(text, type="warning", duration=25)
             for text in dict.fromkeys(result.inputs_changed):
                 notify("⚠️ " + inputs_changed_during_build_notice(text), type="warning", duration=12)
