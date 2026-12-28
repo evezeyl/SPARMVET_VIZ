@@ -1015,3 +1015,21 @@ Done tasks checked against code and records on 2026-12-24; item text unchanged, 
   - **Closed 2026-12-27:** in dev with merge 16 (631164578): the log is named from the app's own folder on (63e2bbf3e).
 - [x] **EXPORT-NAMES-NO-PILLOW-VERSION** `[haiku/low]`: an export does not name the version of pillow.
   - **Closed 2026-12-27:** in dev with merge 16 (631164578): 99975fe4e.
+
+## Closed 2026-12-28 (merge 17)
+
+- [x] **EXAMPLE-NAMES-IN-TWO-TESTS** `[haiku/low]`: two public tests hold example names that could be taken for real (`libs/test_lab/tests/test_anonymiser.py`; home folders in path tests): use obviously invented names (701).
+  - 2026-12-27 (merge 16): open: short first names still stand as home folders in tests, and the other test was not judged.
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): 940e51f14, 7c1c98e01: invented names (`libs/test_lab/tests/test_anonymiser.py:28`, `libs/utils/tests/test_path_expansion.py:6`).
+- [x] **FIGURE-COLOUR-LEGEND-544** `[sonnet/medium]` (544, D-1959): the colours that a caption explains in words get a legend inside the picture (cgMLST bar colours, `scale_fill_identity` without a legend); she sees the figures afterwards.
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): b559a1632, 347512355: the colours are named in legends (`app/tests/test_shipped_figure_texts.py:287`). Eve has still to look at the figures.
+- [x] **TEST-CLICK-TESTLAB-WHILE-HOME-OPENS** `[sonnet/low]`: no test clicks TEST_LAB while HOME opens.
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): 15cec64d2: the test is built and the app behaves (`app/tests/test_testlab_click_while_home_opens_browser.py:25`).
+- [x] **TEST-LAB-EXAMPLE-WORDS** `[haiku/low]`: look at the example words in `mismatches.py` of test_lab and in its test.
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): 7c1c98e01: invented example words (`libs/test_lab/src/test_lab/mismatches.py:9`, `libs/test_lab/tests/test_mismatches.py:51`).
+- [x] **KEY-SUGGESTION-EMPTY-CELL** `[sonnet/low]`: `utils.field_suggest` offers a column with one empty cell as a key.
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): c99fd413c, 326ff6386: a column with an empty cell, or a cell of only spaces where the table strips, is not offered as a key (`libs/utils/tests/test_field_suggest_boundaries.py:164`; words PROVISIONAL).
+- [x] **HOME-STALE-PLACE-AFTER-RECIPE-CHANGE** (had no line in the task list): after a change of recipe HOME read the table choice and the plot of the recipe left behind, with false error lines in the report.
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): f79cfafad, c9b975f04 (`app/tests/test_view_after_recipe_change_browser.py:31`, `app/tests/test_audit_steps_of_another_recipe.py:144`).
+- [x] **RESTORE-CLICK-LOST** (had no line in the task list): a click on a button drawn again did nothing (Restore, delete, bin).
+  - **Closed 2026-12-28:** in dev with merge 17 (768c3508b): d88e94841, 86a3954d3 (`app/src/www/button_count.js`, `app/tests/test_session_card_click_browser.py:65`). The stall after a bundle import stays open (RESTORE-CLICK-STALL).
