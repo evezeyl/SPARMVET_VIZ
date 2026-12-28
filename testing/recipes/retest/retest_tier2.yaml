@@ -19,7 +19,7 @@ data_schemas:
     ui_label: "Samples"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Samples_not_in_original_data

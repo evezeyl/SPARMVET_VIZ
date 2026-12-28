@@ -50,7 +50,7 @@ data_schemas:
     description: "One row per gene hit."
     source:
       type: local_tsv       # no path: the file is listed in <recipe id>.data.yaml
-    null_values: []
+    null_values: [""]
     strip: true
 
     # Block 1: the input

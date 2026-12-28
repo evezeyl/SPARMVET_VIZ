@@ -744,7 +744,7 @@ class Bootloader:
         try:
             check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
                                                     session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders,
-                                                    uploads=Uploads.of_setup(self.is_enabled))
+                                                    uploads=Uploads.of_setup(self.is_enabled), session_copy=recipe_path is not None)
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))

@@ -16,7 +16,7 @@ data_schemas:
     description: >-
       The data of this example: 35 rows and 3 columns (year, species, mean_resistance).
     source: {type: local_tsv}
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       year: {type: Int64}

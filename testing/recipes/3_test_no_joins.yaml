@@ -24,7 +24,7 @@ data_schemas:
     description: "Multilocus Typing (Strain Classification)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: MLST_not_in_original_data

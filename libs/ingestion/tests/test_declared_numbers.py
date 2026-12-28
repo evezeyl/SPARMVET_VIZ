@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from test_declared_types_and_missing_values import EXPLICIT, ingest
+from test_declared_types_and_missing_values import EMPTY_IS_MISSING, ingest
 from utils.errors import IngestionError
 
 ID = {"id": {"type": "String"}}
@@ -14,7 +14,7 @@ ID = {"id": {"type": "String"}}
 
 def read(tmp_path, field, *values):
     text = "id\tv\n" + "".join(f"s{i}\t{v}\n" for i, v in enumerate(values))
-    return ingest(tmp_path, text, {**ID, "v": field}, **EXPLICIT)
+    return ingest(tmp_path, text, {**ID, "v": field}, **EMPTY_IS_MISSING)
 
 
 def test_a_decimal_column_without_scale_is_refused(tmp_path):

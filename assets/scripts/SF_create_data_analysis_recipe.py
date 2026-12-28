@@ -6,8 +6,8 @@ Writes recipe format 1 (D-0250: a table has `ui_label`, `source`, `null_values`,
   --mode full        a recipe `<output>` (its id is the file name without `.yaml`) with one table named like the file, and no plot yet
                      (a draft: it passes the recipe checker in profile `build`; write the steps and the plots, then it is complete);
   --mode input_only  only the `input_fields` mapping, as an included fields file holds it (no wrapper key).
-The type of a column is the Polars type of the first 10 rows (a sample: review it). No text is declared as "missing"
-(`null_values: []`) and no whitespace is stripped (`strip: false`): the author states what means missing in the file.
+The type of a column is the Polars type of the first 10 rows (a sample: review it). Only an empty cell is declared as "missing"
+(`null_values: [""]`) and no whitespace is stripped (`strip: false`): the author states what means missing in the file.
 
 Example (from the project root):
   ./.venv/bin/python assets/scripts/SF_create_data_analysis_recipe.py \\
@@ -59,7 +59,7 @@ def generate_data_analysis_recipe(data_path: str, output_path: str, mode: str = 
     if mode == "input_only":
         out_p.write_text(recipe_text(fields), encoding="utf-8")
     else:
-        table = minimal_schema(fields, label=out_p.stem.replace('_', ' ').capitalize(), null_values=[], strip=False)
+        table = minimal_schema(fields, label=out_p.stem.replace('_', ' ').capitalize(), strip=False)
         # W5 (D-0967, D-1022): the recipe names no data file; its example-data file (`<stem>.data.yaml`) names the file it was scaffolded from
         write_recipe(out_p, minimal_recipe(out_p.stem, label=out_p.stem.replace('_', ' ').capitalize(),
                                            schemas={out_p.stem: table}, plots={}), data={out_p.stem: os.path.relpath(data_path, out_p.resolve().parent)})

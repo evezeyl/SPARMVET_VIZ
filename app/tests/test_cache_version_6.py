@@ -32,8 +32,8 @@ from transformer.anchor import remove_tables_of_other_version, write_anchor
 from utils.errors import IngestionError
 from utils.hashing import get_parquet_metadata_hash
 
-NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it names what it stored. "
-          "Your results do not change.")
+NOTICE = ("The tables of your recipes are rebuilt once because the app changed how it reads empty cells. "
+          "A result can differ from before, and a file that was read before can be refused.")
 
 
 @pytest.fixture(autouse=True)
@@ -272,6 +272,11 @@ def test_the_session_of_the_app_runs_that_handler_when_it_starts():
     import inspect
     from app.handlers import recipe_gate_handlers
     assert "tell_tables_rebuilt(bootloader" in inspect.getsource(recipe_gate_handlers.define_server)
+
+
+def test_the_sentence_was_written_for_the_current_cache_version():
+    """The sentence says what one version changed: a new version must not repeat it."""
+    assert table_keys.STORED_TABLES_REBUILT_NOTICE_VERSION == table_keys.ENGINE_CACHE_VERSION
 
 
 # --- the recipe hash is not changed by the version ----------------------------------------------------------------------------

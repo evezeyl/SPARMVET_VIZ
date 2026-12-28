@@ -16,7 +16,7 @@ data_schemas:
     description: >-
       The data of this example: 15 rows and 3 columns (drug_class, year, breakpoint_change).
     source: {type: local_tsv}
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       drug_class: {type: String}

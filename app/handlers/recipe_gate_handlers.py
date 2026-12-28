@@ -202,12 +202,15 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
     return bool(text)
 
 
-def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, orchestrator=None):
+def define_server(input, output, session, *, bootloader, safe_input, recipe_gate_version, notification_log=None, shown_recipe=None, orchestrator=None,
+                  recipe_run_version=None, data_refresh_trigger=None):
     """Registers the check of the gate (on a choice, never periodic), the selector follower and the notes output. `recipe_gate_version` is a reactive.Value
     created by server.py (shared state read by `active_cfg`); `notification_log` is the Alerts log. `shown_recipe` is the
     `reactive.Value` that holds the recipe HOME shows in this session (server.py): the selector writes it here, and the opening
     of a recipe writes it too (`opening_handlers`), because on the first screen the selector value has not reached the server
-    when the opening refuses the recipe, and the notice still has to name the recipe that was left."""
+    when the opening refuses the recipe, and the notice still has to name the recipe that was left. `recipe_run_version` and
+    `data_refresh_trigger` are server.py's values raised when the view runs another copy or reads other files (the answer to the example-data
+    question, an upload, a Restore): the notes are drawn again, because the warnings of the data are those of what the view reads now."""
     _notify = make_notifier(notification_log)
 
     @reactive.Effect
@@ -288,8 +291,11 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
     @output
     @render.ui
     def recipe_gate_notes_ui():
-        """Reads only the gate version, the recipe shown and the switched notice (never the selector it sits under: R4)."""
+        """Reads the gate version, the recipe shown, the switched notice and what changes the data the view reads (never the selector it sits under: R4)."""
         recipe_gate_version.get()
+        for moved in (recipe_run_version, data_refresh_trigger):
+            if moved is not None:
+                moved.get()
         shown = _remembered.get()
         warnings = {}
         if shown and shown in _listed():

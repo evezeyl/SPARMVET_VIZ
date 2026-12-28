@@ -342,7 +342,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     # the check of the file as the data of the table and of every table that reads the same file is the one HOME and TEST_LAB share (`app/shared/file_check.py`); the rules
     # that depend on this session are handed in at the places of the order where they always ran
     result = check_file(c.tmp_path, c.name, {c.ds_id: schema, **{other: schemas[other] for other in shared}}, test_lab_offered=test_lab_offered,
-                        before_read=before_read, after_read=after_read)
+                        before_read=before_read, after_read=after_read, session_copy=orchestrator.runs_a_copy)
     if not result.ok:
         return refused(_about_the_metadata(orchestrator, recipe_id, c, result.error) if c.ds_id == METADATA_ID else result.error, result.kind)
     if c.ds_id == METADATA_ID and (twice := _repeated_headers(c.tmp_path, schema)):

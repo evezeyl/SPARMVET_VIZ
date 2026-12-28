@@ -25,7 +25,7 @@ data_schemas:
       in every row of both sets). typed_alleles_pair is not used in a figure: its definition is unknown.
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       isolate1:
@@ -79,7 +79,7 @@ additional_datasets_schemas:
       isolate id. It is attached to every row of the hamming table in tier 1.
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields:
       species:

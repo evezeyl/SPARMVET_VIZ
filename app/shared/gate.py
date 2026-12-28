@@ -325,6 +325,9 @@ class TableReader(Protocol):
     def repeated_lines_of(self, table_id: str, schema: dict, recipe_id: str) -> Optional[str]:
         """The warning for a table whose file holds lines more than once, the same in every column, or None (`app.shared.build.repeated_lines_of`, D-0747)."""
 
+    def empty_cells_of(self, table_id: str, schema: dict, recipe_id: str) -> Optional[str]:
+        """The warning for empty cells the recipe does not call "no value", or None (`app.shared.build.empty_cells_of`, D-1855)."""
+
     def id_report(self, recipe_id: str, recipe: dict):
         """The three checks of the ids (`utils.id_completion.IdReport`), or None when no table takes part."""
 
@@ -414,6 +417,13 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 said = f"The table '{ds_id}' could not be checked for lines that are there more than once: {type(exc).__name__}: {exc}"
             if said:
                 warnings.append(said)
+        # D-1855: empty cells that stayed empty texts are named. A warning, never a refusal.
+        try:
+            said = reader.empty_cells_of(ds_id, spec, path.stem)
+        except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
+            said = f"The table '{ds_id}' could not be checked for empty cells: {type(exc).__name__}: {exc}"
+        if said:
+            warnings.append(said)
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
         # written in the table, apart from its named places (tier 2 and tier 3, run when a plot reads them, D-1452), must have been among them (D-0050).
         written = count_steps_written({key: value for key, value in spec.items() if key not in ("tier2", "tier3")})

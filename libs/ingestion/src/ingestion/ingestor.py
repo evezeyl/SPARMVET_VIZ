@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
 from ingestion.repeated_lines import RepeatFinder, of_parquet
 from utils import text_encoding
-from utils.errors import IngestionError, NotUtf8Error
+from utils.errors import IngestionError, NotUtf8Error, OldLineEndsError
 from utils.pipeline_error import PipelineError
 
 
@@ -105,6 +105,11 @@ def read_as_declared(lf: pl.LazyFrame, dataset_name: str, dataset_schema: Dict[s
         raise _unreadable(file_name, exc, dataset_name) from exc
 
 
+# How a data file is opened as text. WHY `missing_utf8_is_empty_string`: an empty cell stays an empty text, as a quoted "" does, so that only the recipe says
+# whether it means "no value" (`""` in `null_values`, D-1855); without it the reader would decide that on its own.
+TEXT_READ = {"separator": "\t", "infer_schema": False, "missing_utf8_is_empty_string": True}
+
+
 def parquet_lines(path: Path) -> Optional[int]:
     """The number of lines a Parquet file says it holds, from its own footer: no column is read. None when the footer cannot be read; the read of the file says why."""
     try:
@@ -138,8 +143,23 @@ def _unreadable(shown: str, exc: BaseException, table: Optional[str] = None) -> 
                               "and that the file is saved as UTF-8 text.")
 
 
+def check_line_ends(path: Path, dataset_name: str, file_name: str) -> None:
+    """Refuse a file whose lines end with a carriage return only (the old Mac form; D-1882): the reader takes it for ONE line, so a full table looks empty (or has the
+    wrong columns). Asked by `check_text_encoding`, so every way a file is read says the same. What a file with such ends is: `utils.text_encoding.only_cr_line_ends`.
+    A file with LF or CRLF line ends, one without any line end, an empty one and a carriage return inside quotes are not refused. Raises OldLineEndsError (words PROVISIONAL)."""
+    try:
+        old = text_encoding.only_cr_line_ends(path)
+    except OSError:
+        return      # a file that cannot be opened is told by the read itself
+    if old:
+        raise OldLineEndsError(
+            f"The lines of the file '{file_name}' (table '{dataset_name}') end in an old way (a carriage return only), so the app would read it as one line.",
+            tip="Save the file with usual line ends and upload it again; the app does not convert files. In Excel, save it as \"CSV UTF-8 (Comma delimited)\", "
+                "which ends lines the usual way, then save that file as tab-separated (.tsv) as the user guide says (\"Saving a File as UTF-8 on Windows\").")
+
+
 def check_text_encoding(path: Path, dataset_name: str, file_name: str, full: bool = False, as_text: bool = False) -> None:
-    """Refuse a tab-separated file that is not UTF-8 text BEFORE the headers are checked (D-1177, D-1190; wording PROVISIONAL). The app reads UTF-8 only and never
+    """Refuse a tab-separated file that is not UTF-8 text, or whose lines end with a carriage return only (D-1882, `check_line_ends`), BEFORE the headers are checked (D-1177, D-1190; wording PROVISIONAL). The app reads UTF-8 only and never
     converts a file (D-0593 to D-0596, D-1164). What the file is comes from `utils.text_encoding.detect`, the one detector of HOME and TEST_LAB; the words are ours.
     UTF-16 and UTF-32 are named as such; any other byte that is not UTF-8 is named as most likely Windows-1252 or Latin-1 (Excel's "Text (tab delimited)"), with its
     position, its line and how that line reads in Windows-1252. `full` decodes the whole file in chunks (one pass); otherwise only the first 64 KB are looked at, which is where
@@ -151,6 +171,7 @@ def check_text_encoding(path: Path, dataset_name: str, file_name: str, full: boo
     except OSError:
         return      # a file that cannot be opened is told by the read itself
     if finding.is_utf8:
+        check_line_ends(path, dataset_name, file_name)
         return
     way = "Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files."
     of = f"The file '{file_name}' (table '{dataset_name}') is not UTF-8 text; it looks like"
@@ -185,13 +206,15 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
         if kind == "parquet":
             lf = pl.scan_parquet(path)
         else:
-            lf = pl.scan_csv(path, separator="\t", infer_schema=False)
+            lf = pl.scan_csv(path, **TEXT_READ)
         lf.collect_schema()
     except Exception as exc:  # noqa: BLE001
         raise _unreadable(shown, exc) from exc
     try:
         lf = read_as_declared(lf, dataset_name, dataset_schema, shown)
     except IngestionError as err:
+        if err.__cause__ is None:
+            _short_row_first(None if kind == "parquet" else path, dataset_name, shown)
         # a rule of the recipe (headers, types) has no cause and is kept as it is; a failure of the reading has the reader's error as cause
         if err.__cause__ is not None:
             raise _unreadable(shown, err.__cause__) from err.__cause__
@@ -200,6 +223,13 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
     if kind == "parquet" and repeats_to is not None:
         repeats_to.extend(filter(None, [of_parquet(path)]))
     return lf
+
+
+def _short_row_first(path: Optional[Path], dataset_name: str, file_name: str) -> None:
+    """Called when a declared type cannot read a file (`path`: a tab-separated file, None for another kind). A line with too few fields is read as empty cells
+    (D-1855), so the type refusal would name a cell the person never wrote: the short line is the fault and is told, with its number."""
+    if path is not None:
+        check_row_widths(path, dataset_name, file_name)
 
 
 def _numbered_rows(path: Path):
@@ -330,8 +360,13 @@ def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.
         lf = pl.scan_parquet(path)
     else:
         check_text_encoding(path, dataset_name, path.name)
-        lf = pl.scan_csv(path, separator="\t", infer_schema=False)
-    return read_as_declared(lf, dataset_name, dataset_schema, path.name)
+        lf = pl.scan_csv(path, **TEXT_READ)
+    try:
+        return read_as_declared(lf, dataset_name, dataset_schema, path.name)
+    except IngestionError as err:
+        if err.__cause__ is None:      # a type refusal; with a cause the reader itself failed, and its own words are told
+            _short_row_first(None if file_kind(path) == "parquet" else path, dataset_name, path.name)
+        raise
 
 
 if __name__ == "__main__":

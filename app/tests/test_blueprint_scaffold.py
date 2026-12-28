@@ -277,7 +277,7 @@ def test_null_values_and_strip_are_the_tables_own(tmp_path):
     f = tmp_path / "w.tsv"
     f.write_text("a\tb\n" + "".join(f" {i}\t{i}\n" for i in range(1, 6)) + "NA\t NA\n", encoding="utf-8")
     plain = load(scaffold("w1", [TableChoice(f, None)], [], tmp_path / "o1"))["data_schemas"]["w"]
-    assert plain["null_values"] == [] and plain["strip"] is False and {v["type"] for v in plain["input_fields"].values()} == {"String"}
+    assert plain["null_values"] == [""] and plain["strip"] is False and {v["type"] for v in plain["input_fields"].values()} == {"String"}
     said = load(scaffold("w2", [TableChoice(f, None, null_values=("NA",), strip=True)], [], tmp_path / "o2"))["data_schemas"]["w"]
     assert said["null_values"] == ["NA"] and said["strip"] is True and {v["type"] for v in said["input_fields"].values()} == {"Int64"}
 
