@@ -362,7 +362,8 @@ def define_trial_server(input, output, session, *,
                 except NoPlaceError:
                     judged = []             # no place can take the step: the audit says so in a plain sentence when it is added
             try:
-                gate = key_drop.DropGate(raw, recipe_plans(), action_labels={name: schema["label"] for name, schema in action_schemas().items()})
+                gate = key_drop.DropGate(raw, recipe_plans(), action_labels={name: schema["label"] for name, schema in action_schemas().items()},
+                                        session_copy=True)      # HOME only: it runs the session's own copy of the recipe
             except PlanComposerBug:
                 return                                                  # the plain notice was shown by `recipe_plans` (an error of the app): nothing is tried
             for place in judged:

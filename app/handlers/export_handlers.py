@@ -1502,7 +1502,7 @@ def define_export_server(input, output, session, *,
                         + "). See EXPORT_NOT_CREATED.txt in the zip.", type="error", duration=None)
             _blocked = io.BytesIO()
             with zipfile.ZipFile(_blocked, mode="w") as _bz:
-                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named))
+                _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing, _named, session_copy=orchestrator.runs_a_copy))
             yield _blocked.getvalue()
             return
 

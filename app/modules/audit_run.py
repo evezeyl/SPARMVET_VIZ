@@ -82,9 +82,9 @@ class AuditRunError(Exception):
 class RecipeFault(AuditRunError):
     """The recipe (or its data) cannot be built at `fault_place` even with no audit step; `blocks` are the audit steps written there or below it, which cannot be judged because of it."""
 
-    def __init__(self, fault_place: str, blocks: List[str], why: str, shown: Optional[str] = None) -> None:
+    def __init__(self, fault_place: str, blocks: List[str], why: str, shown: Optional[str] = None, session_copy: bool = False) -> None:
         """`shown`: the place as HOME names it (D-1766), for the sentence; `fault_place` stays the node id."""
-        super().__init__(recipe_fault_words(shown or fault_place, blocks, why))
+        super().__init__(recipe_fault_words(shown or fault_place, blocks, why, session_copy=session_copy))
         self.fault_place = fault_place
         self.blocks = list(blocks)
         self.why = why
@@ -372,7 +372,7 @@ class _Run:
         place = self.faulty_place(nodes)
         if place is None:
             return None
-        return RecipeFault(place, steps_judged_through(self.audit_raw, self.graph, place), short_engine_text(without_counts(error), limit=900), self.shown(place))
+        return RecipeFault(place, steps_judged_through(self.audit_raw, self.graph, place), short_engine_text(without_counts(error), limit=900), self.shown(place), self.orch.runs_a_copy)
 
     def recipe_fault_unneeded(self, error: BaseException, node: str) -> bool:
         """True when the failure `error` at `node` is the recipe's own fault and no audit step is written at the faulty place or below it: no step could be judged on it, so it must not stop the run

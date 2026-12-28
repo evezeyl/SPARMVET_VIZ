@@ -62,6 +62,7 @@ from ingestion.repeated_lines import RepeatedLines, of_parquet
 from transformer.anchor import write_anchor
 from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
+from utils.recipe_fault import SESSION_COPY_ADVICE
 from utils.place_names import place_name
 from utils.build_failure import (computed_failure, first_failing_step, step_failure_error, table_failure_error, whole_column_failure, without_counts,
                                  with_tip, without_step_words)
@@ -88,9 +89,14 @@ class SourceFile:
     session_copy: bool = False      # the recipe that reads this file is a session's own copy, which the user cannot change: the advice says what to do instead
 
 
-# PROVISIONAL words. Said with every advice to change `null_values` when the recipe read is a session's own copy.
-SESSION_COPY_ADVICE = ("This session runs its own copy of the recipe, which you cannot change: make the change in the recipe file, then start a new session. "
-                       "The audit steps stay in the old session.")
+def _advice(tip: str, locate: Callable, table_id: str, schema: dict) -> str:
+    """An advice to change the recipe, with what to do when the table of `table_id` is read from a session's own copy of the recipe (`SESSION_COPY_ADVICE`). A table whose file
+    cannot be found says nothing of it: the explanation of a failure never fails."""
+    try:
+        session_copy = locate(table_id, schema).session_copy
+    except Exception:      # noqa: BLE001 - the advice is added to the explanation of another failure, which is what the user must read
+        session_copy = False
+    return f"{tip} {SESSION_COPY_ADVICE}" if session_copy else tip
 
 
 def tip_of(error: IngestionError, session_copy: bool) -> str:
@@ -241,7 +247,7 @@ def table_ids_as_read(recipe: dict, parts: list[Participant], locate: Locate, me
         except Exception as exc:
             refusal = IngestionError(
                 f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
-                tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.")
+                tip=getattr(exc, "tip", None) or _advice(f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.", locate, p.table, schemas[p.table]))
             refusal.cause_table = p.table      # the table that could not be read: a table that only fails because of it is told under it (opening_build.run_opening)
             raise refusal from exc
     return read
@@ -628,6 +634,7 @@ def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, tabl
     first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
     where = _place_shown(recipe, table_id)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, table_id)} of the data analysis recipe '{recipe_id}'."
+    tip = _advice(tip, locate, table_id, schema)
     try:
         source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo)
     except Exception:
@@ -645,6 +652,7 @@ def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_
             return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo)
     where = _place_shown(recipe, join_id)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(recipe, join_id)} of the data analysis recipe '{recipe_id}'."
+    tip = _advice(tip, locate, parts.ingredient_ids[0], all_schemas[parts.ingredient_ids[0]])
     steps = parts.steps
     def prefix(k: int) -> pl.LazyFrame:
         return parts.new_assembler().assemble(copy.deepcopy(steps[:k])) if k else ingredients[parts.ingredient_ids[0]]

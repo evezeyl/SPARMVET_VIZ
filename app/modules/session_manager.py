@@ -168,7 +168,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
     judged = isinstance(recipe_raw, dict) and bool(recipe_raw)      # an empty recipe is no recipe (the stand-in of a recipe not usable yet, e.g. at the start of a Restore): nothing is judged
     # a step may be written at a place the audit made for one plot, which the recipe on disk does not have: the steps are judged, and their places named, on the recipe WITH those places
     with_places = with_places_for_plots(recipe_raw, [n["for_plot"] for n in steps or [] if isinstance(n, dict) and n.get("for_plot")]) if judged else recipe_raw
-    gate = key_drop.DropGate(with_places, plans) if judged else None
+    gate = key_drop.DropGate(with_places, plans, session_copy=True) if judged else None      # a Restore: HOME runs the session's own copy of the recipe
     kept: list[dict] = []
     refused: list[dict] = []
     for node in steps or []:

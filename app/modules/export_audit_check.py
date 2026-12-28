@@ -105,7 +105,7 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
     return failures
 
 
-def blocked_audit_notice(failures: List[StepFailure], name_of: Callable[[str], str] = str) -> str:
+def blocked_audit_notice(failures: List[StepFailure], name_of: Callable[[str], str] = str, session_copy: bool = False) -> str:
     """Text of `EXPORT_NOT_CREATED.txt` when an audit step cannot run or cannot be judged: for each audit step the step in words, its reason, its place, the plots it concerns and the
     engine's words; for a fault of the recipe the place, the audit steps that cannot be judged because of it and where to correct it; then what to do (PROVISIONAL words)."""
     steps = [f for f in failures if not f.recipe_fault]
@@ -130,7 +130,7 @@ def blocked_audit_notice(failures: List[StepFailure], name_of: Callable[[str], s
                   "so the table it was judged on is the table as it was before the earlier step. The steps are listed in the order they were found.", ""]
     if faults:
         for item in faults:
-            lines.append(item.words_told or recipe_fault_words(name_of(item.place) if item.place else "a place", item.blocks, item.message))
+            lines.append(item.words_told or recipe_fault_words(name_of(item.place) if item.place else "a place", item.blocks, item.message, session_copy=session_copy))
             lines.append("")
     lines += ["What it means: the table, the plot and the recipe that the export writes would not agree, or the recipe would stop.",
               "In a scientific export that must never happen silently, so nothing was exported.", ""]
