@@ -147,7 +147,7 @@ def _table_id(file: Path, given: Optional[str]) -> str:
     return table_id
 
 
-def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: bool = False, test_lab_offered: bool = False) -> Tuple[int, List[ColumnSuggestion]]:
+def _read(file: Path, table_id: str, null_values: Sequence[str] = ("",), strip: bool = False, test_lab_offered: bool = False) -> Tuple[int, List[ColumnSuggestion]]:
     wrong_name = name_refusal(file.name, test_lab_offered=test_lab_offered)       # by the NAME, as HOME does: only `.tsv`; the content is not guessed
     if wrong_name:
         raise ScaffoldRefused(wrong_name)

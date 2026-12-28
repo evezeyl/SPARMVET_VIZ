@@ -260,3 +260,20 @@ def test_dates_that_have_one_meaning_are_proposed_with_their_format(values):
 def test_the_proposed_field_of_a_date_holds_the_format_and_other_fields_none():
     fields, _ = fs.infer_fields(pl.DataFrame({"d": ["2024-01-31"], "n": ["1"]}))
     assert fields["d"]["format"] == "%Y-%m-%d" and "format" not in fields["n"]
+
+
+@pytest.mark.parametrize("values,proposed", [(["1", None, "2"], "Int64"), (["1.5", "", "2.0"], "Float64"), (["true", None], "Boolean"), (["2026-01-31", ""], "Date")])
+def test_a_column_with_empty_cells_is_proposed_as_text_unless_the_list_names_the_empty_text(values, proposed):
+    df = pl.DataFrame({"c": values}, schema={"c": pl.String})
+    (with_it,) = fs.suggest_columns(df, null_values=["NA", ""])
+    assert with_it.type == proposed
+    (without,) = fs.suggest_columns(df, null_values=["NA"])
+    assert without.type == "String" and "1 cell is empty" in without.reason and proposed in without.reason and without.format == ""
+
+
+def test_a_cell_of_spaces_is_an_empty_cell_only_when_the_table_strips():
+    df = pl.DataFrame({"c": ["1", "   "]})
+    (stripped,) = fs.suggest_columns(df, strip=True)
+    assert stripped.type == "String" and "1 cell is empty" in stripped.reason
+    (kept,) = fs.suggest_columns(df, strip=False)
+    assert kept.type == "String" and "empty" not in kept.reason
