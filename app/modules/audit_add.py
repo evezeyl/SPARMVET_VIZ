@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 
 from app.modules.button_words import ADD_LABEL
 
+ACTS_ON_RESULT = "This step acts on the result of the recipe: the recipe and its criteria stay as written."   # D-1995; PROVISIONAL words
 REASON_LABEL = "Reason for this step (required, one for all places)"   # PROVISIONAL
 REASON_PLACEHOLDER = "Why is this step needed?"          # PROVISIONAL
 REASON_NEEDED_LINE = "Write a reason to add this step. A step is never added without one."                                                                                 # PROVISIONAL

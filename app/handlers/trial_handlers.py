@@ -65,7 +65,7 @@ from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
 
 from app.modules.frame_widths import HOME as HOME_SPACE
-from app.modules.audit_add import (ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, stamp_added,
+from app.modules.audit_add import (ACTS_ON_RESULT, ADD_HELP, ADD_LABEL, INITIALS_LABEL, NOTE_LABEL, NOTE_PLACEHOLDER, REASON_LABEL, REASON_PLACEHOLDER, added_notice, can_add, jump_notice, counter_line, decision_ids, leave_question, pending_places, stamp_added,
                                    written_places)
 from app.modules import step_reach
 from app.modules.session_choice import CHOICE_ID, NEW
@@ -931,7 +931,8 @@ def define_trial_server(input, output, session, *,
             initials = initials_text.get()
         intended = tuple(record.intended or record.places)
         title = "; ".join(record.condition) if record.condition else "audit step"
-        body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status")]
+        body = [ui.div(counter_line(title, len(written), len(intended), [place_name(p) for p in pending]), class_="spv-trial-counter", role="status"),
+                ui.div(ACTS_ON_RESULT, class_="spv-trial-note", role="note")]      # D-1995: said at the moment of adding
         body.extend(_removal_box(record))
         with reactive.isolate():
             prepared = any("prepared" in row for row in pending_filters.get())      # the tried condition was prepared from a line under a figure

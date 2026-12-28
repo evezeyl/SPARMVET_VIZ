@@ -409,3 +409,16 @@ def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_follow
     w3 = _world(monkeypatch)
     _set(w3, _record(w3))
     assert warning.split(":")[0] not in _html(w3) and DROP_COMPARED.split(":")[0] not in _html(w3), "a condition carries no drop warning"
+
+
+def test_the_entry_of_a_step_says_that_it_acts_on_the_result_of_the_recipe(monkeypatch):
+    """D-1995: said at the moment of adding a step, where the reason and "Confirm and add" are."""
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, _record(w))
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "This step acts on the result of the recipe: the recipe and its criteria stay as written." in html
+    _set(w, None)
+    with reactive.isolate():
+        assert "acts on the result" not in str(w.found["trial_entry_ui"]()), "no step being added, no sentence"
