@@ -61,6 +61,7 @@ from shiny import reactive, render, ui
 from app.shared import dialogs
 from app.shared.machine_text import bundle_text
 from app.modules.metadata_update import effect_place, stamp as stamp_measured
+from utils.recipe_fault import SESSION_COPY_ADVICE
 from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
 
@@ -362,7 +363,8 @@ def define_trial_server(input, output, session, *,
                 except NoPlaceError:
                     judged = []             # no place can take the step: the audit says so in a plain sentence when it is added
             try:
-                gate = key_drop.DropGate(raw, recipe_plans(), action_labels={name: schema["label"] for name, schema in action_schemas().items()})
+                gate = key_drop.DropGate(raw, recipe_plans(), action_labels={name: schema["label"] for name, schema in action_schemas().items()},
+                                        copy_advice=SESSION_COPY_ADVICE)      # HOME only, and the audit needs the Session panel (D-0018)
             except PlanComposerBug:
                 return                                                  # the plain notice was shown by `recipe_plans` (an error of the app): nothing is tried
             for place in judged:

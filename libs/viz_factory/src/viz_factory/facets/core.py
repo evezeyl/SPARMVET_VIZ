@@ -233,7 +233,7 @@ def handle_facet_space(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to modify facet space (fixed, free)."""
     space = spec.get('space', spec.get('value', 'fixed'))
     if space not in ("fixed", "free", "free_x", "free_y"):
-        raise CannotAct(f"facet_space does not know the value '{space}'", "write fixed, free, free_x or free_y")
+        raise CannotAct(f"step_facet_space does not know the value '{space}'", "write fixed, free, free_x or free_y")
     facet = _facet_before(p, "step_facet_space", "space", grid_only=True)
     facet.space = space
     return p + facet

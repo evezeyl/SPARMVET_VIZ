@@ -37,7 +37,7 @@ from app.shared import dialogs
 from app.shared.drawing_note import announce_drawing
 from app.shared.file_check import size_refusal
 from app.blueprint.map_panel import BRANCH_LABELS, map_server, map_ui
-from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, empty_id_warning, id_clashes, preview_of
+from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, card_key, create_session, id_clashes, empty_id_warning, id_column_choices, preview_of
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.shared import column_note_view
 from app.shared.plot_rows_line import show_rows_words
@@ -676,12 +676,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         for info in infos:
             k = key_of_file(info.file.name)
             was = card_choices.get(info.file.name, CardChoice(info.table_id))
-            idcols = {"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns}
+            idcols = id_column_choices([c.header for c in info.columns], was.kind)
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
                 ui.input_text(f"tid_{k}", "Table id", value=was.table_id, width="220px"),
                 ui.output_ui(f"clash_{k}"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices=idcols, selected=was.id_column if was.id_column in idcols else "", width="320px"),
+                ui.output_ui(f"idnote_{k}"),
                 ui.output_ui(f"noid_{k}"),
                 ui.input_select(f"kind_{k}", "What kind of table is it?", choices={"": words.KIND_NOT_CHOSEN} | words.KIND_CHOICES,
                                 selected=was.kind if was.kind in words.KIND_CHOICES else "", width="320px"),
@@ -708,6 +709,22 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             name = next((n for n, key in card_keys.items() if key == k), "")
             text = card_clashes().get(name, "")
             return ui.div(text, class_="spv-bp-note spv-bp-bad", role="alert") if text else ui.div()
+
+        @output(id=f"idnote_{k}")
+        @render.ui
+        def _id_note():
+            return ui.div(words.METADATA_NEEDS_ID, class_="spv-bp-note") if val(f"kind_{k}", "") == KIND_METADATA else ui.div()
+
+        @reactive.effect
+        @reactive.event(lambda: val(f"kind_{k}", ""))
+        def _id_choices():
+            """The list of id columns of one card follows the kind of its table; a choice that the kind does not offer goes back to "Choose..."."""
+            info = next((i for i in read_infos() if not isinstance(i, str) and card_keys.get(i.file.name) == k), None)
+            if info is None:
+                return
+            choices = id_column_choices([c.header for c in info.columns], str(val(f"kind_{k}", "")))
+            chosen = str(val(f"idcol_{k}", ""))
+            ui.update_select(f"idcol_{k}", choices=choices, selected=chosen if chosen in choices else "")
 
     def _no_id_output(k: str) -> None:
         """The warning under the id column of one card: an output of its own, as the note under the table id is."""
@@ -787,11 +804,15 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         for info in infos:
             k = key_of_file(info.file.name)
             chosen = val(f"idcol_{k}", "")
+            kind = str(val(f"kind_{k}", "") or "")
+            if kind == KIND_METADATA and chosen not in {c.header for c in info.columns}:      # also "no id column" left from before the kind was chosen
+                say(f"{words.METADATA_NEEDS_ID} Choose it for {info.file.name}. Nothing was written.")
+                changed()
+                return
             if not chosen:
                 say(f"Say which column of {table_id_of(info)} holds the id of each row, or that the table has none. Nothing was written.")
                 changed()
                 return
-            kind = str(val(f"kind_{k}", "") or "")
             if kind not in words.KIND_CHOICES:
                 say(words.kind_not_chosen(info.file.name))
                 changed()
@@ -920,8 +941,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             (ui.div("The recipe calls this table 'metadata_schema'.", class_="spv-bp-note") if kind == KIND_METADATA
              else ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px")),
             (ui.div("Additional data takes no part in the completion of the ids: no id column is asked.", class_="spv-bp-note") if kind == KIND_ADDITIONAL
-             else ui.input_select("add_table_idcol", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
+             else ui.input_select("add_table_idcol", "Column that holds the id of each row", choices=id_column_choices([c.header for c in info.columns], kind),
                                   width="320px")),
+            ui.div(words.METADATA_NEEDS_ID, class_="spv-bp-note") if kind == KIND_METADATA else ui.div(),
             ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Column"), ui.tags.th("Type"), ui.tags.th("Note"))), ui.tags.tbody(*cols), class_="spv-bp-table"),
             ui.div(f"The table is added as {_KIND_SAYS[kind]} with an empty tier 1. Join it to the others afterwards. The data file is copied into this session and is not part of undo.", class_="spv-bp-note"),
             ui.input_action_button("add_table_do", "Add the table", class_="spv-bp-btn spv-bp-primary"),
@@ -937,7 +959,11 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             changed()
             return
         kind = add_kind()
-        chosen = "__none__" if kind == KIND_ADDITIONAL else val("add_table_idcol", "")
+        chosen = words.NO_ID_CHOICE if kind == KIND_ADDITIONAL else val("add_table_idcol", "")
+        if kind == KIND_METADATA and chosen not in {c.header for c in info.columns}:
+            say(f"{words.METADATA_NEEDS_ID} Choose it for {info.file.name}. Nothing was written.")
+            changed()
+            return
         if not chosen:
             say(f"Say which column of {info.file.name} holds the id of each row, or that the table has none. Nothing was written.")
             changed()
