@@ -6,7 +6,8 @@ logs can act on it (D-0585).
 
 One file per SESSION in one folder, `<folder>/<session id>.id_log.yaml`, beside the audit log's folder (S9, decision 11; the session id is the stable id of the register, `session_register.md`):
 `format: 1` and a list `entries`. Every entry names the session (`session`) and the recipe (`recipe`); a session is one recipe on one main dataset, so the file never mixes recipes. An entry of kind `checks` holds the report of the
-checks (the numbers per table and the unmatched ids, the lines with no usable id), the date, the fingerprints of the recipe and of the data, and who wrote it
+checks (the numbers per table and the unmatched ids, the lines with no usable id; `ids` is empty (null) when no table takes part), the warnings about lines that are
+there more than once in a data file (`repeated_lines`, D-0747), the date, the fingerprints of the recipe and of the data, and who wrote it
 (`automatic, no user`). An entry of kind `read` records that a person said "I have read this" (the button is in HOME, `app/modules/id_warning.py` calls `record_read`). An entry of kind `checks` is added when the recipe or the data fingerprint differs from the last `checks` entry of the file: opening the same recipe
 on the same data again adds nothing (the log is a record of states, not of visits). PROVISIONAL (an agent's choices, D-0613): the folder, the file name, the keys
 and the rule of one entry per state.
@@ -62,10 +63,15 @@ def log_path(folder: Path, session_id: str) -> Path:
     return Path(folder) / f"{session_id}{FILE_SUFFIX}"
 
 
-def build_entry(report: IdReport, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, who: str = AUTOMATIC, session_id: str = "") -> Dict[str, Any]:
-    """The entry of kind `checks`: the date, who wrote it, the session, the fingerprints of the recipe and of the data (the data fingerprint holds the metadata file too), the report."""
-    return {"kind": CHECKS, "when": when or now_iso(), "who": who, "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
-            "ids": report.as_dict()}
+def build_entry(report: Optional[IdReport], recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, who: str = AUTOMATIC, session_id: str = "",
+                repeated: tuple = ()) -> Dict[str, Any]:
+    """The entry of kind `checks`: the date, who wrote it, the session, the fingerprints of the recipe and of the data (the data fingerprint holds the metadata file too), the report
+    (None: no table takes part) and, when there are any, the warnings about repeated lines (`repeated`, D-0747)."""
+    entry = {"kind": CHECKS, "when": when or now_iso(), "who": who, "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
+             "ids": report.as_dict() if report is not None else None}
+    if repeated:
+        entry["repeated_lines"] = list(repeated)
+    return entry
 
 
 def entry_text(entry: Dict[str, Any]) -> str:
@@ -73,8 +79,13 @@ def entry_text(entry: Dict[str, Any]) -> str:
     if entry["kind"] == READ:
         return f"{entry['when']}: {entry['who']} has read the log of the ids of '{entry['recipe']}' (recipe {entry['recipe_sha256'][:12]}, data {entry['data_batch_hash'][:12]})."
     ids = entry["ids"]
-    head = [f"Log of the ids of '{entry['recipe']}' (session {entry.get('session') or 'none'}), {entry['when']}, written by: {entry['who']}.",
-            f"Recipe {entry['recipe_sha256'][:12]}, data {entry['data_batch_hash'][:12]}. Ids in the union of all the tables: {ids['ids_in_the_union']}. "
+    repeated = [f"  Repeated lines: {line}" for line in entry.get("repeated_lines", [])]
+    title = f"Log of the ids of '{entry['recipe']}' (session {entry.get('session') or 'none'}), {entry['when']}, written by: {entry['who']}."
+    fingerprints = f"Recipe {entry['recipe_sha256'][:12]}, data {entry['data_batch_hash'][:12]}."
+    if ids is None:
+        return "\n".join([title, f"{fingerprints} No table of this recipe takes part in the completion of the ids.", *repeated])
+    head = [title,
+            f"{fingerprints} Ids in the union of all the tables: {ids['ids_in_the_union']}. "
             f"Metadata: {'yes' if ids['has_metadata'] else 'none'}. Check of the equal sets after the completion: {ids['check_3']}."]
     for t in ids["tables"]:
         parts = [f"{t['table']} ({t['kind']}): {t['rows']} line(s), {t['distinct_ids']} distinct id(s)"]
@@ -98,7 +109,7 @@ def entry_text(entry: Dict[str, Any]) -> str:
         head.append(f"  Look-alike ids, {kind['section']}: {kind['words']}")
     if ids.get("lookalike_ids_not_looked_for"):
         head.append(f"  Look-alike ids, similar spelling: {ids['lookalike_ids_not_looked_for']}")
-    return "\n".join(head)
+    return "\n".join(head + repeated)
 
 
 def read_log(path: Path) -> Dict[str, Any]:
@@ -153,7 +164,7 @@ def _lookalikes(entry: Dict[str, Any]) -> Any:
 def _same_state(entry: Dict[str, Any], last: Optional[Dict[str, Any]]) -> bool:
     """Same recipe, same data AND the same look-alike result: the log records what HOME warns, so an entry made before the look-alike lines existed (or under other rules) gets a new entry."""
     return (bool(last) and last.get("recipe_sha256") == entry["recipe_sha256"] and last.get("data_batch_hash") == entry["data_batch_hash"]
-            and _lookalikes(last) == _lookalikes(entry))
+            and _lookalikes(last) == _lookalikes(entry) and last.get("repeated_lines") == entry.get("repeated_lines"))
 
 
 def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:

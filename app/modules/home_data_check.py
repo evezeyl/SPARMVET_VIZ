@@ -35,6 +35,9 @@ class HomeTableReader:
     def duplicate_ids_of(self, table_id: str, schema: dict, recipe_id: str) -> list:
         return self.orchestrator.duplicate_ids_of(table_id, schema, recipe_id)
 
+    def repeated_lines_of(self, table_id: str, schema: dict, recipe_id: str) -> Optional[str]:
+        return self.orchestrator.repeated_lines_of(table_id, schema, recipe_id)
+
     def id_report(self, recipe_id: str, recipe: dict):
         return self.orchestrator.id_report(recipe_id, recipe)
 

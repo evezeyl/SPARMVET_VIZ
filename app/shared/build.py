@@ -39,8 +39,8 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
-# consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, without_step_words, with_tip, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
+# provides: function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key, an unsound audit copy), class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, function:repeated_lines_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:plot_steps_path_for, function:named_place_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof, function:rows_of
+# consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/ingestion/src/ingestion/repeated_lines.py (of_parquet, RepeatedLines), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, without_step_words, with_tip, step_failure_error, table_failure_error, computed_failure, whole_column_failure, without_counts), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/place_names.py (place_name: the name of a place, D-1766), libs/utils/src/utils/recipe_tiers.py (join_from, named_place_index, place_kind, PLOT_STEPS, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/shared/plan_composer.py, app/shared/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/steps_effect.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -57,6 +57,7 @@ from typing import Any, Callable, Optional
 import polars as pl
 
 from ingestion.ingestor import file_kind, ingest, validate_read
+from ingestion.repeated_lines import RepeatedLines, of_parquet
 from transformer.anchor import write_anchor
 from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
@@ -91,9 +92,11 @@ Locate = Callable[[str, dict], SourceFile]
 
 @dataclass
 class ReadMemo:
-    """What a reader keeps between reads, in memory only: the files (by content and declarations) that were read in full without an error, and the ids of a
-    table as read (by the content of its file and the declarations that decide them). One per owner: HOME keeps one per orchestrator."""
+    """What a reader keeps between reads, in memory only: the files (by content and declarations) that were read in full without an error, what that read found of
+    lines that are there more than once, and the ids of a table as read (by the content of its file and the declarations that decide them). One per owner: HOME
+    keeps one per orchestrator."""
     read_ok: set = field(default_factory=set)
+    repeats: dict = field(default_factory=dict)
     ids: dict = field(default_factory=dict)
 
 
@@ -111,11 +114,11 @@ def read_plain(file: SourceFile, table_id: str, schema: dict, memo: ReadMemo) ->
     return lf
 
 
-def _validate_content(lf: pl.LazyFrame, table_id: str, schema: dict, file: SourceFile, memo: ReadMemo) -> None:
+def _validate_content(lf: pl.LazyFrame, table_id: str, schema: dict, file: SourceFile, memo: ReadMemo) -> Optional[RepeatedLines]:
     """Read the file once in full, so that a damaged file raises IngestionError (naming the table and the file, with a tip) HERE, at the read, and not as a raw
     Polars error at the first `.collect()` of the lazy frame (ADR-034). The result is kept for the same bytes and the same declarations, so a file is read in full
     once, not once per reader. A file that changes after this check and before a later collect is outside what this can promise; the later collect then fails
-    with the engine's own error, which the build turns into a plain one."""
+    with the engine's own error, which the build turns into a plain one. Returns the lines of the file that are there more than once (D-0747), or None."""
     path = Path(file.path)
     try:
         key = (str(path), hashlib.sha256(path.read_bytes()).hexdigest(),
@@ -123,10 +126,26 @@ def _validate_content(lf: pl.LazyFrame, table_id: str, schema: dict, file: Sourc
     except (OSError, TypeError, ValueError):
         key = None      # nothing to key on: the file is read in full every time
     if key is not None and key in memo.read_ok:
-        return
-    validate_read(lf, table_id, file.shown or path.name, path=path)
+        return memo.repeats.get(key)
+    found: list = []
+    validate_read(lf, table_id, file.shown or path.name, path=path, repeats_to=found)
+    if file_kind(path) == "parquet":
+        found += [repeated for repeated in [of_parquet(path)] if repeated]
+    repeated = found[0] if found else None
     if key is not None:
         memo.read_ok.add(key)
+        memo.repeats[key] = repeated
+    return repeated
+
+
+def repeated_lines_of(table_id: str, schema: dict, locate: Locate, memo: ReadMemo) -> Optional[str]:
+    """The warning for a table whose file holds lines more than once, the same in every column (D-0747), or None. The file is found as for every read; a file that
+    was already read is not read again (`memo`). The one sentence of every screen, log and export. Raises what the read raises."""
+    file = locate(table_id, schema)
+    with contextlib.redirect_stdout(io.StringIO()):   # the ingestion's line for undeclared columns was printed when the table was read
+        lf = ingest(file.path, table_id, schema)
+    repeated = _validate_content(lf, table_id, schema, file, memo)
+    return repeated.words(table_id) if repeated else None
 
 
 def read_table(file: SourceFile, table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> pl.LazyFrame:
