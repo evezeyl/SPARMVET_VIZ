@@ -96,16 +96,19 @@ def words(check: LinkCheck) -> str:
 
 
 def refusal(name: str, checks: list) -> tuple[str, str]:
-    """(the problem, the way out) of a metadata file that no value of the data matches (PROVISIONAL words)."""
+    """(the problem, the way out) of a metadata file that matches no value of the data that could be compared; a table that could not be compared is named with its
+    reason (PROVISIONAL words)."""
     parts = []
-    for c in checks:
+    for c in [c for c in checks if c.made]:
         columns = ", ".join(repr(m) for m in c.metadata_columns)
         lead = (f"the only {_what(c, one=True)} in {_place(c)} is not in its column(s) {columns}" if c.total == 1
                 else f"none of the {c.total} {_what(c)} in {_place(c)} is in its column(s) {columns}")
         theirs = f"in the file: {_quoted(c.file_values)}" if c.file_values else "the file holds no value there"
         parts.append(f"{lead} (in the data: {_quoted(c.missing)}; {theirs})")
-    columns = sorted({m for c in checks for m in c.metadata_columns})
-    return (f"The metadata file '{name}' matches nothing in the data: " + "; ".join(parts) + ".",
+    columns = sorted({m for c in checks if c.made for m in c.metadata_columns})
+    others = [words(c) for c in checks if not c.made]
+    matched = "matches nothing in the data that could be compared" if others else "matches nothing in the data"
+    return (" ".join([f"The metadata file '{name}' {matched}: " + "; ".join(parts) + ".", *(o if o.endswith(".") else f"{o}." for o in others)]),
             f"Upload the metadata of this data: its column(s) {', '.join(repr(c) for c in columns)} must hold the values of the data, spelled the same way. "
             "The metadata in use stays.")
 
@@ -219,4 +222,4 @@ def _compare(orchestrator, recipe_id, recipe, schemas, join_id, spec, names, ste
     other = key_values(metadata, right_keys)
     missing = tuple(sorted(_spell(v) for v in values - other))
     return LinkCheck(base, tuple(left_keys), tuple(right_keys), len(values), len(values) - len(missing), missing,
-                     file_values=tuple(sorted(_spell(v) for v in other)[:4]))
+                     file_values=tuple(sorted(_spell(v) for v in other)))

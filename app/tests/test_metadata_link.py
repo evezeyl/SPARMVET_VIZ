@@ -192,6 +192,30 @@ def test_no_table_matching_refuses_and_names_each_table(tmp_path):
     assert "'A'" in error and "'B'" in error
 
 
+@pytest.mark.parametrize("number,shown", [(3, "'z001', 'z002', 'z003')"), (4, "'z001', 'z002', 'z003', and 1 more)"),
+                                          (6, "'z001', 'z002', 'z003', and 3 more)"),
+                                          (100, "'z001', 'z002', 'z003', and 97 more)")])
+def test_the_refusal_says_the_true_number_of_values_of_the_file(tmp_path, number, shown):
+    w = World(tmp_path, listed=("A",))
+    rows = "".join(f"z{n:03d}\tNO\n" for n in range(1, number + 1))
+    error = one(w.apply(w.upload("isolate\tcountry\n" + rows))).error
+    assert f"in the file: {shown}" in error, error
+
+
+def test_a_refusal_names_the_table_that_could_not_be_compared(tmp_path):
+    w = World(tmp_path, tables=("A", "B"), listed=("A",))
+    error = one(w.apply(w.upload(OTHER))).error
+    assert error.startswith("The metadata file 'new.tsv' matches nothing in the data that could be compared: none of the 3 values of 'isolate' in 'A' ")
+    assert ("The values of the table 'B' could not be compared with the metadata: the table 'B' has no data file yet. "
+            "It is compared when the data file is uploaded.") in error
+
+
+def test_a_refusal_where_every_table_was_compared_does_not_speak_of_what_could_be_compared(tmp_path):
+    w = World(tmp_path, listed=("A",))
+    error = one(w.apply(w.upload(OTHER))).error
+    assert "matches nothing in the data: " in error and "could" not in error
+
+
 # ── the values as they are at the join ──────────────────────────────────────
 
 def test_the_values_are_those_after_the_steps_before_the_join(tmp_path):

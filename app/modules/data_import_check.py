@@ -188,7 +188,7 @@ def _compare_links(orchestrator: Any, recipe_id: str, verdicts: list[Verdict]) -
     verdict = verdicts[target]
     made = [c for c in checks if c.made]
     if metadata is not None and made and not any(c.found for c in made):
-        problem, way_out = metadata_link.refusal(verdict.name, made)
+        problem, way_out = metadata_link.refusal(verdict.name, checks)
         verdicts[target] = replace(verdict, error=say(problem + _guide_pointer(orchestrator, recipe_id), way_out))
         return verdicts
     # a table that names ids and misses some of them is told by the rule of the ids; its line here is only information
