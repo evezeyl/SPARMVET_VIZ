@@ -249,7 +249,7 @@ Two keys of a plot entry hold texts that stand outside the picture, so that the 
 
 ## Write a guide for the reader
 
-The person who reads your figures sees the steps, but not your reasons, and does not know which uses give a false figure. Write both in a guide: a text file named `<recipe id>_readme.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe guide** (the button **?Recipe** beside it shows the recipe itself). A recipe without a guide works; HOME then says that you wrote none.
+The person who reads your figures sees the steps, but not your reasons, and does not know which uses give a false figure. Write both in a guide: a text file named `<recipe id>_guide.md`, in the same folder as the recipe. HOME shows it with the button **?Recipe guide** (the button **?Recipe** beside it shows the recipe itself). A recipe without a guide works; HOME then says that you wrote none.
 
 A guide has two layers in one file. The **quick guide** comes first and must be enough by itself, in at most 600 words. The **details** are optional: everything under the heading `## Details`. HOME shows the quick guide open and the details folded.
 
@@ -295,7 +295,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 - **Leave out** of the quick guide: a copy of the list of steps, names of columns the reader never types or chooses, history, names of program files. A number may explain a mistake if you say that it comes from the example data.
 - **Say where a filter belongs.** Name the places as the map "Path of the data" names them.
 - **Give your reasons, and only real ones.** Do not make one up.
-- Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB.
+- Use plain Markdown: headings, lists, tables, links. A link to a web address opens in a new tab; a link to another file is shown as its text only, with no link. HTML is shown as text and pictures are not loaded. Save the file as UTF-8, at most 200 kB (1 kB is 1000 bytes), unless the person who runs the app set another limit (`recipe_guide.max_kb`).
 
 ### Test your recipe before you write "Do" and "Do not do"
 
@@ -324,7 +324,7 @@ This guide describes the recipe as its author wrote it. It does not describe the
 
 The reason of one place belongs in its `why:`, and the reason of one step in its `comment:`. HOME shows both, with or without a guide.
 
-A complete example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. The wording of the first line, of the headings and of the warning may still change.
+A complete example is `testing/recipes/1_test_data_ST22_dummy_guide.md`. The wording of the first line, of the headings and of the warning may still change.
 
 ## Not decided yet
 

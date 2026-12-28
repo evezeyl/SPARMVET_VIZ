@@ -63,7 +63,7 @@ def staged(tmp_path_factory, profile):
     return stage
 
 
-CGMLST_SHIPPED = ("recipes/cgmlst_hamming.yaml", "recipes/cgmlst_hamming_readme.md")   # the recipe and its guide, no data
+CGMLST_SHIPPED = ("recipes/cgmlst_hamming.yaml", "recipes/cgmlst_hamming_guide.md")   # the recipe and its guide, no data
 
 
 # ---- the list of what ships ------------------------------------------------------------------------------------------------------------------------------------

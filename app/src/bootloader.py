@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
+# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -38,7 +38,7 @@ from utils.size_limits import size_limits_from
 from utils.recipe_loader import load_recipe
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
-from utils import location_overrides, portable_names
+from utils import location_overrides, portable_names, recipe_guide
 from app.modules.app_root import AppRootError, app_folder, app_root, blueprint_folder_inside_home, build_app_root
 from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
 from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
@@ -538,6 +538,17 @@ class Bootloader:
                 fix="Write the key of plot_limits as a whole number above 0, or remove the key to use the default.",
                 who="operator",
                 reference=_BOOT_REF,
+            ))
+        try:
+            recipe_guide.set_max_kb(recipe_guide.max_kb_from(self.deployment_config, str(self.deployment_path)))
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"{recipe_guide.SETTING_BLOCK} in {self.deployment_path}",
+                fix=f"Write {recipe_guide.SETTING_BLOCK}.{recipe_guide.SETTING_KEY} as a number of kB above 0 and at most {recipe_guide.HIGHEST_MAX_KB}, or remove the block to use {recipe_guide.DEFAULT_MAX_KB} kB.",
+                who="operator",
+                reference="docs/deployment/deployment_guide.qmd",
             ))
         exit_if_errors(errors)
         required = {"data_analysis_recipes", "user_data", "gallery"}

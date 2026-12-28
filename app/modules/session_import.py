@@ -15,7 +15,7 @@ Pure of Shiny.
 
 # @deps
 # provides: function:import_zip, function:session_zip_layout, function:imported_line, class:ZipLayout
-# consumes: app/modules/data_analysis_recipe_validator.py (load_config_or_problems), libs/utils/src/utils/zip_check.py (names_problem), app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
+# consumes: app/modules/data_analysis_recipe_validator.py (load_config_or_problems), libs/utils/src/utils/zip_check.py (names_problem), app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), libs/utils/src/utils/recipe_guide.py (guide_name, old_name_of, old_name_line), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/shared/write_failure.py (WriteFailure, is_write_cause), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
 # consumed_by: app/modules/session_manager.py (SessionManager.import_session_zip), app/handlers/session_handlers.py, app/tests/test_session_import_one_reader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3), .claude/knowledge/decision_ledger.md (D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330)
 # @end_deps
@@ -51,6 +51,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line, certain_key_drop_refusals,
 )
 from utils import zip_check
+from utils.recipe_guide import guide_name, old_name_line, old_name_not_read_line, old_name_of
 from utils.links import is_any_link
 from utils.strict_yaml import ShortcutError, load_no_shortcuts
 from utils.id_log import log_path as id_log_path
@@ -269,6 +270,10 @@ def _unrecorded(layout: ZipLayout, names: list[str], run: dict | None) -> list[s
 def _shown_findings(layout: ZipLayout, names: list[str], left_out: list[str], saves: list[dict], register: dict) -> list[str]:
     """What the import found that neither breaks the result nor changes it: one sentence each, shown after the import, never asked about (D-2112). PROVISIONAL words."""
     shown: list[str] = []
+    recipe_id = str(register.get("data_analysis_recipe_id") or "")
+    if recipe_id and layout.prefix + old_name_of(recipe_id) in names:      # D-1763: told, not read, not converted
+        both = layout.prefix + guide_name(recipe_id) in names
+        shown.append(old_name_not_read_line(recipe_id) if both else old_name_line(recipe_id))
     if layout.kind == "session" and f"{layout.prefix}{layout.session_id}.audit_log.jsonl" not in names:
         # said only when there was a history: a save holds audit steps, or the register names a save that the zip does not hold
         named = [layout.prefix + str(rel) for audit in register.get("audits") or [] for rel in audit.get("saves") or []]

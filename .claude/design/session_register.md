@@ -63,7 +63,7 @@ The `cache` location key and the `raw_data` key are removed (D-0731, D-1102). A 
 | `session.json` | the register (section 3) | D-0716 |
 | `audits/<audit id>/audit_<time>.json` | the saves of the audit steps | D-0302, D-0680, D-0823 |
 | `<template id>.yaml` | the session's copy of its template, ONE flat file (the record and the file that runs) | D-0975, D-1034 |
-| `<template id>_readme.md` | the guide of the template as it was when the copy was made, byte for byte; only when the template had one (section 4.2) | D-1634 |
+| `<template id>_guide.md` | the guide of the template as it was when the copy was made, byte for byte; only when the template had one (section 4.2) | D-1634 |
 | `data/<12 hex><suffix>` | a copy of every data file the session was given | D-1034, D-1115 |
 
 Rules for the copies:
@@ -166,7 +166,7 @@ The notice says which parts differ in plain words ("the data tables", "the joine
 
 Decided in D-1634 and D-1662; built 2026-12-20 (RECIPE-GUIDE-BUILD). What the user reads of it: `spaces/HOME.md` section 3, "The guide of the recipe".
 
-- **Copied with the recipe.** When the copy of the template is made, its guide (`<template id>_readme.md`) is written beside it, byte for byte (`recipe_copy.keep`). A session zip and the session part of a bundle hold it because they hold the folder; an import and a Restore bring it back. DECIDED, not built (D-1763): the file name becomes `<template id>_guide.md`.
+- **Copied with the recipe.** When the copy of the template is made, its guide (`<template id>_guide.md`) is written beside it, byte for byte (`recipe_copy.keep`). A session zip and the session part of a bundle hold it because they hold the folder; an import and a Restore bring it back. A guide under the old name is told and not read (`spaces/HOME.md` section 3).
 - **It changes no result**, so it is no part of the copy's hash, the recipe key or the match of two sessions, and it never stops anything. A guide that cannot be read or written is not kept, and `recipe_copy.guide.reason` in the register says why.
 - **Which guide is shown** (`recipe_copy.guide_for`): the session's own. When the session holds none (it is older than the guides, or the template had none when the copy was made), the one beside the template now, with the sentence that it may describe another version (D-1662). When the file in the folder is not the one the register recorded, or is gone, the page says so.
 - **Only the fixed name in the session's folder is read**, never a path written in the register; a link that leaves the folder is not followed.

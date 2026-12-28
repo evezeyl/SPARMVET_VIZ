@@ -18,7 +18,7 @@ from shiny import reactive, render, ui
 from app.blueprint import into_view, used_lists, words
 from app.shared.guide_page import GuideView, guide_page_ui, read_page
 from blueprint_arch.draft_session import SessionRefused
-from utils.recipe_guide import (DETAILS_HEADING, FIRST_SENTENCE, MORE_HEADING, QUICK_FORM, VERSION_LINE, find_guide, guide_name, read_guide, version_of,
+from utils.recipe_guide import (DETAILS_HEADING, FIRST_SENTENCE, MORE_HEADING, QUICK_FORM, VERSION_LINE, find_guide, guide_name, old_file_note, read_guide, version_of,
                                 writer_advices)
 
 
@@ -27,7 +27,9 @@ def draft_page(model) -> GuideView:
     session = model.session
     raw = model.raw()
     unread = "" if isinstance(raw, dict) and not model.read_problems() else words.GUIDE_UNREAD
-    return read_page(session.recipe_id, read_guide(find_guide(session.recipe_file)), raw, unread=unread)
+    origin = session.recipe_origin()      # the draft holds no file with the old name; the one beside the original is told about here
+    beside = old_file_note(origin) if origin else ""
+    return read_page(session.recipe_id, read_guide(find_guide(session.recipe_file)), raw, unread=unread, told=[beside] if beside else [])
 
 
 def _writer_note(model) -> str:

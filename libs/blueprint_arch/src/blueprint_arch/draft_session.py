@@ -15,7 +15,7 @@ The folder of a session (design of BLUEPRINT round 2, 1.3; the root is handed in
       session.yaml               the card: id, name, created, recipe id, where the recipe was imported from, the formats
       recipe/<id>.yaml           the recipe file
       recipe/<included files>    its fragments, at the same paths relative to the recipe as in the original
-      recipe/<id>_readme.md      the guide of the recipe, when it has one (D-1634); a recipe without a guide is as good in BLUEPRINT (D-1656)
+      recipe/<id>_guide.md      the guide of the recipe, when it has one (D-1634); a recipe without a guide is as good in BLUEPRINT (D-1656)
       recipe/<id>.data.yaml      the example-data file of the draft (D-1022), its paths start at the recipe's folder (D-1148)
       recipe/data/               the copies of the data files it lists
       journal/                   the edit journal of `utils.recipe_edit.Journal` (one line per change, the texts before and after)
@@ -65,7 +65,7 @@ from utils.recipe_check import RECIPE_ID_FORM, spec
 from utils import recipe_branch, zip_check
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
-from utils.recipe_guide import find_guide, guide_file_of, guide_name, read_guide
+from utils.recipe_guide import find_guide, guide_file_of, guide_name, old_name_of, read_guide
 from utils.recipe_loader import RecipeReadCache, load_recipe
 from utils.strict_yaml import dump_plain, load_strict
 from utils.timestamps import now_iso
@@ -295,7 +295,10 @@ class DraftSession:
     def guide_origin(self) -> Optional[Path]:
         """The guide file beside the recipe file this draft was imported from (there or not), None when the draft has no such place."""
         origin = self.recipe_origin()
-        return None if origin is None else find_guide(origin) or guide_file_of(origin)
+        if origin is None:
+            return None
+        found = find_guide(origin)
+        return guide_file_of(origin) if found is None or found.name == old_name_of(origin.stem) else found      # where to WRITE a guide: never the old name
 
     def reread_guide(self) -> GuideRead:
         """Replace the draft's copy of the guide by the guide as it is now where the recipe came from: found, read and limited as at the import. Only the draft's copy is
@@ -744,7 +747,7 @@ class DraftStore:
 
     @staticmethod
     def _copy_guide(source: Path, recipe_id: str, recipe_folder: Path) -> List[str]:
-        """Copy the guide of the original (`utils.recipe_guide`; the guidance page of a Gallery example counts, D-1662) into the draft as `<id>_readme.md`. A recipe without a guide says nothing here
+        """Copy the guide of the original (`utils.recipe_guide`; the guidance page of a Gallery example counts, D-1662) into the draft as `<id>_guide.md`. A recipe without a guide says nothing here
         (D-1656: HOME says it); a guide that cannot be used as a text is told and not copied."""
         guide = read_guide(find_guide(source))
         if guide is None:
@@ -752,7 +755,7 @@ class DraftStore:
         if guide.problem:
             return [f"The guide of the recipe was not copied: {guide.problem}"]
         _write_atomic(recipe_folder / guide_name(recipe_id), guide.data)
-        return []
+        return [guide.note] if guide.note else []
 
     def _copy_example_data(self, source: Path, recipe_id: str, recipe_folder: Path, extra: Sequence[Path] = ()) -> List[str]:
         """Copy the example-data file of the original and the data files it lists into the draft (`data/`, paths from the recipe's

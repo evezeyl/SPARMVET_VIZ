@@ -144,7 +144,7 @@ Decided in D-1634, D-1635, D-1637 to D-1639, D-1655 to D-1663, D-1668 and D-0084
 
 **The need.** A user who chooses a filter must first know what the recipe already did, and at which place. The recipe holds the steps; only its author can say what they are for.
 
-**The file.** `<recipe id>_readme.md`, beside the recipe, found by its name alone (D-1634). Nothing in the recipe names it. The author writes it; the app writes no guide, changes none and adds no line to one (D-1663, D-1660). Its form (`libs/utils/src/utils/recipe_guide.py`):
+**The file.** `<recipe id>_guide.md`, beside the recipe, found by its name alone (D-1634). Nothing in the recipe names it. The author writes it; the app writes no guide, changes none and adds no line to one (D-1663, D-1660). Its form (`libs/utils/src/utils/recipe_guide.py`):
 
 | Part | Rule |
 |---|---|
@@ -154,7 +154,7 @@ Decided in D-1634, D-1635, D-1637 to D-1639, D-1655 to D-1663, D-1668 and D-0084
 | Headings (D-1661) | A guide with "Do" or "Do not do" owes "The question this recipe answers" only. A guide with neither is an older one and owes "The question this recipe answers"; "The data it expects"; "The steps and places, and what happens there"; "What each figure shows and does not show" (optional) |
 | Reasons | A threshold or a choice the recipe gives no reason for is written "no justification given"; a reason is never invented (D-1659) |
 
-The example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. **Acceptance test (D-1661):** from the guide and the map "Path of the data", a user understands what is done and chooses filters at the right place.
+The example is `testing/recipes/1_test_data_ST22_dummy_guide.md`. **Acceptance test (D-1661):** from the guide and the map "Path of the data", a user understands what is done and chooses filters at the right place.
 
 **Where the user reads it.**
 
@@ -166,13 +166,15 @@ The example is `testing/recipes/1_test_data_ST22_dummy_readme.md`. **Acceptance 
 - The `why` of one place is also in the text area of "Path of the data" (section 9).
 - The guide can be read before the question about the example data is answered: nothing is opened for it.
 
-**What HOME says, and never refuses** (D-1656, D-1657, D-1661). One line under the buttons ("This recipe has no guide: its author wrote no overall explanation of it.", "There is 1 note about this guide."), and the sentence on the page (for a missing guide also why a guide matters, item 631), for: no guide; a guide that cannot be read (not UTF-8, empty, over 200 kB, a link that leaves the recipe's folder); a version that is missing or is not the recipe's (the labels are free text: the app says that they differ, never which is newer; the steps are not compared, D-1657); the fixed sentence missing (the notice gives it); the warning missing from a quick guide (the notice gives it); a heading that is missing or empty. A version label is cut at 80 characters where it is told; when the recipe writes its version as a number (YAML reads `1.10` as 1.1) a sentence asks the recipe maker to write it between quotes, and 1.1 and 1.10 are not made equal. A session register whose record of the guide is not what the app writes is told in one sentence; a session whose guide was too long to copy says that it was not copied and why. In an export a fault of the guide never stops the export: the bundle is written without the guide and README, report and notice say so (a fault of the machine is still raised). A link of the guide to another file is shown as its text; a `//host` link opens in a new tab.
+**What HOME says, and never refuses** (D-1656, D-1657, D-1661). One line under the buttons ("This recipe has no guide: its author wrote no overall explanation of it.", "There is 1 note about this guide."), and the sentence on the page (for a missing guide also why a guide matters, item 631), for: no guide; a guide that cannot be read (not UTF-8, empty, longer than the size limit, a link that leaves the recipe's folder); a version that is missing or is not the recipe's (the labels are free text: the app says that they differ, never which is newer; the steps are not compared, D-1657); the fixed sentence missing (the notice gives it); the warning missing from a quick guide (the notice gives it); a heading that is missing or empty. A version label is cut at 80 characters where it is told; when the recipe writes its version as a number (YAML reads `1.10` as 1.1) a sentence asks the recipe maker to write it between quotes, and 1.1 and 1.10 are not made equal. A session register whose record of the guide is not what the app writes is told in one sentence; a session whose guide was too long to copy says that it was not copied and why. In an export a fault of the guide never stops the export: the bundle is written without the guide and README, report and notice say so (a fault of the machine is still raised). A link of the guide to another file is shown as its text; a `//host` link opens in a new tab.
 
 **A guide is text from somebody else.** It is shown through `app/shared/safe_markdown.py` only: nothing in it runs, HTML is shown as text, a picture is never loaded; one named by a web address is a link (D-1662; `home_guardrails.md` section 9).
 
 **It travels with the recipe**, as the example-data file does (D-1634): into the session beside the copy of the template, so into every zip and through import and Restore (`session_register.md` section 4.2); into the export bundle beside the audit steps (`export_specification.md` section 3); into and out of BLUEPRINT. A session that holds no guide shows the one the template has now and says so (D-1662). A Gallery example's guide is its `example_meta.md` (D-1662). BLUEPRINT says nothing about a missing guide (D-1657).
 
-**DECIDED, not built** (D-1763, D-1768): the file is named `<recipe id>_guide.md` beside the template, in the session and in the export bundle (today `<recipe id>_readme.md`); the size limit of a shown guide (200 kB, kept with its message, D-1767) becomes a setting of the deployment file.
+**The size limit** (D-1767, D-1768; built, key name and words PROVISIONAL). A guide longer than the limit is not shown; the sentence names the limit in force. The limit is 200 kB (1 kB = 1000 bytes), or `recipe_guide.max_kb` of the deployment file; a value that is not a number above 0 and at most 10000 (PROVISIONAL), or an unknown key in the block, stops the app at start. It holds in HOME, in the export and in BLUEPRINT.
+
+**A guide with the old file name** (D-1763; built, words PROVISIONAL). A file `<recipe id>_readme.md` is not a second name: it is never opened and never converted. Where there is no guide under the new name, one line says that a guide with the old name is there and must be renamed: on the guide page of HOME (template or session), on BLUEPRINT's tab Guide and in its import and export notes, in the README and report of an export (which then holds no guide), and in the report of an import of a session or bundle. Where both files are there, the new one is shown and one line in the same places says that the file with the old name is not read.
 
 ## 4. The two modes and the header
 

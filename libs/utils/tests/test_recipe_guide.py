@@ -36,7 +36,7 @@ def _recipe(tmp_path, guide=None, name="r.yaml"):
     recipe = tmp_path / name
     recipe.write_text("id: r\n", encoding="utf-8")
     if guide is not None:
-        (tmp_path / "r_readme.md").write_bytes(guide if isinstance(guide, bytes) else guide.encode("utf-8"))
+        (tmp_path / "r_guide.md").write_bytes(guide if isinstance(guide, bytes) else guide.encode("utf-8"))
     return recipe
 
 
@@ -47,8 +47,8 @@ def test_the_guide_is_found_by_its_name_beside_the_recipe_and_by_nothing_else(tm
     (tmp_path / "R_README.md").write_text("another name", encoding="utf-8")
     (tmp_path / "example_meta.md").write_text("not a Gallery example", encoding="utf-8")
     assert rg.find_guide(recipe) is None and rg.read_guide(rg.find_guide(recipe)) is None
-    (tmp_path / "r_readme.md").write_text(GOOD, encoding="utf-8")
-    assert rg.find_guide(recipe) == tmp_path / "r_readme.md" == rg.guide_file_of(recipe)
+    (tmp_path / "r_guide.md").write_text(GOOD, encoding="utf-8")
+    assert rg.find_guide(recipe) == tmp_path / "r_guide.md" == rg.guide_file_of(recipe)
     guide = rg.read_guide(rg.find_guide(recipe))
     assert guide.text == GOOD and guide.problem == "" and guide.data == GOOD.encode("utf-8") and len(guide.sha256) == 64
 
@@ -57,17 +57,17 @@ def test_the_notes_of_a_gallery_example_are_its_guide_and_an_own_guide_comes_fir
     recipe = _recipe(tmp_path, name=rg.GALLERY_RECIPE)
     (tmp_path / rg.GALLERY_GUIDE).write_text("## Bar chart", encoding="utf-8")
     assert rg.find_guide(recipe) == tmp_path / rg.GALLERY_GUIDE
-    own = tmp_path / "data_analysis_recipe_readme.md"
+    own = tmp_path / "data_analysis_recipe_guide.md"
     own.write_text("own", encoding="utf-8")
     assert rg.find_guide(recipe) == own
 
 
 @pytest.mark.parametrize("data, words", [
-    (b"", "is empty"), (b" \n\n", "is empty"), (b"\xff\xfe\x00g", "not a text in UTF-8"), (b"a\x00b", "not a text file"), (b"x" * (rg.MAX_BYTES + 1), "longer than 200 kB"),
+    (b"", "is empty"), (b" \n\n", "is empty"), (b"\xff\xfe\x00g", "not a text in UTF-8"), (b"a\x00b", "not a text file"), (b"x" * (rg.max_bytes() + 1), "longer than 200 kB"),
 ])
 def test_a_guide_that_cannot_be_shown_says_why_in_one_sentence(tmp_path, data, words):
     guide = rg.read_guide(rg.find_guide(_recipe(tmp_path, data)))
-    assert guide.text == "" and words in guide.problem and guide.name == "r_readme.md"
+    assert guide.text == "" and words in guide.problem and guide.name == "r_guide.md"
 
 
 def test_a_byte_order_mark_is_not_part_of_the_first_line(tmp_path):
@@ -80,7 +80,7 @@ def test_a_link_out_of_the_folder_is_not_read_and_a_link_inside_it_is(tmp_path):
     secret = tmp_path / "secret.txt"
     secret.write_text("SECRET", encoding="utf-8")
     recipe = _recipe(tmp_path / "in")
-    link = tmp_path / "in" / "r_readme.md"
+    link = tmp_path / "in" / "r_guide.md"
     link.symlink_to(secret)
     guide = rg.read_guide(rg.find_guide(recipe))
     assert "outside the folder of the recipe" in guide.problem and guide.text == "" and guide.data == b"" and "SECRET" not in repr(guide)
@@ -95,14 +95,14 @@ def test_a_link_out_of_the_folder_is_not_read_and_a_link_inside_it_is(tmp_path):
 
 def test_a_folder_of_that_name_is_told(tmp_path):
     recipe = _recipe(tmp_path)
-    (tmp_path / "r_readme.md").mkdir()
+    (tmp_path / "r_guide.md").mkdir()
     assert "is not a file" in rg.read_guide(rg.find_guide(recipe)).problem
 
 
 @pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs a user whose file permissions count")
 def test_a_guide_with_no_right_to_read_is_told(tmp_path):
     recipe = _recipe(tmp_path, GOOD)
-    (tmp_path / "r_readme.md").chmod(0)
+    (tmp_path / "r_guide.md").chmod(0)
     assert "cannot be read" in rg.read_guide(rg.find_guide(recipe)).problem
 
 
@@ -220,7 +220,7 @@ def test_a_hostile_guide_near_the_limit_is_read_in_a_few_seconds(name):
     import subprocess
     import sys
     code = ("import time\nfrom utils import recipe_guide as rg\n" + _HOSTILE[name] + "\n"
-            "text = text[:rg.MAX_BYTES]\nstart = time.perf_counter()\n"
+            "text = text[:rg.max_bytes()]\nstart = time.perf_counter()\n"
             "guide = rg.guide_from_bytes('x', text.encode())\nrg.guide_version(text)\nnotices = rg.form_notices(text)\n"
             "assert notices, 'a hostile text has something to tell'\nprint(time.perf_counter() - start)\n")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=10 + 5)      # 5 s of start-up on a loaded machine

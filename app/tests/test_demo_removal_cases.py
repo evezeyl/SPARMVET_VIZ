@@ -31,7 +31,7 @@ from utils.table_keys import load_data_analysis_recipe
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = ROOT / "testing" / "recipes"
 DEMO = "1_test_data_ST22_dummy"
-GUIDE = RECIPES / f"{DEMO}_readme.md"
+GUIDE = RECIPES / f"{DEMO}_guide.md"
 DATA = ROOT / "testing/data/1_test_data_ST22_dummy"
 DRUG_TABLE = ROOT / "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv"
 NEUTRAL = "no reported result"

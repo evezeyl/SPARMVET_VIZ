@@ -70,7 +70,7 @@ This is the exact fragment `!include`-d as `tier1` of `tests_by_sample` in `figs
 | **B** | `plot_b_genotype_bar` | share of the tested samples of each host with each gene family |
 | **C** | `plot_c_resistance_class` | the same for each resistance class |
 
-What the figures count and what not to do: the guide of the recipe, `testing/recipes/figshare_integration_readme.md`.
+What the figures count and what not to do: the guide of the recipe, `testing/recipes/figshare_integration_guide.md`.
 
 ---
 

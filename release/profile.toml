@@ -47,8 +47,8 @@ dest = "recipes/1_test_data_ST22_dummy.yaml"
 src = "testing/recipes/1_test_data_ST22_dummy.data.yaml"
 dest = "recipes/1_test_data_ST22_dummy.data.yaml"
 [[copy]]
-src = "testing/recipes/1_test_data_ST22_dummy_readme.md"
-dest = "recipes/1_test_data_ST22_dummy_readme.md"
+src = "testing/recipes/1_test_data_ST22_dummy_guide.md"
+dest = "recipes/1_test_data_ST22_dummy_guide.md"
 [[copy]]
 src = "testing/recipes/1_test_data_ST22_dummy"
 dest = "recipes/1_test_data_ST22_dummy"
@@ -59,8 +59,8 @@ dest = "recipes/figshare_integration.yaml"
 src = "testing/recipes/figshare_integration.data.yaml"
 dest = "recipes/figshare_integration.data.yaml"
 [[copy]]
-src = "testing/recipes/figshare_integration_readme.md"
-dest = "recipes/figshare_integration_readme.md"
+src = "testing/recipes/figshare_integration_guide.md"
+dest = "recipes/figshare_integration_guide.md"
 [[copy]]
 src = "testing/recipes/figshare_integration"
 dest = "recipes/figshare_integration"
@@ -70,8 +70,8 @@ src = "testing/recipes/cgmlst_hamming.yaml"
 dest = "recipes/cgmlst_hamming.yaml"
 
 [[copy]]
-src = "testing/recipes/cgmlst_hamming_readme.md"
-dest = "recipes/cgmlst_hamming_readme.md"
+src = "testing/recipes/cgmlst_hamming_guide.md"
+dest = "recipes/cgmlst_hamming_guide.md"
 
 # The example data those recipes list (public: made for the tests of the project).
 [[copy]]

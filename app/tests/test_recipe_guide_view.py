@@ -158,7 +158,7 @@ def test_no_recipe_chosen_asks_for_one():
 
 # -- links of a guide, and the JSON that carries a `why` into a page (RECIPE-GUIDE-FIXES, small a and b) -------------------------------------------------------------------------------------------
 def _html_of(text):
-    return str(guide_page_ui(gv.GuideView("r", "r_readme.md", text=text)))
+    return str(guide_page_ui(gv.GuideView("r", "r_guide.md", text=text)))
 
 
 def test_a_link_to_another_host_without_a_scheme_opens_in_a_new_tab_and_a_relative_link_is_only_its_text():

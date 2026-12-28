@@ -246,7 +246,7 @@ def test_the_column_name_says_the_length_of_the_gene_list_and_every_text_that_na
     plot = yaml.safe_load((folder / f"plots/{PLOT}.yaml").read_text(encoding="utf-8"))
     words = f'"{name}" is not a gene: the sample has no reported result for a listed gene.'
     assert words in plot["figure_remarks"] and words in plot["description"]
-    guide = (ROOT / "testing/recipes" / f"{RECIPE_ID}_readme.md").read_text(encoding="utf-8")
+    guide = (ROOT / "testing/recipes" / f"{RECIPE_ID}_guide.md").read_text(encoding="utf-8")
     assert guide.count(f"`{name}`") == 2 and "(no listed gene)" not in guide
 
 
