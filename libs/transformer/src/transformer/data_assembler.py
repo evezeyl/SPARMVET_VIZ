@@ -10,6 +10,7 @@ import os
 from typing import Dict, List, Any
 import polars as pl
 from polars.exceptions import PanicException
+from transformer.data_wrangler import failed_step_words
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
 from transformer.join_diagnosis import JoinCheck
@@ -353,7 +354,7 @@ class DataAssembler:
                 # keep that message and add where it happened, never reduce it to the name of the exception
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=str(exc),
+                    problem=failed_step_words(i + 1, action_name, exc),
                     location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}: action='{action_name}'",
                     fix=getattr(exc, "tip", None) or "Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",
@@ -368,7 +369,7 @@ class DataAssembler:
                 # (ADR-104). Only this class is caught here; KeyboardInterrupt and SystemExit pass.
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Polars stopped at assembly step {i + 1} ('{action_name}') on this input ({str(exc).strip()[:120]})",
+                    problem=f"step {i + 1} ('{action_name}') failed: Polars stopped on this input ({str(exc).strip()[:120]})",
                     location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}: action='{action_name}'",
                     fix="Check the values written in this step (a zero or very fine duration, an empty list) and the data it works on; "
                         "the action could not refuse this input before Polars ran.",
@@ -383,7 +384,7 @@ class DataAssembler:
             except Exception as exc:
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Assembly step '{action_name}' failed with an unexpected error ({type(exc).__name__})",
+                    problem=failed_step_words(i + 1, action_name, exc),
                     location=f"assembly step {i + 1}: action='{action_name}'",
                     fix="Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",

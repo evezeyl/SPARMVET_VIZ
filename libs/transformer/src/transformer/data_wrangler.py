@@ -18,7 +18,7 @@ from utils.recipe_tiers import NAMED_TIERS, OLD_AUDIT_LIST, TWO_LIST_REMOVED, na
 from utils.pipeline_error import PipelineError
 
 
-def _failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
+def failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
     """The plain sentence for a step that failed: which step and action, and what is wrong, with no name of an internal error class (an error of our own says what is wrong in its own text; any other
     error is told as unexpected, with its kind in brackets, so that it can still be traced)."""
     if isinstance(exc, SPARMVET_Error):
@@ -167,7 +167,7 @@ class DataWrangler:
             except Exception as exc:
                 pe = PipelineError(
                     component="DataWrangler",
-                    problem=_failed_step_words(step_idx, action_name, exc),
+                    problem=failed_step_words(step_idx, action_name, exc),
                     location=f"wrangling step {step_idx}: action='{action_name}'",
                     # an action that refuses its step says the way out in its `tip`: kept (an unexpected error has none)
                     fix=getattr(exc, "tip", None) or "Review the action parameters and the data state at this step.",

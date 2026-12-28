@@ -167,7 +167,7 @@ def without_step_words(said: str, action: Any) -> str:
         return said
     name = re.escape(str(action))
     said = re.sub(rf"^step \d+ \('{name}'\) failed: ", "", said)
-    return re.sub(rf"^(?:step \d+ \('{name}'\)|Assembly step '{name}') failed with an unexpected error", "unexpected error", said)
+    return re.sub(rf"^step \d+ \('{name}'\) failed with an unexpected error", "unexpected error", said)
 
 
 def with_tip(text: str, error: Any) -> str:

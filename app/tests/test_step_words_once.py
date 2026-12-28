@@ -43,7 +43,7 @@ def test_an_unexpected_error_keeps_its_kind_and_is_named_once(monkeypatch):
 
 
 def test_the_words_of_the_join_runner_are_not_said_twice():
-    failure = TransformationError("Assembly step 'polars_cast' failed with an unexpected error (RuntimeError)")
+    failure = TransformationError("step 1 ('polars_cast') failed with an unexpected error (RuntimeError)")
     sentence = str(step_failure_error("The join 'J'", STEPS, 2, failure, "Correct the step."))
     assert sentence.startswith("The join 'J' cannot be built: step 2 ('polars_cast') failed: unexpected error (RuntimeError)"), sentence
     assert sentence.count("failed") == 1
