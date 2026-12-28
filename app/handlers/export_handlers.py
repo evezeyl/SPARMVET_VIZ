@@ -66,6 +66,7 @@ from app.modules.export_fields_store import (
 from app.modules.plot_issue_reporter import figure_sentence, plot_warning_text
 from app.modules.figure_notes import FigureNotes, figure_audit_line, figure_notes, notes_file_text
 from app.modules.steps_effect import figures_and_every
+from app.modules import calculated_run, calculated_values
 from app.modules.incomplete_removal import ROW_STEP_TYPES
 from viz_factory.checked_plot import plot_warnings
 from viz_factory.checked_plot import with_sentence_below
@@ -1805,10 +1806,19 @@ def define_export_server(input, output, session, *,
                     if _figures_why:
                         logging.getLogger(__name__).warning("what the audit steps take away from the figures could not be computed: %s", _figures_why)
 
+                # Whether the values the recipe works out followed the steps (D-2045), measured by one more run; only a row step can make them not follow
+                _calculated = {}
+                if any(_r["action"] in ROW_STEP_TYPES for _r in _place_records):
+                    _calculated = calculated_run.measure(orchestrator, bootloader.get_app_folder("tables"), bootloader.get_app_folder("audit_trial"), data_analysis_recipe_id, _place_nodes_all)
+                    if _calculated is None:      # the measure failed before it knew the figures: every figure a row step reaches says that the app cannot tell
+                        _calculated = {p: calculated_values.Verdict(calculated_values.CANNOT_TELL, why=calculated_values.NOT_RUN)
+                                       for _r, _f in zip(_place_records, _step_facts) if _r["action"] in ROW_STEP_TYPES for p in _f["plots"]}
+
                 def _app_remarks(p_id: str) -> list[str]:
                     reaching = [_r for _r, _f in zip(_place_records, _step_facts) if p_id in _f["plots"]]
                     said = figure_audit_line(p_id, [_r["action"] for _r in reaching], len(_plot_seed_steps.get(p_id, ())), _every_figure, entity_words(cfg.raw_config))
-                    return ([said] if said else []) + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
+                    worked_out = calculated_values.sentence(_calculated[p_id], entity_words(cfg.raw_config)) if p_id in _calculated and p_id not in failed_plots else None
+                    return [x for x in (said, worked_out) if x] + ([] if p_id in failed_plots else [line.text for line in rows_lines.get(p_id) or []])
 
                 # The notes file beside each picture (D-1948, D-1964): written for a refused figure too (D-2027)
                 for p_id, spec in all_plots:
