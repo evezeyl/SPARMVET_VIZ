@@ -33,7 +33,8 @@ from utils.errors import TransformationError
 from utils.fix_text import split_fix
 from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, YEAR_NOT_WRITTEN, FormulaError, evaluate_formula, four_digit_year_readers, text_cast_message
 from utils.polars_types import FORMAT_EXAMPLES, columns_named, decimal_cast_refusal
-from utils.polars_types import text_dtype_names
+from utils.polars_types import is_dtype_name, text_dtype_names
+from utils.recipe_check import cast_type_refusal
 from utils.signature_params import call_arguments, read_parameters, widget_for_default
 from utils.step_values import column_value_problems, formula_text_problems
 from utils.ui_schema import step_problems
@@ -204,10 +205,10 @@ def _kwargs(spec: dict, target, action: str) -> dict:
 
 
 def _dtype(name: str):
-    dtype = getattr(pl, str(name), None)
-    if not (isinstance(dtype, type) and issubclass(dtype, pl.DataType)) and not isinstance(dtype, pl.DataType):
-        raise TransformationError(f"{name!r} is not a Polars dtype", tip="Write a Polars dtype name such as Int64, Float64, String, Date")
-    return dtype
+    if not is_dtype_name(name):
+        what, fix = cast_type_refusal(name)
+        raise TransformationError(f"{what}: {fix}", tip=fix)   # the run of the steps keeps the words, not the tip
+    return getattr(pl, name)
 
 
 def _formula(text: str, schema=None):

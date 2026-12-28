@@ -850,6 +850,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | ST25 | E | a step has a `description` and no `ui_label` (a sentence stands under a heading; words PROVISIONAL) | says to add the heading or move the sentence |
 | ST26 | E | `column_descriptions` of a step is not a mapping of a column to a text that is not empty (D-2017, item 645; words PROVISIONAL) | says the form to write |
 | ST27 | A | `column_descriptions` names a column that its step neither makes nor changes; silent when the app cannot tell the columns of the step (words PROVISIONAL) | names the step and the column |
+| ST28 | E | a `polars_cast` step whose `dtype` is a word that is no Polars dtype (`int`, `string`, a wrong word): the action refuses it when the table is built. The action and the check ask one function (`utils.polars_types.is_dtype_name`), so `Utf8` or `Duration`, which a field of `input_fields` cannot declare, are accepted here (words PROVISIONAL) | for an old word the replacement or the suggestions of FD02 (for `categorical` also: where `categories:` can be written); else the list of types |
 | PS09 | A | a layer with `fun_data: mean_se`: plotnine computes the standard deviation dividing by n instead of n minus 1 (D-0278 point 2; words PROVISIONAL) | names the usual standard error computed in a step, and `mean_cl_normal` |
 | J01 | E | unknown key in a join (`info`, `output_fields`, `final_contract`, ...) | replacement |
 | J02 | E | join without `ui_label` (the old `label` is told as renamed) | |

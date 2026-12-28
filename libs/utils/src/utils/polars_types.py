@@ -6,7 +6,7 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, function:decimal_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
+# provides: function:text_dtype_names, function:is_dtype_name, function:dtype_with_parameters, function:format_problem, function:decimal_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/ingestion/src/ingestion/declared.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
@@ -66,6 +66,14 @@ def text_dtype_names() -> Tuple[str, ...]:
             continue
         found.append(name)
     return tuple(sorted(found))
+
+
+def is_dtype_name(name: Any) -> bool:
+    """True when `name` is the name of a Polars dtype, the words the step polars_cast can be given (the action and the check ST28 ask here).
+
+    Wider than `text_dtype_names`: a column can be cast to a type that a text file cannot hold (Duration)."""
+    cls = getattr(pl, name, None) if isinstance(name, str) else None
+    return isinstance(cls, type) and issubclass(cls, pl.DataType) and cls is not pl.DataType
 
 
 def dtype_with_parameters(name: str, field: dict):
