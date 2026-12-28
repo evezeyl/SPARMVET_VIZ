@@ -45,6 +45,7 @@ LISTED = {
     ("app/modules/app_features_validator.py", None, "brings its right panel"): (None, "a start message about the setup, read by who writes it"),
     ("app/modules/app_root.py", "blueprint_folder_inside_home", "is inside HOME"): (None, "a start message that stops the app: the folders of the setup are wrong"),
     ("app/modules/app_root.py", None, "This folder belongs to the SPARMVET-VIZ app"): (None, "the README of the app's folder, about drafts"),
+    ("app/modules/renamed_keys.py", "_way_out", "Delete Session in the Session panel"): ("session_management_enabled", "a stored session is read only where the app keeps sessions"),
     ("app/modules/renamed_keys.py", None, "their own API key"): (None, "a start message about an old setup file"),
     ("app/modules/renamed_keys.py", None, "`raw_data` is removed"): (None, "a start message about an old setup file"),
     ("app/modules/renamed_keys.py", None, "it now controls the Blueprint Architect tab"): (None, "a start message about an old setup file"),

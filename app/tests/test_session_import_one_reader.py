@@ -313,7 +313,7 @@ def test_row_3_a_save_with_a_step_the_app_cannot_apply_is_refused_in_both_zips_a
         bad = data
         for name in [n for n in names_of(data) if "/audits/" in n and n.endswith(".json")]:
             bad = edit_json(bad, name, add_unknown)
-        assert_refused(empty_app(tmp_path, kind), bad, "mystery_step")
+        assert_refused(empty_app(tmp_path, kind), bad, "a kind of step this app does not know")
 
 
 def test_row_4_a_session_made_with_other_software(tmp_path, monkeypatch):

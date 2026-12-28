@@ -140,13 +140,19 @@ def _no_rsvg(monkeypatch, present: bool):
     monkeypatch.setattr("shutil.which", lambda name, *a, **k: ("/x/rsvg-convert" if present else None) if name == "rsvg-convert" else which(name, *a, **k))
 
 
+class _Notes(list):
+    def __init__(self):
+        super().__init__()
+        self.shown: list = []
+
+
 def _export_with_notes(tmp_path, monkeypatch, *, rsvg: bool, rendered=("pdf", "html"), **values):
-    """(README.txt, the notices shown, in order: each has the same id, so the last one is what stays on screen)."""
+    """(README.txt, the notices as shown, in order: each has the same id, so the last one is what stays on screen)."""
     _no_rsvg(monkeypatch, rsvg)
-    notes: list = []
+    notes = _Notes()
     z, _ = _export(tmp_path, monkeypatch, rendered=rendered, notes=notes, **values)
     readme = next(z.read(n).decode() for n in z.namelist() if n.endswith("/README.txt"))
-    return readme, [text for _, text in notes]
+    return readme, notes.shown
 
 
 @pytest.mark.parametrize("preset,dpi", [("web", 300), ("publication", 600)])
