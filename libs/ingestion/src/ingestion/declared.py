@@ -207,7 +207,10 @@ def _refuse_typed(lf: pl.LazyFrame, dataset_name: str, fields: Dict[str, Any], c
     problems, tips = [], []
     for slug, source in other_kind.items():
         problems.append(f"The column '{slug}' is declared as {fields[slug]['type']}, and the file holds it as {source}. The app does not convert it.")
-        tips.append(f"Suggestion: declare the type that column '{slug}' has in the file, or change the file.")
+        if fields[slug].get("is_entity_id"):                     # a number type is no way out: an id is String or Categorical (E03)
+            tips.append(f"Suggestion: save the id column '{slug}' as text in the file. An id is declared as String or Categorical, not as a number.")
+        else:
+            tips.append(f"Suggestion: declare the type that column '{slug}' has in the file, or change the file.")
     if changed:
         found = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).cast(pl.String).implode().alias(slug)
                            for slug, flag in changed.items()]).collect()
@@ -301,6 +304,9 @@ def _changed(column: pl.Expr, source, target) -> pl.Expr:
     return column.is_not_null() & lost
 
 
+_TOO_MANY_DIGITS = re.compile(r"\.\d{9}\d*[1-9]")
+
+
 def _value_of(word: str, source, field: Dict[str, Any]):
     """The value of the type `source` that the text `word` writes, as a Series of one value; None when the column cannot hold what is written ("NA" in a number
     column, 999 in Int8, a finer time than the column keeps). That is no error: such a word names no cell of this column, as in a text file."""
@@ -322,13 +328,25 @@ def _value_of(word: str, source, field: Dict[str, Any]):
         elif base in (pl.Date, pl.Time, pl.Datetime) and field.get("type") == base.__name__:
             read = text.to_frame().select(_parse(pl.col("word"), field["type"], None, field))["word"]      # the recipe's format, unit and time zone
             value = read.cast(source, strict=False)         # then the column's own unit
-            if value[0] is None or value.cast(read.dtype, strict=False)[0] != read[0]:
+            if value[0] is None or value.cast(read.dtype, strict=False)[0] != read[0] or _cut_by_the_read(text, read, field):
                 return None
         else:
             return None
     except (pl.exceptions.PolarsError, InvalidOperation):
         return None
     return value if value[0] is not None else None
+
+
+def _cut_by_the_read(word: pl.Series, read: pl.Series, field: Dict[str, Any]) -> bool:
+    """True when the text writes a finer time than `read`, its value, holds (a fraction below the unit; a time of day in a date): the value is another one then."""
+    if _TOO_MANY_DIGITS.search(word[0]):
+        return True                                             # below a nanosecond, which every parse cuts
+    time = word.str.to_time(format=field["format"], strict=False)       # the time of day that is written, in ns, for any year; None: no time is written
+    if time[0] is None:
+        return False
+    if read.dtype == pl.Date:
+        return time.cast(pl.Int64)[0] != 0
+    return time.dt.nanosecond()[0] != read.dt.nanosecond()[0]
 
 
 def _listed_as_missing(column: pl.Expr, source, words: List[str], field: Dict[str, Any]):

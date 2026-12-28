@@ -212,7 +212,7 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 
 ## 7. Keys
 
-Code: `libs/utils/src/utils/table_keys.py`. Decided in D-0025 (ADR-101 supersedes points 1 and 2 of ADR-089 on the form of the key) and D-1473 (a key is the hash of a place and of its parents); `ENGINE_CACHE_VERSION = "7"` (line 83).
+Code: `libs/utils/src/utils/table_keys.py`. Decided in D-0025 (ADR-101 supersedes points 1 and 2 of ADR-089 on the form of the key) and D-1473 (a key is the hash of a place and of its parents); the engine cache version is the constant `ENGINE_CACHE_VERSION` there.
 
 ### 7.1 The series key
 

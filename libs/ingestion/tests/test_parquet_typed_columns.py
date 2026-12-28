@@ -191,3 +191,47 @@ def test_categories_are_stripped_like_other_texts(tmp_path):
 def test_a_column_with_no_value_at_all_takes_the_declared_type(tmp_path):
     out = read(tmp_path, pl.Series([None, None], dtype=pl.Null), {"type": "Int64"})
     assert out.to_list() == [None, None] and out.dtype == pl.Int64
+
+
+def _fine(unit, *values):
+    return pl.Series(list(values), dtype=pl.Int64).cast(pl.Datetime(unit))
+
+
+DATETIME = {"type": "Datetime", "format": "%Y-%m-%d %H:%M:%S%.f"}
+MIDNIGHT_1900 = -2_208_988_800
+
+
+@pytest.mark.parametrize("series, field, word", [
+    (_fine("us", MIDNIGHT_1900 * 10**6), {**DATETIME, "time_unit": "ms"}, "1900-01-01 00:00:00.000500"),
+    (_fine("ns", MIDNIGHT_1900 * 10**9), {**DATETIME, "time_unit": "ms"}, "1900-01-01 00:00:00.000500"),
+    (_fine("ns", MIDNIGHT_1900 * 10**9), DATETIME, "1900-01-01 00:00:00.0000005"),
+    (_fine("us", 253_402_214_400 * 10**6), {**DATETIME, "time_unit": "ms"}, "9999-12-31 00:00:00.000500"),
+    (_fine("ns", MIDNIGHT_1900 * 10**9), {**DATETIME, "time_unit": "ns"}, "1900-01-01 00:00:00.0000000005"),
+    (pl.Series([0], dtype=pl.Int64).cast(pl.Time), {"type": "Time", "format": "%H:%M:%S%.f"}, "00:00:00.0000000005"),
+    (pl.Series([-25567], dtype=pl.Int32).cast(pl.Date), {"type": "Date", "format": "%Y-%m-%d %H:%M"}, "1900-01-01 12:00"),
+], ids=["ms word on us", "ms word on ns", "us word on ns", "far year", "below ns", "time below ns", "time of day in a date"])
+def test_a_word_finer_than_its_reading_leaves_the_value_as_in_a_tsv(tmp_path, series, field, word):
+    typed = read(tmp_path, series, field, words=[word])
+    assert typed.cast(pl.Int64).to_list() == series.cast(typed.dtype).cast(pl.Int64).to_list()
+    assert typed.null_count() == 0
+
+
+@pytest.mark.parametrize("unit, word", [("ms", "9999-12-31 00:00:00.5000000"), ("us", "0001-01-01 00:00:00.500000000")])
+def test_a_word_that_the_unit_holds_still_names_its_value_in_a_far_year(tmp_path, unit, word):
+    seconds = 253_402_214_400 if unit == "ms" else -62_135_596_800
+    series = _fine(unit, seconds * {"ms": 10**3, "us": 10**6}[unit] + {"ms": 500, "us": 500_000}[unit])
+    assert read(tmp_path, series, {**DATETIME, "time_unit": unit}, words=[word]).null_count() == 1
+
+
+def test_a_date_word_with_midnight_names_the_day(tmp_path):
+    series = pl.Series([-25567], dtype=pl.Int32).cast(pl.Date)
+    assert read(tmp_path, series, {"type": "Date", "format": "%Y-%m-%d %H:%M"}, words=["1900-01-01 00:00"]).null_count() == 1
+
+
+@pytest.mark.parametrize("is_id", [True, False])
+def test_the_suggestion_for_a_number_column_declared_text_can_be_followed(tmp_path, is_id):
+    with pytest.raises(Exception) as told:
+        read(tmp_path, pl.Series([1, 2]), {"type": "String", **({"is_entity_id": True} if is_id else {})})
+    text = f"{told.value} {getattr(told.value, 'tip', '')}"
+    assert ("save the id column" in text) is is_id
+    assert ("declare the type that column" in text) is not is_id
