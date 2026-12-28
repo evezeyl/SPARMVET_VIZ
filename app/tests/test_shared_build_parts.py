@@ -423,3 +423,13 @@ def test_the_shared_draw_hands_the_plot_engine_the_recipe_with_the_plot_defaults
     assert plot_id == "p_plain" and given is table
     assert recipe == plot_render_recipe(raw, "p_plain", raw["analysis_groups"]["g"]["plots"]["p_plain"])
     assert recipe["plot_defaults"] == {"theme": "modif_theme_bw"} and recipe["plot_engine"] == "python-plotnine" and list(recipe["plots"]) == ["p_plain"]
+
+
+def test_a_refused_step_of_tier3_says_its_way_out_once_when_the_message_already_holds_it():
+    class _Refuses:
+        def run(self, lf, steps):
+            raise TransformationError("refused. Round first", tip="Round first")
+
+    with pytest.raises(TransformationError) as error:
+        list(tier3_frames(_Refuses(), pl.LazyFrame({"a": [1]}), [{"action": "polars_cast"}], "R", "P", raw={}))
+    assert str(error.value).count("Round first") == 1

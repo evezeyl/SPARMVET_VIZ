@@ -167,6 +167,8 @@ def step_failure_error(where: str, steps: Sequence[Any], number: int, error: Bas
     named = f"step {number} ('{action}')" if action else f"step {number}"
     why = short_engine_text(error)
     extra = getattr(error, "tip", None)
+    if extra and extra in why:                  # already said by the message: not twice
+        extra = None
     return TransformationError(f"{where} cannot be built: {named} failed: {why}" + (f" ({extra})" if extra else ""), tip=tip)
 
 
