@@ -1,11 +1,12 @@
-"""The handlers of the Session panel and of the export exist only where their flag is on (ADR-071, positive inclusion).
+"""The handlers of the Session panel and of the export exist only where their flag is on (ADR-071, positive inclusion): also the one-line outputs of the two panels that
+`home_theater` and `id_warning_handlers` hold.
 
 A control that is not created can still be sent by a changed page, so a module that is switched off must register no effect, output or download. The two `define_*_server`
-functions are run with the flags of every shipped app features file, and every registration is written down by name. `test_every_app_features_starts.py` starts the app itself
+functions (of the two modules, of the warning of the ids and of the lines beside the export buttons) are run with the flags of every shipped app features file, and every registration is written down by name. `test_every_app_features_starts.py` starts the app itself
 with each file.
 
 # @deps
-# consumes: app/handlers/session_handlers.py (define_session_server), app/handlers/export_handlers.py (define_export_server), app/src/bootloader.py (Bootloader), config/app_features/*.yaml
+# consumes: app/handlers/session_handlers.py (define_session_server), app/handlers/export_handlers.py (define_export_server), app/handlers/id_warning_handlers.py (define_server), app/handlers/home_theater.py (register_comments_lines), app/src/bootloader.py (Bootloader), config/app_features/*.yaml
 # @end_deps
 """
 from pathlib import Path
@@ -14,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 from shiny import reactive, render
 
-from app.handlers import export_handlers, session_handlers
+from app.handlers import export_handlers, home_theater, id_warning_handlers, session_handlers
 from app.src.bootloader import Bootloader
 
 REPO = Path(__file__).resolve().parents[2]
@@ -75,6 +76,23 @@ def _export(monkeypatch, loader) -> set:
     return names
 
 
+def _panel_lines(monkeypatch, loader) -> set:
+    """The lines of the two panels that other modules hold: the comments lines of HOME and the warning of the ids (HOME's own, its export line)."""
+    names = _record(monkeypatch)
+    home_theater.register_comments_lines(lambda fn: fn, loader, lambda: None)
+    id_warning_handlers.define_server(MagicMock(), lambda fn: fn, MagicMock(), bootloader=loader, safe_input=lambda _i, _k, default: default,
+                                      id_run_state=reactive.Value(None))
+    return names
+
+
+# the warning of HOME and its three clicks exist in every setup
+ID_WARNING = {"id_warning_ui", "_on_read", "_on_show", "_on_hide"}
+
+
+def _expected_lines(panel: bool, export: bool) -> set:
+    return ID_WARNING | ({"session_comments_line"} if panel else set()) | ({"export_comments_line", "export_id_warning_ui"} if export else set())
+
+
 def test_every_shipped_file_is_in_the_table():
     assert {p.stem for p in (REPO / "config" / "app_features").glob("*.yaml")} == set(FILES)
 
@@ -94,6 +112,11 @@ def test_the_export_handlers_of_each_file(monkeypatch, name):
     assert _export(monkeypatch, loader) == (EXPORT if FILES[name][1] else set())
 
 
+@pytest.mark.parametrize("name", sorted(FILES))
+def test_the_lines_of_the_panels_of_each_file(monkeypatch, name):
+    assert _panel_lines(monkeypatch, Bootloader(name)) == _expected_lines(*FILES[name])
+
+
 @pytest.mark.parametrize("flags", [(), ("session_management_enabled",), ("export_enabled",)])
 def test_each_flag_alone_and_neither(monkeypatch, flags):
     """No shipped file has sessions without export: the combinations are asked directly."""
@@ -102,3 +125,4 @@ def test_each_flag_alone_and_neither(monkeypatch, flags):
     panel, export = "session_management_enabled" in flags, "export_enabled" in flags
     expected = ALWAYS | (PANEL if panel else set()) | (BUNDLE_IMPORT if export else set()) | (IMPORT_ANSWERS if flags else set())
     assert _session(monkeypatch, loader) == expected
+    assert _panel_lines(monkeypatch, loader) == _expected_lines(panel, export)
