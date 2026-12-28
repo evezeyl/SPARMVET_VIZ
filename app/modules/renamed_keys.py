@@ -259,14 +259,15 @@ def renamed_app_features_key_errors(config: dict, where: str) -> list[Deployment
     return errors
 
 
-def legacy_session_problem(raw: dict, where: str) -> str | None:
-    """A message naming the fix when a stored session uses keys from before the rename, else None."""
+def legacy_session_problem(raw: dict, where: str, origin: str = "stored") -> str | None:
+    """A message naming the fix when a session file uses keys from before the rename, else None. `origin` (`_way_out`) says where the file is."""
     old = [k for k in RENAMED_SESSION_KEYS if k in raw]
     if not old:
         return None
     pairs = ", ".join(f"'{k}' is now '{RENAMED_SESSION_KEYS[k]}'" for k in old)
-    return (f"{where} was saved before the configuration rename ({pairs}). "
-            f"Rename these keys in that file, or delete the session and start a new one from the template.")
+    # an imported zip or bundle stored nothing, so there is no file to edit and no session to delete
+    way_out = "Rename these keys in that file, or delete the session and start a new one from the template." if origin == "stored" else _way_out(origin)
+    return f"{where} was saved before the configuration rename ({pairs}). {way_out}"
 
 
 # Audit steps. A step the app cannot apply is refused with a plain message and never skipped in silence (Eve, 2026-11-15; PLOT-TABLE-ORDER-1).
