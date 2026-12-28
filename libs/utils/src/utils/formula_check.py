@@ -423,6 +423,30 @@ def exponent_columns(text) -> List[str]:
     return list(dict.fromkeys(name for name in found if name))
 
 
+_WHOLE_NUMBER_NAMES = ("Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64")
+_TEXT_NAMES = ("String", "Utf8", "Categorical")
+
+
+def _cast_target(node: ast.AST) -> str:
+    """The name of the Polars type of `<x>.cast(pl.<Type>)`, "" when `node` is not such a call."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "cast"):
+        return ""
+    given = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "dtype"), None)
+    return given.attr if isinstance(given, ast.Attribute) else ""
+
+
+def integer_casts(text) -> List[str]:
+    """The columns a formula casts to a whole-number type directly (`pl.col('x').cast(pl.Int64)`), in order of appearance. A cast that is cast to text right after
+    (`.cast(pl.Int64).cast(pl.String)`, the known way to write a year as a label) is not listed. Empty for a formula that cannot be read; a cast of a computed value
+    (`(pl.col('x') * 2).cast(pl.Int64)`) is not seen."""
+    tree = parse_formula(text)
+    if isinstance(tree, list):
+        return []
+    to_text = {id(node.func.value) for node in ast.walk(tree) if _cast_target(node) in _TEXT_NAMES}
+    found = [_column_exponent(node.func.value) for node in ast.walk(tree) if _cast_target(node) in _WHOLE_NUMBER_NAMES and id(node) not in to_text]
+    return list(dict.fromkeys(name for name in found if name))
+
+
 class _Checker:
     """Walks the syntax tree; `kind` of an expression is 'module', 'expr', or a namespace name."""
 

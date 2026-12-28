@@ -55,7 +55,7 @@ from utils.smooth_weight import draws_quantile, draws_smooth, ignored_weight_wor
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
-from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, text_cast_message
+from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_problems, exponent_columns, formula_problems, integer_casts, text_cast_message
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
@@ -1133,6 +1133,8 @@ class _Check:
                     if dtype in FORMAT_EXAMPLES and types.get(column) in (pl.String, pl.Categorical, pl.Enum):
                         say("ST18", f"{where}.dtype", text_cast_message(f"polars_cast of the column {column!r}", dtype))
                     made = _declared_dtype({"type": dtype})
+                    if made is not None and made.is_integer() and said is not None and not self._cast_to_text_next(steps, index, column):
+                        self._integer_cast_advice(f"{where}.dtype", column, types.get(column), said)
                     if made is None:
                         types.pop(column, None)
                     else:
@@ -1145,6 +1147,9 @@ class _Check:
                         if not formula_problems(text):  # a formula that is refused already is told once (ST06)
                             for message in cast_problems(text, types):
                                 say("ST06", f"{where}.{param}", message)
+                            for column in integer_casts(text):
+                                if said is not None:
+                                    self._integer_cast_advice(f"{where}.{param}", column, types.get(column), said)
             for param, what, fix in column_value_problems(step, types, known):
                 if said is not None and (f"{where}.{param}", what) not in said:
                     said.add((f"{where}.{param}", what))
@@ -1160,6 +1165,26 @@ class _Check:
             if not self._follow_columns(step, types, known):
                 return False
         return True
+
+    @staticmethod
+    def _cast_to_text_next(steps: list, position: int, column: str) -> bool:
+        """True when the step after `steps[position - 1]` casts `column` to text: the known two-step cast of a whole number that was read as a decimal (a year), which is not warned."""
+        following = steps[position] if position < len(steps) else None
+        if not isinstance(following, dict) or following.get("action") != action_names.CAST or following.get("dtype") not in ("String", "Categorical"):
+            return False
+        columns = following.get("columns")
+        return isinstance(columns, list) and column in columns
+
+    def _integer_cast_advice(self, where: str, column: str, dtype: Any, said: set) -> None:
+        """ST29 (advice, never blocks, D-0376): a column that is KNOWN to hold decimals is cast to whole numbers. Polars cuts off the decimals of a Float and rounds those of a Decimal
+        with no message; the check cannot see the values, so it says when nothing is lost. A column of unknown type is not warned. Words PROVISIONAL."""
+        if dtype is None or not (dtype.is_float() or dtype.is_decimal()) or (where, column) in said:
+            return
+        said.add((where, column))
+        self.add("ST29", where,
+                 f"the column {column!r} holds decimal numbers and is made whole numbers here: decimals are lost with no message (a Float is cut off, 2.7 becomes 2; a Decimal is rounded). "
+                 "Nothing is lost if every value is already a whole number (a year, for example); the check does not read the values.",
+                 "Suggestion: check the values of this column, or keep it as decimal numbers (round it in a step of your own if that is what you mean).", "A")
 
     @staticmethod
     def _follow_columns(step: dict, types: Dict[str, Any], known: list) -> bool:
