@@ -1,3 +1,4 @@
+# engine: python-polars (the values at the join as a LazyFrame; Polars errors caught)
 """Does an uploaded metadata file match the data it is joined to, where the data tables name no id column? (D-1912, D-1911)
 
 What the HOME user needs: where a data table names its id column, a metadata update is judged by the set of ids (`app/modules/metadata_update.py`). Where it names none,
