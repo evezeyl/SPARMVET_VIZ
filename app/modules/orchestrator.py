@@ -16,6 +16,7 @@ from typing import Any, Callable
 from utils.place_names import place_name
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
 from utils.id_completion import IdReport, Participant, TableIds, participants
+from utils.build_failure import computed_failure
 from transformer.anchor import read_anchor_if_key
 from app.shared.build import (refuse_an_unsound_audit_form, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, repeated_lines_of, empty_cells_of, explain_join_failure, explain_table_failure,
                               explain_tier2_failure, explain_tier3_failure, id_report, ingredient_parts, join_parts, named_place_path_for, read_plain, schemas_of, store_table,
@@ -784,7 +785,14 @@ class DataOrchestrator:
         # Path C: assembly — ordered ingredient dict so DataAssembler starts
         # from the correct base (first declared ingredient, not first dict key)
         parts = join_parts(data_analysis_recipe_id, data_analysis_recipe, collection_id, collection_spec, ingredients, all_schemas)
-        lf = parts.assembler.assemble(parts.steps)
+        try:
+            lf = parts.assembler.assemble(parts.steps)
+        except Exception as exc:
+            # a joined table whose own step is wrong is told only here, where its columns are first read: the message names that table and its step
+            if all(computed_failure(ingredients[ds]) is None for ds in parts.ingredient_ids):
+                raise
+            raise explain_join_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, parts, ingredients, all_schemas,
+                                       self.locator(data_analysis_recipe_id), self.read_memo) from exc
 
         # ADR-101: the Tier 1 key of THIS table (its definition and that of what it reads, the data files it reads, the engine and
         # its version) is written into the anchor, so a change in any of them rebuilds it and a change elsewhere does not.

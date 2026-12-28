@@ -63,6 +63,7 @@ from app.shared.plan_composer import compose_plan_book
 from app.shared.plot_rows_line import place_origins, plot_lines
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
+from utils.build_failure import computed_failure
 from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.recipe_tiers import join_from, named_place_index, plot_entries
@@ -358,7 +359,12 @@ class PreviewService:
             if stored is not None:
                 return stored, key
             with _at(name, 1):
-                lf = parts.assembler.assemble(copy.deepcopy(parts.steps))
+                try:
+                    lf = parts.assembler.assemble(copy.deepcopy(parts.steps))
+                except Exception as exc:       # a joined table whose own step is wrong is told only here (as HOME's `_materialize_tier1`)
+                    if all(computed_failure(read_tables[ds]) is None for ds in parts.ingredient_ids):
+                        raise
+                    raise explain(exc) from exc
             try:
                 return store_table(lf, path, TIER1_KEY_META, key, join_checks=parts.assembler.join_checks,
                                    still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key
