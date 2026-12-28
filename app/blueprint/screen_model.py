@@ -225,6 +225,24 @@ def _time_and_size(path: Path) -> Tuple[Optional[int], Optional[int]]:
     return stat.st_mtime_ns, stat.st_size
 
 
+def step_count_lines(counts: StepRows) -> list:
+    """The rows at each step of a tier, one sentence a step. A join step says how many lines became how many (D-1811, numbers only; words PROVISIONAL); a count
+    that is not known is not said."""
+    before, out = counts.start, []
+    for number, action, rows in counts.rows:
+        if number:
+            said = f"Step {number} ({action}): "
+            if action in action_names.TIER1_ONLY and before is not None:      # the joins
+                said += f"{before} {'line' if before == 1 else 'lines'} became {rows} at this join."
+            elif before is not None and before >= rows:
+                said += f"{before} rows before, {rows} after ({before - rows} removed)."
+            else:
+                said += f"{rows} rows after."
+            out.append(said)
+        before = rows
+    return out
+
+
 class ScreenModel(FormParts):
     """The screen's view of one open draft session."""
 

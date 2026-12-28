@@ -722,6 +722,7 @@ The left panel holds the tree of the recipe parts (foldable) and BLUEPRINT's own
 | Tier 2 | "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." (shown only when table A also feeds a join; M809 point 4, the Tier 2 moment is row 4; D-1365: tier 2 runs for any table, the row's old sentence is withdrawn; built 2026-12-17, D-1380: the words are `utils.recipe_tiers.tier2_unseen_words`, shared with HOME's check, advice S12, `recipe_format_spec.md`) |
 | Named T3 | "A named T3 reads a named T2 and has data steps of its own. A plot has no steps: it reads a place with `from:`." (PROPOSAL, not in the code as written) |
 | Step counts | "Step 2 (modif_filter): 412 rows before, 380 after (32 removed)." |
+| Step counts at a join (D-1811; built) | "Step 1 (polars_join): 42 lines became 126 at this join." Numbers only, at the join's tier 1; before the first join step the rows are those of the first table of `from:` as the join reads it (the lines the completion of the ids added are counted). Not known: no join sentence |
 | Step fails | "Table Summary stops at step 3 (modif_filter): the column 'scor' does not exist. Did you mean 'score'? Shown: the table after step 2." |
 | Below a failure | "Not built: plot amr_bar reads table Summary, which stops at step 3." |
 | No data | "Table Quality has no data file in this session. Upload one, or name it in the example data." |

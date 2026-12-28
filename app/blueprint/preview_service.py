@@ -119,10 +119,12 @@ class PreviewFailed:
 @dataclass(frozen=True)
 class StepRows:
     """The rows after each step of the tier of a place: ((step number, action, rows), ...), from step 0 (the table before the first step). `failed`: the
-    error of the first step that fails; the steps after it have no row count."""
+    error of the first step that fails; the steps after it have no row count. `start`: for a join, which has no step 0, the rows of the table its first step
+    starts from (the first of its `from:`); None when that is not known."""
     place: Place
     rows: tuple
     failed: Optional[PreviewFailed] = None
+    start: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -165,6 +167,7 @@ class _Tier:
     full: Callable[[], tuple]                      # () -> (the stored table, its key)
     explain: Callable[[BaseException], Exception]
     first: int = 0      # the first step that has a table: 1 for a join (before its first step there are only the tables of its `from:`, each previewed by its own name)
+    start: Optional[Callable[[], pl.LazyFrame]] = None      # for a join, the table its first step starts from (only counted, never stored)
 
     @property
     def actions(self) -> tuple:
@@ -335,7 +338,7 @@ class PreviewService:
                                    still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key
             except pl.exceptions.PolarsError as exc:
                 raise explain(exc) from exc
-        return _Tier(parts.steps, prefix, full, explain, first=1)
+        return _Tier(parts.steps, prefix, full, explain, first=1, start=lambda: read_tables[parts.ingredient_ids[0]])
 
     def _place(self, raw: dict, place_id: str, tier: str, words: str) -> tuple:
         """(the table the named place is written in, the place) for the id of a named T2 (`tier2`) or named T3 (`tier3`); the plain refusal when the recipe has none."""
@@ -471,7 +474,13 @@ class PreviewService:
             except Exception as exc:    # noqa: BLE001
                 return StepRows(place, tuple(rows), self._failed(Place(place.name, place.tier, None), exc))
             rows.append((k, tier.actions[k - 1] if k else None, n))
-        return StepRows(place, tuple(rows))
+        start = None
+        if tier.start is not None and rows:
+            try:
+                start = tier.start().select(pl.len()).collect().item()
+            except Exception:           # noqa: BLE001 - not known: the screen then says the rows after the first step only; a failing step is said by its own table
+                pass
+        return StepRows(place, tuple(rows), start=start)
 
     def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Drawn | PreviewFailed:
         """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure.
