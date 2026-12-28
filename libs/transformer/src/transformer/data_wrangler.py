@@ -10,7 +10,7 @@
 import polars as pl
 from typing import Dict, Any, List
 # Import the registry functions
-from transformer.registry import get_action_function
+from transformer.registry import get_action_function, unknown_action_fix
 from utils.step_migration import removed_action_catalog
 from utils.action_names import JOIN
 from utils.errors import TransformationError, DataAnalysisRecipeError, SPARMVET_Error
@@ -18,7 +18,7 @@ from utils.recipe_tiers import NAMED_TIERS, OLD_AUDIT_LIST, TWO_LIST_REMOVED, na
 from utils.pipeline_error import PipelineError
 
 
-def _failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
+def failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
     """The plain sentence for a step that failed: which step and action, and what is wrong, with no name of an internal error class (an error of our own says what is wrong in its own text; any other
     error is told as unexpected, with its kind in brackets, so that it can still be traced)."""
     if isinstance(exc, SPARMVET_Error):
@@ -57,7 +57,6 @@ class DataWrangler:
             raise ValueError(f"tier must be 'tier1', 'tier2' or 'tier3', not {tier!r}")
         if not body:
             return []
-        tool = "assets/scripts/migrate_recipe_engine_keys.py"
         if not isinstance(body, dict):
             raise DataAnalysisRecipeError(
                 f"A table or a join is a mapping, not {type(body).__name__}.",
@@ -67,14 +66,14 @@ class DataWrangler:
             if old in body:
                 raise DataAnalysisRecipeError(
                     f"'{old}' is not a key of a table or a join any more: {what}.",
-                    tip=f"Rewrite the recipe with {tool}; it moves the steps to tier1 and tier2.")
+                    tip="Move the steps to tier1: {steps: [...]} and to the named places of tier2, directly in the table or the join.")
         if tier not in body:
             return []
         held = body[tier]
         if not isinstance(held, dict):
             raise DataAnalysisRecipeError(
                 f"{tier} is written as {'a list' if isinstance(held, list) else repr(held)}, not as a mapping with steps.",
-                tip=f"Write {tier}: {{steps: [...]}} (the list under steps). Rewrite tool: {tool}.")
+                tip=f"Write {tier}: {{steps: [...]}} (the list under steps).")
         if OLD_AUDIT_LIST in held:
             raise DataAnalysisRecipeError(f"{tier} has the key {OLD_AUDIT_LIST}, which is not used any more.", tip=TWO_LIST_REMOVED)
         if tier in NAMED_TIERS and named_places(body, tier):
@@ -86,7 +85,7 @@ class DataWrangler:
         if extra:
             raise DataAnalysisRecipeError(
                 f"{tier} has the key(s) {', '.join(map(str, extra))}; a tier holds data_engine and steps only.",
-                tip=f"Write the steps under {tier}.steps. Rewrite tool: {tool}.")
+                tip=f"Write the steps under {tier}.steps.")
         steps = held.get("steps")
         if not isinstance(steps, list):
             raise DataAnalysisRecipeError(
@@ -127,7 +126,6 @@ class DataWrangler:
                     surface="plot_overlay",
                     severity="error",
                     evidence={"step_keys": str(list(rule.keys()))},
-                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -140,15 +138,11 @@ class DataWrangler:
                     component="DataWrangler",
                     problem=f"Action '{action_name}' is not registered.",
                     location=f"wrangling step {step_idx}",
-                    fix=str(exc) if action_name in removed_action_catalog() else (
-                        f"'{action_name}' is not a registered wrangling action. "
-                        "See rules_agent_role_bioscientist.md §8 for the authoritative action list."
-                    ),
+                    fix=str(exc) if action_name in removed_action_catalog() else unknown_action_fix(action_name),
                     who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
                     severity="error",
-                    reference="rules_agent_role_bioscientist.md §8",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
@@ -166,14 +160,13 @@ class DataWrangler:
                     surface="plot_overlay",
                     severity="error",
                     evidence={"polars_error": str(exc)},
-                    reference="rules_data_analysis_recipe_structure.md §7",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
                 pe = PipelineError(
                     component="DataWrangler",
-                    problem=_failed_step_words(step_idx, action_name, exc),
+                    problem=failed_step_words(step_idx, action_name, exc),
                     location=f"wrangling step {step_idx}: action='{action_name}'",
                     # an action that refuses its step says the way out in its `tip`: kept (an unexpected error has none)
                     fix=getattr(exc, "tip", None) or "Review the action parameters and the data state at this step.",

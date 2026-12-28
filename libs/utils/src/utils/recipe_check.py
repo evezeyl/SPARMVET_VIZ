@@ -66,9 +66,6 @@ from utils.step_texts import COLUMN_TEXTS, FIELD_TEXT, STEP_WORD_KEYS, TEXT_KEYS
 from utils.ui_schema import STEP_KEYS, step_problems
 from utils.plot_text_check import guides_block_problems
 
-# The tool that rewrites a recipe of the old shape (written in a later step of the engine-keys change); every refusal of an old shape names it.
-REWRITE_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
-
 # Tier-1 actions that only remove or reorder rows: they cannot change the columns or their types (exact names).
 JOIN_KEEPS_COLUMNS = join_keys.JOIN_KEEPS_COLUMNS
 
@@ -405,7 +402,7 @@ class _Check:
                 continue
             if key in old_shapes:
                 self.add((shape_codes or {}).get(key, code), f"{path}.{key}" if path else str(key), f"{key} is not a key of this element any more (the form of the recipe changed)",
-                         f"{old_shapes[key]}. Rewrite tool: {self.spec['old_shapes']['tool']} (it rewrites a recipe file and says what it changed)")
+                         old_shapes[key])
             elif key in renamed:
                 self.add(code, f"{path}.{key}" if path else str(key), f"{key} is not a key of this element", f"{renamed[key]}")
             else:
@@ -479,13 +476,13 @@ class _Check:
     def version(self, raw: dict) -> None:
         current = self.spec["format_version"]
         if "spec_version" not in raw:
-            self.add("V01", "spec_version", "this recipe is in the old format 0", "run the migration tool (assets/scripts/migrate_recipe_format.py)")
+            self.add("V01", "spec_version", "this recipe is in the old format 0", f"write the recipe in the current form: spec_version: {current} at the top, and the steps of each table under tier1: {{steps: [...]}}")
             return
         value = raw["spec_version"]
         if isinstance(value, bool) or not isinstance(value, int):
             self.add("V04", "spec_version", f"spec_version {value!r} is not an integer", f"write spec_version: {current}")
         elif value < current:
-            self.add("V02", "spec_version", f"written for format {value}, this app reads {current}", "run the migration tool")
+            self.add("V02", "spec_version", f"written for format {value}, this app reads {current}", f"write the recipe in the current form, with spec_version: {current}")
         elif value > current:
             self.add("V03", "spec_version", f"written for format {value}, this app reads {current}", "update the app")
 
@@ -852,10 +849,9 @@ class _Check:
 
     def tier(self, body: Any, path: str, code: str, name: str) -> Optional[list]:
         """One tier 1: a mapping with `steps` and an optional `data_engine`. Returns its list of steps, None when it cannot be read."""
-        tool = self.spec["old_shapes"]["tool"]
         if not isinstance(body, dict):
             self.add(code, path, f"{name} is written as a mapping with steps, not as {'a list' if isinstance(body, list) else 'a text or an empty value'} "
-                     "(the form of the recipe changed)", f"write {name}: {{steps: [...]}}. Rewrite tool: {tool} (it rewrites a recipe file and says what it changed)")
+                     "(the form of the recipe changed)", f"write {name}: {{steps: [...]}}")
             return None
         wanted = self.spec["elements"]["tier"]
         known = set(wanted["required"]) | set(wanted["optional"])
@@ -866,7 +862,7 @@ class _Check:
                 self.add(code, f"{path}.{key}", f"{key} is not a key of a tier any more", recipe_tiers.TWO_LIST_REMOVED)
             elif key in ("tier1", "tier2", "tier3"):
                 self.add(code, f"{path}.{key}", f"{key} is written inside {name}: each tier is a key of its own table or joined table, not of another tier",
-                         f"write {key} next to {name}, and keep only data_engine and steps inside it. Rewrite tool: {tool}")
+                         f"write {key} next to {name}, and keep only data_engine and steps inside it")
             else:
                 self.add(code, f"{path}.{key}", f"{key} is not a key of a tier", "a tier holds data_engine and steps only")
         if "data_engine" in body:
@@ -2282,7 +2278,7 @@ class _Check:
                 self.add("PD02", f"plot_defaults.{key}",
                          f"{key} was removed from plot_defaults (removed on {why['date']}): the key did nothing, and a key that does nothing is "
                          f"removed from the recipe. {why['why']}.",
-                         f"Remove the key. Rewrite tool: {self.spec['old_shapes']['tool']} removes it and prints its old value. "
+                         f"Remove the key. "
                          f"Tombstone expires: {self.spec['removed']['tombstone_expires']}")
         # PROVISIONAL (S3): the one seed of the whole recipe, a whole number
         if "random_state" in defaults:

@@ -18,7 +18,6 @@ REMOVED_RECIPE_FILE_KEYS = {
 # file names of a gallery bundle before the rename: recipe file and text file
 LEGACY_GALLERY_FILES = ("recipe_manifest.yaml", "recipe_meta.md")
 
-MIGRATION_HINT = "python assets/scripts/migrate_config_vocabulary.py"
 _REF = "issue evezeyl/SPARMVET_VIZ#27 (configuration rename)"
 
 
@@ -30,7 +29,7 @@ def renamed_data_analysis_recipe_file_key_errors(raw: dict, where: str) -> list[
                 component="ConfigManager",
                 problem=f"The data analysis recipe key '{old}' was renamed to '{new}'.",
                 location=f"{old} in {where}",
-                fix=f"Rename '{old}' to '{new}', or convert the folder with: {MIGRATION_HINT} --recipes <folder> --apply",
+                fix=f"Rename '{old}' to '{new}'.",
                 who="developer", reference=_REF,
             ))
     for old, why in REMOVED_RECIPE_FILE_KEYS.items():
@@ -39,7 +38,7 @@ def renamed_data_analysis_recipe_file_key_errors(raw: dict, where: str) -> list[
                 component="ConfigManager",
                 problem=f"The data analysis recipe key '{old}' was removed: {why}.",
                 location=f"{old} in {where}",
-                fix=f"Delete the '{old}:' line, or convert the folder with: {MIGRATION_HINT} --recipes <folder> --apply",
+                fix=f"Delete the '{old}:' line.",
                 who="developer", reference=_REF,
             ))
     for section in ("joins", *RENAMED_RECIPE_FILE_KEYS):
@@ -51,7 +50,7 @@ def renamed_data_analysis_recipe_file_key_errors(raw: dict, where: str) -> list[
                             component="ConfigManager",
                             problem=f"The join key '{old}' was renamed to '{new}'.",
                             location=f"{section}.{name}.{old} in {where}",
-                            fix=f"Rename '{old}' to '{new}', or convert the folder with: {MIGRATION_HINT} --recipes <folder> --apply",
+                            fix=f"Rename '{old}' to '{new}'.",
                             who="developer", reference=_REF,
                         ))
     return errors

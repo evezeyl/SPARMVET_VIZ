@@ -10,7 +10,8 @@ import os
 from typing import Dict, List, Any
 import polars as pl
 from polars.exceptions import PanicException
-from transformer.registry import get_action_function
+from transformer.data_wrangler import failed_step_words
+from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
 from transformer.join_diagnosis import JoinCheck
 from utils.errors import TransformationError
@@ -51,7 +52,7 @@ class DataAssembler:
             component="DataAssembler", problem=problem,
             location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {index}: action='{step['action']}', right_ingredient='{right_id}'",
             fix=fix, who="data_analysis_recipe_author", category="assembly", surface="plot_overlay", severity="error",
-            evidence=evidence, reference="recipe_format_spec.md 7.5",
+            evidence=evidence,
         )
         print(pe.format())
         raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -155,7 +156,6 @@ class DataAssembler:
             evidence={**({"row_count_before": counts["before"], "row_count_after": counts["after"],
                           "rows_with_missing_key_left": counts["missing_left"], "rows_with_missing_key_right": counts["missing_right"]} if counts else {}),
                       "table": found["table"], "how": str(found["how"])},
-            reference="recipe_format_spec.md 7.5",
         )
         print(pe.format())
         self.cautions.append(pe)
@@ -173,7 +173,6 @@ class DataAssembler:
                     location=f"assembly step {index}",
                     fix="Write every step as `- action: polars_join` with its parameters; the shorthand `- join: {...}` is not read.",
                     who="data_analysis_recipe_author", category="assembly", surface="plot_overlay", severity="error",
-                    reference="recipe_format_spec.md 7.5",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -206,7 +205,6 @@ class DataAssembler:
                 category="assembly",
                 surface="plot_overlay",
                 severity="error",
-                reference="rules_data_analysis_recipe_structure.md §7",
             )
             print(pe.format())
             raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -240,7 +238,6 @@ class DataAssembler:
                         surface="plot_overlay",
                         severity="error",
                         evidence={"available_ingredients": available},
-                        reference="rules_data_analysis_recipe_structure.md §7",
                     )
                     print(pe.format())
                     raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -267,7 +264,6 @@ class DataAssembler:
                         surface="plot_overlay",
                         severity="error",
                         evidence={"step_keys_found": str(actual_keys)},
-                        reference="docs/appendix/data_analysis_recipe_structure.yaml §yaml_resilience",
                     )
                     print(pe.format())
                     raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
@@ -304,15 +300,11 @@ class DataAssembler:
                     component="DataAssembler",
                     problem=f"Unknown assembly action '{action_name}'.",
                     location=f"assembly step {i + 1}",
-                    fix=str(exc) if action_name in removed_action_catalog() else (
-                        f"'{action_name}' is not registered. Check the action name in the data analysis recipe. "
-                        "See rules_agent_role_bioscientist.md §8 for the authoritative action list."
-                    ),
+                    fix=str(exc) if action_name in removed_action_catalog() else unknown_action_fix(action_name),
                     who="data_analysis_recipe_author",
                     category="assembly",
                     surface="plot_overlay",
                     severity="error",
-                    reference="rules_agent_role_bioscientist.md §8",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
@@ -336,7 +328,6 @@ class DataAssembler:
                     surface="plot_overlay",
                     severity="error",
                     evidence={"polars_error": str(exc)},
-                    reference="rules_agent_role_bioscientist.md §3-B",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
@@ -354,7 +345,6 @@ class DataAssembler:
                     surface="plot_overlay",
                     severity="error",
                     evidence={"polars_error": str(exc)},
-                    reference="rules_agent_role_bioscientist.md §3-B",
                 )
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
@@ -363,7 +353,7 @@ class DataAssembler:
                 # keep that message and add where it happened, never reduce it to the name of the exception
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=str(exc),
+                    problem=failed_step_words(i + 1, action_name, exc),
                     location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}: action='{action_name}'",
                     fix=getattr(exc, "tip", None) or "Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",
@@ -378,7 +368,7 @@ class DataAssembler:
                 # (ADR-104). Only this class is caught here; KeyboardInterrupt and SystemExit pass.
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Polars stopped at assembly step {i + 1} ('{action_name}') on this input ({str(exc).strip()[:120]})",
+                    problem=f"step {i + 1} ('{action_name}') failed: Polars stopped on this input ({str(exc).strip()[:120]})",
                     location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}: action='{action_name}'",
                     fix="Check the values written in this step (a zero or very fine duration, an empty list) and the data it works on; "
                         "the action could not refuse this input before Polars ran.",
@@ -393,7 +383,7 @@ class DataAssembler:
             except Exception as exc:
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Assembly step '{action_name}' failed with an unexpected error ({type(exc).__name__})",
+                    problem=failed_step_words(i + 1, action_name, exc),
                     location=f"assembly step {i + 1}: action='{action_name}'",
                     fix="Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",
