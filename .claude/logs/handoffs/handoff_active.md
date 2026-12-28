@@ -1,10 +1,10 @@
-# Handoff: active state (last update 2026-12-28, records after merge 19)
+# Handoff: active state (last update 2026-12-28, records after merge 20)
 
 ## OPEN STATE 2026-12-28 (night)
 
 The LIVE state is the coordinator's note in `tmpAI/coordinator/` (main checkout): read it first.
 
-- Merge 20: handlers registered by flag, the small tasks (typed Parquet columns, step numbers, export and BLUEPRINT sentences), click tests and the lost connection, true sentences for advices and equal ids, the step card's reason. Head of the branch b76cb1e91; its gate was running when this was written; merge 19 is in `dev` and pushed.
+- Merge 20 is in `dev`: handlers registered by flag, the small tasks (typed Parquet columns, step numbers, export and BLUEPRINT sentences), click tests and the lost connection, true sentences for advices and equal ids, the step card's reason. Head of the branch c69d5edd2; page `tmpAI/reports/merge20_gate.md`.
 - Next: the whole browser list on the head of merge 20 (BROWSER-LIST-AFTER-MERGE-20).
 - Merge 21: tests that can fail; `adjustText` when 171.1 and 171.2 are answered.
 - To tell Eve: an audit step "this plot only" that an existing session set aside without cause comes back at the next metadata update.
