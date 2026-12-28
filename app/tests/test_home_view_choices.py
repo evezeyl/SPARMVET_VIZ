@@ -24,6 +24,7 @@ from shiny import reactive
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.audit_nodes import audit_state, filter_nodes
 from app.tests.home_harness import Home, ViewWorld, ids
+from app.tests.listed_data import list_data
 
 AUDIT = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled", "export_enabled")
 SCORE_GE_4 = {"column": "score", "op": "ge", "value": 4, "dtype": "Int64", "na": "remove"}
@@ -512,3 +513,97 @@ def test_a_carried_t3_shows_the_only_named_t3_of_the_picked_table(world, monkeyp
     with reactive.isolate():
         shown = home.outputs["home_data_preview"]().data
     assert ids(shown) == ["s3", "s4"] and "site" not in shown.columns
+
+
+# -- the heading of the Filters panel names the table it acts on (ADR-099) ------------------------------------------
+
+def heading(home: Home) -> str:
+    with reactive.isolate():
+        return home.outputs["filters_target_text"]()
+
+
+def test_the_filters_heading_names_the_place_and_the_table_of_the_data_choice(world, monkeypatch):
+    home = Home(world, monkeypatch, flags=("interactivity_enabled",), subtab="subtab_p_join", view="T1")
+    assert heading(home) == ": T1 of J"
+    home.set(view=T2_VIEW)
+    assert heading(home) == ": T2: J second tier of J", "the words of the data choice, the label and not the id"
+    home.set(view="SRC", source="M")
+    assert heading(home) == ": Source of M", "the table of the Source choice is the source table picked, not the plot's"
+    home.set(view="T1", subtab="subtab_p_table")
+    assert heading(home) == ": T1 of T"
+
+
+def test_the_filters_heading_names_a_table_by_its_ui_label_never_its_id(world, monkeypatch):
+    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+    recipe.write_text(recipe.read_text().replace("  T:\n    source", "  T:\n    ui_label: Isolate scores\n    source"))
+    clear_data_analysis_recipe_cache()
+    home = Home(world, monkeypatch, flags=("interactivity_enabled",), subtab="subtab_p_table", view="T1")
+    assert heading(home) == ": T1 of Isolate scores"
+
+
+def test_the_filters_heading_follows_the_item_shown_in_audit_mode_and_is_empty_without_interactivity(world, monkeypatch):
+    home = Home(world, monkeypatch, flags=AUDIT, mode="audit", subtab="subtab_p_join", view="SRC")
+    assert heading(home) == ": T2: J second tier of J", "the data choice is not read in Audit mode: the figure of the open plot draws this place"
+    home.show("T1:J")
+    assert heading(home) == ": T1 of J"
+    assert heading(Home(world, monkeypatch, flags=(), subtab="subtab_p_join", view="T1")) == ""
+
+
+# -- in Audit mode the heading names what a Try acts on (ADR-099) ---------------------------------------------------
+
+K_TABLE = """  K:
+    ui_label: Third table
+    source: {type: local_tsv, path: unused}
+    null_values: []
+    strip: false
+    completion: {marker: K_not_in_original_data, meaning: no result for this entity}
+    input_fields:
+      sample_id: {original_name: sample_id, type: String, is_entity_id: true}
+    tier1: {steps: []}
+"""
+
+
+def audit_home(world, monkeypatch, *chosen, shown="T1:T", third_table=False, **inputs):
+    if third_table:
+        recipe = world.data_analysis_recipes_dir / "tiny.yaml"
+        (world.data_dir / "K.tsv").write_text((world.data_dir / "M.tsv").read_text())
+        recipe.write_text(recipe.read_text().replace("joins:\n", K_TABLE.replace("unused", str(world.data_dir / "K.tsv")) + "joins:\n"))
+        list_data(recipe, base=world.data_dir)
+        clear_data_analysis_recipe_cache()
+    home = Home(world, monkeypatch, flags=AUDIT, mode="audit", inputs={"lineage_chosen": list(chosen), **inputs})
+    home.show(shown)
+    return home
+
+
+def test_the_audit_heading_names_one_place_as_the_table_shown(world, monkeypatch):
+    assert heading(audit_home(world, monkeypatch)) == ": T1 of T"
+    assert heading(audit_home(world, monkeypatch, "T1:T")) == ": T1 of T", "the one chosen place is the one shown"
+
+
+def test_the_audit_heading_names_both_places_of_a_choice_of_two(world, monkeypatch):
+    assert heading(audit_home(world, monkeypatch, "T1:T", "T1:M")) == ": T1: T and T1: M"
+
+
+def test_the_audit_heading_names_the_first_of_three_chosen_places_and_counts_the_others(world, monkeypatch):
+    home = audit_home(world, monkeypatch, "T1:T", "T1:M", "T1:K", third_table=True)
+    assert heading(home) == ": T1: T and 2 other chosen places"
+
+
+def test_the_audit_heading_follows_a_place_taken_away_and_names_nothing_a_try_would_refuse(world, monkeypatch):
+    home = audit_home(world, monkeypatch, "T1:T", "T1:M")
+    home.inputs["lineage_chosen"] = ["T1:T"]
+    assert heading(home) == ": T1 of T"
+    home.inputs["lineage_chosen"] = ["T1:M"]          # the place shown was taken away from the choice: Try refuses
+    assert heading(home) == ""
+
+
+def test_the_audit_heading_says_only_one_plot_when_the_step_reaches_one_plot(world, monkeypatch):
+    home = audit_home(world, monkeypatch, shown=T2_VIEW)
+    assert heading(home) == ": T2: J second tier of J"
+    home.inputs["step_reach"] = "plot:p_join"
+    assert heading(home) == ": only the data of On a join"
+
+
+def test_the_exploration_heading_is_the_table_viewed_whatever_places_are_chosen(world, monkeypatch):
+    home = Home(world, monkeypatch, flags=AUDIT, subtab="subtab_p_join", view="T1", inputs={"lineage_chosen": ["T1:T", "T1:M"], "step_reach": "plot:p_join"})
+    assert heading(home) == ": T1 of J"

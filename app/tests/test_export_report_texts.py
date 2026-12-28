@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.qmd_text import code, mermaid_label, one_line, plain, yaml_string
+from app.tests.program_said import said
 
 ROOT = Path(__file__).resolve().parents[2]
 HANDLER = ROOT / "app" / "handlers" / "export_handlers.py"
@@ -203,7 +204,7 @@ def test_every_text_reads_the_same_in_the_rendered_report_in_a_paragraph_a_table
     for i, t in enumerate(READ_SAME):
         lines += [f"### H{i} {plain(t)}", "", f"P{i} {plain(t)}", "", "| k | v |", "|---|---|", f"| C{i} | {plain(t)} |", f"| K{i} | {code(t, True)} |", "", f"Q{i} {code(t)}", ""]
     folder, result = _render("same", "\n".join(lines), execute=False)
-    assert result.returncode == 0, result.stderr[-500:]
+    assert result.returncode == 0, said(result)
     text = _text_of(folder / "report.html")
     flat = re.sub(r"\s+", " ", text)
     for i, t in enumerate(READ_SAME):
@@ -222,7 +223,7 @@ def test_a_shortcode_a_script_and_a_front_matter_break_show_as_text_and_do_nothi
     for i, t in enumerate(texts):
         lines += [f"P{i} {plain(t)}", "", f"Q{i} {code(t)}", ""]
     folder, result = _render("inert", "\n".join(lines), execute=False)
-    assert result.returncode == 0, result.stderr[-500:]
+    assert result.returncode == 0, said(result)
     page = (folder / "report.html").read_text(encoding="utf-8")
     assert "<script>window.pwned=1</script>" not in page
     flat = re.sub(r"\s+", " ", _text_of(folder / "report.html"))
@@ -253,8 +254,8 @@ def test_the_control_a_raw_text_runs_when_quarto_may_execute(kind):
     """Without this the other tests prove nothing: the raw text DOES write the marker when Quarto executes."""
     WORK.mkdir(parents=True, exist_ok=True)
     marker = WORK / f"control_{kind}_{uuid.uuid4().hex[:8]}.txt"
-    _render("control", _marker_report(kind, lambda t: t, marker), execute=True)
-    assert marker.exists(), "the control did not run: this machine cannot prove anything about execution"
+    _folder, result = _render("control", _marker_report(kind, lambda t: t, marker), execute=True)
+    assert marker.exists(), "the control did not run: this machine cannot prove anything about execution\n" + said(result)
     marker.unlink()
 
 
@@ -265,8 +266,8 @@ def test_a_text_made_harmless_does_not_run_even_when_quarto_may_execute(kind, ho
     WORK.mkdir(parents=True, exist_ok=True)
     marker = WORK / f"safe_{kind}_{how}_{uuid.uuid4().hex[:8]}.txt"
     wrap = {"plain": plain, "code": code, "code_table": lambda t: code(t, True)}[how]
-    _render("safe", _marker_report(kind, wrap, marker), execute=True)
-    assert not marker.exists(), "a text ran as code"
+    _folder, result = _render("safe", _marker_report(kind, wrap, marker), execute=True)
+    assert not marker.exists(), "a text ran as code\n" + said(result)
 
 
 @needs_jupyter
@@ -274,8 +275,8 @@ def test_a_text_made_harmless_does_not_run_even_when_quarto_may_execute(kind, ho
 def test_even_a_raw_text_does_not_run_when_the_render_has_no_execute(kind):
     WORK.mkdir(parents=True, exist_ok=True)
     marker = WORK / f"noexec_{kind}_{uuid.uuid4().hex[:8]}.txt"
-    _render("noexec", _marker_report(kind, lambda t: t, marker), execute=False)
-    assert not marker.exists()
+    _folder, result = _render("noexec", _marker_report(kind, lambda t: t, marker), execute=False)
+    assert not marker.exists(), said(result)
 
 
 # ---- the handler: every insertion goes through the functions, and the command has --no-execute -----------------------
@@ -555,7 +556,7 @@ def test_the_control_a_title_that_is_only_yaml_safe_reads_a_file_or_stops_the_re
     if to == "docx" and kind in ("input", "inputtex"):
         pytest.skip("a TeX command is only read by TeX: Word shows it as text")
     took_effect = result.returncode != 0 or (folder / f"report.{to}").exists() and token in _document_text(folder, to)
-    assert took_effect, f"the control did nothing: nothing is proved ({kind}, {to})"
+    assert took_effect, f"the control did nothing: nothing is proved ({kind}, {to})\n{said(result)}"
 
 
 @needs_quarto
@@ -565,7 +566,7 @@ def test_a_title_made_harmless_shows_as_text_in_html_pdf_and_word_and_reads_no_f
     path, token = _secret_file()
     title = _titles(path)[kind]
     folder, result = _render("fm_safe", _front(yaml_string(title), yaml_string("an author")), execute=False, to=to)
-    assert result.returncode == 0, result.stderr[-600:]
+    assert result.returncode == 0, said(result)
     shown = re.sub(r"\s+", "", _document_text(folder, to))
     assert token not in shown, "the file was read into the document"
     assert "include" in shown if kind == "include" else "input" in shown   # the text itself is shown
@@ -574,7 +575,7 @@ def test_a_title_made_harmless_shows_as_text_in_html_pdf_and_word_and_reads_no_f
 @needs_quarto
 def test_an_ordinary_title_and_author_read_the_same():
     folder, result = _render("fm_plain", _front(yaml_string("Results Report \u2014 1_test_data_ST22_dummy"), yaml_string("my-bundle_01")), execute=False)
-    assert result.returncode == 0
+    assert result.returncode == 0, said(result)
     text = re.sub(r"\s+", " ", _document_text(folder, "html"))
     assert "Results Report \u2014 1_test_data_ST22_dummy" in text and "my-bundle_01" in text
 
@@ -591,7 +592,7 @@ def _shortcode_report(wrap, token: str) -> str:
 def test_the_control_a_shortcode_inside_a_raw_code_span_is_run_by_quarto():
     token = "SHORTCODEVALUE" + uuid.uuid4().hex[:8]
     folder, result = _render("sc_control", _shortcode_report(lambda t: f"`{t}`", token), execute=False)
-    assert result.returncode == 0 and token in _document_text(folder, "html"), "the control did nothing: nothing is proved"
+    assert result.returncode == 0 and token in _document_text(folder, "html"), "the control did nothing: nothing is proved\n" + said(result)
 
 
 @needs_quarto
@@ -599,5 +600,5 @@ def test_the_control_a_shortcode_inside_a_raw_code_span_is_run_by_quarto():
 def test_a_shortcode_inside_the_code_span_of_code_is_shown_and_not_run(table):
     token = "SHORTCODEVALUE" + uuid.uuid4().hex[:8]
     folder, result = _render("sc_safe", _shortcode_report(lambda t: code(t, table), token), execute=False)
-    assert result.returncode == 0, result.stderr[-400:]
+    assert result.returncode == 0, said(result)
     assert token not in _document_text(folder, "html")

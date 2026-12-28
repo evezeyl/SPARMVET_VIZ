@@ -10,6 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_trial_panel_depend
 MUTATION (seen failing, then restored): the watcher ignores the staged rows (a changed condition no longer ends the trial); `_try_drop` does not ask the rule of a key drop (K4).
 """
 import asyncio
+import dataclasses
 from types import SimpleNamespace
 
 import pytest
@@ -409,3 +410,50 @@ def test_a_column_that_a_later_step_or_plot_reads_is_refused_at_try_and_a_follow
     w3 = _world(monkeypatch)
     _set(w3, _record(w3))
     assert warning.split(":")[0] not in _html(w3) and DROP_COMPARED.split(":")[0] not in _html(w3), "a condition carries no drop warning"
+
+
+def test_the_entry_of_a_step_says_that_it_acts_on_the_result_of_the_recipe(monkeypatch):
+    """D-1995: said at the moment of adding a step, where the reason and "Confirm and add" are."""
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, _record(w))
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "This step acts on what the recipe has made at this place, and on everything built from it. The recipe and its criteria stay as written." in html
+    _set(w, None)
+    with reactive.isolate():
+        assert "This step acts on" not in str(w.found["trial_entry_ui"]()), "no step being added, no sentence"
+
+
+def test_the_entry_says_at_each_of_these_places_for_a_step_at_several_places(monkeypatch):
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, dataclasses.replace(_record(w), places=("T3:p", "T3:r"), intended=("T3:p", "T3:r")))
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "at each of these places, and on everything built from them." in html and "at this place" not in html
+
+
+def test_the_entry_of_a_step_for_one_plot_says_that_no_other_plot_changes(monkeypatch):
+    """With "Only <plot>" the step is written where only that plot reads it: "everything built from this place" would be false."""
+    w = _world(monkeypatch)
+    _flush()
+    _set(w, dataclasses.replace(_record(w), nodes=({"for_plot": "p_one"},)))
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "This step acts on what the recipe has made for p_one. No other plot changes." in html and "everything built from" not in html
+
+
+def test_the_reason_box_shows_the_tags_already_used_in_the_session(monkeypatch):
+    """D-1265: shown beside the box, in the order of first use; the box itself gets nothing."""
+    nodes: list = []
+    w = _world(monkeypatch, committed=lambda: list(nodes))
+    _flush()
+    _set(w, _record(w))
+    with reactive.isolate():
+        assert "Tags used" not in str(w.found["trial_entry_ui"]()), "no step, no line"
+    nodes.extend([{"id": "a", "reason": "low depth #qc"}, {"id": "b", "reason": "#contaminated see note #3 and #qc"}, {"id": "c", "reason": "no tag"}])
+    with reactive.isolate():
+        html = str(w.found["trial_entry_ui"]())
+    assert "Tags used in the reasons of this session: #qc #contaminated</div>" in html
+    assert 'value="#' not in html

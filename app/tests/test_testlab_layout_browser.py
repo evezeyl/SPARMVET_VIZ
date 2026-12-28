@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+from app.tests.browser_view import panel_title
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny
 from app.tests.testlab_samples import write_example
 
@@ -79,7 +80,7 @@ def test_the_menu_the_centre_and_the_right_panel(page: Page, shiny_app: ShinyApp
     expect(page.locator(".theater-container-main #tl-steps_nav")).to_have_count(0)
     left = page.locator("#nav_sidebar")
     for home_panel in ("Filters", "Reproducibility bundle", "Session", "Data analysis templates", "Data Import"):
-        expect(left.get_by_text(home_panel, exact=True)).not_to_be_visible(timeout=OPENING_WAIT_MS)      # HOME's panels leave when its sidebar is drawn again (the server is busy while HOME opens)
+        expect(panel_title(left, home_panel)).not_to_be_visible(timeout=OPENING_WAIT_MS)      # HOME's panels leave when its sidebar is drawn again (the server is busy while HOME opens)
     right = page.locator("#audit_sidebar")
     expect(right).to_contain_text("Decisions appear here after the files are checked")
     for tool in EARLIER:

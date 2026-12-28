@@ -18,6 +18,7 @@ from app.modules.report_theme import REPORT_THEME, REPORT_THEME_NAME
 from app.tests.outside_addresses import in_css, in_html
 from app.modules.program_run import run_group
 from app.tests.test_audit_steps_table import _export, _written
+from app.tests.program_said import said
 
 ROOT = Path(__file__).resolve().parents[2]
 NEEDS_QUARTO = pytest.mark.skipif(not shutil.which("quarto"), reason="NOT CHECKED: Quarto is not installed, so no page was rendered and searched")
@@ -136,7 +137,7 @@ def test_the_rendered_report_asks_no_other_computer(tmp_path, monkeypatch, reque
     monkeypatch.undo()
     asked = request.getfixturevalue("asked_outside")
     result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "html"], cwd=work, encoding="utf-8", timeout=600)
-    assert (work / "report.html").exists(), result.stderr[-1500:]
+    assert (work / "report.html").exists(), said(result)
     assert asked == [], "making the report asked another computer"
     assert in_html((work / "report.html").read_text(encoding="utf-8")) == []
 
@@ -150,7 +151,7 @@ def test_no_page_of_the_documentation_asks_another_computer(tmp_path):
     result = run_group(["quarto", "render", "docs", "--no-execute"], cwd=copy, encoding="utf-8", timeout=900)
     site = copy / "docs" / "_site"
     pages = sorted(site.rglob("*.html"))
-    assert result.returncode == 0 and len(pages) > 30, result.stderr[-1500:]
+    assert result.returncode == 0 and len(pages) > 30, f"{len(pages)} pages; {said(result)}"
     found = {str(p.relative_to(site)): in_html(p.read_text(encoding="utf-8")) for p in pages}
     found.update({str(p.relative_to(site)): in_css(p.read_text(encoding="utf-8")) for p in sorted(site.rglob("*.css"))})
     assert {name: addresses for name, addresses in found.items() if addresses} == {}

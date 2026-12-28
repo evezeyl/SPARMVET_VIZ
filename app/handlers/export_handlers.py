@@ -870,6 +870,8 @@ class FingerprintedZip:
 EXPORT_READY_TEXTS = {
     "waiting": "Getting ready ...",
     "lost": "Your last change may not have been received. Check the box and the label, then press Export.",
+    # PROVISIONAL words: the wait ran out and the user had changed nothing (the server announced a session or a notice and did not confirm the panel)
+    "unchecked": "The panel could not be checked in time. Wait a moment, then try the export again.",
     # PROVISIONAL words (D-0050): {fields} is replaced by the names below
     "replaced": "What you typed was not kept, the session changed: {fields}. Check these fields, then press Export.",
     # PROVISIONAL words: read out by a screen reader only, when the fields are locked and when they open again
@@ -1146,6 +1148,7 @@ def define_export_server(input, output, session, *,
                     "data-remember-fields": json.dumps(list(REMEMBERED_EXPORT_FIELDS)),
                     "data-text-waiting": EXPORT_READY_TEXTS["waiting"],
                     "data-text-lost": EXPORT_READY_TEXTS["lost"],
+                    "data-text-unchecked": EXPORT_READY_TEXTS["unchecked"],
                     "data-text-replaced": EXPORT_READY_TEXTS["replaced"],
                     "data-field-names": json.dumps(EXPORT_FIELD_NAMES),
                     "data-text-fields-wait": EXPORT_READY_TEXTS["fields_wait"],

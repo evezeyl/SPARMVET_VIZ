@@ -24,7 +24,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.modules.audit_add import (ADD_LABEL, NOT_MARKED, REASON_NEEDED_LINE, added_notice, can_add, counter_line, coverage_sentences, decision_ids, decisions, leave_question, pending_places,
+from app.modules.audit_add import (ADD_LABEL, NOT_MARKED, REASON_NEEDED_LINE, added_notice, can_add, counter_line, coverage_sentences, decision_ids, decisions, leave_question, pending_places, reason_tags,
                                    removal_notice, several_places_line, stamp_added, verified_card_line, written_places)
 from app.modules.audit_places import nodes_signature, place_namer, place_step_records, steps_by_place_yaml
 from app.modules.session_manager import make_audit_step
@@ -226,3 +226,9 @@ def test_jump_notice_says_why_the_page_moved_only_when_it_moved():
     assert jump_notice(base, None, "T2:a", "PS:b").endswith("Now showing the place of this plot.")
     assert jump_notice(base, "P", "PS:b", "PS:b") is None            # the place shown did not change
     assert jump_notice(base, "P", "T2:a", None) is None              # no place was reached
+
+
+@pytest.mark.parametrize("reason,tags", [("#qc", ("#qc",)), ("two #qc #qc", ("#qc",)), ("Ørret #lav-dybde, #blåbær.", ("#lav-dybde", "#blåbær")),
+                                         ("sample #3 of 4", ()), ("#2nd-run", ("#2nd-run",)), ("C#major a##b x/#anchor", ()), ("", ()), (None, ())])
+def test_the_tags_of_a_reason(reason, tags):
+    assert reason_tags([{"reason": reason}]) == tags

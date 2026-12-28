@@ -37,6 +37,11 @@ def open_left_panel(page: Page, title: str, probe: str | None = None, timeout: i
         expect(page.locator(probe).first).to_be_visible(timeout=timeout)
 
 
+def panel_title(sidebar, name: str):
+    """The header of the left panel whose title STARTS with `name`: the heading of "Filters" goes on with the table it names (ADR-099), so an exact text would never match it."""
+    return sidebar.locator(".accordion-button").filter(has_text=re.compile(rf"^\s*{re.escape(name)}"))
+
+
 def open_export_panel(page: Page) -> None:
     open_left_panel(page, "Reproducibility bundle", "#export_bundle_download")
 

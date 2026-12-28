@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import io
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from app.modules import data_import_session as dis
 from app.modules import session_choice as sc
@@ -185,3 +187,34 @@ def test_a_template_that_was_left_is_on_no_session(tmp_path):
     orch.use_session("chosen", "s_chosen")
     orch.forget_chosen(keep="chosen")
     assert orch.session_of("left") is None and orch.session_of("chosen") == "s_chosen"
+
+
+# ── Where the app has no Session panel (task NEW-SESSION-PANEL-OFF) ──────────────────────────────────────────────────
+_SETTINGS = sorted((Path(__file__).resolve().parents[2] / "config" / "app_features").glob("*.yaml"))
+
+
+class _Flags(yaml.SafeLoader):
+    """The flags of a settings file; the panel files it includes are not read."""
+
+
+_Flags.add_constructor("!include", lambda loader, node: None)
+
+
+def test_no_shipped_setup_without_the_session_panel_has_an_upload_or_the_audit():
+    """So none of them shows the "Saved work is not loaded" or the Data Import ways to a second session on the same data."""
+    off = {p.stem: f for p in _SETTINGS if not (f := yaml.load(p.read_text(encoding="utf-8"), Loader=_Flags)["flags"]).get("session_management_enabled")}
+    assert set(off) == {"pipeline-static", "pipeline-exploration-simple", "web-demo", "demo-vetinst"}, sorted(off)
+    for name, flags in off.items():
+        assert not any(flags.get(k) for k in ("data_ingestion_enabled", "metadata_ingestion_enabled", "t3_sandbox_enabled")), name
+
+
+def test_without_the_session_panel_two_sessions_on_the_same_data_are_told_and_none_is_opened_or_added(two):
+    """The folder shared with a setup that has the panel: nothing is listed, nothing is chosen for the user (D-1058, D-1339)."""
+    assert sc.pending(two.manager, two.view, DEMO, False) == ([], 0)
+    files = files_now(two.view, DEMO)
+    before = sorted(p.name for p in two.manager.root.iterdir())
+    with pytest.raises(DuplicateSessions) as refused:
+        two.manager.ensure_register(DEMO, files, copy=two.view.recipe_run(DEMO), prefer=None)
+    told = str(refused.value)       # the sentence HOME shows the user (read in the code, the screen is not tested here)
+    assert f"Several sessions of the template {DEMO} on this data are stored" in told and "The app does not choose between them." in told
+    assert sorted(p.name for p in two.manager.root.iterdir()) == before
