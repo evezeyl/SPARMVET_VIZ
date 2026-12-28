@@ -37,6 +37,9 @@ from app.modules.audit_add import decisions, note_line, removal_notice, several_
 from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
 from app.modules.audit_log import NOT_REMOVED
 from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed
+from app.modules.audit_log import AuditLog, AuditLogError, log_path
+from app.modules.app_root import app_folder
+from app.modules.audit_steps_table import card_removed, removed_of
 from app.modules.log_wait import LogWait
 from app.modules.place_samples import samples_line, samples_title
 from app.modules.step_counts import BEFORE_AUDIT_STEPS, NOT_COUNTED, count_words, not_counted_line
@@ -444,6 +447,33 @@ def define_server(input, output, session, *,
                 _reader_fault(exc, "audit_stack.samples", f"the count of {_entity().plural} at the table shown is not given", TOLD_BY_THE_TABLE)
                 return None
 
+        _log: list = []      # the audit log of the session, read once in this draw: (records, "") or ([], why it cannot be read)
+
+        def _removed_names(node: dict):
+            """The names of the entities this step removed at its place (D-2064), behind a fold: the reading of `audit_steps.yaml` and the report (`removed_of`). Nothing for a step that removes
+            no row by its kind (a column drop, a seed) and for a step that is set aside (it removes nothing now)."""
+            if node.get("node_type") not in incomplete_removal.ROW_STEP_TYPES or node.get(SET_ASIDE):
+                return ui.span()
+            entity = _entity().short()
+            if not _log:
+                session_id = str((state or {}).get("session_id") or "")
+                try:
+                    records = []
+                    if session_id and bootloader is not None:
+                        records = AuditLog(log_path(app_folder(bootloader.get_location("user_data"), "audit_logs"), session_id)).read()
+                    _log.append((records, ""))
+                except (AuditLogError, OSError) as exc:
+                    _reader_fault(exc, "audit_stack.removed_names", f"the {entity.noun} names a step removed are not shown", TOLD_BY_THE_TABLE)
+                    _log.append(([], "the app could not read the audit log"))
+            records, unread = _log[0]
+            removed = removed_of(node, records, entity)
+            if unread and removed["removed_ids"] is None:
+                removed = {**removed, "names_why": unread}
+            line, names = card_removed(removed, entity)
+            if not names:
+                return ui.div(line, class_="spv-audit-reason")
+            return ui.tags.details(ui.tags.summary(line), names, class_="spv-trial-removal-ids spv-audit-reason", title=_entity().full_on_hover())
+
         def _figure(figure):
             """The name of a figure as a button: a click shows that figure, the same request as "Show" on its line in "Path of the data"."""
             return ui.tags.button(figure.name, type="button", class_="spv-audit-figure", title=f"Show {figure.name}", **{"data-place": f"P:{figure.plot}",
@@ -626,6 +656,7 @@ def define_server(input, output, session, *,
                     reason_line,
                     note_div,
                     update_div,
+                    _removed_names(node),
                     class_="audit-node-tier3" + (" spv-audit-card-set-aside" if set_aside else ""),
                     style=base_style,
                 )

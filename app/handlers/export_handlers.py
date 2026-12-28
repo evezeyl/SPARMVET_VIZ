@@ -96,7 +96,7 @@ from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
 from app.modules.audit_log_use import log_of as _audit_log_of, record_export as _record_audit_export
 from app.modules.metadata_update import set_aside_nodes
 from app.modules.session_manager import normalise_audit_steps
-from app.modules.audit_steps_table import step_facts, readme_line, rows_removed_words, samples_removed_words
+from app.modules.audit_steps_table import step_facts, readme_line, removed_names_heading, removed_names_lines, rows_removed_words, samples_removed_words
 from utils.entity_words import entity_words
 from utils.place_names import place_namer
 from app.modules.audit_places import audit_copy_for, node_of_copy_step, steps_by_place_yaml, place_step_records, place_nodes as _committed_place_nodes_of
@@ -1848,7 +1848,8 @@ def define_export_server(input, output, session, *,
                         # the audit steps, at every tier: where each is written (a table's tier 1 or tier 2, a plot's tier 3), its reason and the plots built from there
                         if _place_records:
                             t3_steps_data["steps_by_place"] = steps_by_place_yaml([
-                                {**_r, "what": _f["what"], "rows_removed": _f["rows_removed"], "samples_removed": _f["samples_removed"], "samples_removed_note": _f["samples_note"], "date": _f["date"]}
+                                {**_r, "what": _f["what"], "rows_removed": _f["rows_removed"], "samples_removed": _f["samples_removed"], "samples_removed_note": _f["samples_note"], "date": _f["date"],
+                                 **({"removed_ids": _f["removed_ids"]} if _f["removed_ids"] is not None else {})}
                                 for _r, _f in zip(_place_records, _step_facts)])
                             # D-0782 point 5: for each decision the places written and not written, with the rows before and after at each place written; `partial` flags a decision applied at only some places
                             t3_steps_data["decisions"] = [{k: d[k] for k in ("id", "title", "reason", "intended", "written", "not_written", "set_aside", "partial")} | {"rows_before_after": {p: list(v) for p, v in d["rows"].items()}}
@@ -2236,6 +2237,10 @@ def define_export_server(input, output, session, *,
                     _details = _qp("; ".join(f"{k}={v}" for k, v in _params.items())) if _params else "—"
                     qmd_lines.append(f"| {_i} | {_qc(_n.get('node_type', '?'), True)} {_details} | Plot {_plot_name} | {_qp(_n.get('reason') or '—')} | none (the picture only) | none (the picture only) | {_plot_name} | {_qp(str(_n.get('created_at') or '')[:10] or '—')} |")
                 qmd_lines.append("")
+                # D-2064: the names, under the audit table and never at a figure; a long list is shortened, audit_steps.yaml holds it all
+                _named = removed_names_lines(_step_facts, entity_words(cfg.raw_config))
+                if _named:
+                    qmd_lines += [_qp(removed_names_heading(entity_words(cfg.raw_config))), ""] + [f"- {_qp(_line)}" for _line in _named] + [""]
             if _set_aside_records:
                 qmd_lines += [_qp(_SET_ASIDE_HEADING), ""] + [f"- {_qp(_line)}" for _line in _set_aside_lines(_set_aside_records)] + [""]
             if _place_records:

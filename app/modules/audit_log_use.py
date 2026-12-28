@@ -180,7 +180,7 @@ def record_steps_reapplied(user_data, state: Mapping[str, Any], recipe_id: str, 
         log = log_of(user_data, state, recipe_id)
         if log is None:
             return None
-        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result),
+        log.append(L.EVENT_REAPPLIED, {"metadata_version": result.version, "metadata_sha256": result.sha256, "step_results": event_steps(result, names=True),
                                        **({"figures_now": figures_now} if figures_now is not None else {})})
         return None
     return _guarded(go)

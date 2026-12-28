@@ -127,6 +127,7 @@ class StepOutcome:
     reason: str = ""
     condition: str = ""
     samples: Optional[int] = None
+    samples_ids: Optional[List[str]] = None      # the ids that lost all their rows at the place (D-2064)
 
 
 @dataclass
@@ -175,14 +176,14 @@ def _previous_rows(node: dict) -> Optional[Tuple[int, int]]:
     return None
 
 
-def _samples_of(removed: Optional[dict]) -> Tuple[Optional[int], str]:
+def _samples_of(removed: Optional[dict]) -> Tuple[Optional[int], str, Optional[List[str]]]:
     """(the distinct sample ids that lost ALL their rows at the place, the plain words of where the count comes from or why it is not given), read from the `removed_ids` dict of
-    `audit_run.removed_ids` on the table before and after the step, measured on the data now read (D-1338). None and the reason when the place has no entity id column."""
+    `audit_run.removed_ids` on the table before and after the step, measured on the data now read (D-1338). None and the reason when the place has no entity id column. The third value: those ids themselves (D-2064)."""
     if not removed:
-        return None, "not given: the app could not count the ids this step removes"
+        return None, "not given: the app could not count the ids this step removes", None
     if removed.get("ids") is None or removed.get("distinct") is None:
-        return None, f"not given: {removed.get('why') or 'the audit log gives no ids for this step'}"
-    return int(removed["distinct"]), f"by the column {removed.get('column')}"
+        return None, f"not given: {removed.get('why') or 'the audit log gives no ids for this step'}", None
+    return int(removed["distinct"]), f"by the column {removed.get('column')}", list(removed["ids"])
 
 
 def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAnswer], *, version: Optional[str], metadata_sha256: Optional[str], now: str,
@@ -208,10 +209,11 @@ def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAns
         samples = _samples_of(answer[2])
         kept.append({**base, REMEASURED: {"rows_before": rows[0], "rows_after": rows[1], "metadata_version": version, "at": now,
                                           "previous_rows_before": previous[0] if previous else None, "previous_rows_after": previous[1] if previous else None,
-                                          "samples_removed": samples[0], "samples_note": samples[1]},
+                                          "samples_removed": samples[0], "samples_note": samples[1],
+                                          **({"samples_removed_ids": samples[2]} if samples[2] is not None else {})},
                      MEASURED_ON: metadata_sha256 or ""})
         applied.append(base)
-        outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), BACK_STATE if was_aside else APPLIED_STATE, rows, previous, "", condition_of(node), samples[0]))
+        outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), BACK_STATE if was_aside else APPLIED_STATE, rows, previous, "", condition_of(node), samples[0], samples[2]))
     return ReapplyResult(kept, outcomes, version, metadata_sha256 or "")
 
 
@@ -306,9 +308,9 @@ def metadata_change_line(event: dict) -> str:
             "the audit steps of the session are applied again and re-measured.")
 
 
-def event_steps(result: ReapplyResult) -> List[dict]:
-    """The steps of a `steps_reapplied` event of the register (plain data)."""
+def event_steps(result: ReapplyResult, names: bool = False) -> List[dict]:
+    """The steps of a `steps_reapplied` event (plain data). `names` (the audit log, D-2064): also the ids that lost all their rows at the place; the register holds the number only."""
     return [{"id": o.node_id, "place": o.place, "state": o.state, "rows_before": o.rows[0] if o.rows else None, "rows_after": o.rows[1] if o.rows else None,
              "previous_rows_before": o.previous[0] if o.previous else None, "previous_rows_after": o.previous[1] if o.previous else None, "reason": o.reason,
-             "samples_removed": o.samples}
+             "samples_removed": o.samples, **({"removed_ids": o.samples_ids} if names and o.samples_ids is not None else {})}
             for o in result.outcomes]
