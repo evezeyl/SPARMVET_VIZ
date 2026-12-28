@@ -42,6 +42,13 @@ def _steps(user) -> list:
     return json.loads(_saves(user)[-1].read_text())["audit_pipeline"]
 
 
+def _assert_only_the_refusal(data: bytes) -> None:
+    """A refused export downloads a zip whose one member says why: no file of the session, under `session/` or anywhere else."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:      # an empty download is not a zip: it fails here
+        assert archive.namelist() == ["EXPORT_NOT_CREATED.txt"], archive.namelist()
+        assert "no export was made" in archive.read("EXPORT_NOT_CREATED.txt").decode("utf-8")
+
+
 def _continue_the_session(page: Page, app) -> None:
     _open_app(page, app.url)
     _choose_recipe(page, RECIPE)
@@ -125,12 +132,7 @@ def test_the_second_tab_does_not_save_over_the_first_and_keeps_what_was_typed(pa
             page.locator(button).click()
         data = Path(download.value.path()).read_bytes()
         expect(page.locator(DIALOG)).to_contain_text("no export was made", timeout=60_000)
-        if button == "#export_bundle_download":
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                texts = " ".join(archive.read(n).decode("utf-8", "replace") for n in archive.namelist())
-                assert "no export was made" in texts and not any(n.startswith("session/") for n in archive.namelist()), archive.namelist()
-        else:
-            assert data == b""
+        _assert_only_the_refusal(data)
         page.locator(DIALOG).get_by_text("Not now").click()
         expect(page.locator(DIALOG)).to_have_count(0, timeout=30_000)      # one question for one refusal: none comes back
     second.context.close()
