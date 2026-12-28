@@ -62,7 +62,7 @@ from ingestion.repeated_lines import RepeatedLines, of_parquet
 from transformer.anchor import write_anchor
 from app.shared.plot_rows_line import has_no_row, no_row_line
 from app.shared.engines import data_entry
-from utils.recipe_fault import SESSION_COPY_ADVICE
+from utils.recipe_fault import SESSION_COPY_ADVICE      # noqa: F401 - the one sentence, offered to the readers of the build
 from utils.place_names import place_name
 from utils.build_failure import (computed_failure, first_failing_step, step_failure_error, table_failure_error, whole_column_failure, without_counts,
                                  with_tip, without_step_words)
@@ -86,24 +86,26 @@ class SourceFile:
     hash, a name nobody saw, so the caller hands in the name the file had when it came in."""
     path: Path
     shown: str
-    session_copy: bool = False      # the recipe that reads this file is a session's own copy, which the user cannot change: the advice says what to do instead
+    copy_advice: str = ""      # the recipe that reads this file is the view's own copy, which the user cannot change: the sentence that says what to do (`copy_advice_for`)
+
+
+def _with_advice(tip: str, copy_advice: str) -> str:
+    """An advice to change the recipe, with what to do when the recipe read is the view's own copy (`utils.recipe_fault.copy_advice_for`)."""
+    return f"{tip} {copy_advice}" if copy_advice else tip
 
 
 def _advice(tip: str, locate: Callable, table_id: str, schema: dict) -> str:
-    """An advice to change the recipe, with what to do when the table of `table_id` is read from a session's own copy of the recipe (`SESSION_COPY_ADVICE`). A table whose file
-    cannot be found says nothing of it: the explanation of a failure never fails."""
+    """`_with_advice` for the table `table_id`. A table whose file cannot be found adds nothing: the explanation of a failure never fails."""
     try:
-        session_copy = locate(table_id, schema).session_copy
+        copy_advice = locate(table_id, schema).copy_advice
     except Exception:      # noqa: BLE001 - the advice is added to the explanation of another failure, which is what the user must read
-        session_copy = False
-    return f"{tip} {SESSION_COPY_ADVICE}" if session_copy else tip
+        copy_advice = ""
+    return _with_advice(tip, copy_advice)
 
 
-def tip_of(error: IngestionError, session_copy: bool) -> str:
-    """The way out of a refused read, with what to do when the recipe read is a session's own copy (`SESSION_COPY_ADVICE`)."""
-    if session_copy and getattr(error, "holds_empty_cell", False):
-        return f"{error.tip} {SESSION_COPY_ADVICE}"
-    return error.tip
+def tip_of(error: IngestionError, copy_advice: str) -> str:
+    """The way out of a refused read, with what to do when the recipe read is the view's own copy and the advice is to change it (empty cells)."""
+    return _with_advice(error.tip, copy_advice) if getattr(error, "holds_empty_cell", False) else error.tip
 
 
 # The file of another table that takes part in the completion of the ids. Raises its own plain error when the table has no file.
@@ -127,7 +129,7 @@ def read_plain(file: SourceFile, table_id: str, schema: dict, memo: ReadMemo) ->
         lf = ingest(file.path, table_id, schema)
     except IngestionError as error:
         # a rule of the recipe (a header, a type) names the table; the file it was read from is added so that the person knows which file to correct
-        tip = tip_of(error, file.session_copy)
+        tip = tip_of(error, file.copy_advice)
         named = file.shown in error.message or Path(file.path).name in error.message
         if named and tip == error.tip:
             raise
@@ -183,7 +185,7 @@ def empty_cells_of(table_id: str, schema: dict, locate: Locate, memo: ReadMemo) 
     columns = ", ".join(f"{column} ({count} {'cell' if count == 1 else 'cells'})" for column, count in found.items())
     said = (f"The table '{table_id}' has empty cells that are kept as empty text, not as \"no value\": {columns}. "
             f"If an empty cell means no value there, add \"\" to {empty_cell_lists(list(found), fields)} in the recipe.")
-    return f"{said} {SESSION_COPY_ADVICE}" if file.session_copy else said
+    return _with_advice(said, file.copy_advice)
 
 
 def read_table(file: SourceFile, table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> pl.LazyFrame:
@@ -513,7 +515,7 @@ def tier3_parts(recipe_id: str, raw: dict, place_id: str) -> tuple[dict, str, An
     return place, source, engine, engine.wrangler.tier_steps(inner, "tier3")
 
 
-def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, place_id: str, *, raw: Any):
+def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, place_id: str, *, raw: Any, copy_advice: str = ""):
     """The table after step 1, after step 2, ... of a place of tier 3 (a named T3, or the steps for one plot): (number, lazy table), one step at a time through the same runner.
 
     A copy of each step is run (the dicts belong to the recipe kept in memory). The schema is read after each step so that a missing column or a wrong type
@@ -529,7 +531,7 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             why = (with_tip(said, exc) if isinstance(exc, SPARMVET_Error) else said).strip()
             raise TransformationError(
                 f"{_place_shown(raw, place_id, 3)} cannot be applied: step {number} ('{action}') failed: {why}",
-                tip=f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.") from exc
+                tip=_with_advice(f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.", copy_advice)) from exc
         yield number, lf
 
 
@@ -674,21 +676,23 @@ def broken_table_of_join(exc: BaseException, recipe_id: str, recipe: dict, join_
     return explain_join_failure(exc, recipe_id, recipe, join_id, parts, ingredients, all_schemas, locate, memo)
 
 
-def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame, *, raw: Any) -> Exception:
+def explain_tier2_failure(exc: BaseException, recipe_id: str, place_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame, *, raw: Any, copy_advice: str = "") -> Exception:
     """The plain error for a named T2 that failed when the table was computed: the place and the first step that fails, run again on the tier 1 of its table a prefix at a
     time. Only runs after a failure."""
     where = _place_shown(raw, place_id, 2)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 2)} of the data analysis recipe '{recipe_id}'."
+    tip = _with_advice(tip, copy_advice)
     return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), place_id, 2,
                       lambda lf, step: engine.wrangler().run(lf, [step]))
 
 
-def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, runner: Any, steps: list, lf_before: pl.LazyFrame, *, raw: Any) -> Exception:
+def explain_tier3_failure(exc: BaseException, recipe_id: str, place_id: str, runner: Any, steps: list, lf_before: pl.LazyFrame, *, raw: Any, copy_advice: str = "") -> Exception:
     """The plain error for a place of tier 3 (a named T3, or the steps for one plot) that failed when the table was computed (a failure that depends on the values, a cast of a value that does not fit: a step
     that cannot be applied to the columns is told by `tier3_frames`): the place and the first step that fails, run again on the table it reads (`lf_before`) a prefix at a
     time through the same `runner`. Only runs after a failure."""
     where = _place_shown(raw, place_id, 3)
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in {_in_recipe(raw, place_id, 3)} of the data analysis recipe '{recipe_id}'."
+    tip = _with_advice(tip, copy_advice)
 
     def prefix(k: int) -> pl.LazyFrame:
         frame = lf_before

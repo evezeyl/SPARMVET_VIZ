@@ -101,9 +101,9 @@ class DropGate:
     is about the recipe the author wrote: an audit step never changes which join reads which column). `plans`: the engine's plan book of that recipe, when the caller has it;
     else the plan the recipe declares (names only). `action_labels`: the labels of the registered actions, for the sentences the user reads (`plain_refusal`); an action without one keeps its id."""
 
-    def __init__(self, raw: Any, plans: Optional[PlanBook] = None, action_labels: Optional[Mapping[str, str]] = None, session_copy: bool = False) -> None:
+    def __init__(self, raw: Any, plans: Optional[PlanBook] = None, action_labels: Optional[Mapping[str, str]] = None, copy_advice: str = "") -> None:
         self.graph: Optional[RecipeGraph] = None
-        self._session_copy = session_copy      # the recipe is a session's own copy: a sentence that says to correct the recipe says how (`utils.recipe_fault`)
+        self._copy_advice = copy_advice      # the view's own copy of the recipe: a sentence that says to correct the recipe says how (`utils.recipe_fault.copy_advice_for`)
         self.error: Optional[str] = None
         self._index: Optional[LineageIndex] = None
         self._with_plan = plans is not None
@@ -150,7 +150,7 @@ class DropGate:
         if found:
             return key_drop_sentence(found, self._node_name)
         unsure = [(f, self._index.drop_consequences(place, f.column) if self._index is not None else [], self.ways_out(place, f.column)) for f in every if f.uncertain]
-        return key_drop_unfollowed_sentence(unsure, self._scope_clause([n for _, _, w in unsure for n, _ in w]), self._node_name, self._session_copy) if unsure else None
+        return key_drop_unfollowed_sentence(unsure, self._scope_clause([n for _, _, w in unsure for n, _ in w]), self._node_name, self._copy_advice) if unsure else None
 
     def later_use_problem(self, place: str, columns: Any) -> Optional[str]:
         """D-0782 point b (built for NEW audit steps, at Try): None, or the plain sentence that says why the drop is refused because a LATER step or a plot reads the column: a step the walk reads
@@ -188,7 +188,7 @@ class DropGate:
             return self._refusal_sentence(place, parts)
         unsure = [f for f in every if f.uncertain]
         if unsure:
-            fault = _recipe_fault_sentence([(f, (), ()) for f in unsure], self._node_name, self._session_copy)      # the same function as the audit copy and the export: one drop, one cause, the same words
+            fault = _recipe_fault_sentence([(f, (), ()) for f in unsure], self._node_name, self._copy_advice)      # the same function as the audit copy and the export: one drop, one cause, the same words
             if fault is not None:
                 return fault
             said = self._refusal_sentence(place, [(f.column, "cannot YET be followed to the end by the app: " + self._plain_why_not_followed(f)) for f in unsure])
@@ -436,7 +436,7 @@ class FaultSentence(str):
     fault_place: str = ""
 
 
-def _recipe_fault_sentence(found, name_of: Callable[[str], str] = str, session_copy: bool = False) -> Optional[str]:
+def _recipe_fault_sentence(found, name_of: Callable[[str], str] = str, copy_advice: str = "") -> Optional[str]:
     """The sentence when EVERY reason the walk cannot follow the drop is that the engine could not give the columns of a place (the recipe does not build there): the recipe is the cause, not
     the drop, and not a join the app does not follow. None when any other reason takes part."""
     reasons = [(f, r) for f, _, _ in found for r in f.unfollowed]
@@ -449,18 +449,18 @@ def _recipe_fault_sentence(found, name_of: Callable[[str], str] = str, session_c
         said = said.split(marker, 1)[0]
     said = " ".join(said.split()).rstrip(".") or "the engine gave no reason"
     columns = " and ".join(f"the column {f.column!r} at {name_of(f.place)}" for f, _, _ in found)
-    text = FaultSentence(recipe_fault_words(name_of(node), [], said, judged=f"The drop of {columns}", session_copy=session_copy))
+    text = FaultSentence(recipe_fault_words(name_of(node), [], said, judged=f"The drop of {columns}", copy_advice=copy_advice))
     text.fault_place = node
     return text
 
 
 def key_drop_unfollowed_sentence(found: Sequence[Tuple[DropFacts, Sequence[Consequence], Sequence[Tuple[str, str]]]], scope_clause: str = SCOPE_CLAUSE, name_of: Callable[[str], str] = str,
-                                 session_copy: bool = False) -> str:
+                                 copy_advice: str = "") -> str:
     """Two short sentences for a drop the app cannot follow to the end (D-0460: the drop is not written; the line is red and cannot be ticked): the column and the place, the step where
     the app loses it and why, what the walk reads downstream, that the app cannot YET follow it (the capital word, D-0454); then "Suggestion:" with only what the app can prove
     (`DropGate.ways_out`: a plot's own table) and, when one is offered, that the drop there removes the column for that plot only (D-0450). No promise about the build. PROVISIONAL: the
     whole wording is the builder's; the owner reads it."""
-    fault = _recipe_fault_sentence(found, name_of, session_copy)
+    fault = _recipe_fault_sentence(found, name_of, copy_advice)
     if fault is not None:
         return fault
     details: List[str] = []

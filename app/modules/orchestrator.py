@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 from utils.place_names import place_name
+from utils.recipe_fault import copy_advice_for
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from transformer.anchor import read_anchor_if_key
@@ -93,7 +94,8 @@ class DataOrchestrator:
     """
 
     def __init__(self, data_analysis_recipes_dir: Path, *, copy_opener=None, intake_dir: Path | None = None,
-                 pipeline_data: Path | None = None, example_base: Path | None = None, allowed_data_folders=None, uploads: Uploads = Uploads()):
+                 pipeline_data: Path | None = None, example_base: Path | None = None, allowed_data_folders=None, uploads: Uploads = Uploads(),
+                 session_panel: bool = True):
         self.data_analysis_recipes_dir = data_analysis_recipes_dir
         # D-1596: the folders a data file named by an example-data list or the pipeline's file may lie in (the app builds them once, `Bootloader.allowed_data_folders`). None: the
         # project folder (a script, a test of the engine). The folder of the recipes this view reads is always one of them: in the app it is `locations.data_analysis_recipes`
@@ -115,6 +117,8 @@ class DataOrchestrator:
         self.copy_opener = copy_opener
         # the data check of a session's copy is made by an orchestrator of its own (`home_data_check`), which is told here that the recipe it reads is a copy
         self.reads_a_copy = False
+        # the setup shows the Session panel (`session_management_enabled`): what an advice to change a copied recipe may name (`copy_advice`)
+        self.session_panel = session_panel
         # What the shared read keeps between reads (`app.shared.build.ReadMemo`): the files read in full without an error, and the ids of a table as read, both kept
         # by the content of the file and the declarations that shape the read. In memory only, one per view.
         self.read_memo = ReadMemo()
@@ -505,12 +509,17 @@ class DataOrchestrator:
             if self.reads_only_session(recipe_id):
                 raise NoSessionFile(ds_id, import_offered=self.uploads.of(ds_id))      # W4b, W5 (D-0968): no path is read in place of a session's file
             raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
-        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located), session_copy=self.runs_a_copy)
+        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located), copy_advice=self.copy_advice)
 
     @property
     def runs_a_copy(self) -> bool:
         """True when the recipes this view reads are its own copies (HOME: `recipe_file`), which the user cannot change."""
         return self.reads_a_copy or self.copy_opener is not None
+
+    @property
+    def copy_advice(self) -> str:
+        """The sentence every advice to change the recipe carries in this view: "" when it reads the recipe file itself (`utils.recipe_fault.copy_advice_for`)."""
+        return copy_advice_for(self.session_panel) if self.runs_a_copy else ""
 
     def locator(self, recipe_id: str | None):
         """The `locate(table, schema)` of this view: `_source_file`. HOME's half of every read and build: the shared build (`app.shared.build`: `read_table`,
@@ -920,7 +929,7 @@ class DataOrchestrator:
         try:
             stored_table = store_table(lf_t2, t2_path, TIER2_KEY_META, key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise explain_tier2_failure(exc, data_analysis_recipe_id, place_id, engine, steps, lf_t1, raw=loaded.raw) from exc
+            raise explain_tier2_failure(exc, data_analysis_recipe_id, place_id, engine, steps, lf_t1, raw=loaded.raw, copy_advice=self.copy_advice) from exc
         return stored_table, key, (verdict[0] if verdict else None)
 
     def materialize_tier3(self, data_analysis_recipe_id: str, place_id: str, anchors_dir: Path,
@@ -988,7 +997,7 @@ class DataOrchestrator:
         if store:
             t3_path.unlink(missing_ok=True)   # not the table of this key (or its inputs changed): removed when found, as the other tiers
         runner = engine.wrangler()
-        for _, lf in tier3_frames(runner, lf, steps, data_analysis_recipe_id, place_id, raw=loaded.raw):
+        for _, lf in tier3_frames(runner, lf, steps, data_analysis_recipe_id, place_id, raw=loaded.raw, copy_advice=self.copy_advice):
             pass
         if not store or change is not None:
             return lf, t3_key, change
@@ -1016,7 +1025,7 @@ class DataOrchestrator:
         try:
             table_out = store_table(lf, t3_path, TIER3_KEY_META, t3_key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise explain_tier3_failure(exc, data_analysis_recipe_id, place_id, runner, steps, before, raw=loaded.raw) from exc
+            raise explain_tier3_failure(exc, data_analysis_recipe_id, place_id, runner, steps, before, raw=loaded.raw, copy_advice=self.copy_advice) from exc
         return table_out, t3_key, (verdict[0] if verdict else None)
 
     def materialize_plot_table(self, data_analysis_recipe_id: str, plot_id: str, anchors_dir: Path,

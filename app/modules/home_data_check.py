@@ -92,16 +92,17 @@ def validate_data_analysis_recipe_data(path: Union[str, Path], allowed_data_fold
 
 def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = True,
                                     session_files: Optional[dict] = None, session_only: bool = False, allowed_data_folders=None, uploads: Uploads = Uploads(),
-                                    session_copy: bool = False) -> DataCheck:
+                                    session_copy: bool = False, session_panel: bool = True) -> DataCheck:
     """`app.shared.gate.check_data` with HOME's reader: every table read as the view that asks reads it.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
     exactly as that view reads them; without it (and without `session_only`) every table is read from the file the example-data file of the recipe lists (W5: the
     recipe names no data file, D-0967). `session_only` (W4b): the view reads this recipe ONLY from the session (`DataOrchestrator.reads_only_session`): a table not
-    in `session_files` has no file and is named as such (D-0968, D-0970). `allowed_data_folders` (D-1596): the folders a listed data file may lie in, built by the app from the deployment (None: the project folder). `uploads`: what Data Import accepts here (a refusal line may point to it)."""
+    in `session_files` has no file and is named as such (D-0968, D-0970). `allowed_data_folders` (D-1596): the folders a listed data file may lie in, built by the app from the deployment (None: the project folder). `uploads`: what Data Import accepts here (a refusal line may point to it).
+    `session_panel`: the setup shows the Session panel (what the advice of a copy may name)."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
-    orchestrator = DataOrchestrator(path.parent, allowed_data_folders=allowed_data_folders, uploads=uploads)
+    orchestrator = DataOrchestrator(path.parent, allowed_data_folders=allowed_data_folders, uploads=uploads, session_panel=session_panel)
     orchestrator.reads_a_copy = session_copy      # `path` is a session's copy: the advices say that it cannot be changed
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
