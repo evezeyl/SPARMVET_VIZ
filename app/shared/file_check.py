@@ -168,6 +168,7 @@ class FileCheck:
     be the data of every table asked)."""
     kind: str
     error: str = ""
+    warnings: tuple = ()      # lines of an accepted file that are there more than once (D-0747), as sentences
 
     @property
     def ok(self) -> bool:
@@ -188,6 +189,8 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     6. `after_read(the table as read)`, a rule of the caller that needs the table read (HOME: the metadata update keeps the ids of the session); a text is a refusal;
     7. the same read, and the same metadata rule, for every other table of `tables`, named in the refusal.
 
+    An accepted file may carry `warnings`: lines that are there more than once, the same in every column of the file (D-0747). A refused file carries the refusal alone.
+
     The order is HOME's: a file that fails twice shows the same words as before the move. `test_lab_offered` only adds TEST_LAB to the way out: of a file that is not UTF-8, and of a csv or Excel file given for a tab-separated table."""
     if not tables:
         raise ValueError("check_file needs at least one table")
@@ -207,8 +210,9 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     early = before_read(kind) if before_read else None
     if early:
         return FileCheck(kind, early)
+    repeats: list = []      # D-0747: lines that are there more than once; the tables that share the file read the same bytes, so they are asked for the first table only
     try:
-        read = ingest_file(path, ds_id, schema, kind=kind, file_name=shown_name)
+        read = ingest_file(path, ds_id, schema, kind=kind, file_name=shown_name, repeats_to=repeats)
     except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
         return FileCheck(kind, reason(exc, test_lab_offered))
     repeated = _repeated_metadata_ids(ds_id, schema, read, path)
@@ -226,4 +230,4 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
         repeated = _repeated_metadata_ids(other, other_schema, other_read, path)
         if repeated:
             return FileCheck(kind, repeated)
-    return FileCheck(kind)
+    return FileCheck(kind, warnings=tuple(found.words(ds_id) for found in repeats))

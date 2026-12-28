@@ -71,7 +71,7 @@ class Verdict:
     kind: str
     error: str
     shared: tuple[str, ...] = ()      # the other tables of the recipe that read the same file (each of them reads the candidate too)
-    warnings: tuple[str, ...] = ()    # S7: what the user must know about an accepted file (a metadata update that does not describe every id of the session, D-0714)
+    warnings: tuple[str, ...] = ()    # what the user must know about an accepted file: lines that are there more than once (D-0747); a metadata update that does not describe every id of the session (S7, D-0714)
 
     @property
     def ok(self) -> bool:
@@ -296,7 +296,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
                         before_read=before_read, after_read=after_read)
     if not result.ok:
         return refused(result.error, result.kind)
-    return Verdict(c.name, c.ds_id, c.tmp_path, result.kind, "", shared, tuple(warnings))
+    return Verdict(c.name, c.ds_id, c.tmp_path, result.kind, "", shared, (*result.warnings, *warnings))
 
 
 def keep_all(verdicts: Iterable[Verdict], intake_dir: Path) -> list:

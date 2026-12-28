@@ -153,6 +153,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("app/handlers/home_theater.py", _P, MIXED, "the HOME handlers; holds Polars tables; its error pictures are made by the plot factory"),
     ("assets/scripts/figshare_plot_integration.py", _GP, MIXED, "a script that draws with plotnine and pandas directly, outside the engine registry"),
     # -- table-library: Polars as the app's own table library ------------------------------------------------------------------------
+    ("libs/ingestion/src/ingestion/repeated_lines.py", _P, TABLE_LIBRARY, "reads a Parquet file and compares all the columns of its rows with Polars"),
     ("libs/ingestion/src/ingestion/declared.py", _P, TABLE_LIBRARY, "reads the declared types and missing-value texts into Polars"),
     ("libs/ingestion/src/ingestion/excel_handler.py", _P, TABLE_LIBRARY, "reads Excel sheets into Polars tables"),
     ("libs/ingestion/src/ingestion/ingestor.py", _P, TABLE_LIBRARY, "reads data files into Polars tables with the declared types"),

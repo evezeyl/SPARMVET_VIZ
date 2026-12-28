@@ -302,7 +302,7 @@ class DataCheck:
     problems: list
     ids: Optional[object] = None
     ids_error: Optional[str] = None
-    warnings: list = field(default_factory=list)   # plain sentences, never a refusal: a table with no rows (D-0745)
+    warnings: list = field(default_factory=list)   # plain sentences, never a refusal: a table with no rows (D-0745), lines that are there more than once (D-0747)
 
 
 def zero_rows_warning(table: str) -> str:
@@ -321,6 +321,9 @@ class TableReader(Protocol):
 
     def duplicate_ids_of(self, table_id: str, schema: dict, recipe_id: str) -> list:
         """The entity ids that appear on more than one line of the table, as `utils.id_completion.duplicate_ids` gives them."""
+
+    def repeated_lines_of(self, table_id: str, schema: dict, recipe_id: str) -> Optional[str]:
+        """The warning for a table whose file holds lines more than once, the same in every column, or None (`app.shared.build.repeated_lines_of`, D-0747)."""
 
     def id_report(self, recipe_id: str, recipe: dict):
         """The three checks of the ids (`utils.id_completion.IdReport`), or None when no table takes part."""
@@ -387,6 +390,7 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                                                       kind=kind, table=ds_id, file=file,
                                                       in_session=kind == "missing_file" and file is None and reader.reads_only_session(path.stem)))
             continue
+        metadata_refused = False
         if ds_id == METADATA_ID:
             # D-0775, D-0828: a metadata file must not repeat an entity id (a left join onto a data table would multiply its rows); the FILE is refused,
             # never the recipe (D-0763), and nothing is changed in it.
@@ -398,9 +402,18 @@ def check_data(path: Union[str, Path], reader: TableReader, with_ids: bool = Tru
                 problems.append(DataAnalysisRecipeProblem(name, location, f"the ids of the metadata could not be checked for repeats: {exc}", getattr(exc, "tip", None),
                                                           kind=fault or "wrong_file", table=ds_id, file=None if fault else reader.file_problem_kind(path.stem, ds_id, spec)[1]))
             if repeated:
+                metadata_refused = True
                 text, way_out = duplicate_ids_refusal(declared_id_columns(spec)[0], repeated)
                 problems.append(DataAnalysisRecipeProblem(name, location, text, way_out, kind="wrong_file", table=ds_id,
                                                           file=reader.file_problem_kind(path.stem, ds_id, spec)[1]))
+        # D-0747: lines that are there more than once are named, never removed and never a refusal. A metadata file refused for a repeated id says that alone.
+        if not metadata_refused:
+            try:
+                said = reader.repeated_lines_of(ds_id, spec, path.stem)
+            except Exception as exc:  # noqa: BLE001 - the table was read a moment ago; what stops this check is said, never skipped
+                said = f"The table '{ds_id}' could not be checked for lines that are there more than once: {type(exc).__name__}: {exc}"
+            if said:
+                warnings.append(said)
         # The steps this check runs are the tier-1 steps the engine reads (the same reader as `prepare_ingredient`): every step
         # written in the table, apart from its named places (tier 2 and tier 3, run when a plot reads them, D-1452), must have been among them (D-0050).
         written = count_steps_written({key: value for key, value in spec.items() if key not in ("tier2", "tier3")})
