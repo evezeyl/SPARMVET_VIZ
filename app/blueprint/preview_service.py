@@ -172,7 +172,8 @@ class _Tier:
     explain: Callable[[BaseException], Exception]
     first: int = 0      # the first step that has a table: 1 for a join (before its first step there are only the tables of its `from:`, each previewed by its own name)
     start: Optional[Callable[[], pl.LazyFrame]] = None      # for a join, the table its first step starts from (only counted, never stored)
-    markers: Optional[Callable[[], tuple]] = None           # for a join, the marker columns of its tables that the completion of the ids added lines to
+    markers: Optional[Callable[[], dict]] = None            # for a join, {table: marker column} of its tables that the completion of the ids added lines to
+    joined: Optional[Callable[[int], list]] = None          # for a join, the tables in it after its first k steps (a table joined with itself twice)
 
     @property
     def actions(self) -> tuple:
@@ -186,6 +187,25 @@ class _Tier:
             return lf
         except pl.exceptions.PolarsError as exc:
             raise self.explain(exc) from exc
+
+
+def _added_lines(lf: pl.LazyFrame, joined: list, markers: dict, steps: list) -> tuple:
+    """(whether a line that the completion of the ids added can be in the table `lf`, the expression that counts the lines holding one, or None when that number
+    cannot be told). `joined`: the tables in the join at this step, a table once for each time it is in it; `markers`: {table with added lines: its marker column};
+    `steps`: the steps run so far (a join step may name the suffix of the columns that are in both tables). Only a marker column that is still true or false is
+    counted: a step may have changed its type, renamed it or dropped it."""
+    held = [table for table in markers if table in joined]
+    if not held:
+        return False, None
+    schema = lf.collect_schema()
+    suffixes = {"", "_right", *(str(s["suffix"]) for s in steps if isinstance(s, dict) and s.get("suffix"))}
+    columns = []
+    for table in held:
+        found = [c for c in (markers[table] + suffix for suffix in suffixes) if schema.get(c) == pl.Boolean]
+        if len(found) != joined.count(table):
+            return True, None
+        columns += found
+    return True, pl.any_horizontal([pl.col(c).fill_null(False) for c in columns]).sum()
 
 
 def _at(name: str, tier: int):
@@ -344,10 +364,13 @@ class PreviewService:
                                    still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key
             except pl.exceptions.PolarsError as exc:
                 raise explain(exc) from exc
-        def markers() -> tuple:      # asked of the table as read: a step of the table may drop the column later
-            return tuple(p.marker for p in participants(raw) if p.table in sources and sources[p.table].select(pl.col(p.marker).sum()).collect().item())
+        def markers() -> dict:       # asked of the table as read: a step of the table may drop the column later
+            return {p.table: p.marker for p in participants(raw) if p.table in sources and sources[p.table].select(pl.col(p.marker).sum()).collect().item()}
 
-        return _Tier(parts.steps, prefix, full, explain, first=1, start=lambda: read_tables[parts.ingredient_ids[0]], markers=markers)
+        def joined(k: int) -> list:
+            return [parts.ingredient_ids[0], *(s["right_ingredient"] for s in parts.steps[:k] if isinstance(s, dict) and s.get("right_ingredient"))]
+
+        return _Tier(parts.steps, prefix, full, explain, first=1, start=lambda: read_tables[parts.ingredient_ids[0]], markers=markers, joined=joined)
 
     def _place(self, raw: dict, place_id: str, tier: str, words: str) -> tuple:
         """(the table the named place is written in, the place) for the id of a named T2 (`tier2`) or named T3 (`tier3`); the plain refusal when the recipe has none."""
@@ -475,7 +498,7 @@ class PreviewService:
         except Exception as exc:        # noqa: BLE001
             return StepRows(place, (), self._failed(place, exc))
         added: dict = {}
-        markers, known = (), True
+        markers, known = {}, True
         if tier.markers is not None:
             try:
                 markers = tier.markers()
@@ -485,19 +508,10 @@ class PreviewService:
             try:
                 try:
                     lf = tier.table(k)
-                    wanted = [pl.len().alias("lines")]
                     is_join = k > 0 and tier.actions[k - 1] in action_names.TIER1_ONLY
-                    if is_join and markers:
-                        names = lf.collect_schema().names()
-                        held = [[c for c in names if c in (m, f"{m}_right")] for m in markers]      # `_right`: a table joined with itself
-                        if all(held):
-                            wanted.append(pl.any_horizontal([pl.col(c).fill_null(False) for cs in held for c in cs]).sum().alias("added"))
-                    counted = lf.select(wanted).collect()      # one run of the steps for both numbers
-                    n = counted["lines"][0]
-                    if is_join and (markers or not known):
-                        number = counted["added"][0] if "added" in counted.columns else None
-                        if number != 0:
-                            added[k] = number
+                    n, may_hold, number = self._count(lf, tier, k, markers if is_join else {})
+                    if is_join and (not known or may_hold) and number != 0:
+                        added[k] = number
                 except pl.exceptions.PolarsError as exc:
                     raise tier.explain(exc) from exc
             except Exception as exc:    # noqa: BLE001
@@ -510,6 +524,22 @@ class PreviewService:
             except Exception:           # noqa: BLE001 - not known: the screen then says the rows after the first step only; a failing step is said by its own table
                 pass
         return StepRows(place, tuple(rows), start=start, added=added)
+
+    @staticmethod
+    def _count(lf: pl.LazyFrame, tier: _Tier, k: int, markers: dict) -> tuple:
+        """(the lines of the table after step k, whether a line the completion added can be in it, how many hold one or None when not known). The count of added
+        lines is information: when it cannot be made, the lines are counted alone and the step is not said to fail."""
+        may_hold = False
+        if markers:
+            may_hold = True
+            try:
+                may_hold, expression = _added_lines(lf, tier.joined(k), markers, tier.steps[:k])
+                if expression is not None:
+                    counted = lf.select(pl.len().alias("lines"), expression.alias("added")).collect()      # one run of the steps for both numbers
+                    return counted["lines"][0], may_hold, counted["added"][0]
+            except (Exception, pl.exceptions.PanicException):     # noqa: BLE001 - a fault of the step itself shows again in the count of the lines below
+                pass
+        return lf.select(pl.len()).collect().item(), may_hold, None
 
     def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Drawn | PreviewFailed:
         """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure.
