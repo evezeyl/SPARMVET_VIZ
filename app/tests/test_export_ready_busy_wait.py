@@ -62,7 +62,7 @@ _WATCH = """async ({recipe, ms}) => {
     if (idleStart !== null) out.idleRuns.push([Math.round(idleStart), Math.round(performance.now() - t0 - idleStart)]);
     out.timeoutMs = parseInt(document.querySelector('#export_ready_panel').getAttribute('data-timeout-ms'), 10);
     out.notice = !!document.querySelector('.shiny-notification') &&
-        document.querySelector('#shiny-notification-panel').innerText.includes('may not have been received');
+        /may not have been received|could not be checked/.test(document.querySelector('#shiny-notification-panel').innerText);
     return out;
 }"""
 

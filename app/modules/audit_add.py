@@ -15,7 +15,7 @@ first place of the decision is written (the same comment at every place); that n
 Consumed by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py (the card), app/modules/audit_places.py (the export's records), app/handlers/export_handlers.py. If deleted: HOME's Audit mode cannot add a tried step.
 
 # @deps
-# provides: function:decisions (S7: places set aside, rows measured again), constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:several_places_line, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
+# provides: function:decisions (S7: places set aside, rows measured again), constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:reason_tags, constant:TAGS_LEAD, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:several_places_line, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
 # consumes: nothing (pure)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/modules/audit_places.py, app/handlers/export_handlers.py, app/tests/test_audit_add.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#the-audit-gatekeeper, .claude/knowledge/decision_ledger.md (D-0778 to D-0783, D-0790)
@@ -24,12 +24,17 @@ Consumed by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py (the ca
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from app.modules.button_words import ADD_LABEL
 
+RECIPE_STAYS = "The recipe and its criteria stay as written."       # D-1995; PROVISIONAL words
 REASON_LABEL = "Reason for this step (required, one for all places)"   # PROVISIONAL
 REASON_PLACEHOLDER = "Why is this step needed?"          # PROVISIONAL
+TAGS_LEAD = "Tags used in the reasons of this session:"      # PROVISIONAL
+# a tag as a person writes it: # at the start of a word, at least one letter in it ("sample #3" is a number, not a tag)
+_TAG = re.compile(r"(?<![\w#&/])#(?=[\w-]*[^\W\d_])[\w-]+")
 REASON_NEEDED_LINE = "Write a reason to add this step. A step is never added without one."                                                                                 # PROVISIONAL
 VERIFIED_TEXT = "User verified"                           # D-0670: her word
 NOT_MARKED = "not marked as verified"                    # a step of an older session file; PROVISIONAL
@@ -235,3 +240,17 @@ def removal_notice(removed: Mapping[str, Any], remaining: Iterable[Mapping[str, 
         return head
     names = ", ".join(name_of(p) for p in dict.fromkeys(others))
     return f"{head} Removed at this place only: {names} keep{'s' if len(set(others)) == 1 else ''} this step until you remove it there."
+
+
+def acts_on_words(n_places: int, only_plot: Optional[str] = None) -> str:
+    """What the step being added acts on, said at the moment of adding (D-1995): one place, several places, or (`only_plot`, the plot's shown name) a step for one plot, which is written where
+    only that plot reads it and so changes nothing else that is built from the place shown. PROVISIONAL words."""
+    if only_plot:
+        return f"This step acts on what the recipe has made for {only_plot}. No other plot changes. {RECIPE_STAYS}"
+    at, of = ("this place", "it") if n_places == 1 else ("each of these places", "them")
+    return f"This step acts on what the recipe has made at {at}, and on everything built from {of}. {RECIPE_STAYS}"
+
+
+def reason_tags(nodes) -> tuple:
+    """The tags (D-0026: a reason may hold hashtags) in the reasons of the audit steps `nodes`, each once, in the order of first use (D-1265). Read only: nothing is written into a box."""
+    return tuple(dict.fromkeys(tag for node in nodes for tag in _TAG.findall(str(node.get("reason") or ""))))

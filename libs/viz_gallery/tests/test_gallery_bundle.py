@@ -246,7 +246,7 @@ def test_a_folder_without_recipe_and_a_folder_with_the_old_file_names_are_reject
     (old / "recipe_manifest.yaml").write_text("info: {name: Old}\n")  # audit:allow-old-word
     rejected = GalleryManager(str(tmp_path)).check_examples().rejected
     assert f"no {RECIPE}" in rejected["empty_folder"][0]
-    assert "migrate_config_vocabulary.py" in rejected["old_names"][0]
+    assert "rename recipe_manifest.yaml to data_analysis_recipe.yaml" in rejected["old_names"][0]  # audit:allow-old-word
 
 
 def test_an_empty_gallery_gives_an_empty_index(tmp_path):

@@ -35,7 +35,7 @@ Consumed by: app/tests/test_blueprint_preview_service.py, app/tests/debug_previe
 
 # @deps
 # provides: method:PreviewService.opening, class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, class:NotDrawn, constant:HEAD_ROWS
-# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/plot_rows_line.py (plot_lines, place_origins), app/shared/plan_composer.py (compose_plan_book), libs/utils/src/utils/recipe_graph.py (build_graph), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
+# consumes: app/shared/opening_build.py (run_opening, OpeningResult), app/shared/build.py (draw_plot_proof, ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/plot_rows_line.py (plot_lines, place_origins), app/shared/plan_composer.py (compose_plan_book), libs/utils/src/utils/recipe_graph.py (build_graph), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR), libs/utils/src/utils/id_completion.py (participants), libs/utils/src/utils/action_names.py (TIER1_ONLY)
 # consumed_by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 4, slice S13), .claude/knowledge/decision_ledger.md (D-1137, D-1144, D-0009, D-0068, D-0176, D-0968), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -46,7 +46,7 @@ import contextlib
 import copy
 import os
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -66,6 +66,8 @@ from transformer.anchor import read_anchor_if_key
 from utils.links import is_any_link
 from utils.recipe_graph import RecipeGraphError, build_graph
 from utils.recipe_tiers import join_from, named_place_index, plot_entries
+from utils.id_completion import participants
+from utils import action_names
 from utils.table_keys import DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 
 # How many rows of a table the preview shows (design section 4: "the first 100 rows", PROPOSAL there). PROVISIONAL.
@@ -119,10 +121,14 @@ class PreviewFailed:
 @dataclass(frozen=True)
 class StepRows:
     """The rows after each step of the tier of a place: ((step number, action, rows), ...), from step 0 (the table before the first step). `failed`: the
-    error of the first step that fails; the steps after it have no row count."""
+    error of the first step that fails; the steps after it have no row count. `start`: for a join, which has no step 0, the rows of the table its first step
+    starts from (the first of its `from:`); None when that is not known. `added`: {number of a join step: the lines after it that hold a line the completion of
+    the ids added, or None when that number is not known}; a join step with no such line is not in it."""
     place: Place
     rows: tuple
     failed: Optional[PreviewFailed] = None
+    start: Optional[int] = None
+    added: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -165,6 +171,9 @@ class _Tier:
     full: Callable[[], tuple]                      # () -> (the stored table, its key)
     explain: Callable[[BaseException], Exception]
     first: int = 0      # the first step that has a table: 1 for a join (before its first step there are only the tables of its `from:`, each previewed by its own name)
+    start: Optional[Callable[[], pl.LazyFrame]] = None      # for a join, the table its first step starts from (only counted, never stored)
+    markers: Optional[Callable[[], dict]] = None            # for a join, {table: marker column} of its tables that the completion of the ids added lines to
+    joined: Optional[Callable[[int], list]] = None          # for a join, the tables in it after its first k steps (a table joined with itself twice)
 
     @property
     def actions(self) -> tuple:
@@ -178,6 +187,25 @@ class _Tier:
             return lf
         except pl.exceptions.PolarsError as exc:
             raise self.explain(exc) from exc
+
+
+def _added_lines(lf: pl.LazyFrame, joined: list, markers: dict, steps: list) -> tuple:
+    """(whether a line that the completion of the ids added can be in the table `lf`, the expression that counts the lines holding one, or None when that number
+    cannot be told). `joined`: the tables in the join at this step, a table once for each time it is in it; `markers`: {table with added lines: its marker column};
+    `steps`: the steps run so far (a join step may name the suffix of the columns that are in both tables). Only a marker column that is still true or false is
+    counted: a step may have changed its type, renamed it or dropped it."""
+    held = [table for table in markers if table in joined]
+    if not held:
+        return False, None
+    schema = lf.collect_schema()
+    suffixes = {"", "_right", *(str(s["suffix"]) for s in steps if isinstance(s, dict) and s.get("suffix"))}
+    columns = []
+    for table in held:
+        found = [c for c in (markers[table] + suffix for suffix in suffixes) if schema.get(c) == pl.Boolean]
+        if len(found) != joined.count(table):
+            return True, None
+        columns += found
+    return True, pl.any_horizontal([pl.col(c).fill_null(False) for c in columns]).sum()
 
 
 def _at(name: str, tier: int):
@@ -308,11 +336,12 @@ class PreviewService:
                     raise explain(exc) from exc
             return _Tier(steps, prefix, full, explain)
 
-        read_tables = {}
+        read_tables, sources = {}, {}
         for ds in join_from(spec):
             if ds in schemas and ds not in read_tables:
                 with _at(ds, 1):
                     source, engine, steps = ingredient_parts(ds, schemas[ds], raw, locate, memo)
+                    sources[ds] = source
                     read_tables[ds] = engine.wrangler().run(source, copy.deepcopy(steps))
         with _at(name, 1):
             parts = join_parts(rid, raw, name, spec, read_tables, schemas)
@@ -335,7 +364,13 @@ class PreviewService:
                                    still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key
             except pl.exceptions.PolarsError as exc:
                 raise explain(exc) from exc
-        return _Tier(parts.steps, prefix, full, explain, first=1)
+        def markers() -> dict:       # asked of the table as read: a step of the table may drop the column later
+            return {p.table: p.marker for p in participants(raw) if p.table in sources and sources[p.table].select(pl.col(p.marker).sum()).collect().item()}
+
+        def joined(k: int) -> list:
+            return [parts.ingredient_ids[0], *(s["right_ingredient"] for s in parts.steps[:k] if isinstance(s, dict) and s.get("right_ingredient"))]
+
+        return _Tier(parts.steps, prefix, full, explain, first=1, start=lambda: read_tables[parts.ingredient_ids[0]], markers=markers, joined=joined)
 
     def _place(self, raw: dict, place_id: str, tier: str, words: str) -> tuple:
         """(the table the named place is written in, the place) for the id of a named T2 (`tier2`) or named T3 (`tier3`); the plain refusal when the recipe has none."""
@@ -462,16 +497,49 @@ class PreviewService:
             tier = self._tier(loaded, keys, place.name, place.tier)
         except Exception as exc:        # noqa: BLE001
             return StepRows(place, (), self._failed(place, exc))
+        added: dict = {}
+        markers, known = {}, True
+        if tier.markers is not None:
+            try:
+                markers = tier.markers()
+            except Exception:           # noqa: BLE001 - not known, so the screen says it in words; a fault of a table is said by its own count below
+                known = False
         for k in range(min(tier.first, len(tier.steps)), len(tier.steps) + 1):
             try:
                 try:
-                    n = tier.table(k).select(pl.len()).collect().item()
+                    lf = tier.table(k)
+                    is_join = k > 0 and tier.actions[k - 1] in action_names.TIER1_ONLY
+                    n, may_hold, number = self._count(lf, tier, k, markers if is_join else {})
+                    if is_join and (not known or may_hold) and number != 0:
+                        added[k] = number
                 except pl.exceptions.PolarsError as exc:
                     raise tier.explain(exc) from exc
             except Exception as exc:    # noqa: BLE001
-                return StepRows(place, tuple(rows), self._failed(Place(place.name, place.tier, None), exc))
+                return StepRows(place, tuple(rows), self._failed(Place(place.name, place.tier, None), exc), added=added)
             rows.append((k, tier.actions[k - 1] if k else None, n))
-        return StepRows(place, tuple(rows))
+        start = None
+        if tier.start is not None and rows:
+            try:
+                start = tier.start().select(pl.len()).collect().item()
+            except Exception:           # noqa: BLE001 - not known: the screen then says the rows after the first step only; a failing step is said by its own table
+                pass
+        return StepRows(place, tuple(rows), start=start, added=added)
+
+    @staticmethod
+    def _count(lf: pl.LazyFrame, tier: _Tier, k: int, markers: dict) -> tuple:
+        """(the lines of the table after step k, whether a line the completion added can be in it, how many hold one or None when not known). The count of added
+        lines is information: when it cannot be made, the lines are counted alone and the step is not said to fail."""
+        may_hold = False
+        if markers:
+            may_hold = True
+            try:
+                may_hold, expression = _added_lines(lf, tier.joined(k), markers, tier.steps[:k])
+                if expression is not None:
+                    counted = lf.select(pl.len().alias("lines"), expression.alias("added")).collect()      # one run of the steps for both numbers
+                    return counted["lines"][0], may_hold, counted["added"][0]
+            except (Exception, pl.exceptions.PanicException):     # noqa: BLE001 - a fault of the step itself shows again in the count of the lines below
+                pass
+        return lf.select(pl.len()).collect().item(), may_hold, None
 
     def draw(self, plot_id: str, before_draw: Optional[Callable[[Any, Optional[int]], None]] = None) -> Drawn | PreviewFailed:
         """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure.

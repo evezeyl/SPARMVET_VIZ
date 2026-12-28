@@ -21,11 +21,9 @@ import os
 from pathlib import Path
 from typing import Dict
 
-from utils.deployment_error import DeploymentError, exit_if_errors
+from utils.deployment_error import STARTUP_ERRORS_PAGE, DeploymentError, exit_if_errors
 
 from .filesystem import FilesystemConnector
-
-_REF = "docs/troubleshooting/index.qmd"
 
 
 class IridaConnector(FilesystemConnector):
@@ -98,7 +96,7 @@ class IridaConnector(FilesystemConnector):
                     "Never store the token in the deployment file."
                 ),
                 who="operator",
-                reference=_REF,
+                reference=STARTUP_ERRORS_PAGE,
             ))
 
         if not self._deployment.get("irida"):
@@ -120,7 +118,7 @@ class IridaConnector(FilesystemConnector):
                     "    local_cache: /tmp/irida_cache"
                 ),
                 who="operator",
-                reference=_REF,
+                reference=STARTUP_ERRORS_PAGE,
             ))
 
         exit_if_errors(errors)

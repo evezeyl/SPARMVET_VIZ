@@ -437,3 +437,7 @@ Looks: `.claude/design/screen_looks.md`, section 23.
 ## 24. HOME Audit mode: the foldable boxes of the right panel (items 495, 637; PROVISIONAL, `theme.css` section 52)
 
 Looks: `.claude/design/screen_looks.md`, section 24.
+
+## 25. The guide of the recipe (`theme.css` sections 45, 47 and 51; PROVISIONAL)
+
+The guide uses existing tokens only: the button is the small white button (0.75rem / 700 above Info), a notice is `#fff3cd` with a 3px `#ffc107` bar, headings of the text are 1.0rem and 0.85rem, tables use the scientific table tokens, in Audit mode the card is at most 45vh high.

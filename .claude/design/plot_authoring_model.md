@@ -219,7 +219,7 @@ The legacy reader is removed **last**, only after every *producer* emits canonic
 4. **Remove the reader + fail loud (BP-PLOT-LEGACY-REMOVE-1).** Delete the `factory_id` expansion, the
    flat-aes promotion, `_FACTORY_GEOMS`, the `bar_logic` y-check, and the `heatmap_logic` color→fill remap
    from `normalise_plot_spec`. Replace with a **hard `PipelineError`**: if a plot spec contains `factory_id`
-   or top-level flat aesthetics, raise with a clear message (the canonical shape + "run migrate_plot_specs.py").
+   or top-level flat aesthetics, raise with a clear message (the canonical shape; no script is named).
    Silent sugar becomes a loud, helpful failure.
 
 ### 7b. After removal, what `normalise_plot_spec` still does

@@ -11,6 +11,8 @@ Every gallery bundle directory MUST contain exactly:
 - **`example_meta.md`**: High-density scientific guidance and author metadata.
 - **`preview_plot.png`**: The rendered evidence of the visualization.
 
+`example_meta.md` is the guide of the example: HOME and BLUEPRINT show it where a recipe shows its guide (D-1662).
+
 A fifth file, `preview_plot.picture_key.json`, is written by the script that draws the picture (never by hand): the key of the recipe, the data and the plotnine version the picture was drawn from (ledger `D-0400`). A sixth file, `preview_thumb.png`, is written by the same script (every one of the 34 bundles holds it).
 
 The invented data of a Gallery example is made by `assets/scripts/gallery_synthetic_data.py` (fixed seeds, for the 10 examples it lists with `--list`; `app/tests/test_gallery_synthetic_data.py` checks it), and the `example_meta.md` of such an example names the script in its "About the data" section.

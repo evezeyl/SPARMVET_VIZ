@@ -28,7 +28,7 @@ from app.modules.name_budget import name_problem
 from app.modules.session_manager import SessionImportLimits, SessionManager, files_now
 from app.tests.test_session_flat_copy import DEMO, RECIPES, ROOT, _sync, _template, _view
 from blueprint_arch.draft_session import DraftStore
-from utils.recipe_guide import MAX_BYTES, guide_name
+from utils.recipe_guide import guide_name, max_bytes
 from utils.table_keys import clear_data_analysis_recipe_cache
 
 BIG = SessionImportLimits(max_zip_bytes=10**8, max_unpacked_bytes=10**9, where="the test")
@@ -117,7 +117,7 @@ def test_a_guide_changed_or_removed_in_the_folder_of_the_session_is_told(world):
 
 
 def test_a_guide_that_cannot_be_kept_stops_no_session(world, monkeypatch):
-    world.guide.write_bytes(b"x" * (MAX_BYTES + 1))
+    world.guide.write_bytes(b"x" * (max_bytes() + 1))
     _, sid = _session(world)
     record = sr.copy_record(world.manager.read_register(sid))["guide"]
     assert record["stored"] is False and "longer than" in record["reason"]
@@ -229,7 +229,7 @@ def test_a_run_whose_whole_record_is_not_a_mapping_is_told_too_and_raises_nothin
 
 
 def test_a_session_whose_guide_was_too_long_says_it_was_not_copied_and_why(world):
-    world.guide.write_bytes(b"x" * (MAX_BYTES + 1))
+    world.guide.write_bytes(b"x" * (max_bytes() + 1))
     _, sid = _session(world)
     world.guide.write_bytes(NEW)
     shown = rc.guide_for(_reopened(world, sid=sid), DEMO, _reopened(world, sid=sid).recipe_run(DEMO))

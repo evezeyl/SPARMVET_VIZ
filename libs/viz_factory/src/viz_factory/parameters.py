@@ -50,7 +50,7 @@ LAYER_ARGUMENTS = frozenset({"data", "mapping", "show_legend", "inherit_aes", "r
 # Accepted by plotnine, not offered in a recipe, and why (every `exact` layer component).
 LAYER_NOT_EXPOSED = {
     "data": "the table of a layer is the plot's table (`target_dataset`); a recipe holds no table",
-    "mapping": "the aesthetic mapping is written once, in the plot's `mapping:` (rules_gallery_standards section 4)",
+    "mapping": "the aesthetic mapping is written once, in the plot's `mapping:`",
 }
 # The same, by the name of a signature parameter: a Python function cannot be written in a recipe.
 FUNCTION_ONLY = "takes a Python function; a recipe holds data, not code"

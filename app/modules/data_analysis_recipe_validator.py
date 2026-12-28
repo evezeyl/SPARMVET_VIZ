@@ -46,7 +46,6 @@ def find_data_analysis_recipes(directory: Union[str, Path]) -> list[Path]:
     return sorted(p for p in Path(directory).glob("*.yaml") if not is_example_data_file(p))
 
 
-FRAGMENT_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
 FRAGMENT_TIERS = ("tier1", "tier2")   # tier3 is a plot's: Blueprint never authors it (ADR-082 section 4)
 
 
@@ -89,7 +88,7 @@ def _fragment_report(raw) -> list[str]:
     if not located:
         old = fragment_old_shape(raw)
         if old:
-            return [f"[UP02] {old}. Rewrite the file with {FRAGMENT_TOOL}"]
+            return [f"[UP02] {old}. Change the file to that form and upload it again"]
         return ["[UP01] the file has no steps and no data_schemas: nothing to import"]
     actions = checker_catalogs()["actions"]
     lines = []

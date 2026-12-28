@@ -98,12 +98,12 @@ def test_without_a_place_there_is_no_button_and_one_line_says_why(model, card, w
 def test_read_again_says_what_happened_and_the_list_follows(tmp_path):
     hers = tmp_path / "hers"
     hers.mkdir()
-    for name in (RECIPE.name, RECIPE.stem + "_readme.md"):
+    for name in (RECIPE.name, RECIPE.stem + "_guide.md"):
         shutil.copy(RECIPE.parent / name, hers / name)
     shutil.copytree(RECIPE.parent / RECIPE.stem, hers / RECIPE.stem)
     session = DraftStore(tmp_path / "sessions").import_recipe(hers / RECIPE.name, name="t").session
     model = ScreenModel(session, BlueprintSettings(folder=tmp_path / "sessions"))
-    guide = hers / (RECIPE.stem + "_readme.md")
+    guide = hers / (RECIPE.stem + "_guide.md")
     assert guide_tab.read_again(model) == words.GUIDE_SAME.format(file=guide)
     _raise_limit(model)
     before = [t for t in used_lists.old_texts(model).texts if t.in_guide]

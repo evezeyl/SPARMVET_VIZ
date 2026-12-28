@@ -111,8 +111,6 @@ RENAMED_SESSION_KEYS = {
     "manifest_sha256": "data_analysis_recipe_sha256",
 }
 
-MIGRATION_HINT = "python assets/scripts/migrate_config_vocabulary.py"
-
 _REF = "issue evezeyl/SPARMVET_VIZ#27 (configuration rename)"
 
 
@@ -123,8 +121,7 @@ def renamed_env_var_errors(environ) -> list[DeploymentError]:
             continue
         if new is None:
             problem = f"The environment variable {old} was removed."
-            fix = (f"Unset {old}. The development fallback is testing/deployments/local.yaml; "
-                   "to use another deployment file set SPARMVET_DEPLOYMENT.")
+            fix = f"Unset {old}. To use another deployment file set SPARMVET_DEPLOYMENT."
         else:
             problem = f"The environment variable {old} was renamed to {new}."
             fix = f"Set {new} with the same value and unset {old}."
@@ -269,7 +266,7 @@ def legacy_session_problem(raw: dict, where: str) -> str | None:
         return None
     pairs = ", ".join(f"'{k}' is now '{RENAMED_SESSION_KEYS[k]}'" for k in old)
     return (f"{where} was saved before the configuration rename ({pairs}). "
-            f"Convert it with: {MIGRATION_HINT} --sessions <sessions folder> --apply, or delete it.")
+            f"Rename these keys in that file, or delete the session and start a new one from the template.")
 
 
 # Audit steps. A step the app cannot apply is refused with a plain message and never skipped in silence (Eve, 2026-11-15; PLOT-TABLE-ORDER-1).

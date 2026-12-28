@@ -25,6 +25,7 @@ from app.tests.test_cache_chain import World
 from app.tests.test_export_download_path import _download_function, _run
 from utils.pipeline_error import PipelineError
 from viz_factory.viz_factory import VizFactory
+from app.tests.program_said import said
 
 
 @pytest.fixture(autouse=True)
@@ -171,7 +172,9 @@ def test_the_warning_is_a_quote_in_the_rendered_report_and_shows_no_sign_of_the_
     report = z.read(next(n for n in z.namelist() if n.endswith("/report.qmd"))).decode()
 
     def rendered(*to):
-        return subprocess.run([*pandoc, "-f", "markdown", *to], input=report, capture_output=True, text=True, check=True).stdout
+        done = subprocess.run([*pandoc, "-f", "markdown", *to], input=report, capture_output=True, text=True)
+        assert done.returncode == 0, said(done)
+        return done.stdout
 
     words = ["The warnings of this plot could not be read."] if unreadable else ["first one", "second one"]
     html = rendered("-t", "html")

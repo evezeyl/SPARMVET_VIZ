@@ -13,7 +13,6 @@ from pathlib import Path
 from utils.deployment_error import DeploymentError, exit_if_errors
 from utils.legacy_keys import renamed_data_analysis_recipe_file_key_errors
 
-_REF = ".claude/rules/rules_data_analysis_recipe_structure.md"
 
 
 # The shape the loader and its neighbours index into: a path of keys ("*" is any key) -> whether an empty value (`key:` with nothing) is tolerated; the value must be a mapping.
@@ -45,7 +44,7 @@ def _values_at(node, pattern: tuple, shown: tuple = ()):
 def _shape_errors(raw, where: str) -> list[DeploymentError]:
     """The refusals of a recipe whose keys hold the wrong kind of value, each naming the file and the key. The root must be a mapping (an empty file is none)."""
     def refusal(key: str, problem: str, fix: str) -> DeploymentError:
-        return DeploymentError(component="ConfigManager", problem=problem, location=f"{key} in {where}", fix=fix, who="developer", reference=_REF)
+        return DeploymentError(component="ConfigManager", problem=problem, location=f"{key} in {where}", fix=fix, who="developer")
 
     if not isinstance(raw, dict):
         what = "is empty" if raw is None else f"holds {type(raw).__name__}, not a mapping"
@@ -78,8 +77,7 @@ def _normalise_yaml_boolean_keys(config, data_analysis_recipe_path: str) -> None
             print(
                 f"  [ConfigManager] WARNING: Unquoted 'on:' key found in data analysis recipe "
                 f"(YAML boolean trap — always quote as '\"on\":'). "
-                f"Auto-corrected for this load; fix the YAML source. "
-                f"See rules_data_analysis_recipe_structure.md §7. ({data_analysis_recipe_path})"
+                f"Auto-corrected for this load; fix the YAML source. ({data_analysis_recipe_path})"
             )
             config["on"] = config.pop(True)
         for v in list(config.values()):
@@ -150,7 +148,6 @@ class ConfigManager:
                     fix=(f"Put the fragment inside the project ('{include_root}') and write its path relative to the recipe "
                          f"(check T11)."),
                     who="developer",
-                    reference=_REF,
                 ))
                 return {}
 
@@ -165,12 +162,10 @@ class ConfigManager:
                     problem=f"!include target not found: '{included_file}'",
                     location=f"{yaml_path} — !include {included_file}",
                     fix=(
-                        f"Create the missing file at '{filename}' or correct the "
-                        f"!include path. Verify the basename mirroring directory "
-                        f"exists (rules_data_analysis_recipe_structure.md §1)."
+                        f"Create the missing file at '{filename}' or correct the path after !include: "
+                        f"it is read from the folder of the recipe file."
                     ),
                     who="developer",
-                    reference=_REF,
                 ))
                 return {}
 
@@ -215,7 +210,6 @@ class ConfigManager:
                     "('default_data_analysis_recipe' key) or the data analysis recipe selector dropdown."
                 ),
                 who="operator",
-                reference=_REF,
             )])
             self.raw_config = {}  # unreachable
         except yaml.YAMLError as exc:
@@ -229,7 +223,6 @@ class ConfigManager:
                     "bad indentation, or a missing !include closing."
                 ),
                 who="developer",
-                reference=_REF,
             )])
             self.raw_config = {}  # unreachable
 
@@ -256,11 +249,9 @@ class ConfigManager:
                 location=f"plots: key in {yaml_path}",
                 fix=(
                     "The flat 'plots:' root key is not accepted any more. "
-                    "Declare all plots inside 'analysis_groups:'. "
-                    "See rules_data_analysis_recipe_structure.md §8."
+                    "Declare all plots inside 'analysis_groups:'."
                 ),
                 who="developer",
-                reference=_REF,
             ))
 
         if require_plot and not self.raw_config.get("analysis_groups"):
@@ -270,11 +261,10 @@ class ConfigManager:
                 location=f"analysis_groups: key in {yaml_path}",
                 fix=(
                     "Add an 'analysis_groups:' block with at least one group containing "
-                    "at least one plot. See rules_data_analysis_recipe_structure.md §8 for the "
-                    "required structure."
+                    "at least one plot: analysis_groups, then the group id with its ui_label and "
+                    "plots, then each plot id with its ui_label and its content."
                 ),
                 who="developer",
-                reference=_REF,
             ))
 
         data_schemas = self.raw_config.get("data_schemas", {})
@@ -285,7 +275,6 @@ class ConfigManager:
                 location=f"data_schemas: key in {yaml_path}",
                 fix="Restructure 'data_schemas:' as a YAML mapping of schema_id → schema config.",
                 who="developer",
-                reference=_REF,
             ))
         else:
             for schema_id, schema_cfg in data_schemas.items():
@@ -299,7 +288,6 @@ class ConfigManager:
                             f"a 'source:' block with its 'type:' (local_tsv or local_parquet)."
                         ),
                         who="developer",
-                        reference=_REF,
                     ))
                 elif not schema_cfg.get("source"):
                     struct_errors.append(DeploymentError(
@@ -311,7 +299,6 @@ class ConfigManager:
                             f"the data file is named in the example-data file of the template, never in the recipe."
                         ),
                         who="developer",
-                        reference=_REF,
                     ))
 
         exit_if_errors(struct_errors)

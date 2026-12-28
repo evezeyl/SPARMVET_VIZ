@@ -28,8 +28,6 @@ _WORKSPACE_GATE_FLAGS: dict[str, str | None] = {
     "test_lab":  "test_lab_enabled",
 }
 
-_REF = ".claude/design/app_features_scoping_guide.md section 4"
-
 
 class SidebarValidator:
     """Validates workspaces sidebar configs in an app features file (ADR-073).
@@ -85,7 +83,6 @@ class SidebarValidator:
                             f"and is a valid mapping with 'visible' and 'panels' keys."
                         ),
                         who="operator",
-                        reference=_REF,
                     ))
                     continue
 
@@ -106,7 +103,6 @@ class SidebarValidator:
                             f"      - type: data_analysis_recipe_info"
                         ),
                         who="operator",
-                        reference=_REF,
                     ))
                     continue
 
@@ -125,7 +121,6 @@ class SidebarValidator:
                                 f"Known panel types: {list(PANEL_REGISTRY.keys())}."
                             ),
                             who="operator",
-                            reference=_REF,
                         ))
                         continue
 
@@ -141,7 +136,6 @@ class SidebarValidator:
                                 f"Known panel types: {list(PANEL_REGISTRY.keys())}."
                             ),
                             who="operator",
-                            reference=_REF,
                         ))
                         continue
 
@@ -158,7 +152,6 @@ class SidebarValidator:
                                 f"of '- type: {ptype}'. The panel now shows the info: block of the data analysis recipe."
                             ),
                             who="operator",
-                            reference=_REF,
                         ))
                         continue
 
@@ -201,7 +194,6 @@ class SidebarValidator:
                     f"'default_app_features' key."
                 ),
                 who="operator",
-                reference=_REF,
             )]
 
         try:
@@ -231,7 +223,6 @@ class SidebarValidator:
                     f"to surface the parse error."
                 ),
                 who="operator",
-                reference=_REF,
             )]
 
         # Surface missing !include targets as errors
@@ -256,7 +247,6 @@ class SidebarValidator:
                             f"to point at an existing file in config/ui/sidebars/."
                         ),
                         who="operator",
-                        reference=_REF,
                     ))
 
         if errors:

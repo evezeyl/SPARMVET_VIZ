@@ -2049,7 +2049,7 @@
 ## `app/tests/test_guide_layers.py`
 - **Role:** `info`
 - **provides:** `test:guide_layers`
-- **consumes:** `app/shared/guide_page.py`, `app/blueprint/guide_tab.py`, `libs/utils/src/utils/recipe_guide.py`, `testing/recipes/1_test_data_ST22_dummy_readme.md`, `testing/recipes/cgmlst_hamming_readme.md`
+- **consumes:** `app/shared/guide_page.py`, `app/blueprint/guide_tab.py`, `libs/utils/src/utils/recipe_guide.py`, `testing/recipes/1_test_data_ST22_dummy_guide.md`, `testing/recipes/cgmlst_hamming_guide.md`
 - **doc:** `.claude/design/spaces/HOME.md (the guide of the recipe)`, `.claude/design/spaces/BLUEPRINT.md (the tab Guide)`
 
 ## `app/tests/test_home_drawn_once_browser.py`

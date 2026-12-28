@@ -16,7 +16,7 @@
 // Contract with app/handlers/export_handlers.py (system_tools_ui, _confirm_export_inputs, _tell_the_page_its_session):
 //   - the panel block has id "export_ready_panel" and the attributes data-ready-fields (JSON list of input ids: the Export
 //     fields and the recipe selector), data-recipe-field (the id of the recipe selector), data-remember-fields (the fields the app remembers per session), data-text-waiting,
-//     data-text-lost, data-timeout-ms. The texts live only in Python (EXPORT_READY_TEXTS).
+//     data-text-lost, data-text-unchecked, data-timeout-ms. The texts live only in Python (EXPORT_READY_TEXTS).
 //   - the page sends the input "export_client_ping" (event priority) at each change, also at a change the server made
 //     (Shiny's "shiny:inputchanged" event), and at each change of the recipe selector, so the button is grey from the switch.
 //   - the server tells the page which session is shown with the custom message "export_session": {key, recipe, values?}. `recipe` is the recipe the key belongs to. With values
@@ -56,6 +56,7 @@
   var awaitingSession = false;   // the recipe selector was switched to a recipe and the session of that recipe has not been announced yet
   var changing = false;          // the session is changing: the Export fields cannot be edited
   var typedIn = null;            // the field the user typed in last
+  var userChanged = false;       // the user changed a field of the panel (not the recipe selector) and the server has not confirmed it
   var replacedTexts = null;      // the notice of a replaced value, as the panel last gave it: it is also shown when the panel has been left
   var focusBack = null;          // the locked control that had the focus, with its cursor, until the lock opens or the user goes to something else
   var lockSaid = false;          // the screen reader has been told that the fields wait
@@ -205,6 +206,7 @@
 
   function settle() {
     pending = false;
+    userChanged = false;
     changing = false;
     if (timer) { clearTimeout(timer); timer = null; }
     render();
@@ -223,8 +225,10 @@
     lastSeen = {};   // the server's values are not known any more
     var typed = Object.keys(held);
     held = {};       // the notice below tells the user which fields to check
+    var changedByUser = userChanged;
     settle();
-    if (typed.length) showReplaced(typed); else showLost();
+    // "your change may not have been received" only when there was one: a session or a text notice of the server that is not confirmed is not a change of the user
+    if (typed.length) showReplaced(typed); else if (changedByUser) showLost(); else showWarning(attr("data-text-unchecked", ""));
   }
 
   function showWarning(text) {
@@ -320,7 +324,10 @@
     lastSeen[id] = value;
     // a switch to a recipe: its session is registered a moment later (when its data is known), until then the server announces no key
     if (id === attr("data-recipe-field", "") && screenValue(id)) { awaitingSession = true; startChanging(); }
-    if (byUser) reportChange(id);
+    if (byUser) {
+      if (id !== attr("data-recipe-field", "")) userChanged = true;
+      reportChange(id);
+    }
     startWaiting();
   }
 

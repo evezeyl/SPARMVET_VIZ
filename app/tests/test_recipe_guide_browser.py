@@ -31,7 +31,7 @@ def with_guide(monkeypatch):
 
     def stage(*args, **kwargs):
         deployment = real(*args, **kwargs)
-        (g.WORK / "recipes" / f"{g.STAGE}_readme.md").write_text(GUIDE, encoding="utf-8")
+        (g.WORK / "recipes" / f"{g.STAGE}_guide.md").write_text(GUIDE, encoding="utf-8")
         return deployment
     monkeypatch.setattr(g, "stage", stage)
 
@@ -269,7 +269,7 @@ def test_the_details_of_a_guide_are_folded_and_open_on_a_click(browser: Browser,
 
     def stage(*args, **kwargs):
         deployment = real(*args, **kwargs)
-        (g.WORK / "recipes" / f"{g.STAGE}_readme.md").write_text(
+        (g.WORK / "recipes" / f"{g.STAGE}_guide.md").write_text(
             "## The question this recipe answers\n\nQuick words.\n\n## Do not do\n\nThat.\n\n## Details\n\nLong words.\n", encoding="utf-8")
         return deployment
     monkeypatch.setattr(g, "stage", stage)

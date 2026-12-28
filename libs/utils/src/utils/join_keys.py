@@ -41,6 +41,11 @@ ROW_STEPS = JOIN_KEEPS_COLUMNS | {action_names.HEAD, action_names.TAIL, action_n
                                   action_names.GATHER_EVERY, action_names.REMOVE, action_names.TOP_K, action_names.BOTTOM_K}
 
 
+# What the recipe check and the assembler say of `how: cross` (PROVISIONAL words). Whether the app shall be able to do it is not decided.
+CROSS_JOIN_PROBLEM = "the app cannot do a join of every line with every line (how: cross)"
+CROSS_JOIN_FIX = "join on a key instead: name the key column in on, and write another how"
+
+
 def key_length_problem(left_keys: Sequence[str], right_keys: Sequence[str], *, empty_is_problem: bool = False) -> Optional[Dict[str, Any]]:
     """{"kind": "length", ...} when the two key lists have different lengths, else None.
 

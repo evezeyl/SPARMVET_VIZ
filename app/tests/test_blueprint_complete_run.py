@@ -115,7 +115,7 @@ def test_the_data_can_be_left_out_and_the_sentence_for_the_guide_is_offered(tmp_
     assert done, words
     assert not any(name.endswith(".tsv") or name.endswith(".data.yaml") for name in _written(tmp_path)), _written(tmp_path)
     assert DATA_LEFT_OUT in words
-    assert not any(name.endswith("_readme.md") for name in _written(tmp_path)), "no guide is written by the app"
+    assert not any(name.endswith("_guide.md") for name in _written(tmp_path)), "no guide is written by the app"
 
 
 def _cast(table, column, metadata=False):

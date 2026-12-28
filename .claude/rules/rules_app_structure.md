@@ -128,6 +128,7 @@ def define_server(input, output, session, *,
 | The step bar (the entry that creates an audit step: what it acts on, the step in words, the buttons Try) | `app/handlers/step_bar_handlers.py` (words: `app/modules/step_bar.py`) |
 | What Try, the reason, the initials and "Confirm and add" do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`, on the run of steps of `steps_effect.py`, which the export and HOME also use to count what the steps in force take away from the figures) |
 | Data preview column selector | `app/handlers/home_theater.py` |
+| The guide of a recipe (the button "?Recipe guide", the guide in the right panel, the movable window) | `app/handlers/recipe_guide_handlers.py`; what HOME and the export say about a guide: `app/modules/recipe_guide_view.py` (no Shiny) |
 | Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` (the places it writes: `app/modules/export_places.py`; the lineage graph: `export_lineage.py`; the check of the steps before it writes: `export_audit_check.py`; a fault no refusal names: `export_fault.py`) |
 | Whether the open recipe can be opened (the one tuple a reader inside an effect catches) | `app/modules/recipe_open.py` |
 | The places a plot reads and HOME's data choice (`from:` form) | `app/modules/place_path.py` |

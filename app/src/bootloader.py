@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
+# consumes: libs/utils/src/utils/portable_names.py (nfc, collision_groups: the recipe id is the file name in NFC, two names that are one id are refused), app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.config_loader (project_root_of, inside_root), utils.recipe_loader (load_recipe: the list of the files the loader reads, for the watch list of recipes), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.steps_effect (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, utils.recipe_guide (max_kb_from, set_max_kb: the limit of a shown guide, D-1768), app/shared/build.py (STORED_SEPARATOR), app/shared/helper_deployment.py (helper_off_reason, D-1300)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.gallery_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -27,6 +27,7 @@ from typing import Dict, Any
 
 from app.modules.app_features_validator import ignored_requirements
 from app.modules.deployment_error import DeploymentError, exit_if_errors
+from utils.deployment_error import CONTAINER_PAGE, DEPLOYMENT_GUIDE
 from app.modules.data_analysis_recipe_validator import read_data_analysis_recipe_header, resolve_contact, DataStatus, find_data_analysis_recipes, data_status_of
 from app.shared.helper_deployment import helper_off_reason
 from app.shared.gate import validate_data_analysis_recipe
@@ -38,7 +39,7 @@ from utils.size_limits import size_limits_from
 from utils.recipe_loader import load_recipe
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
-from utils import location_overrides, portable_names
+from utils import location_overrides, portable_names, recipe_guide
 from app.modules.app_root import AppRootError, app_folder, app_root, blueprint_folder_inside_home, build_app_root
 from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
 from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
@@ -63,7 +64,6 @@ def empty_recipes_folder_message(folder, listed, settings_path) -> str:
         ""])
 
 
-_BOOT_REF = ".claude/rules/rules_runtime_environment.md §1"
 
 # TEST_LAB brings its right panel (D-1888): the decisions of the open tool and Undo are in that panel, in the slot below.
 TESTLAB_RIGHT_FILE = Path(__file__).resolve().parents[2] / "config" / "ui" / "sidebars" / "testlab_standard_right.yaml"
@@ -161,7 +161,7 @@ class Bootloader:
                 fix="Write show_recipe_name: true (the recipe's name is shown in the HOME banner) or show_recipe_name: false (no recipe banner), "
                     "or delete the key (it is read as true).",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
+                reference=DEPLOYMENT_GUIDE,
             )])
 
         # ADR-048 deployment fields (all optional in local dev deployment)
@@ -200,7 +200,6 @@ class Bootloader:
                         "entries under 'locations:' exist on disk."
                     ),
                     who="operator",
-                    reference=_BOOT_REF,
                 )])
         self._resolved_locations: Dict[str, Path] = self._resolved_locations_cache[_cache_key]
 
@@ -236,7 +235,7 @@ class Bootloader:
                 location=f"locations.user_data in {self.deployment_path}",
                 fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
+                reference=DEPLOYMENT_GUIDE,
             )])
         print(f"[Bootloader] {self.app_root_report.text()}")
 
@@ -259,7 +258,6 @@ class Bootloader:
                     f"or add 'default_app_features: developer' to {self.deployment_path}."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
             )])
         self.set_app_features(self.app_features)
 
@@ -400,7 +398,7 @@ class Bootloader:
                 location=f"{where} and the environment",
                 fix="Correct the environment variable or the settings file as the problem says, then start the app again.",
                 who="operator",
-                reference="docs/deployment/container.qmd",
+                reference=CONTAINER_PAGE,
             )])
             raise
         for key, value in applied.locations.items():
@@ -444,7 +442,6 @@ class Bootloader:
                         f"to fall through to lower-priority deployment locations."
                     ),
                     who="operator",
-                    reference=_BOOT_REF,
                 )])
             return p, 1
 
@@ -473,12 +470,11 @@ class Bootloader:
                 f"(4) {dev_fallback} (not found)"
             ),
             fix=(
-                "Create a deployment at testing/deployments/local.yaml "
-                "(copy from testing/deployments/local.yaml.example if available), "
-                "or set SPARMVET_DEPLOYMENT to an absolute path to your deployment file."
+                "Set SPARMVET_DEPLOYMENT to an absolute path to your deployment file, "
+                f"or put the file at {Path.home() / '.sparmvet' / 'deployment.yaml'}."
             ),
             who="operator",
-            reference=_BOOT_REF,
+            reference=DEPLOYMENT_GUIDE,
         )])
         raise FileNotFoundError("unreachable")  # satisfies type checker
 
@@ -493,7 +489,7 @@ class Bootloader:
                 location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
                 fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
+                reference=DEPLOYMENT_GUIDE,
             ))
         try:
             self.get_session_import_limits()
@@ -504,7 +500,6 @@ class Bootloader:
                 location=f"session_import in {self.deployment_path}",
                 fix="Write session_import.max_zip_mb and session_import.max_unpacked_mb as numbers above 0 (megabytes), or remove the block to use the defaults.",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             self.get_session_growth_limits()
@@ -515,7 +510,6 @@ class Bootloader:
                 location=f"session_growth in {self.deployment_path}",
                 fix="Write session_growth.folder_limit_gb as a number of gigabytes above 0 and session_growth.sessions_limit as a whole number above 0. Remove a key to use its default (10 GB, 20 sessions).",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             self.get_size_limits()
@@ -526,7 +520,6 @@ class Bootloader:
                 location=f"size_limits in {self.deployment_path}",
                 fix="Write size_limits.max_data_file_mb and size_limits.max_step_rows as whole numbers above 0, or remove the block to use the defaults.",
                 who="operator",
-                reference=_BOOT_REF,
             ))
         try:
             self.get_plot_limits()
@@ -537,7 +530,17 @@ class Bootloader:
                 location=f"plot_limits in {self.deployment_path}",
                 fix="Write the key of plot_limits as a whole number above 0, or remove the key to use the default.",
                 who="operator",
-                reference=_BOOT_REF,
+            ))
+        try:
+            recipe_guide.set_max_kb(recipe_guide.max_kb_from(self.deployment_config, str(self.deployment_path)))
+        except ValueError as exc:
+            errors.append(DeploymentError(
+                component="Bootloader",
+                problem=str(exc),
+                location=f"{recipe_guide.SETTING_BLOCK} in {self.deployment_path}",
+                fix=f"Write {recipe_guide.SETTING_BLOCK}.{recipe_guide.SETTING_KEY} as a number of kB above 0 and at most {recipe_guide.HIGHEST_MAX_KB}, or remove the block to use {recipe_guide.DEFAULT_MAX_KB} kB.",
+                who="operator",
+                reference=DEPLOYMENT_GUIDE,
             ))
         exit_if_errors(errors)
         required = {"data_analysis_recipes", "user_data", "gallery"}
@@ -552,11 +555,10 @@ class Bootloader:
                 location=str(self.deployment_path),
                 fix=(
                     f"Add the missing keys to the 'locations:' block in {self.deployment_path}. "
-                    f"Required keys: data_analysis_recipes, user_data, gallery. "
-                    f"See testing/deployments/local.yaml for reference values."
+                    f"Required keys: data_analysis_recipes, user_data, gallery, each with the path of a folder."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
+                reference=DEPLOYMENT_GUIDE,
             )])
 
     def set_app_features(self, app_features: str):
@@ -634,7 +636,7 @@ class Bootloader:
                 problem=f"Two data analysis recipe files have the same name when capitals and the Unicode form of a letter are ignored: {', '.join(' and '.join(repr(n) for n in g) for g in same)}.",
                 location=f"data analysis recipes folder: {self.data_analysis_recipes_dir}",
                 fix="Rename or remove one of each pair: the file name is the id of the recipe, and Windows and macOS would keep only one of the two files.",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         found = {portable_names.nfc(f.stem): str(f) for f in mf_files}
         # D-0872 (PROVISIONAL key name): a deployment may list the recipes HOME offers, so that recipes made only for tests stay out of it.
@@ -648,7 +650,7 @@ class Bootloader:
                 problem="listed_data_analysis_recipes must be a list of recipe names.",
                 location=f"listed_data_analysis_recipes in {self.deployment_path}",
                 fix="Write the file names, without .yaml, of the data analysis recipes HOME offers, one per line, or remove the key to offer every recipe of the folder.",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         listed = [portable_names.nfc(n) for n in listed]
         missing = [n for n in listed if n not in found]
@@ -662,7 +664,7 @@ class Bootloader:
                 problem=f"The deployment lists data analysis recipes that are not in the recipes folder: {missing}.",
                 location=f"listed_data_analysis_recipes in {self.deployment_path} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
                 fix=f"Use the file name without .yaml of a recipe of that folder. Found: {sorted(found) or 'none'}.",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         return {n: found[n] for n in listed}
 
@@ -894,7 +896,7 @@ class Bootloader:
                     location=f"{source} and listed_data_analysis_recipes in {self.deployment_path}",
                     fix=(f"Add '{name}' to listed_data_analysis_recipes in the deployment file, or name a listed recipe. "
                          f"Listed: {sorted(self._all_data_analysis_recipes) or 'none'}."),
-                    who="operator", reference=_BOOT_REF,
+                    who="operator"
                 )])
             if name not in self._all_data_analysis_recipes:
                 exit_if_errors([DeploymentError(
@@ -903,7 +905,7 @@ class Bootloader:
                     location=f"{source} (data analysis recipes folder: {self.data_analysis_recipes_dir})",
                     fix=("Use the file name without .yaml of a data analysis recipe in the data analysis recipes folder. "
                          f"Found: {sorted(self._all_data_analysis_recipes) or 'none'}."),
-                    who="operator", reference=_BOOT_REF,
+                    who="operator"
                 )])
             # Exists on disk, but failed the structure check of the gate (ADR-107).
             rejection = self.rejected_data_analysis_recipes.get(name, {})
@@ -915,7 +917,7 @@ class Bootloader:
                     fix=("Fix the recipe's structure, or point " + source + " at a different recipe. "
                          f"Problems: {'; '.join(rejection.get('problems', [])) or 'see validation output'}. "
                          f"Contact: {rejection.get('contact') or 'not configured for this deployment'}."),
-                    who="operator", reference=_BOOT_REF,
+                    who="operator"
                 )])
             # Selector visible: do not crash, do not silently use a broken recipe and do not pick another one for the user (D-0767):
             # HOME opens on the empty choice and shows the error of the named recipe (`named_recipe_failure`).
@@ -927,7 +929,7 @@ class Bootloader:
                 location="default_data_analysis_recipe in the deployment file and SPARMVET_DATA_ANALYSIS_RECIPE",
                 fix="Name the data analysis recipe that opens: set default_data_analysis_recipe in the deployment file "
                     "(or SPARMVET_DATA_ANALYSIS_RECIPE for one run).",
-                who="operator", reference=_BOOT_REF,
+                who="operator"
             )])
         return None
 
@@ -984,12 +986,11 @@ class Bootloader:
                 problem=f"Deployment file not found: {self.deployment_path}",
                 location=str(self.deployment_path),
                 fix=(
-                    "Ensure the deployment file exists at the resolved path. "
-                    "For local dev: copy testing/deployments/local.yaml.example "
-                    "to testing/deployments/local.yaml and fill in the location paths."
+                    "Ensure the deployment file exists at the resolved path, "
+                    "or set SPARMVET_DEPLOYMENT to the path of your deployment file."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
+                reference=DEPLOYMENT_GUIDE,
             )])
             return {}  # unreachable
 
@@ -1010,7 +1011,6 @@ class Bootloader:
                     f"to surface the parse error line."
                 ),
                 who="operator",
-                reference=_BOOT_REF,
             )])
             return {}  # unreachable
 

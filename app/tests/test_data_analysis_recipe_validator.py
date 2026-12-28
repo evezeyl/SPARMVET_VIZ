@@ -63,7 +63,7 @@ def test_a_join_tier_written_as_a_list_is_reported_once_with_the_place_the_code_
 def test_the_old_wrangling_key_of_a_data_schema_is_reported_with_the_tool(tmp_path):
     problems = _problems(tmp_path, lambda r: r["data_schemas"]["A"].update(wrangling={"tier1": [SORT]}))
     assert [p.location for p in problems] == ["data_schemas.A.wrangling"] and "[S06]" in problems[0].problem
-    assert "migrate_recipe_engine_keys" in problems[0].tip
+    assert "steps" in problems[0].tip and "assets/" not in problems[0].tip
 
 
 def test_a_data_schema_tier_written_as_a_list_is_reported(tmp_path):

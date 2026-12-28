@@ -55,6 +55,7 @@ from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import action_names, recipe_branch, recipe_tiers
 from utils.column_notes import column_notes
 from utils.fix_text import with_fix
+from utils.id_completion import added_line_words
 from utils.step_texts import COLUMN_TEXTS, HEADING, SENTENCE, STEP_WORD_KEYS
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
@@ -223,6 +224,36 @@ def _time_and_size(path: Path) -> Tuple[Optional[int], Optional[int]]:
     except OSError:
         return None, None
     return stat.st_mtime_ns, stat.st_size
+
+
+def added_lines_words(added: Optional[int], rows: int) -> str:
+    """What a join line says about the lines the completion of the ids added: they are no match between the files (`added` None: the number is not known).
+    PROVISIONAL words."""
+    marked = f'("{added_line_words()}")'
+    if added is None:
+        return f"The count may include lines added for ids that a table lacks {marked}: those are not matches between the files."
+    return (f"{added} of the {rows} {'line' if rows == 1 else 'lines'} {'holds' if added == 1 else 'hold'} a line added for an id that a table lacks {marked}: "
+            f"not a match between the files.")
+
+
+def step_count_lines(counts: StepRows) -> list:
+    """The rows at each step of a tier, one sentence a step. A join step says how many lines became how many (D-1811, numbers only; words PROVISIONAL); a count
+    that is not known is not said."""
+    before, out = counts.start, []
+    for number, action, rows in counts.rows:
+        if number:
+            said = f"Step {number} ({action}): "
+            if action in action_names.TIER1_ONLY and before is not None:      # the joins
+                said += f"{before} {'line' if before == 1 else 'lines'} became {rows} at this join."
+                if number in counts.added:
+                    said += " " + added_lines_words(counts.added[number], rows)
+            elif before is not None and before >= rows:
+                said += f"{before} rows before, {rows} after ({before - rows} removed)."
+            else:
+                said += f"{rows} rows after."
+            out.append(said)
+        before = rows
+    return out
 
 
 class ScreenModel(FormParts):

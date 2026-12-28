@@ -35,6 +35,7 @@ from app.tests.test_cache_chain import bump
 from app.tests.test_no_fixed_sample_word import WORD
 from app.tests.test_export_download_path import _download_function, _run
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.tests.program_said import said
 
 SESSION = "s_20261214T090000_abcdef"
 
@@ -191,7 +192,7 @@ def test_the_report_with_the_steps_table_renders_in_html_word_and_pdf(tmp_path, 
     forms = ["html", "docx"] + (["pdf"] if (shutil.which("lualatex") or shutil.which("xelatex")) else [])
     for form in forms:
         result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", form], cwd=work, encoding="utf-8", timeout=600)
-        assert (work / f"report.{form}").exists(), (form, result.stderr[-1500:])
+        assert (work / f"report.{form}").exists(), (form, said(result))
     assert "Entities removed" in (work / "report.html").read_text(encoding="utf-8")
 
 

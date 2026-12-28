@@ -25,6 +25,7 @@ from app.modules.program_run import run_group
 from app.modules.lineage_diagrams import (DIAGRAM_PADDING_PX, EXTRA_PADDING_IMAGE_PX, FIG_WIDTH_INCHES, FONT_SIZE_PX, INIT_LINE, MIN_FIG_WIDTH_INCHES, PLOTS_PER_DIAGRAM, cell_lines, diagrams_for, estimated_width_px,
                                           fig_width_inches)
 from app.modules.qmd_text import mermaid_label, yaml_string
+from app.tests.program_said import said
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -261,7 +262,7 @@ def test_a_real_report_with_the_diagrams_of_a_big_recipe_fits_its_pages_in_pdf_a
     (tmp_path / "report.qmd").write_text("---\ntitle: t\nformat:\n  pdf:\n    documentclass: article\n    geometry: margin=2cm\n  docx: default\n---\n\n## Data Lineage\n\n" + cells, encoding="utf-8")
     for fmt in ("pdf", "docx"):
         done = run_group(["quarto", "render", "report.qmd", "--to", fmt], cwd=tmp_path, env=env, encoding="utf-8", timeout=600)
-        assert done.returncode == 0, done.stderr[-800:]
+        assert done.returncode == 0, said(done)
     assert smoke.pdf_picture_problems((tmp_path / "report.pdf").read_bytes()) == []
     assert smoke.docx_picture_problems((tmp_path / "report.docx").read_bytes()) == []
 
@@ -332,7 +333,8 @@ def test_the_canary_diagram_is_not_cut_at_its_right_and_bottom_edge(tmp_path, ma
     init = INIT_LINE if margin_ok else INIT_LINE.replace(f'"diagramPadding": {DIAGRAM_PADDING_PX}, ', "")
     (tmp_path / "d.qmd").write_text("---\ntitle: t\nformat: docx\n---\n\n```{mermaid}\n%%| fig-width: 6.5\n" + init + "\n" + CANARY + "\n```\n", encoding="utf-8")
     env = {**os.environ, "QUARTO_CHROMIUM": str(Path(os.environ["SPARMVET_CHROMIUM_ROOT"]) / "chromium" / "run-chrome-headless-shell")}
-    assert run_group(["quarto", "render", "d.qmd"], cwd=tmp_path, env=env, text=False, timeout=300).returncode == 0
+    done = run_group(["quarto", "render", "d.qmd"], cwd=tmp_path, env=env, text=False, timeout=300)
+    assert done.returncode == 0, said(done)
     with zipfile.ZipFile(tmp_path / "d.docx") as bundle:
         image = Image.open(io.BytesIO(bundle.read(next(n for n in bundle.namelist() if n.startswith("word/media/"))))).convert("L")
     width, height = image.size

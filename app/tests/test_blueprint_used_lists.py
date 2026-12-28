@@ -51,7 +51,7 @@ def test_the_texts_that_still_say_the_old_limit_are_listed_and_go_away_after_und
     guide = [t for t in found.texts if t.in_guide]
     told = {t.where for t in found.texts}
     assert {"T1: ResFinder, step 4, comment", "T1: ResFinder, step 9, comment"} <= told, told
-    said = re.findall(r"(?<![\w.])90(?![\w]|[.,]\d)", RECIPE.with_name(RECIPE.stem + "_readme.md").read_text(encoding="utf-8"))
+    said = re.findall(r"(?<![\w.])90(?![\w]|[.,]\d)", RECIPE.with_name(RECIPE.stem + "_guide.md").read_text(encoding="utf-8"))
     assert guide and len(guide) <= len(said)                   # every listed sentence of the guide says 90
     assert all("90" in t.sentence for t in found.texts)
     assert found.guide_changed and {t.word for t in found.texts} == {"90"}

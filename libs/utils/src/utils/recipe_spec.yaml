@@ -325,10 +325,9 @@ renamed:
     height: "removed"
     show_legend: "removed"
 
-# Old shapes of format 1 before the amendment of 2026-11-17. The checker refuses each with the key, where to write it now, and the
-# rewrite tool (a key listed here is refused whichever element holds it).
+# Old shapes of format 1 before the amendment of 2026-11-17. The checker refuses each with the key and where to write it now
+# (a key listed here is refused whichever element holds it).
 old_shapes:
-  tool: assets/scripts/migrate_recipe_engine_keys.py
   schema:
     wrangling: "write tier1 directly in the table as a mapping with steps: [...] (and an optional data_engine), and its named places under tier2 and tier3; there is no wrangling key now"
   join:
@@ -373,9 +372,8 @@ removed:
       why: "The automatic adjustment of the axis text has no switch of its own: an author overrides it for an axis with an element_text layer"
   tombstone_expires: "two phases after this change is merged (delete the text then; the removal task is made with the merge)"
 
-# old field type names -> the replacement (spec 7.4). The migration writes the first word; `categorical` was cast to Categorical after reading.
+# old field type names -> the replacement (spec 7.4), written by the migration. `categorical` is not here: it has three good replacements (below).
 renamed_types:
-  categorical: "Categorical"
   utf8: "String"
   string: "String"
   character: "String"
@@ -388,7 +386,7 @@ renamed_types:
   bool: "Boolean"
   boolean: "Boolean"
 
-# what the checker and the reader suggest for an old word that has more than one good replacement (Eve, 2026-11-15)
+# what the checker and the reader suggest for an old word that has more than one good replacement (Eve, 2026-11-15; D-0057); the migration does not choose
 type_suggestions:
   categorical:
     - "Suggestion: write `String` for a category with no order (the levels are then drawn in alphabetical order)."

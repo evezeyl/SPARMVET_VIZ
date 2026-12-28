@@ -127,7 +127,7 @@ def test_a_change_of_any_file_of_the_template_gives_a_new_text_at_once(template,
 
 
 def test_the_guide_is_read_as_it_is_now(template, made):
-    guide = template.with_name("small_readme.md")
+    guide = template.with_name("small_guide.md")
     assert rc.import_template(template).guide is None
     guide.write_text("first", encoding="utf-8")
     assert rc.import_template(template).guide.data == b"first"

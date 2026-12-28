@@ -14,14 +14,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict
 
-from utils.deployment_error import DeploymentError, exit_if_errors
+from utils.deployment_error import DEPLOYMENT_GUIDE, DeploymentError, exit_if_errors
 
 from .base import BaseConnector
 
 # Paths that must exist on disk before the app can start.
 # user_data is written by the app at runtime: the app builds its own folder in it at start (app/modules/app_root.py).
 _REQUIRED_TO_EXIST = ("data_analysis_recipes", "gallery")
-_REF = "docs/deployment/deployment_guide.qmd, the 'locations:' block"
 
 
 class FilesystemConnector(BaseConnector):
@@ -62,7 +61,7 @@ class FilesystemConnector(BaseConnector):
                         f"path in the deployment to point at an existing directory."
                     ),
                     who="operator",
-                    reference=_REF,
+                    reference=DEPLOYMENT_GUIDE,
                 ))
         exit_if_errors(errors)
 

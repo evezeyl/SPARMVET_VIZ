@@ -69,6 +69,8 @@ def read_page(recipe_id: str, guide: Optional[recipe_guide.Guide], raw: Any, *, 
             version = recipe_guide.version_notice(recipe_guide.guide_version(guide.text), recipe_guide.version_of(raw), recipe_guide.version_is_number(raw))
             notices += [version] if version else []
         notices += recipe_guide.form_notices(guide.text)
+    if guide is not None and guide.note and not any(guide.note in line for line in notices):
+        notices.append(guide.note)
     outline: Tuple[recipe_guide.PlaceOutline, ...] = ()
     failed = unread
     if not unread:

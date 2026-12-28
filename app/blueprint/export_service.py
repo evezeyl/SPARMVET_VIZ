@@ -7,7 +7,7 @@ written. Building is never blocked (D-0009): the session export (6.4) keeps unfi
 The folder `<target>/<id>_YYYY-MM-DD/` holds (D-1382: the date is in the folder name and in `info.exported_date`, never in the recipe id; the id and the file name stay):
 - `<id>.yaml`: the recipe, its `id:` unchanged, with `info.exported_date` set to the day (`Exported.id_change` says so);
 - every file the recipe includes, at the same relative path (an include that leaves the recipe's folder is refused: a draft holds none, BLUEPRINT copies them into `imported/`);
-- `<id>_readme.md`: the guide of the recipe, when the draft has one (D-1634); a recipe without a guide is exported all the same (D-1656);
+- `<id>_guide.md`: the guide of the recipe, when the draft has one (D-1634); a recipe without a guide is exported all the same (D-1656);
 - `<id>.data.yaml` (D-1022) with `data/<file>`, paths from the recipe's own folder (D-1148), and the copies of the data files: a data file that lies
   outside the draft's folder, even outside the project, is copied, so the folder is self-contained. A listed file that cannot be used is told and left out.
 Nothing of the draft is written (D-0495), nothing is written into HOME's recipe folder by the app (D-1134), and a folder that is already there is never touched (6.2).
@@ -260,6 +260,8 @@ def _build(source: Path, recipe_id: str, today: date, includes: Dict[str, Path],
         notes.append(f"The guide of the recipe was not copied: {guide.problem}")
     elif guide is not None:
         (built / guide_name(recipe_id)).write_bytes(guide.data)
+    if guide is not None and guide.note:
+        notes.append(guide.note)
     listing = example_data_file_of(source)
     if with_data and listing.is_file():
         found = read_example_data(listing, recipe_id, None, allowed=allowed or None)

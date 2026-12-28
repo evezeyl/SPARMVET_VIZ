@@ -1,10 +1,11 @@
-"""The guide of a recipe: `<recipe id>_readme.md`, the text the recipe maker writes for the person who reads the figures (D-1634, D-1655 to D-1663).
+"""The guide of a recipe: `<recipe id>_guide.md`, the text the recipe maker writes for the person who reads the figures (D-1634, D-1655 to D-1663, D-1763).
 
 What a HOME user needs: to understand what the recipe does before choosing a filter. The guide says it in the author's words; the steps themselves are read from the recipe, so a user
 can always compare the two. This module finds the file, reads it safely, compares the version it names with the version of the recipe and says what is missing. It never writes a guide
 and never changes one (D-1663), and it refuses nothing: every problem is one plain sentence for the page (D-1656, D-1661).
 
-The file is found by its name alone, beside the recipe (D-1634). For a Gallery example the guide is its `example_meta.md` (D-1662).
+The file is found by its name alone, beside the recipe (D-1634, D-1763). For a Gallery example the guide is its `example_meta.md` (D-1662). A file with the old name `<recipe id>_readme.md` is
+NOT a second name: it is never opened, and where there is no guide under the new name it comes back as a guide that cannot be shown, whose one sentence says to rename it (`old_name_line`).
 
 The form of a guide:
     Written for recipe version: 1.8                  the first line, typed by the writer (D-1663; the wording of the line is PROVISIONAL)
@@ -16,12 +17,12 @@ per figure and, when there are details, where to read them. The details are opti
 owes no other heading than the question; a guide with neither is an older one and is read as before.
 
 A guide is text from somebody else: it is read as text (never run, never included), only as a regular file inside the folder of its recipe (a link that leaves the folder is not
-followed), at most `MAX_BYTES` long (PROVISIONAL limit), in UTF-8. The page turns it into markup with `app/shared/safe_markdown.py` only.
+followed), at most `max_bytes()` long (200 kB, or `recipe_guide.max_kb` of the deployment file, D-1767, D-1768), in UTF-8. The page turns it into markup with `app/shared/safe_markdown.py` only.
 
 Pure: no Shiny, no engine.
 
 # @deps
-# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:MAX_BYTES, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, constant:QUICK_FORM, constant:FIGURES_HEADING, constant:MORE_HEADING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of, function:formulas_of
+# provides: constant:GUIDE_SUFFIX, constant:GALLERY_GUIDE, constant:VERSION_LINE, constant:FIRST_SENTENCE, constant:HEADINGS, constant:OLD_GUIDE_SUFFIX, constant:DEFAULT_MAX_KB, constant:HIGHEST_MAX_KB, function:old_file_note, constant:SETTING_BLOCK, constant:SETTING_KEY, function:max_kb_from, function:set_max_kb, function:max_bytes, function:old_name_of, function:old_name_line, constant:DO_HEADING, constant:DONT_HEADING, constant:DETAILS_HEADING, constant:QUICK_WORDS_MAX, constant:OTHER_USES_WARNING, constant:QUICK_FORM, constant:FIGURES_HEADING, constant:MORE_HEADING, class:Layers, function:layers, function:quick_words, function:writer_advices, class:Guide, function:guide_name, function:guide_file_of, function:find_guide, function:read_guide, function:guide_from_bytes, function:version_of, function:version_is_number, function:version_notice, constant:QUOTE_THE_VERSION, function:form_notices, function:guide_version, class:PlaceOutline, function:outline_of, function:formulas_of
 # consumes: libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (PLACE_KINDS, plot_entry, collection_body), libs/utils/src/utils/step_words.py (step_words), libs/utils/src/utils/recipe_uses.py (RecipeUses.step_facts), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/modules/recipe_copy.py, app/modules/recipe_guide_view.py, app/blueprint/export_service.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_guide.py, libs/utils/tests/test_recipe_guide_layers.py, app/shared/guide_page.py, app/blueprint/guide_tab.py, app/tests/test_example_guide.py, app/tests/test_gallery_guides.py
 # doc: .claude/design/spaces/HOME.md (the guide of the recipe), .claude/knowledge/decision_ledger.md (D-1634, D-1637, D-1638, D-1655 to D-1663)
@@ -32,7 +33,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -42,13 +43,17 @@ from utils.step_words import Known, step_words
 from utils.recipe_uses import RecipeUses
 from utils.recipe_graph import build_graph
 
-GUIDE_SUFFIX = "_readme.md"                 # D-1634: `<recipe id>_readme.md`, beside the recipe
+GUIDE_SUFFIX = "_guide.md"                  # D-1763: `<recipe id>_guide.md`, beside the recipe. The one place that spells the name
+OLD_GUIDE_SUFFIX = "_readme.md"             # the name before D-1763: only told about, never read
 GALLERY_GUIDE = "example_meta.md"           # D-1662: the guide of a Gallery example, beside its `data_analysis_recipe.yaml`
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
-# PROVISIONAL. A guide is a page to read; a longer file is not shown. The page is drawn on the server, so a guide written to be slow (from a session zip or a bundle) would make other users wait:
-# 200 kB of such a text takes some seconds, up to about 8 CPU seconds for the slowest shapes measured (2026-12-26, loaded machine; `safe_markdown` searches no long paragraph for bare addresses).
-# The example guide is 12 kB.
-MAX_BYTES = 200_000
+# A guide is a page to read; a longer one is not shown (D-1767). The limit is a setting of the deployment (D-1768): `recipe_guide.max_kb`, read at the start of the app, `set_max_kb`. The page is drawn on
+# the server, so a guide written to be slow (from a session zip or a bundle) would make other users wait: 200 kB of such a text takes some seconds, up to about 8 CPU seconds for the slowest shapes
+# measured (2026-12-26, loaded machine; `safe_markdown` searches no long paragraph for bare addresses). The example guide is 12 kB.
+DEFAULT_MAX_KB = 200
+HIGHEST_MAX_KB = 10_000      # PROVISIONAL: the guide is read into the memory and drawn on the server; a larger limit is refused at start
+SETTING_BLOCK, SETTING_KEY = "recipe_guide", "max_kb"      # PROVISIONAL key names
+_max_kb: float = DEFAULT_MAX_KB
 
 VERSION_LINE = "Written for recipe version:"        # PROVISIONAL wording of the first line (D-1663)
 FIRST_SENTENCE = ("This guide describes the recipe as its author wrote it. It does not describe the steps you add in Audit mode. You choose those steps, and you are responsible for them.")
@@ -72,13 +77,47 @@ _VERSION = re.compile(r"^\s*written for recipe version\s*:?(.*)$", re.IGNORECASE
 _FENCE = re.compile(r"^\s{0,3}(```+|~~~+)")
 
 
+def max_kb_from(deployment_config: Optional[dict], deployment_path: str = "") -> float:
+    """The limit of a shown guide in kB, from `recipe_guide.max_kb` of the deployment file; the default when the block or the key is not written. Raises ValueError with one plain line for a value that
+    is not a number above 0 and at most `HIGHEST_MAX_KB`, or for a key that does not exist; nothing is corrected silently. PROVISIONAL words."""
+    where = f"the deployment file {deployment_path}" if deployment_path else "the deployment file"
+    block = (deployment_config or {}).get(SETTING_BLOCK)
+    if block is None:
+        return DEFAULT_MAX_KB
+    if not isinstance(block, dict):
+        raise ValueError(f"{SETTING_BLOCK} in {where} must be a block with {SETTING_KEY}.")
+    unknown = [str(key) for key in block if key != SETTING_KEY]
+    if unknown:
+        raise ValueError(f"{SETTING_BLOCK}.{unknown[0]} in {where} is not a known key; the key is {SETTING_BLOCK}.{SETTING_KEY}.")
+    value = block.get(SETTING_KEY, DEFAULT_MAX_KB)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= HIGHEST_MAX_KB:      # the comparison also refuses nan and infinity, and never converts a huge whole number
+        shown = repr(value)
+        shown = shown if len(shown) <= 40 else shown[:40] + "..."
+        raise ValueError(f"{SETTING_BLOCK}.{SETTING_KEY} in {where} must be a number of kB above 0 and at most {HIGHEST_MAX_KB}, not {shown}.")
+    return value
+
+
+def set_max_kb(kb: float) -> None:
+    """Set the limit in force for this process; the app calls it at start with `max_kb_from(...)`."""
+    global _max_kb
+    _max_kb = kb
+
+
+def max_bytes() -> int:
+    """The limit in force, in bytes (1 kB = 1000 bytes)."""
+    return int(_max_kb * 1000)
+
+
 @dataclass(frozen=True)
 class Guide:
-    """A guide as it was read. `data`: its bytes (what a copy holds). `text`: its text, "" when it cannot be shown. `problem`: why it cannot be shown, in one plain sentence ("" when it can)."""
+    """A guide as it was read. `data`: its bytes (what a copy holds). `text`: its text, "" when it cannot be shown. `problem`: why it cannot be shown, in one plain sentence ("" when it can).
+    `unread`: the bytes of the file were not taken (too long, the old name, a link, not readable), so `data` says nothing about its content and is never compared."""
     name: str
     data: bytes = b""
     text: str = ""
     problem: str = ""
+    unread: bool = False
+    note: str = ""          # one sentence the reader needs beside this guide: a file with the old name is there too and is not read
 
     @property
     def sha256(self) -> str:
@@ -86,32 +125,54 @@ class Guide:
 
 
 def guide_name(recipe_id: str) -> str:
-    """The file name of the guide of a recipe (D-1634)."""
+    """The file name of the guide of a recipe (D-1634, D-1763)."""
     return f"{recipe_id}{GUIDE_SUFFIX}"
 
 
+def old_name_of(recipe_id: str) -> str:
+    """The name a guide had before D-1763; a file of that name is only told about."""
+    return f"{recipe_id}{OLD_GUIDE_SUFFIX}"
+
+
+def old_name_line(recipe_id: str) -> str:
+    """The one sentence for a guide that is there under the old name (PROVISIONAL words)."""
+    return f"A guide with the old file name is here: {old_name_of(recipe_id)}. Rename it to {guide_name(recipe_id)}; the app does not read it under the old name."
+
+
+def old_name_not_read_line(recipe_id: str) -> str:
+    """The sentence where both names are there (PROVISIONAL words)."""
+    return f"The file {old_name_of(recipe_id)} has the old guide name and is not read; the guide is {guide_name(recipe_id)}."
+
+
+def old_file_note(recipe: Union[str, Path]) -> str:
+    """The one sentence for a recipe file beside which both names are there, "" otherwise: whoever edited the old file must not believe that their text is shown (PROVISIONAL words)."""
+    recipe = Path(recipe)
+    there = lambda place: place.exists() or place.is_symlink()      # noqa: E731
+    both = there(guide_file_of(recipe)) and there(recipe.with_name(old_name_of(recipe.stem)))
+    return old_name_not_read_line(recipe.stem) if both else ""
+
+
 def guide_file_of(recipe: Union[str, Path]) -> Path:
-    """The place of the guide of the recipe file `recipe` (`<folder>/<id>.yaml` -> `<folder>/<id>_readme.md`). It may not exist."""
+    """The place of the guide of the recipe file `recipe` (`<folder>/<id>.yaml` -> `<folder>/<id>_guide.md`). It may not exist."""
     recipe = Path(recipe)
     return recipe.with_name(guide_name(recipe.stem))
 
 
 def find_guide(recipe: Union[str, Path]) -> Optional[Path]:
-    """The guide file beside a recipe, or None: `<id>_readme.md`, and for the recipe of a Gallery example its `example_meta.md` (D-1662). A link with no target counts as there: it is told, not passed over."""
-    own = guide_file_of(recipe)
-    if own.exists() or own.is_symlink():
-        return own
-    if Path(recipe).name == GALLERY_RECIPE:
-        meta = Path(recipe).with_name(GALLERY_GUIDE)
-        if meta.exists() or meta.is_symlink():
-            return meta
-    return None
+    """The guide file beside a recipe, or None: `<id>_guide.md`, and for the recipe of a Gallery example its `example_meta.md` (D-1662). When neither is there, a file with the old name
+    `<id>_readme.md` is given, so that `read_guide` tells about it. A link with no target counts as there: it is told, not passed over."""
+    recipe = Path(recipe)
+    places = [guide_file_of(recipe)]
+    if recipe.name == GALLERY_RECIPE:
+        places.append(recipe.with_name(GALLERY_GUIDE))
+    places.append(recipe.with_name(old_name_of(recipe.stem)))
+    return next((place for place in places if place.exists() or place.is_symlink()), None)
 
 
 def guide_from_bytes(name: str, data: bytes) -> Guide:
     """A guide from its bytes: the text, or the reason it cannot be shown. UTF-8 (a byte order mark is dropped)."""
-    if len(data) > MAX_BYTES:
-        return Guide(name, b"", "", f"The guide {name} is longer than {MAX_BYTES // 1000} kB, so it is not shown.")
+    if len(data) > max_bytes():
+        return Guide(name, b"", "", f"The guide {name} is longer than {max_bytes() / 1000:.15g} kB, so it is not shown.", unread=True)
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -124,23 +185,34 @@ def guide_from_bytes(name: str, data: bytes) -> Guide:
 
 
 def read_guide(file: Optional[Path]) -> Optional[Guide]:
-    """The guide in `file`, or None when there is none (None given, or nothing at that place). Only a regular file whose real place is in the folder it is named in is read: a guide from
+    """The guide in `file` (`_read_guide_file`), with the sentence of `old_file_note` when a file with the old name lies beside a guide with the new one."""
+    guide = _read_guide_file(file)
+    if guide is None or not guide.name.endswith(GUIDE_SUFFIX):
+        return guide
+    note = old_file_note(Path(file).with_name(f"{guide.name[: -len(GUIDE_SUFFIX)]}.yaml"))
+    return replace(guide, note=note) if note else guide
+
+
+def _read_guide_file(file: Optional[Path]) -> Optional[Guide]:
+    """The guide in `file`, or None when there is none (None given, or nothing at that place). A file with the old name is not opened: it is a guide with one sentence, `old_name_line`. Only a regular file whose real place is in the folder it is named in is read: a guide from
     somebody else may be a link to another file of this computer."""
     if file is None:
         return None
     file = Path(file)
     if not file.exists() and not file.is_symlink():
         return None
+    if file.name.endswith(OLD_GUIDE_SUFFIX):
+        return Guide(file.name, problem=old_name_line(file.name[: -len(OLD_GUIDE_SUFFIX)]), unread=True)
     try:
         real, folder = file.resolve(), file.parent.resolve()
         if real.parent != folder:
-            return Guide(file.name, problem=f"The guide {file.name} is a link to a file outside the folder of the recipe, so it is not read.")
+            return Guide(file.name, problem=f"The guide {file.name} is a link to a file outside the folder of the recipe, so it is not read.", unread=True)
         if not real.is_file():
-            return Guide(file.name, problem=f"The guide {file.name} is not a file, so it cannot be shown.")
+            return Guide(file.name, problem=f"The guide {file.name} is not a file, so it cannot be shown.", unread=True)
         with open(real, "rb") as handle:
-            data = handle.read(MAX_BYTES + 1)
+            data = handle.read(max_bytes() + 1)
     except (OSError, RuntimeError) as error:      # RuntimeError: a loop of links
-        return Guide(file.name, problem=f"The guide {file.name} cannot be read ({error.__class__.__name__}).")
+        return Guide(file.name, problem=f"The guide {file.name} cannot be read ({error.__class__.__name__}).", unread=True)
     return guide_from_bytes(file.name, data)
 
 

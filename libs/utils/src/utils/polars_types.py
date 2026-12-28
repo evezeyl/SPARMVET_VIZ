@@ -6,7 +6,7 @@ decision DEC27). The list is not kept by hand: each dtype is tried on sample tex
 that adds or removes a readable dtype shows in `test_polars_types.py`, which pins the result.
 
 # @deps
-# provides: function:text_dtype_names, function:dtype_with_parameters, function:format_problem, function:decimal_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
+# provides: function:text_dtype_names, function:is_dtype_name, function:is_cast_type, function:dtype_with_parameters, function:format_problem, function:decimal_problem, constant:FORMAT_EXAMPLES, function:columns_taken, constant:PARAMETER_KEYS
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/ingestion/src/ingestion/declared.py, libs/utils/src/utils/step_effects.py (columns_taken), libs/utils/tests/test_polars_types.py
 # doc: .claude/design/recipe_format_spec.md (7.4; check FD02; R9)
 # @end_deps
@@ -66,6 +66,34 @@ def text_dtype_names() -> Tuple[str, ...]:
             continue
         found.append(name)
     return tuple(sorted(found))
+
+
+def is_dtype_name(name: Any) -> bool:
+    """True when `name` is the name of a Polars dtype, the words the step polars_cast can be given (the action and the check ST28 ask here).
+
+    Wider than `text_dtype_names`: a column can be cast to a type that a text file cannot hold (Duration)."""
+    cls = getattr(pl, name, None) if isinstance(name, str) else None
+    return isinstance(cls, type) and issubclass(cls, pl.DataType) and cls is not pl.DataType
+
+
+# One column of each ordinary kind: what a step can meet. A type that none of them can be turned into is a type polars_cast cannot give.
+_CAST_SOURCES = (pl.Series(["1"]), pl.Series(["a"]), pl.Series([1]), pl.Series([1.0]), pl.Series([True]), pl.Series([datetime.date(2020, 1, 1)]))
+
+
+@lru_cache(maxsize=None)
+def is_cast_type(name: str) -> bool:
+    """True when the step polars_cast can give the type `name`: a Polars dtype (`is_dtype_name`) that needs nothing beside its name (tried on the engine).
+
+    The one source of the check ST28, of the action and of the types BLUEPRINT offers. Enum (categories), Array, Struct, Decimal (ST19), Object and Null are not."""
+    if not is_dtype_name(name):
+        return False
+    for column in _CAST_SOURCES:
+        try:
+            column.cast(getattr(pl, name))
+            return True
+        except Exception:  # this kind of column cannot be turned into the type: the next one is tried
+            continue
+    return False
 
 
 def dtype_with_parameters(name: str, field: dict):

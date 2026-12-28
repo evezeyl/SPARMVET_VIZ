@@ -462,5 +462,5 @@ def test_the_words_of_absence_are_recognised(tmp_path, text):
     recipe = tmp_path / "r.yaml"
     recipe.write_text(yaml.safe_dump({"id": "r", "tier1": {"steps": [{"action": "polars_select", "comment": text}]}}), encoding="utf-8")
     assert absence_claims(recipe) == [text]
-    (tmp_path / "r_readme.md").write_text(f"In the guide: {text}\n", encoding="utf-8")
+    (tmp_path / "r_guide.md").write_text(f"In the guide: {text}\n", encoding="utf-8")
     assert len(absence_claims(recipe)) == 2

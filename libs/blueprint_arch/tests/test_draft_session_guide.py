@@ -11,7 +11,7 @@ import zipfile
 import pytest
 
 from blueprint_arch.draft_session import DraftStore, SessionRefused
-from utils.recipe_guide import MAX_BYTES, guide_name
+from utils.recipe_guide import guide_name, max_bytes
 
 OLD = "Keep what is above 90.\n"
 NEW = "Keep what is above 95.\n"
@@ -54,7 +54,7 @@ def test_a_file_that_is_gone_or_unusable_leaves_the_copy(made, tmp_path):
     _, session, _, guide = made
     guide.unlink()
     assert session.reread_guide().outcome == "gone" and _copy(session) == OLD
-    for data in (b"", b"\xff\xfe\x00", b"x" * (MAX_BYTES + 1)):
+    for data in (b"", b"\xff\xfe\x00", b"x" * (max_bytes() + 1)):
         guide.write_bytes(data)
         done = session.reread_guide()
         assert done.outcome == "problem" and done.problem and _copy(session) == OLD, data[:10]
