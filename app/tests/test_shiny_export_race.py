@@ -68,7 +68,7 @@ def _ready(page: Page, timeout: int = 60_000) -> None:
     expect(page.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=timeout)
 
 
-_LOST = ".shiny-notification:has-text('may not have been received')"
+_LOST = ".shiny-notification:has-text('may not have been received'), .shiny-notification:has-text('could not be checked')"      # either notice of the fallback
 
 
 def _clear_notices(page: Page) -> None:
