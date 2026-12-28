@@ -58,7 +58,7 @@ Protects people whose data or names could leave with the app.
 ## 6. Tests
 - [ ] [hand] Full headless suite and the whole browser list on the release commit.
 - [ ] [hand] Run the release workflow by hand before tagging: its Windows run finds faults that Linux does not.
-- [ ] [missing] Restore round-trip tests in the release run (RELEASE-RUNS-RESTORE-TESTS).
+- [ ] [hand] Run the Restore round-trip tests before the tag (`docs/deployment/release_howto.qmd`, D-1861).
 - [ ] [hand] `check_doc_links.py`, `check_launch_commands.py`, `check_gallery_links.py`.
 
 ## 7. Documentation
