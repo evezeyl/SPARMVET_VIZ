@@ -52,3 +52,8 @@ def test_an_unknown_name_is_refused_with_the_name_meant(name):
 def test_value_still_names_the_one_setting(name):
     before, _wrong, _meant, value = SIX[name]
     draw([*before, {"name": name, "params": {"value": value}}])
+
+
+def test_the_refusal_of_an_unknown_space_names_the_component_as_it_is_written():
+    with pytest.raises(VisualizationError, match="step_facet_space does not know the value 'loose'"):
+        draw([GRID, {"name": "step_facet_space", "params": {"space": "loose"}}])
