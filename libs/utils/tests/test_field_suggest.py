@@ -181,7 +181,7 @@ def test_the_suggestion_equals_what_test_lab_made_before_the_move_except_the_rul
             assert type(caught.value).__name__ == expected["unreadable"]
         return
     df = fs.read_text_table(path)
-    fields, pk = fs.suggest_input_fields(path)
+    fields, pk = fs.suggest_input_fields(path, null_values=[""])      # before the move an empty cell was nothing: the list that says so (D-1855)
     assert list(fields) == list(expected["fields"])          # the same fields in the order of the file
     for key, now in fields.items():
         before = dict(expected["fields"][key])

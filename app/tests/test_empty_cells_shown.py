@@ -89,8 +89,11 @@ def test_the_warning_of_a_recipe_file_does_not_speak_of_sessions(tmp_path):
 def test_the_warning_of_a_session_copy_says_what_can_be_done(tmp_path):
     recipe = staged(tmp_path, [])
     (checked,) = said(quiet(check_data_analysis_recipe_data, tmp_path / "w.yaml", session_copy=True).warnings)
-    home = DataOrchestrator(tmp_path, example_base=tmp_path, copy_opener=CopyOpener(None), intake_dir=tmp_path / "intake")
-    (alert,) = quiet(empty_cell_lines, home, "w", recipe, lambda *a: None)
+    assert DataOrchestrator(tmp_path, copy_opener=CopyOpener(None)).runs_a_copy          # HOME's orchestrator: every recipe it reads is its own copy
+    assert not DataOrchestrator(tmp_path).runs_a_copy
+    view = DataOrchestrator(tmp_path, example_base=tmp_path)
+    view.reads_a_copy = True
+    (alert,) = quiet(empty_cell_lines, view, "w", recipe, lambda *a: None)
     for line in (checked, alert):
         assert line.endswith(SESSION_COPY_ADVICE) and "then start a new session" in line
 
