@@ -16,6 +16,7 @@ from unittest import mock
 
 import pytest
 from shiny import reactive
+from shiny._namespaces import Root
 
 from app.handlers import audit_stack
 from app.modules import audit_log as L
@@ -24,6 +25,7 @@ from app.modules.app_root import app_folder
 from app.modules.audit_add import coverage_sentences
 from app.modules.audit_places import place_step_records, steps_by_place_yaml
 from app.modules.audit_steps_table import removed_names_lines, rows_removed_words, step_facts
+from app.modules.audit_session_save import SaveRefused
 from app.modules.audit_trial import PlaceTrial
 from app.tests.home_harness import Home, ViewWorld
 from app.tests.live_session import live_session
@@ -87,12 +89,26 @@ class Rig:
         manager.folder_away.return_value = None
         manager.deleted.return_value = manager.changed_elsewhere.return_value = False
         manager.not_loaded.return_value = (0, 0)
-        audit_stack.define_server(self.clicks, home._output, mock.MagicMock(), active_cfg=lambda: home.cfg, active_collection_id=lambda: "T", home_mode=home.mode,
+        self.session, self.flushed = mock.MagicMock(), 0
+        self.session.ns = Root
+        audit_stack.define_server(self.clicks, home._output, self.session, active_cfg=lambda: home.cfg, active_collection_id=lambda: "T", home_mode=home.mode,
                                   home_state=home.home_state, session_manager=manager, notification_log=reactive.Value([]), bootloader=home.bootloader,
                                   open_recipe=home.open_recipe)
 
-    def bin(self, node):
+    def bin(self, node, *, measure=True):
         press(self.home, self.clicks, node)
+        if measure:
+            self.after_the_page_is_drawn()
+
+    def after_the_page_is_drawn(self):
+        """What the app does after a flush: the effect that asks for the measurement, then the callbacks it asked for. Returns how many ran."""
+        with reactive.isolate():
+            self.home.effects["_queue_measurement"]()
+        calls = self.session.on_flushed.call_args_list[self.flushed:]
+        self.flushed += len(calls)
+        for call in calls:
+            call.args[0]()
+        return len(calls)
 
     def steps(self):
         with reactive.isolate():
@@ -147,18 +163,18 @@ def test_a_column_computed_from_the_rows_no_longer_names_an_entity_that_is_back(
     assert removed_names_lines(rig.facts()[1], SAMPLE) == ["Step 1: none"]
 
 
-def test_a_step_on_another_branch_keeps_its_numbers_and_names(tmp_path, monkeypatch):
+def test_a_step_on_another_branch_is_not_measured_and_keeps_its_numbers_and_names(tmp_path, monkeypatch):
+    tried = _count_tries(monkeypatch)
     rig = Rig(ViewWorld(tmp_path), monkeypatch, [A, C], {"aaaa": ["s1", "s2"], "cccc": ["s3"]})
     rig.bin(A)
-    again = rig.steps()["cccc"][mu.REMEASURED]
-    assert (again["rows_before"], again["rows_after"], again["samples_removed_ids"]) == (5, 4, ["s3"])
-    assert mu.card_lines(rig.steps()["cccc"]) == ["Measured again after a step was removed: it removes 1 of 5 rows here."]
+    assert tried == [] and rig.steps()["cccc"] == C, "the removal cannot reach it"
+    records, [fact] = rig.facts()
+    assert fact["rows_removed"] == 1 and fact["removed_ids"] == ["s3"], fact
+    assert rig.log.read()[-1]["event"] == L.EVENT_REMOVED
 
 
-def test_only_the_steps_after_the_removed_one_are_measured_and_nothing_runs_when_none_follows(tmp_path, monkeypatch):
-    tried = []
-    real = PlaceTrial.try_step
-    monkeypatch.setattr(PlaceTrial, "try_step", lambda self, recipe, applied, nodes, plans=None: tried.append(nodes[0]["id"]) or real(self, recipe, applied, nodes, plans))
+def test_only_the_later_steps_the_removal_reaches_are_measured_and_nothing_runs_when_none_follows(tmp_path, monkeypatch):
+    tried = _count_tries(monkeypatch)
     rig = Rig(ViewWorld(tmp_path), monkeypatch, [C, A, B], {"aaaa": ["s1", "s2"], "bbbb": [], "cccc": ["s3"]})
     rig.bin(A)
     assert tried == ["bbbb"] and mu.REMEASURED not in rig.steps()["cccc"]
@@ -169,6 +185,61 @@ def test_only_the_steps_after_the_removed_one_are_measured_and_nothing_runs_when
     assert tried == ["bbbb"] and rig.log.read()[-1]["event"] == L.EVENT_REMOVED
 
 
+def _count_tries(monkeypatch):
+    tried = []
+    real = PlaceTrial.try_step
+    monkeypatch.setattr(PlaceTrial, "try_step", lambda self, recipe, applied, nodes, plans=None: tried.append(nodes[0]["id"]) or real(self, recipe, applied, nodes, plans))
+    return tried
+
+
+def test_before_the_measurement_the_removed_step_is_gone_and_no_old_number_is_shown(tmp_path, monkeypatch):
+    tried = _count_tries(monkeypatch)
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [A, B], {"aaaa": ["s1", "s2"], "bbbb": []})
+    rig.bin(A, measure=False)
+    assert list(rig.steps()) == ["bbbb"] and tried == [], "the step is gone at once, nothing is measured yet"
+    saved = rig.saved[-1]["audit_pipeline"]
+    assert [n["id"] for n in saved] == ["bbbb"] and saved[0][mu.REMEASURED][mu.NOT_KNOWN], "a session closed now says not known"
+    card = rig.card()
+    assert "NOT KNOWN yet" in card and "removes no row" not in card and "No entity lost" not in card
+    records, [fact] = rig.facts()      # what an export made now would say
+    assert fact["rows_removed"] is None and fact["removed_ids"] is None and fact["samples_removed"] is None, fact
+    [entry] = steps_by_place_yaml(records)
+    assert mu.PENDING not in entry and "rows_before" not in entry["remeasured"], entry
+    assert rig.log.read()[-1]["event"] == L.EVENT_REMOVED
+
+
+def test_one_removal_is_measured_once(tmp_path, monkeypatch):
+    tried = _count_tries(monkeypatch)
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [A, B], {"aaaa": ["s1", "s2"], "bbbb": []})
+    rig.bin(A)
+    assert rig.after_the_page_is_drawn() == 0 and tried == ["bbbb"]
+    assert [r["event"] for r in rig.log.read()].count(L.EVENT_REAPPLIED) == 1
+    assert not mu.pending_keys(rig.steps().values())
+
+
+def test_a_session_opened_again_with_waiting_steps_is_measured(tmp_path, monkeypatch):
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [A, B], {"aaaa": ["s1", "s2"], "bbbb": []})
+    rig.bin(A, measure=False)
+    saved = rig.saved[-1]["audit_pipeline"]                  # the page is closed here: the queued measurement never runs
+    rig.flushed = len(rig.session.on_flushed.call_args_list)
+    with reactive.isolate():
+        rig.home.home_state.set({**rig.home.home_state.get(), "audit_pipeline": [dict(n) for n in saved]})      # as a Restore puts them
+    assert rig.after_the_page_is_drawn() == 1
+    again = rig.steps()["bbbb"]
+    assert (again[mu.REMEASURED]["rows_before"], again[mu.REMEASURED]["rows_after"], again[mu.REMEASURED]["samples_removed_ids"]) == (4, 3, ["s1"])
+    assert mu.PENDING not in again and rig.log.read()[-1]["after_removal"] == [{"step_id": "aaaa", "place": "T1:T"}]
+
+
+def test_a_measurement_that_cannot_be_saved_leaves_not_known_and_does_not_repeat(tmp_path, monkeypatch):
+    tried = _count_tries(monkeypatch)
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [A, B], {"aaaa": ["s1", "s2"], "bbbb": []})
+    rig.bin(A, measure=False)
+    monkeypatch.setattr(audit_stack, "save_audit_session", lambda state, manager, notif_log=None: SaveRefused("changed elsewhere"))
+    assert rig.after_the_page_is_drawn() == 1
+    assert rig.steps()["bbbb"][mu.REMEASURED][mu.NOT_KNOWN]
+    assert rig.after_the_page_is_drawn() == 0 and tried == ["bbbb"]
+
+
 def test_two_removals_at_once_still_measure_the_step_that_follows(tmp_path, monkeypatch):
     aside = _node("eeee", "group", "B", dtype="String", set_aside={"reason": "no column", "metadata_version": "m", "at": "x"})
     rig = Rig(ViewWorld(tmp_path), monkeypatch, [aside, A, B], {"eeee": [], "aaaa": ["s1", "s2"], "bbbb": []})
@@ -176,6 +247,7 @@ def test_two_removals_at_once_still_measure_the_step_that_follows(tmp_path, monk
         rig.clicks.counts[f"t3_delete_{audit_stack._delete_suffix(node)}"] = 1
     with reactive.isolate():
         rig.home.effects["_handle_delete"]()
+    rig.after_the_page_is_drawn()
     assert list(rig.steps()) == ["bbbb"] and rig.steps()["bbbb"][mu.REMEASURED]["samples_removed_ids"] == ["s1"]
 
 
@@ -208,6 +280,6 @@ def test_a_set_aside_step_is_left_as_it_is_and_takes_no_part():
     aside = _node("aaaa", "group", "A", dtype="String", set_aside={"reason": "no column", "metadata_version": "m2", "at": "x"}, metadata_sha256="h")
     later = _node("bbbb", "score", 1, metadata_sha256="h")
     seen = []
-    result = mu.reapply([aside, later], lambda applied, node: seen.append([n["id"] for n in applied]) or (4, 3, None), version="m2", metadata_sha256="other", now="now", measure_from=0)
+    result = mu.reapply([aside, later], lambda applied, node: seen.append([n["id"] for n in applied]) or (4, 3, None), version="m2", metadata_sha256="other", now="now", measure={("aaaa", "T1:T"), ("bbbb", "T1:T")})
     assert result.nodes[0] is aside and seen == [[]] and [o.node_id for o in result.outcomes] == ["bbbb"]
     assert result.nodes[1]["metadata_sha256"] == "h", "a removal does not say the step was measured on another metadata"

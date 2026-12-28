@@ -33,7 +33,7 @@ NOT_REMEASURED_NOTE = ("not given: this step was measured again after a metadata
 DROP_WHY = "a column drop removes no row, so no {noun}"
 NAMES_NOT_KEPT = ("the names were not kept when this step was measured again after a metadata update; apply the steps again with an update to give them")   # PROVISIONAL words
 NAMES_NOT_A_LIST = "the names stored in the session file are not a list of names"   # PROVISIONAL words
-NOT_MEASURED_AGAIN = "not given: a step was removed and the app could not measure this step again"   # PROVISIONAL words
+NOT_MEASURED_AGAIN = "not given: a step was removed and this step has not been measured again"   # PROVISIONAL words
 
 
 def what_words(record: Mapping[str, Any]) -> str:

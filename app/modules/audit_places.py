@@ -58,6 +58,14 @@ def reaches_places(graph: RecipeGraph, node: dict, places: set) -> bool:
     return graph.has_node(f"P:{plot}") and graph.plot_from(plot) in places
 
 
+def removal_can_reach(graph: RecipeGraph, removed: dict, node: dict) -> bool:
+    """Whether taking away the step `removed` can change what the step `node` measures at its place. A place the graph does not hold gives no answer, so the step counts as reached."""
+    held = graph.has_node(node.get("place") or "") and (graph.has_node(f"P:{removed['for_plot']}") if removed.get("for_plot") else graph.has_node(removed.get("place") or ""))
+    if not held:
+        return True
+    return reaches_places(graph, removed, {node["place"], *graph.lineage_back(node["place"])})
+
+
 def steps_changing_place(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:
     """The audit nodes whose place makes the table at `node_id` differ: a step written at the node itself or at a place it is built from (a joined table reads the tier 1 of its tables,
     so a step at the named T2 of one of them does not reach it); a step for one plot only at the place the plot reads and the plot (`reaches_places`). In the order given (the export says which steps

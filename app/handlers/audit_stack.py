@@ -27,6 +27,7 @@ import logging
 # @end_deps
 
 from shiny import reactive, render, ui
+from shiny.session import session_context
 from shiny.types import SilentException
 
 from utils.filter_values import HAS_VALUE
@@ -36,7 +37,7 @@ from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
-from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines, removal_measured_line
+from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines, pending_keys, removal_measured_line
 from app.modules.audit_log import NOT_REMOVED
 from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed, record_steps_reapplied
 from app.modules.audit_log import AuditLog, AuditLogError, log_path
@@ -56,6 +57,7 @@ from app.modules.audit_places import effective_place, nodes_reaching_node, plots
 from app.modules.audit_session_save import SaveRefused, save_audit_session
 from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.audit_shown import table_shown_in_panel
+from app.shared.drawing_note import progress_bar
 from app.modules.recipe_steps_block import recipe_steps_block
 from app.modules import incomplete_removal
 from app.modules.removal_facts import heading_warning, trial_lines
@@ -762,13 +764,13 @@ def define_server(input, output, session, *,
                     _notify(logged.message, type="warning", duration=10)
                     log_wait.ask(logged.message, lambda: _remove_again(gone), damaged=logged.damaged)
                 return
-        remeasured = None
-        if open_recipe and open_recipe.get("remeasure") and len(new_steps) != len(steps):
-            # D-0817, D-0560: the steps added after a removed one are measured again (rows and names together) before anything is saved
+        waiting = None
+        if open_recipe and open_recipe.get("mark_after_removal") and len(new_steps) != len(steps):
+            # D-0817, D-0560: the steps the removal can reach lose their numbers and names at once; they are measured after the page shows that (`_measure_waiting`)
             with reactive.isolate():
-                remeasured = open_recipe["remeasure"](steps, new_steps)
-            if remeasured is not None:
-                new_steps = remeasured.nodes
+                waiting = open_recipe["mark_after_removal"](steps, new_steps)
+            if waiting is not None:
+                new_steps = waiting
         if unchecked_removal:
             with reactive.isolate():
                 _notify(UNCHECKED_DONE, type="warning", duration=12)
@@ -795,22 +797,59 @@ def define_server(input, output, session, *,
                     refuses_changed()                           # puts the question on the page
                     return
         home_state.set(new_state)
-        if remeasured is not None and bootloader is not None:
-            # written after the save: the log holds it only for a removal that was done; its older lines stay
-            with reactive.isolate():
-                log_warning = record_steps_reapplied(bootloader.get_location("user_data"), new_state, str(raw_now.get("id") or ""), remeasured)
-                if log_warning:
-                    _notify(log_warning, type="warning", duration=10)
         with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
             raw = active_cfg().raw_config
             named_from = _named_from(raw, steps)      # the steps as they were: the place the audit made for a removed step is still named
             for node in to_delete:
                 _notify(removal_notice(node, new_steps, lambda p: shown_place(named_from, p)), type="message", duration=6)
-            measured_line = removal_measured_line(remeasured) if remeasured is not None else None
-            if measured_line:
-                _notify(measured_line, type="warning", duration=12)
             if logged is not None and logged.message:
                 _notify(logged.message, type="warning", duration=10)
+
+    # ------------------------------------------------------------------
+    # The steps that wait after a removal (D-0817, D-0560)
+    # ------------------------------------------------------------------
+    _queued = [False]
+    _tried: list = [None]      # the list of steps the last pass was made on: one pass per list, so that a pass that cannot write its result is not repeated by itself
+
+    @reactive.Effect
+    def _queue_measurement():
+        """A list with waiting steps (a removal just now, or a session opened again) is measured after the page has been drawn with them marked as not known."""
+        steps = home_state.get().get("audit_pipeline") or []
+        if not open_recipe or "measure_pending" not in open_recipe or _queued[0] or _tried[0] is steps or not pending_keys(steps):
+            return
+        _queued[0] = True
+        session.on_flushed(_measure_waiting, once=True)
+
+    def _measure_waiting() -> None:
+        _queued[0] = False
+        with session_context(session), reactive.isolate():
+            state = home_state.get()
+            steps = state.get("audit_pipeline") or []
+            _tried[0] = steps
+            count = len(pending_keys(steps))
+            if not count:
+                return
+            with progress_bar(session, f"Measuring {count} audit step(s) again after a removal..."):
+                result = open_recipe["measure_pending"](steps)
+            raw = active_cfg().raw_config
+            saves = int(state.get("audit_saves_count", 0))
+            will_save = session_manager is not None and _ghost_save_enabled
+            new_state = {**state, "audit_pipeline": result.nodes, "audit_saves_count": saves + 1 if will_save else saves}
+            if will_save:
+                warning = save_audit_session(new_state, session_manager, notif_log=notification_log.get() if notification_log is not None else [])      # before the page changes
+                if warning:
+                    _notify(warning, type="warning", duration=8)
+                if isinstance(warning, SaveRefused):      # written somewhere else: the steps stay marked as not measured
+                    refuses_changed()
+                    return
+            home_state.set(new_state)
+            if bootloader is not None:
+                log_warning = record_steps_reapplied(bootloader.get_location("user_data"), new_state, str(raw.get("id") or ""), result)
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
+            line = removal_measured_line(result)
+            if line:
+                _notify(line, type="warning", duration=12)
 
     # ------------------------------------------------------------------
     # processing_issues_ui — DIAG-RUNTIME-AUDIT-1 structured error log

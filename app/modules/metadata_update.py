@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Callable, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 from app.shared.machine_text import bundle_text
 
@@ -152,6 +152,8 @@ class ReapplyResult:
 
 
 APPLIED_STATE, SET_ASIDE_STATE, BACK_STATE, NOT_KNOWN_STATE = "applied", "set aside", "back", "not known"
+PENDING = "remeasure_pending"      # on a node: it waits to be measured again after a removal; not a part of any export
+PENDING_REASON = "a step was removed and this step has not been measured again."      # PROVISIONAL
 
 
 def _placed(node: dict) -> bool:
@@ -192,28 +194,83 @@ def _samples_of(removed: Optional[dict]) -> Tuple[Optional[int], str, Optional[L
     return int(removed["distinct"]), f"by the column {removed.get('column')}", list(removed["ids"])
 
 
+def mark_pending(before: Sequence[dict], remaining: Sequence[dict], reaches: Callable[[dict, dict], bool], *, version: Optional[str], now: str) -> Optional[List[dict]]:
+    """`remaining` with each applied step that a removal can reach marked as not measured yet (its rows and names are not known from this moment, D-0817, D-0560); None when there is none.
+    `before` is the list as it was; a step is reached when an applied step that stands before it was removed and `reaches(removed, step)`. The measurement it had is kept under `PENDING`,
+    out of everything that shows numbers, so that the measurement can compare with it, also after the session was closed."""
+    left = {_key(n) for n in remaining}
+    removed: List[dict] = []
+    marked: List[dict] = []
+    found = False
+    for node in before:
+        if _key(node) not in left:
+            if _placed(node) and not node.get(SET_ASIDE):
+                removed.append(node)
+            continue
+        if not _placed(node) or node.get(SET_ASIDE):
+            marked.append(node)
+            continue
+        by = [{"step_id": r.get("id"), "place": r.get("place")} for r in removed if reaches(r, node)]
+        if not by:
+            marked.append(node)
+            continue
+        found = True
+        earlier = node.get(PENDING)
+        kept = earlier if earlier else {"before": node.get(REMEASURED), "removed": []}
+        marked.append({**node,
+                       PENDING: {"before": kept["before"], "removed": [*kept["removed"], *(r for r in by if r not in kept["removed"])]},
+                       REMEASURED: {AFTER_REMOVAL: True, NOT_KNOWN: PENDING_REASON, "metadata_version": version, "at": now}})
+    return marked if found else None
+
+
+def pending_keys(nodes: Iterable[dict]) -> Set[Tuple[str, str]]:
+    """The (id, place) of the steps that wait to be measured."""
+    return {_key(n) for n in nodes or [] if n.get(PENDING)}
+
+
+def pending_removed(nodes: Iterable[dict]) -> List[dict]:
+    """The removals the waiting steps wait for, `{step_id, place}`, each once."""
+    found: List[dict] = []
+    for node in nodes or []:
+        found += [r for r in (node.get(PENDING) or {}).get("removed", []) if r not in found]
+    return found
+
+
+def _key(node: dict) -> Tuple[str, str]:
+    return str(node.get("id")), str(node.get("place"))
+
+
+def _as_before_pending(node: dict) -> dict:
+    """The node with the measurement it had before it was marked as waiting."""
+    if not node.get(PENDING):
+        return node
+    old = node[PENDING].get("before")
+    plain = {k: v for k, v in node.items() if k not in (PENDING, REMEASURED)}
+    return {**plain, REMEASURED: old} if old else plain
+
+
 def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAnswer], *, version: Optional[str], metadata_sha256: Optional[str], now: str,
-            condition_of: Callable[[dict], str] = lambda n: "", measure_from: Optional[int] = None) -> ReapplyResult:
+            condition_of: Callable[[dict], str] = lambda n: "", measure: Optional[Set[Tuple[str, str]]] = None) -> ReapplyResult:
     """Apply every committed step again on the data now read and measure it (see the module text). `try_step(applied, node)` tries `node` on top of `applied` (the steps before
     it that run) and answers its rows at its place, or the plain reason it cannot run. Nodes that are not placed (a step of another kind) are kept as they are.
 
-    `measure_from`: the measurement after a removal (D-0817, D-0560). `nodes` are the steps that remain; only those at this index or later are measured (the ones before it were never measured
-    on top of a removed step). The metadata is the same, so no step changes between applied and set aside: a set-aside step is left as it is, and one that cannot be measured stays applied and
+    `measure`: the measurement after a removal (D-0817, D-0560). `nodes` are the steps that remain; only those with these (id, place) are measured (the others cannot be reached by the removal). The metadata is the same, so no step changes between applied and set aside: a set-aside step is left as it is, and one that cannot be measured stays applied and
     says that its rows and names are not known."""
-    removal = measure_from is not None
+    removal = measure is not None
     applied: List[dict] = []
     kept: List[dict] = []
     outcomes: List[StepOutcome] = []
-    for index, node in enumerate(nodes):
+    for node in nodes:
         if not _placed(node):
             kept.append(node)
             continue
-        if removal and (index < measure_from or node.get(SET_ASIDE)):
+        if removal and (_key(node) not in measure or node.get(SET_ASIDE)):
             kept.append(node)
             if not node.get(SET_ASIDE):
                 applied.append(node)
             continue
         was_aside = bool(node.get(SET_ASIDE))
+        node = _as_before_pending(node)
         base = {k: v for k, v in node.items() if k != SET_ASIDE}
         answer = try_step(list(applied), base)
         previous = _previous_rows(node)
@@ -296,6 +353,8 @@ def card_lines(node: dict) -> List[str]:
     again = node.get(REMEASURED)
     if not again:
         return []
+    if node.get(PENDING):
+        return [f"NOT KNOWN yet: {again[NOT_KNOWN]}", "The step is still applied; the rows and names it removes are not known."]
     if again.get(NOT_KNOWN):
         return [f"NOT KNOWN: a step was removed and the app could not measure this step again: {again[NOT_KNOWN]}",
                 "The step is still applied; the rows and names it removes are not known."]
