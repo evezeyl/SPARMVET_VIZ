@@ -41,7 +41,7 @@ If deleted: the ids of the tables are never made equal.
 import re
 from pathlib import Path
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 import polars as pl
 
@@ -312,11 +312,22 @@ class TableIds:
     no_id_lines: Tuple[int, ...]
 
 
+def _usable(columns: Sequence[str]) -> pl.Expr:
+    """True where every one of `columns` (read as text) holds a value: not missing, not empty and not only spaces."""
+    return pl.all_horizontal([pl.col(c).is_not_null() & (pl.col(c).str.strip_chars() != "") for c in columns])
+
+
+def key_values(lf: pl.LazyFrame, columns: Sequence[str]) -> Set[Tuple[str, ...]]:
+    """The distinct usable values of `columns` (all together: a key of several columns) as text, judged as `read_ids` judges an id."""
+    frame = lf.select([pl.col(c).cast(pl.String).alias(str(n)) for n, c in enumerate(columns)])
+    return set(frame.filter(_usable([str(n) for n in range(len(columns))])).unique().collect().iter_rows())
+
+
 def read_ids(lf: pl.LazyFrame, participant: Participant) -> TableIds:
     """The ids of a table as it is read. An id is usable when it is not missing and is not an empty text or a text of only spaces; it is compared as text, as written."""
     column = participant.id_column
     frame = lf.select(pl.col(column).cast(pl.String).alias("id")).with_row_index("n", offset=1).collect()
-    usable = pl.col("id").is_not_null() & (pl.col("id").str.strip_chars() != "")
+    usable = _usable(["id"])
     ids = sorted(set(frame.filter(usable)["id"].to_list()))
     no_id = tuple(frame.filter(~usable)["n"].to_list())
     return TableIds(participant.table, participant.kind, column, frame.height, tuple(ids), no_id)
@@ -487,7 +498,7 @@ def marker_line(table: TableReport) -> str:
     return f"{reason[:1].upper()}{reason[1:]}, so the app used the column name {table.marker!r} for the added lines of {table.table}."
 
 
-def _shown(ids: Sequence[str], limit: int = 12) -> str:
+def shown_ids(ids: Sequence[str], limit: int = 12) -> str:
     """Up to `limit` ids, then how many more."""
     head = ", ".join(ids[:limit])
     return head + (f", and {len(ids) - limit} more" if len(ids) > limit else "")
@@ -502,17 +513,17 @@ def report_lines(report: IdReport) -> List[str]:
         if t.marker_reason:
             lines.append(marker_line(t))
         if t.no_id_lines:
-            lines.append(f"In {t.table}: {t.no_id_lines} line(s) have no usable id (line numbers {_shown([str(n) for n in t.no_id_line_numbers])}); they stay as they are "
+            lines.append(f"In {t.table}: {t.no_id_lines} line(s) have no usable id (line numbers {shown_ids([str(n) for n in t.no_id_line_numbers])}); they stay as they are "
                          "and are not completed.")
         if t.not_in_metadata:
-            lines.append(f"In {t.table}: {len(t.not_in_metadata)} id(s) are not in the metadata: {_shown(t.not_in_metadata)}.")
+            lines.append(f"In {t.table}: {len(t.not_in_metadata)} id(s) are not in the metadata: {shown_ids(t.not_in_metadata)}.")
         if t.missing_from_table:
-            lines.append(f"In {t.table}: {len(t.missing_from_table)} id(s) of the metadata are not in this table: {_shown(t.missing_from_table)}.")
+            lines.append(f"In {t.table}: {len(t.missing_from_table)} id(s) of the metadata are not in this table: {shown_ids(t.missing_from_table)}.")
         if t.added:
-            lines.append(f"In {t.table}: {len(t.added)} line(s) were added for ids it lacks ({_shown(t.added)}), marked \"{added_line_words()}\" in the column "
+            lines.append(f"In {t.table}: {len(t.added)} line(s) were added for ids it lacks ({shown_ids(t.added)}), marked \"{added_line_words()}\" in the column "
                          f"{t.marker}. What an added line means for {t.table}, in the words of the recipe maker: {t.meaning.strip()}")
         if t.after_difference:
-            lines.append(f"BUG OF THE APP: after the completion {t.table} does not hold the same ids as the other tables ({_shown(t.after_difference)}). Report it.")
+            lines.append(f"BUG OF THE APP: after the completion {t.table} does not hold the same ids as the other tables ({shown_ids(t.after_difference)}). Report it.")
     lines += lookalike_lines(report, "HOME changes no id.")
     return lines
 

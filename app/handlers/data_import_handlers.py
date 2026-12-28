@@ -317,6 +317,7 @@ def define_data_import_server(input, output, session, *,
             title += f" (metadata {report['version']})"
         lines = [ui.div(title, class_="spv-metadata-result-title")]
         lines.extend(ui.div("⚠️ " + w, class_="spv-audit-partial") for w in report.get("warnings") or [])
+        lines.extend(ui.div(note) for note in report.get("notes") or [])
         steps = report.get("step_lines")
         if steps is None:
             committed = (home_state.get().get("audit_pipeline") or []) if home_state is not None else []
@@ -489,13 +490,15 @@ def define_data_import_server(input, output, session, *,
         # PROVISIONAL words (S5): what was kept, by name, and that the user's own files were not touched
         names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
         warnings = [w for v in verdicts for w in v.warnings]
+        notes = [n for v in verdicts for n in v.notes]
+        notes = [n for v in verdicts for n in v.notes]
         # a second copy of the session can still be gone: its table cannot be read, so no plot is promised (PROVISIONAL words)
         gone = sorted({f.original_name or f.rel for f in missing_copies(orchestrator, data_analysis_recipe_id).values()})
         plots = ("Plots are refreshing now." if not gone else
                  f"The copy of {', '.join(repr(n) for n in gone)} is still gone, so what reads it stays empty. Upload the same file again.")
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. {plots} {names}. "
-            f"{_session_words(data_analysis_recipe_id, stays)}" + ("".join(" ⚠️ " + w for w in warnings)),
+            f"{_session_words(data_analysis_recipe_id, stays)}" + "".join(" " + n for n in notes) + ("".join(" ⚠️ " + w for w in warnings)),
             type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file
@@ -506,7 +509,7 @@ def define_data_import_server(input, output, session, *,
             _notify(f"'{meta[0].name}' has the same bytes as the metadata this session reads now: nothing changes (no new version, no table built again).", type="message", duration=10)
         if update_report is not None and meta is not None:
             update_report.set({"recipe": data_analysis_recipe_id, "session_id": (home_state.get().get("session_id") if home_state is not None else "") or "",
-                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "step_lines": None, "version": None})
+                               "sha256": meta[1].sha256, "file": meta[0].name, "warnings": list(meta[0].warnings), "notes": list(meta[0].notes), "step_lines": None, "version": None})
 
     @_effect_if_on
     @reactive.event(input.data_import_apply)
