@@ -54,6 +54,17 @@ Words on screen are PROVISIONAL.
 - [ ] **CAST-TO-ENUM-CATEGORIES** `[sonnet/medium]` (idea): an ordered category made by a step (`polars_cast` to `Enum` with `categories`) is possible and not built (`tmpAI/reports/small_tasks_1228.md`). Protects: the maker can state the order of the categories where the step makes them.
 - [ ] **JOIN-LOST-LINES-WARNING** `[sonnet/medium]` (D-0168, D-0078; was part of BLUEPRINT-JOIN-LINES-MULTIPLIED): not built: a warning that counts the lines lost by a join, and the row numbers in the self-join warning. Whether HOME warns is not decided (D-1811 puts no join counts in HOME): ask before building that part. A report after each join (matched, unmatched, repeated keys) was a proposal, not decided (brief WP10, `.claude/design/exploration/2026-11-18_date_keys_and_joins.md`). From RECIPE-SCIENCE-1: check the shipped recipes for samples lost by a join. Protects: samples are not lost by a join without a word.
 
+## Added 2026-12-28, after merge 18
+
+- [ ] **RELEASE-RSVG-CONVERT** `[sonnet/low]`: `rsvg-convert` is in no release file and not in the container image (read in `release/` and `assets/containers/`), so a PDF report of a release shows PNG copies of SVG plots. Left: ship it or say in the release documents that it is needed. Protects: the report holds the pictures the user chose. Related: EXPORT-PDF-REPORT-PNG-SILENT-1.
+- [ ] **STEP-FORM-CROSS-REFUSED** `[sonnet/low]`: the step form still offers the join `cross`, which is refused (`libs/transformer/src/transformer/actions/polars_calls.py:102`). Waits for her answer to question 166. Protects: the form offers nothing that fails.
+- [ ] **REFUSED-KEY-IN-TEXTS** `[haiku/low]`: `renamed.top.wrangling` of `recipe_spec.yaml` and the J09 message of `recipe_check.py` (about line 1797) send the user to `wrangling`, a key that is refused. Name the tier keys. Protects: the advice in an error can be followed.
+- [ ] **EXPORT-PNG-WITH-HTML-REPORT-SILENT** `[sonnet/low]`: with plot format PDF and report format HTML the plots of the report become PNG and nothing says so. Protects: the user knows which pictures the report holds.
+- [ ] **STORED-TABLE-READBACK-TEST** `[sonnet/low]`: no test covers the check that reads a stored table back after it is written; write one that fails when the check is removed. Protects: a broken stored table is not served.
+- [ ] **STEP-BUILD-COLUMN-ERROR-NO-NUMBER** `[sonnet/medium]`: a column that is not found while a step is built is reported without the number of the step. Protects: the user finds the step to correct.
+- [ ] **GATE-SCRIPT-NAMES-FAILED-TEST** `[haiku/low]`: the gate script names a failed test while it runs, not only at the end. Protects: a failure is seen early and no time is lost.
+- [ ] **VIRULENCE-UNKNOWN-TYPE-SET-APART** `[sonnet/low]`: D-1809 says the group `Non Determined` is at the bottom and set apart; in the demo figures it is at the bottom, and no visible separation is established. Left: look at both figures, then build the separation or show her. Protects: the unknown types are not read as one more type.
+
 ## Added 2026-12-26, after merge 12
 
 - [ ] **ENUM-EMPTY-CATEGORY-LEFT-OUT** `[sonnet/low]` (idea): an empty category of an Enum could be left out of the figure instead of refused.
