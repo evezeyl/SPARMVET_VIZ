@@ -2002,7 +2002,7 @@ def define_export_server(input, output, session, *,
                     id_log_line = ("  id_log.yaml       — the log of the ids: the ids that tables lack, the lines added for them (the app's words for such a line: "
                                    f"\"{added_line_words()}\"; what it means for each table is the sentence of the recipe maker, given beside) and the lines with no usable id"
                                    + (", and the lines that are in a data file more than once" if _id_run.repeated else "")
-                                   + "; read it before you rely on the results" + (" (the ids are equal in every table)" if not _id_run.lines else ""))
+                                   + "; read it before you rely on the results" + (f" (the ids are equal in {'every table that was compared' if _id_run.not_compared else 'every table'})" if not _id_run.lines else ""))
             elif _id_run.error:
                 zf.writestr(f"{bundle_dir}/id_log_ERROR.txt", _shown(_id_run.error))
                 _lost("the log of the ids", _id_run.fault)

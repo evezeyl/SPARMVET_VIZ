@@ -10,7 +10,7 @@ is kept per recipe and data batch (the same fingerprints read before: the quiet 
 kept in the log file itself, so a new session on the same data finds it; that a click that could not be written is said in the warning, never hidden.
 
 # @deps
-# provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
+# provides: function:equal_in, function:not_compared_lines, function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:marker_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
 # consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path), app/modules/session_manager.py (deleted_in)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/design/export_specification.md
@@ -162,6 +162,20 @@ def quiet_line(status: ReadStatus) -> str:
     return f"Id warnings read on {date_of(status.when)}."
 
 
+def equal_in(run: IdCheckRun) -> str:
+    """Of which tables the ids are said to be equal: every table of the recipe only when each of them was compared (PROVISIONAL words)."""
+    if not run.not_compared:
+        return "every table of the recipe"
+    return "every table that was compared (" + ", ".join(f"'{t.table}'" for t in run.report.tables) + ")"
+
+
+def not_compared_lines(run: IdCheckRun) -> List[str]:
+    """The line that names the tables that take no part in the check of the ids; none when every table was compared (PROVISIONAL words)."""
+    if not run.not_compared:
+        return []
+    return ["Not compared, because they take no part in the check of the ids: " + ", ".join(f"'{t}'" for t in run.not_compared) + "."]
+
+
 def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_offered: bool = False) -> List[str]:
     """The sentences of README.txt and report.qmd about the ids: what was found (the app's words and the recipe maker's sentence per table) and whether the
     warning was read in the app or the log is "automatic, no user". Empty when no table of the recipe takes part. Never refuses the export."""
@@ -177,12 +191,15 @@ def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_off
         elif run.error:
             out.append("The checks of the ids could not be made, so it is not known whether the ids of the tables are equal:")
         elif run.log_warning:
-            out.append("The ids of the tables are equal in every table of the recipe, but the log of the ids (id_log.yaml) could not be written:")
+            out.append(f"The ids of the tables are equal in {equal_in(run)}, but the log of the ids (id_log.yaml) could not be written:")
         else:
-            out.append("The ids of the tables are equal in every table of the recipe; the log of the ids (id_log.yaml) has this note:")
+            out.append(f"The ids of the tables are equal in {equal_in(run)}; the log of the ids (id_log.yaml) has this note:")
         out += [f"- {line}" for line in findings]
+        if not (run.repeated or ids_differ(run) or run.error):      # only where the sentence above says the ids are equal
+            out += not_compared_lines(run)
     else:
-        out.append("The ids are equal in every table of the recipe; the log of the ids (id_log.yaml) says so.")
+        out.append(f"The ids are equal in {equal_in(run)}; the log of the ids (id_log.yaml) says so.")
+        out += not_compared_lines(run)
         return out
     if status.read:
         out.append(f"The warning of the ids was read in the app on {date_of(status.when)} ({status.who}).")

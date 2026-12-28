@@ -48,6 +48,7 @@ class IdCheckRun:
     words: EntityWords = EntityWords()      # the recipe's word for what is counted, for the lines of the warning and of the export
     fault: Optional[BaseException] = None      # what stopped the checks, when `error` is set
     repeated: tuple = ()      # D-0747
+    not_compared: tuple = ()      # the tables of the recipe that take no part in the check of the ids, when `report` is made
 
     @property
     def log_text(self) -> Optional[str]:
@@ -67,6 +68,15 @@ def id_log_folder(user_data: Path) -> Path:
     return app_folder(user_data, "id_logs")
 
 
+def tables_not_compared(raw: dict, report: Optional[IdReport]) -> tuple:
+    """The tables of the recipe that the check of the ids did not compare (a table with no id column, a look-up table), in the order the recipe is read
+    (`schemas_of`). Empty when no check was made."""
+    if report is None:
+        return ()
+    compared = {t.table for t in report.tables}
+    return tuple(str(table) for table in schemas_of(raw) if table not in compared)
+
+
 def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data: Path, when: Optional[str] = None, session_id: Optional[str] = None) -> IdCheckRun:
     """Make the three checks of the ids of a recipe, and name the lines of its files that are there more than once (D-0747). With a `session_id` the entry is also written to the log of that session; without one nothing is written (the opening writes it later, `write_id_log`,
     when the session is known; the export writes its own copy). Never raises: a fault of the checks is returned as `error` (the opening has its own way to report a table that cannot be read).
@@ -78,7 +88,8 @@ def run_id_checks(orchestrator, recipe_id: str, raw: dict, keys: Any, user_data:
         if report is None and not repeated:
             return IdCheckRun(None, (), None)
         entry = build_entry(report, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, when=when, repeated=repeated)
-        run = IdCheckRun(report, tuple(report_lines(report)) if report is not None else (), None, text=entry_text(entry), words=entity_words(raw), repeated=repeated)
+        run = IdCheckRun(report, tuple(report_lines(report)) if report is not None else (), None, text=entry_text(entry), words=entity_words(raw), repeated=repeated,
+                         not_compared=tables_not_compared(raw, report))
         if session_id is None:
             return run
         return write_id_log(run, recipe_id, keys.data_analysis_recipe_sha256, keys.data_batch_hash, user_data, session_id, when)
