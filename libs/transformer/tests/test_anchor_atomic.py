@@ -30,7 +30,7 @@ n = 0
 while time.time() < stop:
     marker = "K%d" % (n % 2)
     lf = pl.DataFrame({"v": [marker] * rows, "i": list(range(rows))}).lazy()
-    write_anchor(lf, path, decision_hash=marker, metadata={"sparmvet_tier1_key": marker})
+    write_anchor(lf, path, key=marker, metadata={"sparmvet_tier1_key": marker})
     n += 1
 print(n)
 """
@@ -63,7 +63,7 @@ print(good, bad, hits, sorted(problems))
 
 def test_a_reader_never_sees_a_half_written_stored_table(tmp_path):
     path = str(tmp_path / "C.parquet")
-    write_anchor(pl.DataFrame({"v": ["K0"] * ROWS, "i": list(range(ROWS))}).lazy(), path, decision_hash="K0",
+    write_anchor(pl.DataFrame({"v": ["K0"] * ROWS, "i": list(range(ROWS))}).lazy(), path, key="K0",
                  metadata={"sparmvet_tier1_key": "K0"})
     stop = str(time.time() + SECONDS)
     env = {**os.environ}
@@ -82,19 +82,19 @@ def test_a_reader_never_sees_a_half_written_stored_table(tmp_path):
 
 def test_a_failed_write_leaves_the_stored_table_and_no_temporary_file(tmp_path):
     path = tmp_path / "C.parquet"
-    write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), decision_hash="OLD", metadata={"sparmvet_tier1_key": "OLD"})
+    write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), key="OLD", metadata={"sparmvet_tier1_key": "OLD"})
     broken = pl.DataFrame({"a": [1]}).lazy().select(pl.col("missing"))
     with pytest.raises(pl.exceptions.ColumnNotFoundError):
-        write_anchor(broken, str(path), decision_hash="NEW", metadata={"sparmvet_tier1_key": "NEW"})
+        write_anchor(broken, str(path), key="NEW", metadata={"sparmvet_tier1_key": "NEW"})
     assert pl.read_parquet_metadata(str(path))["sparmvet_tier1_key"] == "OLD"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["C.parquet"]
 
 
 def test_a_rewrite_keeps_the_file_mode_and_leaves_no_temporary_file(tmp_path):
     path = tmp_path / "C.parquet"
-    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(path), decision_hash="K1", metadata={"sparmvet_tier1_key": "K1"})
+    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(path), key="K1", metadata={"sparmvet_tier1_key": "K1"})
     os.chmod(path, 0o640)
-    write_anchor(pl.DataFrame({"a": [2]}).lazy(), str(path), decision_hash="K2", metadata={"sparmvet_tier1_key": "K2"})
+    write_anchor(pl.DataFrame({"a": [2]}).lazy(), str(path), key="K2", metadata={"sparmvet_tier1_key": "K2"})
     assert (os.stat(path).st_mode & 0o777) == 0o640
     assert pl.read_parquet_metadata(str(path))["sparmvet_tier1_key"] == "K2"
     assert [p.name for p in tmp_path.iterdir()] == ["C.parquet"]
@@ -111,13 +111,13 @@ def test_without_a_key_the_table_is_still_replaced_in_one_step(tmp_path):
 def test_a_table_whose_key_stopped_being_true_is_returned_but_not_stored(tmp_path):
     """`still_valid` is asked once the table is complete: False means the inputs changed while it was built (STALE-KEY-STORE-1)."""
     path = tmp_path / "C.parquet"
-    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(path), decision_hash="OLD", metadata={"sparmvet_tier1_key": "OLD"})
-    table = write_anchor(pl.DataFrame({"a": [7, 8]}).lazy(), str(path), decision_hash="NEW", metadata={"sparmvet_tier1_key": "NEW"},
+    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(path), key="OLD", metadata={"sparmvet_tier1_key": "OLD"})
+    table = write_anchor(pl.DataFrame({"a": [7, 8]}).lazy(), str(path), key="NEW", metadata={"sparmvet_tier1_key": "NEW"},
                          still_valid=lambda: False)
     assert table.collect()["a"].to_list() == [7, 8]
     assert pl.read_parquet_metadata(str(path))["sparmvet_tier1_key"] == "OLD"     # the stored table is untouched
     assert [p.name for p in tmp_path.iterdir()] == ["C.parquet"]
-    write_anchor(pl.DataFrame({"a": [7, 8]}).lazy(), str(path), decision_hash="NEW", metadata={"sparmvet_tier1_key": "NEW"},
+    write_anchor(pl.DataFrame({"a": [7, 8]}).lazy(), str(path), key="NEW", metadata={"sparmvet_tier1_key": "NEW"},
                  still_valid=lambda: True)
     assert pl.read_parquet_metadata(str(path))["sparmvet_tier1_key"] == "NEW"
 
@@ -136,7 +136,7 @@ def test_leftovers_of_a_killed_writer_are_removed_at_the_next_write_of_the_same_
     fresh = _plant(tmp_path, ".C.parquet.def456.tmp", 5)                              # a write in progress by another process
     other_table = _plant(tmp_path, ".D.parquet.zzz999.tmp", ORPHAN_AGE_SECONDS + 60)  # another table: not this write's business
     not_ours = _plant(tmp_path, "notes.tmp", ORPHAN_AGE_SECONDS + 60)                 # a file that is not a temporary of the store
-    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(tmp_path / "C.parquet"), decision_hash="K", metadata={"sparmvet_tier1_key": "K"})
+    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(tmp_path / "C.parquet"), key="K", metadata={"sparmvet_tier1_key": "K"})
     assert not old.exists(), "a leftover older than the age limit must be removed"
     assert fresh.exists(), "a recent temporary file may be a write in progress and must not be touched"
     assert other_table.exists() and not_ours.exists()
@@ -145,7 +145,7 @@ def test_leftovers_of_a_killed_writer_are_removed_at_the_next_write_of_the_same_
 def test_the_start_cleanup_removes_every_old_leftover_and_only_those(tmp_path):
     from transformer.anchor import ORPHAN_AGE_SECONDS, remove_orphan_temporaries
     table = tmp_path / "C.parquet"
-    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(table), decision_hash="K", metadata={"sparmvet_tier1_key": "K"})
+    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(table), key="K", metadata={"sparmvet_tier1_key": "K"})
     old_one = _plant(tmp_path, ".C.parquet.abc123.tmp", ORPHAN_AGE_SECONDS + 1)
     old_two = _plant(tmp_path, ".C__T2.parquet.qwe789.tmp", ORPHAN_AGE_SECONDS * 5)
     fresh = _plant(tmp_path, ".D.parquet.def456.tmp", 1)
@@ -168,7 +168,7 @@ def test_a_leftover_is_never_read_as_a_table(tmp_path):
 def test_a_stored_table_is_served_only_with_its_own_key_and_an_unreadable_one_is_not_served(tmp_path):
     from transformer.anchor import read_anchor_if_key
     path = tmp_path / "C.parquet"
-    write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), decision_hash="K", metadata={"sparmvet_tier1_key": "K"})
+    write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), key="K", metadata={"sparmvet_tier1_key": "K"})
     assert read_anchor_if_key(path, "sparmvet_tier1_key", "K").collect()["a"].to_list() == [1, 2]
     assert read_anchor_if_key(path, "sparmvet_tier1_key", "OTHER") is None
     assert read_anchor_if_key(tmp_path / "missing.parquet", "sparmvet_tier1_key", "K") is None
@@ -178,6 +178,6 @@ def test_a_stored_table_is_served_only_with_its_own_key_and_an_unreadable_one_is
 
 def test_the_scan_given_back_is_the_file_just_written_even_if_the_name_is_replaced_at_once(tmp_path):
     path = tmp_path / "C.parquet"
-    lf = write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), decision_hash="K", metadata={"sparmvet_tier1_key": "K"})
-    write_anchor(pl.DataFrame({"a": [9]}).lazy(), str(path), decision_hash="L", metadata={"sparmvet_tier1_key": "L"})
+    lf = write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), key="K", metadata={"sparmvet_tier1_key": "K"})
+    write_anchor(pl.DataFrame({"a": [9]}).lazy(), str(path), key="L", metadata={"sparmvet_tier1_key": "L"})
     assert lf.collect()["a"].to_list() == [1, 2]

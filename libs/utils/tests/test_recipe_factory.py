@@ -128,7 +128,7 @@ def test_a_schema_without_columns_is_accepted_when_the_plots_are_given():
 
 def test_the_schema_states_how_missing_values_are_read():
     schema = minimal_schema({"x": "String"}, label='a')
-    assert schema["null_values"] == [] and schema["strip"] is False
+    assert schema["null_values"] == [""] and schema["strip"] is False
     schema = minimal_schema({"x": "String"}, null_values=["NA"], strip=True, tier2={"t2": minimal_named_place("T2", "a", [{"action": "s"}], "T2 of a")}, label='a')
     assert schema["null_values"] == ["NA"] and schema["strip"] is True
     assert (schema["tier1"], schema["tier2"]) == ({"steps": []}, {"t2": {"ui_label": "T2 of a", "from": "a", "steps": [{"action": "s"}]}})

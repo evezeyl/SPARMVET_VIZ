@@ -680,6 +680,7 @@ SITES = {      # (file, the `where` of the call, the `expected` written there): 
     ('home_theater.py', '_prepared_stamp', 'TOLD_BY_THE_TABLE'): 1,
     ('lineage_handlers.py', 'lineage._send_marks', 'RECIPE_CANNOT_OPEN'): 1,
     ('opening_handlers.py', '_open_recipe', 'TOLD_BY_THE_TABLE'): 1,
+    ('opening_handlers.py', 'empty_cells', 'TOLD_BY_THE_TABLE'): 1,
     ('step_bar_handlers.py', 'step_bar._columns_of_shown', 'TOLD_BY_THE_TABLE'): 1,
     ('step_bar_handlers.py', 'step_bar._graph', 'RECIPE_CANNOT_OPEN'): 1,
     ('step_bar_handlers.py', 'step_bar._plan', 'RECIPE_CANNOT_OPEN'): 1,

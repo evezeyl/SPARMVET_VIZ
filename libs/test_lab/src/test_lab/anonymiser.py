@@ -47,6 +47,7 @@ import yaml
 
 from test_lab import reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
+from utils import text_encoding
 from utils.portable_names import fold_key
 
 # @deps
@@ -116,6 +117,8 @@ def separator_of(name: str) -> str:
 def column_names(path: str | Path, name: str) -> list[str]:
     """The column names of a file, for the choice of the id column. `name` is the user's file name, it decides the separator as in `anonymise`. No type is read from the values, so a column
     that holds text after many numbers does not stop the reading."""
+    if text_encoding.only_cr_line_ends(path):      # D-1882: Polars would read the whole file as one line; the run itself reads it with `reading`, so the list does too
+        return list(reading.first_lines(path, "utf-8", separator_of(name), 0)[0])
     return pl.read_csv(path, separator=separator_of(name), n_rows=0, infer_schema_length=0).columns
 
 

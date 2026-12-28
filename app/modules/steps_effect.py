@@ -29,7 +29,7 @@ and `clean_trials` does it for the callers of "leaving Audit mode", "restore", "
 
 # @deps
 # provides: class:StepsEffect, class:TrialResult, class:PlaceEffect, class:ReachItem, function:clean_trials, function:new_token, function:figures_and_every, function:figures_between, constant:TRIAL_FOLDER, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (nodes_signature), app/modules/trial_guard.py (COPY_REASON), app/modules/audit_log_use.py (entity_id_columns), app/modules/removal_facts.py (added_lines_removed, figure_facts, no_value_count), libs/utils/src/utils/id_completion.py (resolve_markers), app/modules/incomplete_removal.py (ROW_STEP_TYPES), app/shared/build.py (tier2_parts, tier3_parts), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), libs/utils/src/utils/place_names.py (place_namer), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, compare_shapes, changed_besides, removed_ids, same_table), app/modules/audit_places.py (nodes_signature, effective_place), app/modules/trial_guard.py (COPY_REASON), app/modules/audit_log_use.py (entity_id_columns), app/modules/removal_facts.py (added_lines_removed, figure_facts, no_value_count), libs/utils/src/utils/id_completion.py (resolve_markers), app/modules/incomplete_removal.py (ROW_STEP_TYPES), app/shared/build.py (tier2_parts, tier3_parts), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), libs/utils/src/utils/place_names.py (place_namer), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/modules/audit_trial.py, app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/metadata_update_handlers.py, app/src/bootloader.py, app/tests/test_steps_effect_in_force.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/data_engine.md
 # @end_deps
@@ -49,7 +49,7 @@ from utils.filter_values import HAS_VALUE
 from utils.id_completion import resolve_markers
 from utils.place_names import place_namer
 from app.modules.audit_log_use import entity_id_columns
-from app.modules.audit_places import nodes_signature
+from app.modules.audit_places import effective_place, nodes_signature
 from app.modules.removal_facts import FigureFacts, added_lines_removed, figure_facts, no_value_count
 from app.modules.audit_run import AuditRun, changed_besides, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
@@ -266,11 +266,11 @@ class StepsEffect:
             # the graph of the COPY: a step for one plot is written at a place the audit made (D-1469, D-1612), which the original does not have; the place such a step reaches is
             # the place its plot reads in the copy, so the readers of the shared place are not told that the step reaches them
             graph = run.context.graph if run.context is not None else build_graph(original.raw)
-            effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list],
+            effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [effective_place(graph, n) for n in tried_list],
                                                               [str((n.get("params") or {}).get("column")) for n in tried_list if n.get("node_type") == "drop_column"],
                                                               place_namer(original.raw, graph),
                                                               {table: marker for table, (marker, _why) in resolve_markers(original.raw).items()})
-            places = [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list]
+            places = [effective_place(graph, n) for n in tried_list]
             figures, no_value, every_figure = self._removal(recipe_id, graph, run, audited_run, tried_list, places, pairs, changed, entity_id_columns(original.raw), original.raw)
         except AUDIT_ERRORS as error:
             self.discard()

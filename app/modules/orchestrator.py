@@ -17,7 +17,7 @@ from utils.place_names import place_name
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from transformer.anchor import read_anchor_if_key
-from app.shared.build import (refuse_an_unsound_audit_form, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, explain_join_failure, explain_table_failure,
+from app.shared.build import (refuse_an_unsound_audit_form, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, repeated_lines_of, empty_cells_of, explain_join_failure, explain_table_failure,
                               explain_tier2_failure, explain_tier3_failure, id_report, ingredient_parts, join_parts, named_place_path_for, read_plain, schemas_of, store_table,
                               table_ids_as_read, tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts)
 from app.modules.import_switch import DATA_UPLOAD_OFF, Uploads
@@ -113,6 +113,8 @@ class DataOrchestrator:
         # orchestrator always has one (`server.py`), so every reader of HOME reads the session's copy, never the template. None: a context with no sessions (a script, a test of the engine)
         # runs the recipe file it names.
         self.copy_opener = copy_opener
+        # the data check of a session's copy is made by an orchestrator of its own (`home_data_check`), which is told here that the recipe it reads is a copy
+        self.reads_a_copy = False
         # What the shared read keeps between reads (`app.shared.build.ReadMemo`): the files read in full without an error, and the ids of a table as read, both kept
         # by the content of the file and the declarations that shape the read. In memory only, one per view.
         self.read_memo = ReadMemo()
@@ -503,7 +505,12 @@ class DataOrchestrator:
             if self.reads_only_session(recipe_id):
                 raise NoSessionFile(ds_id, import_offered=self.uploads.of(ds_id))      # W4b, W5 (D-0968): no path is read in place of a session's file
             raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
-        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
+        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located), session_copy=self.runs_a_copy)
+
+    @property
+    def runs_a_copy(self) -> bool:
+        """True when the recipes this view reads are its own copies (HOME: `recipe_file`), which the user cannot change."""
+        return self.reads_a_copy or self.copy_opener is not None
 
     def locator(self, recipe_id: str | None):
         """The `locate(table, schema)` of this view: `_source_file`. HOME's half of every read and build: the shared build (`app.shared.build`: `read_table`,
@@ -519,6 +526,16 @@ class DataOrchestrator:
         """The entity ids that appear on more than one line of a table as it is read from the file of this view (`app.shared.build.duplicate_ids_of`); empty
         when the table declares no entity id. The metadata data check refuses a file with such an id (D-0775, D-0828). Raises what the read raises."""
         return duplicate_ids_of(ds_id, ds_schema, self.locator(recipe_id), self.read_memo)
+
+    def repeated_lines_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> str | None:
+        """The warning for a table whose file, as this view reads it, holds lines more than once, the same in every column (`app.shared.build.repeated_lines_of`,
+        D-0747), or None. Raises what the read raises."""
+        return repeated_lines_of(ds_id, ds_schema, self.locator(recipe_id), self.read_memo)
+
+    def empty_cells_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> str | None:
+        """The warning for the empty cells the recipe does not call "no value", of the file of this view (`app.shared.build.empty_cells_of`), or None.
+        Raises what the read raises."""
+        return empty_cells_of(ds_id, ds_schema, self.locator(recipe_id), self.read_memo)
 
     def ids_as_read(self, recipe_id: str, skip: tuple[str, ...] = ()) -> tuple[list[Participant], dict[str, TableIds]]:
         """(the tables that take part in the completion of the ids, {table: its ids as read from the file this view reads now}) of a recipe: the set of ids of the session is read

@@ -134,6 +134,19 @@ def suggest_type(values: pl.Series, null_values: Iterable[str] = (), strip: bool
     return TypeSuggestion("String")
 
 
+def _as_the_app_reads(picked: TypeSuggestion, values: pl.Series, null_values: Sequence[str], strip: bool) -> TypeSuggestion:
+    """A number, a date or a Boolean is proposed only when the app can read the column as one: with a list that does not name the empty text, an empty cell is an
+    empty text (D-1855), and such a column is refused. `read_text_table` reads an empty field as nothing, so both forms are looked for."""
+    if picked.type == "String" or "" in null_values:
+        return picked
+    text = values.str.strip_chars() if strip else values
+    empty = int((text.is_null() | (text == "")).sum())
+    if not empty:
+        return picked
+    return TypeSuggestion("String", f"{empty} {'cell is' if empty == 1 else 'cells are'} empty and null_values does not name the empty text, so the app would refuse "
+                                    f"the column as {picked.type}; add \"\" to null_values if an empty cell means no value")
+
+
 def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip: bool = False) -> List[ColumnSuggestion]:
     """One `ColumnSuggestion` per column of a table read as text, in the order of the file. Two headers that give the same key are refused (one field would
     silently replace the other)."""
@@ -146,7 +159,7 @@ def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip:
             raise ValueError(f"the columns '{seen[key]}' and '{header}' would both be the input field '{key}': rename one of them in the file")
         seen[key] = header
         column = df[header]
-        picked = suggest_type(column, words, strip)
+        picked = _as_the_app_reads(suggest_type(column, words, strip), column, words, strip)
         voting = _voting(column, words, strip)
         filled = voting.filter(voting.str.strip_chars() != "")      # a cell of only spaces holds nothing, also in a table that does not strip (as HOME counts an id)
         missing = column.len() - filled.len()

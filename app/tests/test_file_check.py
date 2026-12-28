@@ -63,7 +63,7 @@ def test_home_check_one_calls_the_shared_check_file(tmp_path, monkeypatch):
     monkeypatch.setattr(data_import_check, "check_file", spy)
     candidate = world.upload("T.tsv", T_OWN, "T")
     (verdict,) = quiet(check_candidates, world.orch, "tiny", [candidate])
-    assert verdict.ok and seen == [(candidate.tmp_path, "T.tsv", ["T"], ["after_read", "before_read", "test_lab_offered"])]
+    assert verdict.ok and seen == [(candidate.tmp_path, "T.tsv", ["T"], ["after_read", "before_read", "session_copy", "test_lab_offered"])]
 
 
 def test_home_has_no_copy_of_the_rule_left():
@@ -113,7 +113,10 @@ def test_both_routes_give_the_same_verdict_on_a_repeated_metadata_id(tmp_path):
         upload.write_text(text)
         home = quiet(check_candidates, orchestrator, "w", [Candidate("meta.tsv", upload, "metadata_schema")])[0]
         shared = quiet(check_file, upload, "meta.tsv", {"metadata_schema": schemas["metadata_schema"]})
-        assert (home.ok, home.kind, home.error) == (shared.ok, shared.kind, shared.error) and home.ok == accepted
+        assert (home.ok, home.kind) == (shared.ok, shared.kind) and home.ok == accepted
+        # D-1911: HOME names the refused metadata file in the shared check's reason, which already speaks of the metadata file (this recipe has no guide to point to)
+        assert accepted or shared.error.startswith("The metadata file has ")
+        assert home.error == ("" if accepted else shared.error.replace("The metadata file ", "The metadata file 'meta.tsv' ", 1))
     assert "'s1' on lines 2, 3 (the rows differ in: year)" in shared.error
 
 

@@ -56,10 +56,10 @@ def warning_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> 
 
     A line per table for: lines added ("missing in original table", with the sentence of the recipe maker), ids of a table that are not in the metadata, lines with
     no usable id and a difference after the completion (a bug of the app), then one line per kind of look-alike ids (D-1287) with the pointer to TEST_LAB where it is
-    offered (`test_lab_offered`). Then the faults of the checks and of the log itself."""
+    offered (`test_lab_offered`). Then the lines of the data files that are there more than once (D-0747), then the faults of the checks and of the log itself."""
     if run is None:
         return []
-    lines: List[str] = difference_lines(run, test_lab_offered) + marker_lines(run)
+    lines: List[str] = difference_lines(run, test_lab_offered) + marker_lines(run) + list(run.repeated)
     if run.error:
         lines.append(f"The checks of the ids could not be made: {run.error}")
     if run.log_warning:
@@ -118,7 +118,11 @@ def log_place_text(run: Optional[IdCheckRun]) -> str:
 
 def content_fingerprint(run: Optional[IdCheckRun]) -> str:
     """What the user is asked to have read, besides the recipe and the data: the look-alike lines ("" when there are none). A click is valid only for the content it saw."""
-    return lookalike_fingerprint(run.report.as_dict()) if run is not None and run.report is not None else ""
+    if run is None:
+        return ""
+    seen = lookalike_fingerprint(run.report.as_dict()) if run.report is not None else ""
+    # D-0747: a click made before repeated lines were named does not count for a warning that names them (the data and the recipe are in the click already)
+    return f"{seen}+repeated_lines" if run.repeated else seen
 
 
 def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str, content: str = "") -> ReadStatus:
@@ -161,12 +165,14 @@ def quiet_line(status: ReadStatus) -> str:
 def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_offered: bool = False) -> List[str]:
     """The sentences of README.txt and report.qmd about the ids: what was found (the app's words and the recipe maker's sentence per table) and whether the
     warning was read in the app or the log is "automatic, no user". Empty when no table of the recipe takes part. Never refuses the export."""
-    if run is None or (run.report is None and not run.error):
+    if run is None or (run.report is None and not run.error and not run.repeated):
         return []
     out: List[str] = []
     findings = warning_lines(run, test_lab_offered)
     if findings:
-        if ids_differ(run):
+        if run.repeated and not (ids_differ(run) or run.error):
+            out.append("Some lines of the data files are there more than once, the same in every column; the log of the ids (id_log.yaml) lists them:")
+        elif ids_differ(run):
             out.append("The ids of the tables were not equal; the log of the ids (id_log.yaml) lists them:")
         elif run.error:
             out.append("The checks of the ids could not be made, so it is not known whether the ids of the tables are equal:")

@@ -31,6 +31,9 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager, files_now, make_audit_step
 from app.tests.live_session import live_session
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
+from app.modules import audit_log as L
+from app.modules.audit_steps_table import step_facts
+from utils.entity_words import EntityWords
 
 RECIPE = "w"
 DATA = "sample_id\tvalue\ns1\t1\ns2\t2\ns3\t3\n"
@@ -373,3 +376,18 @@ def test_a_column_drop_is_remeasured_with_no_samples_asked_for(world, tmp_path):
     drop = {"id": "d", "place": "T1:A", "node_type": "drop_column", "params": {"column": "x"}}
     result = mu.reapply([drop], mu.trial_try_step(Spy(), RECIPE, id_columns=["sample_id"]), version="m2", metadata_sha256="h", now="t")
     assert Spy.asked == [] and result.nodes[0][mu.REMEASURED]["samples_removed"] is None
+
+
+def test_a_step_applied_again_keeps_the_names_it_removes_now_for_the_log_and_the_export_not_the_register(world, tmp_path):
+    """D-2064: the names are measured again with the counts; the audit log gets them, the register keeps the number only."""
+    first, _ = _reapply(world, tmp_path, [_step("country", ["NO"], "T1:AM")], version="m1")
+    (node,) = first.nodes
+    names = node[mu.REMEASURED]["samples_removed_ids"]
+    assert names and len(names) == node[mu.REMEASURED]["samples_removed"] and "s2" in names and "s1" not in names
+    (logged,) = mu.event_steps(first, names=True)
+    assert logged["removed_ids"] == names
+    assert "removed_ids" not in mu.event_steps(first)[0]
+    view = L.render_view([{"seq": 1, "time": "t", "event": L.EVENT_REAPPLIED, "metadata_version": "m1", "step_results": [logged], "hash": "h"}])
+    assert f"Ids: {len(names)} lost all their rows here: {', '.join(names)}" in view
+    [fact] = step_facts([{**node, "action": node["node_type"]}], [], EntityWords("sample", "samples"))
+    assert fact["removed_ids"] == names

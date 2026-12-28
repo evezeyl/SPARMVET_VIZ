@@ -47,7 +47,6 @@ def test_the_keys_of_the_export_are_recorded_per_table_and_per_place():
     keys = {"C": {"tier1_key": T1, "place_keys": {"c_t2": tier2_key(T1, STEPS, "python-polars")}}}
     p = prov(keys, [("p", {"from": "C"})])
     assert p["stage_keys"] == keys
-    assert p["decision_hashes"] == {"C": T1}          # kept for older readers of the bundle
     assert p["data_analysis_recipe_sha256"] == "m" * 64 and p["data_batch_hash"] == "d" * 64
 
 
@@ -66,7 +65,7 @@ def test_two_tables_keep_their_own_keys():
 
 def test_no_keys_given_still_builds_the_provenance():
     p = prov(None, [])
-    assert p["stage_keys"] == {} and p["decision_hashes"] == {}
+    assert p["stage_keys"] == {}
 
 
 def test_png_carries_the_table_key_of_the_plot():

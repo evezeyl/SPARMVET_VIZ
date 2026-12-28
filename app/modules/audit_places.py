@@ -29,7 +29,7 @@ from datetime import datetime
 import json
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from utils.t3_translator import UntranslatableNode, translate_t3_node
+from utils.t3_translator import UntranslatableNode, node_words, translate_t3_node
 from utils.place_names import place_name, place_namer
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
@@ -56,6 +56,15 @@ def reaches_places(graph: RecipeGraph, node: dict, places: set) -> bool:
     if not plot:
         return (node.get("place") or "") in places
     return graph.has_node(f"P:{plot}") and graph.plot_from(plot) in places
+
+
+def removal_can_reach(graph: RecipeGraph, removed: dict, node: dict) -> bool:
+    """Whether taking away the step `removed` can change what the step `node` measures at its place. A place the graph does not hold gives no answer, so the step counts as reached."""
+    held = graph.has_node(node.get("place") or "") and (graph.has_node(f"P:{removed['for_plot']}") if removed.get("for_plot") else graph.has_node(removed.get("place") or ""))
+    if not held:
+        return True
+    here = effective_place(graph, node)      # a step for one plot is measured where that plot reads in the audit copy, not at the shared place it started from
+    return reaches_places(graph, removed, {here, *graph.lineage_back(here)})
 
 
 def steps_changing_place(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:
@@ -159,10 +168,8 @@ def audit_comment(node: dict) -> str:
 
 def node_facts(node: dict) -> dict:
     """What an error about the audit step `node` carries (`AuditCopyError`): its id, its place, the reason given for it, the step in a few words and the plot it was sent for (PROVISIONAL words)."""
-    params = node.get("params") or {}
-    words = str(node.get("node_type") or "step") + (" " + ", ".join(f"{k}: {v}" for k, v in params.items()) if isinstance(params, dict) and params else "")
     return {"step_id": None if node.get("id") is None else str(node["id"]), "place": node.get("place") or None, "reason": node.get("reason") or None,
-            "step_words": words, "plots": [node["for_plot"]] if node.get("for_plot") else []}
+            "step_words": node_words(node), "plots": [node["for_plot"]] if node.get("for_plot") else []}
 
 
 def _audit_label(listed: List[dict]) -> str:
@@ -259,7 +266,9 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
          **({"user_verified": r["user_verified"], **({"verified_at": r["verified_at"]} if r.get("verified_at") else {}), **({"verified_by": r["verified_by"]} if "verified_by" in r else {})}
             if "user_verified" in r else {}),
          **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside",
-                       "what", "rows_removed", "samples_removed", "samples_removed_note", "date") if k in r}}
+                       "what", "rows_removed", "samples_removed", "samples_removed_note", "removed_ids", "date") if k in r},
+         # the names are written once, as `removed_ids` of the step
+         **({"remeasured": {k: v for k, v in r["remeasured"].items() if k != "samples_removed_ids"}} if "remeasured" in r else {})}
         for r in records
     ]
 

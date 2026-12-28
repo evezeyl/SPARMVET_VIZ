@@ -69,7 +69,7 @@ def data_contract(data_file: Union[str, Path]) -> Tuple[Dict[str, dict], List[st
             name = "String"
         fields[column] = {"type": name}
         if found[column]:
-            fields[column]["null_values"] = found[column]
+            fields[column]["null_values"] = ["", *found[column]]      # the list of a field takes the place of the list of the example: an empty cell is named again
             notes.append(f"{column}: the text(s) {found[column]} are declared as missing values of this field; "
                          "remove a text that is a real value here")
         if inferred[column].null_count() == inferred.height and inferred.height:
@@ -119,7 +119,7 @@ def example_recipe(*, example_id: str, label: str, fields: Dict[str, dict], taxo
         schema["description"] = data_description
     schema.update({
         "source": {"type": "local_tsv"},
-        "null_values": [],
+        "null_values": [""],
         "strip": True,
         "input_fields": {column: dict(definition) for column, definition in fields.items()},
         "tier1": {"steps": list(tier1 or [])},

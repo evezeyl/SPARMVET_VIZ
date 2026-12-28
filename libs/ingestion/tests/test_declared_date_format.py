@@ -56,5 +56,5 @@ def test_a_year_that_is_written_as_it_is_read_is_accepted(tmp_path, form, value,
 
 
 def test_a_missing_date_is_not_judged_by_its_year(tmp_path):
-    df = ingest(tmp_path, "id\td\ns1\t\ns2\t03/04/2024\n", {**ID, "d": {"type": "Date", "format": "%d/%m/%Y"}}, **EXPLICIT)
+    df = ingest(tmp_path, "id\td\ns1\t\ns2\t03/04/2024\n", {**ID, "d": {"type": "Date", "format": "%d/%m/%Y"}}, **{**EXPLICIT, "null_values": [""]})
     assert df["d"].null_count() == 1

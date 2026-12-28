@@ -139,7 +139,7 @@ def test_the_stored_table_has_the_key_of_the_named_t3_and_the_rows_that_are_retu
     assert path.exists() and tier2_path_for(world.anchors / "tiny@C.parquet", "c2").exists()
     meta = pl.read_parquet_metadata(str(path))
     assert meta[TIER3_KEY_META] == world.keys().place_key_of("c3")
-    assert meta[CACHE_VERSION_META] == ENGINE_CACHE_VERSION and meta["sparmvet_decision_hash"] == meta[TIER3_KEY_META]
+    assert meta[CACHE_VERSION_META] == ENGINE_CACHE_VERSION and meta["sparmvet_stored_key"] == meta[TIER3_KEY_META]
     assert pl.read_parquet(path).equals(returned)
     assert ".s2-" in meta[TIER3_KEY_META] and meta[TIER3_KEY_META].count(".s3-") == 1
 
@@ -195,7 +195,7 @@ def test_a_missing_or_wrong_or_unreadable_file_is_rebuilt_never_served(tmp_path,
     else:
         # D-1472: the steps of a named T2 were once the tier 3 of a plot, with the label s3; that table is not served for the key of label s2
         key = "not-this-key" if damage == "another key" else world.keys().place_key_of("c2").replace(".s2-", ".s3-")
-        pl.DataFrame({"sample_id": ["zzz"], "score": [9]}).write_parquet(path, metadata={TIER3_KEY_META: key, "sparmvet_decision_hash": key})
+        pl.DataFrame({"sample_id": ["zzz"], "score": [9]}).write_parquet(path, metadata={TIER3_KEY_META: key})
     rows: list = []
     assert stores_during(lambda: rows.append(world.t3())) == ["tiny@C__T3_c3.parquet"] and rows[0].equals(good)
     assert pl.read_parquet_metadata(str(path))[TIER3_KEY_META] == world.keys().place_key_of("c3")
@@ -207,7 +207,7 @@ def test_an_old_label_s3_table_at_the_place_of_a_named_t2_is_not_served(tmp_path
     t2_path = tier2_path_for(world.anchors / "tiny@C.parquet", "c2")
     key = world.keys().place_key_of("c2")
     old = key.replace(".s2-", ".s3-")
-    pl.DataFrame({"sample_id": ["zzz"], "score": [9]}).write_parquet(t2_path, metadata={"sparmvet_tier2_key": old, "sparmvet_decision_hash": old})
+    pl.DataFrame({"sample_id": ["zzz"], "score": [9]}).write_parquet(t2_path, metadata={"sparmvet_tier2_key": old})
     assert world.plot("p_plain").equals(good)
 
 

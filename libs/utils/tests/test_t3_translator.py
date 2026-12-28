@@ -160,7 +160,7 @@ class TestTranslateNodeRemovedType:
     def test_a_removed_step_type_is_not_translatable_and_nothing_special_is_known_about_it(self):
         """AUDIT-RAWYAML-REMOVE-1: the translator has no branch for the removed type; it is an unknown node type like any other."""
         removed = "developer_" + "raw_yaml"
-        with pytest.raises(UntranslatableNode, match="not translatable"):
+        with pytest.raises(UntranslatableNode, match="a kind of step this app does not know"):
             translate_t3_node(node(removed, {"yaml_fragment": "- action: cast\n  columns: [Year]\n  dtype: String\n"}))
 
 

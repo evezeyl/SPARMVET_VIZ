@@ -195,6 +195,8 @@ def decisions(records: Sequence[Mapping[str, Any]], name_of: Optional[Callable[[
 def _rows_of(record: Mapping[str, Any]) -> Tuple[Any, Any]:
     """The rows before and after at a record's place: measured again after the last metadata update (S7) when there are any, else as the user saw them when adding."""
     again = record.get("remeasured") or {}
+    if again.get("not_known"):
+        return None, None      # a removal changed what stands before the step and it could not be measured: not the older rows
     if again.get("rows_before") is not None:
         return again.get("rows_before"), again.get("rows_after")
     return record.get("rows_before"), record.get("rows_after")

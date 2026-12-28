@@ -19,7 +19,7 @@ Consumed by: `app/modules/data_import_check.py` (HOME's Data Import: `_check_one
 If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
-# provides: function:size_refusal, constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
+# provides: function:size_refusal, constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:TEST_LAB_WAY_OUT_LINES, constant:TEST_LAB_CONVERT_POINTER, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:name_refusal, function:reason, class:FileCheck, function:check_file
 # consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file, parquet_lines), app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file, D-1687), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/size_limits.py (file_refusal), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py, app/blueprint/screen_model.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
@@ -33,8 +33,9 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
 from ingestion.ingestor import ingest_file, parquet_lines
+from app.shared.build import tip_of
 from app.shared.failure_kind import APP, FILE, fault_owner
-from utils.errors import NotUtf8Error, SPARMVET_Error
+from utils.errors import NotUtf8Error, OldLineEndsError, SPARMVET_Error
 from utils.size_limits import file_refusal, lines_refusal
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
 
@@ -48,6 +49,9 @@ HEADERS_WAY_OUT = ("Correct the column headers of the file so that they are spel
 
 # PROVISIONAL wording (TL3, D-1190; Eve reads it in TL-W): where the deployment offers TEST_LAB, the way out of a file that is not UTF-8 says that TEST_LAB converts it.
 TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again."
+# PROVISIONAL wording (D-1882): named only because a test shows that "Prepare and check files" converts such a file (test_old_line_ends.py).
+TEST_LAB_WAY_OUT_LINES = "Test Lab, \"Prepare and check files\", writes a copy with usual line ends: use it, then upload the copy."
+
 # PROVISIONAL wording (Eve, 2026-12-13, D-1297): the way out of a file that is not UTF-8 points to the user guide, as the name messages do (app/modules/name_budget.py).
 UTF8_GUIDE_POINTER = (" The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" "
                       "(online: https://evezeyl.github.io/SPARMVET_VIZ/).")
@@ -122,7 +126,7 @@ def size_refusal(path: Path | str, shown_name: str) -> Optional[str]:
     return say(*refused) if refused else None
 
 
-def reason(exc: BaseException, test_lab_offered: bool = False) -> str:
+def reason(exc: BaseException, test_lab_offered: bool = False, session_copy: bool = False) -> str:
     """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
     For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
     A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
@@ -136,10 +140,12 @@ def reason(exc: BaseException, test_lab_offered: bool = False) -> str:
     if isinstance(exc, NotUtf8Error):
         way_out = TEST_LAB_WAY_OUT if test_lab_offered else exc.tip
         return str(exc) + SEPARATOR + way_out + UTF8_GUIDE_POINTER
+    if isinstance(exc, OldLineEndsError) and test_lab_offered:
+        return str(exc) + SEPARATOR + TEST_LAB_WAY_OUT_LINES
     evidence = getattr(getattr(exc, "pipeline_error", None), "evidence", None)
     if isinstance(evidence, dict) and "missing" in evidence:
         return str(exc) + SEPARATOR + HEADERS_WAY_OUT
-    tip = getattr(exc, "tip", "") if isinstance(exc, SPARMVET_Error) else ""
+    tip = tip_of(exc, session_copy) if isinstance(exc, SPARMVET_Error) else ""
     return str(exc) + (SEPARATOR + tip if tip else "")
 
 
@@ -168,6 +174,7 @@ class FileCheck:
     be the data of every table asked)."""
     kind: str
     error: str = ""
+    warnings: tuple = ()      # lines of an accepted file that are there more than once (D-0747), as sentences
 
     @property
     def ok(self) -> bool:
@@ -176,7 +183,7 @@ class FileCheck:
 
 def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_lab_offered: bool = False,
                before_read: Optional[Callable[[str], Optional[str]]] = None,
-               after_read: Optional[Callable[[Any], Optional[str]]] = None) -> FileCheck:
+               after_read: Optional[Callable[[Any], Optional[str]]] = None, session_copy: bool = False) -> FileCheck:
     """Whether the file at `path` (shown to the user as `shown_name`) can be the data of every table of `tables` (`{table id: its schema}`; the FIRST is the table
     the file is for, the others are the tables that read the same file). Nothing is written; the first reason found is returned, in this order:
 
@@ -187,6 +194,8 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     5. a repeated entity id when the first table is the metadata;
     6. `after_read(the table as read)`, a rule of the caller that needs the table read (HOME: the metadata update keeps the ids of the session); a text is a refusal;
     7. the same read, and the same metadata rule, for every other table of `tables`, named in the refusal.
+
+    An accepted file may carry `warnings`: lines that are there more than once, the same in every column of the file (D-0747). A refused file carries the refusal alone.
 
     The order is HOME's: a file that fails twice shows the same words as before the move. `test_lab_offered` only adds TEST_LAB to the way out: of a file that is not UTF-8, and of a csv or Excel file given for a tab-separated table."""
     if not tables:
@@ -207,10 +216,11 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
     early = before_read(kind) if before_read else None
     if early:
         return FileCheck(kind, early)
+    repeats: list = []      # D-0747: lines that are there more than once; the tables that share the file read the same bytes, so they are asked for the first table only
     try:
-        read = ingest_file(path, ds_id, schema, kind=kind, file_name=shown_name)
+        read = ingest_file(path, ds_id, schema, kind=kind, file_name=shown_name, repeats_to=repeats)
     except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
-        return FileCheck(kind, reason(exc, test_lab_offered))
+        return FileCheck(kind, reason(exc, test_lab_offered, session_copy))
     repeated = _repeated_metadata_ids(ds_id, schema, read, path)
     if repeated:
         return FileCheck(kind, repeated)
@@ -221,9 +231,9 @@ def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_
         try:
             other_read = ingest_file(path, other, other_schema, kind=kind, file_name=shown_name)
         except Exception as exc:  # noqa: BLE001
-            message, way_out = _split(reason(exc))
+            message, way_out = _split(reason(exc, session_copy=session_copy))
             return FileCheck(kind, say(f"This file is also the data file of the table '{other}', and '{other}' cannot read it: {message}", way_out))
         repeated = _repeated_metadata_ids(other, other_schema, other_read, path)
         if repeated:
             return FileCheck(kind, repeated)
-    return FileCheck(kind)
+    return FileCheck(kind, warnings=tuple(found.words(ds_id) for found in repeats))

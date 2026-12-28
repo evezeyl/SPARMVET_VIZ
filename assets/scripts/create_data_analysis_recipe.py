@@ -13,7 +13,7 @@ author then writes the steps, the joins and the plots.
 What the script decides, so that it can be checked:
   - the type of a column is the type Polars reads from the whole file (Int64, Float64, Boolean, String, ...);
     review it: a column of codes such as 007 is read as a number;
-  - no text is declared as "missing" (`null_values: []`) and no whitespace is stripped (`strip: false`):
+  - only an empty cell is declared as "missing" (`null_values: [""]`) and no whitespace is stripped (`strip: false`):
     the author states what means missing in each file;
   - a column named by --primary_key_data is marked `is_entity_id: true`; a table without such a column is written
     without a key, and the script says so.

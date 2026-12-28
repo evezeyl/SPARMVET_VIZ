@@ -194,6 +194,60 @@ def test_no_yaml_file_of_a_recipe_folder_is_empty_or_unreadable(folder):
     assert [m for m in messages if not m.startswith(excused)] == []
 
 
+# -- the empty text in `null_values`: what keeps the shipped results as they are -------------------------------------------
+# A shipped recipe names "" in every `null_values` list it writes, so that an empty cell of a shipped table stays "no value" (D-1855). An exception is one line
+# here: (file relative to the project, why an empty cell is an empty text there). There are none.
+WITHOUT_EMPTY_TEXT: dict[str, str] = {}
+
+
+class _AnyTag(yaml.SafeLoader):
+    """Reads one recipe file on its own: an `!include` is left out, the file it names is read in its turn."""
+
+
+_AnyTag.add_multi_constructor("!", lambda loader, suffix, node: None)
+
+
+def null_value_lists(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "null_values":
+                yield value
+            yield from null_value_lists(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from null_value_lists(value)
+
+
+def files_without_the_empty_text(files) -> list:
+    """The files that write a `null_values` list without "" (a value that is not a list is the recipe check's to refuse)."""
+    found = []
+    for path in files:
+        try:
+            raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_AnyTag)
+        except yaml.YAMLError:
+            continue      # an unreadable file of a recipe folder fails `test_no_yaml_file_of_a_recipe_folder_is_empty_or_unreadable`
+        if any(isinstance(words, list) and "" not in words for words in null_value_lists(raw)):
+            found.append(path)
+    return found
+
+
+def shipped_yaml_files() -> list:
+    return sorted({p for folder in FOLDERS for p in folder.rglob("*.yaml")} | set(GALLERY_RECIPES))
+
+
+def test_every_shipped_recipe_names_the_empty_text_in_every_null_values_list():
+    files = shipped_yaml_files()
+    assert sum(1 for p in files if "null_values" in p.read_text(encoding="utf-8")) > 40
+    assert [rel(p) for p in files_without_the_empty_text(files)] == sorted(WITHOUT_EMPTY_TEXT)
+
+
+def test_a_list_without_the_empty_text_is_reported_for_a_table_and_for_a_field(tmp_path):
+    for name, body in (("table", 'null_values: []\n'), ("field", 'null_values: [""]\ninput_fields: {a: {type: String, null_values: ["NA"]}}\n'),
+                       ("kept", 'null_values: ["NA", ""]\nsteps: !include other.yaml\n')):
+        (tmp_path / f"{name}.yaml").write_text(body)
+    assert [p.stem for p in files_without_the_empty_text(sorted(tmp_path.glob("*.yaml")))] == ["field", "table"]
+
+
 @pytest.mark.parametrize("case", CASE_PARAMS, ids=_case_id)
 def test_the_recipe_follows_the_spec(case):
     path, check = case

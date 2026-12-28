@@ -42,7 +42,7 @@ data_schemas:
   T:
     ui_label: Table T
     source: {{type: local_tsv}}
-    null_values: []
+    null_values: [""]
     strip: false
     completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
     input_fields:
@@ -53,7 +53,7 @@ data_schemas:
   M:
     ui_label: Table M
     source: {{type: local_tsv}}
-    null_values: []
+    null_values: [""]
     strip: false
     completion: {{marker: M_not_in_original_data, meaning: no result for this entity}}
     input_fields:

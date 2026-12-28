@@ -32,7 +32,7 @@ VALID = {
     "first_line_blank_is_skipped_by_polars": (b"\na\tb\n1\t2\n", [("1", "2")]),
     "one_trailing_line_end": (b"a\tb\n1\t2\n", [("1", "2")]),
     "no_trailing_line_end": (b"a\tb\n1\t2", [("1", "2")]),
-    "tabs_only_is_a_full_row_of_empty_values": (b"a\tb\n1\t2\n\t\n3\t4\n", [("1", "2"), (None, None), ("3", "4")]),
+    "tabs_only_is_a_full_row_of_empty_values": (b"a\tb\n1\t2\n\t\n3\t4\n", [("1", "2"), ("", ""), ("3", "4")]),
     "blank_lines_inside_a_quoted_field": (b'a\tb\n1\t"x\n\ny"\n3\t4\n', [("1", "x\n\ny"), ("3", "4")]),
 }
 
@@ -75,9 +75,11 @@ def test_a_header_with_nothing_after_it_stays_a_valid_empty_table(tmp_path):
     assert ingest_file(_write(tmp_path, b"a\tb\n"), "T", SCHEMA2).collect().rows() == []
 
 
-def test_a_table_with_one_column_keeps_its_blank_lines_as_missing_values(tmp_path):
-    """OPEN CHOICE (reported): with one column an empty line is the only way to write a missing value, so today's reading is unchanged."""
-    assert ingest_file(_write(tmp_path, b"a\n1\n\n3\n"), "T", SCHEMA1).collect().rows() == [("1",), (None,), ("3",)]
+def test_a_table_with_one_column_keeps_its_blank_lines_as_empty_cells(tmp_path):
+    """OPEN CHOICE (reported): with one column an empty line is the only way to write an empty cell, so it is read as one."""
+    content = _write(tmp_path, b"a\n1\n\n3\n")
+    assert ingest_file(content, "T", SCHEMA1).collect().rows() == [("1",), ("",), ("3",)]
+    assert ingest_file(content, "T", {**SCHEMA1, "null_values": [""]}).collect().rows() == [("1",), (None,), ("3",)]      # D-1855: no value only where the recipe says so
     with pytest.raises(IngestionError):                       # the end-of-file rule of before is unchanged too
         ingest_file(_write(tmp_path, b"a\n1\n\n\n"), "T", SCHEMA1)
 

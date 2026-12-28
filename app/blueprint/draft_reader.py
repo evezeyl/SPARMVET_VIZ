@@ -23,7 +23,7 @@ from typing import Iterator, Optional, Sequence, Union
 
 import polars as pl
 
-from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, id_report, ingredient_parts
+from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, empty_cells_of, id_report, ingredient_parts, repeated_lines_of
 from utils.data_folders import default_data_folders
 from utils.errors import IngestionError
 from utils.example_data import ExampleEntry, example_data_file_of, read_example_data
@@ -110,6 +110,12 @@ class DraftTableReader:
 
     def duplicate_ids_of(self, table_id: str, schema: dict, recipe_id: str) -> list:
         return duplicate_ids_of(table_id, schema, self.locate, self.memo)
+
+    def repeated_lines_of(self, table_id: str, schema: dict, recipe_id: str) -> Optional[str]:
+        return repeated_lines_of(table_id, schema, self.locate, self.memo)
+
+    def empty_cells_of(self, table_id: str, schema: dict, recipe_id: str) -> Optional[str]:
+        return empty_cells_of(table_id, schema, self.locate, self.memo)
 
     def id_report(self, recipe_id: str, recipe: dict):
         return id_report(recipe, self.locate, self.memo)

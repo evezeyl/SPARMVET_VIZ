@@ -179,7 +179,7 @@ def test_a_missing_value_text_is_declared_on_its_field_only_and_named_for_review
     data = tmp_path / "example_data.tsv"
     data.write_text("country\tvalue\tother\nNO\tNA\tx\nSE\t2.5\ty\n")
     fields, notes = data_contract(data)
-    assert fields["value"] == {"type": "Float64", "null_values": ["NA"]}
+    assert fields["value"] == {"type": "Float64", "null_values": ["", "NA"]}
     assert fields["country"] == {"type": "String"} and fields["other"] == {"type": "String"}
     assert [note for note in notes if note.startswith("value:")] and not [note for note in notes if note.startswith("country:")]
 

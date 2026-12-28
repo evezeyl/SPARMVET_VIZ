@@ -67,10 +67,20 @@ def remove_orphan_temporaries(folder, table_file_name: Optional[str] = None, max
     return removed
 
 
+# The footer key that `write_anchor` writes beside the caller's own: the content key the table was stored under. It is read back after the rename, to tell
+# whether the file in place is still the one just written. Every key of this app in a footer starts with `FOOTER_PREFIX`, which is how the sweeps know their own tables.
+FOOTER_PREFIX = "sparmvet_"
+STORED_KEY_META = "sparmvet_stored_key"
+
+
+def _written_by_the_app(footer) -> bool:
+    return any(str(name).startswith(FOOTER_PREFIX) for name in footer)
+
+
 def remove_tables_of_other_version(folder, version_meta_key: str, version: str) -> List[str]:
     """Delete every stored table of `folder` whose footer does not carry `version` under `version_meta_key`; returns the names removed.
 
-    A stored table is a Parquet file that carries a key written by `write_anchor` (the footer holds `sparmvet_decision_hash`).
+    A stored table is a Parquet file whose footer holds a key of this app (`write_anchor` writes them all with the prefix `sparmvet_`).
     A table written before the version mark existed carries none and is removed too: it was made with another cache version and
     its key can never match again, so it could only take space and, one day, be served by a bug (D-0240, remove what a change made
     invalid when the change is detected). Left alone: a Parquet file with no such key (not one of ours), a file that cannot be
@@ -88,7 +98,7 @@ def remove_tables_of_other_version(folder, version_meta_key: str, version: str) 
         except (OSError, pl.exceptions.PolarsError) as exc:
             print(f"[anchor] {full} cannot be read and was left in place: {exc}")
             continue
-        if "sparmvet_decision_hash" in footer and footer.get(version_meta_key) != version:
+        if _written_by_the_app(footer) and footer.get(version_meta_key) != version:
             try:
                 os.unlink(full)
                 removed.append(name)
@@ -104,7 +114,7 @@ def remove_tables_without_separator(folder, separator: str) -> List[str]:
 
     The stored tables carry the id of their recipe in their name, `<recipe id><separator><table>` (D-0771). A table of the older naming (`<table>.parquet`) belongs
     to no recipe and cannot be named by any: it is removed when it is found, as a table of another cache version is (the app builds it again when a recipe is opened).
-    Only a table that carries the key of `write_anchor` is ours: a Parquet file with no such key, a file that cannot be read, a hidden temporary file and anything
+    Only a table that carries a key of this app is ours: a Parquet file with no such key, a file that cannot be read, a hidden temporary file and anything
     that is not `*.parquet` are left alone.
     """
     removed: List[str] = []
@@ -119,7 +129,7 @@ def remove_tables_without_separator(folder, separator: str) -> List[str]:
         except (OSError, pl.exceptions.PolarsError) as exc:
             print(f"[anchor] {full} cannot be read and was left in place: {exc}")
             continue
-        if "sparmvet_decision_hash" in footer:
+        if _written_by_the_app(footer):
             try:
                 os.unlink(full)
                 removed.append(name)
@@ -159,11 +169,11 @@ def read_anchor_if_key(path, meta_key: str, key: str) -> Optional[pl.LazyFrame]:
     return scan if footer.get(meta_key) == key else None
 
 
-def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, metadata: Optional[Dict[str, str]] = None,
+def write_anchor(lf: pl.LazyFrame, path, key: Optional[str] = None, metadata: Optional[Dict[str, str]] = None,
                  join_checks: Optional[list] = None, still_valid: Optional[Callable[[], bool]] = None) -> pl.LazyFrame:
     """Write the table as Parquet and return a lazy scan of the written file.
 
-    With a `decision_hash` the file carries it (and any extra `metadata`, text to text) in its footer, written by
+    With a `key` the file carries it (`sparmvet_stored_key`, and any extra `metadata`, text to text) in its footer, written by
     Polars itself: a table converted to Arrow and written with pyarrow can hold categorical columns that Polars cannot
     read back (issue #10, 2026-11-06). The key and the table are one file, so they can never be seen apart.
 
@@ -172,7 +182,7 @@ def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, me
     file rewritten in place was killed by the operating system, signal SIGBUS). The temporary file is only created when the
     table is complete in memory, and leftovers of killed writers of this table are removed first (`remove_orphan_temporaries`).
 
-    `still_valid` (with a `decision_hash`): called once the file is complete, just before the rename. When it returns False
+    `still_valid` (with a `key`): called once the file is complete, just before the rename. When it returns False
     the inputs the key was made from changed while the table was built; the table is NOT stored (the key would not say
     what the file holds) and the caller gets the table in memory.
 
@@ -191,11 +201,11 @@ def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, me
     temporary = None
     try:
         try:
-            frame = lf.collect() if decision_hash else None
+            frame = lf.collect() if key else None
             handle, temporary = tempfile.mkstemp(prefix=temporary_prefix(os.path.basename(path)), suffix=".tmp", dir=folder)
             os.close(handle)
-            if decision_hash:
-                frame.write_parquet(temporary, metadata={"sparmvet_decision_hash": str(decision_hash),
+            if key:
+                frame.write_parquet(temporary, metadata={STORED_KEY_META: str(key),
                                                          **{str(k): str(v) for k, v in (metadata or {}).items()}})
             else:
                 lf.sink_parquet(temporary)
@@ -227,7 +237,7 @@ def write_anchor(lf: pl.LazyFrame, path, decision_hash: Optional[str] = None, me
         footer, scan = open_anchor(path)
     except (OSError, pl.exceptions.PolarsError):
         return frame.lazy()
-    return scan if footer.get("sparmvet_decision_hash") == str(decision_hash) else frame.lazy()
+    return scan if footer.get(STORED_KEY_META) == str(key) else frame.lazy()
 
 
 def read_anchor(path) -> pl.LazyFrame:

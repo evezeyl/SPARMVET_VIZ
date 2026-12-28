@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from app.modules.qmd_text import one_line
 from app.modules.session_register import by_words
 from app.modules.trial_guard import refuse_trial_steps
 from utils import timestamps
@@ -330,14 +331,17 @@ def _ids_text(removed: Optional[Mapping[str, Any]], seq: Any) -> str:
     ids = removed.get("ids")
     if ids is None:
         return f"      Ids:    none to write ({removed.get('why') or 'no entity id column at this place'})"
-    shown = ", ".join(str(i) for i in ids[:ID_DISPLAY])
-    more = f" and {len(ids) - ID_DISPLAY} more: see audit_log.jsonl, record {seq}" if len(ids) > ID_DISPLAY else ""
-    return f"      Ids ({removed.get('column')}): {len(ids)} lost all their rows here: {shown}{more}" if ids else f"      Ids ({removed.get('column')}): no id lost all its rows here"
+    return f"      Ids ({removed.get('column')}): {len(ids)} lost all their rows here: {_ids_shown(ids, seq)}" if ids else f"      Ids ({removed.get('column')}): no id lost all its rows here"
+
+
+def ids_shortened(ids: Sequence[Any], where: str) -> str:
+    """The first `ID_DISPLAY` ids, then "and N more: <where>" (`where` says which file holds the whole list). Each id on one line, so that no id can look like a line of its own."""
+    shown = ", ".join(one_line(i) for i in ids[:ID_DISPLAY])
+    return shown + (f" and {len(ids) - ID_DISPLAY} more: {where}" if len(ids) > ID_DISPLAY else "")
 
 
 def _ids_shown(ids: Sequence[Any], seq: Any) -> str:
-    shown = ", ".join(str(i) for i in ids[:ID_DISPLAY])
-    return shown + (f" and {len(ids) - ID_DISPLAY} more: see audit_log.jsonl, record {seq}" if len(ids) > ID_DISPLAY else "")
+    return ids_shortened(ids, f"see audit_log.jsonl, record {seq}")
 
 
 def _figure_lines(figures: Any, seq: Any, now: bool) -> List[str]:
@@ -475,12 +479,15 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
             lines += [f"{stamp}  METADATA CHANGED  {r.get('from') or 'none'} -> {r.get('to')}  sha256 {r.get('new_sha256')}",
                       f"      Why:    {r.get('why')}", f"      Tables built again: {', '.join(r.get('tables_rebuilt') or []) or 'none'}"]
         elif r["event"] == EVENT_REAPPLIED:
-            lines.append(f"{stamp}  STEPS APPLIED AGAIN  on metadata {r.get('metadata_version')}")
+            removed_first = ", ".join(f"{str(x.get('step_id'))[:8]} at {named.get(x.get('place')) or x.get('place')}" for x in r.get("after_removal") or [])
+            lines.append(f"{stamp}  STEPS MEASURED AGAIN  after the removal of {removed_first}" if removed_first else f"{stamp}  STEPS APPLIED AGAIN  on metadata {r.get('metadata_version')}")
             for x in r.get("step_results") or []:
-                state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)"}.get(x.get("state"), "applied")
-                rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
+                state = {"set aside": "SET ASIDE (not applied)", "back": "BACK (runs again)", "not known": "applied, COULD NOT BE MEASURED"}.get(x.get("state"), "applied")
+                rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else ("rows and ids not known" if x.get("state") == "not known" else "no rows")
                 before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
                 lines.append(f"      {str(x.get('id'))[:8]} at {named.get(x.get('place')) or x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
+                if x.get("removed_ids"):
+                    lines.append(f"        Ids: {len(x['removed_ids'])} lost all their rows here: {_ids_shown(x['removed_ids'], r['seq'])}")
             lines += _figure_lines(r.get("figures_now"), r["seq"], now=True)
         elif r["event"] == EVENT_IMPORTED:
             source = f" from the export {r.get('from_export')}" if r.get("from_export") else " from a session zip"

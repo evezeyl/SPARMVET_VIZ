@@ -35,6 +35,7 @@ def ingest(tmp_path, text, fields, **schema_keys):
 
 # the two keys a schema must state; a test that is not about them says "no words, no strip"
 EXPLICIT = {"null_values": [], "strip": False}
+EMPTY_IS_MISSING = {"null_values": [""], "strip": False}
 
 
 # -- declared Polars types go to the reader --------------------------------------------------
@@ -46,7 +47,7 @@ def test_an_integer_field_with_a_decimal_value_fails_and_names_the_value(tmp_pat
 
 def test_a_boolean_field_is_boolean_even_when_every_cell_is_empty(tmp_path):
     """The declared type, not what the reader infers from the cells, decides the type."""
-    df = ingest(tmp_path, "id\tok\ns1\t\ns2\t\n", {"id": {"type": "String"}, "ok": {"type": "Boolean"}}, **EXPLICIT)
+    df = ingest(tmp_path, "id\tok\ns1\t\ns2\t\n", {"id": {"type": "String"}, "ok": {"type": "Boolean"}}, **EMPTY_IS_MISSING)
     assert df["ok"].dtype == pl.Boolean and df["ok"].null_count() == 2
 
 
@@ -153,8 +154,8 @@ def test_a_schema_without_the_two_keys_fails_and_names_the_missing_key(tmp_path,
 
 
 def test_an_empty_cell_is_a_null_in_a_numeric_field(tmp_path):
-    """Polars reads an empty cell as null; this is Polars' own rule, not one of our words. Passes today and must keep passing."""
-    df = ingest(tmp_path, "id\tn\ns1\t\ns2\t5\n", {"id": {"type": "String"}, "n": {"type": "Int64"}}, **EXPLICIT)
+    """The recipe names the empty text (D-1855); without it the number column is refused (test_empty_cells.py)."""
+    df = ingest(tmp_path, "id\tn\ns1\t\ns2\t5\n", {"id": {"type": "String"}, "n": {"type": "Int64"}}, **EMPTY_IS_MISSING)
     assert df["n"].to_list() == [None, 5]
 
 
@@ -227,8 +228,8 @@ def test_an_enum_value_in_the_list_is_accepted_and_a_lower_case_one_is_not(tmp_p
 
 
 def test_an_empty_cell_in_an_enum_is_a_missing_value_and_the_row_is_kept(tmp_path):
-    """Not refused: Polars reads an empty cell as null, as before the migration. The row stays; the value is missing."""
-    df = ingest(tmp_path, "id\tphenotype\ns1\tS\ns2\t\ns3\tR\n", LEVELS, **EXPLICIT)
+    """Not refused when the recipe names the empty text (D-1855): the row stays; the value is missing."""
+    df = ingest(tmp_path, "id\tphenotype\ns1\tS\ns2\t\ns3\tR\n", LEVELS, **EMPTY_IS_MISSING)
     assert df.height == 3
     assert df["phenotype"].to_list() == ["S", None, "R"]
     assert df["phenotype"].dtype == pl.Enum(["S", "I", "R", "NI"])

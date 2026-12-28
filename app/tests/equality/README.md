@@ -40,7 +40,7 @@ which sentence of the recipe or the docs you followed.
 and missing keys, one-sided samples, values at, just below and just above each threshold, stray spaces and case, a
 sample removed by the filter, a sample with three antimicrobial categories, one with two categories and two `unknown[...]` values, one with a drug that is not
 in the reference table, a missing phenotype), `emptied` (the plasmid filter removes every row), `dirty_no_null_text` (the dirty data with the recipe's own `null_values: []`).
-The dirty recipe states `null_values: [""]` (otherwise an empty number cell cannot be read; see F2).
+The dirty recipe states `null_values: [""]` (otherwise an empty number cell cannot be read).
 A scenario `fractional_year` (a Year of 2023.5, refused by both sides) belonged to the Year cast of the dropped recipe 2; the demo recipe does not cast the Year in these tables, so it was removed.
 
 ## What is compared

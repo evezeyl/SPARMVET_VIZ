@@ -58,19 +58,19 @@ def test_same_input_gives_same_hash_in_a_new_process():
 def test_parquet_metadata_hash_reads_key_and_returns_none_when_missing(tmp_path):
     import pyarrow as pa
     import pyarrow.parquet as pq
-    table = pa.table({"x": [1]}).replace_schema_metadata({b"sparmvet_decision_hash": b"abc123", b"other": b"o"})
+    table = pa.table({"x": [1]}).replace_schema_metadata({b"sparmvet_tier1_key": b"abc123", b"other": b"o"})
     path = str(tmp_path / "t.parquet")
     pq.write_table(table, path)
-    assert get_parquet_metadata_hash(path) == "abc123"
+    assert get_parquet_metadata_hash(path, "sparmvet_tier1_key") == "abc123"
     assert get_parquet_metadata_hash(path, key="other") == "o"
     assert get_parquet_metadata_hash(path, key="absent") is None
 
 
 def test_parquet_metadata_hash_is_none_for_missing_or_damaged_file(tmp_path):
-    assert get_parquet_metadata_hash(str(tmp_path / "nope.parquet")) is None
+    assert get_parquet_metadata_hash(str(tmp_path / "nope.parquet"), "k") is None
     bad = tmp_path / "bad.parquet"
     bad.write_bytes(b"not a parquet file")
-    assert get_parquet_metadata_hash(str(bad)) is None
+    assert get_parquet_metadata_hash(str(bad), "k") is None
 
 
 def test_a_circular_structure_falls_back_to_its_text_and_does_not_raise():

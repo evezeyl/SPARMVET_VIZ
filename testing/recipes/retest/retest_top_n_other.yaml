@@ -16,7 +16,7 @@ data_schemas:
     ui_label: "Variants"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Variants_not_in_original_data

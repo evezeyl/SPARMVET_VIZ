@@ -39,7 +39,7 @@ Code: `app/shared/build.py:74-135` (`SourceFile`, `ReadMemo`, `read_plain`, `rea
 |---|---|---|
 | Strict import | A declared field is found by its exact `original_name` (the slug when there is none). A declared field that is not in the file refuses the file, naming it | D-0034 (DEC24) |
 | Declared type | `type` is a Polars dtype a text file can hold; the declared dtype is given to the reader, which fails strictly and names the value. `Categorical` and `String` are both usable | D-0035 (DEC27), D-0057 |
-| `strip`, `null_values` | Stated in the recipe, no default (DEC28). The missing-value words and the trim are the recipe's, never the app's | D-0035, D-0594 |
+| `strip`, `null_values` | Stated in the recipe, no default (DEC28). The missing-value words and the trim are the recipe's, never the app's. An empty cell is null only when the list names `""`; where it does not, the empty texts are named in a warning, which refuses nothing | D-0035, D-0594, D-1855 |
 | Full read | The whole file is read once as the check (`validate_read`): a row with more or fewer fields than the header (D-0965), a quote never closed, a byte that is not UTF-8 (D-1190) and a value that does not fit its type refuse the file with a plain line and the line number. The read errors of the engine are wrapped as a SPARMVET error with a tip, never a raw Polars error | ADR-034, D-0941, D-0965, D-1190 |
 | The file is refused, not the recipe | A missing or refused data file never removes a recipe from HOME's list (what HOME says: `spaces/HOME.md`) | D-0763, D-0764, ADR-107 |
 | A table with no rows | Valid (a file with only the column names). A table whose file is not given waits for it | D-0745, D-0764, D-0970 |
@@ -209,8 +209,6 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 | Opening of a recipe | `__T3_` and `__PS_` files of THIS recipe that no place of the plan owns (a named T3 removed, renamed or without steps) | `opening_build.py` (`orphan_tier3_files`, `sweep_orphan_tier3`) |
 | Build of a named place | The stored file of a place of that table that the recipe no longer has, or that lost its steps | `orchestrator.py`, `_remove_orphan_place_files`, `materialize_tier3` |
 | Engine change | Old results, saved sessions and ghost files before the new engine | D-0090 |
-
-Built differs. The footer key `sparmvet_decision_hash` is still written and read (`anchor.py:198`, read at 91, 122, 230). It is retired in design (D-0025, D-0345): it goes with the export of an audit, when what reads it is replaced and a test fails if anything still reads it (task DECISION-HASH-REMOVE-1).
 
 ## 7. Keys
 
@@ -481,7 +479,6 @@ Parked (not a question now): whether the pictures of plots are stored and whethe
 
 | Where | Text says | Code or other source says | Evidence |
 |---|---|---|---|
-| Footer key `decision_hash` | Retired (D-0025, D-0345) | Still written and read | `libs/transformer/src/transformer/anchor.py:198` (read at 91, 122, 230); task DECISION-HASH-REMOVE-1 |
 | Tier 2 stored "per join" | `rules_data_engine.md` section 1 | Per collection: a join or a table a plot reads directly | `orchestrator.py:709-715`; `opening_build.py:65-72` |
 | Log path with `<recipe id>` | `rules_data_analysis_recipe_structure.md` section 13 | Per session | `recipe_format_spec.md` section 21 O6; D-0894 |
 | Hash schema page: the T3 table is "not stored: provisional" | `docs/foundations/reproducibility_hash_schema.qmd` | A named T3 with steps is stored (an audit copy's is not) | D-0343, D-1473; `orchestrator.py`, `materialize_tier3` |

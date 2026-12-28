@@ -62,7 +62,7 @@ elements:
       ui_label: {kind: text, help: "The name of the table shown in the app"}
       why: {kind: text, help: "One line: why this table exists; the lineage shows it"}
       source: {kind: element, element: source, help: "How the data file of the table is read"}
-      null_values: {kind: text_list, help: "The words that mean a missing value in the file (empty: none)"}
+      null_values: {kind: text_list, help: "The words that mean a missing value in the file; (empty cell) is a cell with nothing in it"}
       strip: {kind: bool, help: "Remove the spaces around each text value before the missing-value words are applied"}
       input_fields: {kind: elements, element: field, help: "The columns imported from the file, by name, each with its type"}
       tier1: {kind: element, element: tier, help: "The steps of tier 1: the cleaning shared by everything built from this table"}
@@ -92,7 +92,7 @@ elements:
       time_zone: {kind: text, help: "The time zone of a Datetime, for example Europe/Oslo"}
       original_name: {kind: text, help: "The header of the column in the file, when it differs from the name used in the recipe"}
       is_entity_id: {kind: bool, help: "This column identifies the entity (for example the sample id)"}
-      null_values: {kind: text_list, help: "The words that mean a missing value in this column; they replace those of the table"}
+      null_values: {kind: text_list, help: "The words that mean a missing value in this column; they replace those of the table, (empty cell) included"}
       strip: {kind: bool, help: "Remove the spaces around each value of this column; it replaces the choice of the table"}
   join:
     required: [ui_label, from, tier1]

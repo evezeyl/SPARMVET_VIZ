@@ -22,7 +22,7 @@ data_schemas:
     description: "Pipeline Summary (Globally pipeline Summary)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Summary_not_in_original_data
@@ -35,7 +35,7 @@ data_schemas:
     description: "The same file as Summary, read as one row per sample with its quality columns (quality module, main taxon, genotype, phenotypes, plasmid, ST, genome length, N50, contigs), so the phenotype counts can be joined to the quality values."
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Summary_quality_not_in_original_data
@@ -49,7 +49,7 @@ data_schemas:
     description: "Summary Quality metrics Reads and Assembly (Quality Control)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Quality_metrics_not_in_original_data
@@ -62,7 +62,7 @@ data_schemas:
     description: "Reads Quality (Quality Control)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: FastP_not_in_original_data
@@ -75,7 +75,7 @@ data_schemas:
     description: "Assembly Quality (Quality Control)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Quast_not_in_original_data
@@ -88,7 +88,7 @@ data_schemas:
     description: "Reads Taxonomic classification (Quality Control)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: Bracken_not_in_original_data
@@ -101,7 +101,7 @@ data_schemas:
     description: "AMR gene detection (Gene detection). The best hit of each gene in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. ResFinder never writes NaN: a sample added without a result has no reported result; a line that names a gene without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie."
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: ResFinder_not_in_original_data
@@ -114,7 +114,7 @@ data_schemas:
     description: "Plasmid detection (Gene detection). The best hit of each plasmid type in each sample is the one with the highest identity; among equal identities the highest overlap; then the lowest accession (text order), then the first row of the file. A line with an empty or NaN identity or overlap does not count as a hit. PlasmidFinder never writes NaN: a sample added without a result has no reported result; a line that names a plasmid without identity or overlap is not expected, look at it. A hit without an accession is not expected; it loses a tie."
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: PlasmidFinder_not_in_original_data
@@ -127,7 +127,7 @@ data_schemas:
     description: "Multilocus Typing (Strain Classification)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: MLST_not_in_original_data
@@ -140,7 +140,7 @@ data_schemas:
     description: "VirulenceFinder (Gene detection)"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: VirulenceFinder_not_in_original_data
@@ -156,7 +156,7 @@ data_schemas:
     description: QA canary - year as a number and as a label without ".0". A table of its own on the metadata file (no join).
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: QA_year_types_not_in_original_data
@@ -169,7 +169,7 @@ data_schemas:
     description: "QA canary - T2 is an aggregate without sample_id, so a sample cannot be removed from it by its ID (issue #60). A table of its own on the metadata file (no join)."
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     completion:
       marker: QA_aggregated_no_key_not_in_original_data
@@ -187,7 +187,7 @@ additional_datasets_schemas:
     comment: "Virulence types of interest for STEC"
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields: !include '1_test_data_ST22_dummy/input_fields/APEC_STEC_virulence_genes_input_fields.yaml'
     tier1:
@@ -206,7 +206,7 @@ additional_datasets_schemas:
     comment: "Source of the categories of each row: config/references/amr_phenotypes/README.md. The rule of predicted multidrug resistance (at least 3 antimicrobial categories, adapted from Magiorakos 2012) is in the join ResFinder_with_metadata."
     source:
       type: local_tsv
-    null_values: []
+    null_values: [""]
     strip: true
     input_fields: !include '1_test_data_ST22_dummy/input_fields/AMR_phenotype_reference_input_fields.yaml'
     tier1: !include '1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml'
@@ -217,7 +217,7 @@ metadata_schema:
   description: "Metadata (Metadata)"
   source:
     type: local_tsv
-  null_values: []
+  null_values: [""]
   strip: true
   completion:
     marker: metadata_schema_not_in_original_data
