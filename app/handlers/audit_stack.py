@@ -475,8 +475,8 @@ def define_server(input, output, session, *,
                 removed = {**removed, "names_why": unread}
             line, names = card_removed(removed, entity)
             if not names:
-                return ui.div(line, class_="spv-audit-reason")
-            return ui.tags.details(ui.tags.summary(line), names, class_="spv-trial-removal-ids spv-audit-reason", title=_entity().full_on_hover())
+                return ui.div(line, class_="spv-audit-removed")
+            return ui.tags.details(ui.tags.summary(line), names, class_="spv-trial-removal-ids spv-audit-removed", title=_entity().full_on_hover())
 
         def _figure(figure):
             """The name of a figure as a button: a click shows that figure, the same request as "Show" on its line in "Path of the data"."""
@@ -607,7 +607,7 @@ def define_server(input, output, session, *,
             verified_line = ui.div(verified_text, class_="spv-audit-verified") if verified_text else ui.span()
             reason_line = ui.div(f"Reason: {reason}", class_="spv-audit-reason") if reason else ui.span()
             note_text = note_line(node)
-            note_div = ui.div(note_text, class_="spv-audit-reason") if note_text else ui.span()
+            note_div = ui.div(note_text, class_="spv-audit-note") if note_text else ui.span()
             # S7 (D-0715, D-0987): after a metadata update the card says whether the step was applied again (its rows now and before) or is SET ASIDE (red, not applied)
             update_lines = metadata_card_lines(node)
             set_aside = bool(node.get(SET_ASIDE))
