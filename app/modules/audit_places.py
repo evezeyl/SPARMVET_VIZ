@@ -63,7 +63,8 @@ def removal_can_reach(graph: RecipeGraph, removed: dict, node: dict) -> bool:
     held = graph.has_node(node.get("place") or "") and (graph.has_node(f"P:{removed['for_plot']}") if removed.get("for_plot") else graph.has_node(removed.get("place") or ""))
     if not held:
         return True
-    return reaches_places(graph, removed, {node["place"], *graph.lineage_back(node["place"])})
+    here = effective_place(graph, node)      # a step for one plot is measured where that plot reads in the audit copy, not at the shared place it started from
+    return reaches_places(graph, removed, {here, *graph.lineage_back(here)})
 
 
 def steps_changing_place(graph: RecipeGraph, nodes: Iterable[dict], node_id: str) -> List[dict]:

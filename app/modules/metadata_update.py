@@ -29,7 +29,7 @@ app/handlers/audit_stack.py (the card), app/handlers/data_import_handlers.py (th
 If deleted: a metadata update is not checked against the ids of the session and the steps are never re-measured or set aside.
 
 # @deps
-# provides: function:metadata_change_line, function:check_id_set, function:id_set_refusal, function:not_complete_words, function:reapply, function:needs_reapply, function:stamp, function:card_lines, function:result_lines, function:set_aside_nodes, class:IdSetCheck, class:StepOutcome, class:ReapplyResult, constant:SET_ASIDE, constant:REMEASURED, constant:MEASURED_ON
+# provides: function:metadata_change_line, function:check_id_set, function:effect_place, function:id_set_refusal, function:not_complete_words, function:reapply, function:needs_reapply, function:stamp, function:card_lines, function:result_lines, function:set_aside_nodes, class:IdSetCheck, class:StepOutcome, class:ReapplyResult, constant:SET_ASIDE, constant:REMEASURED, constant:MEASURED_ON
 # consumes: -
 # consumed_by: app/modules/data_import_check.py, app/modules/audit_places.py, app/handlers/metadata_update_handlers.py, app/handlers/audit_stack.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py, app/tests/test_metadata_update.py
 # doc: .claude/design/session_register.md (S7), .claude/knowledge/decision_ledger.md (D-0713 to D-0715, D-0763, D-0775, D-0828, D-0958, D-0985 to D-0987)
@@ -270,12 +270,14 @@ def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAns
                 applied.append(node)
             continue
         was_aside = bool(node.get(SET_ASIDE))
+        waited = node.get(PENDING)
         node = _as_before_pending(node)
         base = {k: v for k, v in node.items() if k != SET_ASIDE}
         answer = try_step(list(applied), base)
         previous = _previous_rows(node)
         if isinstance(answer, str) and removal:
-            kept.append({**base, REMEASURED: {AFTER_REMOVAL: True, NOT_KNOWN: answer, "metadata_version": version, "at": now}})
+            kept.append({**base, **({PENDING: waited} if waited else {}),      # it still waits, so that it is tried again
+                         REMEASURED: {AFTER_REMOVAL: True, NOT_KNOWN: answer, "metadata_version": version, "at": now}})
             applied.append(base)
             outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), NOT_KNOWN_STATE, None, previous, answer, condition_of(node)))
             continue
@@ -294,6 +296,14 @@ def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAns
         applied.append(base)
         outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), BACK_STATE if was_aside else APPLIED_STATE, rows, previous, "", condition_of(node), samples[0], samples[2]))
     return ReapplyResult(kept, outcomes, version, metadata_sha256 or "")
+
+
+def effect_place(node: dict, effects: Sequence) -> str:
+    """The place the engine of "Try" reports the effect of `node` at: its own place, or for a step for one plot (`for_plot`, always tried alone) the place that plot reads in the audit copy,
+    a place the audit may have made. Rows, entities and names are read there."""
+    if node.get("for_plot") and effects:
+        return str(effects[0].place)
+    return str(node.get("place"))
 
 
 def trial_try_step(trial, recipe_id: str, plans=None, id_columns: Sequence[str] = (), shown: Optional[Callable[[object], str]] = None) -> Callable[[List[dict], dict], TryAnswer]:
@@ -315,13 +325,14 @@ def trial_try_step(trial, recipe_id: str, plans=None, id_columns: Sequence[str] 
             return told(exc)
         if result.error:
             return told(result.error)
-        effect = next((e for e in result.effects if e.place == node.get("place")), None)
+        place = effect_place(node, result.effects)
+        effect = next((e for e in result.effects if e.place == place), None)
         if effect is None:
             return "the app could not measure this step at its place."
         removed = None
         if node.get("node_type") != "drop_column":
             try:
-                removed = trial.removed_ids(str(node["place"]), list(id_columns))
+                removed = trial.removed_ids(place, list(id_columns))
             except Exception as exc:  # noqa: BLE001 - the rows are measured; the samples cannot be counted and the row says why
                 removed = {"column": None, "ids": None, "distinct": None, "why": told(f"not computed: {exc}")}
         return int(effect.rows_before), int(effect.rows_after), removed
@@ -353,11 +364,12 @@ def card_lines(node: dict) -> List[str]:
     again = node.get(REMEASURED)
     if not again:
         return []
-    if node.get(PENDING):
+    if node.get(PENDING) and again.get(NOT_KNOWN) == PENDING_REASON:
         return [f"NOT KNOWN yet: {again[NOT_KNOWN]}", "The step is still applied; the rows and names it removes are not known."]
     if again.get(NOT_KNOWN):
         return [f"NOT KNOWN: a step was removed and the app could not measure this step again: {again[NOT_KNOWN]}",
-                "The step is still applied; the rows and names it removes are not known."]
+                "The step is still applied; the rows and names it removes are not known.",
+                *(["It is measured again when the session is opened again. You can also remove the step and add it again."] if node.get(PENDING) else [])]      # PROVISIONAL
     now = (int(again["rows_before"]), int(again["rows_after"]))
     before = (again.get("previous_rows_before"), again.get("previous_rows_after"))
     if again.get(AFTER_REMOVAL):

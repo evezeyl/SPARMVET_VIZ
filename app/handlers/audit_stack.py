@@ -810,12 +810,15 @@ def define_server(input, output, session, *,
     # ------------------------------------------------------------------
     _queued = [False]
     _tried: list = [None]      # the list of steps the last pass was made on: one pass per list, so that a pass that cannot write its result is not repeated by itself
+    _failed: list = []         # the waiting steps (the objects themselves) this page could not measure: a session opened again reads new ones, so they are tried again then
 
     @reactive.Effect
     def _queue_measurement():
         """A list with waiting steps (a removal just now, or a session opened again) is measured after the page has been drawn with them marked as not known."""
         steps = home_state.get().get("audit_pipeline") or []
-        if not open_recipe or "measure_pending" not in open_recipe or _queued[0] or _tried[0] is steps or not pending_keys(steps):
+        if not open_recipe or "measure_pending" not in open_recipe or _queued[0] or _tried[0] is steps:
+            return
+        if not pending_keys(n for n in steps if not any(n is f for f in _failed)):
             return
         _queued[0] = True
         session.on_flushed(_measure_waiting, once=True)
@@ -842,6 +845,7 @@ def define_server(input, output, session, *,
                 if isinstance(warning, SaveRefused):      # written somewhere else: the steps stay marked as not measured
                     refuses_changed()
                     return
+            _failed[:] = [n for n in result.nodes if pending_keys([n])]
             home_state.set(new_state)
             if bootloader is not None:
                 log_warning = record_steps_reapplied(bootloader.get_location("user_data"), new_state, str(raw.get("id") or ""), result)

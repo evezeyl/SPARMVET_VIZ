@@ -44,7 +44,7 @@ new trial with the same ids could read a click or text of an OLDER trial before 
 
 # @deps
 # provides: function:define_trial_server, output:trial_panel_ui, output:trial_entry_ui, output:trial_places_ui, effect:_try_step (the button Try of a condition, in the Filters panel), effect:_try_step_drop (the column drop's own Try, beside the table), effect:_discard, effect:_add, effect:_track_reason, effect:_watch_the_world
-# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
+# consumes: app/modules/restore_gate.py (RestoreGate: the question before a Restore, D-1706), app/modules/recipe_open.py (RECIPE_CANNOT_OPEN), app/modules/t3_audit_engine.py (rows_built_elsewhere), app/modules/audit_try.py, app/modules/audit_add.py, app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial`, TrialRefused), libs/utils/src/utils/timestamps.py (now_iso), app/modules/audit_places.py (nodes_signature), app/modules/metadata_update.py (stamp: S7, the metadata a step was measured on; effect_place), app/shared/notices.py, app/modules/log_wait.py (LogWait: a step waits for its line in the audit log, item 577), libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning), app/shared/catalogues.py (action_schemas: the label of a step in a refusal)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0671, D-0778, D-0780, D-0782)
 # @end_deps
@@ -60,7 +60,7 @@ from shiny import reactive, render, ui
 
 from app.shared import dialogs
 from app.shared.machine_text import bundle_text
-from app.modules.metadata_update import stamp as stamp_measured
+from app.modules.metadata_update import effect_place, stamp as stamp_measured
 from utils.entity_words import entity_words
 from utils.id_completion import METADATA_ID
 
@@ -177,9 +177,8 @@ def define_trial_server(input, output, session, *,
 
     def _effect_place(record, place: str) -> str:
         """The place the engine reports the effect of the node written at `place`: for a step for one plot it is the place the plot reads in the audit copy (a place the audit makes), else `place`."""
-        if any(n.get("for_plot") for n in record.nodes) and record.result.effects:
-            return record.result.effects[0].place
-        return place
+        node = next((n for n in record.nodes if n.get("for_plot")), {"place": place})
+        return effect_place(node, record.result.effects)
 
     def _world_now(drop_of: Optional[TrialRecord] = None):
         """What a trial depends on, now. Reads the reactive values it names, so that the watcher below runs again when any of them changes. For the trial of a DROP (`drop_of`: its record) the

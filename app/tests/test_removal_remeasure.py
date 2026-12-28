@@ -3,7 +3,7 @@
 The real engine of a trial on the recipe of `home_harness.ViewWorld` (T: s1, s2 in group A, s3, s4 in group B; J joins T and M). Invented ids only.
 
 Mutations seen failing: R1 the bin measures nothing; R2 every step is measured, also those before the removed one; R3 a failed measurement sets the step aside; R4 the card, the facts or the
-coverage sentence use the rows of the day the step was added when the measurement failed; R5 no log record; R6 the record holds no ids; R7 a set-aside step is measured again.
+coverage sentence use the rows of the day the step was added when the measurement failed; R5 no log record; R6 the record holds no ids; R7 a set-aside step is measured again. Also (steps "this plot only"): the reach asked at the shared place; the effect or the names read at the node's own place; a failed measurement not kept waiting, or retried in the same page; the engine's reason replaced by a general one.
 
 # @deps
 # consumes: app/handlers/audit_stack.py, app/handlers/metadata_update_handlers.py, app/modules/metadata_update.py, app/modules/audit_steps_table.py, app/tests/home_harness.py
@@ -31,6 +31,7 @@ from app.tests.home_harness import Home, ViewWorld
 from app.tests.live_session import live_session
 from app.tests.test_audit_bin_check import AUDIT, Clicks, press
 from app.tests.test_audit_steps_table import SAMPLE
+from utils.id_completion import METADATA_ID
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 
 SESSION = "s_20261214T090000_abcdef"
@@ -72,7 +73,13 @@ C = _node("cccc", "sample_id", "s3", place="T1:M", dtype="String", rows=(5, 4)) 
 
 class Rig:
     def __init__(self, world, monkeypatch, steps, names, subtab="subtab_p_table"):
-        self.home = home = Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab=subtab, home_state={"audit_pipeline": steps, "audit_saves_count": 0})
+        manager = mock.MagicMock()      # a session that nothing else wrote to
+        manager.folder_away.return_value = None
+        manager.deleted.return_value = manager.changed_elsewhere.return_value = False
+        manager.not_loaded.return_value = (0, 0)
+        manager.read_register.return_value = None
+        self.home = home = Home(world, monkeypatch, view="T3", mode="audit", flags=AUDIT, subtab=subtab, home_state={"audit_pipeline": steps, "audit_saves_count": 0},
+                                session_manager=manager)
         with reactive.isolate():
             home.effects["_sync_shape_key"]()
             home.home_state.set({**home.home_state.get(), "session_id": live_session(world.root / "user", SESSION)})
@@ -85,10 +92,6 @@ class Rig:
         self.before = self.log.read()
         self.clicks, self.saved = Clicks(), []
         monkeypatch.setattr(audit_stack, "save_audit_session", lambda state, manager, notif_log=None: self.saved.append(state) or None)
-        manager = mock.MagicMock()      # a session that nothing else wrote to
-        manager.folder_away.return_value = None
-        manager.deleted.return_value = manager.changed_elsewhere.return_value = False
-        manager.not_loaded.return_value = (0, 0)
         self.session, self.flushed = mock.MagicMock(), 0
         self.session.ns = Root
         audit_stack.define_server(self.clicks, home._output, self.session, active_cfg=lambda: home.cfg, active_collection_id=lambda: "T", home_mode=home.mode,
@@ -283,3 +286,106 @@ def test_a_set_aside_step_is_left_as_it_is_and_takes_no_part():
     result = mu.reapply([aside, later], lambda applied, node: seen.append([n["id"] for n in applied]) or (4, 3, None), version="m2", metadata_sha256="other", now="now", measure={("aaaa", "T1:T"), ("bbbb", "T1:T")})
     assert result.nodes[0] is aside and seen == [[]] and [o.node_id for o in result.outcomes] == ["bbbb"]
     assert result.nodes[1]["metadata_sha256"] == "h", "a removal does not say the step was measured on another metadata"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Steps "this plot only" (`for_plot`): the engine reports their effect at the place the audit made for the plot
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+class TwoReadersWorld(ViewWorld):
+    """`p_steps_t3` (a named place of tier 3) is read by two plots, so that a step for one of them gets a place of its own."""
+
+    def write_view_recipe(self, extra_source: str = ""):
+        super().write_view_recipe(extra_source)
+        path = self.data_analysis_recipes_dir / "tiny.yaml"
+        path.write_text(path.read_text() + "      p_steps_too:\n        ui_label: Also with steps\n        from: p_steps_t3\n        mapping: {x: group}\n"
+                                            "        layers: [{name: plotnine_geom_bar, params: {}}]\n")
+        clear_data_analysis_recipe_cache()
+
+
+def _for_plot(step_id, plot, column, value, place, **extra):
+    return _node(step_id, column, value, place=place, for_plot=plot, **extra)
+
+
+def _drop(step_id, plot, column, place):
+    return {"id": step_id, "node_type": "drop_column", "params": {"column": column}, "reason": "r", "place": place, "for_plot": plot, "created_at": "2026-12-14T09:00:00"}
+
+
+def test_the_second_step_of_one_plot_is_measured_when_its_first_is_removed_and_the_other_plots_step_is_not(tmp_path, monkeypatch):
+    first = _for_plot("aaaa", "p_join", "score", 2, "T2:j_t2", rows=(3, 2))          # removes s2
+    second = _for_plot("bbbb", "p_join", "group", "A", "T2:j_t2", dtype="String", rows=(2, 2))
+    other = _for_plot("cccc", "p_jitter", "score", 3, "T2:j_t2", rows=(3, 2))
+    tried = _count_tries(monkeypatch)
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [first, other, second], {"aaaa": ["s2"], "bbbb": [], "cccc": ["s3"]})
+    rig.bin(first)
+    assert tried == ["bbbb"], "the step of the same plot, not the other plot's"
+    again = rig.steps()["bbbb"][mu.REMEASURED]
+    assert (again["rows_before"], again["rows_after"], again["samples_removed_ids"]) == (3, 2, ["s2"]), again
+    assert rig.steps()["cccc"] == other
+
+
+@pytest.mark.parametrize("world_class, later, before_after, names", [
+    (ViewWorld, _for_plot("bbbb", "p_join", "score", 3, "T2:j_t2"), (3, 2), ["s3"]),
+    (ViewWorld, _for_plot("bbbb", "p_table", "score", 1, "T1:T"), (4, 3), ["s1"]),
+    (TwoReadersWorld, _for_plot("bbbb", "p_steps", "score", 3, "T3:p_steps_t3"), (2, 1), ["s3"]),
+    (ViewWorld, _drop("bbbb", "p_join", "site", "T2:j_t2"), (3, 3), None),
+], ids=["tier 2", "tier 1", "tier 3", "column drop"])
+def test_a_step_for_one_plot_is_measured_after_a_removal_at_the_place_made_for_the_plot(tmp_path, monkeypatch, world_class, later, before_after, names):
+    shared = _node("aaaa", "group", "A", dtype="String", rows=(4, 2))
+    rig = Rig(world_class(tmp_path), monkeypatch, [shared, later], {"aaaa": ["s1", "s2"], "bbbb": []})
+    rig.bin(shared)
+    again = rig.steps()["bbbb"][mu.REMEASURED]
+    assert mu.NOT_KNOWN not in again, again
+    assert (again["rows_before"], again["rows_after"], again.get("samples_removed_ids")) == (*before_after, names), again
+
+
+def _new_metadata(rig):
+    """What a metadata update in Data Import leaves in HOME's state, then the effect that applies the steps again."""
+    with reactive.isolate():
+        rig.home.home_state.set({**rig.home.home_state.get(), "data_files": {METADATA_ID: {"sha256": "new"}}})
+        rig.home.effects["_apply_steps_again_on_new_metadata"]()
+
+
+@pytest.mark.parametrize("world_class, step, before_after", [
+    (ViewWorld, _for_plot("bbbb", "p_join", "score", 3, "T2:j_t2"), (3, 2)),
+    (ViewWorld, _for_plot("bbbb", "p_table", "score", 1, "T1:T"), (4, 3)),
+    (TwoReadersWorld, _for_plot("bbbb", "p_steps", "score", 3, "T3:p_steps_t3"), (2, 1)),
+    (ViewWorld, _drop("bbbb", "p_join", "site", "T2:j_t2"), (3, 3)),
+], ids=["tier 2", "tier 1", "tier 3", "column drop"])
+def test_a_metadata_update_keeps_a_step_for_one_plot_applied_and_measures_it(tmp_path, monkeypatch, world_class, step, before_after):
+    rig = Rig(world_class(tmp_path), monkeypatch, [{**step, "metadata_sha256": "old"}], {"bbbb": []})
+    _new_metadata(rig)
+    node = rig.steps()["bbbb"]
+    assert mu.SET_ASIDE not in node, node[mu.SET_ASIDE]
+    assert (node[mu.REMEASURED]["rows_before"], node[mu.REMEASURED]["rows_after"]) == before_after and node["metadata_sha256"] == "new", node
+
+
+def test_a_step_for_one_plot_that_cannot_run_after_a_metadata_update_is_set_aside_with_the_true_reason(tmp_path, monkeypatch):
+    step = _for_plot("bbbb", "p_join", "no_such_column", 3, "T2:j_t2", metadata_sha256="old")
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [step], {"bbbb": []})
+    _new_metadata(rig)
+    reason = rig.steps()["bbbb"][mu.SET_ASIDE]["reason"]
+    assert "no_such_column" in reason and "could not measure" not in reason, reason
+
+
+def test_a_failed_measurement_is_tried_again_when_the_session_is_opened_again_and_not_before(tmp_path, monkeypatch):
+    real = PlaceTrial.try_step
+    tries = []
+
+    def broken(*args, **kwargs):
+        tries.append(1)
+        raise RuntimeError("disk gone")
+
+    monkeypatch.setattr(PlaceTrial, "try_step", broken)
+    rig = Rig(ViewWorld(tmp_path), monkeypatch, [A, B], {"aaaa": ["s1", "s2"], "bbbb": []})
+    rig.bin(A)
+    assert rig.after_the_page_is_drawn() == 0 and len(tries) == 1, "not tried over and over in the same page"
+    assert "It is measured again when the session is opened again" in rig.card()
+    saved = json.loads(json.dumps(rig.saved[-1]["audit_pipeline"]))      # what a Restore reads back
+    monkeypatch.setattr(PlaceTrial, "try_step", real)
+    with reactive.isolate():
+        rig.home.home_state.set({**rig.home.home_state.get(), "audit_pipeline": saved})
+    assert rig.after_the_page_is_drawn() == 1
+    again = rig.steps()["bbbb"]
+    assert (again[mu.REMEASURED]["rows_before"], again[mu.REMEASURED]["rows_after"]) == (4, 3) and mu.PENDING not in again, again
