@@ -137,7 +137,7 @@ def remove_through_the_bin(tmp_path, monkeypatch, nodes, remove_id):
         await _flush()
         with reactive.isolate():
             remaining = list(s.state.get()["audit_pipeline"])
-        saved = json.loads(sorted(s.manager.session_dir(KEY).glob("audits/*/audit_*.json"))[-1].read_text())["audit_pipeline"]
+        saved = json.loads(sorted(s.manager.folder_of(KEY).glob("audits/*/audit_*.json"))[-1].read_text())["audit_pipeline"]
         assert [n["id"] for n in saved] == [n["id"] for n in remaining], "the session file holds what the screen holds"
         return remaining
     return asyncio.run(scenario())

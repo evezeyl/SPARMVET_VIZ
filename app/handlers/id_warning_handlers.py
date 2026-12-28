@@ -124,7 +124,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         if not state.get("session_id"):
             click_problem.set((state["signature"], "No session is open for this recipe and data yet, so your click cannot be kept."))
             return
-        outcome = mark_read(state["folder"], state["session_id"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"], content=content_fingerprint(state["run"]))
+        outcome = mark_read(bootloader.get_location("user_data"), state["session_id"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"], content=content_fingerprint(state["run"]))
         if outcome.written:
             click_problem.set(None)
             read_version.set(read_version.get() + 1)

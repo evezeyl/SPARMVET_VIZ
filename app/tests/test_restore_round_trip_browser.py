@@ -16,7 +16,7 @@ import polars as pl
 import yaml
 from playwright.sync_api import Page, expect
 
-from app.tests.browser_view import add_condition_step, drop_columns, explain_click, open_export_panel, set_mode, show_place, wait_preview_rows, wait_shiny
+from app.tests.browser_view import add_condition_step, drop_columns, explain_click, open_export_panel, set_mode, show_place, wait_notice_said, wait_preview_rows, wait_shiny
 from app.tests.test_audit_add_browser import CARDS
 from app.tests.test_audit_save_restore_browser import RECIPE, _open, _saves, dev_app  # noqa: F401
 from app.tests.test_audit_try_browser import enter_audit, tables, world  # noqa: F401
@@ -111,8 +111,9 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The audit steps of the recipe", timeout=30_000)
     _choose_recipe(page, RECIPE)
     # nothing is loaded again: HOME lists the sessions of the recipe (D-1058), the user continues the one she left
-    page.locator("#session_list_continue_0").click()
-    page.wait_for_selector("#lineage_root .spv-lin-line[data-id='T1:ResFinder']", timeout=180_000)
+    with explain_click(page, "session_list_", "#data_analysis_recipe_id", dev_app.log):
+        page.locator("#session_list_continue_0").click()
+        page.wait_for_selector("#lineage_root .spv-lin-line[data-id='T1:ResFinder']", timeout=180_000)
     wait_shiny(page, 120_000)
     in_force_on_the_page()
     the_steps_are_back("another recipe and back")
@@ -120,8 +121,9 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
     # A new page, the session taken from HOME's list of sessions ("Continue"): the view has no data before the Restore
     _open_app(page, dev_app.url)
     _choose_recipe(page, RECIPE)
-    page.locator("#session_list_continue_0").click()
-    page.wait_for_selector(".nav-link:has-text('Quality Control'), #home_groups_nav .nav-link, .spv-lin-staged, #audit_nodes_tier3", state="attached", timeout=180_000)
+    with explain_click(page, "session_list_", "#data_analysis_recipe_id", dev_app.log):
+        page.locator("#session_list_continue_0").click()
+        page.wait_for_selector(".nav-link:has-text('Quality Control'), #home_groups_nav .nav-link, .spv-lin-staged, #audit_nodes_tier3", state="attached", timeout=180_000)
     wait_shiny(page, 120_000)
     set_mode(page, "audit")          # the session comes back in the mode it was saved in
     wait_shiny(page, 120_000)
@@ -139,9 +141,10 @@ def test_a_filter_and_a_dropped_column_come_back_after_restore_and_the_export_ho
         page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         wait_shiny(page)
     expect(restore).to_have_count(1, timeout=30_000)
-    _restore_card(page, saved)
-    wait_shiny(page, 90_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Session restored", timeout=120_000)
+    with explain_click(page, "session_restore_", "#data_analysis_recipe_id", dev_app.log):
+        _restore_card(page, saved)
+        wait_shiny(page, 90_000)
+        wait_notice_said(page, "Session restored", timeout=120_000)      # from the record: the notice lasts 6 s, the page can stay busy longer
     in_force_on_the_page()
     the_steps_are_back("Restore on the session card")
 

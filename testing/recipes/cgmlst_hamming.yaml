@@ -13,7 +13,7 @@ info:
     is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
     own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
     each table).
-  version: '0.8'
+  version: '0.9'
 
 data_schemas:
   hamming:
@@ -175,19 +175,23 @@ joins:
         steps:
           - action: polars_group_by
             ui_label: "Count pairs by distance and missing alleles"
-            description: "Pairs are counted for each distance and number of missing alleles of the pair: red for a distance of 7 or less, blue for more, grey when there is no distance."
+            description: "Pairs are counted for each distance and number of missing alleles of the pair, and grouped by distance: 7 or less, more than 7, or not known."
             by: [missing_alleles_pair, hamming]
             maintain_order: true
             named_aggs:
               n_pairs: pl.len()
-          # Red for a hamming distance of 7 or less, blue for the others (the limit 7 is the recipe maker's choice), grey for
-          # a pair with no distance: it is not known, so it is neither.
+          # The limit 7 is the recipe maker's choice. A pair with no distance is not known: it is neither.
           - action: polars_with_columns
             named_exprs:
-              point_colour: >-
-                pl.when(pl.col('hamming').is_null()).then(pl.lit('#6c757d'))
-                .when(pl.col('hamming') <= 7).then(pl.lit('#d62828'))
-                .otherwise(pl.lit('#345beb'))
+              distance_group: >-
+                pl.when(pl.col('hamming').is_null()).then(pl.lit('not known'))
+                .when(pl.col('hamming') <= 7).then(pl.lit('7 or less'))
+                .otherwise(pl.lit('more than 7'))
+          # The points are drawn in the order of the rows: the largest distance first, so that the close pairs lie on top.
+          - action: polars_sort
+            by: [hamming]
+            descending: true
+            maintain_order: true
       isolates_per_missing_category:
         ui_label: "Isolates per category of missing alleles"
         from: isolates
@@ -207,35 +211,23 @@ joins:
             maintain_order: true
             named_aggs:
               n_isolates: pl.len()
-          # The colour of each bar, written as a column so that the plot reads it as it is (scale_fill_identity).
-          # Green, light green, orange, red: the limits are the recipe maker's choice, like the categories. A colour is tied to a
-          # category here because it has a meaning (green good, red poor, grey not known): the classes are made by this recipe.
-          - action: polars_with_columns
-            named_exprs:
-              bar_colour: >-
-                pl.when(pl.col('category') == '0-10').then(pl.lit('#2e9e5b'))
-                .when(pl.col('category') == '11-20').then(pl.lit('#a8d672'))
-                .when(pl.col('category') == '21-30').then(pl.lit('#f28e2b'))
-                .when(pl.col('category') == 'missing').then(pl.lit('#6c757d'))
-                .otherwise(pl.lit('#d62828'))
       percent_typed:
         ui_label: "Percent of the scheme typed, one row per isolate"
         from: isolates
         steps:
           - action: polars_with_columns
             ui_label: "Share of the scheme that was typed"
-            description: "Typed alleles divided by the scheme size, in percent: green from 95, orange from 90 to under 95, red under 90, grey when it cannot be calculated."
+            description: "Typed alleles divided by the scheme size, in percent, and grouped: 95 or more, 90 to under 95, under 90, or not known."
             named_exprs:
               pct_typed: pl.col('typed_alleles_isolate') / pl.col('scheme_size') * 100
-          # Green from 95 % typed, orange from 90 % up to 95 %, red below 90 % (the limits are the recipe maker's choice),
-          # grey for an isolate with no percentage.
+          # The limits 95 and 90 are the recipe maker's choice. An isolate with no percentage is not known.
           - action: polars_with_columns
             named_exprs:
-              bar_colour: >-
-                pl.when(pl.col('pct_typed').is_null() | pl.col('pct_typed').is_nan()).then(pl.lit('#6c757d'))
-                .when(pl.col('pct_typed') >= 95).then(pl.lit('#2e9e5b'))
-                .when(pl.col('pct_typed') >= 90).then(pl.lit('#f28e2b'))
-                .otherwise(pl.lit('#d62828'))
+              typed_group: >-
+                pl.when(pl.col('pct_typed').is_null() | pl.col('pct_typed').is_nan()).then(pl.lit('not known'))
+                .when(pl.col('pct_typed') >= 95).then(pl.lit('95 % or more'))
+                .when(pl.col('pct_typed') >= 90).then(pl.lit('90 to under 95 %'))
+                .otherwise(pl.lit('under 90 %'))
 
 plot_defaults:
   theme: modif_theme_bw
@@ -250,7 +242,7 @@ analysis_groups:
         description: >
           Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or
           more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown
-          as an empty place. An isolate with no count is in the category "missing" (grey, last): its number of
+          as an empty place. An isolate with no count is in the category "missing" (last): its number of
           missing alleles is not known, which is not the same as none.
         figure_caption: "Counts the isolates that are in at least one pair of the table."
         figure_remarks:
@@ -260,12 +252,17 @@ analysis_groups:
           x: category
           y: n_isolates
           label: n_isolates
-          fill: bar_colour
+          fill: category
         layers:
           - name: plotnine_geom_col
             params: {}
-          - name: plotnine_scale_fill_identity
-            params: {}
+          # A colour is tied to a class here because it has a meaning (green good, red poor, grey not known): the classes are
+          # made by this recipe.
+          - name: plotnine_scale_fill_manual
+            params:
+              name: Missing alleles
+              values: {'0-10': '#2e9e5b', '11-20': '#a8d672', '21-30': '#f28e2b', '31+': '#d62828', 'missing': '#6c757d'}
+              breaks: ['0-10', '11-20', '21-30', '31+', 'missing']
           - name: plotnine_geom_text
             params:
               va: bottom
@@ -284,23 +281,27 @@ analysis_groups:
           Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all
           isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are
           comparable between schemes of different size, counts are not. One isolate far from the others
-          stretches the axis. An isolate with no percentage is not drawn; in the table it is grey (not known), never
-          the colour of a poor result.
+          stretches the axis. An isolate with no percentage is not drawn; in the table its group is "not known", never
+          that of a poor result.
         figure_caption: "Counts the isolates that are in at least one pair of the table."
         figure_remarks:
         - "Read the axis range before reading a difference."
         from: percent_typed
         mapping:
           x: pct_typed
-          fill: bar_colour
+          fill: typed_group
         layers:
-          # Bins of 1 %, starting at 0, so that 90 and 95 are bin edges and no bar has two colours.
+          # Bins of 1 %. A bar holds its lower border (the bar 95 to 96 holds 95), so that no bar has two colours. The edges lie
+          # a billionth below the whole numbers for this; `closed: left` is not used, because it loses the highest value.
           - name: plotnine_geom_histogram
             params:
               binwidth: 1
-              boundary: 0
-          - name: plotnine_scale_fill_identity
-            params: {}
+              boundary: -1.0e-9
+          - name: plotnine_scale_fill_manual
+            params:
+              name: Typed
+              values: {'95 % or more': '#2e9e5b', '90 to under 95 %': '#f28e2b', 'under 90 %': '#d62828', 'not known': '#6c757d'}
+              breaks: ['95 % or more', '90 to under 95 %', 'under 90 %', 'not known']
           # The count axis is written in whole numbers, for any number of isolates. It starts at 0 (no gap below the bars), so that no
           # negative number is written under them.
           - name: modif_scale_y_continuous
@@ -312,7 +313,6 @@ analysis_groups:
               title: "% of alleles typed per isolate (relative to scheme size)"
               x: "% of the scheme typed"
               y: Number of isolates
-              caption: "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %."
   pair_distances:
     ui_label: Hamming distances
     description: Distance between pairs of isolates against the loci missing in the pair.
@@ -325,7 +325,7 @@ analysis_groups:
           Pairs share isolates, so they are not independent: no p-value, correlation or line should be read
           from this plot. A pair that includes an isolate that lost many alleles shows a lower distance
           partly because fewer loci are compared. The number of isolates and pairs is in the data preview. A pair
-          with no distance is not drawn; in the table it is grey (not known), never red or blue.
+          with no distance is not drawn; in the table its group is "not known".
         figure_remarks:
         - "Distance counts loci called in both isolates."
         - "Pairs are not independent; no test is made."
@@ -334,17 +334,19 @@ analysis_groups:
           x: missing_alleles_pair
           y: hamming
           size: n_pairs
-          color: point_colour
+          color: distance_group
         layers:
           - name: plotnine_geom_point
             params:
               alpha: 0.3
-          - name: plotnine_scale_color_identity
-            params: {}
+          - name: plotnine_scale_color_manual
+            params:
+              name: Hamming distance
+              values: {'7 or less': '#d62828', 'more than 7': '#345beb', 'not known': '#6c757d'}
+              breaks: ['7 or less', 'more than 7', 'not known']
           - name: plotnine_labs
             params:
               title: Hamming distances
               x: Missing alleles in the pair
               y: Hamming distance
               size: Number of pairs
-              caption: "Red: hamming distance of 7 or less."

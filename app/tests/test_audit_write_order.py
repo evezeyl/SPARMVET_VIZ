@@ -28,6 +28,8 @@ from app.tests import test_reshuffle_audit_only as R
 from app.tests import test_session_panel_dependencies as P
 from app.tests import test_trial_add_dependencies as T
 from app.tests.test_trial_panel_dependencies import _flush, _peek
+from app.modules.app_root import app_folder
+from app.tests.live_session import live_session
 
 SESSION = "s_20261201T090000_abcdef"
 REFUSED = SaveRefused("This session was changed somewhere else.")
@@ -64,6 +66,7 @@ def test_a_pin_taken_away_and_set_again_is_in_force():
 
 def _trial(monkeypatch, tmp_path, *, stale, **kwargs):
     """A trial on the harness of `test_trial_add_dependencies`; the figures of a line say how many steps they were computed on."""
+    live_session(tmp_path, SESSION)
     w = T._setup(monkeypatch, user_data=tmp_path, refuses_changed=lambda: stale[0],
                  figure_field=lambda applied, tried, facts=None: {"not_computed": f"computed on {len(applied)} steps"}, extra_inputs=("session_load_newest",), **kwargs)
     with reactive.isolate():
@@ -113,22 +116,27 @@ def test_a_save_that_failed_for_the_folder_keeps_the_step_and_its_line(monkeypat
 
 # ── The bin ──
 
-def _bin(tmp_path, monkeypatch, *, stale=False, answer=None):
+def _bin(tmp_path, monkeypatch, *, stale=False, answer=None, away=False, shown=None):
+    live_session(tmp_path / "user", SESSION)
     world = B.ViewWorld(tmp_path / "w")
     home = B.Home(world, monkeypatch, view="T3", mode="audit", flags=B.AUDIT, subtab="subtab_p_table", home_state={"audit_pipeline": [B.OTHER], "audit_saves_count": 0, "session_id": SESSION})
     with reactive.isolate():
         home.effects["_sync_shape_key"]()
     saved = []
     monkeypatch.setattr(audit_stack, "save_audit_session", lambda state, manager, notif_log=None: saved.append(state) or answer)
-    monkeypatch.setattr("app.modules.changed_elsewhere.ui.modal_show", lambda m: None)
+    monkeypatch.setattr("app.modules.changed_elsewhere.ui.modal_show", (lambda m: shown.append(str(m))) if shown is not None else (lambda m: None))
     manager = mock.MagicMock()
     manager.changed_elsewhere.return_value = stale
     manager.not_loaded.return_value = (0, 0)
+    manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     bootloader = mock.MagicMock()
     bootloader.get_location.return_value = tmp_path / "user"
     clicks = B.Clicks()
     audit_stack.define_server(clicks, home._output, mock.MagicMock(), active_cfg=lambda: home.cfg, active_collection_id=lambda: "T", home_mode=home.mode, home_state=home.home_state,
                               session_manager=manager, notification_log=reactive.Value([]), bootloader=bootloader, open_recipe=home.open_recipe)
+    if away:
+        app_folder(tmp_path / "user", "sessions").rename(tmp_path / "taken_away")
     B.press(home, clicks, B.OTHER)
     return home, saved
 
@@ -145,19 +153,34 @@ def test_a_removal_whose_save_is_refused_keeps_the_step_and_takes_the_line_back(
     assert [r["event"] for r in records] == [L.EVENT_OPENED, L.EVENT_REMOVED, L.EVENT_REMOVED] and records[-1]["not_done"] == L.NOT_REMOVED
 
 
+def _asks_to_try_again(shown) -> bool:
+    return len(shown) == 1 and "folder of the sessions cannot be reached" in shown[0] and "Try again" in shown[0]
+
+
+def test_a_removal_with_the_sessions_folder_away_waits_with_try_again(tmp_path, monkeypatch):
+    shown = []
+    home, saved = _bin(tmp_path, monkeypatch, away=True, shown=shown)
+    assert B.ids_in(home) == ["f1"] and saved == [] and not list((tmp_path / "user").rglob("*.jsonl"))
+    assert _asks_to_try_again(shown), shown
+
+
 # ── The seed of a plot ──
 
-def _pin(tmp_path, monkeypatch, *, stale=False, answer=None):
-    monkeypatch.setattr("shiny.ui.modal_show", lambda m: None)
+def _pin(tmp_path, monkeypatch, *, stale=False, answer=None, away=False, shown=None):
+    monkeypatch.setattr("shiny.ui.modal_show", (lambda m: shown.append(str(m))) if shown is not None else (lambda m: None))
     saved = []
     monkeypatch.setattr(home_theater, "save_audit_session", lambda state, manager, **k: saved.append(state) or answer)
     manager = mock.MagicMock()
     manager.changed_elsewhere.return_value = stale
     manager.not_loaded.return_value = (0, 0)
+    manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     lines = []
     monkeypatch.setattr(home_theater, "record_added", lambda *a, **k: lines.append("added") or mock.Mock(written=True, message=None))
     monkeypatch.setattr(home_theater, "record_not_done", lambda *a, **k: lines.append(k["not_done"]) or mock.Mock(written=True, message=None))
     h = R.home(tmp_path, monkeypatch, "audit", pinned=False, plot="p_table", input_=R.clicks("plot_reshuffle_click_p_table", session=SESSION), session_id=SESSION, session_manager=manager)
+    if away:
+        app_folder(tmp_path / "user", "sessions").rename(tmp_path / "taken_away")
     with reactive.isolate():
         h.effects["_handle_reshuffle"]()
         overrides = h.home_state.get().get("plot_overrides", {})
@@ -175,9 +198,17 @@ def test_a_pin_whose_save_is_refused_is_not_shown_and_its_line_is_taken_back(tmp
     assert not pinned and lines == ["added", L.NOT_ADDED]
 
 
+def test_a_pin_with_the_sessions_folder_away_waits_with_try_again(tmp_path, monkeypatch):
+    shown = []
+    pinned, lines, saved = _pin(tmp_path, monkeypatch, away=True, shown=shown)
+    assert not pinned and lines == [] and saved == []
+    assert _asks_to_try_again(shown), shown
+
+
 # ── A damaged log: the button its notice names ──
 
 def _write(folder, session_id):
+    live_session(folder, session_id)
     return record_added(folder, {"session_id": session_id}, "r", [{"id": "d1", "node_type": "filter_row", "place": "T1:T", "params": {}, "reason": "why"}],
                         what_words=lambda n: "x", place_words="Table", initials="")
 

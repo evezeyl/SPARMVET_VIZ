@@ -16,6 +16,10 @@ from pathlib import Path
 from playwright.sync_api import Error as PageError
 from playwright.sync_api import Page, expect
 
+# Shiny's progress line (the default "notification" style): the box that is on the page while a `ui.Progress` is open, and its line of text.
+PROGRESS = ".shiny-progress-notification"
+PROGRESS_LINES = f"{PROGRESS} .progress-message"
+
 
 def wait_shiny(page: Page, timeout: int = 10_000) -> None:
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
@@ -402,6 +406,12 @@ def notices_said(page: Page, word: str) -> list:
     said = page.evaluate("() => window.__seenNotices || null")
     assert said is not None, "no record of the notices on this page"
     return [t for t in said if word in t]
+
+
+def wait_notice_said(page: Page, word: str, timeout: int = 30_000) -> None:
+    """Wait until a notice holding `word` has been said since `clear_notices`, whether or not it is still on the screen: a notice lasts some seconds, and a page that stays busy
+    longer than that has taken it away again before a locator looks for it."""
+    page.wait_for_function("(word) => window.__seenNotices.some(t => t.includes(word))", arg=word, timeout=timeout)
 
 
 # What a click led to, recorded in the page: the frames the page sends, whether the button was bound at the click, the value of one control over time. Nothing is read unless the test fails.

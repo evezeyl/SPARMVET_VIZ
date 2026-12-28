@@ -3,7 +3,7 @@
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_tabs_below_map_browser.py -q
 
 # @deps
-# consumes: app/tests/blueprint_screen_app.py, app/blueprint/into_view.py, app/blueprint/screen.py, app/tests/test_blueprint_used_lists_browser.py (the draft with a raised limit)
+# consumes: app/tests/blueprint_screen_app.py, app/blueprint/into_view.py, app/blueprint/screen.py, app/shared/recipe_text_view.py (TEXT_CLASS), app/tests/test_blueprint_used_lists_browser.py (the draft with a raised limit)
 # doc: .claude/design/spaces/BLUEPRINT.md (8.5)
 # @end_deps
 """
@@ -12,6 +12,7 @@ from pathlib import Path
 from playwright.sync_api import Page, expect
 from shiny.pytest import create_app_fixture
 
+from app.shared.recipe_text_view import TEXT_CLASS
 from app.tests.test_blueprint_used_lists_browser import BLUEPRINT_FOLDER, _wait, used_page  # noqa: F401 - fixtures and the folder conftest sets
 
 screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
@@ -60,4 +61,4 @@ def test_the_recipe_button_brings_its_tab_into_view(used_page: Page):
         page.click("#bp-show_recipe")
         _wait(page)
         expect(page.locator("#bp-centre_tab")).to_be_in_viewport(timeout=10000)
-        expect(page.locator("#bp-text_body :is(pre, textarea)").first).to_be_in_viewport(timeout=10000)
+        expect(page.locator(f"#bp-text_body :is(.{TEXT_CLASS}, textarea)").first).to_be_in_viewport(timeout=10000)

@@ -85,7 +85,8 @@ def test_the_yes_of_the_question_refuses_a_kind_that_is_off(world, monkeypatch):
 
 
 def test_with_both_flags_on_a_file_is_kept_as_before(world, monkeypatch):
-    panel = Panel(world, monkeypatch, "s", flags=(META, DATA))
+    sid = world.open_session()["session_id"]      # a file is kept for a session that has its record; one without it was deleted and takes nothing
+    panel = Panel(world, monkeypatch, sid, flags=(META, DATA))
     panel.choose(world.upload("meta.tsv", M_NEW, "metadata_schema"))
     panel.apply()
     assert len(world.stored()) == 1 and any("1 file(s) imported and kept by the app" in t for t in panel.texts), panel.texts

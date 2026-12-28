@@ -24,6 +24,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_trial_add_dependen
 import pytest
 from shiny import reactive, ui
 
+from app.tests.live_session import live_session
 from app.modules.audit_places import nodes_signature
 from app.modules.audit_trial import TrialRefused
 from app.modules.steps_effect import PlaceEffect, TrialResult
@@ -439,6 +440,7 @@ def trial_handlers_end(w):
 def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and_the_mark(monkeypatch, tmp_path):
     from app.modules import audit_log as L
     from app.modules.app_root import app_folder
+    live_session(tmp_path, "s_20261201T090000_abcdef")
     w = _setup(monkeypatch, user_data=tmp_path)
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": "s_20261201T090000_abcdef", "data_analysis_recipe_sha256": "rs", "data_batch_hash": "db"})
@@ -464,6 +466,8 @@ def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and
 def test_a_reason_that_is_a_kept_wording_is_refused_at_confirm_and_add_and_no_step_is_made(monkeypatch, tmp_path, typed, logged):
     from app.modules import audit_log as L
     from app.modules.app_root import app_folder
+    if logged:
+        live_session(tmp_path, "s_20261201T090000_abcdef")
     w = _setup(monkeypatch, user_data=tmp_path if logged else None)
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": "s_20261201T090000_abcdef", "data_analysis_recipe_sha256": "rs", "data_batch_hash": "db"})
@@ -480,9 +484,12 @@ def test_a_reason_that_is_a_kept_wording_is_refused_at_confirm_and_add_and_no_st
 
 
 def test_a_log_that_cannot_be_written_is_told_and_no_step_is_added(monkeypatch, tmp_path):
-    blocked = tmp_path / "a_file"
-    blocked.write_text("x")                                                  # the app folder cannot be made under a file
-    w = _setup(monkeypatch, user_data=blocked)
+    from app.modules.app_root import app_folder
+    live_session(tmp_path, "s_x")
+    blocker = app_folder(tmp_path, "audit_logs")
+    blocker.parent.mkdir(parents=True, exist_ok=True)
+    blocker.write_text("x")                                                  # a file where the folder of the audit logs would be
+    w = _setup(monkeypatch, user_data=tmp_path)
     with reactive.isolate():
         w.home_state.set({**w.home_state.get(), "session_id": "s_x"})
     w.live.set("trial_reason_0", "r")

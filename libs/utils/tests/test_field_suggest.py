@@ -203,9 +203,11 @@ def test_the_suggestion_equals_what_test_lab_made_before_the_move_except_the_rul
         else:
             pytest.fail(f"{name} {key}: {before['type']} became {now['type']} and no rule explains it")
     # the candidate keys: the old suggestion looked at 100 rows, so every row can only remove a candidate
-    assert set(pk) <= set(expected["pk"])
+    # ... and a column with a row that holds nothing is no candidate any more (the old suggestion counted the empty cell as one more value)
+    complete = [k for k in expected["pk"] if not ((df[fields[k]["original_name"]].fill_null("") == "").any())]
+    assert set(pk) <= set(complete)
     if df.height <= 100:
-        assert pk == expected["pk"]
+        assert pk == complete
 
 
 def test_the_rule_changed_what_it_says_to_change():

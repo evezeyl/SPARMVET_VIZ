@@ -52,7 +52,7 @@ def _fresh_cache():
 
 def _prov(orchestrator):
     return build_export_provenance(
-        now=datetime.datetime(2026, 11, 16, 12, 0, 0), data_analysis_recipe_id="tiny", safe_name="eve", app_features="qa",
+        now=datetime.datetime(2026, 11, 16, 12, 0, 0), data_analysis_recipe_id="tiny", safe_name="jdoe", app_features="qa",
         preset="web", dpi=300, all_plots=[],
         tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64, data_sha="d" * 64,
         bootloader=SimpleNamespace(available_data_analysis_recipes={}), orchestrator=orchestrator)
@@ -341,6 +341,8 @@ def test_an_audit_log_that_cannot_be_read_is_said_in_plain_words_in_the_readme(t
 def test_a_session_register_that_cannot_be_read_leaves_a_plain_note_and_its_error_type(tmp_path, monkeypatch):
     manager = mock.MagicMock()
     manager.changed_elsewhere.return_value = False
+    manager.deleted.return_value = False
+    manager.folder_away.return_value = None
     manager.read_register.side_effect = KeyError("/home/somebody/register.json")
     monkeypatch.setattr("app.handlers.export_handlers._audit_log_of", mock.Mock(return_value=None))
     world = World(tmp_path)

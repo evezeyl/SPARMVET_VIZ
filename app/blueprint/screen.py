@@ -47,7 +47,7 @@ from app.blueprint.used_panel import click as _click
 from app.blueprint.form_panels import FormPanels, problem_box
 from app.blueprint.form_model import problem_texts
 from app.blueprint.form_text import LIST_HELP, Control, param_control
-from app.shared.recipe_text_view import recipe_text_ui
+from app.shared.recipe_text_view import TEXT_CLASS, recipe_text_ui
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.typed_values import RefusedCells, TextDrafts, TypedValues, resend_after_redraw
 from app.blueprint.open_forms import CHANGED_MEANWHILE, Held, mark
@@ -400,7 +400,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
                 ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), ui.output_ui("export_report"), class_="spv-bp-export", id=ns("export_box"))
         return ui.div(
-            ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
+            ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of the computer that runs the app. "
                    "It keeps unfinished work too.", class_="spv-bp-note"),
             ui.input_text("export_session_target", "Write the zip file into", value=folder, width="100%"),
             ui.input_checkbox("export_with_data", "Include the copies of the data files", value=False),
@@ -453,7 +453,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         zip_path = Path(target).expanduser() / f"{m.session.name}_{date.today().isoformat()}.zip"
         try:
             written = store.export_session(m.session.id, zip_path, include_data=bool(val("export_with_data", False)))
-            say(f"Session exported to {written}. It holds no key and no path of this computer.")
+            say(f"Session exported to {written}. It holds no key and no path of the computer that runs the app.")
         except (SessionRefused, OSError) as error:
             say(str(error))
         changed()
@@ -998,7 +998,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     bring = into_view.mount(input, output, session)      # the tabs lie below the map: what opens one brings it into view
 
     def show_text_tab() -> None:
-        bring(f"#{ns('text_body')} :is(pre, textarea)")
+        bring(f"#{ns('text_body')} :is(.{TEXT_CLASS}, textarea)")      # read-only text or the editable box
 
     map_asked: reactive.Value[int] = reactive.Value(0)      # a press of the map's "Show in the recipe text": the list is drawn again with the file it asks for
 

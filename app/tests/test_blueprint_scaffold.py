@@ -25,7 +25,7 @@ import yaml
 
 from app.blueprint.check_service import CheckService
 from app.blueprint.draft_reader import DraftTableReader
-from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, often_an_id, read_tables, scaffold
+from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, column_note, often_an_id, read_tables, scaffold
 from app.modules.name_budget import name_problem
 from app.shared.build import join_parts
 from app.shared.file_check import check_file
@@ -83,6 +83,25 @@ def written(folder: Path) -> list:
 
 
 # -- the read
+
+def test_the_note_of_a_column_with_an_empty_cell_says_why_it_cannot_be_the_key(tmp_path):
+    f = tmp_path / "samples.tsv"
+    f.write_text("one_empty\tfull\trepeats\na\ta\ta\n\tb\ta\nc\tc\t\n", encoding="utf-8")
+    (info,) = read_tables([f])
+    notes = {c.header: column_note(c, info.rows) for c in info.columns}
+    assert "every row has its own value" not in notes["one_empty"]
+    assert notes["one_empty"] == "1 value is missing, so this column cannot identify every row."
+    assert notes["full"] == "every row has its own value"
+    assert notes["repeats"] == "1 missing"
+
+
+def test_the_note_of_an_id_column_with_empty_cells_is_two_sentences(tmp_path):
+    f = tmp_path / "samples.tsv"
+    f.write_text("sample_id\taccession\tn\na\ta\t1\n\t \t2\nc\t\t3\n", encoding="utf-8")
+    (info,) = read_tables([f])
+    notes = {c.header: column_note(c, info.rows) for c in info.columns}
+    assert notes["sample_id"] == "The name often holds an id. 1 value is missing, so this column cannot identify every row."
+    assert notes["accession"] == "The name often holds an id. 2 values are missing, so this column cannot identify every row."      # one cell holds only a space
 
 def test_every_file_is_read_as_text_with_all_its_rows_and_described_column_by_column(tmp_path):
     f = tmp_path / "samples.tsv"

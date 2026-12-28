@@ -9,6 +9,7 @@ from app.modules.audit_log_use import record_added, record_removed
 from app.modules.steps_effect import figures_between
 from app.modules.removal_facts import FigureFacts, figure_records
 from app.tests.test_audit_view import RECIPE_ID, World
+from app.tests.live_session import live_session
 from utils.entity_words import entity_words
 
 PLACE = "T1:PlasmidFinder_with_metadata"
@@ -59,7 +60,7 @@ FACTS = (FigureFacts(FIGURE, "sample_id", before=42, after=40, gone=("S1", "S2")
 
 
 def _log_of(tmp_path, steps):
-    state = {"session_id": "s_20261201T090000_abcdef"}
+    state = {"session_id": live_session(tmp_path, "s_20261201T090000_abcdef")}
     records = figure_records(FACTS, _name, entity_words({}).short())
     assert record_added(tmp_path, state, "r", steps, what_words=lambda n: "plasmid", place_words="T1", initials="AB", figures=records).written
     log = L.AuditLog(L.log_path(tmp_path / "SPARMVET-VIZ_APP" / "logs" / "audit_logs", state["session_id"]))
@@ -90,7 +91,7 @@ def test_after_a_removal_the_last_line_says_what_is_true_and_nothing_lost_is_sai
 
 def test_a_step_that_takes_nothing_from_a_figure_says_nothing_about_figures(tmp_path):
     from app.tests.test_audit_log import _node
-    state = {"session_id": "s_20261201T090000_abcdef"}
+    state = {"session_id": live_session(tmp_path, "s_20261201T090000_abcdef")}
     assert record_added(tmp_path, state, "r", [_node()], what_words=lambda n: "x", place_words="T1", initials="AB", figures=[]).written
     log = L.AuditLog(L.log_path(tmp_path / "SPARMVET-VIZ_APP" / "logs" / "audit_logs", state["session_id"]))
     assert "Figures (" not in L.render_view(log.read())

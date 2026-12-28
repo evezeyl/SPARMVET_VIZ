@@ -72,7 +72,8 @@ def often_an_id(header: str) -> bool:
 @dataclass(frozen=True)
 class ColumnInfo:
     """One column of a data file as the screen shows it. `type` is the type the rule proposes; `reason` says why when the rule chose text because a number would change a value
-    (or because a word stops a column of numbers). `all_different`: every row has its own value (a column that can be an id; it may also not be). `often_an_id`: the name only."""
+    (or because a word stops a column of numbers). `all_different`: every row has its own value (a column that can be an id; it may also not be). `different_where_present`:
+    the values that are there are all different, but a missing one means it cannot identify every row. `often_an_id`: the name only."""
     header: str
     key: str
     type: str
@@ -81,6 +82,7 @@ class ColumnInfo:
     missing: int
     all_different: bool
     often_an_id: bool
+    different_where_present: bool = False
 
 
 @dataclass(frozen=True)
@@ -198,15 +200,20 @@ def read_file(file: Union[str, Path], table_id: Optional[str] = None, *, test_la
     file = Path(file)
     table_id = table_id if table_id is not None else sanitize_name(file.stem)
     rows, suggested = _read(file, table_id or "table", test_lab_offered=test_lab_offered)
-    columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header)) for c in suggested)
+    columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header), c.different_where_present) for c in suggested)
     return TableInfo(table_id, file, rows, columns)
 
 
 def column_note(column: ColumnInfo, rows: int) -> str:
     """What the screen says about a column beside its proposed type (why it is text, whether every row is different, whether the name often holds an id, how many are missing).
-    A file with no row says nothing about its values."""
-    return " ".join(x for x in (column.reason, "every row has its own value" if rows and column.all_different else "", "the name often holds an id" if column.often_an_id else "",
-                                f"{column.missing} missing" if column.missing else "") if x)
+    A file with no row says nothing about its values. PROVISIONAL words."""
+    parts = [column.reason, "every row has its own value" if rows and column.all_different else "", "the name often holds an id" if column.often_an_id else ""]
+    if not column.different_where_present:
+        return " ".join(x for x in (*parts, f"{column.missing} missing" if column.missing else "") if x)
+    # this note is read as a reason not to choose the column, so each part is a sentence of its own
+    count = "1 value is" if column.missing == 1 else f"{column.missing} values are"
+    parts.append(f"{count} missing, so this column cannot identify every row")
+    return " ".join(f"{x[0].upper()}{x[1:].rstrip('.')}." for x in parts if x)
 
 
 # -- the draft

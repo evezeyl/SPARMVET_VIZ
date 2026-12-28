@@ -62,11 +62,11 @@ class TestNormaliseMeta:
     def test_existing_meta_merged(self):
         spec = {
             "mapping": {"x": "Year"},
-            "_meta": {"author": "Eve"},
+            "_meta": {"author": "Jane Doe"},
             "family": "Distribution",
         }
         result = normalise_plot_spec(spec)
-        assert result["_meta"]["author"] == "Eve"
+        assert result["_meta"]["author"] == "Jane Doe"
         assert result["_meta"]["family"] == "Distribution"
 
     def test_no_unknown_keys_no_meta(self):

@@ -26,7 +26,7 @@ from playwright.sync_api import Page, expect
 from app.tests.example_data_page import auto_continue
 
 from app.tests import gate_stage as g
-from app.tests.browser_view import set_mode
+from app.tests.browser_view import PROGRESS, PROGRESS_LINES, set_mode
 from app.shared.build import named_place_path_for
 from utils.recipe_tiers import named_place_index, place_kind
 from app.tests.gate_stage import wait_shiny
@@ -35,13 +35,13 @@ from app.tests.gate_stage import wait_shiny
 WATCH_PROGRESS = """
 window.__progress = [];
 document.addEventListener('DOMContentLoaded', () => {
-  const note = () => document.querySelectorAll('.shiny-progress .progress-message, .progress-message').forEach(e => {
+  const note = () => document.querySelectorAll('%s').forEach(e => {
     const t = (e.textContent || '').trim();
     if (t && window.__progress[window.__progress.length - 1] !== t) window.__progress.push(t);
   });
   new MutationObserver(note).observe(document.documentElement, {subtree: true, childList: true, characterData: true});
 });
-"""
+""" % PROGRESS_LINES
 BUILT_LINES = ("materialize_tier1 DONE", "recomputed from Tier 1", "computed from its Tier 2")
 
 
@@ -76,7 +76,7 @@ def test_the_progress_line_moves_and_goes_the_tables_are_stored_and_a_plot_switc
         assert a.group(1) == "0" and a.group(3) == "0" and b.group(1) == b.group(2) and b.group(3) == b.group(4) == str(g.shipped_plot_count()), (first, last)
         counts = [tuple(map(int, pattern.search(m).groups())) for m in opening if pattern.search(m)]
         assert counts == sorted(counts), "the counts only go up"
-        page.wait_for_function("() => document.querySelectorAll('.shiny-progress').length === 0", timeout=15_000)   # the line is gone
+        page.wait_for_function(f"() => document.querySelectorAll('{PROGRESS}').length === 0", timeout=15_000)   # the line is gone
         # the plots show: the first plot tab holds a picture
         expect(page.locator("#dynamic_tabs img").first).to_be_visible(timeout=60_000)
 

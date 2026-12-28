@@ -19,6 +19,7 @@ from app.shared.safe_markdown import plain_markdown_html
 from app.tests.test_blueprint_used_lists import RECIPE, _raise_limit, model  # noqa: F401 - `model` is a fixture
 from blueprint_arch.draft_session import DraftStore
 from utils.recipe_guide import find_guide, guide_name
+from utils.recipe_paths import shape_problems
 
 HERE = "spv-guide-here"
 
@@ -160,3 +161,9 @@ def test_a_line_break_the_count_cannot_see_gives_the_frame_and_no_mark():
     text = 'see [the page](https://example.org "a title\nover two lines")\nlimit 90 first\nlimit 90 second'
     markup = plain_markdown_html(text, mark=(3, "90"))
     assert HERE in markup and "<mark>" not in markup
+
+
+def test_on_a_server_the_texts_name_the_computer_that_runs_the_app():
+    """The reader's computer may be another one (a server): the files are looked for where the app runs."""
+    for text in (words.NO_ORIGIN_SESSION, words.NO_ORIGIN_HERE, *shape_problems("https://example.org/a.tsv")):
+        assert "the computer that runs the app" in text and "this computer" not in text
