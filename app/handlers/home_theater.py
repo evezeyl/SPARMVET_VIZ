@@ -92,12 +92,12 @@ from app.modules.source_view import source_entries
 from app.modules.orchestrator import InputsChanged, plot_read_error_text
 from app.shared.build import TIER2_KEY_META, TIER3_KEY_META, tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.plot_error_figure import error_figure, plot_error_line, readable_error
-from app.modules.view_badge import PREVIEW_ROW_LIMIT, TRIAL_LABEL, ViewBadge, filters_target, row_count_note, plot_badge, view_badge
+from app.modules.view_badge import PREVIEW_ROW_LIMIT, TRIAL_LABEL, ViewBadge, filters_only_plot, filters_places, filters_target, row_count_note, plot_badge, view_badge
 from app.shared.opening_build import opening_signature
 from utils.plot_render_recipe import plot_render_recipe
 from app.shared.plan_composer import PlanComposerBug, compose_plan_book, plan_book_for_the_gate
 from app.modules import place_path
-from app.modules import incomplete_removal, place_samples, step_counts
+from app.modules import incomplete_removal, place_samples, step_counts, step_reach
 from app.modules.audit_log import SEED_STEP
 from app.modules.audit_log_use import entity_id_columns, folder_away_of, record_added, record_removed, record_not_done
 from app.modules.audit_log import NOT_ADDED, NOT_REMOVED
@@ -3529,7 +3529,8 @@ def define_server(input, output, session, *,
     @render.text
     def filters_target_text():
         """What follows "Filters" in the heading of the left panel: the place and the table the filters act on, in the words of "Table to view" (in Audit mode: of the item shown, whose table
-        the filters stage a condition on). Empty while no table can be named (the table's place says why). Its own output (R4): it mounts no input."""
+        the filters stage a condition on). In Audit mode the places and the plot choice are those a Try would act on (`trial_places`, `step_reach`, as the Try itself reads them): the chosen places
+        when more than one, the plot when the step is for one plot only; nothing is named when a Try would refuse the choice. Empty while no table can be named. Its own output (R4): it mounts no input."""
         if not bootloader.is_enabled("interactivity_enabled"):
             return ""      # there is no filter form to name a table for
         try:
@@ -3538,6 +3539,23 @@ def define_server(input, output, session, *,
                 shown = _audit_viewed_safe()
                 if shown is None or shown.nothing_chosen or not shown.table:
                     return ""
+                chosen = step_reach.chosen_of(safe_input(input, "lineage_chosen", []))
+                places = step_reach.places_of_trial(shown.place, chosen)
+                if chosen:
+                    lineage, _ = _lineage_calc()
+                    if lineage is None:
+                        return ""
+                    places, problem = audit_try.trial_places(shown.place, chosen, graph, lineage)
+                    if problem:
+                        return ""
+                reach = step_reach.effective_choice(graph, places, safe_input(input, "step_reach", step_reach.ALL))
+                if step_reach.choice_problem(graph, places, reach):
+                    return ""
+                plot = step_reach.plot_of_choice(reach)
+                if plot:
+                    return filters_only_plot(step_reach.plot_label_of(raw, plot))
+                if len(places) > 1:
+                    return filters_places([_place_name(p) for p in places])
                 table = shown.table
                 words = "Source" if shown.tier == "Source" else (place_path.place_text(graph, raw, shown.data_place) if shown.data_place else "")
             else:

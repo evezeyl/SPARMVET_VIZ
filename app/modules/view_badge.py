@@ -55,6 +55,16 @@ def filters_target(tier_words: str, table_label: str) -> str:
     return f": {tier_words} of {table_label}" if tier_words and table_label else ""
 
 
+def filters_places(names: list) -> str:
+    """The heading of the Filters panel when a Try writes at more than one chosen place: both names when there are two, else the first and the count of the others (order as chosen). PROVISIONAL words."""
+    return f": {names[0]} and {names[1]}" if len(names) == 2 else f": {names[0]} and {len(names) - 1} other chosen places"
+
+
+def filters_only_plot(plot_label: str) -> str:
+    """The heading of the Filters panel when "This step reaches" holds one plot only: the step acts on the data of that plot, wherever it is written. PROVISIONAL words."""
+    return f": only the data of {plot_label}"
+
+
 def hidden_columns_note(hidden: int, audit_t3: bool) -> Optional[str]:
     """How many columns the column chooser hides from the grid. In Audit mode on T3 an unselected column is a candidate for an audit drop:
     it is not shown, but it is not dropped until it is sent to audit."""

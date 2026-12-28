@@ -241,7 +241,7 @@ A filter can be made only on a column of the table viewed (D-0175, D-0196).
 
 ## 6. The Filters panel
 
-**The heading names what it acts on** (ADR-099; built, words PROVISIONAL): "Filters: <the words of Table to view> of <the table's label>", for example "Filters: T1 of Isolate scores"; in Audit mode the words are those of the place of the item shown. Only "Filters" while no table can be named or without interactivity.
+**The heading names what it acts on** (ADR-099; built, words PROVISIONAL): "Filters: <the words of Table to view> of <the table's label>", for example "Filters: T1 of Isolate scores"; in Audit mode the words are those of the place of the item shown, and they follow what a Try would act on: with two chosen places both are named ("Filters: T1: ResFinder and T1: Quality metrics"), with more the first and the count of the others ("Filters: T1: ResFinder and 2 other chosen places"), with "This step reaches: Only <plot>" the plot ("Filters: only the data of <plot>"). Only "Filters" while no table can be named, when a Try would refuse the places chosen, or without interactivity.
 
 One filter form, mounted once, in the left panel, in both modes (D-0893; built). In Exploration it makes exploration filters. In Audit mode the same form stages the condition of an audit step, and its button Try is on the row of the form's buttons, to the right of "+ Add" (D-1490; built, PROVISIONAL); the line that says why Try is off is under that row (section 11). Only the widgets are shared; the two uses behave differently.
 
