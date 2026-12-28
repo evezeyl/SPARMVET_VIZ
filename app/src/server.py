@@ -191,6 +191,7 @@ def server(input, output, session):
     # HOME follows the load gate: the check on a choice, the recipe selector and its notes (GATE-GAP-1)
     _define_recipe_gate_server(input, output, session, bootloader=bootloader, safe_input=_safe_input,
                                recipe_gate_version=recipe_gate_version, notification_log=notification_log, shown_recipe=shown_recipe,
+                               recipe_run_version=recipe_run_version, data_refresh_trigger=data_refresh_trigger,
                                orchestrator=orchestrator)
 
     # W2: the line that says the session runs on its copy of the template
