@@ -23,6 +23,7 @@ from app.modules.report_theme import REPORT_THEME_NAME
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_unread_tables import Wide
 from app.tests.test_export_download_path import _download_function, _run
+from app.tests.program_said import said
 
 def step(place, reason):
     """A row filter on the column `group` of the export world `Wide`."""
@@ -59,7 +60,7 @@ def test_the_pdf_report_has_no_line_past_the_page_width(tmp_path, monkeypatch):
     (work / "report.qmd").write_text(qmd, encoding="utf-8")
     monkeypatch.undo()
     result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, encoding="utf-8", timeout=RENDER_TIMEOUT_SECONDS)
-    assert (work / "report.pdf").exists(), result.stderr[-1500:]
+    assert (work / "report.pdf").exists(), said(result)
     subprocess.run(["pdftotext", "-bbox", "report.pdf", "bbox.html"], cwd=work, check=True)
     width, past = None, []
     for line in (work / "bbox.html").read_text(encoding="utf-8").splitlines():

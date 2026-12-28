@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from app.tests.program_said import said
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -212,7 +213,7 @@ def test_a_decoy_quarto_is_first_on_the_path_and_leaves_its_mark_when_run(tmp_pa
     decoy = smoke.make_decoy_quarto(tmp_path)
     assert (decoy["folder"] / "quarto").is_file() and os.access(decoy["folder"] / "quarto", os.X_OK) and not decoy["marker"].exists()
     result = subprocess.run([str(decoy["folder"] / "quarto"), "render"], capture_output=True)
-    assert result.returncode == 1 and decoy["marker"].exists(), "if the app ever ran this program the smoke test would see the mark"
+    assert result.returncode == 1 and decoy["marker"].exists(), "if the app ever ran this program the smoke test would see the mark\n" + said(result)
 
 
 def test_the_page_may_talk_to_this_computer_only():

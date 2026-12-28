@@ -34,6 +34,7 @@ from app.modules import export_names as en
 from app.tests.test_cache_chain import World, bump
 from app.tests.test_export_download_path import _download_function, _run
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.tests.program_said import said
 
 AE, OE, AA, UAE, UOE, UAA = "æøåÆØÅ"
 AA_NFD = unicodedata.normalize("NFD", AA)
@@ -252,7 +253,7 @@ def test_the_pdf_report_of_a_recipe_with_the_nordic_letters_in_its_ids_renders_a
     assert all(ord(c) < 128 for c in re.findall(r"_render/\S+?\.png", qmd)[0]), "the figure files are named in ASCII"
     monkeypatch.undo()
     result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, encoding="utf-8", timeout=600)
-    assert (work / "report.pdf").exists(), result.stderr[-2000:]
+    assert (work / "report.pdf").exists(), said(result)
     text = subprocess.run(["pdftotext", "report.pdf", "-"], cwd=work, capture_output=True, text=True, check=True).stdout
     for letter_id in ids:
         assert letter_id in unicodedata.normalize("NFC", text), f"{letter_id} is in the PDF"
