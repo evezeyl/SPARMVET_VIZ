@@ -50,7 +50,8 @@ def _build(work: Path, data_root: Path, plot: str = PLOT) -> pl.DataFrame:
     shutil.copyfile(ROOT / "testing/recipes" / f"{RECIPE_ID}.yaml", work / f"{RECIPE_ID}.yaml")
     shutil.copytree(ROOT / "testing/recipes" / RECIPE_ID, work / RECIPE_ID)
     listing = (ROOT / "testing/recipes" / f"{RECIPE_ID}.data.yaml").read_text(encoding="utf-8")
-    (work / f"{RECIPE_ID}.data.yaml").write_text(listing.replace("path: ../data/", f"path: {data_root}/"), encoding="utf-8")
+    listing = listing.replace("path: ../data/", f"path: {data_root}/").replace("path: ../../config/", f"path: {ROOT}/config/")      # the drug table of the resistance figure
+    (work / f"{RECIPE_ID}.data.yaml").write_text(listing, encoding="utf-8")
     clear_data_analysis_recipe_cache()
     orch = DataOrchestrator(work)
     keys = orch.compute_data_analysis_recipe_keys(RECIPE_ID)
