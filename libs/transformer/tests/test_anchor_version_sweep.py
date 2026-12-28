@@ -13,7 +13,7 @@ def store(path, mark):
     metadata = {"sparmvet_tier1_key": "k"}
     if mark is not None:
         metadata[MARK] = mark
-    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(path), decision_hash="k", metadata=metadata)
+    write_anchor(pl.DataFrame({"a": [1]}).lazy(), str(path), key="k", metadata=metadata)
 
 
 def test_a_table_with_another_mark_or_none_is_removed_and_one_with_the_current_mark_stays(tmp_path):

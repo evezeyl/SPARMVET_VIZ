@@ -47,7 +47,7 @@ def polars_outcome(left, right, step):
 def engine(left, right, step, tmp_path):
     assembler = DataAssembler({"L": left.lazy(), "R": right.lazy()}, recipe_id="r", join_id="LR")
     lf = assembler.assemble([{"action": "polars_join", "right_ingredient": "R", "maintain_order": "left_right", **step}])
-    write_anchor(lf, tmp_path / "t1.parquet", decision_hash="h", join_checks=assembler.join_checks)  # the production call (collect, then write)
+    write_anchor(lf, tmp_path / "t1.parquet", key="h", join_checks=assembler.join_checks)  # the production call (collect, then write)
 
 
 def test_the_message_appears_exactly_when_polars_raises_on_random_cases(tmp_path):
@@ -110,7 +110,7 @@ def two_joins(first, second, tmp_path, how="left"):
     assembler = DataAssembler(ingredients, recipe_id="r", join_id="J")
     steps = [{"action": "polars_join", "right_ingredient": name, "on": ["k"], "how": how, "validate": "m:1", "maintain_order": "left_right"} for name in ("C", "B")]
     lf = assembler.assemble(steps)
-    write_anchor(lf, tmp_path / "t.parquet", decision_hash="h", join_checks=assembler.join_checks)
+    write_anchor(lf, tmp_path / "t.parquet", key="h", join_checks=assembler.join_checks)
 
 
 def test_the_second_join_is_named_when_the_first_is_fine(tmp_path):
@@ -188,7 +188,7 @@ def test_the_joins_named_are_exactly_those_polars_refuses_on_random_multi_join_c
         assembler = DataAssembler(ingredients, recipe_id="r", join_id="J")
         try:
             lf = assembler.assemble([{"action": "polars_join", "right_ingredient": f"R{n + 1}", "maintain_order": "left_right", "coalesce": True, **step} for n, step in enumerate(steps)])
-            write_anchor(lf, tmp_path / "t.parquet", decision_hash="h", join_checks=assembler.join_checks)
+            write_anchor(lf, tmp_path / "t.parquet", key="h", join_checks=assembler.join_checks)
             outcome = None
         except TransformationError as exc:
             outcome = str(exc)

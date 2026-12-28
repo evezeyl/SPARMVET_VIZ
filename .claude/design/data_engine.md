@@ -210,8 +210,6 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 | Build of a named place | The stored file of a place of that table that the recipe no longer has, or that lost its steps | `orchestrator.py`, `_remove_orphan_place_files`, `materialize_tier3` |
 | Engine change | Old results, saved sessions and ghost files before the new engine | D-0090 |
 
-Built differs. The footer key `sparmvet_decision_hash` is still written and read (`anchor.py:198`, read at 91, 122, 230). It is retired in design (D-0025, D-0345): it goes with the export of an audit, when what reads it is replaced and a test fails if anything still reads it (task DECISION-HASH-REMOVE-1).
-
 ## 7. Keys
 
 Code: `libs/utils/src/utils/table_keys.py`. Decided in D-0025 (ADR-101 supersedes points 1 and 2 of ADR-089 on the form of the key) and D-1473 (a key is the hash of a place and of its parents); `ENGINE_CACHE_VERSION = "7"` (line 83).
@@ -481,7 +479,6 @@ Parked (not a question now): whether the pictures of plots are stored and whethe
 
 | Where | Text says | Code or other source says | Evidence |
 |---|---|---|---|
-| Footer key `decision_hash` | Retired (D-0025, D-0345) | Still written and read | `libs/transformer/src/transformer/anchor.py:198` (read at 91, 122, 230); task DECISION-HASH-REMOVE-1 |
 | Tier 2 stored "per join" | `rules_data_engine.md` section 1 | Per collection: a join or a table a plot reads directly | `orchestrator.py:709-715`; `opening_build.py:65-72` |
 | Log path with `<recipe id>` | `rules_data_analysis_recipe_structure.md` section 13 | Per session | `recipe_format_spec.md` section 21 O6; D-0894 |
 | Hash schema page: the T3 table is "not stored: provisional" | `docs/foundations/reproducibility_hash_schema.qmd` | A named T3 with steps is stored (an audit copy's is not) | D-0343, D-1473; `orchestrator.py`, `materialize_tier3` |

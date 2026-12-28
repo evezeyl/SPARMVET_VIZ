@@ -121,14 +121,6 @@ def test_a_data_file_that_cannot_be_read_is_told_by_its_table(tmp_path):
     _one_failure(prov, "the date and the sha256 of the data file of the table T")
 
 
-def test_the_keys_of_the_stored_tables_that_cannot_be_read_are_told(tmp_path, monkeypatch):
-    stored = tmp_path / "t.parquet"
-    stored.write_bytes(b"x")
-    monkeypatch.setattr(export_handlers, "tier1_path_for", lambda *a: stored)
-    monkeypatch.setattr("utils.hashing.get_parquet_metadata_hash", mock.Mock(side_effect=OSError("broken")))
-    _one_failure(_prov(anchor_dir=tmp_path, tables=["T"]), "the keys of the stored tables")
-
-
 def test_the_bundle_and_the_screen_say_what_is_missing(tmp_path, monkeypatch):
     notes = []
     with mock.patch.object(app_versions, "run_group", _no_describe):

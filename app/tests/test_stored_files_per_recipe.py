@@ -149,7 +149,7 @@ def _flat_file(folder: Path, name: str = "A.parquet") -> Path:
     """A stored table of the older naming: our footer key, no recipe id in its name."""
     import polars as pl
     path = folder / name
-    pl.DataFrame({"x": [1]}).write_parquet(path, metadata={"sparmvet_decision_hash": "k", "sparmvet_tier1_key": "k"})
+    pl.DataFrame({"x": [1]}).write_parquet(path, metadata={"sparmvet_tier1_key": "k"})
     return path
 
 
