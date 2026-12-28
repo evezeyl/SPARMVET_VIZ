@@ -295,16 +295,10 @@ def join_kinds(R: Recipes, tier_node, jfile: Path, master: Path) -> List[str]:
     return kinds
 
 
-def ingredients_of(R: Recipes, node, f: Path, master: Path) -> List[str]:
-    pair = mp(node).get("ingredients")
-    ings = []
-    for item in seq(R.follow(pair[1], f, master)[0]) if pair else []:
-        if isinstance(item, yaml.MappingNode):
-            ids = mp(item).get("dataset_id")
-            ings.append(scalar(ids[1]) if ids else "?")
-        else:
-            ings.append(scalar(item) or "?")
-    return ings
+def from_of(R: Recipes, node, f: Path, master: Path) -> List[str]:
+    """The table ids of a join's `from:`, in order; the first is the base."""
+    pair = mp(node).get("from")
+    return [scalar(item) or "?" for item in seq(R.follow(pair[1], f, master)[0])] if pair else []
 
 
 def joins_of(R: Recipes, path: Path, top):
@@ -327,7 +321,7 @@ def section_joins(R: Recipes, rep: Report) -> None:
     only_meta: List[str] = []
     for path, kind, top in masters(R):
         for name, k, node, f in joins_of(R, path, top):
-            ings = ingredients_of(R, node, f, path)
+            ings = from_of(R, node, f, path)
             if not ings:
                 continue
             where = f"{R.rel(f)}:{k.start_mark.line + 1}"
@@ -467,7 +461,7 @@ def section_entity_missing(R: Recipes, rep: Report) -> None:
 # -- the metadata lines with no usable id ------------------------------------------------------------------------------------
 
 def readers_of_metadata(R: Recipes, path: Path, top) -> List[str]:
-    return [name for name, _, node, f in joins_of(R, path, top) if METADATA in ingredients_of(R, node, f, path)]
+    return [name for name, _, node, f in joins_of(R, path, top) if METADATA in from_of(R, node, f, path)]
 
 
 def removals_by_table(R: Recipes, master: Path, top, id_names: List[str]) -> Dict[str, List[str]]:
