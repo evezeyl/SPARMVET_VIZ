@@ -17,6 +17,8 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 
 from __future__ import annotations
 
+import logging
+
 # @deps
 # provides: function:define_server (audit_stack), output:audit_nodes_header_ui, output:audit_nodes_tier3, output:processing_issues_ui, effect:_handle_delete, effect:_remember_fold, effect:_follow_audit_changes
 # consumes: app/modules/audit_sections.py (the boxes and which are open), app/modules/audit_tiers.py (recipe_lines, file_audit_lines: the steps of the open file, told apart by the audit id, D-1280), app/modules/metadata_update.py (card_lines, SET_ASIDE: S7, a step applied again or set aside after a metadata update), app/modules/audit_add.py (verified_card_line: the line "User verified" of a step added with Confirm and add), app/modules/audit_shown.py (table_shown_in_panel: the right panel follows the item shown, slice 3b), app/modules/audit_places.py (nodes_reaching_node: the steps at a table shown or above it), app/modules/audit_session_save.py (save_audit_session: the session is saved after a removal), libs/utils/src/utils/display_names.py (the names of the places, shared with the lineage panel), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/modules/frame_widths.py (HOME: the user space of the audit panel), app/modules/audit_places.py (plots_below: the audit steps of every tier), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/utils/src/utils/pipeline_error.py (PipelineError), home_mode (the reactive value of app/src/server.py), libs/utils/src/utils/place_names.py (place_name: HOME's name of a place, D-1766)
@@ -25,6 +27,7 @@ from __future__ import annotations
 # @end_deps
 
 from shiny import reactive, render, ui
+from shiny.session import session_context
 from shiny.types import SilentException
 
 from utils.filter_values import HAS_VALUE
@@ -34,9 +37,12 @@ from utils import display_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.audit_add import decisions, note_line, removal_notice, several_places_line, verified_card_line
-from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines
+from app.modules.metadata_update import SET_ASIDE, card_lines as metadata_card_lines, pending_keys, removal_measured_line
 from app.modules.audit_log import NOT_REMOVED
-from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed
+from app.modules.audit_log_use import folder_away_of, record_not_done, record_removed, record_steps_reapplied
+from app.modules.audit_log import AuditLog, AuditLogError, log_path
+from app.modules.app_root import app_folder
+from app.modules.audit_steps_table import card_removed, removed_of
 from app.modules.log_wait import LogWait
 from app.modules.place_samples import samples_line, samples_title
 from app.modules.step_counts import BEFORE_AUDIT_STEPS, NOT_COUNTED, count_words, not_counted_line
@@ -51,6 +57,7 @@ from app.modules.audit_places import effective_place, nodes_reaching_node, plots
 from app.modules.audit_session_save import SaveRefused, save_audit_session
 from app.modules.changed_elsewhere import refuse_if_changed
 from app.modules.audit_shown import table_shown_in_panel
+from app.shared.drawing_note import progress_bar
 from app.modules.recipe_steps_block import recipe_steps_block
 from app.modules import incomplete_removal
 from app.modules.removal_facts import heading_warning, trial_lines
@@ -444,6 +451,33 @@ def define_server(input, output, session, *,
                 _reader_fault(exc, "audit_stack.samples", f"the count of {_entity().plural} at the table shown is not given", TOLD_BY_THE_TABLE)
                 return None
 
+        _log: list = []      # the audit log of the session, read once in this draw: (records, "") or ([], why it cannot be read)
+
+        def _removed_names(node: dict):
+            """The names of the entities this step removed at its place (D-2064), behind a fold: the reading of `audit_steps.yaml` and the report (`removed_of`). Nothing for a step that removes
+            no row by its kind (a column drop, a seed) and for a step that is set aside (it removes nothing now)."""
+            if node.get("node_type") not in incomplete_removal.ROW_STEP_TYPES or node.get(SET_ASIDE):
+                return ui.span()
+            entity = _entity().short()
+            if not _log:
+                session_id = str((state or {}).get("session_id") or "")
+                try:
+                    records = []
+                    if session_id and bootloader is not None:
+                        records = AuditLog(log_path(app_folder(bootloader.get_location("user_data"), "audit_logs"), session_id)).read()
+                    _log.append((records, ""))
+                except (AuditLogError, OSError) as exc:      # told: the card says it in place of the names
+                    logging.getLogger(__name__).warning("The names a step removed cannot be read from the audit log", exc_info=exc)
+                    _log.append(([], "the app could not read the audit log"))
+            records, unread = _log[0]
+            removed = removed_of(node, records, entity)
+            if unread and removed["removed_ids"] is None:
+                removed = {**removed, "names_why": unread}
+            line, names = card_removed(removed, entity)
+            if not names:
+                return ui.div(line, class_="spv-audit-reason")
+            return ui.tags.details(ui.tags.summary(line), names, class_="spv-trial-removal-ids spv-audit-reason", title=_entity().full_on_hover())
+
         def _figure(figure):
             """The name of a figure as a button: a click shows that figure, the same request as "Show" on its line in "Path of the data"."""
             return ui.tags.button(figure.name, type="button", class_="spv-audit-figure", title=f"Show {figure.name}", **{"data-place": f"P:{figure.plot}",
@@ -626,6 +660,7 @@ def define_server(input, output, session, *,
                     reason_line,
                     note_div,
                     update_div,
+                    _removed_names(node),
                     class_="audit-node-tier3" + (" spv-audit-card-set-aside" if set_aside else ""),
                     style=base_style,
                 )
@@ -729,6 +764,13 @@ def define_server(input, output, session, *,
                     _notify(logged.message, type="warning", duration=10)
                     log_wait.ask(logged.message, lambda: _remove_again(gone), damaged=logged.damaged)
                 return
+        waiting = None
+        if open_recipe and open_recipe.get("mark_after_removal") and len(new_steps) != len(steps):
+            # D-0817, D-0560: the steps the removal can reach lose their numbers and names at once; they are measured after the page shows that (`_measure_waiting`)
+            with reactive.isolate():
+                waiting = open_recipe["mark_after_removal"](steps, new_steps)
+            if waiting is not None:
+                new_steps = waiting
         if unchecked_removal:
             with reactive.isolate():
                 _notify(UNCHECKED_DONE, type="warning", duration=12)
@@ -762,6 +804,56 @@ def define_server(input, output, session, *,
                 _notify(removal_notice(node, new_steps, lambda p: shown_place(named_from, p)), type="message", duration=6)
             if logged is not None and logged.message:
                 _notify(logged.message, type="warning", duration=10)
+
+    # ------------------------------------------------------------------
+    # The steps that wait after a removal (D-0817, D-0560)
+    # ------------------------------------------------------------------
+    _queued = [False]
+    _tried: list = [None]      # the list of steps the last pass was made on: one pass per list, so that a pass that cannot write its result is not repeated by itself
+    _failed: list = []         # the waiting steps (the objects themselves) this page could not measure: a session opened again reads new ones, so they are tried again then
+
+    @reactive.Effect
+    def _queue_measurement():
+        """A list with waiting steps (a removal just now, or a session opened again) is measured after the page has been drawn with them marked as not known."""
+        steps = home_state.get().get("audit_pipeline") or []
+        if not open_recipe or "measure_pending" not in open_recipe or _queued[0] or _tried[0] is steps:
+            return
+        if not pending_keys(n for n in steps if not any(n is f for f in _failed)):
+            return
+        _queued[0] = True
+        session.on_flushed(_measure_waiting, once=True)
+
+    def _measure_waiting() -> None:
+        _queued[0] = False
+        with session_context(session), reactive.isolate():
+            state = home_state.get()
+            steps = state.get("audit_pipeline") or []
+            _tried[0] = steps
+            count = len(pending_keys(steps))
+            if not count:
+                return
+            with progress_bar(session, f"Measuring {count} audit step(s) again after a removal..."):
+                result = open_recipe["measure_pending"](steps)
+            raw = active_cfg().raw_config
+            saves = int(state.get("audit_saves_count", 0))
+            will_save = session_manager is not None and _ghost_save_enabled
+            new_state = {**state, "audit_pipeline": result.nodes, "audit_saves_count": saves + 1 if will_save else saves}
+            if will_save:
+                warning = save_audit_session(new_state, session_manager, notif_log=notification_log.get() if notification_log is not None else [])      # before the page changes
+                if warning:
+                    _notify(warning, type="warning", duration=8)
+                if isinstance(warning, SaveRefused):      # written somewhere else: the steps stay marked as not measured
+                    refuses_changed()
+                    return
+            _failed[:] = [n for n in result.nodes if pending_keys([n])]
+            home_state.set(new_state)
+            if bootloader is not None:
+                log_warning = record_steps_reapplied(bootloader.get_location("user_data"), new_state, str(raw.get("id") or ""), result)
+                if log_warning:
+                    _notify(log_warning, type="warning", duration=10)
+            line = removal_measured_line(result)
+            if line:
+                _notify(line, type="warning", duration=12)
 
     # ------------------------------------------------------------------
     # processing_issues_ui — DIAG-RUNTIME-AUDIT-1 structured error log
