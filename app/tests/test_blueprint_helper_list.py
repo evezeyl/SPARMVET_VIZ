@@ -132,8 +132,9 @@ def test_no_folder_of_this_computer_is_in_the_request(tmp_path, monkeypatch):
     absolute = home / "ZZSecret" / "abs.yaml"
     session.recipe_file.write_text(session.recipe_file.read_text()
                                    + f"\nplot_defaults: !include messy/Missing_Part.yaml\ncomment: !include {absolute}\n")
-    on_screen = " ".join(f.fix for f in CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file).findings)
-    assert str(session.recipe_folder) in on_screen                        # the fault is there, and the screen keeps the full path
+    findings = CheckService(name_check=None, data_folders=session.data_folders).build_check(session.recipe_file).findings
+    assert any(str(absolute) in f.path for f in findings)                 # the fault is there, with the path as the person wrote it
+    assert str(session.recipe_folder) not in " ".join(f.fix for f in findings)    # the app adds no full path of this computer (D-0342)
     request = build_request(session, f"why does {session.recipe_folder}/messy/x.yaml fail? see {str(home).lower()}/notes.txt")
     sent = request.shown().lower()
     for planted in ("zzfarm", "zzlab", str(tmp_path).lower()):
