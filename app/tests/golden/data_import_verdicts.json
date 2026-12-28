@@ -1222,14 +1222,14 @@
   "warnings": []
  },
  "metadata:clean:strip=False:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:clean:strip=False:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1276,14 +1276,14 @@
   "warnings": []
  },
  "metadata:clean:strip=False:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:clean:strip=False:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1308,14 +1308,14 @@
   "warnings": []
  },
  "metadata:clean:strip=True:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:clean:strip=True:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1362,14 +1362,14 @@
   "warnings": []
  },
  "metadata:clean:strip=True:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:clean:strip=True:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1394,14 +1394,14 @@
   "warnings": []
  },
  "metadata:header_only:strip=False:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:header_only:strip=False:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1448,14 +1448,14 @@
   "warnings": []
  },
  "metadata:header_only:strip=False:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:header_only:strip=False:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1480,14 +1480,14 @@
   "warnings": []
  },
  "metadata:header_only:strip=True:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:header_only:strip=True:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1534,14 +1534,14 @@
   "warnings": []
  },
  "metadata:header_only:strip=True:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:header_only:strip=True:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1846,14 +1846,14 @@
   "warnings": []
  },
  "metadata:spaces:strip=False:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:spaces:strip=False:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1900,14 +1900,14 @@
   "warnings": []
  },
  "metadata:spaces:strip=False:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:spaces:strip=False:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -2402,28 +2402,28 @@
   "warnings": []
  },
  "update:leaving_id#0|test_lab=False": {
-  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's4'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's4'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "update:leaving_id#0|test_lab=True": {
-  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's4'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's4'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "update:new_id#0|test_lab=False": {
-  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's9'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's9'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "update:new_id#0|test_lab=True": {
-  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's9'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.",
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's9'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.",
   "kind": "tsv",
   "ok": false,
   "shared": [],

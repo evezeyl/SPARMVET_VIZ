@@ -79,3 +79,14 @@ def test_the_choices_on_the_screen_are_the_files_of_the_bundle(loaded, preset, f
     rendered = {n.rsplit("/", 1)[1] for n in names if re.search(r"/report\.(html|pdf|docx)$", n)}
     failed = [z.read(n).decode() for n in names if n.endswith("report_RENDER_FAILED.txt")]
     assert rendered == {f"report.{report}"}, failed
+
+
+def test_pdf_figures_with_an_html_report_say_that_the_report_shows_png_copies(loaded):
+    line = loaded.get_by_text("An HTML report shows PNG copies of the figures, not the PDF files.")
+    for plot, report, said in (("pdf", "html", True), ("png", "html", False), ("pdf", "pdf", False), ("pdf", "docx", False)):
+        loaded.locator(f"#export_plot_format input[value='{plot}']").check()
+        loaded.locator(f"#export_report_format input[value='{report}']").check()
+        if said:
+            expect(line).to_be_visible()
+        else:
+            expect(line).to_be_hidden()

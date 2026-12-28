@@ -10,7 +10,7 @@ import os
 from typing import Dict, List, Any
 import polars as pl
 from polars.exceptions import PanicException
-from transformer.data_wrangler import failed_step_words
+from transformer.data_wrangler import step_at_fault
 from transformer.registry import get_action_function, unknown_action_fix
 from utils.action_names import CAST, JOIN, JOIN_ASOF
 from transformer.join_diagnosis import JoinCheck
@@ -215,11 +215,16 @@ class DataAssembler:
         track_plain = any(isinstance(s, dict) and s.get("validate") in ("1:1", "1:m", "m:1") for s in steps)
         start_index = 0
 
+        # for the number of a failed step (`step_at_fault`, asked only after a failure): the table after each step and the tables the steps read. Lazy: nothing is computed
+        frames: List[pl.LazyFrame] = [next(iter(self.ingredients.values()))]
+        read: List[pl.LazyFrame] = list(frames)
+
         # Process the remaining steps
         for i in range(start_index, len(steps)):
             step = steps[i]
             action_name = step.get("action")
             if not action_name:
+                frames.append(frames[-1])
                 continue
 
             # Resolve the right-hand ingredient if it's a join-type action
@@ -292,8 +297,15 @@ class DataAssembler:
                 consolidated_lf = self.ingredients[first_key]
                 plain_lf = consolidated_lf
 
+            if right_id:
+                read.append(self.ingredients[right_id])
+
             if action_name in (JOIN, JOIN_ASOF) and right_id:
-                self._check_join_key_types(step, i + 1, consolidated_lf, self.ingredients[right_id])
+                try:
+                    self._check_join_key_types(step, i + 1, consolidated_lf, self.ingredients[right_id])
+                except pl.exceptions.PolarsError as exc:      # a table that cannot be read at all: an earlier step, or a table that is joined
+                    problem, _number = step_at_fault(read, frames, steps, i + 1, exc)
+                    self._fail_join(step, i + 1, problem, "Correct the step or the table the message names.", {"polars_error": str(exc)})
 
             if action_name == JOIN and right_id and step.get("validate") in ("1:1", "1:m", "m:1"):
                 # Polars decides whether the join fails; this only lets the engine explain the failure afterwards (join_diagnosis)
@@ -329,11 +341,13 @@ class DataAssembler:
                 consolidated_lf = action_func(consolidated_lf, step)
                 if track_plain:
                     plain_lf = action_func(plain_lf, {k: v for k, v in step.items() if k != "validate"})
+                frames.append(consolidated_lf)
             except pl.exceptions.ColumnNotFoundError as exc:
+                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Column not found during '{action_name}': {exc}",
-                    location=f"assembly step {i + 1}: action='{action_name}'",
+                    problem=problem,
+                    location=f"assembly step {number}" if number else "assembly",
                     fix=(
                         "Verify the column exists at this point in the step list. "
                         "Columns from a joined ingredient are only available AFTER the join step."
@@ -347,10 +361,11 @@ class DataAssembler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except pl.exceptions.SchemaError as exc:
+                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=f"Schema mismatch during '{action_name}': {exc}",
-                    location=f"assembly step {i + 1}: action='{action_name}'",
+                    problem=problem,
+                    location=f"assembly step {number}" if number else "assembly",
                     fix=(
                         "Join keys on both sides must share the same dtype. "
                         "Add a cast step before the join to normalise the mismatched column."
@@ -366,11 +381,12 @@ class DataAssembler:
             except TransformationError as exc:
                 # an action that refuses its step already says why in plain words (a missing parameter, a table that is not sorted):
                 # keep that message and add where it happened, never reduce it to the name of the exception
+                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=failed_step_words(i + 1, action_name, exc),
-                    location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}', assembly step {i + 1}: action='{action_name}'",
-                    fix=getattr(exc, "tip", None) or "Review the step parameters and the data state at this point in the step list.",
+                    problem=problem,
+                    location=f"data analysis recipe '{self.recipe_id}', join '{self.join_id}'" + (f", assembly step {number}" if number else ""),
+                    fix=(getattr(exc, "tip", None) if number == i + 1 else None) or "Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",
                     category="assembly",
                     surface="plot_overlay",
@@ -396,10 +412,11 @@ class DataAssembler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
+                problem, number = step_at_fault(read, frames, steps, i + 1, exc)
                 pe = PipelineError(
                     component="DataAssembler",
-                    problem=failed_step_words(i + 1, action_name, exc),
-                    location=f"assembly step {i + 1}: action='{action_name}'",
+                    problem=problem,
+                    location=f"assembly step {number}" if number else "assembly",
                     fix="Review the step parameters and the data state at this point in the step list.",
                     who="data_analysis_recipe_author",
                     category="assembly",

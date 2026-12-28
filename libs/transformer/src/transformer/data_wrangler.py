@@ -1,8 +1,9 @@
 # engine: python-polars (runs the steps of a tier on a Polars LazyFrame)
 # @deps
-# provides: class:DataWrangler, method:tier_steps, method:run
+# provides: class:DataWrangler, method:tier_steps, method:run, function:failed_step_words, function:step_at_fault
 # consumes: libs/transformer/src/transformer/actions/ (all registered actions via registry)
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-WRANGLER-1)
+#           libs/utils/src/utils/build_failure.py (computed_failure, first_failing_step, short_engine_text, without_counts: the number of the step that is wrong)
 #           libs/utils/src/utils/recipe_tiers.py (OLD_AUDIT_LIST, TWO_LIST_REMOVED: the removed second list of a tier is refused with the new form named)
 # consumed_by: libs/transformer/src/transformer/engine_python_polars.py (the entry that app/shared/engines.py hands to app/modules/orchestrator.py), app/modules/data_analysis_recipe_validator.py (tier_steps), libs/transformer/tests/debug_assembler.py, libs/transformer/tests/debug_wrangler.py
 # doc: .claude/rules/rules_data_engine.md, .claude/knowledge/architecture_decisions.md#ADR-094
@@ -16,6 +17,7 @@ from utils.action_names import JOIN
 from utils.errors import TransformationError, DataAnalysisRecipeError, SPARMVET_Error
 from utils.recipe_tiers import NAMED_TIERS, OLD_AUDIT_LIST, TWO_LIST_REMOVED, named_places
 from utils.pipeline_error import PipelineError
+from utils.build_failure import computed_failure, first_failing_step, short_engine_text, without_counts
 
 
 def failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
@@ -25,7 +27,35 @@ def failed_step_words(step_number: int, action_name: str, exc: BaseException) ->
         said = str(exc)
         own = f"step {action_name}: "                      # the actions begin their sentence with this; the step is already named here
         return f"step {step_number} ('{action_name}') failed: {said[len(own):] if said.startswith(own) else said}"
+    # the two failures of Polars that are the recipe's or the data's own are named in words, not by the class of the error
+    for kind, words in ((pl.exceptions.ColumnNotFoundError, "column not found"), (pl.exceptions.SchemaError, "the types do not fit")):
+        if isinstance(exc, kind):
+            return f"step {step_number} ('{action_name}') failed: {words}: {exc}"
     return f"step {step_number} ('{action_name}') failed with an unexpected error ({type(exc).__name__}): {exc}"
+
+
+def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseException) -> tuple:
+    """(the sentence, the number of the step that is wrong or None) when step `number` (1-based) of `steps` raised `exc`.
+
+    A table is lazy: a step that names a missing column is often told only by a LATER step that is the first to read the column names. `read` holds the tables
+    the steps read (the one they start from, and the right tables of the joins so far), `frames[k]` the table after step k. A table that is read and cannot be
+    computed: the fault is not in these steps and no number is given. Otherwise the first step whose table fails (`first_failing_step`), else the step that
+    raised. Nothing here runs unless a step failed."""
+    try:
+        for table in read:
+            broken = computed_failure(table)
+            if broken is not None:
+                return f"A table that these steps read cannot be built: {short_engine_text(without_counts(broken))}", None
+        found = first_failing_step(lambda k: frames[k], number - 1)
+    except (Exception, pl.exceptions.PanicException):   # the search for the step never replaces the failure by another one
+        return f"A step failed, and the app could not find which one: {short_engine_text(exc)}", None
+    if found is None:
+        return failed_step_words(number, steps[number - 1].get("action"), exc), number
+    number, error = found
+    action = steps[number - 1].get("action")
+    if isinstance(error, (SPARMVET_Error, pl.exceptions.ColumnNotFoundError, pl.exceptions.SchemaError)):
+        return failed_step_words(number, action, error), number
+    return f"step {number} ('{action}') failed: {short_engine_text(without_counts(error))}", number
 
 
 class DataWrangler:
@@ -109,6 +139,7 @@ class DataWrangler:
             return lf
 
         transformed_lf = lf
+        frames = [lf]       # the table after each step (lazy, nothing is computed), read only when a step fails (`step_at_fault`)
 
         for step_idx, rule in enumerate(wrangling_rules, start=1):
             action_name = rule.get("action")
@@ -149,11 +180,13 @@ class DataWrangler:
 
             try:
                 transformed_lf = action_func(transformed_lf, dict(rule))
+                frames.append(transformed_lf)
             except pl.exceptions.ColumnNotFoundError as exc:
+                problem, number = step_at_fault([lf], frames, wrangling_rules, step_idx, exc)
                 pe = PipelineError(
                     component="DataWrangler",
-                    problem=f"Column not found during '{action_name}': {exc}",
-                    location=f"wrangling step {step_idx}: action='{action_name}'",
+                    problem=problem,
+                    location=f"wrangling step {number}" if number else "wrangling",
                     fix="Verify the column name in the action spec matches the data schema exactly.",
                     who="data_analysis_recipe_author",
                     category="wrangling",
@@ -164,12 +197,13 @@ class DataWrangler:
                 print(pe.format())
                 raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe) from exc
             except Exception as exc:
+                problem, number = step_at_fault([lf], frames, wrangling_rules, step_idx, exc)
                 pe = PipelineError(
                     component="DataWrangler",
-                    problem=failed_step_words(step_idx, action_name, exc),
-                    location=f"wrangling step {step_idx}: action='{action_name}'",
-                    # an action that refuses its step says the way out in its `tip`: kept (an unexpected error has none)
-                    fix=getattr(exc, "tip", None) or "Review the action parameters and the data state at this step.",
+                    problem=problem,
+                    location=f"wrangling step {number}" if number else "wrangling",
+                    # an action that refuses its step says the way out in its `tip`: kept (an unexpected error has none; nor is it kept for another step)
+                    fix=(getattr(exc, "tip", None) if number == step_idx else None) or "Review the action parameters and the data state at this step.",
                     who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",

@@ -6,7 +6,7 @@ into a scratch folder and imports it as a NEW BLUEPRINT session (`DraftStore.imp
 every data file. Nothing is written in HOME's folders or next to the user's files. Nothing is assumed: the scaffold refuses a missing id choice.
 
 # @deps
-# provides: function:card_key, class:CardChoice, function:id_clashes, class:UploadedFiles, function:create_session, class:Created, class:Preview, function:preview_of, constant:PREVIEW_ROWS
+# provides: function:card_key, class:CardChoice, function:id_clashes, function:empty_id_warning, class:UploadedFiles, function:create_session, class:Created, class:Preview, function:preview_of, constant:PREVIEW_ROWS
 # consumes: app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_new_recipe_flow.py, app/tests/test_blueprint_new_recipe_steps.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2)
@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from app.shared.file_check import name_refusal, same_name_in_one_pick, size_refusal
 from app.blueprint.scaffold import KIND_METADATA, TEXT_TYPE, ScaffoldRefused, TableChoice, TableInfo, check_readable, column_note, read_file, scaffold_tables
 from utils.field_suggest import read_text_table
+from utils.id_completion import count_without_id
 from blueprint_arch.draft_session import SCAFFOLD_PREFIX, DraftSession, DraftStore, SessionRefused
 
 
@@ -129,6 +130,21 @@ def id_clashes(cards: Sequence[Tuple[str, str, str]]) -> Dict[str, str]:
             for table_id, names in by_id.items() if len(names) > 1 for name in names}
 
 
+def empty_id_warning(info: TableInfo, id_column: str) -> str:
+    """The warning shown on the card of one file before Create when the chosen id column has lines with no id, else "". Nothing is refused: such lines stay
+    in their table and the app does not count them as ids (D-0572 to D-0599). PROVISIONAL words."""
+    if id_column not in {c.header for c in info.columns}:
+        return ""
+    count = count_without_id(read_text_table(info.file).lazy(), id_column)
+    if not count:
+        return ""
+    lines = "1 line has" if count == 1 else f"{count} lines have"
+    them = "it stays" if count == 1 else "they stay"
+    return (f"Warning: {lines} no id in the column '{id_column}' (the cell is empty or holds only spaces). The app does not count such a line as an id: "
+            f"{them} in this table and no line is added for it to the other tables. You can still create the recipe. To give each line an id, correct the "
+            "file and add it again.")
+
+
 @dataclass(frozen=True)
 class Created:
     session: DraftSession
@@ -171,4 +187,4 @@ def preview_of(info: TableInfo, limit: int = PREVIEW_ROWS, *, id_column: Optiona
     return Preview(table_id or info.table_id, tuple(c.header for c in info.columns), types, notes, first, info.rows)
 
 
-__all__ = ["card_key", "CardChoice", "id_clashes", "UploadedFiles", "Created", "Preview", "preview_of", "PREVIEW_ROWS", "create_session", "ScaffoldRefused", "SessionRefused", "os"]
+__all__ = ["card_key", "CardChoice", "id_clashes", "empty_id_warning", "UploadedFiles", "Created", "Preview", "preview_of", "PREVIEW_ROWS", "create_session", "ScaffoldRefused", "SessionRefused", "os"]
