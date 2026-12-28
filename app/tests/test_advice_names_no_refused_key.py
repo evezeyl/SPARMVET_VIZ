@@ -1,11 +1,11 @@
 """No advice of the recipe checker (nor of the join errors of the engine) sends the user to a key that is refused (REFUSED-KEY-IN-TEXTS).
 
-Read: every text of the refused keys in `recipe_spec.yaml` (what to write instead), every text written in `recipe_check.py`, the join errors of the engine, and the
-instructions of the recipe agent. A refused key is a key of `renamed`, `old_shapes` or `from_forms` that no element of the format holds. Keys that are also ordinary words
+Read: every text of the refused keys in `recipe_spec.yaml` (what to write instead), every text written in the code of the libraries (`libs/*/src`) and of `app/`, and the
+instructions of the recipe agent. An occurrence that must stay is one line of `STAYS`, with its reason. A refused key is a key of `renamed`, `old_shapes` or `from_forms` that no element of the format holds. Keys that are also ordinary words
 (`ORDINARY_WORDS`) cannot be told from the sentence around them and are not looked for.
 
 # @deps
-# consumes: libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/recipe_check.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/actions/polars_time_joins.py, config/ui/agents/*.md
+# consumes: libs/utils/src/utils/recipe_spec.yaml, libs/*/src/**/*.py, app/**/*.py, config/ui/agents/*.md
 # @end_deps
 """
 import ast
@@ -18,7 +18,34 @@ from utils.recipe_check import check_recipe, spec
 REPO = Path(__file__).resolve().parents[2]
 SECTIONS = ("renamed", "old_shapes", "from_forms")
 ORDINARY_WORDS = {"category", "comments", "difficulty", "family", "fields", "height", "label", "labs", "metadata", "pattern", "reads", "recipe", "spec", "title"}
-SOURCES = ("libs/utils/src/utils/recipe_check.py", "libs/transformer/src/transformer/data_assembler.py", "libs/transformer/src/transformer/actions/polars_time_joins.py")
+SOURCES = tuple(sorted(p.relative_to(REPO).as_posix() for folder in (*REPO.glob("libs/*/src"), REPO / "app") for p in folder.rglob("*.py")
+                       if "tests" not in p.relative_to(REPO).parts))
+
+_UTILS = "libs/utils/src/utils"
+# (file, the words that stay): why. The words are taken out of the file's texts before the search, so another refused key beside them is still found.
+STAYS = {
+    ("app/handlers/export_handlers.py", "through the wrangling and the joins"): "the export report: the plain word for the data steps, not the key",
+    ("app/handlers/export_handlers.py", "source → wrangling → join"): "the export report: the name of a kind of node of the lineage diagram",
+    ("app/handlers/export_handlers.py", "lineage for this export"): "the export report: the sentence names the kinds of node of the diagram",
+    ("app/modules/data_analysis_recipe_validator.py", "'wrangling' is not a key any more"): "a refusal that names the old key",
+    ("app/shared/gate.py", "wrangling cannot run on this dataset"): "the plain word for the data steps of a table, not the key",
+    ("app/shared/gate.py", "the wrangling step"): "the plain word for a data step, not the key",
+    ("libs/transformer/src/transformer/data_wrangler.py", "wrangling step"): "the plain word for a data step, not the key",
+    (f"{_UTILS}/contract_migration.py", "final_contract"): "the note of the migration tool says which old key it rewrote",
+    (f"{_UTILS}/contract_migration.py", "output_fields removed"): "the note of the migration tool says which old key it removed",
+    (f"{_UTILS}/from_migration.py", "target_dataset -> from"): "the note of the migration tool says which old key it rewrote",
+    (f"{_UTILS}/from_migration.py", "still holds target_dataset"): "a refusal of the migration tool that names the old key",
+    (f"{_UTILS}/from_migration.py", "both target_dataset and from"): "a refusal of the migration tool that names the old key",
+    (f"{_UTILS}/from_migration.py", "ingredients -> from"): "the note of the migration tool says which old key it rewrote",
+    (f"{_UTILS}/pipeline_error.py", "'wrangling' | 'assembly'"): "the name of a stage of the pipeline in the description of a field, not the key",
+    (f"{_UTILS}/recipe_graph.py", "`ingredients` is now `from:`"): "a refusal that names the old key",
+    (f"{_UTILS}/recipe_graph.py", "`target_dataset` is now `from:`"): "a refusal that names the old key",
+    (f"{_UTILS}/recipe_migration.py", "display_name -> ui_label"): "the note of the migration tool says which old key it rewrote",
+    (f"{_UTILS}/recipe_structure.py", " / wrangling"): "the label of a lineage step: the plain word, not the key",
+    (f"{_UTILS}/strict_form_migration.py", "wrangling: "): "the migration tool writes and names the old key it rewrites",
+    (f"{_UTILS}/strict_form_migration.py", "wrangling []"): "the note of the migration tool says which old form it rewrote",
+    ("libs/viz_factory/src/viz_factory/checked_plot.py", "show_legend: false"): "show_legend is an argument of a plot layer; refused only in plot_defaults",
+}
 
 
 def _refused_words() -> set:
@@ -62,10 +89,22 @@ def test_no_advice_of_the_specification_names_a_refused_key():
     assert not {where: _named(text) for where, text in _advice_of_the_specification() if _named(text)}
 
 
-@pytest.mark.parametrize("path", SOURCES)
-def test_no_message_of_the_code_names_a_refused_key(path):
-    found = {where: _named(text) for where, text in _written_in(path) if _named(text)}
-    assert not found
+def _texts_without_what_stays(path: str):
+    stays = [words for file, words in STAYS if file == path]
+    for where, text in _written_in(path):
+        for words in stays:
+            text = text.replace(words, "")
+        yield where, text
+
+
+def test_no_message_of_the_code_names_a_refused_key():
+    assert any(p.startswith("libs/viz_factory/") for p in SOURCES) and any(p.startswith("app/") for p in SOURCES)
+    assert not {where: _named(text) for path in SOURCES for where, text in _texts_without_what_stays(path) if _named(text)}
+
+
+def test_every_line_of_the_list_of_what_stays_is_still_needed():
+    unused = [(path, words) for path, words in STAYS if not any(words in text and _named(text) for _, text in _written_in(path))]
+    assert not unused
 
 
 def test_the_instructions_of_the_recipe_agent_name_no_refused_key():

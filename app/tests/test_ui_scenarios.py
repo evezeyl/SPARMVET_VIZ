@@ -56,7 +56,7 @@ class TestUIScenarios(unittest.TestCase):
         # a name with no close column gets the general tip, not a made-up suggestion
         with self.assertRaises(VisualizationError) as raised:
             VizFactory().render(df, recipe({"x": "sample_id", "y": "zzzz"}), "p")
-        self.assertIn("use a column that exists in the target_dataset", raised.exception.tip)
+        self.assertIn("use a column that exists in the table named by from:", raised.exception.tip)
         self.assertIsNone(raised.exception.pipeline_error.evidence["near_match"])
 
         # the same recipe with the right column name draws
