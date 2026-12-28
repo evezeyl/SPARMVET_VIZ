@@ -22,7 +22,7 @@ def _register(monkeypatch, module, probe):
     monkeypatch.setattr(module, "get_action_function", lambda name: actions[name])
 
 
-@pytest.mark.parametrize("probe, words", [(_ask_the_names, "column not found"), (_wrong_types, "the types do not fit")], ids=["column", "types"])
+@pytest.mark.parametrize("probe, words", [(_ask_the_names, "is not in the table at this step"), (_wrong_types, "the types do not fit")], ids=["column", "types"])
 def test_a_wrangling_step_is_numbered(monkeypatch, probe, words):
     from transformer import data_wrangler
     _register(monkeypatch, data_wrangler, probe)
@@ -32,7 +32,7 @@ def test_a_wrangling_step_is_numbered(monkeypatch, probe, words):
     assert "unexpected" not in str(error.value)
 
 
-@pytest.mark.parametrize("probe, words", [(_ask_the_names, "column not found"), (_wrong_types, "the types do not fit")], ids=["column", "types"])
+@pytest.mark.parametrize("probe, words", [(_ask_the_names, "is not in the table at this step"), (_wrong_types, "the types do not fit")], ids=["column", "types"])
 def test_a_step_of_a_join_is_numbered(monkeypatch, probe, words):
     from transformer import data_assembler
     _register(monkeypatch, data_assembler, probe)

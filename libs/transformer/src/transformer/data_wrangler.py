@@ -8,6 +8,7 @@
 # consumed_by: libs/transformer/src/transformer/engine_python_polars.py (the entry that app/shared/engines.py hands to app/modules/orchestrator.py), app/modules/data_analysis_recipe_validator.py (tier_steps), libs/transformer/tests/debug_assembler.py, libs/transformer/tests/debug_wrangler.py
 # doc: .claude/rules/rules_data_engine.md, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
+import logging
 import polars as pl
 from typing import Dict, Any, List
 # Import the registry functions
@@ -21,17 +22,20 @@ from utils.build_failure import computed_failure, first_failing_step, short_engi
 
 
 def failed_step_words(step_number: int, action_name: str, exc: BaseException) -> str:
-    """The plain sentence for a step that failed: which step and action, and what is wrong, with no name of an internal error class (an error of our own says what is wrong in its own text; any other
-    error is told as unexpected, with its kind in brackets, so that it can still be traced)."""
+    """The plain sentence for a step that failed: which step and action, and what is wrong, with no name of an internal error class and no query plan (an error of our own says
+    what is wrong in its own text). The technical text goes to the log."""
+    head = f"step {step_number} ('{action_name}') failed"
     if isinstance(exc, SPARMVET_Error):
         said = str(exc)
         own = f"step {action_name}: "                      # the actions begin their sentence with this; the step is already named here
-        return f"step {step_number} ('{action_name}') failed: {said[len(own):] if said.startswith(own) else said}"
-    # the two failures of Polars that are the recipe's or the data's own are named in words, not by the class of the error
-    for kind, words in ((pl.exceptions.ColumnNotFoundError, "column not found"), (pl.exceptions.SchemaError, "the types do not fit")):
-        if isinstance(exc, kind):
-            return f"step {step_number} ('{action_name}') failed: {words}: {exc}"
-    return f"step {step_number} ('{action_name}') failed with an unexpected error ({type(exc).__name__}): {exc}"
+        return f"{head}: {said[len(own):] if said.startswith(own) else said}"
+    logging.getLogger(__name__).info("%s: %s: %s", head, type(exc).__name__, exc)
+    if isinstance(exc, pl.exceptions.ColumnNotFoundError):
+        return f"{head}: {short_engine_text(exc)}"
+    if isinstance(exc, pl.exceptions.SchemaError):
+        return f"{head}: the types do not fit: {short_engine_text(exc)}"
+    what = f"the key {exc} was not found" if isinstance(exc, KeyError) else short_engine_text(exc)
+    return f"{head} with an unexpected error: {what}"
 
 
 def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseException) -> tuple:
@@ -53,8 +57,9 @@ def step_at_fault(read: list, frames: list, steps: list, number: int, exc: BaseE
         return failed_step_words(number, steps[number - 1].get("action"), exc), number
     number, error = found
     action = steps[number - 1].get("action")
-    if isinstance(error, (SPARMVET_Error, pl.exceptions.ColumnNotFoundError, pl.exceptions.SchemaError)):
+    if isinstance(error, (pl.exceptions.ColumnNotFoundError, pl.exceptions.SchemaError)) or not isinstance(error, pl.exceptions.PolarsError):
         return failed_step_words(number, action, error), number
+    logging.getLogger(__name__).info("step %s ('%s') failed: %s", number, action, error)
     return f"step {number} ('{action}') failed: {short_engine_text(without_counts(error))}", number
 
 

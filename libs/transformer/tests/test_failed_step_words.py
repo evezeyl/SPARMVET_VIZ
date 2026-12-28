@@ -25,5 +25,5 @@ def test_an_error_of_our_own_is_told_by_step_and_action_with_what_is_wrong_and_n
 
 def test_any_other_error_is_told_as_unexpected_with_its_kind_so_that_it_can_be_traced():
     said = failed_step_words(3, "polars_cast", ValueError("bad value"))
-    assert said == "step 3 ('polars_cast') failed with an unexpected error (ValueError): bad value"
+    assert said == "step 3 ('polars_cast') failed with an unexpected error: bad value"
     assert "raised" not in said
