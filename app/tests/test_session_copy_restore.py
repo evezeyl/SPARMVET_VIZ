@@ -27,6 +27,7 @@ from shiny import reactive
 
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
+from app.modules.session_import import _audit_profile_refusal, _original_refusal
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import SessionManager
 from app.tests.register_seed import a_step, data_files
@@ -99,13 +100,24 @@ def test_a_copy_that_cannot_be_kept_makes_no_register(tmp_path, monkeypatch):
     assert not [p for p in manager.root.iterdir() if p.is_dir()]
 
 
+def _drop_the_metadata_mark(path: Path) -> None:
+    """The template of an older session: its metadata_schema names no id column."""
+    fields = path.parent / path.stem / "input_fields" / "metadata_schema_input_fields.yaml"
+    text = fields.read_text(encoding="utf-8")
+    assert "is_entity_id: true" in text
+    fields.write_text(text.replace("is_entity_id: true", "is_entity_id: false"), encoding="utf-8")
+    clear_data_analysis_recipe_cache()
+
+
 # -- Restore ----------------------------------------------------------------------------------------------------------------
 
-def _scene(tmp_path, monkeypatch, *, save_sha: str | None = None):
+def _scene(tmp_path, monkeypatch, *, save_sha: str | None = None, unmarked: bool = False):
     """A session of the demo template (register KEY, its copy kept) with one save made on the copy; the template on disk is then edited."""
     version, trigger = reactive.Value(0), reactive.Value(0)
     recipes = tmp_path / "recipes"
     path = _template(recipes)
+    if unmarked:
+        _drop_the_metadata_mark(path)
     files = data_files(tmp_path / "data")
     view = TinyView(files, recipes)
     screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe=DEMO,
@@ -167,6 +179,31 @@ def test_a_refused_restore_leaves_the_run_it_had(tmp_path, monkeypatch):
     screen.run("_handle_session_actions")
     assert screen.texts("error"), screen.notes
     assert view.recipe_run(DEMO) is None
+
+
+def _says_why_and_what_to_do(text: str, opening: str) -> None:
+    assert f"was not {opening} and nothing was changed" in text
+    assert "does not name its id column" in text and "uploaded metadata file cannot be checked" in text
+    assert "Suggestion:" in text and "start a new session from a template" in text and "is_entity_id: true" in text
+    assert "write is_entity_id" not in text      # the checker's fix for a template is not told for a session's copy
+
+
+def test_a_restore_of_a_session_whose_copy_names_no_metadata_id_says_why_and_what_to_do(tmp_path, monkeypatch):
+    screen, view, _copy, version, _ = _scene(tmp_path, monkeypatch, unmarked=True)
+    screen.run("_handle_session_actions")
+    [text] = screen.texts("error")
+    _says_why_and_what_to_do(text, "restored")
+    assert view.recipe_run(DEMO) is None
+
+
+def test_an_import_of_a_session_whose_copy_names_no_metadata_id_says_why_and_what_to_do(tmp_path):
+    path = _template(tmp_path / "recipes")
+    _drop_the_metadata_mark(path)
+    judged = tmp_path / "judged" / f"{DEMO}.yaml"      # the reader names the copy by its recipe id
+    judged.parent.mkdir()
+    judged.write_text(rc.import_template(path).text, encoding="utf-8")
+    assert _original_refusal(judged) is None
+    _says_why_and_what_to_do(_audit_profile_refusal(judged), "imported")
 
 
 # -- Delete -----------------------------------------------------------------------------------------------------------------

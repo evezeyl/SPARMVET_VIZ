@@ -1562,14 +1562,14 @@
   "warnings": []
  },
  "metadata:identical:strip=False:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:identical:strip=False:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1604,14 +1604,14 @@
   "warnings": []
  },
  "metadata:identical:strip=False:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:identical:strip=False:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1632,14 +1632,14 @@
   "warnings": []
  },
  "metadata:identical:strip=True:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:identical:strip=True:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1674,14 +1674,14 @@
   "warnings": []
  },
  "metadata:identical:strip=True:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:identical:strip=True:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1702,14 +1702,14 @@
   "warnings": []
  },
  "metadata:missing_id:strip=False:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:missing_id:strip=False:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1744,14 +1744,14 @@
   "warnings": []
  },
  "metadata:missing_id:strip=False:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:missing_id:strip=False:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1772,14 +1772,14 @@
   "warnings": []
  },
  "metadata:missing_id:strip=True:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:missing_id:strip=True:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1814,14 +1814,14 @@
   "warnings": []
  },
  "metadata:missing_id:strip=True:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:missing_id:strip=True:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1928,14 +1928,14 @@
   "warnings": []
  },
  "metadata:spaces:strip=True:twin=False:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:spaces:strip=True:twin=False:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -1970,14 +1970,14 @@
   "warnings": []
  },
  "metadata:spaces:strip=True:twin=True:metadata_schema#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "metadata:spaces:strip=True:twin=True:metadata_schema#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -2476,14 +2476,14 @@
   ]
  },
  "update:repeat#0|test_lab=False": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta_v2.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "update:repeat#0|test_lab=True": {
-  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "error": "The metadata file 'meta_v2.tsv' has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -2504,14 +2504,14 @@
   "warnings": []
  },
  "update:wrong_header#0|test_lab=False": {
-  "error": "Column(s) ['year'] declared in input_fields for 'metadata_schema' not found in the source file (expected file headers: ['year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "error": "The metadata file 'meta_v2.tsv' was refused: Column(s) ['year'] declared in input_fields for 'metadata_schema' not found in the source file (expected file headers: ['year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "update:wrong_header#0|test_lab=True": {
-  "error": "Column(s) ['year'] declared in input_fields for 'metadata_schema' not found in the source file (expected file headers: ['year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "error": "The metadata file 'meta_v2.tsv' was refused: Column(s) ['year'] declared in input_fields for 'metadata_schema' not found in the source file (expected file headers: ['year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
