@@ -97,7 +97,8 @@ def id_set_refusal(file_name: str, id_column: str, check: IdSetCheck) -> Optiona
     message = (f"The metadata file '{file_name}' would change the set of ids of this session; " + "; ".join(parts)
                + ". The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them.")
     way_out = ("A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file "
-               "(remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data tables.")
+               "(remove the new ids, put back the missing ones) and upload it again. The data of other ids is another session: upload its data files and this "
+               "metadata file together, in one Apply. If those data are loaded already, open the app again first and, if it lists your sessions, start a new one.")
     return f"{message}{SEPARATOR}{way_out}"
 
 

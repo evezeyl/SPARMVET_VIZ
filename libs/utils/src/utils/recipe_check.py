@@ -1828,7 +1828,7 @@ class _Check:
             names = f"column {left_col!r}" if left_col == right_col else f"column {left_col!r} (left) and {right_col!r} (right)"
             self.add("J09", where, f"the join key types differ: {names} is {left_type} in the left table and {right_type} in {right_id}",
                      f"declare the same type for this field in input_fields of both tables. A polars_cast step before the join changes only the left table "
-                     f"(the table at this step); the type of {right_id} is changed in its own input_fields or in its own wrangling. "
+                     f"(the table at this step); the type of {right_id} is changed in its own input_fields or by a polars_cast step in its own tier1. "
                      "The engine does not change the type of a join key for you")
 
     def every_action_is_text(self) -> bool:

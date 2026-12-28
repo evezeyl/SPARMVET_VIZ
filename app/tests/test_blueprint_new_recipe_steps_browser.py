@@ -293,3 +293,20 @@ def test_no_id_column_is_not_offered_once_the_table_is_said_to_be_the_metadata(b
         expect(select.locator("option[value='__none__']")).to_have_count(1, timeout=15000)
     finally:
         page.close()
+
+
+def test_an_id_column_with_empty_cells_is_said_before_create_with_the_number(browser, screen_app, tmp_path):
+    (tmp_path / "gaps.tsv").write_text("sample\tvalue\n001\t1\n\t2\n\t3\n004\t4\n", encoding="utf-8")
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    try:
+        _new_recipe(page, screen_app, "gaps")
+        _give(page, tmp_path, "gaps.tsv")
+        line = page.locator("#bp-noid_gaps_tsv")
+        expect(line).to_have_text("")
+        page.select_option("#bp-idcol_gaps_tsv", "sample")
+        expect(line).to_contain_text("2 lines have no id in the column 'sample'", timeout=15000)
+        page.select_option("#bp-idcol_gaps_tsv", "value")
+        expect(line).to_have_text("", timeout=15000)
+    finally:
+        page.close()

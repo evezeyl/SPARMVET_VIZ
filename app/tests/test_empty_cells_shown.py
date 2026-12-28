@@ -75,7 +75,7 @@ def test_the_recipes_the_app_writes_name_the_empty_text():
 
 
 def test_tables_stored_before_this_change_are_not_served():
-    assert ENGINE_CACHE_VERSION == "9"
+    assert ENGINE_CACHE_VERSION == "10"
 
 
 # -- what the advice says: a session's own copy cannot be changed, and a column with its own list is named ---------------------

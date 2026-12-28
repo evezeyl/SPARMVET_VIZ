@@ -108,6 +108,9 @@ class _Manager:
         return {}
 
 
+PANELS = {"export_enabled", "session_management_enabled"}      # the panels that hold the two import controls: without them the handlers are not registered
+
+
 def _session_world(monkeypatch, tmp_path, enabled):
     shown = []
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
@@ -137,7 +140,7 @@ def _session_world(monkeypatch, tmp_path, enabled):
 @pytest.mark.parametrize("button, flag, other", [("import_bundle_upload", "bundle_import_enabled", "session_zip_import_enabled"),
                                                   ("session_import_upload", "session_zip_import_enabled", "bundle_import_enabled")])
 def test_a_request_that_reaches_the_handler_is_refused_when_its_switch_is_off(monkeypatch, tmp_path, button, flag, other):
-    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled={other})
+    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled=PANELS | {other})
     live_input.set(button, info)
     _flush()
     assert manager.imported == [], "the import ran although its switch is off"
@@ -146,7 +149,7 @@ def test_a_request_that_reaches_the_handler_is_refused_when_its_switch_is_off(mo
 
 @pytest.mark.parametrize("button, flag", [("import_bundle_upload", "bundle_import_enabled"), ("session_import_upload", "session_zip_import_enabled")])
 def test_the_import_works_when_its_switch_is_on(monkeypatch, tmp_path, button, flag):
-    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled={flag})
+    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled=PANELS | {flag})
     live_input.set(button, info)
     _flush()
     assert len(manager.imported) == 1, shown
@@ -175,7 +178,7 @@ def test_the_export_panel_creates_the_bundle_import_only_when_on(monkeypatch):
 @pytest.mark.parametrize("button, flag, expected", [("import_bundle_upload", "bundle_import_enabled", "bundle"), ("session_import_upload", "session_zip_import_enabled", "session")])
 def test_each_button_hands_the_reader_its_own_kind(monkeypatch, tmp_path, button, flag, expected):
     """D-1342: the handler of each button asks the reader for its own kind, so the other kind of zip is refused there."""
-    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled={flag})
+    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled=PANELS | {flag})
     live_input.set(button, info)
     _flush()
     assert manager.expects == [expected], (manager.expects, shown)

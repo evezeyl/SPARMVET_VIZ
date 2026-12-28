@@ -53,7 +53,7 @@ from typing import Any, Callable, Optional
 import polars as pl
 
 from app.blueprint.draft_reader import DraftTableReader
-from app.shared.build import (rows_of, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
+from app.shared.build import (rows_of, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, broken_table_of_join, explain_join_failure, explain_table_failure, explain_tier2_failure,
                               explain_tier3_failure, draw_plot, draw_plot_proof, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
                               tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.shared.engines import PlotEngines
@@ -358,7 +358,13 @@ class PreviewService:
             if stored is not None:
                 return stored, key
             with _at(name, 1):
-                lf = parts.assembler.assemble(copy.deepcopy(parts.steps))
+                try:
+                    lf = parts.assembler.assemble(copy.deepcopy(parts.steps))
+                except Exception as exc:       # a joined table whose own step is wrong is told only here (as HOME's `_materialize_tier1`)
+                    told = broken_table_of_join(exc, rid, raw, name, parts, read_tables, schemas, locate, memo)
+                    if told is None:
+                        raise
+                    raise told from exc
             try:
                 return store_table(lf, path, TIER1_KEY_META, key, join_checks=parts.assembler.join_checks,
                                    still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key

@@ -151,6 +151,21 @@ def define_session_server(input, output, session, *,
     # error does (Processing issues table and Alerts panel, once, after the flush).
     _report_issue = make_issue_reporter(session, session_processing_issues, notification_log)
 
+    # Positive inclusion (ADR-071): a handler exists only where its control does, so that a changed page cannot reach what the setup switched off. The Session panel needs
+    # `session_management_enabled`; the bundle import is a control of the Export panel (`export_enabled`), and the dialog about an existing session is asked by both. The two
+    # import switches are asked inside `_start_import`. The notice of a changed template and "Load the newest state" are HOME's own: they exist in every setup.
+    _panel_on = bootloader.is_enabled("session_management_enabled")
+    _export_on = bootloader.is_enabled("export_enabled")
+
+    def _panel_effect(fn):
+        return reactive.Effect(fn) if _panel_on else fn
+
+    def _bundle_effect(fn):
+        return reactive.Effect(fn) if _export_on else fn
+
+    def _answer_effect(fn):
+        return reactive.Effect(fn) if _panel_on or _export_on else fn
+
     # What was told for which box, so that a failure to read a box or to save a label is told once and not at every re-run of
     # the effect below (the effect re-runs whenever any box of the screen changes). `_notify` reads and then sets the
     # notification log, so it is only ever called under `reactive.isolate()`: an effect that called it in its own context would
@@ -189,7 +204,7 @@ def define_session_server(input, output, session, *,
     # the render reads only that value (R1).
     _panel_inputs = reactive.Value(("", 0, ""))
 
-    @reactive.Effect
+    @_panel_effect
     def _sync_panel_inputs():
         key, applies, metadata = "", 0, ""
         if home_state is not None:
@@ -212,7 +227,7 @@ def define_session_server(input, output, session, *,
     # while the page is open), and not when its own action writes state (R1 to R3). The set is copied into a value of its own, written only when it differs.
     _cards_shown = reactive.Value(())
 
-    @reactive.Effect
+    @_panel_effect
     def _sync_cards_shown():
         _panel_inputs.get()
         _session_list_version.get()
@@ -233,16 +248,8 @@ def define_session_server(input, output, session, *,
 
     # ── 22-D: Session panel ────────────────────────────────────────
 
-    @output
-    @render.ui
     def session_management_ui():
-        """Session panel — gated by session_management_enabled flag.
-
-        Gated by the flag, never by an app features name (ADR-053).
-        """
-        if not bootloader.is_enabled("session_management_enabled"):
-            return ui.div()
-
+        """Session panel (registered below only with `session_management_enabled`; never by an app features name, ADR-053)."""
         if session_manager is None:
             return ui.div(ui.p("Session manager unavailable.", class_="text-muted small"))
 
@@ -525,12 +532,12 @@ def define_session_server(input, output, session, *,
             return
         _finish_import(None, zip_bytes, _EXPECT[kind])
 
-    @reactive.Effect
+    @_panel_effect
     @reactive.event(input.session_import_upload)
     def _handle_session_import():
         _start_import(input.session_import_upload(), "session_zip")
 
-    @reactive.Effect
+    @_bundle_effect
     @reactive.event(input.import_bundle_upload)
     def _handle_bundle_import():
         _start_import(input.import_bundle_upload(), "bundle")
@@ -546,23 +553,22 @@ def define_session_server(input, output, session, *,
             return
         _finish_import(on_exists, zip_bytes, expect)
 
-    @reactive.Effect
+    @_answer_effect
     @reactive.event(input.session_import_replace)
     def _handle_import_replace():
         _answer_import("replace")
 
-    @reactive.Effect
+    @_answer_effect
     @reactive.event(input.session_import_keep)
     def _handle_import_keep():
         _answer_import("keep_both")
 
-    @reactive.Effect
+    @_answer_effect
     @reactive.event(input.session_import_cancel)
     def _handle_import_cancel():
         _answer_import(None)
 
     # ── Phase 25-G: Active-session export (.zip) ─────────────────────────────
-    @render.download(filename=lambda: _active_session_export_filename())
     async def session_export_active():
         """Zip the active session directory (SPARMVET-VIZ_APP/sessions/{session_id}/) → bytes. When no export is made, the download is the zip of a refused export (`blocked_export_zip`,
         the sentence in `EXPORT_NOT_CREATED.txt`): a browser saves what it gets, and an empty .zip would say nothing."""
@@ -652,7 +658,7 @@ def define_session_server(input, output, session, *,
                     on_error(exc)
         go(True)
 
-    @reactive.Effect
+    @_panel_effect
     @reactive.event(lambda: safe_input(input, "session_list_choice", None) if safe_input is not None else None, ignore_none=True)
     def _continue_from_list():
         answer = safe_input(input, "session_list_choice", None) or {}
@@ -682,7 +688,7 @@ def define_session_server(input, output, session, *,
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use
     # a single reactive scan over all known sessions to catch clicks.
-    @reactive.Effect
+    @_panel_effect
     def _handle_session_actions():
         if session_manager is None or home_state is None:
             return
@@ -847,7 +853,7 @@ def define_session_server(input, output, session, *,
             ),
         ))
 
-    @reactive.Effect
+    @_panel_effect
     @reactive.event(input.session_delete_one_confirm)
     @_notify.as_one_result
     def _handle_delete_one_confirmed():
@@ -946,7 +952,7 @@ def define_session_server(input, output, session, *,
 
     # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
     # pattern as the propagation modal in filter_and_audit_handlers.py.
-    @reactive.Effect
+    @_panel_effect
     @reactive.event(input.session_delete_all_btn)
     def _show_delete_all_confirm():
         if session_manager is None:
@@ -976,7 +982,7 @@ def define_session_server(input, output, session, *,
             ),
         ))
 
-    @reactive.Effect
+    @_panel_effect
     @reactive.event(input.session_delete_all_confirm)
     @_notify.as_one_result
     def _handle_delete_all_confirmed():
@@ -1391,3 +1397,8 @@ def define_session_server(input, output, session, *,
                 "view are unchanged.",
                 type="message", duration=5,
             )
+
+    # The two outputs of the panel: `render` registers what it wraps, so it is not called where the panel is off.
+    if _panel_on:
+        output(render.ui(session_management_ui))
+        render.download(filename=lambda: _active_session_export_filename())(session_export_active)

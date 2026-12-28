@@ -181,3 +181,29 @@ def test_the_scan_given_back_is_the_file_just_written_even_if_the_name_is_replac
     lf = write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), key="K", metadata={"sparmvet_tier1_key": "K"})
     write_anchor(pl.DataFrame({"a": [9]}).lazy(), str(path), key="L", metadata={"sparmvet_tier1_key": "L"})
     assert lf.collect()["a"].to_list() == [1, 2]
+
+
+def _meddle_after_the_rename(monkeypatch, meddle):
+    """Run `meddle(path)` between the rename of the new table and the read that checks it."""
+    from transformer import anchor
+    real = os.replace
+
+    def replaced(source, target):
+        monkeypatch.setattr(anchor.os, "replace", real)
+        real(source, target)
+        meddle(str(target))
+
+    monkeypatch.setattr(anchor.os, "replace", replaced)
+
+
+def test_a_table_that_another_writer_replaced_before_the_check_is_not_given_to_the_caller(tmp_path, monkeypatch):
+    path = str(tmp_path / "C.parquet")
+    other = pl.DataFrame({"a": [9]}).lazy()
+    _meddle_after_the_rename(monkeypatch, lambda target: write_anchor(other, target, key="L"))
+    assert write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), path, key="K").collect()["a"].to_list() == [1, 2]
+
+
+def test_a_stored_file_that_cannot_be_read_back_is_not_served(tmp_path, monkeypatch):
+    path = tmp_path / "C.parquet"
+    _meddle_after_the_rename(monkeypatch, lambda target: path.write_bytes(b"not a parquet file"))
+    assert write_anchor(pl.DataFrame({"a": [1, 2]}).lazy(), str(path), key="K").collect()["a"].to_list() == [1, 2]
