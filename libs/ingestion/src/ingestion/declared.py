@@ -19,7 +19,7 @@ import polars as pl
 
 from utils.errors import IngestionError
 from utils.polars_types import FORMAT_EXAMPLES, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
-from utils.recipe_check import spec as recipe_spec
+from utils.recipe_check import old_type_word_fix
 
 # @deps
 # provides: function:apply_declared
@@ -53,10 +53,8 @@ def field_dtype(dataset_name: str, slug: str, field: Dict[str, Any]):
         raise _fail(f"Data schema '{dataset_name}', field '{slug}': type is missing",
                     f"Write a Polars dtype for '{slug}', for example type: String. Allowed: {', '.join(text_dtype_names())}.")
     if name not in text_dtype_names():
-        spec = recipe_spec()
-        advice = spec.get("type_suggestions", {}).get(name)
-        replacement = spec.get("renamed_types", {}).get(name)
-        hint = " " + " ".join(advice) if advice else f" Write {replacement}." if replacement else ""
+        fix = old_type_word_fix(name)
+        hint = "" if fix is None else " " + fix[0].upper() + fix[1:] + ("" if fix.endswith(".") else ".")
         raise _fail(f"Data schema '{dataset_name}', field '{slug}': '{name}' is not a Polars dtype that a text file can hold.{hint}",
                     f"Allowed: {', '.join(text_dtype_names())}.")
     if name in FORMAT_EXAMPLES:

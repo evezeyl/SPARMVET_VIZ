@@ -91,6 +91,14 @@ It approximates a user without rights (uv and Python in a temporary folder, noth
 
 Releases are made at the institute's repository (section 9 says how the code gets there). Two things are published by themselves at the institute: a push to its `main` publishes the online documentation, and a `release-...` tag pushed to it starts the workflow, which publishes the container image when the tests pass (section 7). The zips and the GitHub release are made by hand, as below; note that `gh release create` makes the tag when it does not exist yet, and that starts the workflow too. Before each release, read Anthropic's terms for Claude again ([Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) and check that the texts about the helper still hold; write the date here. Last reading: 2026-12-24.
 
+**For each version, before its tag: the two Restore tests.** An audit step is accepted only if a saved session brings it back, and this is tested again for each version. The workflow does not run these tests: it checks the built zips and the image, and does not install the test tools of the project. Run them yourself on the commit you are about to tag, with the test tools installed (`uv pip install -e ".[test]"` and `playwright install chromium`, once):
+
+```bash
+PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python assets/scripts/run_capped.py -- ./.venv/bin/python -m pytest app/tests/test_restore_round_trip.py app/tests/test_restore_round_trip_browser.py -q
+```
+
+A failure stops the release: do not push the tag.
+
 When the run is green:
 
 1. Download the artifacts of the run (`sparmvet-demo-Windows`, `sparmvet-demo-Linux`), or build the zips yourself.
@@ -184,7 +192,7 @@ Then check on hub.docker.com that the repository `sparmvet-demo` is public. A pu
 2. **Two repository secrets.** On GitHub, in the repository that makes the release (the institute's): Settings, Secrets and variables, Actions, New repository secret. Make `DOCKERHUB_USERNAME` (your Docker Hub user name, `evezeyl`, not your e-mail address) and `DOCKERHUB_TOKEN` (the token of step 1). Without them the workflow still publishes to ghcr.io and says in its summary that Docker Hub was skipped. You do **not** make any secret for ghcr.io: the job uses the token every run has, and may write packages only in that one job.
 3. **After the first release: make the ghcr.io package public.** A new package starts **private**. On GitHub open the Packages of the organisation, `sparmvet-demo`, Package settings, Danger Zone, Change visibility, Public. Until you do this, nobody but you can pull it. The package is linked to the repository by itself (the label `org.opencontainers.image.source` of the image). Check also that the Docker Hub repository `sparmvet-demo`, which Docker Hub creates at the first push, is public.
 
-*Making a release.* Push a tag that starts with `release-`; the part after `release-` becomes the image's release tag, so use letters, digits, dot, underscore and hyphen, for example `release-0.1.0`:
+*Making a release.* Run the two Restore tests of section 4 first. Then push a tag that starts with `release-`; the part after `release-` becomes the image's release tag, so use letters, digits, dot, underscore and hyphen, for example `release-0.1.0`:
 
 ```bash
 git tag release-0.1.0 && git push upstream release-0.1.0   # to the institute only (the remote `upstream`); starts the workflow: zips and image are built and smoke-tested, then the image is pushed

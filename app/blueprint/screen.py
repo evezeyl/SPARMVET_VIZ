@@ -41,7 +41,7 @@ from app.blueprint.new_recipe_flow import CardChoice, Created, UploadedFiles, ca
 from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, column_note
 from app.shared import column_note_view
 from app.shared.plot_rows_line import show_rows_words
-from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK
+from app.blueprint.screen_model import NOTE_KEYS, Done, Refused, ScreenModel, Selection, Shared, KINDS_EDITED_IN_A_FORM, STEP_MARK, step_count_lines
 from app.blueprint import guide_tab, into_view, used_lists, used_panel, words
 from app.blueprint.used_panel import click as _click
 from app.blueprint.form_panels import FormPanels, problem_box
@@ -1120,15 +1120,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 out.append(ui.div(line, class_="spv-bp-note"))
         out.append(ui.HTML(_table_html(result.head, notes=notes)))
         counts = m.step_rows(sel) if sel.kind == "tier" and steps else None
-        if counts is not None and counts.rows:
-            lines = []
-            before = None
-            for n, rows in enumerate(counts.rows, start=1):
-                action = steps[n - 1].get("action", "") if n - 1 < len(steps) else ""
-                lines.append(ui.div(f"Step {n} ({action}): " + (f"{before} rows before, {rows} after ({before - rows} removed)." if before is not None and before >= rows
-                                                                  else f"{rows} rows after."), class_="spv-bp-nodenote"))
-                before = rows
-            out.extend(lines)
+        if counts is not None:
+            out.extend(ui.div(line, class_="spv-bp-nodenote") for line in step_count_lines(counts))
         return ui.div(*out)
 
     def follow_screen_size() -> None:

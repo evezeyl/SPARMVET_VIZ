@@ -195,7 +195,6 @@ KNOWN_FRAGMENTS_INCLUDED_BY_NOTHING = {
         "converted to format 1 (RECIPES-SMALL-1, kept by Eve's decision of 2026-11-15); no recipe includes it: the demo recipe joins the reference table in ResFinder_with_metadata with steps of its own (the multi-resistance flag, 2026-11-29)",
     "1_test_data_ST22_dummy/plots/FastP_reads_boxplot.yaml": "found 2026-11-15, not decided",
     "1_test_data_ST22_dummy/wrangling/Detailed_Summary_assembly_wrangling.yaml": "found 2026-11-15, not decided",
-    "stress_test_master/plots/final_plot.yaml": "found 2026-11-15, not decided",
 }
 
 

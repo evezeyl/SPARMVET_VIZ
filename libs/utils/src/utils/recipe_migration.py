@@ -3,7 +3,7 @@
 What it does to a recipe in format 0 (the unversioned recipes before 2026-11-13):
 - adds `spec_version`, `data_engine` and `plot_engine` after `id`;
 - renames `info.display_name` to `ui_label`, `is_primary_key` and `is_entity_key` to `is_entity_id`, `source_name` to `original_name`;
-- turns every field type into its Polars name (`categorical` was always a String);
+- turns every field type into its Polars name; `categorical` has three, which draw the levels in different orders, so it is left and reported;
 - writes into every schema the settings the hidden sanitiser applied (`null_values` with its 14 texts and `strip: true`),
   so no table changes (spec 7.3);
 - unwraps an `input_fields` fragment that repeats its own key (T13).
@@ -104,6 +104,10 @@ def _field_edits(text: str, fields: yaml.Node, report: List[str], where: str) ->
             elif key == "type" and isinstance(value_node, yaml.ScalarNode):
                 old = value_node.value
                 new = types.get(old) or types.get(str(old).lower())
+                if old not in valid and str(old).lower() in spec()["type_suggestions"]:
+                    report.append(f"{where}.{_scalar_text(slug_node)}: the type {old!r} was not changed; a person must choose. "
+                                  + " ".join(spec()["type_suggestions"][str(old).lower()]))
+                    continue
                 if old in valid or new is None and old not in types:
                     if old not in valid:
                         report.append(f"{where}.{_scalar_text(slug_node)}: the type {old!r} has no known replacement; a person must choose")

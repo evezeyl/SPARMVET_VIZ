@@ -470,7 +470,7 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, pla
             said = str(exc)
             own = f"step {number} ('{action}') failed: "           # the step runner already names the step: said once, here
             said = said[len(own):] if said.startswith(own) else said
-            why = (said + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
+            why = (said + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) and exc.tip not in said else "")).strip()
             raise TransformationError(
                 f"{_place_shown(raw, place_id, 3)} cannot be applied: step {number} ('{action}') failed: {why}",
                 tip=f"Correct or remove step {number} of {_in_recipe(raw, place_id, 3)} in the data analysis recipe '{recipe_id}'.") from exc

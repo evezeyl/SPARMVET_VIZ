@@ -59,7 +59,7 @@ from utils.formula_check import LOOSE_CHANGE_FIX, LOOSE_CHANGE_WHAT, cast_proble
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
 from utils import audit_place_id, id_completion, join_keys, key_drop, portable_names
 from utils.action_names import AUDIT_ACTIONS
-from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, text_dtype_names
+from utils.polars_types import FORMAT_EXAMPLES, PARAMETER_KEYS, columns_named, decimal_cast_refusal, decimal_problem, dtype_with_parameters, format_problem, is_cast_type, is_dtype_name, text_dtype_names
 from utils.step_values import column_value_problems, filter_formula_text, formula_text_problems
 from utils.recipe_uses import RecipeUses
 from utils.step_texts import COLUMN_TEXTS, FIELD_TEXT, STEP_WORD_KEYS, TEXT_KEYS
@@ -107,6 +107,35 @@ def _formula_texts(step: dict, schema: dict) -> List[Tuple[str, List[str]]]:
         elif definition.get("value_widget") == "expression" and definition.get("widget") == "list" and isinstance(value, list):
             found.append((name, [v for v in value if isinstance(v, str)]))
     return found
+
+
+def old_type_word_fix(word: Any) -> Optional[str]:
+    """What to write for an old type word (the three suggestions, or the one replacement), None when `word` is not one. The field check, the cast
+    check, the action and the reader say it from here."""
+    if not isinstance(word, str):
+        return None
+    advice = spec().get("type_suggestions", {}).get(word.lower())
+    if advice:
+        return " ".join(advice)
+    new = spec().get("renamed_types", {}).get(word.lower())
+    return f"write {new}" if new else None
+
+
+def cast_type_refusal(dtype: Any) -> Tuple[str, str]:
+    """(what is wrong, what to write) for a type of a polars_cast step that the step cannot give (ST28 and the run; `utils.polars_types.is_cast_type`)."""
+    declare = ("declare the column as Enum with `categories:` in input_fields, or write a polars_with_columns step such as "
+               "pl.col('a').cast(pl.Enum(['low', 'high'])).")
+    if dtype == "Enum":
+        return "polars_cast cannot give 'Enum': the step has no place for its categories", declare
+    write = "write one of " + ", ".join(name for name in text_dtype_names() if is_cast_type(name))
+    if is_dtype_name(dtype):
+        return f"polars_cast cannot give {dtype!r}: the step holds the name of a type only", write
+    fix = old_type_word_fix(dtype)
+    if fix is None:
+        fix = write
+    elif "Enum" in fix:
+        fix += " polars_cast has no place for `categories:`: " + declare
+    return f"{dtype!r} is not a Polars dtype", fix
 
 
 def _declared_dtype(field: Any) -> Optional[Any]:
@@ -754,10 +783,9 @@ class _Check:
         if type_ is None:
             self.add("FD02", f"{path}.type", "type is required", "write a Polars dtype: " + ", ".join(text_dtype_names()))
         elif not isinstance(type_, str) or type_ not in text_dtype_names():
-            old = self.spec["renamed_types"].get(str(type_).lower()) if isinstance(type_, str) else None
-            advice = self.spec.get("type_suggestions", {}).get(str(type_).lower()) if isinstance(type_, str) else None
-            fix = " ".join(advice) if advice else f"write {old}" if old else "write one of " + ", ".join(text_dtype_names())
-            self.add("FD02", f"{path}.type", f"{type_!r} is not a Polars dtype that a text file can hold (the old word is no longer read)" if advice
+            fix = old_type_word_fix(type_) or "write one of " + ", ".join(text_dtype_names())
+            advised = str(type_).lower() in self.spec.get("type_suggestions", {})
+            self.add("FD02", f"{path}.type", f"{type_!r} is not a Polars dtype that a text file can hold (the old word is no longer read)" if advised
                      else f"{type_!r} is not a Polars dtype that a text file can hold", fix)
         elif isinstance(type_, str):
             for key, users in PARAMETER_KEYS.items():
@@ -1376,6 +1404,8 @@ class _Check:
                 continue
             for problem in step_problems(name, step, schema):
                 self.add(problem.code, f"{where}.{problem.param}" if problem.param else where, problem.message, problem.fix)
+            if name == action_names.CAST:
+                self.cast_type(step.get("dtype"), where)
             if name == action_names.CAST and step.get("dtype") == "Decimal":
                 what, fix = decimal_cast_refusal(step.get("columns"))
                 self.add("ST19", f"{where}.dtype", what, f"Suggestion: {fix}")
@@ -1383,6 +1413,13 @@ class _Check:
                 # ST20: what `strict: false` empties is named nowhere (FOR_EVE item 558; PROVISIONAL words)
                 self.add("ST20", f"{where}.strict", f"With strict not true, {LOOSE_CHANGE_WHAT}.", f"Suggestion: {LOOSE_CHANGE_FIX}.")
             self.formulas(step, schema, where)
+
+    def cast_type(self, dtype: Any, where: str) -> None:
+        """ST28: a type polars_cast cannot give. No type is ST04, a list or a mapping is ST10 and Decimal is ST19."""
+        if dtype is None or isinstance(dtype, (list, dict)) or dtype == "Decimal" or is_cast_type(dtype):
+            return
+        what, fix = cast_type_refusal(dtype)
+        self.add("ST28", f"{where}.dtype", what, fix)
 
     def formulas(self, step: dict, schema: dict, where: str) -> None:
         """ST06 for every formula the step holds: a parameter that is a text, a mapping of texts or a list of texts.

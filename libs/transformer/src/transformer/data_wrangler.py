@@ -175,7 +175,8 @@ class DataWrangler:
                     component="DataWrangler",
                     problem=_failed_step_words(step_idx, action_name, exc),
                     location=f"wrangling step {step_idx}: action='{action_name}'",
-                    fix="Review the action parameters and the data state at this step.",
+                    # an action that refuses its step says the way out in its `tip`: kept (an unexpected error has none)
+                    fix=getattr(exc, "tip", None) or "Review the action parameters and the data state at this step.",
                     who="data_analysis_recipe_author",
                     category="wrangling",
                     surface="plot_overlay",
