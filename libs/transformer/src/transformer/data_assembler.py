@@ -264,7 +264,6 @@ class DataAssembler:
                         surface="plot_overlay",
                         severity="error",
                         evidence={"step_keys_found": str(actual_keys)},
-                        reference="docs/appendix/data_analysis_recipe_structure.yaml §yaml_resilience",
                     )
                     print(pe.format())
                     raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)

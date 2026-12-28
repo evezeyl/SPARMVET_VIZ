@@ -57,7 +57,6 @@ class DataWrangler:
             raise ValueError(f"tier must be 'tier1', 'tier2' or 'tier3', not {tier!r}")
         if not body:
             return []
-        tool = "assets/scripts/migrate_recipe_engine_keys.py"
         if not isinstance(body, dict):
             raise DataAnalysisRecipeError(
                 f"A table or a join is a mapping, not {type(body).__name__}.",
@@ -67,14 +66,14 @@ class DataWrangler:
             if old in body:
                 raise DataAnalysisRecipeError(
                     f"'{old}' is not a key of a table or a join any more: {what}.",
-                    tip=f"Rewrite the recipe with {tool}; it moves the steps to tier1 and tier2.")
+                    tip="Move the steps to tier1: {steps: [...]} and to the named places of tier2, directly in the table or the join.")
         if tier not in body:
             return []
         held = body[tier]
         if not isinstance(held, dict):
             raise DataAnalysisRecipeError(
                 f"{tier} is written as {'a list' if isinstance(held, list) else repr(held)}, not as a mapping with steps.",
-                tip=f"Write {tier}: {{steps: [...]}} (the list under steps). Rewrite tool: {tool}.")
+                tip=f"Write {tier}: {{steps: [...]}} (the list under steps).")
         if OLD_AUDIT_LIST in held:
             raise DataAnalysisRecipeError(f"{tier} has the key {OLD_AUDIT_LIST}, which is not used any more.", tip=TWO_LIST_REMOVED)
         if tier in NAMED_TIERS and named_places(body, tier):
@@ -86,7 +85,7 @@ class DataWrangler:
         if extra:
             raise DataAnalysisRecipeError(
                 f"{tier} has the key(s) {', '.join(map(str, extra))}; a tier holds data_engine and steps only.",
-                tip=f"Write the steps under {tier}.steps. Rewrite tool: {tool}.")
+                tip=f"Write the steps under {tier}.steps.")
         steps = held.get("steps")
         if not isinstance(steps, list):
             raise DataAnalysisRecipeError(

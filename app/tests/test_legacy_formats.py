@@ -39,7 +39,7 @@ def test_old_join_manifests_key_stops_the_loader_and_names_joins(tmp_path, capsy
     with pytest.raises(SystemExit):
         ConfigManager(str(p))
     err = capsys.readouterr().err
-    assert "join_manifests" in err and "'joins'" in err and "migrate_config_vocabulary" in err
+    assert "join_manifests" in err and "'joins'" in err and "Rename 'join_manifests' to 'joins'" in err and "assets/" not in err
 
 
 def test_old_recipe_key_in_a_join_names_steps(tmp_path, capsys):
@@ -111,7 +111,7 @@ def test_a_file_with_the_current_number_and_old_key_names_still_names_the_fix(sm
     (d / "session.json").write_text(json.dumps(CURRENT_KEYS_OLD_NAMES))
     with pytest.raises(LegacySessionError) as exc:
         sm.read_register("a_b")
-    assert "data_analysis_recipe_sha256" in str(exc.value) and "migrate_config_vocabulary" in str(exc.value)
+    assert "data_analysis_recipe_sha256" in str(exc.value) and "Rename these keys" in str(exc.value)
 
 
 def test_old_session_zip_is_refused_before_anything_is_extracted(sm):
@@ -163,7 +163,7 @@ def test_old_gallery_bundle_is_renamed_and_then_named_for_the_format_conversion(
     (b / "recipe_meta.md").write_text("## Bar\n")
     (b / "example_data.tsv").write_text("a\n1\n")
     before = GalleryManager(str(tmp_path / "gal")).rebuild_index()
-    assert before["registry"] == {} and "migrate_config_vocabulary.py" in before["metadata"]["rejected"]["bar"][0]
+    assert before["registry"] == {} and "rename recipe_manifest.yaml to data_analysis_recipe.yaml" in before["metadata"]["rejected"]["bar"][0]
     ns = type("A", (), dict(recipes=None, sessions=None, gallery=str(tmp_path / "gal"), apply=True))
     migrate.run(ns)
     assert (b / "data_analysis_recipe.yaml").exists() and (b / "example_meta.md").exists()

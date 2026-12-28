@@ -160,7 +160,6 @@ class Bootloader:
                 fix="Write show_recipe_name: true (the recipe's name is shown in the HOME banner) or show_recipe_name: false (no recipe banner), "
                     "or delete the key (it is read as true).",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
             )])
 
         # ADR-048 deployment fields (all optional in local dev deployment)
@@ -234,7 +233,6 @@ class Bootloader:
                 location=f"locations.user_data in {self.deployment_path}",
                 fix="Free the place named in the line above (a file where the app needs a folder), or name another directory as locations.user_data.",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
             )])
         print(f"[Bootloader] {self.app_root_report.text()}")
 
@@ -397,7 +395,6 @@ class Bootloader:
                 location=f"{where} and the environment",
                 fix="Correct the environment variable or the settings file as the problem says, then start the app again.",
                 who="operator",
-                reference="docs/deployment/container.qmd",
             )])
             raise
         for key, value in applied.locations.items():
@@ -469,9 +466,8 @@ class Bootloader:
                 f"(4) {dev_fallback} (not found)"
             ),
             fix=(
-                "Create a deployment at testing/deployments/local.yaml "
-                "(copy from testing/deployments/local.yaml.example if available), "
-                "or set SPARMVET_DEPLOYMENT to an absolute path to your deployment file."
+                "Set SPARMVET_DEPLOYMENT to an absolute path to your deployment file, "
+                f"or put the file at {Path.home() / '.sparmvet' / 'deployment.yaml'}."
             ),
             who="operator",
         )])
@@ -488,7 +484,6 @@ class Bootloader:
                 location=f"{PIPELINE_DATA_KEY} in {self.deployment_path}",
                 fix=f"Write {PIPELINE_DATA_KEY}: \"<path of the file the pipeline writes>\", or delete the key (no pipeline hands data to this deployment).",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
             ))
         try:
             self.get_session_import_limits()
@@ -539,7 +534,6 @@ class Bootloader:
                 location=f"{recipe_guide.SETTING_BLOCK} in {self.deployment_path}",
                 fix=f"Write {recipe_guide.SETTING_BLOCK}.{recipe_guide.SETTING_KEY} as a number of kB above 0 and at most {recipe_guide.HIGHEST_MAX_KB}, or remove the block to use {recipe_guide.DEFAULT_MAX_KB} kB.",
                 who="operator",
-                reference="docs/deployment/deployment_guide.qmd",
             ))
         exit_if_errors(errors)
         required = {"data_analysis_recipes", "user_data", "gallery"}
@@ -554,8 +548,7 @@ class Bootloader:
                 location=str(self.deployment_path),
                 fix=(
                     f"Add the missing keys to the 'locations:' block in {self.deployment_path}. "
-                    f"Required keys: data_analysis_recipes, user_data, gallery. "
-                    f"See testing/deployments/local.yaml for reference values."
+                    f"Required keys: data_analysis_recipes, user_data, gallery, each with the path of a folder."
                 ),
                 who="operator",
             )])
@@ -985,9 +978,8 @@ class Bootloader:
                 problem=f"Deployment file not found: {self.deployment_path}",
                 location=str(self.deployment_path),
                 fix=(
-                    "Ensure the deployment file exists at the resolved path. "
-                    "For local dev: copy testing/deployments/local.yaml.example "
-                    "to testing/deployments/local.yaml and fill in the location paths."
+                    "Ensure the deployment file exists at the resolved path, "
+                    "or set SPARMVET_DEPLOYMENT to the path of your deployment file."
                 ),
                 who="operator",
             )])

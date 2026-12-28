@@ -23,7 +23,7 @@ class TestOldShapesAreRefused:
         with pytest.raises(DataAnalysisRecipeError) as caught:
             DataWrangler.tier_steps({"wrangling": {"tier1": [SORT]}}, "tier1")
         assert "wrangling" in str(caught.value)
-        assert "migrate_recipe_engine_keys" in caught.value.tip
+        assert "tier1: {steps: [...]}" in caught.value.tip and "assets/" not in caught.value.tip
 
     def test_a_steps_container_of_a_join_is_refused_and_named(self):
         with pytest.raises(DataAnalysisRecipeError) as caught:

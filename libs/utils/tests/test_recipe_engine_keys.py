@@ -18,7 +18,7 @@ import pytest
 from utils.recipe_check import check_recipe, plot_keys, spec
 from utils.recipe_loader import check_recipe_file, load_recipe
 
-TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
+TOOL = "assets/scripts/"      # no refusal names a script: a user of a release does not have it
 ACTIONS = {
     "polars_filter_demo": {"params": {
         "columns": {"widget": "column_selector", "multi": True, "required": True},
@@ -112,17 +112,17 @@ def test_steps_in_a_plot_are_f06_a_plot_only_draws(key, value):
 
 
 @pytest.mark.parametrize("name, change, code, path, words", OLD_SHAPES, ids=[o[0] for o in OLD_SHAPES])
-def test_an_old_shape_is_refused_with_the_key_the_new_form_and_the_tool(name, change, code, path, words):
+def test_an_old_shape_is_refused_with_the_key_and_the_new_form(name, change, code, path, words):
     problems = found(mutated(change), code)
     assert problems, f"{code} not found for {name}"
     problem = problems[0]
     assert problem.severity == "E" and problem.path == path
     text = problem.text("my_recipe.yaml")
     assert text.startswith(f"my_recipe.yaml : {path} :")  # the file and the key
-    assert words in text and TOOL in text
+    assert words in text and TOOL not in text
 
 
-def test_a_recipe_in_the_old_shape_is_refused_as_a_whole_with_the_tool_named_each_time():
+def test_a_recipe_in_the_old_shape_is_refused_as_a_whole_each_time_in_plain_words():
     old = valid()
     old["data_schemas"]["A"]["wrangling"] = {"tier1": []}
     del old["data_schemas"]["A"]["tier1"]
@@ -132,7 +132,7 @@ def test_a_recipe_in_the_old_shape_is_refused_as_a_whole_with_the_tool_named_eac
     old["analysis_groups"]["g"]["plots"]["p"] = {"ui_label": "P", "description": "d", "spec": {k: plot[k] for k in ("from", "mapping", "layers")}}
     result = check(old)
     assert not result.ok
-    assert all(TOOL in p.text() for p in result.errors if p.code in ("S06", "J07", "P01", "P04"))
+    assert all(TOOL not in p.text() for p in result.errors if p.code in ("S06", "J07", "P01", "P04"))
     assert {p.path for p in result.errors} >= {"data_schemas.A.wrangling", "joins.AB.steps", "analysis_groups.g.plots.p.spec"}
 
 
@@ -175,7 +175,7 @@ def test_tier_one_only_actions_are_refused_in_tier2_and_tier3(monkeypatch):
 def test_an_empty_tier_and_empty_steps_are_refused_not_read_as_nothing():
     raw = mutated(lambda r: r["data_schemas"]["A"].update(tier1=None))
     assert [p.path for p in found(raw, "S06")] == ["data_schemas.A.tier1"]
-    assert "empty value" in found(raw, "S06")[0].message and TOOL in found(raw, "S06")[0].text()
+    assert "empty value" in found(raw, "S06")[0].message and TOOL not in found(raw, "S06")[0].text()
     raw = mutated(lambda r: r["joins"]["AB"]["tier1"].update(steps=None))
     assert [p.path for p in found(raw, "J07")] == ["joins.AB.tier1.steps"]
 
@@ -311,7 +311,8 @@ def test_a_title_in_the_plot_is_refused_with_where_to_write_the_figure_title_and
     raw = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(title="Old title"))
     problem = found(raw, "P01")[0]
     assert problem.path == "analysis_groups.g.plots.p.title"
-    for words in ("labs", "ui_label", TOOL):
+    assert TOOL not in problem.text()
+    for words in ("labs", "ui_label"):
         assert words in problem.text()
     assert "ui_title" not in problem.text()                 # the key is removed (D-0409)
 

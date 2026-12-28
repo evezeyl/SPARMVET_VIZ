@@ -504,7 +504,7 @@ class VizFactory:
                                        layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES.get(layer_name)}) from exc
                 raise plot_failure(
                     plot_id, f"'{layer_name}' is not a registered plot component",
-                    f"write {matches[0]}" if matches else "write the name of a registered component (see libs/viz_factory/README.md)",
+                    f"write {matches[0]}" if matches else "write the name of a registered component: it begins with plotnine_, modif_ or step_ (for example plotnine_geom_bar)",
                     layer=where, evidence={"layer_name": layer_name, "near_match": matches[0] if matches else None}) from exc
 
             step = Step(layer_name, layer_params, component_func, tier=tier, layer_no=number)

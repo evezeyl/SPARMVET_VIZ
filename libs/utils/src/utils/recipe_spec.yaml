@@ -325,10 +325,9 @@ renamed:
     height: "removed"
     show_legend: "removed"
 
-# Old shapes of format 1 before the amendment of 2026-11-17. The checker refuses each with the key, where to write it now, and the
-# rewrite tool (a key listed here is refused whichever element holds it).
+# Old shapes of format 1 before the amendment of 2026-11-17. The checker refuses each with the key and where to write it now
+# (a key listed here is refused whichever element holds it).
 old_shapes:
-  tool: assets/scripts/migrate_recipe_engine_keys.py
   schema:
     wrangling: "write tier1 directly in the table as a mapping with steps: [...] (and an optional data_engine), and its named places under tier2 and tier3; there is no wrangling key now"
   join:

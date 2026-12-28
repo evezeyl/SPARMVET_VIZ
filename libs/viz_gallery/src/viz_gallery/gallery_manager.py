@@ -84,7 +84,7 @@ class GalleryManager:
             if not recipe_path.is_file():
                 if (folder / LEGACY_GALLERY_FILES[0]).exists():
                     rejected[name] = [f"the folder uses the old file names ({', '.join(LEGACY_GALLERY_FILES)}). "
-                                      "Fix: python assets/scripts/migrate_config_vocabulary.py --gallery <folder> --apply"]
+                                      f"Fix: rename {LEGACY_GALLERY_FILES[0]} to {RECIPE_FILE} and {LEGACY_GALLERY_FILES[1]} to {META_FILE}"]
                 else:
                     rejected[name] = [f"the folder has no {RECIPE_FILE}. Fix: add the recipe of the example, or remove the folder"]
                 continue
