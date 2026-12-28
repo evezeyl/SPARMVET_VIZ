@@ -5,6 +5,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_migr
 """
 import textwrap
 
+import pytest
 import yaml
 
 from utils.recipe_migration import SANITISER_TEXTS, migrate_recipe_file, migrate_text
@@ -49,14 +50,15 @@ def test_spec_version_and_engines_are_added_after_the_id():
 def test_a_key_that_is_already_there_is_not_added_again():
     once, _ = migrate_text(OLD, role="recipe")
     twice, report = migrate_text(once, role="recipe")
-    assert twice == once and report == []
+    assert twice == once
+    assert [line for line in report if "a person must choose" not in line] == []   # the open choice is asked again
 
 
 def test_the_field_types_become_polars_names():
     new, _ = migrate_text(OLD, role="recipe")
     fields = load(new)["data_schemas"]["A"]["input_fields"]
     assert {k: v["type"] for k, v in fields.items()} == {
-        "sample_id": "Categorical", "reads": "Float64", "year": "Int64", "day": "Date", "ok": "Boolean", "note": "String"}
+        "sample_id": "categorical", "reads": "Float64", "year": "Int64", "day": "Date", "ok": "Boolean", "note": "String"}
 
 
 def test_the_field_keys_are_renamed():
@@ -97,14 +99,29 @@ def test_the_result_is_the_same_recipe_otherwise():
 def test_an_input_fields_fragment_is_migrated_by_its_role():
     fragment = "sample_id:\n  type: categorical\n  is_primary_key: true\nreads: {type: numeric}\n"
     new, _ = migrate_text(fragment, role="input_fields")
-    assert load(new) == {"sample_id": {"type": "Categorical", "is_entity_id": True}, "reads": {"type": "Float64"}}
+    assert load(new) == {"sample_id": {"type": "categorical", "is_entity_id": True}, "reads": {"type": "Float64"}}
 
 
 def test_a_wrapped_fragment_is_unwrapped_and_dedented():
     fragment = "# my note\ninput_fields:\n  sample_id:\n    type: categorical   # keep\n"
     new, report = migrate_text(fragment, role="input_fields")
-    assert new == "# my note\nsample_id:\n  type: Categorical   # keep\n"
+    assert new == "# my note\nsample_id:\n  type: categorical   # keep\n"
     assert any("wrapper" in line for line in report)
+
+
+@pytest.mark.parametrize("word", ["categorical", "Categorical_", "CATEGORICAL"])
+def test_a_word_with_more_than_one_replacement_is_left_for_a_person_to_choose(word):
+    text = f"x: {{type: {word}}}\n"
+    new, report = migrate_text(text, role="input_fields")
+    assert new == text
+    line, = [line for line in report if word in line]
+    assert "a person must choose" in line
+    if word.lower() == "categorical":   # the three suggestions, with what each does to the order of the levels
+        assert "`String`" in line and "`Enum`" in line and "`Categorical`" in line and "order of the rows" in line
+
+
+def test_the_polars_name_categorical_is_left_alone():
+    assert migrate_text("x: {type: Categorical}\n", role="input_fields") == ("x: {type: Categorical}\n", [])
 
 
 def test_a_type_with_no_known_replacement_is_reported_not_guessed():
@@ -114,7 +131,7 @@ def test_a_type_with_no_known_replacement_is_reported_not_guessed():
 
 def test_a_file_is_migrated_with_its_fragments(tmp_path):
     (tmp_path / "r").mkdir()
-    (tmp_path / "r" / "fields.yaml").write_text("input_fields:\n  id: {type: categorical}\n")
+    (tmp_path / "r" / "fields.yaml").write_text("input_fields:\n  id: {type: utf8}\n")
     main = tmp_path / "old.yaml"
     main.write_text(textwrap.dedent("""\
         id: old
@@ -128,7 +145,7 @@ def test_a_file_is_migrated_with_its_fragments(tmp_path):
     assert main.read_text().startswith("id: old\ndata_schemas")      # nothing written
     assert dry.changed_files == [main, tmp_path / "r" / "fields.yaml"]
     migrate_recipe_file(main, apply=True)
-    assert yaml.safe_load((tmp_path / "r" / "fields.yaml").read_text()) == {"id": {"type": "Categorical"}}
+    assert yaml.safe_load((tmp_path / "r" / "fields.yaml").read_text()) == {"id": {"type": "String"}}
     again = migrate_recipe_file(main, apply=True)
     assert again.changed_files == []
 
