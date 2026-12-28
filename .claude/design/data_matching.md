@@ -164,7 +164,7 @@ The corrected copies are uploaded in HOME's Data Import, which checks them again
 
 The type rule (D-1188; it is BLUEPRINT's, the exact rule PROVISIONAL): `utils.field_suggest` reads every row of the column as text; a column whose values keep leading zeros (and similar cases) is suggested as a text type, and the recipe maker may change it. In the design the rule is: a value like `^[+-]?0[0-9]`, a value starting with `+`, or a run of more than 15 digits makes the column `String`; then `Int64`, `Float64`, `Boolean`, `Date` by their patterns; otherwise `String`; no column is marked as id by its name.
 
-Built differs: TL7 (`test_lab.dummy`), TL9 (the converter `app/testlab/`) and TL10 (retirements) are not built. The Data Import hint "Test Lab converts it to UTF-8" is shown when `test_lab_enabled` is on (`app/shared/file_check.py:47` `TEST_LAB_WAY_OUT`), but the converter does not exist yet, so the hint is untrue until TL9 (task TL9-HINT-TRUE). The release feature file keeps TEST_LAB off.
+Built: the converter (`app/testlab/`), so the Data Import hint "Test Lab converts it to UTF-8", shown where TEST_LAB is on (`app/shared/file_check.py` `TEST_LAB_WAY_OUT`), is true. The release feature file keeps TEST_LAB off.
 
 ## 4. Trimming
 
@@ -293,7 +293,7 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 | Where | Decided or documented | Built |
 |---|---|---|
 | HOME's look-alike warning | D-1287 (replaces in part D-1178), D-1205 | built (TL2): `id_completion.py` uses `value_variants`; `app/modules/id_warning.py`; task ID-LOOKALIKE-WARN-1 |
-| Data Import hint "Test Lab converts it to UTF-8" | D-1190, D-1185 | shown when `test_lab_enabled`, but no converter (TL9; task TL9-HINT-TRUE) |
+| Data Import hint "Test Lab converts it to UTF-8" | D-1190, D-1185 | shown when `test_lab_enabled`; the converter is built (`app/testlab/`) |
 | Retired modules | D-1175, D-1187 | `libs/id_reconciliation` and `aqua_synthesizer.py` removed 2026-12-24, `reformatter.py` 2026-12-23; `extractor.py` still present |
 | `utils.id_patterns` | no importer since 2026-12-24; `suggest_regex` has no successor | kept for the screen of D-1889, not built (task PATTERN-GUESS-475) |
 | `rules_test_lab.md`, ADR-084, `spaces/TEST_LAB.md`, docs pages `test_lab_rationale.qmd`, `test_lab_sdk.qmd`, `developer_workflow.qmd`, `debugging_pipelines.qmd`, `developer_how_to.qmd` | pairwise engine, id steps baked into tier 1 | stale: replaced by D-1147, D-1160, D-1175, D-1187; record work (task TL-D) |
