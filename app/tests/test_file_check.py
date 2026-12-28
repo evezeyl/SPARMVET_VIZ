@@ -114,8 +114,9 @@ def test_both_routes_give_the_same_verdict_on_a_repeated_metadata_id(tmp_path):
         home = quiet(check_candidates, orchestrator, "w", [Candidate("meta.tsv", upload, "metadata_schema")])[0]
         shared = quiet(check_file, upload, "meta.tsv", {"metadata_schema": schemas["metadata_schema"]})
         assert (home.ok, home.kind) == (shared.ok, shared.kind) and home.ok == accepted
-        # D-1911: HOME names the refused metadata file on top of the shared check's reason (this recipe has no guide to point to)
-        assert home.error == ("" if accepted else f"The metadata file 'meta.tsv' was refused: {shared.error}")
+        # D-1911: HOME names the refused metadata file in the shared check's reason, which already speaks of the metadata file (this recipe has no guide to point to)
+        assert accepted or shared.error.startswith("The metadata file has ")
+        assert home.error == ("" if accepted else shared.error.replace("The metadata file ", "The metadata file 'meta.tsv' ", 1))
     assert "'s1' on lines 2, 3 (the rows differ in: year)" in shared.error
 
 
