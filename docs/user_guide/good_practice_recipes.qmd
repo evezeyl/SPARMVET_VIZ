@@ -34,7 +34,7 @@ The recipe checker already refuses one case. A column that both tables of a join
 
 ### Declare the ID key
 
-Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key. A column that a join equates with the declared key is taken as the same key.
+Mark the column that identifies the entity with `is_entity_id: true` in the `input_fields` of its table. The app uses this declaration to decide which column is the key. A column that a join equates with the declared key is taken as the same key. The `metadata_schema` must mark its id column: a recipe whose metadata does not is refused, because an uploaded metadata file could not be checked.
 
 The user may not be the author. Without a declaration, the app has no way to tell the user which column is the key.
 
