@@ -11,6 +11,8 @@ import pytest
 
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.orchestrator import DataOrchestrator
+from app.modules.session_manager import SessionManager
+from app.tests.test_data_import_session import Panel
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 from utils.table_keys import clear_data_analysis_recipe_cache
 
@@ -239,3 +241,17 @@ def test_a_header_written_twice_is_said(tmp_path):
     outcome = w.apply(w.upload("isolate\tcountry\tcountry\ns1\tNO\tSE\n"))
     assert outcome.ok
     assert "'new.tsv' has the column(s) 'country' more than once: only the first is read." in one(outcome).warnings
+
+
+# ── what the panel says ──────────────────────────────────────────────────────
+
+def test_the_panel_says_the_line_of_the_comparison_in_its_result(tmp_path, monkeypatch):
+    w = World(tmp_path, listed=("A",))
+    w.manager = SessionManager(tmp_path / "user")
+    w.orch.intake_dir = w.manager.new_intake_dir()
+    panel = Panel(w, monkeypatch, "")
+    panel.values["data_analysis_recipe_id"] = RECIPE
+    panel.choose(w.upload(META, name="meta.tsv"))
+    panel.apply()
+    assert any("imported and kept by the app" in t and "3 of 3 values of 'isolate' in 'A' are in the metadata." in t for t in panel.texts), panel.notes
+    panel.run("data_import_result_ui")      # the block of the result is drawn without a fault

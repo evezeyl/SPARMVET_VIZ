@@ -491,7 +491,6 @@ def define_data_import_server(input, output, session, *,
         names = "; ".join(f"{v.name} -> {', '.join(v.tables)}" for v in verdicts)
         warnings = [w for v in verdicts for w in v.warnings]
         notes = [n for v in verdicts for n in v.notes]
-        notes = [n for v in verdicts for n in v.notes]
         # a second copy of the session can still be gone: its table cannot be read, so no plot is promised (PROVISIONAL words)
         gone = sorted({f.original_name or f.rel for f in missing_copies(orchestrator, data_analysis_recipe_id).values()})
         plots = ("Plots are refreshing now." if not gone else
