@@ -46,7 +46,7 @@ class DataWrangler:
 
         `body` is the table (or join, or for tier3 the plot entry) mapping itself. A tier is written as its own key, a mapping with the
         list under `steps` and an optional `data_engine`; a tier that is not written gives no steps. The old shapes
-        are refused with a message that names the key and the rewrite tool; none is read (no shim): a recipe in
+        are refused with a message that names the key and what to write now; none is read (no shim): a recipe in
         another shape is not run with fewer steps and no word.
 
         Args:

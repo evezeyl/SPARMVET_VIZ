@@ -328,7 +328,7 @@ PLAN.md O1 (c) leaves open whether recipe editing is a layer outside or inside t
 | `tiers` | (data) | which tiers each element has: the source of the places (section 3) |
 | `reserved_schema_ids` | (data) | the id of the metadata table: not offered as a table id |
 | `completion` (block) | `keys`, `marker_pattern`, `marker_suffix`, `starting_meaning` | used by the `schema.completion` form |
-| `renamed`, `old_shapes`, `removed`, `renamed_types`, `type_suggestions` | (data) | not forms: the check's messages for an imported old recipe show them with the rewrite tool; BLUEPRINT does not migrate a recipe itself (no shim) |
+| `renamed`, `old_shapes`, `removed`, `renamed_types`, `type_suggestions` | (data) | not forms: the check's messages for an imported old recipe say what to write now; BLUEPRINT does not migrate a recipe itself (no shim) |
 | `gallery` | `axes`, `terms`, `display`, `companion_files`, `required_info` | taxonomy choices; the Gallery check |
 
 **Built 2026-12-26 (item 464, D-1878; words PROVISIONAL).** The right panel holds, under the single keys of the chosen part (one Save, one change), groups of boxes with a Save each:
