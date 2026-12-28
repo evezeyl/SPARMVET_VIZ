@@ -241,7 +241,7 @@
 ## `app/blueprint/scaffold.py`
 - **Role:** `info`
 - **provides:** `function:read_tables`, `function:read_file`, `function:column_note`, `function:check_readable`, `function:scaffold`, `function:scaffold_tables`, `function:table_schema`, `constant:TABLE_KINDS`, `constant:KIND_DATA`, `constant:KIND_ADDITIONAL`, `constant:KIND_METADATA`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
-- **consumes:** `app/shared/file_check.py (reason`, `name_refusal)`, `libs/ingestion/src/ingestion/ingestor.py (check_text_encoding)`, `libs/utils/src/utils/errors.py (NotUtf8Error)`, `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
+- **consumes:** `app/shared/file_check.py (reason`, `name_refusal)`, `libs/ingestion/src/ingestion/ingestor.py (check_text_encoding)`, `libs/utils/src/utils/errors.py (IngestionError)`, `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
 - **consumed_by:** `app/tests/test_blueprint_new_recipe_steps.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_scaffold.py`, `app/blueprint/screen_model.py`, `app/tests/test_blueprint_add_table.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225`, `D-1135)`
 
@@ -323,7 +323,7 @@
 ## `app/handlers/export_handlers.py`
 - **Role:** `ref`
 - **provides:** `constant:EXPORT_READY_TEXTS`, `constant:EXPORT_PANEL_FIELDS`, `constant:EXPORT_WATCHED_FIELDS`, `function:define_export_server`, `output:system_tools_ui`, `output:export_bundle_download`, `function:_build_methods_section`, `function:data_file_records`, `function:data_file_lines (S5: the data files read`, `by original name`, `date and hash)`
-- **consumes:** `app/modules/metadata_update.py (set_aside_nodes: S7`, `the steps set aside are listed and never applied)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen)`, `app/modules/export_fields_store.py (D-0288`, `D-0291`, `D-0296: the Export fields remembered per session`, `in memory only; defaults D-0294)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/session_manager.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/src/utils/recipe_structure.py (build_plot_lineage`, `recipe_structure_of_file: the lineage graph`, `ADR-074)`, `app/modules/audit_places.py (place_step_records`, `plots_below)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads`, `D-0457)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330`, `canonical_hash`, `engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place`, `the same function the orchestrator uses`, `D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads)`, `app/modules/session_import.py (the ONE reader of an import`, `through session_handlers; the Import control of the Export panel only hands it the file)`, `app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part`, `one writer for the bundle and the session zip`, `D-1317)`, `app/modules/plot_seeds.py (SEED-HOLDS-1)`, `app/modules/plot_issue_reporter.py (plot_warning_text — D-0269)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269)`, `polars`, `shiny`, `app/modules/session_manager.py (add_event: the event export`, `S4)`, `app/shared/build.py (tier1_path_for)`, `libs/utils/src/utils/place_names.py (place_namer)`, `app/modules/audit_steps_table.py (step_facts`, `readme_line: what`, `where`, `why`, `rows removed`, `samples removed`, `plots and date of each audit step in README.txt`, `report.qmd and audit_steps.yaml`, `D-1320`, `D-1335)`, `app/modules/export_names.py (bundle_label`, `folder_names`, `plot_file`, `render_name`, `figure_id: the names made from ids and labels; letters kept`, `a collision guard for the table folders)`, `app/modules/audit_add.py (coverage_sentences`, `decisions: README.txt`, `report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision`, `D-0782)`, `app/modules/id_check_run.py (run_id_checks`, `export_log_text: id_log.yaml of the bundle`, `D-0575`, `D-0582)`, `libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library`, `D-0237)`, `app/modules/engine_record.py (engine_record`, `failed_plot_record: the `engines` part of effective_run.yaml`, `D-0248)`, `app/modules/report_theme.py (REPORT_THEME`, `REPORT_THEME_NAME: the theme of report.qmd with no web font)`, `app/modules/recipe_guide_view.py (guide_view`, `readme_lines`, `report_guide_lines: the guide of the recipe`, `a file of the bundle`, `D-1634`, `D-1639)`, `app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json`, `FROM-EXPORT-FIX)`, `app/modules/step_text_check.py (the changed headings and sentences told before an export`, `item 649)`, `app/modules/export_fault.py (export_fault_text`, `ZipMemberCollision: the plain line of a machine fault and of two members of one name)`, `app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd`, `D-1460)`
+- **consumes:** `app/modules/metadata_update.py (set_aside_nodes: S7`, `the steps set aside are listed and never applied)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen)`, `app/modules/export_fields_store.py (D-0288`, `D-0291`, `D-0296: the Export fields remembered per session`, `in memory only; defaults D-0294)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `app/modules/session_manager.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/utils/src/utils/recipe_structure.py (build_plot_lineage`, `recipe_structure_of_file: the lineage graph`, `ADR-074)`, `app/modules/audit_places.py (place_step_records`, `plots_below)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies: the tables no plot reads`, `D-0457)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330`, `canonical_hash`, `engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place`, `the same function the orchestrator uses`, `D-0240; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads)`, `app/modules/session_import.py (the ONE reader of an import`, `through session_handlers; the Import control of the Export panel only hands it the file)`, `app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part`, `one writer for the bundle and the session zip`, `D-1317)`, `app/modules/plot_seeds.py (SEED-HOLDS-1)`, `app/modules/plot_issue_reporter.py (plot_warning_text — D-0269)`, `libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269)`, `polars`, `shiny`, `app/modules/session_manager.py (add_event: the event export`, `S4)`, `libs/utils/src/utils/place_names.py (place_namer)`, `app/modules/audit_steps_table.py (step_facts`, `readme_line: what`, `where`, `why`, `rows removed`, `samples removed`, `plots and date of each audit step in README.txt`, `report.qmd and audit_steps.yaml`, `D-1320`, `D-1335)`, `app/modules/export_names.py (bundle_label`, `folder_names`, `plot_file`, `render_name`, `figure_id: the names made from ids and labels; letters kept`, `a collision guard for the table folders)`, `app/modules/audit_add.py (coverage_sentences`, `decisions: README.txt`, `report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision`, `D-0782)`, `app/modules/id_check_run.py (run_id_checks`, `export_log_text: id_log.yaml of the bundle`, `D-0575`, `D-0582)`, `libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library`, `D-0237)`, `app/modules/engine_record.py (engine_record`, `failed_plot_record: the `engines` part of effective_run.yaml`, `D-0248)`, `app/modules/report_theme.py (REPORT_THEME`, `REPORT_THEME_NAME: the theme of report.qmd with no web font)`, `app/modules/recipe_guide_view.py (guide_view`, `readme_lines`, `report_guide_lines: the guide of the recipe`, `a file of the bundle`, `D-1634`, `D-1639)`, `app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json`, `FROM-EXPORT-FIX)`, `app/modules/step_text_check.py (the changed headings and sentences told before an export`, `item 649)`, `app/modules/export_fault.py (export_fault_text`, `ZipMemberCollision: the plain line of a machine fault and of two members of one name)`, `app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd`, `D-1460)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text)`, `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/export_specification.md`, `.claude/design/reproducible_export_design.md`
 
@@ -462,7 +462,7 @@
 ## `app/handlers/trial_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_trial_server`, `output:trial_panel_ui`, `output:trial_entry_ui`, `output:trial_places_ui`, `effect:_try_step (the button Try of a condition`, `in the Filters panel)`, `effect:_try_step_drop (the column drop's own Try`, `beside the table)`, `effect:_discard`, `effect:_add`, `effect:_track_reason`, `effect:_watch_the_world`
-- **consumes:** `app/modules/restore_gate.py (RestoreGate: the question before a Restore`, `D-1706)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/t3_audit_engine.py (rows_built_elsewhere)`, `app/modules/audit_try.py`, `app/modules/audit_add.py`, `app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial``, `TrialRefused)`, `libs/utils/src/utils/timestamps.py (now_iso)`, `app/modules/audit_places.py (nodes_signature)`, `app/modules/metadata_update.py (stamp: S7`, `the metadata a step was measured on)`, `app/shared/notices.py`, `app/modules/log_wait.py (LogWait: a step waits for its line in the audit log`, `item 577)`, `libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning)`, `app/shared/catalogues.py (action_schemas: the label of a step in a refusal)`
+- **consumes:** `app/modules/restore_gate.py (RestoreGate: the question before a Restore`, `D-1706)`, `app/modules/recipe_open.py (RECIPE_CANNOT_OPEN)`, `app/modules/t3_audit_engine.py (rows_built_elsewhere)`, `app/modules/audit_try.py`, `app/modules/audit_add.py`, `app/modules/audit_trial.py (PlaceTrial through the callers' `get_trial``, `TrialRefused)`, `libs/utils/src/utils/timestamps.py (now_iso)`, `app/modules/audit_places.py (nodes_signature)`, `app/modules/metadata_update.py (stamp: S7`, `the metadata a step was measured on; effect_place)`, `app/shared/notices.py`, `app/modules/log_wait.py (LogWait: a step waits for its line in the audit log`, `item 577)`, `libs/utils/src/utils/key_drop.py (DropGate: the refusal of a key drop by place at Try; drop_warning)`, `app/shared/catalogues.py (action_schemas: the label of a step in a refusal)`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0650`, `D-0656`, `D-0662`, `D-0671`, `D-0778`, `D-0780`, `D-0782)`
 
@@ -552,9 +552,9 @@
 
 ## `app/modules/audit_steps_table.py`
 - **Role:** `ref`
-- **provides:** `function:step_facts`, `function:rows_removed_words`, `function:samples_removed_words`, `function:readme_line`
+- **provides:** `function:removed_of`, `function:removed_names_lines`, `function:removed_names_heading`, `function:card_removed`, `function:step_facts`, `function:rows_removed_words`, `function:samples_removed_words`, `function:readme_line`
 - **consumes:** `app/modules/audit_try.py (stage_sentence: the one sentence of a condition)`, `app/modules/audit_log.py (EVENT_ADDED)`
-- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_audit_steps_table.py`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/handlers/audit_stack.py (the step card)`, `app/tests/test_audit_steps_table.py`
 - **doc:** `.claude/design/studies/export_as_session_2026-12/DESIGN.md section 4`
 
 ## `app/modules/audit_tiers.py`
@@ -613,13 +613,13 @@
 ## `app/modules/data_import_check.py`
 - **Role:** `ref`
 - **provides:** `function:missing_copies (the copies of the session that are gone)`, `function:same_file_tables`, `function:identical_metadata_refusal`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
-- **consumes:** `app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone)`, `app/shared/file_check.py (check_file`, `reason`, `say: the check of one file as the data of a table`, `shared with TEST_LAB; TL6)`, `libs/utils/src/utils/errors.py (SPARMVET_Error)`, `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`, `app/shared/build.py (tier1_path_for)`
+- **consumes:** `app/modules/orchestrator.py (StoredFileMissing: the reason while a copy is gone)`, `app/shared/file_check.py (check_file`, `reason`, `say: the check of one file as the data of a table`, `shared with TEST_LAB; TL6)`, `libs/utils/src/utils/errors.py (SPARMVET_Error)`, `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/metadata_link.py (link_checks`, `words`, `refusal: the linking column where no data table names an id)`, `libs/utils/src/utils/recipe_guide.py (find_guide)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`, `app/shared/build.py (tier1_path_for)`
 - **consumed_by:** `app/handlers/data_import_handlers.py`, `app/tests/test_data_import_check.py`, `app/tests/test_session_sandbox.py`
 - **doc:** `.claude/design/spaces/HOME.md section 16`, `.claude/design/session_register.md#5`, `.claude/design/recipe_format_spec.md (DEC24`, `DEC25)`, `D-0034`, `D-0050`, `D-0720`, `D-0744`, `D-0746`, `D-1034`
 
 ## `app/modules/data_import_session.py`
 - **Role:** `ref`
-- **provides:** `function:import_impact`, `function:hashes_of_uploads`, `class:ImportImpact`, `function:dialog_title`, `function:dialog_lines`, `constant:CONFIRM_LABEL`, `constant:CONFIRM_LABEL_REOPEN`, `constant:CANCEL_LABEL`
+- **provides:** `function:import_impact`, `function:hashes_of_uploads`, `class:ImportImpact`, `function:dialog_title`, `function:dialog_lines`, `function:partial_lines`, `constant:PARTIAL_TITLE`, `constant:PARTIAL_CONFIRM_LABEL`, `constant:CONFIRM_LABEL`, `constant:CONFIRM_LABEL_REOPEN`, `constant:CANCEL_LABEL`
 - **consumes:** `app/modules/session_data.py (sha256_of)`, `app/modules/session_register.py (main_data_hash_of`, `main_tables`, `find_registers`, `file_words`, `METADATA_ID)`
 - **consumed_by:** `app/handlers/data_import_handlers.py`, `app/tests/test_data_import_session.py`
 - **doc:** `.claude/design/session_register.md#4`, `.claude/design/spaces/HOME.md section 16`, `D-0720`, `D-0723`
@@ -766,7 +766,7 @@
 ## `app/modules/id_check_run.py`
 - **Role:** `ref`
 - **provides:** `function:run_id_checks`, `function:write_id_log`, `function:id_log_folder`, `function:export_log_text`, `class:IdCheckRun`
-- **consumes:** `app/modules/session_manager.py (deleted_in)`, `app/modules/app_root.py (app_folder)`, `app/modules/orchestrator.py (id_report)`, `libs/utils/src/utils/id_completion.py (report_lines)`, `libs/utils/src/utils/id_log.py (build_entry`, `write_entry`, `read_log`, `entry_text`, `log_path)`, `libs/utils/src/utils/entity_words.py`
+- **consumes:** `app/modules/session_manager.py (deleted_in)`, `app/modules/app_root.py (app_folder)`, `app/modules/orchestrator.py (id_report`, `repeated_lines_of)`, `app/shared/build.py (schemas_of)`, `libs/utils/src/utils/id_completion.py (report_lines)`, `libs/utils/src/utils/id_log.py (build_entry`, `write_entry`, `read_log`, `entry_text`, `log_path)`, `libs/utils/src/utils/entity_words.py`
 - **consumed_by:** `app/handlers/opening_handlers.py`, `app/handlers/export_handlers.py`, `app/modules/id_warning.py`, `app/tests/test_id_checks_log.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0575`, `D-0576`, `D-0581`, `D-0582`, `D-0592)`, `.claude/rules/rules_data_analysis_recipe_structure.md#11`
 
@@ -802,9 +802,16 @@
 - **provides:** `class:LogWait`, `constant:TRY_ID`, `constant:CANCEL_ID`
 - **consumed_by:** `app/src/server.py`, `app/handlers/log_wait_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`
 
+## `app/modules/metadata_link.py`
+- **Role:** `ref`
+- **provides:** `class:LinkCheck`, `function:link_checks`, `function:words`, `function:refusal`
+- **consumes:** `app/shared/build.py (read_plain`, `ingredient_parts`, `join_parts`, `schemas_of`, `SourceFile)`, `app/shared/engines.py (data_entry)`, `app/shared/failure_kind.py (of_the_machine)`, `libs/utils/src/utils/build_failure.py (short_engine_text)`, `app/modules/orchestrator.py (locator`, `recipe_file`, `read_memo`, `NoDataFile`, `NoSessionFile`, `StoredFileMissing)`, `libs/utils/src/utils/id_completion.py (key_values`, `declared_id_columns`, `participant_of`, `shown_ids`, `METADATA_ID)`, `libs/utils/src/utils/join_keys.py (key_columns`, `join_key_problem)`, `libs/utils/src/utils/recipe_tiers.py (join_from)`, `libs/utils/src/utils/table_keys.py (load_data_analysis_recipe)`
+- **consumed_by:** `app/modules/data_import_check.py`, `app/tests/test_metadata_link.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1877`, `D-1878`, `D-1911`, `D-1912)`
+
 ## `app/modules/metadata_update.py`
 - **Role:** `ref`
-- **provides:** `function:metadata_change_line`, `function:check_id_set`, `function:id_set_refusal`, `function:not_complete_words`, `function:reapply`, `function:needs_reapply`, `function:stamp`, `function:card_lines`, `function:result_lines`, `function:set_aside_nodes`, `class:IdSetCheck`, `class:StepOutcome`, `class:ReapplyResult`, `constant:SET_ASIDE`, `constant:REMEASURED`, `constant:MEASURED_ON`
+- **provides:** `function:metadata_change_line`, `function:check_id_set`, `function:effect_place`, `function:id_set_refusal`, `function:not_complete_words`, `function:reapply`, `function:needs_reapply`, `function:stamp`, `function:card_lines`, `function:result_lines`, `function:set_aside_nodes`, `class:IdSetCheck`, `class:StepOutcome`, `class:ReapplyResult`, `constant:SET_ASIDE`, `constant:REMEASURED`, `constant:MEASURED_ON`
 - **consumes:** `-`
 - **consumed_by:** `app/modules/data_import_check.py`, `app/modules/audit_places.py`, `app/handlers/metadata_update_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/data_import_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_metadata_update.py`
 - **doc:** `.claude/design/session_register.md (S7)`, `.claude/knowledge/decision_ledger.md (D-0713 to D-0715`, `D-0763`, `D-0775`, `D-0828`, `D-0958`, `D-0985 to D-0987)`
@@ -1102,7 +1109,7 @@
 ## `app/modules/steps_effect.py`
 - **Role:** `ref`
 - **provides:** `class:StepsEffect`, `class:TrialResult`, `class:PlaceEffect`, `class:ReachItem`, `function:clean_trials`, `function:new_token`, `function:figures_and_every`, `function:figures_between`, `constant:TRIAL_FOLDER`, `constant:TABLE_CHANGED`, `constant:NO_ROW_CHANGED`
-- **consumes:** `app/modules/app_root.py (FOLDERS)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS)`, `app/modules/audit_run.py (AuditRun`, `compare_shapes`, `changed_besides`, `removed_ids`, `same_table)`, `app/modules/audit_places.py (nodes_signature)`, `app/modules/trial_guard.py (COPY_REASON)`, `app/modules/audit_log_use.py (entity_id_columns)`, `app/modules/removal_facts.py (added_lines_removed`, `figure_facts`, `no_value_count)`, `libs/utils/src/utils/id_completion.py (resolve_markers)`, `app/modules/incomplete_removal.py (ROW_STEP_TYPES)`, `app/shared/build.py (tier2_parts`, `tier3_parts)`, `app/modules/orchestrator.py (DataOrchestrator)`, `libs/utils/src/utils/table_keys.py (load_data_analysis_recipe)`, `libs/utils/src/utils/place_names.py (place_namer)`, `libs/utils/src/utils/recipe_graph.py`
+- **consumes:** `app/modules/app_root.py (FOLDERS)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS)`, `app/modules/audit_run.py (AuditRun`, `compare_shapes`, `changed_besides`, `removed_ids`, `same_table)`, `app/modules/audit_places.py (nodes_signature`, `effective_place)`, `app/modules/trial_guard.py (COPY_REASON)`, `app/modules/audit_log_use.py (entity_id_columns)`, `app/modules/removal_facts.py (added_lines_removed`, `figure_facts`, `no_value_count)`, `libs/utils/src/utils/id_completion.py (resolve_markers)`, `app/modules/incomplete_removal.py (ROW_STEP_TYPES)`, `app/shared/build.py (tier2_parts`, `tier3_parts)`, `app/modules/orchestrator.py (DataOrchestrator)`, `libs/utils/src/utils/table_keys.py (load_data_analysis_recipe)`, `libs/utils/src/utils/place_names.py (place_namer)`, `libs/utils/src/utils/recipe_graph.py`
 - **consumed_by:** `app/modules/audit_trial.py`, `app/handlers/export_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/metadata_update_handlers.py`, `app/src/bootloader.py`, `app/tests/test_steps_effect_in_force.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0302`, `D-0630`, `D-0656`, `D-0662`, `D-0669`, `D-0671)`, `.claude/design/data_engine.md`
 
@@ -1161,8 +1168,8 @@
 
 ## `app/shared/build.py`
 - **Role:** `info`
-- **provides:** `function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key`, `an unsound audit copy)`, `class:SourceFile`, `class:ReadMemo`, `constant:IDS_MEMO_LIMIT`, `function:read_plain`, `function:read_table`, `function:table_ids_as_read`, `function:id_report`, `function:duplicate_ids_of`, `constant:TIER1_KEY_META`, `constant:TIER2_KEY_META`, `constant:TIER3_KEY_META`, `constant:STORED_SEPARATOR`, `function:stored_stem`, `function:tier1_path_for`, `function:tier2_path_for`, `function:tier3_path_for`, `function:plot_steps_path_for`, `function:named_place_path_for`, `function:store_table`, `function:schemas_of`, `function:ingredient_parts`, `class:JoinParts`, `function:join_parts`, `function:tier2_parts`, `function:tier3_parts`, `function:tier3_frames`, `function:explain_table_failure`, `function:explain_join_failure`, `function:explain_tier2_failure`, `function:explain_tier3_failure`, `class:FailedAt`, `function:inputs_changed_during_build_notice`, `function:draw_plot`, `function:draw_plot_proof`, `function:rows_of`
-- **consumes:** `libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC`, `D-1283)`, `libs/ingestion/src/ingestion/ingestor.py (ingest`, `validate_read`, `file_kind)`, `libs/transformer/src/transformer/anchor.py (write_anchor)`, `app/shared/engines.py (data_entry: the engine that runs a tier`, `D-0219)`, `libs/utils/src/utils/build_failure.py (first_failing_step`, `without_step_words`, `with_tip`, `step_failure_error`, `table_failure_error`, `computed_failure`, `whole_column_failure`, `without_counts)`, `libs/utils/src/utils/id_completion.py (participants`, `participant_of`, `candidate_tables`, `plan_material`, `read_ids`, `union_of`, `complete_table`, `build_report`, `duplicate_ids`, `declared_id_columns)`, `libs/utils/src/utils/place_names.py (place_name: the name of a place`, `D-1766)`, `libs/utils/src/utils/recipe_tiers.py (join_from`, `named_place_index`, `place_kind`, `PLOT_STEPS`, `plot_entries)`, `libs/utils/src/utils/table_keys.py (canonical_hash`, `CACHE_VERSION_META`, `ENGINE_CACHE_VERSION)`, `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from)`, `libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw)`, `libs/utils/src/utils/errors.py`
+- **provides:** `function:refuse_an_unsound_audit_form (the engine's own refusal before any build or plan: the removed two-list key`, `an unsound audit copy)`, `class:SourceFile`, `constant:SESSION_COPY_ADVICE`, `function:tip_of`, `class:ReadMemo`, `constant:IDS_MEMO_LIMIT`, `function:read_plain`, `function:read_table`, `function:table_ids_as_read`, `function:id_report`, `function:duplicate_ids_of`, `function:repeated_lines_of`, `function:empty_cells_of`, `constant:TIER1_KEY_META`, `constant:TIER2_KEY_META`, `constant:TIER3_KEY_META`, `constant:STORED_SEPARATOR`, `function:stored_stem`, `function:tier1_path_for`, `function:tier2_path_for`, `function:tier3_path_for`, `function:plot_steps_path_for`, `function:named_place_path_for`, `function:store_table`, `function:schemas_of`, `function:ingredient_parts`, `class:JoinParts`, `function:join_parts`, `function:tier2_parts`, `function:tier3_parts`, `function:tier3_frames`, `function:explain_table_failure`, `function:explain_join_failure`, `function:explain_tier2_failure`, `function:explain_tier3_failure`, `class:FailedAt`, `function:inputs_changed_during_build_notice`, `function:draw_plot`, `function:draw_plot_proof`, `function:rows_of`
+- **consumes:** `libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC`, `D-1283)`, `libs/ingestion/src/ingestion/ingestor.py (ingest`, `validate_read`, `file_kind)`, `libs/ingestion/src/ingestion/repeated_lines.py (of_parquet`, `RepeatedLines)`, `libs/ingestion/src/ingestion/declared.py (unsaid_empty_cells`, `empty_cell_lists)`, `libs/transformer/src/transformer/anchor.py (write_anchor)`, `app/shared/engines.py (data_entry: the engine that runs a tier`, `D-0219)`, `libs/utils/src/utils/build_failure.py (first_failing_step`, `without_step_words`, `with_tip`, `step_failure_error`, `table_failure_error`, `computed_failure`, `whole_column_failure`, `without_counts)`, `libs/utils/src/utils/id_completion.py (participants`, `participant_of`, `candidate_tables`, `plan_material`, `read_ids`, `union_of`, `complete_table`, `build_report`, `duplicate_ids`, `declared_id_columns)`, `libs/utils/src/utils/place_names.py (place_name: the name of a place`, `D-1766)`, `libs/utils/src/utils/recipe_tiers.py (join_from`, `named_place_index`, `place_kind`, `PLOT_STEPS`, `plot_entries)`, `libs/utils/src/utils/table_keys.py (canonical_hash`, `CACHE_VERSION_META`, `ENGINE_CACHE_VERSION)`, `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from)`, `libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw)`, `libs/utils/src/utils/errors.py`
 - **consumed_by:** `app/modules/orchestrator.py`, `app/shared/plan_composer.py`, `app/shared/opening_build.py`, `app/modules/audit_run.py`, `app/modules/audit_trial.py`, `app/modules/steps_effect.py`, `app/modules/t3_audit_engine.py`, `app/modules/name_budget.py`, `app/modules/data_import_check.py`, `app/modules/gallery_examples.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/handlers/opening_handlers.py`, `app/src/bootloader.py`, `assets/scripts/golden_baseline.py`, `assets/scripts/recipe_pictures.py`, `assets/scripts/retest_walkthrough.py`, `app/tests/test_shared_read_table.py`, `app/tests/test_shared_build_parts.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-0613`, `D-1190`, `D-1034`, `D-0968`, `D-0771`, `D-0219`, `D-0176`, `D-0326`, `D-0343)`, `.claude/rules/rules_data_engine.md`
 
@@ -1207,7 +1214,7 @@
 
 ## `app/shared/file_check.py`
 - **Role:** `info`
-- **provides:** `function:size_refusal`, `constant:SEPARATOR`, `constant:HEADERS_WAY_OUT`, `constant:TEST_LAB_WAY_OUT`, `constant:TEST_LAB_CONVERT_POINTER`, `constant:UTF8_GUIDE_POINTER`, `function:say`, `function:table_kind`, `function:name_refusal`, `function:reason`, `class:FileCheck`, `function:check_file`
+- **provides:** `function:size_refusal`, `constant:SEPARATOR`, `constant:HEADERS_WAY_OUT`, `constant:TEST_LAB_WAY_OUT`, `constant:TEST_LAB_WAY_OUT_LINES`, `constant:TEST_LAB_CONVERT_POINTER`, `constant:UTF8_GUIDE_POINTER`, `function:say`, `function:table_kind`, `function:name_refusal`, `function:reason`, `class:FileCheck`, `function:check_file`
 - **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest_file`, `parquet_lines)`, `app/shared/failure_kind.py (fault_owner: a fault of the machine or of the app is not a wrong file`, `D-1687)`, `libs/utils/src/utils/errors.py (NotUtf8Error`, `SPARMVET_Error)`, `libs/utils/src/utils/size_limits.py (file_refusal)`, `libs/utils/src/utils/id_completion.py (METADATA_ID`, `declared_id_columns`, `duplicate_ids`, `duplicate_ids_refusal)`
 - **consumed_by:** `app/modules/data_import_check.py`, `app/blueprint/scaffold.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`, `app/tests/test_file_check.py`, `app/tests/test_data_import_check.py`, `app/tests/test_data_import_not_utf8_hint.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-1162`, `D-1000`, `D-0775`, `D-0828`, `D-1190)`, `.claude/design/studies/testlab_2026-12/round4/design.md (2.2`, `7)`, `.claude/design/spaces/HOME.md section 16`
@@ -1527,6 +1534,10 @@
 - **Role:** `info`
 - **consumes:** `app/modules/log_wait.py (the question)`, `app/handlers/log_wait_handlers.py`, `app/handlers/trial_handlers.py (the line first)`, `app/tests/test_audit_add_browser.py (the helpers)`
 - **doc:** `.claude/design/spaces/HOME.md section 12`
+
+## `app/tests/test_audit_messages_plain.py`
+- **Role:** `info`
+- **consumes:** `app/modules/renamed_keys.py`, `app/modules/audit_places.py`, `app/modules/session_import.py`, `libs/utils/src/utils/t3_translator.py`, `libs/utils/src/utils/audit_copy.py`, `app/modules/export_audit_check.py`
 
 ## `app/tests/test_audit_one_plot_browser.py`
 - **Role:** `info`
@@ -2170,6 +2181,10 @@
 - **consumes:** `libs/utils/src/utils/recipe_check.py`, `config/data_analysis_recipes`, `assets/gallery_data`, `app/tests/equality/recipes`
 - **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md`
 
+## `app/tests/test_metadata_partial_browser.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/data_import_handlers.py`, `app/modules/data_import_check.py`, `app/modules/metadata_link.py`, `app/tests/test_column_notes_browser.py (_free_port)`
+
 ## `app/tests/test_migrate_display_names.py`
 - **Role:** `info`
 - **provides:** `-`
@@ -2391,6 +2406,10 @@
 - **consumes:** `app/modules/removal_facts.py`, `app/handlers/trial_handlers.py (the box of the trial)`, `app/handlers/audit_stack.py (the "Samples" box)`, `app/tests/test_audit_add_browser.py (the helpers)`
 - **doc:** `.claude/design/spaces/HOME.md section 12`
 
+## `app/tests/test_removal_remeasure.py`
+- **Role:** `info`
+- **consumes:** `app/handlers/audit_stack.py`, `app/handlers/metadata_update_handlers.py`, `app/modules/metadata_update.py`, `app/modules/audit_steps_table.py`, `app/tests/home_harness.py`
+
 ## `app/tests/test_removed_applied_step_is_saved.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/audit_stack.py (_handle_delete)`, `app/modules/session_manager.py (SessionManager`, `latest T3 ghost)`, `app/tests/test_session_clicks_once.py (LiveInput)`
@@ -2399,6 +2418,10 @@
 ## `app/tests/test_removed_audit_step_type.py`
 - **Role:** `info`
 - **consumes:** `app/modules/renamed_keys.py`, `app/modules/audit_places.py`, `app/modules/session_manager.py`, `libs/utils/src/utils/t3_translator.py`
+
+## `app/tests/test_removed_names.py`
+- **Role:** `info`
+- **consumes:** `app/modules/audit_steps_table.py`, `app/handlers/export_handlers.py`, `app/handlers/audit_stack.py`, `app/modules/audit_log.py`
 
 ## `app/tests/test_removed_step_recompute.py`
 - **Role:** `info`
@@ -3015,17 +3038,23 @@
 
 ## `libs/ingestion/src/ingestion/declared.py`
 - **Role:** `wrangle`
-- **provides:** `function:apply_declared`
+- **provides:** `function:apply_declared`, `function:unsaid_empty_cells`, `function:empty_cell_lists`
 - **consumes:** `libs/utils/src/utils/polars_types.py`, `libs/utils/src/utils/recipe_check.py`
-- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`
+- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `app/shared/build.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.3`, `7.4; DEC27`, `DEC28)`
 
 ## `libs/ingestion/src/ingestion/ingestor.py`
 - **Role:** `wrangle`
 - **provides:** `function:check_text_encoding (TL3: the words of a refusal; the detection is utils.text_encoding)`, `function:ingest (W5: the caller names the file)`, `function:find_dataset_file`, `function:read_as_declared`, `function:ingest_file`, `function:file_kind`, `function:validate_read`, `function:check_row_widths`
-- **consumes:** `libs/ingestion/src/ingestion/declared.py`
+- **consumes:** `libs/ingestion/src/ingestion/declared.py`, `libs/ingestion/src/ingestion/repeated_lines.py (the lines that are there more than once`, `D-0747)`
 - **consumed_by:** `app/modules/orchestrator.py (find_dataset_file`, `validate_read: the one full read of a source file at read time`, `ADR-034)`, `app/modules/data_import_check.py (ingest_file`, `file_kind: the Data Import check is this read)`, `libs/transformer/tests/debug_assembler.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-013`, `.claude/knowledge/architecture_decisions.md#ADR-094`
+
+## `libs/ingestion/src/ingestion/repeated_lines.py`
+- **Role:** `wrangle`
+- **provides:** `class:RepeatedLines`, `class:RepeatFinder`, `function:of_parquet`
+- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `app/shared/build.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-0747`, `D-0751)`, `.claude/design/home_guardrails.md`
 
 ## `libs/test_lab/src/test_lab/affixes.py`
 - **Role:** `info`
@@ -3782,7 +3811,7 @@
 - **Role:** `ref`
 - **provides:** `function:step_words`, `class:Known`, `constant:WORDED_ACTIONS`
 - **consumes:** `libs/utils/src/utils/join_keys.py (key_columns)`, `libs/utils/src/utils/plan_book.py (is_pattern)`, `libs/utils/src/utils/filter_words.py (no_value_words)`
-- **consumed_by:** `libs/utils/src/utils/recipe_uses.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/recipe_guide.py`, `app/modules/audit_tiers.py`, `libs/transformer/tests/test_step_words.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_uses.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/recipe_guide.py`, `app/modules/audit_tiers.py`, `app/modules/export_audit_check.py`, `libs/transformer/tests/test_step_words.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (item 579`, `item 635)`, `tmpAI/reports/step_texts_design_579.md`
 
 ## `libs/utils/src/utils/strict_form_migration.py`
@@ -3800,9 +3829,9 @@
 
 ## `libs/utils/src/utils/t3_translator.py`
 - **Role:** `ref`
-- **provides:** `function:translate_t3_node`, `class:UntranslatableNode`
+- **provides:** `function:translate_t3_node`, `class:UntranslatableNode`, `function:node_words`
 - **consumes:** `libs/utils/src/utils/na_choice.py (stdlib only)`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/filter_words.py (value_text)`
-- **consumed_by:** `app/modules/audit_places.py (audit_copy_for)`, `libs/utils/tests/test_t3_translator.py`
+- **consumed_by:** `app/modules/audit_places.py (audit_copy_for`, `node_words)`, `libs/utils/tests/test_t3_translator.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/reproducible_export_design.md#4D`
 
 ## `libs/utils/src/utils/table_compare.py`
@@ -3813,14 +3842,14 @@
 
 ## `libs/utils/src/utils/table_keys.py`
 - **Role:** `ref`
-- **provides:** `function:audit_steps_hash (D-1330)`, `function:load_data_analysis_recipe`, `function:load_error_text`, `function:tier1_material`, `function:tier1_engines`, `function:place_data_engine`, `function:place_key`, `function:tier3_key`, `function:tier1_key`, `function:tier2_key`, `function:table_key_parts`, `function:table_definition_for_key`, `function:dataset_file_hashes`, `function:batch_hash_of`, `constant:ENGINE_CACHE_VERSION`, `constant:CACHE_VERSION_META`, `constant:STORED_TABLES_REBUILT_NOTICE`, `function:data_analysis_recipe_fileset_hash`, `function:fileset_hash_of`, `function:data_analysis_recipe_keys`, `class:LoadedDataAnalysisRecipe`, `class:DataAnalysisRecipeKeys`, `class:TableKeyParts`, `class:ResolvedRecipe`, `function:loaded_from_resolved`, `function:tier1_audit_part`, `function:audit_part`, `function:audit_operations`
+- **provides:** `function:audit_steps_hash (D-1330)`, `function:load_data_analysis_recipe`, `function:load_error_text`, `function:tier1_material`, `function:tier1_engines`, `function:place_data_engine`, `function:place_key`, `function:tier3_key`, `function:tier1_key`, `function:tier2_key`, `function:table_key_parts`, `function:table_definition_for_key`, `function:dataset_file_hashes`, `function:batch_hash_of`, `constant:ENGINE_CACHE_VERSION`, `constant:CACHE_VERSION_META`, `constant:STORED_TABLES_REBUILT_NOTICE`, `constant:STORED_TABLES_REBUILT_NOTICE_VERSION`, `function:data_analysis_recipe_fileset_hash`, `function:fileset_hash_of`, `function:data_analysis_recipe_keys`, `class:LoadedDataAnalysisRecipe`, `class:DataAnalysisRecipeKeys`, `class:TableKeyParts`, `class:ResolvedRecipe`, `function:loaded_from_resolved`, `function:tier1_audit_part`, `function:audit_part`, `function:audit_operations`
 - **consumes:** `libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe`, `part of the key of a table that reads a table that takes part)`, `libs/utils/src/utils/config_loader.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier)`, `libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back`, `source_tables`, `parents: which definitions and which data files a table depends on`, `ADR-101)`, `libs/utils/src/utils/audit_copy.py (audit_operation)`, `libs/utils/src/utils/recipe_tiers.py (named_place_index`, `place_parts`, `plot_from`, `without_named_places`, `audit_steps_of`, `without_audit_steps`, `is_audit_step: the audit steps of a copy are the audit parts of a key`, `not its definition)`
 - **consumed_by:** `app/modules/data_analysis_recipe_validator.py`, `app/modules/orchestrator.py`, `app/modules/session_manager.py`, `app/src/server.py`, `app/src/bootloader.py`, `app/handlers/export_handlers.py`, `app/tests/test_cache_keys.py`, `app/tests/test_engine_keys.py`, `app/tests/test_table_keys.py`, `app/tests/test_audit_keys.py`, `app/modules/audit_run.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#adr-089`, `.claude/knowledge/architecture_decisions.md#adr-101`, `docs/foundations/reproducibility_hash_schema.qmd`
 
 ## `libs/utils/src/utils/text_encoding.py`
 - **Role:** `ref`
-- **provides:** `function:detect`, `function:decode_failure`, `function:line_reading`, `function:preview`, `function:propose`, `function:text_by_bytes`, `function:utf16_codec`, `class:Finding`, `class:BadByte`, `class:Preview`, `class:PreviewLine`, `class:Proposal`
+- **provides:** `function:only_cr_line_ends (D-1882)`, `function:detect`, `function:decode_failure`, `function:line_reading`, `function:preview`, `function:propose`, `function:text_by_bytes`, `function:utf16_codec`, `class:Finding`, `class:BadByte`, `class:Preview`, `class:PreviewLine`, `class:Proposal`
 - **consumes:** `standard library only (codecs`, `re`, `pathlib`, `dataclasses)`
 - **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/utils/tests/test_text_encoding.py`, `libs/ingestion/tests/test_ingest_encoding_line.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4.2`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.3`, `.claude/design/current_limits.md`, `D-1164`, `D-1190`, `D-1199`
