@@ -37,5 +37,5 @@ def test_every_delete_path_clears_the_view():
     src = inspect.getsource(session_handlers.define_session_server)
     for fn in ("_handle_delete_one_confirmed", "_handle_delete_all_confirmed", "_start_new_session_on_template"):
         body = src[src.index(f"def {fn}"):]
-        body = body[:body.index("\n    @reactive.Effect") if "\n    @reactive.Effect" in body else len(body)]
+        body = body[:body.index("\n    @") if "\n    @" in body else len(body)]
         assert "_clear_view_of(" in body, fn

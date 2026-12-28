@@ -211,6 +211,9 @@ def test_the_session_zip_control_is_not_created_without_the_session_panel(monkey
     for enabled, present in (({"session_management_enabled", "session_zip_import_enabled"}, True),
                              ({"session_zip_import_enabled"}, False), ({"session_management_enabled"}, False)):
         _, _, _, found, _ = _session_world(monkeypatch, tmp_path, enabled=enabled)
+        if "session_management_enabled" not in enabled:
+            assert "session_management_ui" not in found and not present, "with no Session panel its output is not registered"
+            continue
         with reactive.isolate():
             html = str(found["session_management_ui"]())
         assert ('id="session_import_upload"' in html) is present, enabled
@@ -236,6 +239,8 @@ def test_the_bundle_control_is_not_created_without_the_export_panel(tmp_path, mo
         bootloader=_Bootloader(world, flags), orchestrator=world.orch, viz_factory=None,
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: None, tier1_anchor=None,
         home_state=None, safe_input=lambda _i, key, default: default, view_keys=lambda: None)
-    html = str(shown["system_tools_ui"]())
-    assert ('id="import_bundle_upload"' in html) is present, flags
+    if "export_enabled" in flags:
+        assert ('id="import_bundle_upload"' in str(shown["system_tools_ui"]())) is present, flags
+    else:
+        assert not shown and not present, "with the export off the panel is not registered at all"
     assert ("bundle_import_enabled", "export_enabled") in [(f, n) for f, n, _ in av._NO_EFFECT_WITHOUT]
