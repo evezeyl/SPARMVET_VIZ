@@ -1392,7 +1392,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-audit-places > summary:focus-visible { outline: 2px solid #345beb; }
 .spv-audit-places-head { font-weight: 600; margin-top: 4px; }
 .spv-audit-places ul { margin: 0; padding-left: 16px; }
-.spv-audit-reason { font-size: 0.75rem; font-weight: 400; color: #1a1a1a; overflow-wrap: anywhere; margin-top: 2px; }
+.spv-audit-reason, .spv-audit-note, .spv-audit-removed { font-size: 0.75rem; font-weight: 400; color: #1a1a1a; overflow-wrap: anywhere; margin-top: 2px; }
 
 /* ── 33. HOME Audit mode: the step bar, the centre part of the entry that creates an audit step (2026-11-27; changed 2026-12-21, D-1490, D-1491; PROVISIONAL) ──── */
 /* Existing tokens and sizes only (rules_css_style_spec.md sections 1, 2, 3, 4, 9): the bar is the white card of section 9a with the band of section 31 as its first line; the step in words and the
