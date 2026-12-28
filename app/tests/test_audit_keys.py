@@ -393,6 +393,8 @@ def test_two_different_audits_never_share_a_key():
     ]
     audits = [with_steps(raw, *added) for added in pool]
     assert all_keys(audits[-1]) == all_keys(raw)
+    audits.append(with_steps(raw, *pool[0]))          # one audit twice: without it no two signatures are equal and the check in the loop never runs
+    assert len({_signature(a) for a in audits}) < len(audits)
     seen = {}
     for audit in audits:
         key = tuple(sorted(all_keys(audit).items()))
