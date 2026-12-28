@@ -394,6 +394,6 @@ def test_two_quick_clicks_on_undo_undo_one_or_two_steps_and_redo_brings_every_on
 def test_the_join_says_how_many_lines_became_how_many(page_: Page, draft: Draft):
     _pick(page_, "tier:join:C:tier1", "Tier 1 of join C")
     notes = page_.locator("#bp-right_view .spv-bp-nodenote")
-    expect(page_.locator("text=Step 1 (polars_join): 7 lines became 7 at this join.")).to_be_visible(timeout=TIMEOUT)
+    expect(page_.locator("text=Step 1 (polars_join): 7 lines became 7 at this join. 2 of the 7 lines hold a line added for an id")).to_be_visible(timeout=TIMEOUT)
     expect(page_.locator("text=Step 2 (polars_sort): 7 rows before, 7 after (0 removed).")).to_be_visible(timeout=TIMEOUT)
     assert notes.count() >= 2
