@@ -113,6 +113,8 @@ class DataOrchestrator:
         # orchestrator always has one (`server.py`), so every reader of HOME reads the session's copy, never the template. None: a context with no sessions (a script, a test of the engine)
         # runs the recipe file it names.
         self.copy_opener = copy_opener
+        # the data check of a session's copy is made by an orchestrator of its own (`home_data_check`), which is told here that the recipe it reads is a copy
+        self.reads_a_copy = False
         # What the shared read keeps between reads (`app.shared.build.ReadMemo`): the files read in full without an error, and the ids of a table as read, both kept
         # by the content of the file and the declarations that shape the read. In memory only, one per view.
         self.read_memo = ReadMemo()
@@ -503,7 +505,12 @@ class DataOrchestrator:
             if self.reads_only_session(recipe_id):
                 raise NoSessionFile(ds_id, import_offered=self.uploads.of(ds_id))      # W4b, W5 (D-0968): no path is read in place of a session's file
             raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
-        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
+        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located), session_copy=self.runs_a_copy)
+
+    @property
+    def runs_a_copy(self) -> bool:
+        """True when the recipes this view reads are its own copies (HOME: `recipe_file`), which the user cannot change."""
+        return self.reads_a_copy or self.copy_opener is not None
 
     def locator(self, recipe_id: str | None):
         """The `locate(table, schema)` of this view: `_source_file`. HOME's half of every read and build: the shared build (`app.shared.build`: `read_table`,

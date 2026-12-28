@@ -22,7 +22,7 @@ from utils.polars_types import FORMAT_EXAMPLES, decimal_problem, dtype_with_para
 from utils.recipe_check import old_type_word_fix
 
 # @deps
-# provides: function:apply_declared, function:unsaid_empty_cells
+# provides: function:apply_declared, function:unsaid_empty_cells, function:empty_cell_lists
 # consumes: libs/utils/src/utils/polars_types.py, libs/utils/src/utils/recipe_check.py
 # consumed_by: libs/ingestion/src/ingestion/ingestor.py, app/shared/build.py
 # doc: .claude/design/recipe_format_spec.md (7.3, 7.4; DEC27, DEC28)
@@ -216,8 +216,15 @@ def _held(values: List[str]) -> str:
     return f"{_what_is_held(', '.join(repr(v) for v in written), len(written))} and an empty cell"
 
 
-EMPTY_CELL_TIP = ('Suggestion: if an empty cell means no value here, add "" to `null_values` of the table, or of the column when it has its own list; '
-                  'or fill the cell in the data.')
+def empty_cell_lists(columns, fields: Dict[str, Any]) -> str:
+    """Where the empty text is to be added for `columns`: the list of the table, and the list of each column that has its own (it takes the place of the table's)."""
+    own = [c for c in columns if "null_values" in (fields.get(c) or {})]
+    named = ", ".join(f"'{c}'" for c in own)
+    places = ["`null_values` of the table"] if len(own) < len(columns) else []
+    if own:
+        places.append(f"`null_values` of the column {named} (it has its own list)" if len(own) == 1 else
+                      f"`null_values` of the columns {named} (each has its own list)")
+    return " and ".join(places)
 
 
 def unsaid_empty_cells(lf: pl.LazyFrame, schema: Dict[str, Any], fields: Dict[str, Any]) -> Dict[str, int]:
@@ -299,7 +306,7 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
     _refuse_summer_time(lf, dataset_name, fields, list(checks))
     # one pass finds every value that the declared type cannot read, so the error names the column and the values
     bad = lf.select([pl.col(slug).filter(flag).unique(maintain_order=True).head(EXAMPLES).implode().alias(slug) for slug, flag in checks.items()]).collect()
-    problems, tips = [], []
+    problems, tips, holds_empty = [], [], []
     for slug in checks:
         values = bad[slug][0].to_list()
         if not values:
@@ -316,11 +323,14 @@ def apply_declared(lf: pl.LazyFrame, dataset_name: str, schema: Dict[str, Any], 
                             "which cannot be read as that type.")
             tips.append(_type_hint(slug, fields[slug]["type"]) + "Suggestion: list the word in null_values if it means missing.")
         if "" in values:
-            tips.append(EMPTY_CELL_TIP)
+            holds_empty.append(slug)
+            tips.append(f'Suggestion: if an empty cell means no value here, add "" to {empty_cell_lists([slug], fields)}; or fill the cell in the data.')
     _add_short_years(lf, fields, short_years, problems, tips)
     _add_rounded(lf, fields, decimals, problems, tips)
     _add_too_large(lf, fields, too_large, problems, tips)
     _add_outside_nanoseconds(lf, fields, outside_ns, problems, tips)
     if problems:
-        raise _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
+        error = _fail(f"Data schema '{dataset_name}': values that do not fit the declared type. " + " ".join(problems), " ".join(dict.fromkeys(tips)))
+        error.holds_empty_cell = bool(holds_empty)      # the app adds what it knows and the reader does not: whose copy of the recipe was read
+        raise error
     return lf.with_columns(parsed)

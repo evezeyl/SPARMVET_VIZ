@@ -91,7 +91,8 @@ def validate_data_analysis_recipe_data(path: Union[str, Path], allowed_data_fold
 
 
 def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = True,
-                                    session_files: Optional[dict] = None, session_only: bool = False, allowed_data_folders=None, uploads: Uploads = Uploads()) -> DataCheck:
+                                    session_files: Optional[dict] = None, session_only: bool = False, allowed_data_folders=None, uploads: Uploads = Uploads(),
+                                    session_copy: bool = False) -> DataCheck:
     """`app.shared.gate.check_data` with HOME's reader: every table read as the view that asks reads it.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
@@ -101,6 +102,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = Tru
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
     orchestrator = DataOrchestrator(path.parent, allowed_data_folders=allowed_data_folders, uploads=uploads)
+    orchestrator.reads_a_copy = session_copy      # `path` is a session's copy: the advices say that it cannot be changed
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
     if session_only:
