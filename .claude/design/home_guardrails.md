@@ -75,7 +75,7 @@
 
 ## 6. Sessions
 
-**The Restore guarantee** (D-1747, D-1861): an audit step is accepted only if a saved session brings it back. It holds per app version and is tested again for each version (`app/tests/test_restore_round_trip.py`, `test_restore_round_trip_browser.py`: in the suite before a merge; NOT in the release workflow, task RELEASE-RUNS-RESTORE-TESTS).
+**The Restore guarantee** (D-1747, D-1861): an audit step is accepted only if a saved session brings it back. It holds per app version and is tested again for each version (`app/tests/test_restore_round_trip.py`, `test_restore_round_trip_browser.py`: in the suite before a merge; NOT in the release workflow: run by hand for each version before its tag, `docs/deployment/release_howto.qmd` section 4).
 
 | Protects the user from | The user sees | Where | Test | Decision | State |
 |---|---|---|---|---|---|
