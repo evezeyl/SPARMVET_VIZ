@@ -249,6 +249,21 @@ class DataAssembler:
                             step.get("on_column") or
                             step.get(True))  # Handle YAML boolean 'on'
 
+                if action_name == JOIN and step.get("how") == "cross":
+                    pe = PipelineError(
+                        component="DataAssembler",
+                        problem=f"'{action_name}' with right_ingredient='{right_id}': {join_keys.CROSS_JOIN_PROBLEM}.",
+                        location=f"assembly step {i + 1}: action='{action_name}'",
+                        fix=f"{join_keys.CROSS_JOIN_FIX[0].upper()}{join_keys.CROSS_JOIN_FIX[1:]}.",
+                        who="data_analysis_recipe_author",
+                        category="assembly",
+                        surface="plot_overlay",
+                        severity="error",
+                        evidence={"how": "cross"},
+                    )
+                    print(pe.format())
+                    raise TransformationError(pe.problem, tip=pe.fix, pipeline_error=pe)
+
                 if action_name in (JOIN, JOIN_ASOF) and not join_key:
                     actual_keys = list(step.keys())
                     pe = PipelineError(

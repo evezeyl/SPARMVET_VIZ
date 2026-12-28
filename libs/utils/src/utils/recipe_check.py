@@ -1600,7 +1600,9 @@ class _Check:
                 elif step["right_ingredient"] not in ingredient_ids:
                     self.add("J05", where, f"right_ingredient {step['right_ingredient']!r} is not a table of the from: of this join", "list it in from:")
                 # a join on conditions has no key columns: its predicates say which rows match
-                if step.get("action") != action_names.JOIN_WHERE and ("on" in step or True in step) == ("left_on" in step or "right_on" in step):
+                if step.get("action") == action_names.JOIN and step.get("how") == "cross":
+                    self.add("J05", f"{where}.how", join_keys.CROSS_JOIN_PROBLEM, join_keys.CROSS_JOIN_FIX)  # no key to write, so nothing about on and left_on is said
+                elif step.get("action") != action_names.JOIN_WHERE and ("on" in step or True in step) == ("left_on" in step or "right_on" in step):
                     self.add("J05", where, "write either on, or left_on with right_on", "choose one form")
                 if True in step:
                     self.add("T07", where, "an unquoted on became the key true", "quote it: 'on'")

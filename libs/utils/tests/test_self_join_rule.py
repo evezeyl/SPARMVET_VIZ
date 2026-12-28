@@ -210,9 +210,15 @@ def test_no_code_of_the_checker_is_called_j15_any_more():
     assert all(p.code != "J15" for p in check(recipe(how="anti")).problems)
 
 
-@pytest.mark.parametrize("how", ["anti", "left", "inner", "semi", "full", "cross"])
+@pytest.mark.parametrize("how", ["anti", "left", "inner", "semi", "full"])
 def test_no_self_join_is_refused_whatever_the_kind(how):
     assert check(recipe(how=how)).ok
+
+
+def test_a_self_join_written_as_cross_is_refused_for_being_cross_and_not_for_being_a_self_join():
+    """The app cannot do a cross join at all (Polars itself refuses one that writes a key, as here)."""
+    errors = [p for p in check(recipe(how="cross")).problems if p.severity == "E"]
+    assert [(p.code, "how: cross" in p.message) for p in errors] == [("J05", True)]
 
 
 def test_a_self_join_on_other_keys_is_advised_too():

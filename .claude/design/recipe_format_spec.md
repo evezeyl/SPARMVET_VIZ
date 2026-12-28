@@ -857,7 +857,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | J03 | A | join without `description` | |
 | D01 | A | a `description` (info, schema, join, group or plot) with more `(` than `)`: probably cut where an unquoted ` #` started a YAML comment (RECIPE-FIXES-1, 2026-11-16) | put the text in quotes |
 | J04 | E | the `from:` of a joined table is not a list of text, is empty, or names a table twice (a missing `from:` is F01, an unknown name F03, a name of another kind F05) | |
-| J05 | E | `right_ingredient` not a table of the join's `from:`; `on` and `left_on` both or neither | list it in `from:` |
+| J05 | E | `right_ingredient` not a table of the join's `from:`; `on` and `left_on` both or neither; a `polars_join` with `how: cross`, said as what the app cannot do, with no word about keys (words PROVISIONAL; the build refuses it the same way) | list it in `from:`; join on a key instead |
 | J07 | E | the same rules as S06 for a join (`tier1` required); the old container `steps` of a join (removed 2026-11-17) | `tier1: {steps: [...]}` |
 | J08 | E | a column name in both tables of a join step, not a join key: the engine renames the second `name_right` silently (needs the recipe graph) | the message names both tables and the column; rename or drop one before the join (`polars_rename`, `polars_drop`) |
 | J09 | E | the declared types of the two join keys differ (CHECKER-JOIN-KEYS-1, 2026-11-14; silent when the type of a key cannot be known from the declarations) | declare the same type for the key in both tables; a `polars_cast` before the join changes only the left table |
