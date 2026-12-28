@@ -30,20 +30,17 @@ To reproduce first: **READING-ERRORS-1** (silent changes of Decimal and Date val
 
 Words on screen are PROVISIONAL.
 
-- [ ] **BROWSER-LIST-AFTER-MERGE-17** `[sonnet/low]` (D-1937, D-1938): the whole browser list on dev; the rest of the list runs on 768c3508b since 06:45 on 2026-12-28; a failure stops new merges and pushes until corrected.
-  - Was BROWSER-LIST-AFTER-MERGE-16: 68 of 178 files run on 631164578, 67 passed, 1 failed and corrected in merge 17 (67a3ebaa7); stopped for the gate of merge 17 (`tmpAI/reports/browser_list_merge16.md`, `merge17_gate.md`).
+- [ ] **BROWSER-LIST-AFTER-MERGE-18** `[sonnet/low]` (D-1937, D-1938): the whole browser list on dev. After merge 17, 34 of its files passed on 768c3508b; the 41 left run on 8643a76cf since 11:56 on 2026-12-28. A failure stops new merges and pushes until corrected.
 - [ ] **RELEASE-FLAGS** `[haiku/low]` (D-1166, D-1185): `release/app_features_release.yaml` has BLUEPRINT and TEST_LAB off, the decisions say on. Change it when a release is prepared.
 - [ ] **UML-SESSION-HASHES** `[haiku/low]`: `docs/UML/app.mdj` (near line 15735) names the two hashes of the run record only under `session`.
   - 2026-12-28: not edited. Wording proposed in `tmpAI/reports/small_tasks_1227d.md` for that part of the element: "a session block (what was read of the open session: id, register revision, recipe id, recipe_sha256, main_data_hash, audit and metadata version, events, versions; only a note when none is open or readable); a session_part block (folder, built_at_export; when built at export also recipe_sha256 and main_data_hash of the built session, which the import then compares instead of those of session)". The same text does not name `recipe_run`, `data_files` or `contact`.
 - [ ] **CONNECT-SCIKIT-MISC** `[sonnet/low]`: `scikit-misc` is missing in `requirements-connect.txt`. Goes with question 159.
 - [ ] **RESTORE-CLICK-STALL** `[sonnet/medium]`: the first stall of a Restore click after a bundle import is unexplained.
   - 2026-12-28 (merge 17): only this first case is still unexplained. The second recorded stall was a fault of the test, and lost clicks on buttons drawn again are corrected (d88e94841).
-- [ ] **EXPORT-NOT-READY-ORIGIN** `[sonnet/low]`: where the 'export not ready' notice comes from is not proven.
-  - 2026-12-28: built, in merge 18, not in dev.
 - [ ] **DEMO-FIGURE-NUMBERS-OVERLAP** `[sonnet/low]`: the numbers in two demo figures (predicted MDR; ResFinder by sequence type) overlap at the small sizes 450x440 and 700x440.
   - 2026-12-28: looked at, nothing built; waits for question 163 (`tmpAI/reports/demo_numbers_overlap/index.md`).
 - [ ] **RESTORE-DROP-WARNING** `[sonnet/low]`: at Restore, a column drop that only the plan of the data can judge still gives a warning, not a refusal.
-- [ ] **QUESTIONS-WAITING-FOR-EVE** `[user]`: the questions that wait for Eve, up to 165 (`FOR_EVE/QUESTIONS.md` and the agent channel, blocks `M-coord-question-162` to `165`).
+- [ ] **QUESTIONS-WAITING-FOR-EVE** `[user]`: the questions that wait for Eve, up to 168 (`FOR_EVE/QUESTIONS.md` and the agent channel, blocks `M-coord-question-162` to `168`).
   - Also waiting: she looks at the cgMLST figures with their legends (544, in dev with merge 17).
 - [ ] **HELPER-COMPONENT-SUMMARIES** `[opus/high design]` (idea): the helper's list of components could carry short descriptions; a longer text costs more for each question.
 
@@ -56,6 +53,7 @@ Words on screen are PROVISIONAL.
 - [ ] **BUTTONS-NO-BROWSER-CLICK** `[sonnet/medium]`: no browser test clicks by id `btn_help_ws`, `guide_checked_do`, `helper_key_forget`, `import_cancel`, `new_recipe`, `place_delete_open`, `place_rename_open`, `session_import_cancel`, `session_import_replace`, `shared_both`, `show_rows_back` (a click by the words of a button was not searched). Protects: a button that does nothing is found before a user finds it. Source: `tmpAI/reports/merge17_gate.md`.
 - [ ] **TESTLAB-OUTDATED-LINK-EMPTY-FILE** `[sonnet/low]`: an outdated download link of TEST_LAB gives an empty file (`app/tests/test_new_upload_browser.py:80`). Protects: a user does not take an empty file for a result.
 - [ ] **CAST-TO-ENUM-CATEGORIES** `[sonnet/medium]` (idea): an ordered category made by a step (`polars_cast` to `Enum` with `categories`) is possible and not built (`tmpAI/reports/small_tasks_1228.md`). Protects: the maker can state the order of the categories where the step makes them.
+- [ ] **JOIN-LOST-LINES-WARNING** `[sonnet/medium]` (D-0168, D-0078; was part of BLUEPRINT-JOIN-LINES-MULTIPLIED): not built: a warning that counts the lines lost by a join, and the row numbers in the self-join warning. Whether HOME warns is not decided (D-1811 puts no join counts in HOME): ask before building that part. A report after each join (matched, unmatched, repeated keys) was a proposal, not decided (brief WP10, `.claude/design/exploration/2026-11-18_date_keys_and_joins.md`). From RECIPE-SCIENCE-1: check the shipped recipes for samples lost by a join. Protects: samples are not lost by a join without a word.
 
 ## Added 2026-12-26, after merge 12
 
@@ -94,7 +92,7 @@ Small findings of merge 12:
   - 2026-12-27 (merge 16): one cause is corrected (e59df125b: an empty list written over an empty one drew the filter buttons again); the rest stays open.
   - 2026-12-28: the first parts of the page drawn several times at a change of recipe are measured, not corrected; a correction needs a larger change (`tmpAI/reports/small_tasks_1228b.md`, point 1).
 - [ ] **NEW-SESSION-PANEL-OFF** `[sonnet/low]`: two sessions on the same data can exist when the Session panel is off. Protects: the user knows which session she works in. Source: `tmpAI/reports/review_new_session.md`.
-  - 2026-12-28: waits for question 165. A test of what such a setup does today comes with merge 18 (95b0fa765).
+  - 2026-12-28: waits for question 165. A test of what such a setup does today is in dev with merge 18 (95b0fa765, `app/tests/test_new_session_same_data.py`).
 - [ ] **PALETTE-TOO-FEW-COLOURS** `[sonnet/low]`: a palette with too few colours: the warning names the grey categories; the grey of over the limit equals the grey of a missing value; 'nan' stands in the legend (waits for question 127). Protects: two different things do not look the same. Source: `tmpAI/reports/palettes_676.md`.
   - 2026-12-26: question 127 is answered (689: GREY-CATEGORIES-NAMED-689; 690: KEEP-COLOURS-690). The other two points are not covered by these answers.
 - [ ] **UML-ROW-CONDITIONS-LIST** `[haiku/low]`: check in `docs/UML/app.mdj` that the removed second list of row conditions of the audit panel is gone. Protects: the model shows the app as it is. Source: `tmpAI/reports/review_right_panel_last.md`.
@@ -137,9 +135,6 @@ To build:
   - 2026-12-27: slices 0 to 3 are in dev with merge 14 (0be21ada6, 96563b7ec); under-figure audit lines too (d08c7a201). Names in the report (slice 5) not built or not checked.
 - [ ] **LOST-SAMPLES-615** `[sonnet/medium after a one-page design]`: (615, 618, 650, 652, 653; brief `lost_samples_615.md`) a tried step says which entities no longer count and where, also in the audit log and the report; how many stay but lose lines; one way to add a step; the recipe's word.
   - 2026-12-27: what a tried step takes away is said while trying (0be21ada6, merge 14). The rest of the item is not checked.
-- [ ] **AUDIT-STEP-MEANING-580** `[sonnet/low]` (580): at the moment of adding a step the app says that it acts on the result of the recipe.
-  - 2026-12-27: after merge 14 no such sentence found at the add of a step.
-  - 2026-12-28: built, in merge 18, not in dev.
 - [ ] **STEP-COMPLETE-599-600** `[sonnet/medium]` (599, 600): empty values are already left out of the combinations (`composite.py`, read); check that no empty column remains; refuse a result above 10 million rows with the setting of 571 (no such limit found in the step).
 - [ ] **RECIPE-MAKER-ADVICE-562** `[sonnet/low]` (529, 531, 562, 564, 567, 574, 596): what recipe makers are told: limits in the guide, good practice for categories and axes, the reversed axis, rounding, what a changed recipe needs. Partly written (02f393e4c, 0d363cdd5). Also: the step line limit as a known limit and how to raise it (659); colours and palettes (675 to 677); guide template and test procedure, study first (670, 671).
 - [ ] **HELPER-ANSWERS-535-556** `[sonnet/high]` (535, 537 to 541, 555; with HELPER-WAY-B-498; brief `helper_build_498.md`): what the answers ask of the helper. Model choice and the preselected model (542, 556): HELPER-MODEL-AND-FAULTS-442.
@@ -207,20 +202,9 @@ Words on screen are PROVISIONAL.
 - [ ] **AUDIT-WARNINGS-D1266** `[sonnet/high]` (D-1266, D-0095, D-0149): the approved checks not yet built: counts with entities, entities that lose all rows, large removal, the recorded "I understand" tick. C3 is INCOMPLETE-REMOVAL-LINE, C1 is built. A warning never blocks.
   - Carried from AUDIT-WARN (item 684): OPEN (M113 point 4): many DIVERSE steps at different places are the warning; how to measure 'diverse', the thresholds, the wording, and whether 'x percent of the rows were removed by audit steps' goes into the report; data-scientist viewpoint first.
   - Also from AUDIT-WARN (D-0095, warning, never a block): a step that overlaps or contradicts an earlier one, and a step that leaves a table or a plot empty: not built (`HOME.md` says so). A series of steps of the same kind counts as one change; the fourth point (diverse steps) is not to be built yet.
-- [ ] **FILTERS-HEADING-TABLE** `[sonnet/low]` (ADR-099): the Filters heading names the table it acts on.
-  - 2026-12-28: built, in merge 18, not in dev.
-- [ ] **REASON-TAGS-SUGGEST** `[sonnet/low]` (D-1265: if it does not cost much): the reason box offers tags already used.
-  - 2026-12-28: built, in merge 18, not in dev.
 - [ ] **BLUEPRINT-ENGINE-HELP** `[sonnet/medium]` (D-1154): the "?" help on a step or layer, taken from the engine.
 - [ ] **BLUEPRINT-YAML-FIELD-MARK** `[sonnet/medium]` (D-1154): the recipe text view marks the lines of the field being filled.
 - [ ] **HELPER-EXTRA-INSTRUCTIONS** `[sonnet/low]` (D-1143, D-1150): `build_request` takes additions and no caller passes them; the app's own rules stay whatever is added. With HELPER-WAY-B-498 (what a deployment or person may add is not decided).
-- [ ] **CAST-DTYPE-CHECK** `[sonnet/medium]` (found 2026-12-24): the recipe check accepts `polars_cast` with `dtype: int` (also `string`, `bogus`) and the action refuses it when the table is built. The check refuses it with the replacement. Example: `tmpAI/reports/rules_524_build.md`.
-  - 2026-12-28: built, in merge 18, not in dev.
-- [ ] **TYPE-WORD-CATEGORICAL** `[sonnet/low]` (found 2026-12-24; D-0057): three texts differ on the old word `categorical`: `recipe_spec.yaml` `renamed_types` maps it to `Categorical` and the migration (`recipe_migration.py`) writes that, which orders the levels by the rows of the file; section 9 of `rules_data_analysis_recipe_structure.md` says it always meant `String`; the checker and reader print three suggestions (`type_suggestions`). Correct the mapping in code and the rule sentence so they say the same.
-  - **2026-12-25:** the design and rule texts now give the present answer (1ce79dc1d, af8361f63; merge 8). The mapping in code is unchanged.
-  - 2026-12-28: built, in merge 18, not in dev.
-- [ ] **ORPHAN-FINAL-PLOT** `[haiku/low]` (found 2026-12-24): `testing/recipes/stress_test_master/plots/final_plot.yaml` is used by no recipe and still names `geom_bar`; remove it with its line in `app/tests/test_resfinder_abromics_fragment.py`.
-  - 2026-12-28: built, in merge 18, not in dev.
 - [ ] **PLOT-WEIGHT-IN-DENSITY-LATER** `[sonnet/medium]` (666, 102.3): a correct weighted density, violin and box calculation, later, if somebody needs it. Refused today.
 
 ## Added 2026-12-24 (answers 426 to 482, ledger D-1840 to D-1897)
@@ -260,8 +244,6 @@ Words on screen are PROVISIONAL. Nothing below is built in task/merge-1224d unle
 - [x] **TESTLAB-CONVERT-470** `[sonnet/medium]` (470, D-1884): what 'Prepare and check files' writes is read back by the app, cell by cell. In brief `tmpAI/briefs/lab_download_469.md`.
   - **Done:** b9e6752f1, `app/tests/test_testlab_copies_usable.py`; merged into dev with merge 5 (ea6903763).
 - [ ] **TESTLAB-PUT-IDS-BACK-SCREEN** `[sonnet/medium]` (D-1187, D-1175; `spaces/TEST_LAB.md` about line 302): the screen 'Put the real ids back' does not exist. The function is built (`restore_ids`, `libs/test_lab/src/test_lab/anonymiser.py`): the user gives the anonymised files and the mapping file and gets copies with the real ids, a change table and an id change table; a code that is not in the mapping is an item. Not built.
-- [ ] **RELEASE-RUNS-RESTORE-TESTS** `[sonnet/medium]` (447, D-1861): `.github/workflows/portable-release.yml` runs only smoke tests; make a release run `app/tests/test_restore_round_trip.py` and `test_restore_round_trip_browser.py`, or say in `docs/deployment/release_howto.qmd` where they are run for each version.
-  - 2026-12-28: built, in merge 18, not in dev: the release guide says to run the two tests by hand before each tag (0b4fdf3b2); the workflow is not changed.
 - [ ] **DENSITY-BLOCKS-LATER** `[sonnet/high]` (429, low priority; reading of the questions session): calculate a density in blocks instead of refusing. Facts: statsmodels `kde.evaluate(array)` builds rows times 1 024 points at once (40 000 rows: 1.0 GB extra). In parts of 32 points 100 000 rows took 68 MB and 5 s, and at 20 000 rows the curve was identical to the full call (Gaussian kernel, no weights). NOT verified: weights and the other kernels. The limit itself: `density rows` in `viz_factory/plot_size.py`, `plot_limits.density_rows` of the deployment file.
 
 ## Added 2026-12-24 (records of 23 and 24 December: answers 410 to 425, ledger D-1811 to D-1839, and faults found)
@@ -273,11 +255,6 @@ Words on screen are PROVISIONAL.
 
 From her answers:
 
-- [ ] **BLUEPRINT-JOIN-LINES-MULTIPLIED** `[sonnet/medium]` (410, D-1811): BLUEPRINT shows at a join how many lines became how many; nothing in HOME. Not built.
-  - **Joined here 2026-12-24 (was JOIN-ROW-COUNTS):** also open, not built: a count of the lines lost by any join, reported as a warning (D-0168), and the row numbers in the self-join warning (second half of D-0078). D-1811 speaks of a join that multiplies lines and puts nothing in HOME; whether a warning for lost lines in HOME follows it too is NOT decided: ask before building that part. From JOIN-COUNTS-1 (PROVISIONAL L32): every join reports rows in, rows out and the keys with no match. From RECIPE-SCIENCE-1: check the other shipped recipes for samples lost by a join (not started).
-  - Carried from HOME-EXPLORE-10 (item 684): #68 many-to-many join: rows before and after.
-  - Carried from JOIN-REPORT-PROPOSAL-1 (item 684): repeated keys; report `.claude/design/exploration/2026-11-18_date_keys_and_joins.md`.
-  - Also from HOME-EXPLORE-10 and JOIN-REPORT-PROPOSAL-1: see brief WP10; a report after each join (matched, unmatched, repeated keys) was a proposal, not decided.
 - [x] **HOME-ADVICE-AND-REMOVAL-NOTE-MERGE** `[sonnet/medium]` (412, 425 a and b, D-1814, D-1815, D-1830, D-1831): built in task/home-marks (316106795), not in dev and not in task/merge-1224c; merge after Eve has seen the pictures.
   - **Done:** merged into dev with merge 4 (de371a128). The shorter note is REMOVAL-NOTE-SHORTER-494.
   - **2026-12-24 (records pass c):** task/home-marks is merged into task/merge-1224d (1c01f00dc), not in dev. The note also names the figures not checked (D-1841, 3eb852e20). Open: merge 4 into dev; the length of the note is coordinator question 37.
@@ -354,8 +331,6 @@ Order (Eve): TEST_LAB first, then BLUEPRINT 350, then the rest; nothing of TEST_
   - **Status 2026-12-24 (checked, NOT built; corrects the line of 2026-12-23):** `plots/ResFinder_genes_heatmap.yaml` is the older AMR presence heatmap (last change 012a01b2a, a format rewrite), not the figure of 359 and 384; items 406 to 408 are about test runs and the virulence heatmap, not this one. `ST22_Anchor_wrangling_tier1.yaml` still joins ResFinder (D-1752).
   - **Merged 2026-12-23 from ST22-ANCHOR-PURPOSE-67:** issue #67 stays open until this is merged; `ST22_Anchor` fanned out to 476 rows for 42 samples when it was recorded (old text: `outdated/tasks_replaced_2026-12-23.md`).
   - **2026-12-24 (records pass c):** 432 (D-1846): genes named only in the second phenotype column get their category from it, for the heatmap only.
-- [ ] **RECIPE-GUIDE-RENAME-AND-RULES** `[sonnet/medium]` (371, 375 to 378, D-1763, D-1767 to D-1770): after the open branches are merged: rename to `<recipe id>_guide.md` (an existing session or draft with `_readme.md` must not lose its guide silently; the Gallery keeps example_meta.md), keep the 200 kB limit with a message and a test, make the limit a setting, add the four accepted rule sentences.
-  - 2026-12-28: built, in merge 18, not in dev.
 > Moved 2026-12-25 to the renewal workbench (`VIZAPP_RENEWAL/WORKBENCH/GOALS_AND_CONSTRAINTS.md` section 6b), not tasks of this app any more: GUARDS-REVIEW-AT-REFACTOR, ID-PATTERNS-STUDY-AT-REFACTOR, DOC-RECHECK-AFTER-REFACTORING, RULES-PURPOSE-AND-CONTEXT, WARNINGS-REVIEW-AT-REFACTOR, REFACTORING-REVIEW-NOTE, WORKFLOW-BEFORE-RECIPE-STUDY.
 
 ## Added 2026-12-21 (Eve's small choices 299 to 307; ledger D-1691 to D-1698; D-0317 retired, replaced by D-1696 and D-0712)
